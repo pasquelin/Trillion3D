@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from './index.ts'
 import { Object3D } from './object3d.ts'
+import { TransformNode } from './transformNode.ts'
 import { geometry } from '../geometry/index.ts'
 import { material } from '../material/index.ts'
 import { light } from '../light/light.ts'
@@ -52,4 +53,42 @@ test('a clone keeps every field a saved scene keeps, and shares nothing', () => 
   ;(box2.material as { color: { setHex(hex: number): void } }).color.setHex(0x00ff00)
   assert.equal((box.material as { color: { getHex(): number } }).color.getHex(), 0xff0000)
   assert.equal(object.clone(model), null)
+})
+
+test('a clone writes the checked fields through their stores, entering none of their checked accessors', () => {
+  const box = object.mesh(geometry.box(1, 1, 1))
+  box.name = 'box'
+  box.visible = false
+  box.farField = true
+  box.renderOrder = 3
+  let entered = 0
+  const kept: [object, string, PropertyDescriptor][] = []
+  for (const [proto, field] of [
+    [TransformNode.prototype, 'name'],
+    [Object3D.prototype, 'visible'],
+    [Object3D.prototype, 'farField'],
+    [Object3D.prototype, 'renderOrder'],
+  ] as const) {
+    const own = Object.getOwnPropertyDescriptor(proto, field)!
+    kept.push([proto, field, own])
+    Object.defineProperty(proto, field, {
+      ...own,
+      set(this: object, value: unknown) {
+        entered++
+        own.set!.call(this, value)
+      },
+    })
+  }
+  const copy = (() => {
+    try {
+      return box.clone()
+    } finally {
+      for (const [proto, field, own] of kept) Object.defineProperty(proto, field, own)
+    }
+  })()
+  assert.deepEqual(
+    [copy.name, copy.visible, copy.farField, copy.renderOrder],
+    ['box', false, true, 3],
+  )
+  assert.equal(entered, 0, 'every value written as it was checked, never checked again')
 })

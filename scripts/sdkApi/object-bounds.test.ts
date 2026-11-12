@@ -12,7 +12,7 @@ import type { ObjectFieldSchema } from '../../packages/sdk-core/src/llm/types.ts
 import type { SceneLight } from '../../packages/sdk-core/src/scene/light/contracts.ts'
 import { validateSceneLight } from '../../packages/sdk-core/src/scene/light/validate.ts'
 import { LIGHT_NUMBER_RULES } from '../../packages/sdk-core/src/scene/light/lightNumberRules.ts'
-import { OBJECT_SWITCH_RULES } from '../../packages/sdk-core/src/world/object/offsetSwitches.ts'
+import { OBJECT_SWITCH_RULES } from '../../packages/sdk-core/src/contracts/objectAbi.ts'
 import { OBJECT_CAPSULE_SHADOW_RULES } from '../../packages/sdk-core/src/contracts/capsuleShadowOptions.ts'
 import { light } from '../../packages/sdk-core/src/world/light/light.ts'
 import { Mesh } from '../../packages/sdk-core/src/world/object/mesh.ts'
@@ -175,4 +175,28 @@ test('each effect pass’s published bounds are the ones its members hold it to,
         takes,
         `${box}`,
       )
+})
+
+test('every bound a field is held to, by its maker or by name, is published: its ends, a whole number, its names', () => {
+  const unsaid: string[] = []
+  for (const type of Object.keys(FIELD_RANGES) as (keyof typeof FIELD_RANGES)[])
+    for (const [field, rule] of Object.entries(mergedRules(FIELD_RANGES[type]))) {
+      const schema = OBJECT_DEFAULTS_SCHEMA.fields[type][field]
+      if (!schema) continue // a pair's own number: the field is the pair (`petzvalExclusionBox`)
+      const said = rule.kind === 'vector' ? schema.items! : schema
+      const range = rule.kind === 'vector' ? rule.range : 'range' in rule ? rule.range : undefined
+      const [low, high] = range ?? [-Number.MAX_VALUE, Number.MAX_VALUE]
+      const ends = [
+        low > -Number.MAX_VALUE &&
+          (rule.kind === 'float' && rule.above ? said.exclusiveMinimum : said.minimum) !== low,
+        high < Number.MAX_SAFE_INTEGER &&
+          (rule.kind === 'float' && rule.excluding === high
+            ? said.exclusiveMaximum
+            : said.maximum) !== high,
+        rule.kind === 'int' && schema.type !== 'integer',
+        rule.kind === 'choice' && JSON.stringify(schema.enum) !== JSON.stringify(rule.choices),
+      ]
+      if (ends.some(Boolean)) unsaid.push(`${type}.${field}: ${JSON.stringify(schema)}`)
+    }
+  assert.deepEqual(unsaid, [])
 })

@@ -14,6 +14,7 @@ import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { namesOf } from './declared-names.ts'
 import type { SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
 import {
+  brandOf,
   CLOSED,
   meaningOf,
   membersOf,
@@ -67,9 +68,10 @@ export const MATERIAL_PARAMETERS = {
 type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switches' | 'members'
 
 /** A field a form draws: its name, kind, the names a word takes where its type lists them, a list's
- *  length, a set's switches or named numbers, whether it may be unset, whether it is only read, its
- *  documentation on one line, its `@defaultValue` text ('' where it has none), and the unit its
- *  `@unit` tag names (`SettingUnit`), where it has one. */
+ *  length, a set's switches or named numbers, the brand of the object a word names that its setter
+ *  takes too (a light's `iesProfile`, a profile read: `isLightProfile`), whether it may be unset,
+ *  whether it is only read, its documentation on one line, its `@defaultValue` text ('' where it
+ *  has none), and the unit its `@unit` tag names (`SettingUnit`), where it has one. */
 export interface DrawnField {
   readonly name: string
   readonly kind: FieldKind
@@ -77,6 +79,10 @@ export interface DrawnField {
   readonly length?: number
   readonly switches?: readonly { readonly name: string; readonly description: string }[]
   readonly members?: readonly DrawnMember[]
+  readonly brand?: string
+  /** Whether it takes a switch beside its value, as its rule reads one: `true` its default, `false`
+   *  none (a light's `distanceFieldShadowDistance`, Unreal's distance switch). */
+  readonly switchOr?: boolean
   readonly optional: boolean
   readonly readOnly: boolean
   readonly description: string
@@ -84,17 +90,22 @@ export interface DrawnField {
   readonly unit?: SettingUnit
 }
 
-/** `field`'s kind as the table of the fields by name holds it (`fieldTables.ts`): the names a word
- *  takes, so many numbers, a set's switches or named numbers, or its kind. */
-export const tableKind = ({ kind, choices, length, switches, members }: DrawnField) =>
-  choices ??
-  (switches
-    ? { switches: switches.map((one) => one.name) }
-    : members
-      ? { members: members.map((one) => one.name) }
-      : length
-        ? { numbers: length }
-        : kind)
+/** `field`'s kind as the table of the fields by name holds it (`fieldTables.ts`): a word or the
+ *  object of a brand its setter takes too, a value or a switch, the names a word takes, so many
+ *  numbers, a set's switches or named numbers, or its kind. */
+export function tableKind(field: DrawnField) {
+  const { kind, choices, length, switches, members, brand, switchOr } = field
+  const own =
+    choices ??
+    (switches
+      ? { switches: switches.map((one) => one.name) }
+      : members
+        ? { members: members.map((one) => one.name) }
+        : length
+          ? { numbers: length }
+          : kind)
+  return brand ? { brand } : switchOr ? { switchOr: own } : own
+}
 
 /** The type `node` declares its field of, where it writes one. */
 const typeNodeOf = (node: ts.Declaration): ts.TypeNode | undefined =>
@@ -197,9 +208,11 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
   // A getter alone gives a value only read, but a colour it holds, set in place (`color.set`), is
   // written as a readonly colour field is (`light.sunDiskTint`, `light.color`).
   const getter = symbol.flags & ts.SymbolFlags.GetAccessor && kind.kind !== 'color'
+  const brand = kind.kind === 'string' && !kind.choices ? brandOf(checker, symbol) : undefined
   return {
     name: symbol.name,
     ...kind,
+    ...(brand ? { brand } : {}),
     optional: !!(symbol.flags & ts.SymbolFlags.Optional) || nullable,
     readOnly: !!getter && !(symbol.flags & ts.SymbolFlags.SetAccessor),
     description: meaningOf(checker, symbol),

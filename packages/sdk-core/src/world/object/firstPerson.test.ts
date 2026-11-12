@@ -28,7 +28,7 @@ test('a copy takes the switches, the one turned off first', () => {
 test('the contact shadow switch is on by default, a boolean, and copied with the node', () => {
   const wall = object.mesh(geometry.box(1, 1, 1))
   assert.equal(wall.castContactShadow, true)
-  assert.throws(() => (wall.castContactShadow = 0 as never), RangeError)
+  assert.throws(() => (wall.castContactShadow = 0 as never), TypeError)
   assert.equal(wall.castContactShadow, true, 'a refused write changes nothing')
   wall.castContactShadow = false
   const other = object.mesh(geometry.box(1, 1, 1))
@@ -42,7 +42,7 @@ test('the contact shadow switch is on by default, a boolean, and copied with the
 test('the distance-field switch is on by default, a boolean, and copied with the node', () => {
   const wall = object.mesh(geometry.box(1, 1, 1))
   assert.equal(wall.affectDistanceFieldLighting, true)
-  assert.throws(() => (wall.affectDistanceFieldLighting = 0 as never), RangeError)
+  assert.throws(() => (wall.affectDistanceFieldLighting = 0 as never), TypeError)
   assert.equal(wall.affectDistanceFieldLighting, true, 'a refused write changes nothing')
   wall.affectDistanceFieldLighting = false
   const other = object.mesh(geometry.box(1, 1, 1))
@@ -56,7 +56,7 @@ test('the distance-field switch is on by default, a boolean, and copied with the
 test('the holdout switch is off by default, a boolean, and copied with the node', () => {
   const wall = object.mesh(geometry.box(1, 1, 1))
   assert.equal(wall.holdout, false)
-  assert.throws(() => (wall.holdout = 1 as never), RangeError)
+  assert.throws(() => (wall.holdout = 1 as never), TypeError)
   wall.holdout = true
   const other = object.mesh(geometry.box(1, 1, 1))
   other.copy(wall)

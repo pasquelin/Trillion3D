@@ -1,5 +1,5 @@
 import type { Light } from './light.ts'
-import { lightChanged } from './lightNumbers.ts'
+import { defineLightField } from './lightNumbers.ts'
 
 /**
  * A yes/no setting of a light, held as the set of the lights a page turned against its default
@@ -21,16 +21,15 @@ export function lightFlag(name: string, defaultOn: boolean) {
     /** Defines the flag as an accessor of `proto`: a write is noted on the light and reaches the
      *  world at once. */
     define(proto: Light) {
-      Object.defineProperty(proto, name, {
-        get(this: Light) {
-          return against.has(this) !== defaultOn
+      defineLightField(
+        proto,
+        name,
+        (light) => against.has(light) !== defaultOn,
+        (light, value: boolean) => {
+          if (!!value === defaultOn) against.delete(light)
+          else against.add(light)
         },
-        set(this: Light, value: boolean) {
-          if (!!value === defaultOn) against.delete(this)
-          else against.add(this)
-          lightChanged(this)
-        },
-      })
+      )
     },
   }
 }
