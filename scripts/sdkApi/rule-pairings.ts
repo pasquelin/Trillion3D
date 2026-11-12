@@ -15,6 +15,7 @@ import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
 import { MATERIAL_PARAMETERS, OBJECT_DECLARATIONS } from './object-fields.ts'
+import { unpublishedOf } from './rule-comments.ts'
 import { ruleTables } from './rule-tables.ts'
 
 const LLM = /^packages\/sdk-core\/src\/llm\/[^/]+\.ts$/
@@ -34,12 +35,14 @@ export type Reading =
   | { readonly kind: 'member'; readonly of: Reading; readonly key: string }
 
 /** What a rule entry mirrors: its rule, `field` of the table `table` reads, and its meaning, `key`
- *  of the object `meaning` reads. */
+ *  of the object `meaning` reads; `published` where the pairing is a schema the kit publishes, not
+ *  a meanings table alone. */
 interface Mirror {
   readonly table: Reading
   readonly field: string
   readonly meaning: Reading
   readonly key: string
+  readonly published: boolean
 }
 
 const tables = ruleTables()
@@ -153,7 +156,12 @@ function readingOf(expression: ts.Expression): Reading | null {
 }
 
 /** The rule entries the table `rules` holds, with what to mirror on each, from one pairing. */
-function pair(rules: ts.Expression, meanings: ts.Expression, into: Map<string, Mirror[]>) {
+function pair(
+  rules: ts.Expression,
+  meanings: ts.Expression,
+  into: Map<string, Mirror[]>,
+  published = true,
+) {
   const found = checker
     .getPropertiesOfType(checker.getTypeAtLocation(rules))
     .flatMap((property) => targetOf(property) ?? [])
@@ -166,7 +174,7 @@ function pair(rules: ts.Expression, meanings: ts.Expression, into: Map<string, M
     )
   for (const key of found) {
     const field = entries.get(key)!.field
-    into.set(key, [...(into.get(key) ?? []), { table, field, meaning, key: field }])
+    into.set(key, [...(into.get(key) ?? []), { table, field, meaning, key: field, published }])
   }
 }
 
@@ -213,7 +221,7 @@ function pairOne(call: ts.CallExpression, into: Map<string, Mirror[]>) {
   const meaning: Reading = { kind: 'member', of: schemas, key: property.name.getText() }
   into.set(entry, [
     ...(into.get(entry) ?? []),
-    { table, field: rule.name.text, meaning, key: 'description' },
+    { table, field: rule.name.text, meaning, key: 'description', published: true },
   ])
 }
 
@@ -238,7 +246,7 @@ function pairings(): Map<string, Mirror[]> {
     const visit = (node: ts.Node) => {
       const keys = ts.isVariableDeclaration(node) ? keyedBy(node.type) : null
       if (keys && ts.isIdentifier((node as ts.VariableDeclaration).name))
-        pair(keys, (node as ts.VariableDeclaration).name as ts.Identifier, into)
+        pair(keys, (node as ts.VariableDeclaration).name as ts.Identifier, into, false)
       if (ts.isCallExpression(node)) {
         const names = checker.getResolvedSignature(node)?.parameters.map((one) => one.name) ?? []
         if (names[0] === 'rules' && names[1] === 'meanings' && node.arguments.length >= 2)
@@ -332,6 +340,28 @@ for (const table of tables) {
   if (!name || !top) continue
   if (!table.exported) exposed.set(table.file, (exposed.get(table.file) ?? new Set()).add(name))
   tableReadings.set(`${table.file}#${name}`, { kind: 'constant', file: table.file, name })
+}
+
+/** The reasons each table gives for the rules no schema of the kit publishes, by `file#name`: its
+ *  `@unpublished` tags (`unpublishedOf`), each naming its fields, or all of them. */
+export const unpublishedReasons = new Map<string, { fields: string[] | null; reason: string }[]>()
+for (const table of tables) {
+  const source = table.name ? program.getSourceFile(join(REPOSITORY_ROOT, table.file)) : undefined
+  for (const statement of source?.statements ?? []) {
+    if (!ts.isVariableStatement(statement)) continue
+    const declaration = statement.declarationList.declarations.find(
+      (one) => ts.isIdentifier(one.name) && one.name.text === table.name,
+    )
+    if (!declaration) continue
+    const tags = ts
+      .getJSDocTags(declaration)
+      .filter(({ tagName }) => tagName.text === 'unpublished')
+    if (tags.length)
+      unpublishedReasons.set(
+        `${table.file}#${table.name}`,
+        tags.map((tag) => unpublishedOf(ts.getTextOfJSDocComment(tag.comment) ?? '')),
+      )
+  }
 }
 
 /** Where the member `path` of the published type `type` is declared — `budget`, then `bodies` for a

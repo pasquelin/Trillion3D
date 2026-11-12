@@ -9,7 +9,9 @@
 // field in the options interface written beside its table. `rule-comments.ts` makes the comment.
 //
 //   node scripts/sdkApi/rule-meanings.ts           writes the comments
-//   node scripts/sdkApi/rule-meanings.ts --check   fails where one differs, or one is by hand
+//   node scripts/sdkApi/rule-meanings.ts --check   fails where one differs, or one is by hand, or a
+//                                                  rule of a table the kit publishes in part is not
+//                                                  published and its table gives no @unpublished reason
 //   … --report <file>                              also writes the rules with no meaning, as JSON
 //   … --show <file>                                writes nothing: prints, for each rule entry of
 //                                                  the tables of <file>, the comment its sentence
@@ -37,6 +39,7 @@ import {
   rel,
   renames,
   tableReadings,
+  unpublishedReasons,
   type Reading,
 } from './rule-pairings.ts'
 import { MATERIAL_PARAMETERS, objectFields } from './object-fields.ts'
@@ -77,19 +80,21 @@ async function valueOf(reading: Reading): Promise<Record<string, unknown>> {
 /** The comment text each mirrored entry takes, by entry; the entries two meanings disagree on. */
 async function texts() {
   const text = new Map<string, string>(),
-    disagree: string[] = []
+    disagree: string[] = [],
+    publishing = new Set<string>()
   for (const [entry, found] of mirrors) {
     const made = new Set<string>()
-    for (const { table, field, meaning, key } of found) {
+    for (const { table, field, meaning, key, published } of found) {
       const words = (await valueOf(meaning))[key]
-      if (typeof words === 'string')
-        made.add(commentText(words, (await valueOf(table))[field] as SettingRule))
+      if (typeof words !== 'string') continue
+      made.add(commentText(words, (await valueOf(table))[field] as SettingRule))
+      if (published) publishing.add(entry)
     }
     if (made.size === 1) text.set(entry, [...made][0]!)
     else if (made.size > 1)
       disagree.push(`${entry} ${entries.get(entry)!.field}: ${made.size} meanings`)
   }
-  return { text, disagree }
+  return { text, disagree, publishing }
 }
 
 /** The fields the kit publishes of its objects whose rule an entry no meaning pairs holds, by
@@ -137,7 +142,7 @@ async function publishedFields(meant: ReadonlyMap<string, string>) {
   return found
 }
 
-const { text, disagree } = await texts()
+const { text, disagree, publishing } = await texts()
 const meanings = text.size
 const published = await publishedFields(text)
 for (const [key, fields] of published) {
@@ -158,6 +163,31 @@ for (const [key, { description }] of besideTables) {
     !text.has(key) && description && table !== null && tableReadings.get(`${file}#${table}`)
   if (reading)
     text.set(key, commentText(description, (await valueOf(reading))[field] as SettingRule))
+}
+
+// A rule of a table the kit publishes in part is published, or its table says why not
+// (`@unpublished`): what a form or an agent cannot reach is never left out unsaid.
+for (const key of published.keys()) publishing.add(key)
+const unsaid: string[] = []
+let unpublished = 0
+const tablesPublished = new Set(
+  [...publishing].map((key) => `${entries.get(key)!.file}#${entries.get(key)!.table}`),
+)
+for (const id of tablesPublished) {
+  const reasons = unpublishedReasons.get(id) ?? []
+  const own = [...entries].filter(([, { file, table }]) => `${file}#${table}` === id)
+  for (const [key, { source, node, field }] of own) {
+    const reason = reasons.find(({ fields }) => !fields || fields.includes(field))
+    const at = `${id.split('#')[0]}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1} ${field}`
+    if (publishing.has(key)) {
+      if (reason?.fields) unsaid.push(`${at}: published, yet its table's @unpublished names it`)
+    } else if (reason) unpublished++
+    else unsaid.push(`${at}: no schema of the kit publishes it and its table says no reason`)
+  }
+  for (const { fields } of reasons)
+    for (const field of fields ?? [])
+      if (!own.some(([, one]) => one.field === field))
+        unsaid.push(`${id}: @unpublished names ${field}, no rule of the table`)
 }
 
 const edits = new Map<string, CommentEdit[]>()
@@ -230,10 +260,11 @@ for (const [file, list] of edits) {
     await writeGenerated(file, after).catch((error: Error) => stale.push(error.message))
 }
 console.log(
-  `${meanings} rule entries mirror their meaning, ${fromFields} their published field's declaration, ${text.size - meanings - fromFields} the options interface beside their table, ${entries.size - text.size} have none; ${renames.size} renamed entries`,
+  `${meanings} rule entries mirror their meaning, ${fromFields} their published field's declaration, ${text.size - meanings - fromFields} the options interface beside their table, ${entries.size - text.size} have none; ${renames.size} renamed entries; ${unpublished} rules of published tables unpublished, each with its table's reason`,
 )
-if (disagree.length || handwritten.length || stale.length) {
+if (disagree.length || handwritten.length || stale.length || unsaid.length) {
   for (const line of stale) console.error(line)
+  for (const line of unsaid) console.error(`unpublished: ${line}`)
   for (const line of disagree) console.error(`two meanings: ${line}`)
   for (const line of handwritten)
     console.error(`a comment written by hand on a rule with no meaning: ${line}`)

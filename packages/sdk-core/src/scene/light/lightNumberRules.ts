@@ -27,7 +27,10 @@ import {
 /** A rectangle's side, in metres, when it names none: 64 cm. */
 const RECT_SIDE = 0.64
 
-/** The rules of a light's numbers whose bounds are fixed, by field. */
+/** The rules of a light's numbers whose bounds are fixed, by field.
+ *  @unpublished innerConeAngle, outerConeAngle: a light takes its cones as it records them, by the
+ *  rules the kit publishes for Light (`../../world/fields/fieldRanges.ts`, `LIGHT_OWN`: the outer
+ *  any angle above 0, the inner held from 0 to it); these two are the scene light's checks alone. */
 export const LIGHT_NUMBER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable`

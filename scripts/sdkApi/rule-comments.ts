@@ -60,6 +60,16 @@ export function declaredSentences(
   return [...new Set((own.length === 1 ? own : said).map(({ description }) => description))]
 }
 
+/** An `@unpublished` tag of a table, the reason no schema of the kit publishes some of its rules:
+ *  `field, field: reason` for those fields, or a reason alone for every rule of the table. */
+export function unpublishedOf(text: string): { fields: string[] | null; reason: string } {
+  const said = text.replace(/\s+/g, ' ').trim()
+  const named = /^([A-Za-z_$][\w$]*(?:\s*,\s*[A-Za-z_$][\w$]*)*)\s*:\s*(\S.*)$/.exec(said)
+  return named
+    ? { fields: named[1]!.split(/\s*,\s*/), reason: named[2]! }
+    : { fields: null, reason: said }
+}
+
 /** `text` as a block comment at `indent`: one line where it fits, else wrapped at the width, the
  *  lines after the first led by ` *  `. */
 export function commentLines(text: string, indent: string): string[] {
