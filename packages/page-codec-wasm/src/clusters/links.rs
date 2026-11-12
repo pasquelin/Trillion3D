@@ -6,11 +6,10 @@
 //! **A triangle of no area** (a source's). A triangle one of whose edges runs from a position to
 //! itself — two of its corners, or three, on one position — carries no surface: a source links
 //! none of its three edges, and none links them; the partition joins it to its part by locality
-//! alone (`clusters.rs`). Linked, a geometry whose lists are still zero, every vertex at one point,
-//! had each of its edges run back by every other and link it: the links as many as the edges
-//! squared, and its cut never came back. A re-split, a reduced group's few thousand triangles at
-//! most, links them as before, as does the border of its group
-//! (`geometry-rust/src/dag/border.rs`): the compiler's levels are built as they were.
+//! alone (`clusters.rs`). Linked, the edges of a geometry whose lists are still zero, every vertex
+//! at one point, would each run back every other and link it: as many links as edges squared, and
+//! a cut that never ends. A re-split, a reduced group's few thousand triangles at most, links
+//! them, as does the border of its group (`geometry-rust/src/dag/border.rs`).
 //!
 //! **Making a link** (`Links::link`). Two edges both without a direct link take each other as
 //! theirs; otherwise each is given the other as a further link, unless it already has it.
