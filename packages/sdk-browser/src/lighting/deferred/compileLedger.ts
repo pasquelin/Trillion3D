@@ -6,10 +6,17 @@
 
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 
+/** What waits for a compile in flight, raised as it is tracked again, never lowered: nothing — a
+ *  program started ahead (`track` unheld) —, a page's read — a program swapped in, the image drawn
+ *  without it until it lands (`followLanding`) —, or every frame (`track` held). */
+const AHEAD = 0,
+  SWAPPED = 1,
+  HELD = 2
+
 /** The compiles in flight on a device — a session's handle, or the device itself —, each with
- *  whether its frames wait for it and the name it was tracked under, and how many they wait for. */
+ *  what waits for it and the name it was tracked under, and how many the frames wait for. */
 type Ledger = {
-  compiles: Map<Promise<unknown>, { held: boolean; label: string }>
+  compiles: Map<Promise<unknown>, { waits: number; label: string }>
   held: number
   /** The label of the last compile the frames wait for of those in flight, `null` with none
    *  (`heldCompileLabel`): kept as they enter and leave, so a held frame reads it. */
@@ -75,8 +82,8 @@ export function askedWhileLoading(
  *  resources draws the view again. */
 export type LandingGate = { resourcesChanged(cause: number): void }
 
-/** A compile a swapped-in program waits on (`followCompile`). */
-type Compiling = { readonly pending: boolean; prepare(): Promise<unknown> }
+/** A compile a swapped-in program waits on (`followCompile`), and the name it is tracked under where the ledger holds none for it. */
+type Compiling = { readonly pending: boolean; readonly label?: string; prepare(): Promise<unknown> }
 
 /**
  * THE ONE FOLLOWER OF A SWAPPED-IN COMPILE — a program an image wanted and was drawn without, started after the session's first image
@@ -87,13 +94,18 @@ type Compiling = { readonly pending: boolean; prepare(): Promise<unknown> }
  * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) would wake its view itself:
  * none does today.
  */
-export function followCompile(pipeline: Compiling, ended: (landed: boolean) => void) {
-  if (!pipeline.pending) return false
-  pipeline.prepare().then(
+export const followCompile = (pipeline: Compiling, ended: (landed: boolean) => void) =>
+  !!follow(pipeline, ended)
+
+/** `followCompile`'s work: the compile followed, none where `pipeline` compiles no more. */
+function follow(pipeline: Compiling, ended: (landed: boolean) => void) {
+  if (!pipeline.pending) return undefined
+  const compile = pipeline.prepare()
+  compile.then(
     () => ended(true),
     () => ended(false),
   )
-  return true
+  return compile
 }
 
 /** The compiles followed to their landing (`followLanding`), each while it compiles. */
@@ -102,15 +114,24 @@ const followed = new WeakSet<object>()
 /**
  * `gate` told `cause` once `pipeline` lands, where it compiles still (`followCompile`): its landing draws the view again, a still one
  * too, as no frame asks it meanwhile. Followed once a compile — a lookup while it compiles, nothing once it ended —, for a caller that
- * asks at each frame's entry; a refused compile tells nothing.
+ * asks at each frame's entry; a refused compile tells nothing. In `device`'s ledger meanwhile as a program swapped in: no frame waits
+ * for it, a page's read does (`swapsSettled`).
  */
-export function followLanding(pipeline: Compiling, gate: LandingGate, cause: number) {
+export function followLanding(
+  device: GPUDevice,
+  pipeline: Compiling,
+  gate: LandingGate,
+  cause: number,
+) {
   if (followed.has(pipeline)) return
   const ended = (landed: boolean) => {
     followed.delete(pipeline)
     if (landed) gate.resourcesChanged(cause)
   }
-  if (followCompile(pipeline, ended)) followed.add(pipeline)
+  const compile = follow(pipeline, ended)
+  if (!compile) return
+  followed.add(pipeline)
+  enter(device, compile, SWAPPED, pipeline.label)
 }
 
 /**
@@ -125,7 +146,7 @@ export function compiledOrSwapped(
   cause: number,
 ) {
   if (pipeline.ready) return true
-  if (askedWhileLoading(device, pipeline)) followLanding(pipeline, gate, cause)
+  if (askedWhileLoading(device, pipeline)) followLanding(device, pipeline, gate, cause)
   return false
 }
 
@@ -185,6 +206,17 @@ export function track(
   held: boolean,
   label = UNNAMED,
 ) {
+  enter(device, compile, held ? HELD : AHEAD, label)
+}
+
+/** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered
+ *  once, raised where more waits for it, named `label` where given, else as it was. */
+function enter(
+  device: GPUDevice,
+  compile: Promise<unknown> | undefined,
+  waits: number,
+  label?: string,
+) {
   if (!compile) return
   const ledger = ledgerOf(device),
     known = ledger.compiles.get(compile)
@@ -192,12 +224,13 @@ export function track(
     const settled = () => untrack(device, compile)
     compile.then(settled, settled)
     ledger.asked++
-    ledger.lastAsked = label
-  } else if (known.held || !held) return
-  ledger.compiles.set(compile, { held, label })
-  if (!held) return
+    ledger.lastAsked = label ?? UNNAMED
+  } else if (known.waits >= waits) return
+  const named = label ?? known?.label ?? UNNAMED
+  ledger.compiles.set(compile, { waits, label: named })
+  if (waits < HELD) return
   ledger.held++
-  ledger.heldLabel = label
+  ledger.heldLabel = named
 }
 
 /** `compile` leaves `device`'s ledger: it settled, or its pipeline was made without it. A held one
@@ -207,11 +240,12 @@ function untrack(device: GPUDevice, compile: Promise<unknown>) {
     known = ledger?.compiles.get(compile)
   if (!ledger || !known) return
   ledger.compiles.delete(compile)
-  if (!known.held) return
+  if (known.waits < HELD) return
   ledger.held--
   ledger.heldLabel = null
   if (ledger.held)
-    for (const { held, label } of ledger.compiles.values()) if (held) ledger.heldLabel = label
+    for (const { waits, label } of ledger.compiles.values())
+      if (waits === HELD) ledger.heldLabel = label
 }
 
 /** The compiles `device` was ever asked, each counted once as it entered the ledger (`track`): a
@@ -231,7 +265,7 @@ export const heldCompileLabel = (device: GPUDevice | undefined) =>
 /** The labels of the compiles the frames of `device` wait for now, for a trace of why a frame was held. */
 export const heldCompiles = (device: GPUDevice | undefined) =>
   [...(device ? (ledgers.get(device)?.compiles ?? []) : [])]
-    .filter(([, { held }]) => held)
+    .filter(([, { waits }]) => waits === HELD)
     .map(([, { label }]) => label)
 
 /** Whether a compile the frames drawn on `device` wait for is in flight: the frame gate reads it at
@@ -242,10 +276,22 @@ export const pipelinesCompiling = (device: GPUDevice | undefined) =>
 /** Settles once every compile in flight on `device` has, refused ones included — those its frames
  *  wait for alone when `held` —; `undefined` when none is. Prepare's end and a held frame wait for
  *  those the frames wait for, so the first frame compiles none of what it binds and a candidate
- *  compiles on behind it; a capture's barrier waits for all. */
-export function pipelinesSettled(device: GPUDevice | undefined, held = false) {
+ *  compiles on behind it; a page's read waits for the programs swapped in too (`swapsSettled`). */
+export const pipelinesSettled = (device: GPUDevice | undefined, held = false) =>
+  settledFrom(device, held ? HELD : AHEAD)
+
+/** Settles once every program swapped in on `device` and followed to its landing (`followLanding`)
+ *  has landed or been refused, and every compile its frames wait for; `undefined` when none is in
+ *  flight. A barrier's (`barrierAnswer`): the image a page reads is drawn with the programs its scene
+ *  asks, where no interactive frame waits for them. */
+export const swapsSettled = (device: GPUDevice | undefined) => settledFrom(device, SWAPPED)
+
+/** Settles once every compile in flight on `device` that `least` or more waits for has; `undefined` when none is. */
+function settledFrom(device: GPUDevice | undefined, least: number) {
   const compiles = device && ledgers.get(device)?.compiles
   if (!compiles?.size) return undefined
-  const waits = [...compiles].filter(([, known]) => known.held || !held).map(([compile]) => compile)
+  const waits = [...compiles]
+    .filter(([, known]) => known.waits >= least)
+    .map(([compile]) => compile)
   return waits.length ? Promise.allSettled(waits).then(() => undefined) : undefined
 }

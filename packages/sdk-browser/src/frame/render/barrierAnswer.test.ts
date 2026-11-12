@@ -1,0 +1,99 @@
+// A page's read waits for the programs its scene asks that an interactive frame is drawn without: a light that changes the translucent
+// layers' key after the first image — a rectangle here — swaps their program in, no frame held (`compiledOrSwapped`); a capture of one
+// image asked right after is drawn again once it lands (`barrierAnswer`, `swapsSettled`), never read with the layers lit as before.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { camera, quadScene } from '../backend/testScenes.fixture.ts'
+import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
+import { prepareWebgpuBackend } from '../prepare/prepare.ts'
+import { directLightResources } from '../prepare/contractLight.ts'
+import { renderWebgpuPages } from './render.ts'
+import { flushWebgpuPages } from './flush.ts'
+import { captureColorView } from '../io/colorCapture.ts'
+import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
+import { createPageCache } from '../../geometry/streaming/pageCache.ts'
+import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
+
+/** A lamp the scene opens lit by: the layers' first program leaves the rectangle code out. */
+const LAMP: SceneLight = {
+  id: 'lamp',
+  kind: 'point',
+  position: [0, 0, 2],
+  color: [1, 1, 1],
+  intensity: 5,
+  range: 10,
+  castsShadow: false,
+}
+/** A rectangle added after the first image: the layers' key asks the rectangle code. */
+const PANEL: SceneLight = {
+  ...LAMP,
+  id: 'panel',
+  kind: 'rect',
+  direction: [0, 0, -1],
+  right: [1, 0, 0],
+  size: [1, 1],
+}
+
+/** The blend-only quad, one translucent layer, opened lit by `LAMP` on a device with the async compiles a browser's has, its first
+ *  image shown. */
+async function litPane() {
+  installGpuGlobals()
+  const gpu = fakeDevice({ ...BACKEND, asyncPipelines: true })
+  const scene = quadScene()
+  scene.metadata.primitives[0].pass = 'clustered-blend'
+  scene.material.transparent = true
+  scene.material.opacity = 0.5
+  const rt = createWebgpuPagesRuntime({
+    textureCaches: createTextureCaches(createPageCache()),
+    ...scene,
+    gpuDevice: gpu.device,
+    maxResidentPages: 2,
+    viewport: [32, 32],
+  })
+  rt.lights.store.add(LAMP)
+  await prepareWebgpuBackend(rt, gpu.device)
+  for (let i = 0; i < 2; i++) {
+    renderWebgpuPages(rt, camera())
+    await flushWebgpuPages(rt)
+  }
+  return { rt, gpu }
+}
+
+test('a capture of one image right after a rectangle light is added reads the layers lit by the program that shades it', async () => {
+  const { rt, gpu } = await litPane()
+  const programs = rt.vis.blendPipelines!
+  assert.equal(rt.blendState.blendGpu.length, 1, 'one translucent layer')
+  const inPlace = programs.lit(directLightResources(rt), rt.blendState.lobed)
+  // The rectangle's program compiles held apart until the test lets it land, as a slower compile would.
+  let release = () => {}
+  const apart = new Promise<void>((done) => (release = done))
+  const build = gpu.device.createRenderPipelineAsync.bind(gpu.device)
+  gpu.device.createRenderPipelineAsync = async (descriptor) => {
+    const label = String(descriptor.fragment?.module.label ?? descriptor.vertex.module.label)
+    if (label.startsWith('BLEND_') && !label.includes('RECTLESS')) await apart
+    return build(descriptor)
+  }
+  // The program the capture's last image lit the layers with.
+  const seen = { lit: undefined as unknown }
+  const lit = programs.lit
+  programs.lit = (key, lobed) => {
+    const drawn = lit(key, lobed)
+    if (rt.capture.capturing) seen.lit = drawn
+    return drawn
+  }
+  Object.assign(rt.context, { cutViewCaptureDelay: 1 })
+  rt.lights.store.add(PANEL)
+  let ended = false
+  const capturing = captureColorView(rt, camera(), { width: 16, height: 16 }).then(
+    () => void (ended = true),
+  )
+  for (let turn = 0; turn < 100 && !ended; turn++) await new Promise((next) => setImmediate(next))
+  assert.equal(ended, false, 'the read waits for the program the rectangle asks')
+  release()
+  await capturing
+  assert.notEqual(seen.lit, inPlace, 'the image read is lit by the rectangle’s program')
+  assert.equal(seen.lit, programs.lit(directLightResources(rt), rt.blendState.lobed))
+})

@@ -105,7 +105,7 @@ export const startDepthFold = (device: GPUDevice) => void stage(device).pipeline
 /** Where the pass compiles still, a frame that sorts with the depth in the table having wanted it (`prepareOit`): `gate` told once it lands, the layers
  *  drawn blended meanwhile then collected at a still view too (`followLanding`). */
 export const followDepthFold = (device: GPUDevice, gate: LandingGate) =>
-  followLanding(stage(device).pipeline, gate, CAUSE.blendPipelines)
+  followLanding(device, stage(device).pipeline, gate, CAUSE.blendPipelines)
 
 /** The pass's compile while it compiles: what a barrier waits for (`oitLanding`). */
 export function depthFoldLanding(device: GPUDevice) {
