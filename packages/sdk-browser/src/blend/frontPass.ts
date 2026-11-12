@@ -11,6 +11,9 @@ import { REFLECTION_GROUP } from '../lighting/reflections/viewLayout.ts'
 import { lightsFrontLayer } from '../lighting/manyLightsSampled/frame.ts'
 import { tracesTranslucent } from '../lighting/shadows/vsm/frame/vsmGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/translucency/stage.ts'
+import { frontStageOf } from './frontStage.ts'
+import { blendFrontLit } from './frontStageWgsl.ts'
+import type { BlendedSurface } from './pipelines.ts'
 
 /** The front pass's runs: no reflection read, near to far — the depth it writes rejects early
  *  what lies behind (`BlendRuns`). */
@@ -33,10 +36,16 @@ const frontRead = { outputs: 0 as FrontOutputs, traced: false }
  * the layer's normal and roughness.
  */
 function frontOutputsOf(rt: WebgpuPagesRuntime) {
-  const { gpu, blendState } = rt,
-    reflection = gpu.reflection
-  if (!reflection?.front.wanted || !rt.vis.blendPipelines || !blendState.blendGpu.length) return
-  const { frontLayer } = reflection.settings(rt.context, waterFrontOf(rt))
+  const { gpu, blendState } = rt
+  if (!gpu.reflection?.front.wanted || !rt.vis.blendPipelines || !blendState.blendGpu.length) return
+  return frontOutputsFor(rt, blendState.frontLit, blendState.frontOutputs)
+}
+
+/** What the front pass writes (`frontOutputsOf`) for transparents of which one is lit by the
+ *  sampled lighting where `lit`, whose front stage writes `stage` (`frontStageOf`), as the settings
+ *  read now; none where no feature reads it. */
+function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutputs) {
+  const { frontLayer } = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt))
   const sampledFront = lightsFrontLayer(rt)
   if (
     !frontLayer &&
@@ -48,12 +57,37 @@ function frontOutputsOf(rt: WebgpuPagesRuntime) {
     return
   frontRead.traced = frontLayer
   frontRead.outputs =
-    blendState.frontLit && sampledFront
+    lit && sampledFront
       ? 3
       : frontLayer || tracedTranslucencyTraced(rt)
-        ? (Math.max(blendState.frontOutputs, 1) as FrontOutputs)
+        ? (Math.max(stage, 1) as FrontOutputs)
         : 0
   return frontRead
+}
+
+/**
+ * What the first image of the blended `layers` about to join the pass binds that a frame starts only
+ * once they joined (`startProgramsAhead`) and that image then asks — the front stages they make the
+ * scene's transparents reach (`frontOutputsOf`), the water's cut set too, and the depth stage of the
+ * translucent object shadows where the programs cast them (`startObjectShadowStage`) —, compiled
+ * before they join (`layersCompiled`, `growth.ts`), no frame waiting: the old class is drawn
+ * meanwhile, and the image they join in finds them made. The view's front layer itself is made full
+ * size before they join (`waitsForFrontDepth`).
+ */
+export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly BlendedSurface[]) {
+  const pipelines = rt.vis.blendPipelines
+  if (!pipelines || !rt.gpu.reflection) return undefined
+  // As the records will read them (`writeBlendRecords`): a sky surface is a layer of none.
+  const drawn = layers.filter((layer) => layer.surface.sky !== true),
+    lit = rt.blendState.frontLit || drawn.some((layer) => blendFrontLit(layer.surface)),
+    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs
+  const outputs = frontOutputsFor(rt, lit, stage)?.outputs,
+    front = outputs === undefined ? undefined : pipelines.front(outputs)
+  return Promise.all([
+    front?.prepare(),
+    front && pipelines.water?.exclusion && pipelines.front(outputs!, true).prepare(),
+    pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
+  ])
 }
 
 /** By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the front stages the scene's transparents reach compiled

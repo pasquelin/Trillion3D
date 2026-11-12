@@ -27,7 +27,9 @@ export type ReachedBy = {
  * grows. Prepare compiles that set off the frame; a variant, a responsiveness, a display filter or a
  * holdout that appears later (`reach`) starts its own compile at once, off the thread, in every program
  * that listens (`onChange`), at a frame's entry (`askBlendReach`) with the frames waiting for it. A
- * draw that gets there before the compile lands skips the one pipeline it lacks.
+ * draw that gets there before the compile lands skips the one pipeline it lacks. What a layer that
+ * has not joined yet reaches (`announce`) is started in every program, no frame waiting: the layer
+ * joins once it landed.
  */
 export function createReach(first: ReachedBy) {
   const state: Reached = {
@@ -38,7 +40,8 @@ export function createReach(first: ReachedBy) {
     filtered: first.filtered,
     holdout: first.holdout ?? false,
   }
-  const changes = createListeners<[]>()
+  /** Each program told whether the frames wait for its compile, which it adds to the list. */
+  const changes = createListeners<[held: boolean, compiles: Promise<unknown>[]]>()
   /** The size of the set the programs were last told of. */
   let told = 0
   const size = () =>
@@ -51,8 +54,11 @@ export function createReach(first: ReachedBy) {
   told = size()
   return {
     state,
-    onChange: (listener: () => Promise<unknown>) =>
-      void changes.subscribe(() => void listener().catch(() => undefined)),
+    /** `listener` compiles what the set reaches now, the frames waiting for it where `held`. */
+    onChange: (listener: (held: boolean) => Promise<unknown>) =>
+      void changes.subscribe(
+        (held, compiles) => void compiles.push(listener(held).catch(() => undefined)),
+      ),
     /** Widens the set by what a frame or a change of the plan now asks for. `quiet`: the programs are not told (`announce` tells them), for a widening whose compile the caller awaits itself. */
     reach(
       next: {
@@ -74,13 +80,17 @@ export function createReach(first: ReachedBy) {
       if (next.holdout) state.holdout = true
       if (quiet || size() === before) return
       told = size()
-      changes.emit()
+      changes.emit(true, [])
     },
-    /** Tells the programs of a quiet widening once its compile landed: the other programs of the set compile what it reached. */
+    /** Tells the programs of a quiet widening once its compile landed: the other programs of the set
+     *  compile what it reached, no frame waiting — the layer it was made for is in no image yet —,
+     *  and the returned promise settles once they all have. */
     announce() {
-      if (size() === told) return
+      if (size() === told) return undefined
       told = size()
-      changes.emit()
+      const compiles: Promise<unknown>[] = []
+      changes.emit(false, compiles)
+      return Promise.all(compiles)
     },
   }
 }
