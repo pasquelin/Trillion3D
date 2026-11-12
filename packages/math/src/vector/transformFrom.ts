@@ -3,9 +3,9 @@ import type { NumberSink } from '../matrix/matrix4.ts'
 /**
  * A POINT OR A DIRECTION TAKEN BY A COLUMN-MAJOR 4×4 MATRIX, READ FROM AN ARRAY AND WRITTEN TO ONE:
  * the forms a frame's path calls. `transformAffinePoint` and `transformDirectionRow` take the
- * vector as three numbers and hand each row back as one, and V8 boxes every number a call it does
- * not inline takes or returns; these read the three where they lie and write the three where they
- * go, so no number crosses a call. Each row is summed as `transformPointRowOf` and
+ * vector as three numbers and hand each row back as one; these read the three where they lie and
+ * write the three where they go, so no number crosses a call (docs/engine/rules-across-files.md,
+ * "No garbage in a frame"). Each row is summed as `transformPointRowOf` and
  * `transformDirectionRowOf` sum it — the same terms in the same order, so the same bits for every
  * input (`transformFrom.test.ts`) —, and the three are read before the first write: `out` may be
  * `p`.

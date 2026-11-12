@@ -7,27 +7,26 @@ import type { SurfaceOverlap } from './surfaceQueries.ts'
 import { eachWorld, forgetTested, one, OWN, testOne, type Models } from './surfaceWalk.ts'
 import { boxOverlap } from './surfaceTree.ts'
 
-/** Scratch: the box `boundsOf` makes, read before its next call; the query's box in an object's own
- *  frame; a corner taken by a matrix; a world into a tile's frame, and a tile's into the world. */
+/** Scratch: the query's box in a model's or a tile's frame, read before the next is made there;
+ *  its box in an object's own frame, read through the object's walk; a corner taken by a matrix; a
+ *  world into a tile's frame, and a tile's into the world. */
 const bounds = new Float64Array(6),
   ownBounds = new Float64Array(6),
   corner = new Float64Array(3),
   toTile = new Float64Array(16),
   toWorld = new Float64Array(16)
 
-/** The box of the points `corners`, each taken by `m`, into `bounds`: each corner from its array
- *  to `corner` (`transformAffinePointFrom`, the bits of `transformAffinePoint`), no number through
- *  a call. */
-function boundsOf(corners: BoxQuery['box']['corners'], m: ArrayLike<number>) {
-  bounds.fill(Infinity, 0, 3).fill(-Infinity, 3)
+/** The box of the points `corners`, each taken by `m` (`transformAffinePointFrom`), into `out`. */
+function boundsOf(out: Float64Array, corners: BoxQuery['box']['corners'], m: ArrayLike<number>) {
+  out.fill(Infinity, 0, 3).fill(-Infinity, 3)
   for (let k = 0; k < corners.length; k++) {
     transformAffinePointFrom(corner, 0, m, corners[k], 0)
     for (let a = 0; a < 3; a++) {
-      bounds[a] = Math.min(bounds[a], corner[a])
-      bounds[3 + a] = Math.max(bounds[3 + a], corner[a])
+      out[a] = Math.min(out[a], corner[a])
+      out[3 + a] = Math.max(out[3 + a], corner[a])
     }
   }
-  return bounds
+  return out
 }
 
 /** Whether the box `a`, six numbers, meets the box at word `at` of `boxes`: a NaN bound meets
@@ -49,12 +48,12 @@ function metAt(
   placed: Float64Array,
 ): SurfaceOverlap | null {
   const { model, held, collides } = one
-  if (!meet(boundsOf(box.corners, back), held.box)) return null
+  if (!meet(boundsOf(bounds, box.corners, back), held.box)) return null
   for (let k = 0; k < held.tiles.length; k++) {
     const tile = held.tiles[k]
     if (collides && !collides.holds(tile.node)) continue
     multiplyMatrix4(toTile, tile.inverse as Float64Array, back)
-    const cull = boundsOf(box.corners, toTile)
+    const cull = boundsOf(bounds, box.corners, toTile)
     if (!meet(cull, tile.tree.boxes)) continue
     multiplyMatrix4(toWorld, placed, tile.placement as Float64Array)
     const rank = boxOverlap(tile.tree, cull, box, toWorld)
@@ -81,8 +80,7 @@ const asked: { query: BoxQuery | undefined; found: SurfaceOverlap | null } = {
 
 /** The box under way's own box in an object's frame, `back` that frame's inverse. */
 function boxInto(back: Float64Array) {
-  const b = boundsOf(asked.query!.box.corners, back)
-  for (let k = 0; k < 6; k++) ownBounds[k] = b[k]
+  boundsOf(ownBounds, asked.query!.box.corners, back)
 }
 
 /** Whether the box under way meets, in an object's frame, the copy's box at word `at` of `boxes`:
