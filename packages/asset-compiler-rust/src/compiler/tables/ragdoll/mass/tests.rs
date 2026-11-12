@@ -194,6 +194,26 @@ fn a_skeleton_naming_no_shoulder_is_measured_by_its_skin() {
 }
 
 #[test]
+fn a_staff_of_its_own_never_makes_a_skin_measured_body_taller() {
+    // No part nor bone of an upper arm, the skin of a body 1.5 m tall, and a staff of its own, an
+    // `other` part, from 0.5 m to 2.2 m: 75 × (1.5 / 1.8)³ kg in all, the staff's share of them,
+    // never the mass of a body 2.2 m tall.
+    let (mut parts, mut bones, mut body) = armless(1.8, 1.5);
+    parts.push(part(0.5, 2.2));
+    bones.push(bone([0.0; 3]));
+    body.push((Role::Other, 0));
+    assert!(weighs_as_tall(&weigh(parts, &bones, &body), 1.5));
+}
+
+#[test]
+fn a_skin_of_no_height_weighs_as_the_reference_height() {
+    // No part nor bone of an upper arm, every vertex on the ground: no height to read, the body
+    // weighs as one 1.8 m tall, 75 kg.
+    let (parts, bones, body) = armless(1.8, 0.0);
+    assert!(weighs_as_tall(&weigh(parts, &bones, &body), 1.8));
+}
+
+#[test]
 fn a_body_lying_weighs_as_standing() {
     // The body 1.6 m tall resting along the model's depth, its skin with it: its shoulders 1.6 m ×
     // 0.779 from its ankles in space, though at one height.
