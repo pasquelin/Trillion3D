@@ -13,7 +13,7 @@ import { placementIndex, placementRows } from './loadedModel.ts'
 import type { RecordDraws } from './models.ts'
 import { eachCellRow } from './modelInstanceCell.ts'
 import { fadeGroupOf, forgetFadeGroup } from './copyFades.ts'
-import { densityOf, forgetDensity } from './copyDensity.ts'
+import { densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
 /** Each model's instances' random numbers, and the seed and count they were drawn for. */
@@ -92,13 +92,34 @@ export function copyData(model: ModelInstances) {
 /** What a write of a model's copies gives each (`copyData`). */
 export type CopyData = ReturnType<typeof copyData>
 
+/** What a query reads of a model's copies (`keptCopies`): their random numbers and their density,
+ *  written over at each query, and the rule over both. */
+type KeptCopies = {
+  random: Float32Array
+  scale: number
+  readonly kept: (at: number) => boolean
+}
+const keptOf = new WeakMap<ModelInstances, KeptCopies>()
+
 /** Whether each copy of `model` is drawn at its world's foliage density, by the rule its rows are
  *  (`CopyData.kept`): what a query of the copies' surface reads apart from a write
- *  (`../../../foliage/copyIndex.ts`). */
+ *  (`../../../foliage/copyIndex.ts`). It reads the density and follows nothing — a query writes no
+ *  row, so a new density has none of it to write again, and a model destroyed unplaced is held by
+ *  none —; one record a model, written over at each query. */
 export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
-  const random = randomsOf(model),
-    scale = densityOf(model)
-  return { kept: (at: number) => keptAt(random[at], scale) }
+  let held = keptOf.get(model)
+  if (!held) {
+    const made: KeptCopies = {
+      random: randomsOf(model),
+      scale: 1,
+      kept: (at) => keptAt(made.random[at], made.scale),
+    }
+    keptOf.set(model, (held = made))
+  }
+  const settings = scalingSettings(model)
+  held.random = randomsOf(model)
+  held.scale = settings ? settings.get('foliageDensityScale') : 1
+  return held
 }
 
 /** No copy's centre: the origin. */
@@ -166,7 +187,7 @@ function clear(rows: PlacementRows, from: number, to: number) {
 export function forgetCopies(model: ModelInstances, draws: Pick<RecordDraws, 'rowed'>) {
   const first = placementIndex(model),
     end = first + placementRows(model)
-  for (const source of draws.rowed) clear(source.rows, first, end)
+  for (let s = 0; s < draws.rowed.length; s++) clear(draws.rowed[s]!.rows, first, end)
   eachCellRow(model, 0, end - first - 1, ({ rows }, at) => clear(rows, at, at + 1))
   forgetFadeGroup(model)
   forgetDensity(model)

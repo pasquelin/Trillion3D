@@ -15,6 +15,10 @@ import { resultLevels } from '../../../../../sdk-core/src/runtime/benchmarkResul
 import { createWorldSettings } from '../settings.ts'
 import { registerWorld } from '../session.ts'
 import { densityOf } from './copyDensity.ts'
+import { keptCopies } from './copyData.ts'
+import { ModelInstances } from './modelInstances.ts'
+import { loadedModel, meshLinks } from './models.fixture.ts'
+import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLink.ts'
 import type { WorldParts } from '../worldParts.ts'
 
 await families.modelCopies.load()
@@ -70,6 +74,28 @@ test('copies that scale follow their world’s density from their first write, t
   const away = placedCopies(2).copies
   away.enableDensityScaling = true
   assert.equal(densityOf(away), 1, 'in no world: every copy')
+})
+
+test('a query reads the density of copies never placed and follows none: destroyed unplaced, none holds them', () => {
+  const { grass, models, settings } = copies()
+  // Copies of another model in the same world, which no write placed: what a query alone reads.
+  const lone = new ModelInstances(loadedModel(meshLinks(1)).loaded, 8)
+  grass.parent!.add(lone)
+  const told: [number, number][] = []
+  lone._link = {
+    instances: (_, from, to) => void told.push([from, to]),
+  } as Partial<SceneLink> as SceneLink
+  lone.enableDensityScaling = true
+  const kept = () => [0, 1, 2, 3, 4, 5, 6, 7].map(keptCopies(lone).kept)
+  settings.set('foliageDensityScale', 0, 'page')
+  assert.deepEqual(kept(), Array(8).fill(false), 'its world’s density read: none at 0')
+  settings.set('foliageDensityScale', 1, 'page')
+  assert.deepEqual(kept(), Array(8).fill(true), 'every copy at 1')
+  told.length = 0
+  // Destroyed never placed: its world forgets nothing of it (`unplace`), having held nothing.
+  models.unplace(lone)
+  settings.set('foliageDensityScale', 0.3, 'page')
+  assert.deepEqual(told, [], 'no density followed it')
 })
 
 test('the benchmark gives the foliage the reference’s graphics row, 18 42 115', () => {
