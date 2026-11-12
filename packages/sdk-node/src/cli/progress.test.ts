@@ -193,6 +193,7 @@ test("the scene tables' warnings are told by their code and their words", () => 
   const out = capture()
   const progress = createTerminalProgress({ label: 'yard', stream: out.stream, verbose: true })
   const message = 'animation 0 ("walk"): extras.events[1] has no name: left out'
+  const glass = 'material glass: its iridescence is kept, not drawn'
   progress.event({
     event: 'progress',
     job: 'job',
@@ -200,12 +201,15 @@ test("the scene tables' warnings are told by their code and their words", () => 
     warnings: [
       { code: 'ANIMATION_EVENT_IGNORED', animation: 0, message },
       { code: 'SKY_EXTRA_IGNORED', material: 2, message: 'material 2: extras.sky' },
+      { code: 'gltf-iridescence-not-drawn', material: 0, message: glass },
     ],
   })
   progress.event({ event: 'complete', job: 'job', ratio: 1, pointer: { primitives: 0 } })
   const text = out.text()
   assert.match(text, /⚠ yard T3D-W\d{3} ANIMATION_EVENT_IGNORED ×1: /)
   assert.match(text, /⚠ yard T3D-W\d{3} SKY_EXTRA_IGNORED ×1: /)
+  assert.match(text, /⚠ yard T3D-W226 gltf-iridescence-not-drawn ×1: /)
   assert.ok(text.includes(`\n    ANIMATION_EVENT_IGNORED: ${message}\n`), text)
+  assert.ok(text.includes(`\n    gltf-iridescence-not-drawn: ${glass}\n`), text)
   assert.doesNotMatch(text, /undefined|Worst/)
 })

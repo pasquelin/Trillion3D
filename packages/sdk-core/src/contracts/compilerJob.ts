@@ -28,14 +28,19 @@ import type { JobSnapshot } from '../runtime/jobs/jobs.ts'
 
 /** A warning of the scene tables, on the `tables` phase's event: a material's `extras` the job did
  *  not follow (`RESPONSIVE_EXTRA_IGNORED`, `SKY_EXTRA_IGNORED`), a masked material read at a texture
- *  set past the eight a vertex carries (`RAY_TRACING_TEXCOORD_OUT_OF_RANGE`), or a clip's event left
- *  out (`ANIMATION_EVENT_IGNORED`, docs/compiler/clip-events.md); the job goes on. */
+ *  set past the eight a vertex carries (`RAY_TRACING_TEXCOORD_OUT_OF_RANGE`), a material's glTF
+ *  extension the image does not show (`gltf-specular-color-not-drawn`,
+ *  `gltf-iridescence-not-drawn`, `gltf-sheen-dropped`), or a clip's event left out
+ *  (`ANIMATION_EVENT_IGNORED`, docs/compiler/clip-events.md); the job goes on. */
 export interface TablesWarning {
   /** Which warning. */
   code:
     | 'RESPONSIVE_EXTRA_IGNORED'
     | 'SKY_EXTRA_IGNORED'
     | 'RAY_TRACING_TEXCOORD_OUT_OF_RANGE'
+    | 'gltf-specular-color-not-drawn'
+    | 'gltf-iridescence-not-drawn'
+    | 'gltf-sheen-dropped'
     | 'ANIMATION_EVENT_IGNORED'
   /** The rank of the material it is about, for a material's. */ material?: number
   /** The rank of the animation it is about, for a clip's event. */ animation?: number
