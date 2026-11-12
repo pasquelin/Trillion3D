@@ -16,6 +16,7 @@ import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,
+  LAMP_SHADOWS,
   MEMBERS,
   SUN,
   gridScene,
@@ -37,11 +38,17 @@ const STILL_SCENES: Record<
   },
   'a lamp near the view, none distant': {
     members: () => [MEMBERS.floor(), MEMBERS.caster()],
-    options: { lights: [SUN, FRONT_LAMP], settings: { shadowDistantLightMode: 0 } },
+    options: {
+      lights: [SUN, FRONT_LAMP],
+      settings: { ...LAMP_SHADOWS, shadowDistantLightMode: 0 },
+    },
   },
   'the lamp distant': {
     members: () => [MEMBERS.floor(), MEMBERS.caster()],
-    options: { lights: [SUN, FRONT_LAMP], settings: { shadowDistantLightMode: 2 } },
+    options: {
+      lights: [SUN, FRONT_LAMP],
+      settings: { ...LAMP_SHADOWS, shadowDistantLightMode: 2 },
+    },
     distant: 1,
   },
   'a translucent pane drawn sorted': {
