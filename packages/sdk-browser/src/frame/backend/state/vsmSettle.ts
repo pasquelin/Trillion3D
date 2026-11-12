@@ -9,7 +9,8 @@ import type { VsmFramePlan } from '../../../lighting/shadows/vsm/frameSetup.ts'
  *
  * A frame is a cause when it can draw pages the image has not shown yet: an invalidation, a light
  * whose maps keep their pages starting uncached or invalidated, the global resolution bias moved by
- * the budget feedback, a raster skipped. The maps are settled once a count read back from a frame at or after
+ * the budget feedback, a raster skipped, a distant light kept stale until its turn in the schedule
+ * draws it again. The maps are settled once a count read back from a frame at or after
  * the last cause says no page was drawn.
  *
  * The maps have arrived once a count is read back from a frame at or after the last cause other
@@ -59,7 +60,9 @@ export const createVsmSettle = (): VsmSettle => ({
 /**
  * Frame `frame`'s plan is done: notes a cause when it invalidated pages (`invalidations` threads),
  * starts or restarts uncached a light whose maps keep their pages (`plan.uncachedDrawn`, read before
- * the raster marked the lights rendered), changes the resolution bias, or skipped its raster.
+ * the raster marked the lights rendered), changes the resolution bias, or skipped its raster — and
+ * while a distant light it holds is owed its turn (`plan.distantOwed`): its map stale until the turn
+ * draws it, as a caster's invalidated pages are until they are drawn, a cause and no arrival.
  */
 export function noteVsmFrame(
   settle: VsmSettle,
@@ -73,7 +76,7 @@ export function noteVsmFrame(
   const arrival = !rendered || lodBias !== settle.lodBias || plan.uncachedDrawn
   settle.lodBias = lodBias
   if (arrival) settle.arrivalFrame = frame
-  if (arrival || invalidations > 0) settle.causeFrame = frame
+  if (arrival || invalidations > 0 || plan.distantOwed) settle.causeFrame = frame
   if (plan.overflow || plan.projectionCount === 0) noteNoMapFrame(settle, frame)
 }
 

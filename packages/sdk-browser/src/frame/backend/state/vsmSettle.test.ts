@@ -78,6 +78,24 @@ test('casters that move invalidate pages every frame: the maps never settle, yet
   }
 })
 
+test('a distant lamp owed its turn is a cause as an invalidation is, never an arrival: the maps wait for its turn, yet they arrive', () => {
+  const settle = createVsmSettle()
+  const staging = {} as GPUBuffer
+  const owed = { ...planOf(), distantOwed: true } as VsmFramePlan
+  noteVsmFrame(settle, 1, planOf(), 0, 0, true)
+  for (let frame = 2; frame <= 4; frame++) {
+    noteVsmFrame(settle, frame, owed, 0, 0, true)
+    stampVsmStats(settle, staging, frame - 1)
+    landVsmStats(settle, staging, 0)
+    assert.ok(vsmUnsettled(settle, true), `frame ${frame}: the lamp's turn still to come`)
+    assert.ok(vsmArrived(settle, true), `frame ${frame}: drawn as the image asks them`)
+  }
+  noteVsmFrame(settle, 5, planOf(), 0, 0, true)
+  stampVsmStats(settle, staging, 5)
+  landVsmStats(settle, staging, 0)
+  assert.ok(!vsmUnsettled(settle, true), 'its turn taken, a count after it draws no page')
+})
+
 test('the maps arrive again after a cause other than an invalidation: the bias moved, a raster skipped', () => {
   const settle = createVsmSettle()
   const staging = {} as GPUBuffer
