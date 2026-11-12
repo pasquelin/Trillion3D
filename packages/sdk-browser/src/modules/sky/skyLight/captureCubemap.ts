@@ -99,6 +99,9 @@ export function createCubemapCapture(
       fraction = next && destination.done ? Math.min(next.fraction, 1) : 0
     },
     reset() {
+      // The cube the light read goes with its targets: a light gone the rays have not read, told
+      // once (`landed`), as `letGo` tells it; a cube made again in its place tells its own.
+      if (source.done) shared.landed()
       for (const h of [source, destination]) {
         h.key = h.sliced = undefined
         h.done = false
