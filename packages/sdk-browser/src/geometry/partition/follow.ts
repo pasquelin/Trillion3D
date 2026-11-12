@@ -241,15 +241,12 @@ const openSlots = (w: Writes, opened: Set<Object3D>) => {
 }
 
 /** The rows held under `refused`, parents the composition gave no slot, each written at its
- *  parent's world times its local — the pose a row takes before any composition (`write`), the
- *  product the composition makes of the same factors —: each frame they stand where they are drawn
- *  until their slots are made. */
+ *  parent's world times its local (`writePosed`): each frame they stand where they are drawn until
+ *  their slots are made. */
 function writeRefused(w: Writes, refused: ReadonlySet<Object3D>) {
   if (!refused.size) return
   for (const placements of w.held())
-    for (const at of placements)
-      if (refused.has(at.parent))
-        writeRow(w, at, multiplyMatrix4(w.product, worldOf(w, at.parent), at.local))
+    for (const at of placements) if (refused.has(at.parent)) writePosed(w, at)
 }
 
 /** Row `placement` on each link of its mesh, by the one row writer (`writePlacementRow`): shown
@@ -265,6 +262,12 @@ const writeRow = (w: Writes, placement: Placement, pose: Float64Array | null) =>
   })
 }
 
+/** Row `at` at its parent's world times its local (`writeRow`): the pose a row takes where no
+ *  composition holds it — before any (`write`), or refused one (`writeRefused`) —, the product the
+ *  composition makes of the same factors. */
+const writePosed = (w: Writes, at: Placement) =>
+  writeRow(w, at, multiplyMatrix4(w.product, worldOf(w, at.parent), at.local))
+
 /** Row `placement`: its flags, and — `linking` — its link to its parent, made at the next
  *  `settle`. While no composition exists yet (`prime` places the cells before any engine reads
  *  the rows) it takes the pose the session opens on, `parent · local`; once the session
@@ -272,8 +275,7 @@ const writeRow = (w: Writes, placement: Placement, pose: Float64Array | null) =>
 const write = (w: Writes, placement: Placement, linking = true) => {
   const { mesh, row, parent, local } = placement
   w.parents.add(parent)
-  if (!w.frame.compose)
-    return writeRow(w, placement, multiplyMatrix4(w.product, worldOf(w, parent), local))
+  if (!w.frame.compose) return writePosed(w, placement)
   if (linking) {
     const { pending } = w.frame.composed!
     const list = entryOf(pending, parent, newLinks)
