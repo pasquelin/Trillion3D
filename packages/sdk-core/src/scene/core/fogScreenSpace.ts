@@ -15,18 +15,20 @@ import { nonNegativeSetting, numberSetting, rulesOf } from '../../contracts/sett
 
 /** The screen-space scattering of a height fog (`SceneHeightFog.screenSpaceScattering`). */
 export interface SceneFogScreenSpaceScattering {
-  /** The share of the lit image injected into the blur, from 0: 0 scatters the fog's light alone, 1
-   *  the fog's and the image's, above 1 more of the image where the fog is thin (never more than the
-   *  image holds). 1 by default. */
+  /** Share of the lit image injected into the blur, at least 0: 0 scatters the fog's light alone, 1
+   *  the fog's and the image's, above 1 more of the image where the fog is thin, never more than
+   *  the image holds. Takes a finite number of at least 0. @defaultValue 1 */
   sceneColorScatteringAmountScale?: number
-  /** The power applied to the amount of the image scattered once the scale has set it, from 0: below 1
-   *  scatters more where the fog is thin. 1 by default. */
+  /** Power on the amount of the image scattered once the scale has set it, at least 0: below 1
+   *  scatters more where the fog is thin. Takes a finite number of at least 0. @defaultValue 1 */
   sceneColorScatteringAmountPower?: number
-  /** The scale of the spread: it scales the level of the blurred texture a pixel reads, from 0; higher
-   *  makes the scene and the thick fog fuzzier, too high leaves halos at depth edges. 0.1 by default. */
+  /** Scale of the spread, at least 0: the level of the blurred texture a pixel reads; higher makes
+   *  the scene and the thick fog fuzzier, too high leaves halos at depth edges. Takes a finite
+   *  number of at least 0. @defaultValue 0.1 */
   spreadScale?: number
-  /** How much of the blurrier levels is injected back into the sharper ones when the blurred texture
-   *  is built, in [0, 1]: 1 makes the scattering one average colour. 0.5 by default. */
+  /** How much of the blurrier levels is injected back into the sharper ones as the blurred texture
+   *  is built, 0 to 1: 1 makes the scattering one average colour. Takes a number from 0 to 1.
+   *  @defaultValue 0.5 */
   blurControl?: number
 }
 
@@ -77,8 +79,8 @@ const SCREEN_SPACE_RANGES = {
 export const FOG_SCREEN_SPACE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Share of the lit image injected into the blur, at least 0: 0 scatters the fog's light alone,
-     *  1 the fog's and the image's, above 1 more of the image where the fog is thin. Takes a finite
-     *  number of at least 0. @defaultValue 1 */
+     *  1 the fog's and the image's, above 1 more of the image where the fog is thin, never more
+     *  than the image holds. Takes a finite number of at least 0. @defaultValue 1 */
     sceneColorScatteringAmountScale: nonNegativeSetting(
       'sceneColorScatteringAmountScale',
       FOG_SCREEN_SPACE_DEFAULTS.sceneColorScatteringAmountScale,

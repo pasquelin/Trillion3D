@@ -14,14 +14,15 @@ import { ANY_NUMBER, numberSetting, rulesOf } from '../../contracts/settingRules
 
 /** The second layer of a height fog (`SceneHeightFog.secondLayer`). */
 export interface SceneSecondLayer {
-  /** The density at its base height, per metre, ≥ 0; 0, the default, is no second layer. Held to
-   *  1 at every run. */
+  /** Density of the second layer at its base, per metre, held to 0 to 1 at every run: a value past
+   *  1 reads as 1; 0, the default, is no second layer. Takes a number from 0 to 1. @defaultValue
+   *  0 */
   baseDensity?: number
-  /** How fast its density falls off with height, per metre, ≥ 0: it halves every `1 / falloff`
-   *  metres; 0.02 by default. Held to 0.2 at every run. */
+  /** How fast the second layer thins out with height, per metre, held to 0 to 0.2 at every run: it
+   *  halves every 1 / falloff metres. Takes a number from 0 to 0.2. @defaultValue 0.02 */
   falloff?: number
-  /** Where its base lies above the first layer's `baseHeight`, metres, negative below; 0 by
-   *  default. */
+  /** Where the second layer's base lies above the first layer's baseHeight, in metres, negative
+   *  below. @defaultValue 0 */
   heightShift?: number
 }
 
