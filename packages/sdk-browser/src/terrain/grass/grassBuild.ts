@@ -66,8 +66,10 @@ function normalOf(ux: number, uy: number, uz: number, vx: number, vy: number, vz
 /**
  * The terrain at local point `(x, z)` into `at`, as the reference samples a landscape for its grass:
  * the layer's weight bilinear between the four samples about it, the height on the triangle of
- * their quad it falls in — every quad cut along its diagonal from its lowest sample, as drawn —,
- * that triangle's normal (straight up on a sample's row or column, where it has none, as the
+ * their quad it falls in — every quad cut along the diagonal from its first sample to its last, its
+ * least x and z to its most, as the mesh cuts it (`levelIndices`) —, a point on that diagonal read
+ * on the triangle of its first row's two samples, its height and its normal alike; that
+ * triangle's normal (straight up on a sample's row or column, where it has none, as the
  * reference's), and whether the quad is a hole. On the grid: a terrain's offsets move its drawn
  * samples, never its grass, as they never move its collision.
  */
@@ -97,9 +99,10 @@ function sampleAt(data: TerrainSamples, layer: number, x: number, z: number) {
       : h[s11] * (1 - fx) + h[s21] * (fx - fz) + h[s22] * fz
   const across = (i2 - i1) * quad,
     along = (j2 - j1) * quad
+  // The triangle the height was read on, the diagonal's points included.
   if (across === 0 || along === 0) at.set(UP, NORMAL)
-  else if (fx > fz) normalOf(0, h[s22] - h[s21], along, -across, h[s11] - h[s21], 0)
-  else normalOf(0, h[s11] - h[s12], -along, across, h[s22] - h[s12], 0)
+  else if (fx < fz) normalOf(0, h[s11] - h[s12], -along, across, h[s22] - h[s12], 0)
+  else normalOf(0, h[s22] - h[s21], along, -across, h[s11] - h[s21], 0)
   at[HOLE] =
     data.holeCount > 0 &&
     data.holes[within(j1, samplesZ - 1) * (samplesX - 1) + within(i1, samplesX - 1)] !== 0
@@ -247,7 +250,8 @@ function* gridCopies(
 
 /** The copies of `v` at the points of the Halton sequence from `piece.halton` (`bUseGrid` off),
  *  bases 2 along x and 3 along z, each kept or not (`keeps`) and its matrix written at once. A pause
- *  after every `cells` points. */
+ *  after every `cells` points. The copies kept are a view of the matrices written, never a copy:
+ *  their placing copies them once more into its instances. */
 function* haltonCopies(
   data: TerrainSamples,
   layer: number,
@@ -265,7 +269,7 @@ function* haltonCopies(
     if (keeps(v, next)) writeCopy(out, count++, v, next, x, z)
     if (i % n === n - 1) yield
   }
-  return out.slice(0, 16 * count)
+  return out.subarray(0, 16 * count)
 }
 
 /**
