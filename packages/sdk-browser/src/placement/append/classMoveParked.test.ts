@@ -163,6 +163,7 @@ test('a generation parked before its rows grew, which no move back can draw agai
   await imagesUntil(rt, () => still(rt))
   const rows = source.rows!,
     grown = growPlacementRows(rows, 2)
+  grown.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1], 16)
   grown.live[1] = 1
   webgpuPlacementApi(rt).growPlacements(rows, grown)
   drawSourceOf(source.node!, { meshes: 7, primitives: 0, placements: grown })
