@@ -62,7 +62,7 @@ test('let go by the level of detail, a limp ragdoll takes no hit: none written, 
   assert.deepEqual(ofOp(taken(page.writer), OP.impulseAt), [], 'none kept')
 })
 
-test('a hit on a part named strikes that part, wherever its point is nearest; a part not its own is refused', () => {
+test('a hit or a shot on a part named strikes that part, wherever its point is nearest; a part not its own is refused', () => {
   const page = ragdollPage()
   const { ragdoll } = page.place()
   ragdoll.mode = 'limp'
@@ -78,11 +78,19 @@ test('a hit on a part named strikes that part, wherever its point is nearest; a 
   const struck = ofOp(taken(page.writer), OP.impulseAt).map(({ words }) => words[1])
   const [chest, named] = [ragdoll.part('chest'), head].map((part) => part._engine & BODY_INDEX)
   assert.deepEqual(struck, [chest, named, named])
-  const other = ragdollPage().place().ragdoll.part('head')
-  for (const part of [other, 99, -1, 0.5])
-    assert.throws(() => ragdoll.hit(point, { x: 0, y: 0, z: -40 }, part), RangeError, String(part))
+  assert.equal(ragdoll.shot(point, { x: 0, y: 0, z: -40 }).role, 'chest')
+  assert.equal(ragdoll.shot(point, { x: 0, y: 0, z: -40 }, { snap: 1 }, head), head)
   page.frame()
-  assert.deepEqual(ofOp(taken(page.writer), OP.impulseAt), [], 'nothing queued')
+  const shots = ofOp(taken(page.writer), OP.ragdollShot).map(({ words }) => words[2])
+  assert.deepEqual(shots, [ragdoll.part('chest').index, head.index], "each shot's part")
+  const other = ragdollPage().place().ragdoll.part('head')
+  for (const part of [other, 99, -1, 0.5]) {
+    assert.throws(() => ragdoll.hit(point, { x: 0, y: 0, z: -40 }, part), RangeError, String(part))
+    assert.throws(() => ragdoll.shot(point, { x: 0, y: 0, z: -40 }, {}, part), RangeError)
+  }
+  page.frame()
+  const queued = taken(page.writer)
+  assert.deepEqual(ofOp(queued, OP.impulseAt).concat(ofOp(queued, OP.ragdollShot)), [], 'none')
 })
 
 test('a hit refuses a point or an impulse that is not finite, nothing queued', () => {
