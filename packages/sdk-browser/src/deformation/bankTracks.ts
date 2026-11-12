@@ -98,11 +98,12 @@ const trackRecord = (banks: AnimationBanks, item: number): Deformed => ({
   track: true,
 })
 
-/** What the tracks hold: each one's banks, item and record's rank in the frame; the banks joined,
- *  where each one's floats start among all of them, and each item's track; the table the bank
- *  pass reads. */
+/** What the tracks hold: each one's banks, item, record's rank in the frame and the second it was
+ *  posed at by the last image (`posed`, none before its first); the banks joined, where each one's
+ *  floats start among all of them, and each item's track; the table the bank pass reads; whether
+ *  the last image blended the keys, and whether what the roots draw changed at it (`moved`). */
 type TrackTable = {
-  tracks: { banks: AnimationBanks; item: number; entry: number }[]
+  tracks: { banks: AnimationBanks; item: number; entry: number; posed: number }[]
   joined: AnimationBanks[]
   starts: number[]
   firsts: Map<AnimationBanks, number[]>
@@ -111,6 +112,8 @@ type TrackTable = {
   interpolate: boolean
   table: Uint32Array<ArrayBuffer>
   tableFloats: Float32Array<ArrayBuffer>
+  blendPosed: boolean
+  moved: boolean
 }
 
 /** The rank of `track` among the tracks, -1 for one of banks no record holds. */
@@ -139,7 +142,7 @@ function joinBanks(t: TrackTable, frame: DeformationFrame, banks: AnimationBanks
     table[row + BANK_TRACK.keys] = t.floats + keysAt
     tableFloats[row + BANK_TRACK.rate] = rate
     ranks[item] = tracks.length
-    tracks.push({ banks, item, entry: first + item })
+    tracks.push({ banks, item, entry: first + item, posed: Number.NaN })
   }
   t.joined.push(banks)
   t.starts.push(t.floats)
@@ -161,6 +164,25 @@ function writeTrackTable(t: TrackTable, timeScale: number, blend: boolean) {
     tableFloats[row + BANK_TRACK.time] = banks.clock.time[item]
     tableFloats[row + BANK_TRACK.previous] = banks.clock.previous[item]
   }
+}
+
+/** Whether a track a root reads this image (`BANK_TRACK.used`, which `playRoot` marked) is posed
+ *  otherwise than by the last image — at another second, or its keys blended otherwise —, each
+ *  track's second then kept as the one it was posed at. The last image's, never the clock's step
+ *  before (`BankClock.previous`): steps taken by frames not drawn, or none between two images,
+ *  are seen as the image sees them. */
+function posedAgain(t: TrackTable) {
+  const { tracks, table } = t,
+    reblended = t.interpolate !== t.blendPosed
+  t.blendPosed = t.interpolate
+  let again = false
+  for (let i = 0, row = 0; i < tracks.length; i++, row += BANK_TRACK.words) {
+    const track = tracks[i],
+      second = track.banks.clock.time[track.item]
+    if (table[row + BANK_TRACK.used] === 1 && (reblended || second !== track.posed)) again = true
+    track.posed = second
+  }
+  return again
 }
 
 /** What one banked root reads this frame, seen by `cam` (`createBankTracks`.`play`). */
@@ -250,6 +272,7 @@ export function createBankTracks(frame: DeformationFrame) {
     ...{ tracks: [], joined: [], starts: [], firsts: new Map() },
     ...{ floats: 0, revision: 0, interpolate: true },
     ...{ table: new Uint32Array(0), tableFloats: new Float32Array(0) },
+    ...{ blendPosed: true, moved: false },
   }
   const shared: SharedOutputs = new WeakMap()
   const { roots, add, plays, named } = createBankedRoots(frame, t)
@@ -274,6 +297,10 @@ export function createBankTracks(frame: DeformationFrame) {
     get interpolate() {
       return t.interpolate
     },
+    /** Whether what the banked roots draw changed at the last image played (`playRoots`). */
+    get moved() {
+      return t.moved
+    },
     join: (banks: AnimationBanks) => joinBanks(t, frame, banks),
     ...{ add, plays, named },
     /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
@@ -284,17 +311,37 @@ export function createBankTracks(frame: DeformationFrame) {
       return all
     },
     write: (timeScale: number, blend: boolean) => writeTrackTable(t, timeScale, blend),
-    /**
-     * What each banked root reads this frame, seen by `cam` under the run-time setting
-     * `minScreenSize` (the header's rule): its `reads`, its `reach` and whether that moved; a root
-     * whose `reads` changed (`flipped`) reads its results anew (`ClusterRoot.deformationOutputs`),
-     * its rows to be pointed at them (`rowWord`). Nothing is allocated.
-     */
-    play(cam: EngineCamera, minScreenSize: number) {
-      const p = cam.projection,
-        multiple = Math.max(p[0], p[5])
-      for (let k = 0; k < roots.length; k++)
-        playRoot(roots[k], t, frame, shared, cam, multiple, minScreenSize)
-    },
+    /** What each banked root reads this frame, seen by `cam` under the run-time setting
+     *  `minScreenSize` (`playRoots`). */
+    play: (cam: EngineCamera, minScreenSize: number) =>
+      playRoots(t, roots, frame, shared, cam, minScreenSize),
   }
+}
+
+/**
+ * What each banked root of `roots` reads this frame, seen by `cam` under the run-time setting
+ * `minScreenSize` (the header's rule): its `reads`, its `reach` and whether that moved; a root
+ * whose `reads` changed (`flipped`) reads its results anew (`ClusterRoot.deformationOutputs`), its
+ * rows to be pointed at them (`rowWord`). And whether what they draw changed since the image
+ * before (`TrackTable.moved`): a root reads another track or none (`flipped`: its screen size, its
+ * mesh's track), or a track one reads is posed otherwise (`posedAgain`) — playing, looping, a
+ * pending second taken as its clock pauses, its keys blended otherwise —; none from the first image
+ * after every track read stands: finished, paused, stopped, its owners gone. Nothing is allocated.
+ */
+function playRoots(
+  t: TrackTable,
+  roots: readonly BankedRoot[],
+  frame: DeformationFrame,
+  shared: SharedOutputs,
+  cam: EngineCamera,
+  minScreenSize: number,
+) {
+  const p = cam.projection,
+    multiple = Math.max(p[0], p[5])
+  let flipped = false
+  for (let k = 0; k < roots.length; k++) {
+    playRoot(roots[k], t, frame, shared, cam, multiple, minScreenSize)
+    flipped ||= roots[k].flipped
+  }
+  t.moved = posedAgain(t) || flipped
 }
