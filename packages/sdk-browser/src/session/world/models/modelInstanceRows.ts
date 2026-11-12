@@ -6,6 +6,7 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { SHADOWLESS_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { placementIndex, placementRows } from './loadedModel.ts'
 import type { ModelInstances } from './modelInstances.ts'
+import type { CopyData } from './copyData.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
 import type { ModelDraws, RecordDraws } from './models.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -84,6 +85,17 @@ function sourceRows(
 const drawnEndAfter = (end: number, count: number, from: number, last: number) =>
   from <= count && last >= end - 1 ? count : clampLowWins(last + 1, end, count)
 
+/** What a write of `model`'s copies gives each — its random number, its object's fade group, whether
+ *  the foliage's density draws it, the centre of the whole copy (`copyData`) —: the copies'
+ *  family's, none before it arrived. */
+const copyDataOf = (model: ModelInstances) =>
+  families.modelCopies.arrived ? families.modelCopies.get()?.copyData(model) : undefined
+
+/** Whether copy `at` of a write is drawn: among the `count`, and kept at its world's foliage density
+ *  where the copies' data is in (`CopyData.kept`), every copy before. */
+const copyDrawn = (at: number, count: number, data: CopyData | undefined) =>
+  at < count && (data?.kept(at) ?? true)
+
 /**
  * The writer of `model`'s copies in every source of `draws`, shown as `shown` says, each source
  * shown or parked as `shows` says of it (the material the object wears), what the object hides and
@@ -99,10 +111,7 @@ export function instanceRowsWriter(
   shows: (source: ModelMeshSource) => boolean,
   links?: PlacementLink[],
 ) {
-  // Each copy's random number, fade group and density, the copies' family's: none before it arrived.
-  const data = families.modelCopies.arrived
-    ? families.modelCopies.get()?.copyData(model)
-    : undefined
+  const data = copyDataOf(model)
   const first = placementIndex(model),
     count = model.count,
     { array: matrices, count: capacity } = model.instanceMatrix,
@@ -128,7 +137,7 @@ export function instanceRowsWriter(
       copyMatrix4(copy, matrices, 0, at * MATRIX_VALUES)
       if (pose && !links) multiplyMatrix4(placed, world, copy)
       const row = first + at,
-        drawn = at < count && (data?.kept(at) ?? true)
+        drawn = copyDrawn(at, count, data)
       for (let s = 0; s < sources.length; s++) {
         const source = sources[s]!
         const local = block ? block.subarray(held, (held += 16)) : meshLocal
