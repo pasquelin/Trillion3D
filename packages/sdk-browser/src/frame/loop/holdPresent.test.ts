@@ -254,15 +254,16 @@ test('a paced frame drawn through the composition takes no canvas texture: the l
   // Paced at five refreshes of 120 Hz: drawn at refresh 0, refreshes 1 to 4 left out.
   Object.defineProperty(scale, 'refreshMs', { value: HZ120 })
   Object.defineProperty(scale, 'presentsAfter', { value: 4 })
-  /** The loop's tick at refresh `k`, on the document's timeline (`frameStart`): textures taken. */
-  const tick = (k: number, skips: boolean) => {
+  /** The loop's tick at refresh `k`, on the document's timeline (`frameStart`), the pace leaving it
+   *  out where it `skips` and the loop where it is `left` out: textures taken. */
+  const tick = (k: number, skips: boolean, left = skips) => {
     const previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
       timeline = { currentTime: k * HZ120 }
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
     Object.defineProperty(scale, 'skips', { configurable: true, value: () => skips })
     taken = 0
     try {
-      assert.equal(skipsWebgpuFrame(rt), skips)
+      assert.equal(skipsWebgpuFrame(rt), left)
     } finally {
       if (previous) Object.defineProperty(globalThis, 'document', previous)
       else Reflect.deleteProperty(globalThis, 'document')
@@ -277,4 +278,7 @@ test('a paced frame drawn through the composition takes no canvas texture: the l
   for (let k = 1; k < 4; k++) assert.equal(tick(k, true), 0, `nothing at refresh ${k}`)
   assert.equal(tick(4, true), 1, 'put on the canvas at refresh 4, the last of its slot')
   assert.equal(tick(5, false), 0, 'once')
+  // Two images on the device: the loop begins no third, whatever the pace (`deviceSaturated`).
+  rt.run.gpuFramesInFlight = 2
+  tick(6, false, true)
 })
