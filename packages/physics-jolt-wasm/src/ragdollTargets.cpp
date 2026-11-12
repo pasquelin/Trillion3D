@@ -45,7 +45,7 @@ bool grabOf(const Rig &rig, int s, const uint32_t *w, Vec3 right, bool both, Bod
   const Targets &t = rig.reflexes.targets;
   const Arm &arm = rig.reflexes.arms[s];
   float apart = rig.tuned[TUNE_GRAB_APART];
-  Vec3 side = right * (both ? (s ? 0.5f : -0.5f) * apart : 0.0f);
+  Vec3 side = right * (both ? signOf(s) * 0.5f * apart : 0.0f);
   point = vec3(w + 5);
   if (!bodyOf(w[4], body)) return false;
   bool local = !body.IsInvalid() && (w[3] & RAGDOLL_HAND_LOCAL) != 0;
@@ -59,7 +59,7 @@ bool grabOf(const Rig &rig, int s, const uint32_t *w, Vec3 right, bool both, Bod
   }
   point = local ? point + into.Multiply3x3(side) : Vec3(into * (point + side));
   if (besideOther(rig, s, body, point, point - into.Multiply3x3(side) * 2, both))
-    point = t.grab[1 - s] + into.Multiply3x3(right) * (s ? apart : -apart);
+    point = t.grab[1 - s] + into.Multiply3x3(right) * (signOf(s) * apart);
   return true;
 }
 
@@ -78,13 +78,7 @@ void setGrab(Rig &rig, int s, const uint32_t *w, Vec3 right, bool both) {
   if (!reaches) return;
   t.grabStrength[s] = std::max(f32(w + 8), 0.0f);
   t.pull[s] = Clamp(f32(w + 9), 0.0f, 1.0f);
-  if (keeps) return;
-  t.grabs |= handBit(s);
-  t.grabBody[s] = body;
-  t.grab[s] = point;
-  t.far[s] = false;
-  t.hover[s] = 0;
-  if (!body.IsInvalid()) watching = true;
+  if (!keeps) grabAt(rig, s, body, point);
 }
 
 /// Whether hand `s`'s grab point stands still: the world's, or one of a body at rest — static, or
@@ -95,6 +89,18 @@ bool pointStill(const Targets &t, int s) {
 
 }  // namespace
 
+void grabAt(Rig &rig, int s, BodyID body, Vec3 point) {
+  Targets &t = rig.reflexes.targets;
+  t.grabs |= handBit(s);
+  // A grab of its own, no act's that bears what it closes on (`takeHold`, `gripOnTouch`).
+  t.carries = uint8_t(t.carries & ~handBit(s));
+  t.grabBody[s] = body;
+  t.grab[s] = point;
+  t.far[s] = false;
+  t.hover[s] = 0;
+  if (!body.IsInvalid()) watching = true;
+}
+
 void noteHeld() {
   bool holds = false, names = false;
   for (const Rig &rig : allRigs()) {
@@ -104,7 +110,8 @@ void noteHeld() {
       holds = holds || !t.weapons[s].body.IsInvalid() || (t.grip[s] && !t.grip[s]->GetBody2()->GetID().IsInvalid());
       names = names || ((t.grabs & handBit(s)) && !t.grabBody[s].IsInvalid());
     }
-    names = names || !rig.carried.empty();
+    // A belt's straps and a pull's ropes hold to a body too (`tied`).
+    names = names || !rig.carried.empty() || tied(rig.reflexes.acts);
   }
   ragdollsHold = holds;
   watching = holds || names;
@@ -112,7 +119,7 @@ void noteHeld() {
 
 void countHeld(BodyID body, bool on) {
   if (body.IsInvalid()) return;
-  uint32_t &held = world().slots[world().engineOf[body.GetIndex()] & INDEX_MASK].held;
+  uint32_t &held = world().slots[slotIndexOf(body)].held;
   held = on ? held + 1 : held - (held > 0 ? 1 : 0);
   if (on) ragdollsHold = watching = true;
 }
@@ -145,12 +152,13 @@ void rouseRig(Rig &rig) {
 void setTarget(Rig &rig, const uint32_t *w) {
   Reflexes &r = rig.reflexes;
   Targets &t = r.targets;
-  // A side with no arm neither aims nor grabs: it would never get there.
+  // A side with no arm neither aims nor grabs, a body with no head looks at nothing: they would
+  // never get there.
   uint32_t armed = (r.arms[0].lower >= 0 ? handBit(0) : 0u) | (r.arms[1].lower >= 0 ? handBit(1) : 0u);
   uint32_t hands = w[3] & armed;
   bool on = w[3] & RAGDOLL_HAND_ON;
   if (w[2] == RAGDOLL_TARGET_LOOK) {
-    t.looks = on;
+    t.looks = on && r.head >= 0;
     t.look = vec3(w + 5);
   } else if (w[2] == RAGDOLL_TARGET_AIM) {
     // Each hand named takes the point, the other keeping its own; a hand that starts to aim sweeps
@@ -221,11 +229,12 @@ void poseTargets(Rig &rig, float dt, Pose pose) {
     // reach that stands still goes no further once its arm is there (`grabStep`), till its body
     // wakes (`grabMoves`) — and is its reach's, which sweeps its arm as an aim does: it aims once
     // it grips, or once let go, from where its arm is then. A bare hand asked where its other hand
-    // aims a weapon it supports holds that support.
+    // aims a weapon it supports holds that support. One an act sweeps at this step (`Acts::posed`: a
+    // catch's) sweeps on.
     bool reaches = (t.grabs & handBit(s)) && !t.grip[s];
     if (reaches) settled = settled && t.far[s] && pointStill(t, s);
     else if ((t.aims & handBit(s)) && !supportsAim(t, s)) settled = aimArm(rig, s, t.aim[s], up, dt, pose) && settled;
-    else t.aiming[s] = false;
+    else if (t.aiming[s] && !(r.acts.posed & handBit(s))) t.aiming[s] = false;
   }
   t.settled = settled;
 }
@@ -243,11 +252,14 @@ void forgetBody(BodyID body) {
       if (t.grabBody[s] != body && !gripped) continue;
       dropped = dropped || (t.grabs & handBit(s));
       t.grabs &= ~handBit(s);
+      t.carries = uint8_t(t.carries & ~handBit(s));
       openGrips(rig, handBit(s));
       t.grabBody[s] = BodyID();
     }
     for (size_t i = rig.carried.size(); i-- > 0;)
       if (rig.carried[i].body == body) rig.carried.erase(rig.carried.begin() + ptrdiff_t(i));
+    // A belt's straps and a pull's ropes on it leave with it.
+    dropTies(rig.reflexes.acts, body);
     // A grab let go of, its controller is chosen anew: a limp body with nothing else asked is the
     // pose follower's again.
     if (dropped) wakeRig(rig);
@@ -256,28 +268,26 @@ void forgetBody(BodyID body) {
 }
 
 void carryBody(uint32_t part, BodyID body, uint32_t joint, bool on) {
-  Rig *rig = rigAt(world().slots[part].rig);
+  Rig *rig = rigOfSlot(part);
   if (!rig) return;
   std::vector<Carried> &carried = rig->carried;
   for (size_t i = carried.size(); i-- > 0;)
     if (carried[i].joint == joint) carried.erase(carried.begin() + ptrdiff_t(i));
   if (!on) return noteHeld();
-  carried.push_back({body, joint});
+  carried.push_back({body, joint, rankOfSlot(*rig, part)});
   watching = true;
   rig->redrive = true;
 }
 
 bool ragdollHolds(uint32_t part, BodyID other) {
-  const Rig *rig = rigAt(world().slots[part].rig);
+  const Rig *rig = rigOfSlot(part);
   if (!rig) return false;
   const Targets &t = rig->reflexes.targets;
   if (t.weapons[0].body == other || t.weapons[1].body == other) return true;
   // The end of an arm passes into what it grips, closed around it; reaching, it is stopped by it.
-  for (int s = 0; s < 2; ++s) {
-    const Arm &arm = rig->reflexes.arms[s];
-    int end = arm.hand >= 0 ? arm.hand : arm.lower;
-    if (t.grip[s] && t.grip[s]->GetBody2()->GetID() == other && rig->parts[end].slot == part) return true;
-  }
+  // What it carries meets the rest of the body: held to its chest, it rests against it.
+  for (int s = 0; s < 2; ++s)
+    if (t.grip[s] && t.grip[s]->GetBody2()->GetID() == other && rig->parts[endOf(rig->reflexes.arms[s])].slot == part) return true;
   return false;
 }
 

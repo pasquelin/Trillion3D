@@ -2,7 +2,8 @@
 // the module fits each piece its own water plane from the waves (`waterPlanes.cpp`), and one BUOYANCY command
 // pushes every body at its pieces' centre of buoyancy, each piece measured exactly (`submerged.h`).
 // A piece is a compound's sub-shape, a slice of a single shape longer than the slice length, or
-// the whole body. Word layouts:
+// the whole body. A medium that yields — mud — holds each body under it too (`holdInMud`), and a
+// ragdoll's part is told the share of it under (`noteRagdollWater`). Word layouts:
 // `packages/sdk-core/src/physics/layout.ts` (WATER_PIECE_WORDS, BUOYANCY_WORDS, PLANE_WORDS).
 #include "binding.h"
 #include "submerged.h"
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace JPH;
 
@@ -87,13 +89,40 @@ const Slot *floatingSlot(uint32_t engine) {
   return slot && !(slot->flags & SENSOR) ? slot : nullptr;
 }
 
+/** A medium that yields — mud — holding `body`, `share` of it under its surface, over a step of
+ *  `dt` under `gravity`: `yield` Pa over the area its bounds show along the way it would move this
+ *  step — as it moves, and as its weight adds —, against it whatever its speed: a stress the medium
+ *  stands before it gives, a body sunk in no further than it holds; then `suction` Pa over its area
+ *  seen from above against what is left of its rise. Each no more than stops it. */
+void holdInMud(Body &body, float share, float yield, float suction, Vec3 gravity, float dt) {
+  const MotionProperties &motion = *body.GetMotionProperties();
+  float inverse = motion.GetInverseMass();
+  Vec3 moving = motion.GetLinearVelocity() + gravity * (motion.GetGravityFactor() * dt);
+  float speed = moving.Length();
+  if (inverse <= 0 || speed <= 0) return;
+  Vec3 size = body.GetShape()->GetLocalBounds().GetSize(), rise = (-gravity).NormalizedOr(Vec3::sAxisY()), way = moving / speed;
+  Quat back = body.GetRotation().Conjugated();
+  float held = std::min(yield * areaSeen(size, back * way) * share * dt, speed / inverse);
+  float rising = std::max(0.0f, (moving - way * (held * inverse)).Dot(rise));
+  float drawn = std::min(suction * areaSeen(size, back * rise) * share * dt, rising / inverse);
+  body.AddImpulse(-(way * held + rise * drawn));
+}
+
 }  // namespace
+
+float mudHold(const Body &body, Vec3Arg rise, float share, float yield, float suction) {
+  Vec3 size = body.GetShape()->GetLocalBounds().GetSize();
+  return (yield + suction) * areaSeen(size, body.GetRotation().Conjugated() * rise) * share;
+}
 
 uint32_t runBuoyancy(const uint32_t *w) {
   World &world = trillion::world();
   uint32_t count = w[1];
   float density = f32(w + 2), linearDrag = f32(w + 3), angularDrag = f32(w + 4);
-  Vec3 current = vec3(w + 5), gravity = world.system->GetGravity();
+  // A medium that yields — mud — holds what is in it; a stress under none is none: it pushes nothing.
+  float yield = std::max(0.0f, f32(w + 8)), suction = std::max(0.0f, f32(w + 9));
+  bool mud = yield > 0 || suction > 0;
+  Vec3 current = vec3(w + 5), gravity = world.system->GetGravity(), rise = (-gravity).NormalizedOr(Vec3::sAxisY());
   const BodyLockInterfaceNoLock &locks = world.system->GetBodyLockInterfaceNoLock();
   const uint32_t *plane = w + BUOYANCY_WORDS, *end = plane + count * PLANE_WORDS;
   // A body's records are consecutive: its pieces' volumes are summed, and since every push is
@@ -109,6 +138,10 @@ uint32_t runBuoyancy(const uint32_t *w) {
     Vec3 scale = Vec3::sOne();
     const Shape *compound = shape ? compoundOf(*shape, place, scale) : nullptr;
     uint32_t limit = compound ? static_cast<const CompoundShape *>(compound)->GetNumSubShapes() : MAX_SLICES;
+    // A ragdoll's part whose acts read the water (`ragdollReadsWater`) is told it — the surface's
+    // height over it along up, its highest piece's plane —: one asked none is borne up alone.
+    bool told = body && slot->part && ragdollReadsWater(engine & INDEX_MASK);
+    float level = -std::numeric_limits<float>::infinity();
     for (; plane < end && plane[0] == engine; plane += PLANE_WORDS) {
       if (!body || !body->IsDynamic()) continue;
       uint32_t index = plane[1] & 0xFFFFu, pieces = plane[1] >> 16;
@@ -121,6 +154,7 @@ uint32_t runBuoyancy(const uint32_t *w) {
       Cut water{up, -up.Dot(Vec3(vec3(plane + 2) - body->GetCenterOfMassPosition()))};
       Cut slab[2] = {{turn * piece.slab[0].normal, piece.slab[0].constant}, {turn * piece.slab[1].normal, piece.slab[1].constant}};
       trillion::submerged(*piece.shape, Mat44::sRotation(turn) * piece.place, piece.scale, water, slab, piece.cuts, sums);
+      if (told) level = std::max(level, vec3(plane + 2).Dot(rise));
     }
     if (!body || sums.volume <= 0 || sums.total <= 0) continue;
     // Every piece measured exactly (`submerged.h`): their volumes are the body's.
@@ -129,6 +163,11 @@ uint32_t runBuoyancy(const uint32_t *w) {
     float factor = density * sums.total * body->GetMotionProperties()->GetInverseMass();
     body->ApplyBuoyancyImpulse(sums.total, sums.volume, centre, factor, linearDrag, angularDrag, current,
                                gravity, world.fixedStep);
+    // In water, a body no ragdoll's acts read is done; in mud it is held, and a part read is told.
+    if (!mud && !told) continue;
+    float share = sums.volume / sums.total;
+    if (mud) holdInMud(*body, share, yield, suction, gravity, world.fixedStep);
+    if (told) noteRagdollWater(engine & INDEX_MASK, share, level, yield, suction);
   }
   return BUOYANCY_WORDS + count * PLANE_WORDS;
 }

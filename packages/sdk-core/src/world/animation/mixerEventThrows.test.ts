@@ -112,11 +112,12 @@ test('a scrub: a close listener that throws drops the closes after it; a pose th
   assert.throws(() => first.mixer.evaluate(0.9), THREW)
   assert.deepEqual([first.action.time, queue.count], [0.9, 0], 'posed, then thrown')
   const { root, mixer, action, told } = second
-  const order = Object.getOwnPropertyDescriptor(root, 'renderOrder')!
+  // A page's own property of the node's render order, over the node's accessor.
   Object.defineProperty(root, 'renderOrder', { configurable: true, get: () => 0, set: threw })
   assert.throws(() => mixer.evaluate(0.9), THREW)
   assert.deepEqual([told, queue.count], [['swing'], 0], 'its close, held, dropped untold')
-  Object.defineProperty(root, 'renderOrder', order)
+  // Taken off: the node's accessor stands again.
+  Reflect.deleteProperty(root, 'renderOrder')
   action.time = 0
   mixer.update(0.5)
   action.stop()

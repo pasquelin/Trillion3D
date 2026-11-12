@@ -5,9 +5,9 @@ import { RAGDOLL_HAND } from '../../../../sdk-core/src/physics/ragdoll/ragdollLa
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { gap, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
-import { block, centreOf, made, personJoints, target } from './ragdollBehaviour.fixture.ts'
+import { block, centreOf, made, personJoints, target, tipOf } from './ragdollBehaviour.fixture.ts'
 import { rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { heard } from './ragdollReflexes.fixture.ts'
+import { heard, standing } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -71,34 +71,34 @@ test('a limp ragdoll let go of and taken back lies on where it rested, its fall 
   assert.ok(moved < settles + 1e-3, `it lies where it rested (${moved} m; woken, ${settles} m)`)
 })
 
-/** How far past its right hand's tip a static rail is welded to it, m: 2 cm clear of it. */
+/** How far past its right hand's tip a box of 0.1 m stands, m: 2 cm clear of it. */
 const RAIL_PAST = 0.07
 
-// Realism: a body the level of detail paused waits as it was, whatever the page unjoints from it —
-// woken, nothing would drive it and it would fall.
-test('paused by the level of detail, its hand unwelded from a rail: it sleeps on where it stood', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(30)
+/** A standing active humanoid with a box of 0.1 m `RAIL_PAST` past its right hand's tip — static,
+ *  or dynamic of `mass` kg —, welded to that hand when `welded`; then let go limp past the
+ *  simulation range in one drive: paused by the level of detail, asleep where it stands. */
+async function pausedBeside(mass = 0, welded = false) {
+  const { world, ragdoll } = await standing()
   const hand = ragdoll.part('lowerArm', 1)
-  const tip = new Vector3(...ragdoll.asset.parts[hand.index].center)
-    .multiplyScalar(2)
-    .applyQuaternion(hand.quaternion)
-    .add(hand.position)
-  const rail = block(world, [0.1, 0.1, 0.1], [tip.x + RAIL_PAST, tip.y, tip.z])
-  const weld = joint.fixed(hand, rail, { collide: false })
-  world.wanted.add(weld)
+  const tip = tipOf(ragdoll, hand.index)
+  const box = block(world, [0.1, 0.1, 0.1], [tip.x + RAIL_PAST, tip.y, tip.z], mass)
+  const weld = welded ? joint.fixed(hand, box, { collide: false }) : null
+  if (weld) world.wanted.add(weld)
   world.touch()
   world.run(30)
-  // Let go limp past the simulation range in one drive: asleep where it stands.
   ragdoll.fall()
   world.view.reach = 3
   world.run(10)
   assert.ok(ragdoll.demoted, 'beyond the simulation range, it was let go of')
+  return { world, ragdoll, box, weld }
+}
+
+// Realism: a body the level of detail paused waits as it was, whatever the page unjoints from it —
+// woken, nothing would drive it and it would fall.
+test('paused by the level of detail, its hand unwelded from a rail: it sleeps on where it stood', async () => {
+  const { world, ragdoll, weld } = await pausedBeside(0, true)
   const pelvis = new Vector3().copy(ragdoll.parts[0].position)
-  world.wanted.delete(weld)
+  world.wanted.delete(weld!)
   world.touch()
   world.run(60)
   const moved = ragdoll.parts[0].position.distanceTo(pelvis)
@@ -115,24 +115,7 @@ function stirred(world: World, ragdoll: Ragdoll, frames: number) {
 // Realism: what the page hangs from a hand the level of detail paused waits with it; struck, it
 // goes alone — its joint would wake the hand, and the body would fall with nothing to drive it.
 test('paused by the level of detail, a 1 kg box welded to its hand struck: the body sleeps on where it stood', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(30)
-  const hand = ragdoll.part('lowerArm', 1)
-  const tip = new Vector3(...ragdoll.asset.parts[hand.index].center)
-    .multiplyScalar(2)
-    .applyQuaternion(hand.quaternion)
-    .add(hand.position)
-  const box = block(world, [0.1, 0.1, 0.1], [tip.x + RAIL_PAST, tip.y, tip.z], 1)
-  world.wanted.add(joint.fixed(hand, box, { collide: false }))
-  world.touch()
-  world.run(30)
-  ragdoll.fall()
-  world.view.reach = 3
-  world.run(10)
-  assert.ok(ragdoll.demoted, 'beyond the simulation range, it was let go of')
+  const { world, ragdoll, box } = await pausedBeside(1, true)
   world.writer.impulse(box.physics!._index, [0, 2, 0])
   const moved = stirred(world, ragdoll, 60)
   assert.ok(moved <= 0.001, `its box struck asleep, a part moved ${moved.toFixed(4)} m`)
@@ -141,22 +124,7 @@ test('paused by the level of detail, a 1 kg box welded to its hand struck: the b
 // Realism: a body taken out of the world wakes what rested on it (`removeBody`), but not a body the
 // level of detail paused beside it — woken, it would fall with nothing to drive it.
 test('paused by the level of detail, a block beside its hand taken out of the world: the body sleeps on where it stood', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
-  world.run(2)
-  ragdoll.mode = 'active'
-  world.run(30)
-  const hand = ragdoll.part('lowerArm', 1)
-  const tip = new Vector3(...ragdoll.asset.parts[hand.index].center)
-    .multiplyScalar(2)
-    .applyQuaternion(hand.quaternion)
-    .add(hand.position)
-  const beside = block(world, [0.1, 0.1, 0.1], [tip.x + RAIL_PAST, tip.y, tip.z])
-  world.run(30)
-  ragdoll.fall()
-  world.view.reach = 3
-  world.run(10)
-  assert.ok(ragdoll.demoted, 'beyond the simulation range, it was let go of')
+  const { world, ragdoll, box: beside } = await pausedBeside()
   world.scene.remove(beside)
   world.touch()
   const moved = stirred(world, ragdoll, 60)

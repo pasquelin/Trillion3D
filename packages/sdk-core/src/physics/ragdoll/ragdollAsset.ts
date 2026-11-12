@@ -17,26 +17,18 @@
  * (`checkRagdollAsset`, `ragdoll.check`), never the type system, as Unreal's Physics Asset editor
  * validates the bodies it loads.
  */
+import type { RAGDOLL_ROLE } from './ragdollLayout.ts'
 import type { RagdollTuningPatch } from './ragdollTuning.ts'
 
 /** Three numbers: a point or a direction. */
 export type RagdollVector = readonly number[]
 
-/** What a part is in a body: the reflexes find the pelvis, the head, the hands and the feet by it.
- *  `'other'` for a part no role names (a tail, a cape): simulated, read by no reflex. */
-export type RagdollRole =
-  | 'pelvis'
-  | 'spine'
-  | 'chest'
-  | 'neck'
-  | 'head'
-  | 'upperArm'
-  | 'lowerArm'
-  | 'hand'
-  | 'thigh'
-  | 'calf'
-  | 'foot'
-  | 'other'
+/** What a part is in a body (`RAGDOLL_ROLE`'s names): the reflexes find the pelvis, the head, the
+ *  hands and the feet by it. A tail's parts (`'tail'`), a wing's (`'wing'`) and an animal's front
+ *  and hind legs' (`'foreLeg'`, `'hindLeg'`) — each limb a chain of parts of its role, from the
+ *  body out — are read by no reflex: the asset compiler gives them their kind's joints. `'other'`
+ *  for a part no role names (a cape, an animal's trunk): simulated, read by no reflex. */
+export type RagdollRole = keyof typeof RAGDOLL_ROLE
 
 /** The joint that holds a part to its parent part: a swing-twist joint, as Unreal's constraint
  *  and Jolt's `SwingTwistConstraint` are. Twist turns the part about `twistAxis`, within

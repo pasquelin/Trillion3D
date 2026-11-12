@@ -186,19 +186,15 @@ function bindOf(track: NumberTrack | BoolTrack, kind: 'number' | 'boolean', what
 /** A number track compiled against its property. */
 export function numberRun(track: NumberTrack, what: string): TrackRun {
   const { owner, field } = bindOf(track, 'number', what)
-  // Its keys checked once, as a write of the field checks them: each frame writes its store.
+  // The curve compiled first, a channel it cannot play refused naming the track; then its keys
+  // checked once, as a write of the field checks them: each frame writes its store.
+  const curve = compileCurve(track.channel, what)
   checkKeys(
     owner,
     field,
     track.channel.keys.map((key) => key.value),
   )
-  return new NumberRun(
-    owner,
-    field,
-    compileCurve(track.channel, what),
-    restores(track.completion, what),
-    storeOf(owner, field),
-  )
+  return new NumberRun(owner, field, curve, restores(track.completion, what), storeOf(owner, field))
 }
 
 /** A boolean track compiled against its property. */

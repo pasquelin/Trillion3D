@@ -1,5 +1,5 @@
 //! The ragdoll a compile fits to a skinned model (`compiler/tables/ragdoll.rs`), proven on a
-//! humanoid this test skins (`ragdoll/body.rs`) under Mixamo's names, Unreal's mannequin's and
+//! humanoid this test skins (`ragdoll/body.rs`) under namespaced names, Unreal's mannequin's and
 //! names that say nothing: its parts and their roles and sides, capsules that hold their vertices,
 //! parents before children, the limits of the role table, a human's mass, and none for a model
 //! with no skin.
@@ -20,8 +20,9 @@ mod fitted;
 mod mesh;
 mod root;
 mod settings;
+mod skin;
 
-const RIGS: [Rig; 4] = [Rig::Mixamo, Rig::Mannequin, Plain, Numbered];
+const RIGS: [Rig; 4] = [Rig::Namespaced, Rig::Mannequin, Plain, Numbered];
 use Rig::{Numbered, Plain};
 
 /// Each node's world at rest in `body`.
@@ -157,7 +158,7 @@ fn every() -> RagdollSettings {
 
 #[test]
 fn a_head_kept_with_its_eyes_is_the_head_on_names_that_say_nothing() {
-    // Blender's plain names, every bone a part: the eyes kept under the head end the chain of
+    // Plain names (`Bone.007`), every bone a part: the eyes kept under the head end the chain of
     // highest parts; the head is the part over the neck holding the most of the skin, the eyes
     // under it `other`.
     let parts = parts_with(&humanoid(Plain), &every());

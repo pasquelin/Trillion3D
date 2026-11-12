@@ -1,17 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BODY_INDEX, OP, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import type { RagdollPart } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_PART_AT,
   RAGDOLL_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
-import { ofOp, taken } from './ragdollWords.fixture.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { gap, localOf, ragdollPage, ragdollWorld, withoutPart } from './ragdoll.fixture.ts'
+import { block } from './ragdollBehaviour.fixture.ts'
+import { madeIn, ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+
+/** A hand on `model`'s `handL` bone of the forearm part `lowerArm`'s radius, hung from part
+ *  `parent`: a ball 0.08 m along the bone. */
+function handPart(model: LoadedModel, lowerArm: RagdollPart, parent: number): RagdollPart {
+  const bone = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
+  return { ...lowerArm, bone, parent, center: [-0.08, 0, 0], halfHeight: 0 }
+}
 
 test('setAsset remakes the ragdoll where it lies, the part changed, every body kept', async () => {
   const world = await ragdollWorld()
@@ -30,15 +36,14 @@ test('setAsset remakes the ragdoll where it lies, the part changed, every body k
   assert.ok(moved < 0.1, `it stays where it lay (${moved.toFixed(3)} m)`)
 })
 
-test('a refused asset leaves the ragdoll as it was', async () => {
-  const world = await ragdollWorld()
-  const { ragdoll } = world.place()
+test('a refused asset leaves the ragdoll as it was (no module)', () => {
+  const { ragdoll } = ragdollPage().place()
   const [asset, parts] = [ragdoll.asset, ragdoll.parts]
   const broken = asset.parts.map((p, k) => (k === 2 ? { ...p, radius: 0 } : p))
   assert.throws(() => ragdoll.setAsset({ parts: broken }), /part 2: radius 0 is not above 0/)
   assert.throws(() => ragdoll.setAsset({ parts: [{ ...asset.parts[0], bone: 99 }] }), RangeError)
-  assert.equal(ragdoll.asset, asset)
-  assert.equal(ragdoll.parts, parts)
+  // Compared by identity: parts told whole by a failed `equal` are the scene printed.
+  assert.ok(ragdoll.asset === asset && ragdoll.parts === parts, 'its asset and parts its own')
 })
 
 test('an asset of other parts: each bone keeps its asks and its place, a new part hangs on', async () => {
@@ -54,23 +59,19 @@ test('an asset of other parts: each bone keeps its asks and its place, a new par
   world.run(300)
   assert.ok(Math.abs(arm.quaternion.w) < 0.9, `the forearm lies turned (${arm.quaternion.w})`)
   const lying = new Map(ragdoll.parts.map(({ bone, position }) => [bone, [...position.elements]]))
-  const lowerArm = ragdoll.asset.parts[arm.index]
-  const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
   // The head goes, a hand comes under the lower arm: the parts after the head move up one rank.
   const head = ragdoll.part('head').index
-  const kept = ragdoll.asset.parts.filter((_, k) => k !== head)
   const rank = (k: number) => (k > head ? k - 1 : k)
-  const parts: RagdollAsset['parts'] = [
-    ...kept.map((p) => ({ ...p, parent: p.parent < 0 ? -1 : rank(p.parent) })),
-    { ...lowerArm, bone: hand, parent: rank(arm.index), center: [-0.08, 0, 0], halfHeight: 0 },
-  ]
+  const hand = handPart(model, ragdoll.asset.parts[arm.index], rank(arm.index))
+  const parts = [...withoutPart(ragdoll.asset, head).parts, hand]
   const bodies = world.bodies.count.bodies
   ragdoll.setAsset({ parts })
   assert.equal(ragdoll.parts.length, parts.length)
   const moved = ragdoll.part('lowerArm', -1)
   assert.deepEqual([moved.index, moved.strength, moved.blend], [rank(arm.index), 2.5, 0.25])
   const added = ragdoll.parts.at(-1)!
-  assert.deepEqual([added.bone, added.strength, added.blend], [hand, 1, 1], 'a new part: defaults')
+  const asks = [added.bone, added.strength, added.blend]
+  assert.deepEqual(asks, [hand.bone, 1, 1], 'a new part: defaults')
   world.run(1)
   assert.equal(world.bodies.count.bodies, bodies, 'a body gone, a body come')
   for (const { bone, position } of ragdoll.parts.slice(0, -1))
@@ -88,20 +89,17 @@ test('an asset of other parts: each bone keeps its asks and its place, a new par
 test('a hit between setAsset and the next frame reaches no other body', async () => {
   const world = await ragdollWorld()
   // A crate 3 m off, in the first body slot: the ground after it.
-  const ground = world.scene.children[0]
+  const { ground } = world
   world.scene.remove(ground)
-  const crate = new Mesh(box(0.5, 0.5, 0.5), new Material('meshStandard'))
-  crate.position.set(3, 0.25, 0)
-  crate.physics = { mass: 10 }
-  world.scene.add(crate, ground)
+  const crate = block(world, [0.5, 0.5, 0.5], [3, 0.25, 0], 10)
+  world.scene.add(ground)
   const { ragdoll, model } = world.place()
   world.run(60)
   // A hand comes under the forearm; hit at once, before the frame makes the ragdoll again.
   const arm = ragdoll.part('lowerArm', -1).index
-  const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
-  const added = { bone: hand, parent: arm, center: [-0.08, 0, 0], halfHeight: 0 } as const
-  ragdoll.setAsset({ parts: [...ragdoll.asset.parts, { ...ragdoll.asset.parts[arm], ...added }] })
-  assert.equal(ragdoll.hit({ x: -0.08, y: 0, z: 0 }, { x: 0, y: 200, z: 0 }).bone, hand)
+  const hand = handPart(model, ragdoll.asset.parts[arm], arm)
+  ragdoll.setAsset({ parts: [...ragdoll.asset.parts, hand] })
+  assert.equal(ragdoll.hit({ x: -0.08, y: 0, z: 0 }, { x: 0, y: 200, z: 0 }).bone, hand.bone)
   const slot = crate.physics!._index
   for (let f = 0; f < 10; f++) {
     world.frame()
@@ -121,14 +119,8 @@ test('a new root hangs from the first part a body framed, as the animation holds
   const arm = ragdoll.part('lowerArm', -1)
   const [at, turn] = [arm.position.clone(), arm.quaternion.clone()]
   const lowerArm = ragdoll.asset.parts[arm.index]
-  const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
   // An asset of two parts: the hand, unframed, its root; the forearm, framed, under it.
-  ragdoll.setAsset({
-    parts: [
-      { ...lowerArm, bone: hand, parent: -1, center: [-0.08, 0, 0], halfHeight: 0 },
-      { ...lowerArm, parent: 0 },
-    ],
-  })
+  ragdoll.setAsset({ parts: [handPart(model, lowerArm, -1), { ...lowerArm, parent: 0 }] })
   world.hold()
   const [root, forearm] = ragdoll.parts
   assert.ok(gap(forearm.position.elements, at.elements) < 1e-3, 'the forearm where it lay')
@@ -175,8 +167,7 @@ test("set 'animated' and made again in one frame, its bodies are made on the ani
   const page = ragdollPage()
   const { ragdoll, asset } = page.place()
   ragdoll.mode = 'limp'
-  page.frame()
-  const id = ofOp(taken(page.writer), OP.ragdoll)[0].words[1]
+  const { id } = madeIn(page)
   page.tick(id, ragdoll, 0, [0, -0.5, 0])
   page.frame()
   assert.ok(Math.abs(ragdoll.parts[0].position.y - 0.5) < 1e-6, 'it lies')

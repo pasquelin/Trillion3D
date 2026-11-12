@@ -6,11 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { block, made, pointOf, type World } from './ragdollBehaviour.fixture.ts'
+import { block, centreOf, lineOf, made, type World } from './ragdollBehaviour.fixture.ts'
 import { armsForward, at, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
@@ -49,14 +47,9 @@ function swaying(model: Model) {
 
 /** Where the lower end of part `k`'s capsule's axis stands now. */
 function lowEnd(ragdoll: Ragdoll, k: number) {
-  const part = ragdoll.asset.parts[k]
-  const axis = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...part.rotation))
+  const { halfHeight } = ragdoll.asset.parts[k]
   const ends = [1, -1].map((s) =>
-    pointOf(ragdoll, k, [
-      part.center[0] + s * axis.x * part.halfHeight,
-      part.center[1] + s * axis.y * part.halfHeight,
-      part.center[2] + s * axis.z * part.halfHeight,
-    ]),
+    centreOf(ragdoll, k).addScaledVector(lineOf(ragdoll, k), s * halfHeight),
   )
   return ends[0].y < ends[1].y ? ends[0] : ends[1]
 }

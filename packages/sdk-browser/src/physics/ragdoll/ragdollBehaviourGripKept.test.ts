@@ -7,18 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { block, HUMANOID, made, personJoints, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
-import { at, n, placed, rankOf, reader, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { HUMANOID, tipOf } from './ragdollBehaviour.fixture.ts'
+import { at, frames, n, placed, rankOf, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { BOX, boxOnTable, GRIP_WAIT } from './ragdollGrip.fixture.ts'
 
-/** Frames it stands first; the longest its right hand takes to grip, s. */
-const SETTLE = 30
-const GRIP_WAIT = 1.5
-/** A table before its right side, its top 1 m up, and a 2 kg box on it, 0.2 m: the box's top's
- *  middle, in its frame, some 0.46 m from the right shoulder, down and ahead. */
-const TABLE = { size: [0.6, 1, 0.4], at: [0.18, 0.5, -0.35] }
-const BOX = { side: 0.2, at: [0.18, 1.1, -0.3], mass: 2 }
+/** The box's top's middle, in its frame. */
 const HANDLE = new Vector3(0, BOX.side / 2, 0)
 /** How far its tip may leave where it gripped, metres; a grip's strength the box's weight, some
  *  20 N, passes, newtons. */
@@ -31,19 +24,9 @@ const ASIDE = 0.7 * tuned('grab.near') * HUMANOID.arm
 /** The humanoid standing, balance on, its right hand gripping the box's top, then the table taken
  *  away: its ragdoll, its reader (the box its first body read), the box, and whether it gripped. */
 async function hanging() {
-  const world = await ragdollWorld()
-  const { ragdoll, id } = made(world, [0, 0, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const meshes: Mesh[] = []
-  const run = reader(world, id, meshes)
-  run.run(SETTLE)
-  const table = block(world, TABLE.size, TABLE.at)
-  const box = block(world, [BOX.side, BOX.side, BOX.side], BOX.at, BOX.mass)
-  meshes.push(box)
-  run.run(1)
+  const { world, ragdoll, run, table, box } = await boxOnTable()
   ragdoll.grab(placed(run.poses[0], HANDLE), { object: box, hands: 1 })
-  for (let f = 0; f < Math.round(GRIP_WAIT / STEP) && !run.has(S.gripping); f++) run.run(1)
+  run.until(() => run.has(S.gripping), GRIP_WAIT)
   world.scene.remove(table)
   world.touch()
   return { ragdoll, run, box, gripped: run.has(S.gripping) }
@@ -60,7 +43,7 @@ test('its right hand gripping a 2 kg box, the table gone, grab asked each frame 
   const { position, quaternion } = run.poses[0]
   const grip = tipOf(ragdoll, lower).sub(position).applyQuaternion(quaternion.clone().invert())
   let off = 0
-  run.run(Math.round(1 / STEP), (frame) => {
+  run.run(frames(1), (frame) => {
     off = Math.max(off, tipOf(ragdoll, lower).distanceTo(placed(run.poses[0], grip)))
     ragdoll.grab(placed(run.poses[0], aside(frame)), { object: box, hands: 1 })
   })
@@ -72,7 +55,7 @@ test(`its right hand gripping a 2 kg box, the table gone, grab asked each frame 
   const { ragdoll, run, box, gripped } = await hanging()
   assert.ok(gripped, 'it never gripped the box')
   const strength = WEAK
-  run.run(Math.round(0.5 / STEP), (frame) => {
+  run.run(frames(0.5), (frame) => {
     ragdoll.grab(placed(run.poses[0], aside(frame)), { object: box, hands: 1, strength })
   })
   // Kept, its grip feels the box's pull over a reaction time from frame to frame.

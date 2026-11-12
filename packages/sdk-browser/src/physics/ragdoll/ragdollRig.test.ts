@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type {
   RagdollAsset,
@@ -84,6 +85,23 @@ test("a joint's soft limit is written after the side; none is a margin of 0", ()
   const soft = { margin: 0.2, frequency: 5, damping: 0.75 }
   const { floats } = words({ soft })
   assert.deepEqual(spine(floats, AT.soft, 3), [Math.fround(0.2), 5, 0.75])
-  assert.equal(AT.soft + 3, RAGDOLL_PART_WORDS, 'the last of a part')
+  assert.equal(AT.soft + 3, AT.was, 'the body it goes on from after it')
   assert.deepEqual(spine(words().floats, AT.soft, 3), [0, 0, 0])
+})
+
+test('the body a part goes on from is its last word: none (NO_INDEX) unless given, else the engine id given at its rank', () => {
+  assert.equal(AT.was + 1, RAGDOLL_PART_WORDS, 'the last of a part')
+  assert.equal(words().words[SPINE * RAGDOLL_PART_WORDS + AT.was], NO_INDEX, 'none by default')
+  const { model, asset } = humanoid()
+  const rig = createRagdollRig(skeletonOf(model), asset, 1, model)
+  const now = new Float32Array(asset.parts.length * PART_POSE_WORDS)
+  const was = asset.parts.map((_, k) => 1000 + k)
+  const out = rig.words(
+    asset.parts.map((_, k) => k),
+    now,
+    now,
+    was,
+  )
+  for (let k = 0; k < asset.parts.length; k++)
+    assert.equal(out[k * RAGDOLL_PART_WORDS + AT.was], 1000 + k, `part ${k}`)
 })

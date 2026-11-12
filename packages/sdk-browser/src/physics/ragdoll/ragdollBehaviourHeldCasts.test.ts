@@ -8,19 +8,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import {
-  block,
-  FRONT,
-  made,
-  personJoints,
-  STEP,
-  tipOf,
-  withHands,
-} from './ragdollBehaviour.fixture.ts'
-import { armsForward, at, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { block, FRONT, once, personJoints, withHands } from './ragdollBehaviour.fixture.ts'
+import { armsForward, at, frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { betweenHands } from './ragdollBehaviourObjects.fixture.ts'
+import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { FELLS, shove } from './ragdollReflexes.fixture.ts'
 
 /** Upper arms 20° forward of straight down, forearms 20° below level: the hands before the hips,
  *  some 0.38 m under the shoulders and 0.42 m ahead of them. */
@@ -35,40 +28,26 @@ const BOX_HEIGHT = 0.4
 const BOX_DEPTH = 0.2
 const BOX_MASS = 10
 const BOX_HANGS = 0.3
-/** Frames the arms take to their pose; seconds it stands holding the box; the shove, N·s, that
- *  loses its balance forward (`ragdollBalance.test.ts`), and the seconds run after it. */
+/** Frames the arms take to their pose; seconds it stands holding the box; the seconds run after
+ *  the shove that loses its balance forward (`FELLS`). */
 const SETTLE = 60
 const HOLD = 3
-const PUSH = 180
 const FALL = 2
 /** How far ahead of where it is held the fixed box stands, m: clear of the hands, and within a
  *  wall's reach of the pelvis as that shove loses its balance at once. */
 const LEAD = 0.1
 
-/** Between the hands' middles now, and the gap between their inner faces, m. */
-function betweenHands(ragdoll: Ragdoll, hands: readonly number[]) {
-  const [l, r] = hands.map((k) =>
-    ragdoll.parts[k].position.clone().add(tipOf(ragdoll, k)).multiplyScalar(0.5),
-  )
-  const radius = ragdoll.asset.parts[hands[0]].radius
-  return { middle: l.clone().add(r).multiplyScalar(0.5), gap: l.distanceTo(r) - 2 * radius }
-}
-
 /**
  * The humanoid with hands standing, its arms held low before its hips, and a box: welded to both
  * hands, hung between them (`held`), else fixed in the air where the held one stands, `LEAD`
- * further on. Standing `HOLD` s, then shoved forward: its status's rises.
+ * further on. Standing `HOLD` s, then shoved forward: its status's rises. One run a process each.
  */
-async function withBox(held: boolean) {
-  const world = await ragdollWorld()
-  const { ragdoll, model, id } = made(world, [0, 0, 0], {
+const withBox = once(async (held: boolean) => {
+  const { world, ragdoll, run, animate } = await standingBody({
     asset: (a) => withHands(personJoints(a)),
+    animate: (model) => armsForward(model, LOW_UPPER, LOW_LOWER),
+    settle: SETTLE,
   })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const animate = armsForward(model, LOW_UPPER, LOW_LOWER)
-  const run = reader(world, id)
-  run.run(SETTLE, undefined, animate)
   const hands = [rankOf(ragdoll, 'hand', -1), rankOf(ragdoll, 'hand', 1)]
   const { middle, gap } = betweenHands(ragdoll, hands)
   middle.y -= BOX_HANGS
@@ -80,13 +59,13 @@ async function withBox(held: boolean) {
     block(world, [gap, BOX_HEIGHT, BOX_DEPTH], ahead.toArray())
   }
   world.touch()
-  run.run(Math.round(HOLD / STEP), undefined, animate)
+  run.run(frames(HOLD), undefined, animate)
   const standing = { teetered: run.rose.get(S.teetering), fell: run.rose.get(S.fallen) }
-  shove(ragdoll, FRONT, PUSH)
-  run.run(Math.round(FALL / STEP), undefined, animate)
+  shove(ragdoll, FRONT, FELLS)
+  run.run(frames(FALL), undefined, animate)
   const told = `box ${n(gap)} m wide at height ${n(middle.y)}, ${n(-middle.z)} m ahead; lost ${at(run.rose.get(S.lost))}, over a wall ${at(run.rose.get(S.overWall))}, teetering ${at(run.rose.get(S.teetering))}`
   return { run, standing, told }
-}
+})
 
 test('a box held before its hips is no ground nor edge: standing with it 3 s, it never teeters', async () => {
   const { standing, told } = await withBox(true)
@@ -115,16 +94,16 @@ const FLOOR = 0.5
 const PINNED = 1.5
 
 test('its ankle jointed to the floor it stands on, that floor is still its ground: it stands', async () => {
-  const world = await ragdollWorld()
-  const floor = block(world, [3, FLOOR, 3], [0, FLOOR / 2, 0])
-  const { ragdoll, id } = made(world, [0, FLOOR, 0], { asset: personJoints })
-  ragdoll.reflexes = { getUp: 0 }
-  ragdoll.mode = 'active'
-  const run = reader(world, id)
-  run.run(SETTLE)
+  const floors: Mesh[] = []
+  const { world, ragdoll, run } = await standingBody({
+    at: [0, FLOOR, 0],
+    scene: (w) => void floors.push(block(w, [3, FLOOR, 3], [0, FLOOR / 2, 0])),
+    settle: SETTLE,
+  })
+  const [floor] = floors
   world.wanted.add(joint.fixed(ragdoll.part(rankOf(ragdoll, 'calf', -1)), floor))
   world.touch()
-  run.run(Math.round(PINNED / STEP))
+  run.run(frames(PINNED))
   const told = `lost ${at(run.rose.get(S.lost))}, fell ${at(run.rose.get(S.fallen))} after ${SETTLE} frames standing`
   assert.ok(!run.rose.has(S.lost) && !run.rose.has(S.fallen), `it stood pinned: ${told}`)
 })

@@ -68,7 +68,8 @@ test('a ragdoll that is not the contract is refused by what is wrong', () => {
     { parts: [part(1, -1), part(2, 1)] },
     { parts: [part(1, -1), part(2, -1)] },
     { parts: [part(1.5, -1)] },
-    { parts: [part(1, -1, { role: 'tail' })] },
+    // A fin: a role no table holds.
+    { parts: [part(1, -1, { role: 'fin' })] },
     { parts: [part(1, -1, { side: 2 })] },
     { parts: [part(1, -1, { radius: 0 })] },
     { parts: [part(1, -1, { mass: -1 })] },

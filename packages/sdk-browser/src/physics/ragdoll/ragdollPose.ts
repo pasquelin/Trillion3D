@@ -9,6 +9,7 @@
  * them as it does a clip's (`writeModelNode`): the GPU skinning reads its bones as it reads an
  * animation, another placement of the same model left as it stands. No call allocates.
  */
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { drawOver, type HeldUnder } from '../../../../sdk-core/src/world/animation/blend.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -20,15 +21,18 @@ import {
   copyPose,
   createFrames,
   localOf,
-  sameNumbers,
   samePose,
   type Frame,
 } from './ragdollFrames.ts'
+import { bitAt } from './ragdollParts.ts'
 import type { RagdollRig } from './ragdollRig.ts'
+
+/** Whether the numbers of `a` are exactly `b`'s: a frame's position, or its quaternion. */
+const sameNumbers = (a: ArrayLike<number>, b: ArrayLike<number>) => sameRange(a, b, a.length)
 
 /** Whether `frame`'s scale is exactly `s`'s numbers; then copies them. */
 function takeScale(frame: Frame, s: ArrayLike<number>) {
-  const same = frame.s[0] === s[0] && frame.s[1] === s[1] && frame.s[2] === s[2]
+  const same = sameRange(frame.s, s, 3)
   if (!same) for (let k = 0; k < 3; k++) frame.s[k] = s[k]
   return same
 }
@@ -92,7 +96,8 @@ function readBone(st: PoseState, c: number) {
     last = anim.at[c]
   const kept = takeScale(last, node.scale.elements),
     drawn = k >= 0 && wrote[k] === 1
-  const [place, turn] = drawn ? [holdsDrawn(st, k, 'p'), holdsDrawn(st, k, 'q')] : [false, false]
+  const place = drawn && holdsDrawn(st, k, 'p'),
+    turn = drawn && holdsDrawn(st, k, 'q')
   if (place && turn) return !kept
   const p = place ? last.p : node.position.elements,
     q = turn ? last.q : node.quaternion.elements
@@ -124,7 +129,7 @@ function targetPose({ rig, animWorld, targets }: PoseState) {
   for (let k = 0; k < rig.partAt.length; k++) {
     const { p, q } = animWorld.at[rig.partAt[k]],
       o = k * PART_POSE_WORDS
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < PART_POSE_WORDS; i++) {
       const value = Math.fround(i < 3 ? p[i] : q[i - 3])
       changed ||= targets[o + i] !== value
       targets[o + i] = value
@@ -154,15 +159,18 @@ function blendBone(
 }
 
 /** Draws each part's bone the fraction `weights[k]` of the way from the animation to its body
- *  (`sim`), or to its snapshot (`fromSnapshot`, a recovery), its children following. */
-function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean) {
+ *  (`sim`), or to its snapshot (`fromSnapshot`, a recovery) but for the parts of `bodies` (a bit a
+ *  part by its rank: those torn off, drawn from their bodies in every mode), its children
+ *  following. */
+function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean, bodies: number) {
   const { rig, anim, drawWorld, written, wrote, posed, world } = st,
     { parentAt, partOf, nodes } = rig
   for (let c = 0; c < nodes.length; c++) {
     const parent = parentAt[c] < 0 ? world : drawWorld.at[parentAt[c]],
       k = partOf[c]
+    const snapped = fromSnapshot && !bitAt(bodies, k)
     const source =
-      k >= 0 && weights[k] > 0 ? blendBone(st, c, k, parent, weights[k], fromSnapshot) : anim.at[c]
+      k >= 0 && weights[k] > 0 ? blendBone(st, c, k, parent, weights[k], snapped) : anim.at[c]
     if (k >= 0) {
       const node = nodes[c]
       if (!samePose(source, node.position.elements, node.quaternion.elements)) {
@@ -223,7 +231,10 @@ export function createRagdollPose(rig: RagdollRig, root: Object3D) {
     targets: st.targets,
     read: () => readPose(st),
     target: () => targetPose(st),
-    draw: (weights: Float32Array, fromSnapshot: boolean) => drawPose(st, weights, fromSnapshot),
+    /** Draws its bones by `weights`, from the snapshot (`fromSnapshot`) but for the parts of
+     *  `bodies`, drawn from their bodies (`drawPose`). */
+    draw: (weights: Float32Array, fromSnapshot: boolean, bodies = 0) =>
+      drawPose(st, weights, fromSnapshot, bodies),
     restore: () => restorePose(st),
     /** Its bones drawn over their animation from now on (`on`), or no longer: an action binding
      *  one while it holds the drawing blends over the animation's value, never the drawing

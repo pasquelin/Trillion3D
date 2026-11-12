@@ -11,7 +11,9 @@ import { physicsOverlap } from '../overlap.ts'
 import { physicsRaycast } from '../raycast.ts'
 import type { PhysicsSession } from '../session/session.ts'
 import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import type { RagdollHandle } from './ragdoll.ts'
 import { centreOf } from './ragdollBehaviour.fixture.ts'
+import { placed } from './ragdollReach.fixture.ts'
 import { ofOp, taken, type Written } from './ragdollWords.fixture.ts'
 
 /** The ranks of the first command of each of `ops` among `written`. */
@@ -19,10 +21,7 @@ const ranks = (written: readonly Written[], ...ops: number[]) =>
   ops.map((op) => written.findIndex((command) => command.op === op))
 
 test('a hit in the frame its mode changes is written after the drive that simulates its parts', () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  page.frame()
-  page.writer.take()
+  const { page, ragdoll } = placed()
   ragdoll.mode = 'active'
   // Inside the chest's capsule, its centre 0.15 m above its joint.
   const point = { x: 0, y: 1.5, z: 0 }
@@ -37,6 +36,19 @@ test('a hit in the frame its mode changes is written after the drive that simula
   assert.deepEqual([...floats.subarray(2, 8)], [0, 0, -40, point.x, point.y, point.z])
   page.frame()
   assert.deepEqual(ofOp(taken(page.writer), OP.impulseAt), [], 'written once')
+})
+
+test("a push of no point — a staged drop's run — is written as a plain impulse at the part's centre of mass, no blow its reflexes answer", () => {
+  const { page, ragdoll } = placed()
+  ragdoll.mode = 'active'
+  const pelvis = ragdoll.parts[0]
+  ;(ragdoll as RagdollHandle)._strike(pelvis.index, null, [0, 0, -40], null)
+  page.frame()
+  const written = taken(page.writer)
+  assert.deepEqual(ofOp(written, OP.impulseAt), [], 'no hit')
+  const [push] = ofOp(written, OP.impulse)
+  assert.equal(push?.words[1], pelvis._engine & BODY_INDEX, "the part's body")
+  assert.deepEqual([...push.floats.subarray(2, 5)], [0, 0, -40], 'its momentum')
 })
 
 test('a hit before the ragdoll is made is written once it is, after its first drive', () => {
@@ -69,23 +81,20 @@ test('let go by the level of detail, a limp ragdoll takes no hit: none written, 
 })
 
 test('a hit or a shot on a part named strikes that part, wherever its point is nearest; a part not its own is refused', () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  ragdoll.mode = 'limp'
-  page.frame()
-  page.writer.take()
-  // Inside the chest's capsule: the chest is the nearest, the head the one named.
+  const { page, ragdoll } = placed({ mode: 'limp' })
+  // Inside the chest's capsule: the chest is the nearest, the head the one named. Parts compared
+  // by identity: a part told whole by a failed `equal` is the scene printed.
   const point = { x: 0, y: 1.5, z: 0 },
     head = ragdoll.part('head')
   assert.equal(ragdoll.hit(point, { x: 0, y: 0, z: -40 }).role, 'chest')
-  assert.equal(ragdoll.hit(point, { x: 0, y: 0, z: -40 }, head), head)
-  assert.equal(ragdoll.hit(point, { x: 0, y: 0, z: -40 }, head.index), head)
+  assert.ok(ragdoll.hit(point, { x: 0, y: 0, z: -40 }, head) === head, 'the head named')
+  assert.ok(ragdoll.hit(point, { x: 0, y: 0, z: -40 }, head.index) === head, 'its rank named')
   page.frame()
   const struck = ofOp(taken(page.writer), OP.impulseAt).map(({ words }) => words[1])
   const [chest, named] = [ragdoll.part('chest'), head].map((part) => part._engine & BODY_INDEX)
   assert.deepEqual(struck, [chest, named, named])
   assert.equal(ragdoll.shot(point, { x: 0, y: 0, z: -40 }).role, 'chest')
-  assert.equal(ragdoll.shot(point, { x: 0, y: 0, z: -40 }, { snap: 1 }, head), head)
+  assert.ok(ragdoll.shot(point, { x: 0, y: 0, z: -40 }, { snap: 1 }, head) === head, 'shot named')
   page.frame()
   const shots = ofOp(taken(page.writer), OP.ragdollShot).map(({ words }) => words[2])
   assert.deepEqual(shots, [ragdoll.part('chest').index, head.index], "each shot's part")
@@ -100,11 +109,7 @@ test('a hit or a shot on a part named strikes that part, wherever its point is n
 })
 
 test('a hit refuses a point or an impulse that is not finite, nothing queued', () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  ragdoll.mode = 'limp'
-  page.frame()
-  page.writer.take()
+  const { page, ragdoll } = placed({ mode: 'limp' })
   const at = { x: 0, y: 1, z: 0 }
   for (const [point, impulse] of [
     [{ x: Number.NaN, y: 1, z: 0 }, at],
@@ -116,10 +121,7 @@ test('a hit refuses a point or an impulse that is not finite, nothing queued', (
 })
 
 test('a shot is written after the drive: the part struck, point, impulse, each reaction, the arms', () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  page.frame()
-  page.writer.take()
+  const { page, ragdoll } = placed()
   ragdoll.mode = 'active'
   const point = { x: 0, y: 1.5, z: 0 }
   const part = ragdoll.shot(point, { x: 0, y: 0, z: -5 }, { knees: 1, spin: 0, arms: 'brace' })
@@ -136,16 +138,13 @@ test('a shot is written after the drive: the part struck, point, impulse, each r
   // The point, the impulse, then snap, spin, guts, knees and look.
   assert.deepEqual([...first.floats.subarray(3, 14)], [0, 1.5, 0, 0, 0, -5, 1, 0, 1, 1, 1])
   assert.equal(first.words[RAGDOLL_SHOT_WORDS - 1], RAGDOLL_SHOT_ARMS.brace)
-  assert.equal(plain, part)
+  assert.ok(plain === part, 'the same part struck')
   assert.deepEqual([...second.floats.subarray(9, 14)], [1, 0.5, 1, 0, 1], 'the defaults')
   assert.equal(second.words[RAGDOLL_SHOT_WORDS - 1], RAGDOLL_SHOT_ARMS.wound)
 })
 
 test("a shot refuses a reaction past 0 to 1 or none of a shot's, arms none of its modes, a number not finite", () => {
-  const page = ragdollPage()
-  const { ragdoll } = page.place()
-  page.frame()
-  page.writer.take()
+  const { page, ragdoll } = placed()
   const at = { x: 0, y: 1, z: 0 }
   assert.throws(() => ragdoll.shot(at, at, { snap: 1.5 }), /shot's snap is a number from 0 to 1/)
   assert.throws(() => ragdoll.shot(at, at, { spin: -0.1 }), RangeError)
