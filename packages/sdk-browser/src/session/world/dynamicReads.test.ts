@@ -91,7 +91,8 @@ test('a dynamic geometry whose draw range changed is not read in place', () => {
       3,
     ),
   )
-  const into = { ...readingOf(g, drawnTriangles(g, 'triangles')!), box: [-9, -9, -9, 9, 9, 9] }
+  const drawn = drawnTriangles(g, 'triangles')!
+  const into = { ...readingOf(g, drawn), box: [-9, -9, -9, 9, 9, 9], collapsed: false }
   assert.equal(readInPlace(g, 'triangles', {}, into), true, 'the same corners')
   g.setDrawRange(0, 3)
   assert.equal(readInPlace(g, 'triangles', {}, into), false, 'fewer corners')

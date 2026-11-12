@@ -23,11 +23,21 @@ export function heldBox(drawn: DrawnTriangles, declared: Geometry['maxBounds'], 
 }
 
 /** Whether `next` draws the triangles `held` draws — the same corners, the same lists —, and
- *  within `box`: its vertices can then be written in place. */
-export function fits(held: DrawnTriangles, next: DrawnTriangles, box: HeldBox) {
+ *  within `box`: its vertices can then be written in place. Pages cut `collapsed`, every vertex at
+ *  one point (`onePoint`), hold triangles of no area, grouped by their rank alone: they fit a
+ *  `next` still collapsed, and one that spreads them is cut anew. */
+export function fits(held: DrawnTriangles, next: DrawnTriangles, box: HeldBox, collapsed: boolean) {
   if (!sameValues(held.indices, next.indices)) return false
   for (const [list] of LISTS) if (held[list]?.length !== next[list]?.length) return false
+  if (collapsed && !onePoint(next.positions)) return false
   return inBox(next.positions, box)
+}
+
+/** Whether every vertex of `p`, three numbers each, lies at one point — a geometry whose lists are
+ *  not written yet: no triangle has area, and a cut groups them by nothing but their rank. */
+export function onePoint(p: ArrayLike<number>) {
+  for (let i = 3; i < p.length; i++) if (p[i] !== p[i - 3]) return false
+  return true
 }
 
 /** Whether every point of `p`, three numbers each, lies within `box`. */
@@ -93,12 +103,13 @@ function readLists(geometry: Geometry, count: number, next: DrawnTriangles) {
 }
 
 /** Reads `geometry`'s plain triangles into `into.next`, in place, when they keep the corners and
- *  lists `into` was cut from, within its `box`; false otherwise: the caller reads them anew. */
+ *  lists `into` was cut from, within its `box` — at one point still, for pages cut `collapsed`
+ *  (`fits`); false otherwise: the caller reads them anew. */
 export function readInPlace(
   geometry: Geometry,
   reading: Primitive,
   options: { wireframe?: boolean; flat?: boolean },
-  into: Reading & { box: ArrayLike<number> },
+  into: Reading & { box: ArrayLike<number>; collapsed: boolean },
 ) {
   const { next } = into,
     { position, normal } = geometry.attributes
@@ -107,6 +118,7 @@ export function readInPlace(
   // Missing normals are made below.
   if (!readLists(geometry, position.count, next)) return false
   if (!inBox(next.positions, into.box)) return false
+  if (into.collapsed && !onePoint(next.positions)) return false
   if (!normal || normal.count < position.count)
     computeNormals(next.positions, next.indices, next.normals)
   return true
