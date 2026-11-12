@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel, pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
-import { SURFACE_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
+import { STILL_PAST_WGSL, SURFACE_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_DEPTH_FORMAT } from './grids.ts'
 import { REFLECTION_SIDE } from './constants.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
@@ -25,11 +25,12 @@ export const REFLECTION_VECTORS_WGSL = wgslBlock(
  * `rayLightWgsl.ts`).
  *
  * `reflectionPast`: the hit at the world point `hit`, on the screen of this image at `S` (pixels, continuous) and the device depth `z`, stood
- * in the last image at `pixel` (pixels of the lit image) at the device depth `z` of the result: where the last view-projection puts the point
- * (`ReflectionView.radianceViewProj`) — or, where the surface it lands on moves by itself (`hasOwnMotion`, the vector the velocity stage
- * drew at the pixel of `S`, `temporalVectors`), where that vector says it stood, at the depth its depth step says (`depthStepOf`); both
- * without the jitter of either image, the vectors being drawn without it, and the jitter of the last put back, the lit image having been
- * drawn with it. `valid` is false for a point behind the last camera.
+ * in the last image at `pixel` (pixels of the lit image) at the device depth `z` of the result: the pixel it was found at, where the camera's
+ * motion alone carries it (`stillPast`), at the depth the last view-projection puts the point at (`ReflectionView.radianceViewProj`) — or,
+ * where the surface it lands on moves by itself (`hasOwnMotion`, the vector the velocity stage drew at the pixel of `S`, `temporalVectors`),
+ * `S` less that vector, at the depth its depth step says (`depthStepOf`). Neither is moved by the change of sub-pixel jitter between the two
+ * images: the march puts a hit on the edge of the pixel it enters, which that change would move back into the pixel the ray came from.
+ * `valid` is false for a point behind the last camera.
  * `reflectionPastTexel`: the texel of the lit image the place lies in, held within it. `reflectionPastAgrees`: whether the depth the last image kept at that
  * texel (`reflectionDepthHistory`, written after each image's trace, `keepDepth`; this image's own where the one held is not
  * the last image's, `ReflectionView.traced.y`) lies from the depth the place is expected at, `z`, by less than `thickness` (the setting's,
@@ -53,6 +54,7 @@ export const reflectionPastWgsl = (group: number, stored = false) =>
       REFLECTION_VECTORS_WGSL,
       VECTOR_CODEC_WGSL,
       SURFACE_PAST_WGSL,
+      STILL_PAST_WGSL,
       ndcToPixel,
       pixelToNdc,
     ],
@@ -64,10 +66,7 @@ fn reflectionPast(hit:vec3f,S:vec2f,z:f32)->ReflectionPast{
  let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
  let words=textureLoad(temporalVectors,clamp(vec2i(S),vec2i(0),last),0);
  let moves=hasOwnMotion(words.r);
- let jitter=reflectionView.jitter;
- let here=pixelToNdc(S,view.viewport.xy)-jitter.xy;
- let still=previous.xy/previous.w-jitter.zw;
- let ndc=surfacePast(words.r,here,still)+jitter.zw;
+ let ndc=surfacePast(words.r,pixelToNdc(S,view.viewport.xy),stillPast(previous));
  return ReflectionPast(ndcToPixel(ndc,reflectionView.radiance.xy),select(previous.z/previous.w,z-depthStepOf(words.g),moves),moves||previous.w>0.0);
 }
 fn reflectionPastTexel(past:ReflectionPast)->vec2i{
