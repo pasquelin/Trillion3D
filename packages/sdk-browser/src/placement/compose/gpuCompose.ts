@@ -143,18 +143,13 @@ export function composeItems(rt: WebgpuPagesRuntime, items: Parameters<typeof re
     readThroughViews(state.readers, slot, viewsOf, state, rt.layout.selectionRoots)
 }
 
-/** The parent that holds `slot`, none for a slot freed. */
-function parentOfSlot(state: ComposeState, slot: number) {
-  for (const [parent, held] of state.parentIds) if (held === slot) return parent
-  return undefined
-}
-
 /**
  * Another generation of a source reads the rows `leaving` read, which a class move parked for good
  * (`../append/classMoveSettle.ts`, `../append/classMoveParked.ts`): each of those rows a parent
  * composed follows it again — under the same parent, at the local it was linked at —, linked as
  * an owner's link is (`composeWebgpuPlacements`) to the root its row reads now, and composed for
- * its blend items when they read it. The root that left stays linked, parked.
+ * its blend items when they read it; one composition a parent, its rows linked together. The root
+ * that left stays linked, parked. O(parents + rows) a move.
  */
 export function handOverComposed(
   rt: WebgpuPagesRuntime,
@@ -162,14 +157,23 @@ export function handOverComposed(
 ) {
   const state = rt.compose
   if (!state) return
+  // The parent of each slot, read once for the move.
+  const parents = new Map<number, object>()
+  for (const [parent, slot] of state.parentIds) parents.set(slot, parent)
+  const linked = new Map<object, { slot: number; links: PlacementLink[] }>()
   for (const { root, rank } of leaving) {
     const slot = rank < state.roots ? state.parentOf[rank] : NO_INDEX
-    const parent = slot === NO_INDEX ? undefined : parentOfSlot(state, slot)
+    const parent = slot === NO_INDEX ? undefined : parents.get(slot)
     if (!parent || !root.placement) continue
     const { rows, index } = root.placement
     const local = state.localMats.slice(rank * MATRIX_VALUES, (rank + 1) * MATRIX_VALUES)
+    let held = linked.get(parent)
+    if (!held) linked.set(parent, (held = { slot, links: [] }))
+    held.links.push({ rows, index, local })
+  }
+  for (const [parent, { slot, links }] of linked) {
     const world = state.worlds.slice(slot * MATRIX_VALUES, (slot + 1) * MATRIX_VALUES)
-    composeWebgpuPlacements(rt, parent, world, [{ rows, index, local }], false)
+    composeWebgpuPlacements(rt, parent, world, links, false)
   }
 }
 
