@@ -98,8 +98,10 @@ fn feet(bones: &[Bone], parts: &[Part], roles: &[Role]) -> Option<[f64; 3]> {
 /// The facing: the body's left its sides' twins give (`across`), turned a quarter about the up —
 /// the skeleton's, never the skin's, and pairs alone, so a staff held in one hand, a shield on one
 /// arm or a hand merged into its forearm on one side only never turns the trunk's capsules nor the
-/// joints —; else the one its feet point to; else the left its twins give, `other` parts among
-/// them (a creature's, every part `other`); else glTF's front.
+/// joints —; else the one its feet point to; else, where neither gives a level direction — a
+/// creature, every part `other`, or a human whose twins' joints coincide or stand one over the
+/// other, with no foot pointing level —, the left its twins give with its `other` parts among
+/// them; else glTF's front.
 fn facing(bones: &[Bone], parts: &[Part], roles: &[Role]) -> [f64; 3] {
     let turned = |left: [f64; 3]| cross(left, UP);
     (across(bones, parts, roles, false).map(turned))

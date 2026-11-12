@@ -161,8 +161,8 @@ fn a_part_with_no_twin_or_other_never_turns_the_body() {
 #[test]
 fn a_creature_faces_the_way_its_other_twins_say() {
     // A body of no human role facing `+X`, its left at `-Z`: a root, and on each side a fore and a
-    // hind leg, every part `other`, sided by its name. Its `other` twins, which give a human body
-    // no facing, give this one its own.
+    // hind leg, every part `other`, sided by its name. Its `other` twins, which a body whose human
+    // twins or feet give a level direction never reads, give this one its own.
     let mut joints = vec![((Role::Other, 0), [0.0, 0.6, 0.0])];
     for x in [0.3, -0.3] {
         joints.push(((Role::Other, -1), [x, 0.5, -0.15]));
