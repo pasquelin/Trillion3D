@@ -23,6 +23,9 @@ export interface CoplanarSource {
   world(rank: number): ArrayLike<number>
   /** Its object's `renderOrder`. */
   order(rank: number): number
+  /** Whether it is drawn over the faces it lies on, by a layer of its own (lines, `LINE_DEPTH_LAYER`): it takes the deepest
+   *  layer a placement holds, which its own lifts it above (`layerOf`). */
+  drawnOver(rank: number): boolean
 }
 
 /** What a flush did: the deepest layer a placement holds now, how many wanted one deeper than `MAX_DEPTH_LAYER`, how many
@@ -71,6 +74,11 @@ interface Detector {
   readonly cells: Float64Array
   /** How many placements hold each layer above 0: the deepest is the last counted. */
   readonly holding: Int32Array
+  /** The placements drawn over the faces they lie on (`CoplanarSource.drawnOver`), and the layer they take: the deepest a
+   *  placement held at the last flush. */
+  overRanks: Int32Array
+  overCount: number
+  overLayer: number
   /** What the last flush did. */
   readonly done: CoplanarFlush
 }
@@ -269,8 +277,27 @@ function settle(s: Detector, r: number, changed: Changed) {
   const sharing = crowded(s, r)
   if (sharing) s.queue.push(ranks, r)
   else if (ranks.layer[r]) setLayer(s, r, 0, changed)
+  holdOver(s, r, changed)
   return placed + WALKED_FACE * (walked + sharing)
 }
+
+/** Placement `r` drawn over the faces it lies on, or no longer (`CoplanarSource.drawnOver`): listed or let go, and told
+ *  changed, the layer it reads (`layerOf`) moving with it. A list of a few: a line let go is looked for in it. */
+function holdOver(s: Detector, r: number, changed: Changed) {
+  const over = s.source.drawnOver(r) ? 1 : 0
+  if (s.ranks.over[r] === over) return
+  s.ranks.over[r] = over
+  if (over) {
+    s.overRanks = grownWords(s.overRanks, s.overCount + 1)
+    s.overRanks[s.overCount++] = r
+  } else s.overRanks[s.overRanks.indexOf(r)] = s.overRanks[--s.overCount]
+  changed(r)
+}
+
+/** Placement `r`'s layer: the one found for it, or for a placement drawn over the faces it lies on, the deepest one held — its
+ *  own layer (`LINE_DEPTH_LAYER`) lifts it above every face, whichever it lies on. */
+const layerOf = (s: Detector, r: number) =>
+  r >= s.ranks.layer.length ? 0 : s.ranks.over[r] ? s.overLayer : s.ranks.layer[r]
 
 /** The layer of `r` found from those under it; those above it queued when it moved, or when `r` itself was looked at again. */
 function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush) {
@@ -330,6 +357,11 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
   s.queue.close()
   for (let layer = MAX_DEPTH_LAYER; layer > 0 && !out.deepest; layer--)
     if (s.holding[layer] > 0) out.deepest = layer
+  // The placements drawn over the faces take the deepest layer: each told when it moves.
+  if (out.deepest !== s.overLayer) {
+    s.overLayer = out.deepest
+    for (let i = 0; i < s.overCount; i++) changed(s.overRanks[i])
+  }
   return out
 }
 
@@ -341,7 +373,9 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
  * overlapping placements under it, ordered by `renderOrder`, then by the serial it took when placed (the later placed shows):
  * two equal orders, the later placed is one layer up; a poster on a wall holding another, two up; a wall holding many posters
  * that do not overlap each other lifts each of them one. A placement that overlaps nothing stays on layer 0. The layers are a
- * function of the placements' faces, orders and serials alone: every order of arrival gives the same.
+ * function of the placements' faces, orders and serials alone: every order of arrival gives the same. A placement drawn over
+ * the faces it lies on by a layer of its own — a line, a guide — takes the deepest layer a placement holds, so that its own
+ * shows it over every face, layered or not (`CoplanarSource.drawnOver`).
  *
  * Run when a placement is placed, moved, shown, hidden or ordered again (`place`, `move`, then `flush`), never per image:
  * a placement's neighbours are the entries of the plane map's buckets its faces reach — those of one plane, shown one way, in
@@ -375,8 +409,8 @@ export function createCoplanarLayers(source: CoplanarSource) {
     },
     /** The placements marked looked at again, and those their change moves; `changed` told of each whose layer changed. */
     flush: (changed: Changed) => flush(s, changed),
-    /** Placement `r`'s layer. */
-    layerOf: (r: number) => (r < s.ranks.layer.length ? s.ranks.layer[r] : 0),
+    /** Placement `r`'s layer (`layerOf`). */
+    layerOf: (r: number) => layerOf(s, r),
   })
 }
 
@@ -393,6 +427,7 @@ function detectorOf(source: CoplanarSource): Detector {
       serial: new Float64Array(0),
       order: new Float64Array(0),
       layer: new Uint8Array(0),
+      over: new Uint8Array(0),
       head: new Int32Array(0),
       mark: new Uint32Array(0),
       stamp: 0,
@@ -416,6 +451,9 @@ function detectorOf(source: CoplanarSource): Detector {
     keys: new Uint32Array(16),
     cells: new Float64Array(6),
     holding: new Int32Array(MAX_DEPTH_LAYER + 1),
+    overRanks: new Int32Array(8),
+    overCount: 0,
+    overLayer: 0,
     done: { deepest: 0, clamped: 0, walked: 0, laid: 0 },
   }
 }
@@ -426,6 +464,7 @@ function fitRanks(ranks: RankWords, r: number) {
   ranks.serial = grownWords(ranks.serial, r + 1)
   ranks.order = grownWords(ranks.order, r + 1)
   ranks.layer = grownWords(ranks.layer, r + 1)
+  ranks.over = grownWords(ranks.over, r + 1)
   ranks.head = grownWords(ranks.head, r + 1, -1)
   ranks.mark = grownWords(ranks.mark, MARK_WORDS * (r + 1))
 }

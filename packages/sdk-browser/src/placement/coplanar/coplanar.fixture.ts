@@ -2,13 +2,15 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
 import { createCoplanarLayers, type CoplanarFlush } from './coplanarLayers.ts'
 
-/** A placement of the tests: its faces, the side it shows, where it stands, its order, and whether it is hidden. */
+/** A placement of the tests: its faces (none for a line), the side it shows, where it stands, its order, whether it is
+ *  hidden, and whether it is drawn over the faces it lies on (a line, `CoplanarSource.drawnOver`). */
 export type Placed = {
-  faces: FlatFaces
+  faces?: FlatFaces
   shown?: number
   at?: [number, number, number]
   order?: number
   hidden?: boolean
+  over?: boolean
 }
 
 /** A detector over `placed`, by rank, its placements' worlds translations; `flush` gives every placement's layer, `changes`
@@ -23,6 +25,7 @@ export function placedWorld(placed: Placed[]) {
     shown: (r) => placed[r].shown ?? 1,
     world: (r) => matrix(placed[r]),
     order: (r) => placed[r].order ?? 0,
+    drawnOver: (r) => placed[r].over === true,
   })
   const changes: number[] = []
   let last: CoplanarFlush = { deepest: 0, clamped: 0, walked: 0, laid: 0 }
@@ -63,6 +66,7 @@ export function tiledGround(tiles: number, spacing = 2) {
       return matrix
     },
     order: () => 0,
+    drawnOver: () => false,
   })
   const none = () => {}
   const start = performance.now()

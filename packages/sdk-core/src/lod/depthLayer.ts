@@ -32,7 +32,9 @@
 export const DEPTH_LAYER_BIAS_UNITS = 16
 /** The layer a line draws on: its segments lie in the faces they outline (a wireframe, the edges of
  *  a shape), and one layer step lifts them over those faces — a step the calibration above set to
- *  dominate float rounding, never enough to reach a surface that sits above. */
+ *  dominate float rounding, never enough to reach a surface that sits above. Where the engine
+ *  stacked placed objects in one plane, a line's placement takes the deepest layer they hold
+ *  (`sdk-browser/src/placement/coplanar/`): this step still lifts it over every face it lies on. */
 export const LINE_DEPTH_LAYER = 1
 /** The layer the transparent passes draw on: a glass, a decal or a water sheet lying exactly on an
  *  opaque face is drawn over it — a transparent surface never enters the compiler's stage, so its

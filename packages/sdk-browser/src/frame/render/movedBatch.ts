@@ -8,9 +8,10 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 /**
  * What the nodes of one move call leave to do, done once for the call: the moved roots' worlds
  * taken and their rows alone rewritten (`movedRoot.ts`) — their box and stretch follow when read
- * (`rootWorld.ts`) —, each root's motion told to the shadow mobility, and the scene revision bumped
- * once. The CPU declares no box of a move. A root under two moved nodes is passed once, at the pose
- * it ends at; what a root does here depends on it alone, so the roots are passed in any order.
+ * (`rootWorld.ts`) —, each root's motion told to the shadow mobility and to the coplanar layers, and
+ * the scene revision bumped once. The CPU declares no box of a move. A root under two moved nodes is
+ * passed once, at the pose it ends at; what a root does here depends on it alone, so the roots are
+ * passed in any order.
  *
  * No allocation per call: every list is filled up to a count and never truncated — a truncated
  * array drops its storage — so it grows only for a call larger than any before it.
@@ -77,6 +78,9 @@ function passMoves(rt: WebgpuPagesRuntime, announce: boolean) {
     // A row root moves with its row, which its owner writes (`followPlacementRows`).
     if (root.placement) continue
     moveRootRows(rt, root, i)
+    // It may lie in one plane with others now, or no longer: looked at again by the coplanar layers,
+    // whose flush spends a bounded cost an image (`../../placement/coplanar/`), as a row's move is.
+    rt.vis.coplanar?.looked(i)
     // A node moved: each root under it moved, at the pose it now reads; its first move takes it
     // out of the static slice (`../../lighting/shadows/casters/mobility.ts`), which its rows' change then stales.
     if (!root.worldBox) continue
