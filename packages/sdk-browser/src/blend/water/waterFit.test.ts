@@ -1,9 +1,9 @@
 // The single-layer water's passes fit every device the engine draws on. Each binds what it reads: the shading and the composite their part
 // of the blend group (`waterBlendLayout`), of the reflection's and of the water's own (`waterGroupEntries`), the depth pass the volumes'
 // table alone. Every water pipeline is made on the kit's device, which refuses a layout past its limits and an entry point that reads a
-// binding its layout lacks or hides, and each layout is counted against its device (`stagePastLimits`) on every rung of the blends' grant
-// ladder (`BLEND_TEXTURE_FEATURES`): a reader that outgrows a rung is red here before a device sees it. And the shading draws every fragment
-// the depth pass draws: both keep theirs by the water's one test (`waterKeeps`), pure water included.
+// binding its layout lacks or hides, on every rung of the blends' grant ladder (each limit where a set of grants begins:
+// `blendTextureBudget`, `objectShadowAtlasRead`): a reader that outgrows a rung is red here before a device sees it. And the shading draws
+// every fragment the depth pass draws: both keep theirs by the water's one test (`waterKeeps`), pure water included.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -11,7 +11,8 @@ import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice
 import { blendLayoutEntriesOf, blendLayoutsFor } from '../groupLayouts.ts'
 import { blendShader } from '../shader.ts'
 import { reachedFunctions } from '../../materials/texture/shaderRule.fixture.ts'
-import { stagePastLimits } from '../../gpu/core/stageFit.fixture.ts'
+import { BLEND_TEXTURE_FEATURES, blendTextureBudget } from '../../gpu/core/stageStorage.ts'
+import { objectShadowAtlasRead } from '../../gpu/core/objectShadowRead.ts'
 import {
   grantsTranslucentReflection,
   translucentReflectionLight,
@@ -21,15 +22,19 @@ import { createWaterPipelines, waterGroupEntries } from './waterPipelines.ts'
 import { waterBlendEntries } from './waterBlendGroups.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 
-/** A desktop adapter's storage: ten storage buffers and eight storage textures a stage. */
-const DESKTOP_STORAGE = { maxStorageBuffersPerShaderStage: 10, maxStorageTexturesPerShaderStage: 8 }
+/** A desktop adapter's limits at `sampled` sampled textures a stage: ten storage buffers and eight storage textures a stage. */
+const desktopLimits = (sampled: number) => ({
+  maxSampledTexturesPerShaderStage: sampled,
+  maxStorageBuffersPerShaderStage: 10,
+  maxStorageTexturesPerShaderStage: 8,
+})
 
 /** The devices the water is made on with every lane of its programs: WebGPU's guarantee, a device of 26 (every blend feature granted), a
  *  desktop adapter's offer. */
 const DEVICES: Record<number, Record<string, number>> = {
   16: {},
-  26: { maxSampledTexturesPerShaderStage: 26, ...DESKTOP_STORAGE },
-  48: { maxSampledTexturesPerShaderStage: 48, ...DESKTOP_STORAGE },
+  26: desktopLimits(26),
+  48: desktopLimits(48),
 }
 
 /** The text of the blend module of a scene with water on `device`, every lane the programs may hold on: the fog and clouds a vertex
@@ -79,35 +84,48 @@ test('the water is drawn on a device of 16, 26 and 48 sampled textures a stage, 
     }
 })
 
-/** The rungs where the blends' grants change (`BLEND_TEXTURE_FEATURES`, `blendTextureBudget`, `objectShadowAtlasRead`): WebGPU's sixteen;
- *  the rectangle lights' pictures (17); the object shadow's read sampled, the reflection not (22); the reflection, the read folded into
- *  its packed table (23); the read packed, or the sorted translucency's collect (24); the read sampled unsorted, packed sorted (25); every
- *  feature (26). */
-const LADDER = [16, 17, 22, 23, 24, 25, 26]
+/** What the blends spend `sampled` sampled textures a stage on, their layers sorted or not: the features granted (`blendTextureBudget`)
+ *  and the object shadow's read (`objectShadowAtlasRead`). */
+function grantsAt(sampled: number, sorts: boolean) {
+  const device = { limits: desktopLimits(sampled) } as unknown as Pick<GPUDevice, 'limits'>
+  const { granted } = blendTextureBudget(device, sorts)
+  return `${[...granted].join()} ${objectShadowAtlasRead(device, sorts)}`
+}
 
-/** The entries of each group of the pipeline layout `layout`, as the kit's device keeps them. */
-const groupsOf = (layout: GPUPipelineLayoutDescriptor) =>
-  [...layout.bindGroupLayouts].map((group) => [
-    ...((group as unknown as { entries?: Iterable<GPUBindGroupLayoutEntry> } | null)?.entries ??
-      []),
-  ])
+/** Every feature granted: WebGPU's sixteen and all the blends' optional sampled textures (`BLEND_TEXTURE_FEATURES`). */
+const ALL_GRANTED = 16 + BLEND_TEXTURE_FEATURES.reduce((sum, { count }) => sum + count, 0)
+
+/** The rungs of the blends' grant ladder, their layers sorted or not: from WebGPU's sixteen to every feature granted, each limit where a
+ *  set of grants begins — its tightest, where a reader of that set has the least room. */
+const ladder = (sorts: boolean) =>
+  Array.from({ length: ALL_GRANTED - 15 }, (_, at) => 16 + at).filter(
+    (sampled) => sampled === 16 || grantsAt(sampled, sorts) !== grantsAt(sampled - 1, sorts),
+  )
+
+test('the ladder begins each set of grants at its tightest rung, the object shadow read without the reflection among them', () => {
+  // Unsorted: the read packed (18), then sampled (19), with no reflection (granted from 23). Sorted: the collect (18), the read packed
+  // (19), then sampled (20).
+  for (const rung of [18, 19]) assert.ok(ladder(false).includes(rung), `unsorted, ${rung}`)
+  for (const rung of [18, 19, 20]) assert.ok(ladder(true).includes(rung), `sorted, ${rung}`)
+})
 
 test('every water pipeline fits every rung of the grant ladder, its object shadow read or not and its layers sorted or not', async () => {
-  for (const sampled of LADDER)
-    for (const objectShadow of [false, true])
-      for (const sorts of [false, true]) {
+  for (const sorts of [false, true])
+    for (const sampled of ladder(sorts))
+      for (const objectShadow of [false, true]) {
         const where = `${sampled} sampled textures, object shadow ${objectShadow}, sorted ${sorts}`
-        const limits = { maxSampledTexturesPerShaderStage: sampled, ...DESKTOP_STORAGE }
-        const { device, pipelineLayouts } = fakeDevice({ limits })
+        const { device, pipelineLayouts } = fakeDevice({ limits: desktopLimits(sampled) })
         const { full } = blendLayoutsFor(device, objectShadow, sorts)
-        // The layouts alone are counted here, on a module that reads none: the bindings the programs read are held above, every lane on.
-        // The variant for a world with an exclusion volume binds the most: its shading the table past the plain one's, its depth pass it.
+        // The layouts alone are made here, on a module that reads none: the kit's device refuses one past its limits, and the bindings
+        // the programs read are held above, every lane on. The variant for a world with an exclusion volume binds the most: its shading
+        // the table past the plain one's, its depth pass the table.
         const module = device.createShaderModule({ code: '' })
         const world = { exclusion: true, objectShadow }
-        await createWaterPipelines(device, module, full, true, true, world).prepare()
+        await assert.doesNotReject(
+          async () => createWaterPipelines(device, module, full, true, true, world).prepare(),
+          where,
+        )
         assert.ok(pipelineLayouts.length > 0, `${where}: built`)
-        for (const layout of pipelineLayouts)
-          assert.deepEqual(stagePastLimits(device, groupsOf(layout)), [], where)
       }
 })
 
