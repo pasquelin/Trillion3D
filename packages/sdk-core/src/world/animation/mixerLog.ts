@@ -6,6 +6,7 @@
 // walk reads of its action as it stood then (`modeOf`). Once it arrived that update walks them in
 // that order (`walkLog`), so its world lands where one that had it all along stands.
 import type { Action, Mixer } from './mixer.ts'
+import type { ClipEvent } from './clip.ts'
 import { rootTakeOf } from './rootTake.ts'
 
 /** Whether `action` walks the stretches its clock passes (`actionTime.ts`): it listens to its
@@ -40,13 +41,33 @@ export function advance(action: Action, seconds: number) {
   return ended
 }
 
+/** What a listener's call held in `told` names: its action, what it tells and, for a close, the
+ *  listener it had (`tell`). */
+type Told = Action | ClipEvent | Action['onEventEnd'] | string | number
+
 /** The listeners' calls an update of the rich kind makes, held until it ends (`dispatch`,
- *  `actionTime.ts`) as Unreal queues its notifies and dispatches them once its update ended
- *  (`UAnimInstance::DispatchQueuedAnimEvents`): pairs of an action and what it tells — an event's
- *  name, a lap (`LAP`), its end (`END`). */
-export const told: (Action | string | number)[] = []
+ *  `actionTell.ts`) as Unreal queues its notifies and dispatches them once its update ended
+ *  (`UAnimInstance::DispatchQueuedAnimEvents`): the first `count` of `calls`, three a call
+ *  (`tell`). The slots past `count` are kept, emptied, so that an update that tells makes nothing
+ *  once `calls` has room for the most one held: a list's length set back to 0 gives its room up. */
+export const told = { calls: [] as Told[], count: 0 }
 export const LAP = 0,
   END = 1
+
+/** Holds until the update under way ends (`told`) what `action` tells — an event's name, a lap
+ *  (`LAP`), its end (`END`), a window of its clip closed (the `ClipEvent`) —, a close told to
+ *  `heard`, the listener it had where that changed since (a graph's leader let go), else to its
+ *  own `onEventEnd` as it stands when told. */
+export function tell(
+  action: Action,
+  what: ClipEvent | string | number,
+  heard: Action['onEventEnd'] = null,
+) {
+  const { calls } = told
+  calls[told.count++] = action
+  calls[told.count++] = what
+  calls[told.count++] = heard
+}
 
 /** The smallest time left a blend out starts fading at: a montage of no blend out ends at its end. */
 const LAST_MOMENT = 1e-6
@@ -99,7 +120,7 @@ export function stepFades(
     startBlendOut(action)
     if (action._fadeRate !== 0 && stepFade(action, seconds) && action.onFinished)
       if (log) push(log, action, 0, 0, 0, action.layer, FADED, 0)
-      else told.push(action, END)
+      else tell(action, END)
     fading ||= action._fadeRate !== 0
     held ||= action._fade !== 1
   }
@@ -128,20 +149,25 @@ export const POSED = 1,
   ENDED = 3,
   FADED = 4
 /** What the walk reads of a stretch's action (`MODE`, `modeOf`): its loop — a `'once'` action's
- *  none —, whether it listened to its events and its laps, and whether it took root motion of its
- *  mixer's root bone; whether it listened to its end is its kind (`ENDED`). */
+ *  none —, whether it listened to its events, to its laps and to its windows' closes, and whether
+ *  it took root motion of its mixer's root bone; whether it listened to its end is its kind
+ *  (`ENDED`). */
 export const REPEAT = 1,
   PINGPONG = 2,
   EVENTS = 4,
   LAPS = 8,
-  ROOT = 16
+  ROOT = 16,
+  ENDS = 32
 const LOOPS = ['once', 'repeat', 'pingpong']
 
 /** What the walk of a stretch of `action` reads of its loop and listeners as they stand now:
  *  logged with the stretch (`moveHeld`, with its root motion), a loop or a listener changed before
  *  the walk walks it as it was. */
 export const modeOf = (action: Action) =>
-  LOOPS.indexOf(action.loop) | (action.onEvent ? EVENTS : 0) | (action.onLoop ? LAPS : 0)
+  LOOPS.indexOf(action.loop) |
+  (action.onEvent ? EVENTS : 0) |
+  (action.onLoop ? LAPS : 0) |
+  (action.onEventEnd ? ENDS : 0)
 
 /** `weight` counted over `length` and `more` over `longer`, by their lengths: one stretch's weight
  *  of two joined, `more` alone when neither is long. */

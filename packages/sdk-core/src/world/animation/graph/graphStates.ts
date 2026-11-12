@@ -23,11 +23,11 @@ export type Hearing = {
 }
 
 /** Has `action` tell its events to `hears`, none for `null`: a change ends the windows it held open,
- *  told to the listeners it had (`endWindows`). */
+ *  told to the listener of their ends it had (`endWindows`). */
 function listen(action: Action, hears: Hearing | null) {
   const event = hears?.event ?? null
   if (action.onEvent === event) return
-  endWindows(action)
+  if (action._opened) endWindows(action, false, NaN, NaN, action.onEventEnd)
   action.onEvent = event
   action.onEventEnd = hears?.end ?? null
 }
