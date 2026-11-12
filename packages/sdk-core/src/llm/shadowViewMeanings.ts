@@ -265,7 +265,7 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowShowClipmapStats:
     "The index (0 for the first, -1 the default: off) of the sun's shadow clipmap whose statistics are written over the image: for each level the rect of pages it has allocated, its width, height and area, and the total area. Read only with shadowVirtualEnable on; the figures arrive a few images late.",
   shadowCsmCaching:
-    "Whether a sun's classic cascades keep their depths from one image to the next, so that a cascade that slides with the view reuses the pages it still covers (false, the default: every cascade is drawn whole each image). Read only with shadowVirtualEnable off.",
+    "Whether a sun's classic cascades keep their depths from one image to the next, so that a cascade that slides with the view reuses the pages it still covers (false, the default: a still sun's cascades are kept as drawn, and drawn again whole on an image that moves what they show). Read only with shadowVirtualEnable off.",
   shadowCsmScrollingOverlapAreaThrottle:
     "With shadowCsmCaching on, the share (0 to 1, 0.75 the default) of a cascade's cached area that its map must still cover for the cached depths to be reused as they slide with the view; below it the cascade's cache is drawn again. Read only with shadowVirtualEnable off.",
   shadowMaxCsmScrollingStaticSubjects:
