@@ -20,11 +20,13 @@ const entryOf = (id: number) => ({ id, key: `m${id}`, material: {} }) as unknown
 const box = cutOf('box')
 
 /** A session that takes every batch handed to it, or refuses it with `refusal`; a row draws all
- *  its pages once its rows are in `drawn`. */
+ *  its pages once its rows are in `drawn`. The rows a mesh moves to are noted as they are written
+ *  hidden at its pose (`hidden`). */
 function joining(refusal?: string) {
   const drawn = new Set<PlacementRows>()
   const handed: Batch[] = []
   const said: string[] = []
+  const hidden: [Mesh, Seat][] = []
   const grow = {
     growsInPlace: () => true,
     growPlacements() {},
@@ -32,8 +34,9 @@ function joining(refusal?: string) {
     sourceResident: (rows: PlacementRows) => drawn.has(rows),
   }
   const refused = (what: string) => void said.push(what)
-  const batches = createWorldBatches(() => {}, wear, createWorldRanks(), refused)
-  return { batches, grow, drawn, handed, said }
+  const write = (moved: Mesh, seat: Seat) => void hidden.push([moved, seat])
+  const batches = createWorldBatches(() => {}, wear, createWorldRanks(), refused, undefined, write)
+  return { batches, grow, drawn, handed, said, hidden }
 }
 
 /** `mesh` drawn from the seat it holds, as the world writes a seated row (`contents.ts`). */
@@ -91,6 +94,22 @@ test('a mesh given another batch draws from the row it holds until its new row d
   assert.equal(drawnAmong([held, next]), 1)
   assert.ok(held.batch.free.includes(held.row), 'the row it left is free again')
   assert.equal(batches.moving, false)
+})
+
+test('the row a mesh moves to is written at its pose as it is taken, hidden: the camera walks it there for the pages its view asks', async () => {
+  const { batches, grow, drawn, handed, hidden, cube, held } = cubeMoved()
+  await Promise.resolve()
+  const [moved] = handed
+  const next = { batch: moved, row: moved.owners.indexOf(cube), waited: 0 }
+  assert.ok(next.row >= 0)
+  assert.deepEqual(hidden, [[cube, next]], 'written as its batch sized it, before its join')
+  assert.ok(!live(next))
+  drawn.add(moved.rows!)
+  batches.handOver((each) => show(batches, each), grow.sourceResident, 16)
+  assert.equal(hidden.length, 1, 'the row it is handed over to is the contents’ to write, shown')
+  // Back on the batch it left: its row there, free, is taken at once — written at its pose too.
+  assert.equal(batches.seat(cube, box, entryOf(0)), false)
+  assert.deepEqual(hidden.at(-1), [cube, { batch: held.batch, row: held.row, waited: 0 }])
 })
 
 test('a page rebuilding a mesh every frame draws the newest row the session joined', async () => {

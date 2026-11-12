@@ -40,6 +40,7 @@ import {
   type Batch,
   type BatchState,
   type BatchWear,
+  type Seat,
 } from './seats.ts'
 
 export type { Batch, Seat } from './seats.ts'
@@ -96,24 +97,26 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
 
 /** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
 const newBatchState = (
-  ...[touched, wear, ranks, refused, landed]: Parameters<typeof createWorldBatches>
+  ...[touched, wear, ranks, refused, landed, hidden]: Parameters<typeof createWorldBatches>
 ): BatchState => ({
   ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
+  hidden: hidden ?? (() => {}),
   ...{ refusals: new Set(), flights: new Set(), made: 0, batches: new Map(), seats: new Map() },
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
 /** The batches of a world and the seats of its meshes, each run of rows taken or parked told to
  *  `touched`, each batch the session refuses said by `refused`, each join that settles with meshes
- *  waiting for rows told to `landed`. */
+ *  waiting for rows told to `landed`, each row a mesh moves to told to `hidden` as it is taken. */
 export function createWorldBatches(
   touched: (batch: Batch, from: number, to: number) => void,
   wear: BatchWear,
   ranks: WorldRanks,
   refused?: (what: string, reason: string) => void,
   landed?: () => void,
+  hidden?: (mesh: Mesh, seat: Seat) => void,
 ) {
-  const state = newBatchState(touched, wear, ranks, refused, landed)
+  const state = newBatchState(touched, wear, ranks, refused, landed, hidden)
   const { seats } = state
   return joined({
     seats,
@@ -271,7 +274,8 @@ function size(state: BatchState, batch: Batch, grow?: PlacementGrowth) {
 }
 
 /** Sizes `batch` (`size`) and seats every waiting wearer: one drawn from no row is handed to
- *  `seated`, one drawn from another batch's row moves once this one draws (`handOver`). */
+ *  `seated`, one drawn from another batch's row moves once this one draws (`handOver`), its row
+ *  written hidden at its pose meanwhile (`BatchState.hidden`). */
 function fit(
   state: BatchState,
   batch: Batch,
@@ -286,6 +290,7 @@ function fit(
     seat.row = takeRows(batch, mesh)
     own(mesh, seat)
     if (state.seats.get(mesh) === seat) seated?.(mesh)
+    else state.hidden(mesh, seat)
   }
   state.short.delete(batch)
   return before

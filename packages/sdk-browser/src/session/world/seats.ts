@@ -67,6 +67,9 @@ export type BatchState = {
   refused: (what: string, reason: string) => void
   /** Told when a batch's join settled with meshes waiting in it: a seat pass grows its rows now. */
   landed: () => void
+  /** Told when a mesh drawn from a row takes the rows it moves to: they are written at its pose,
+   *  hidden — the camera's cut walks them at it for the pages its view asks (`webgpuSourceAsked`). */
+  hidden: (mesh: Mesh, seat: Seat) => void
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
@@ -191,10 +194,10 @@ function moveTo(state: BatchState, mesh: Mesh, at: number) {
 
 /**
  * Seats `mesh` in `batch`. A mesh drawn from a row draws from it still: its rows in `batch` are
- * taken hidden, and it is handed over once they draw (`handOver`); one back on a batch it is drawn
- * from or moves to lets go of those it moved to after it. True for a new row whose matrix needs
- * writing; false when waiting, moving or already seated. Rereading dynamic geometry does not move
- * its pose (#573).
+ * taken hidden, written at its pose (`BatchState.hidden`), and it is handed over once they draw
+ * (`handOver`); one back on a batch it is drawn from or moves to lets go of those it moved to after
+ * it. True for a new row whose matrix needs writing; false when waiting, moving or already seated.
+ * Rereading dynamic geometry does not move its pose (#573).
  */
 export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   const drawn = state.seats.get(mesh)
@@ -210,6 +213,7 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
     const moving = state.next.get(mesh)
     if (moving) moving.push(seat)
     else state.next.set(mesh, [seat])
+    if (seat.row >= 0) state.hidden(mesh, seat)
     return false
   }
   leave(state, mesh)
