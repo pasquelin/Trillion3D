@@ -89,7 +89,7 @@ fn waterExcluded(P:vec3f,body:u32)->bool{
   let first=head.y+run.y;
   let last=first+run.z;
   for(var k=first;k<last;k++){
-   if(waterExclusionsTexel(k/${TEXEL_WORDS}u,0u)[k%${TEXEL_WORDS}u]==body){listed=true;break;}
+   if(waterExclusionsTexel(k>>2u,0u)[k&3u]==body){listed=true;break;}
   }
   if(listed==(run.x==${MODE.onlyListed}u)){return true;}
  }
