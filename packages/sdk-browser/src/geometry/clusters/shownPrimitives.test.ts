@@ -22,11 +22,14 @@ const page = (url: string) =>
 const PAGES = [page('a0'), page('a1')]
 const PACKED = [...PAGES, ...PAGES]
 
+/** What a test writes on a root: its flags, and its mark (`ClusterRoot.mark`). */
+type Flags = { parked?: boolean; hidden?: boolean; mark?: number }
+
 /** A residency over the two placements, its pages in the pool; the class each write gives
- *  (`written.classKey`), every record's raster outputs on the world's clock. */
+ *  (`written.classKey`), every record's raster outputs on the world's clock; the packing's tables
+ *  in `placed`, which a placement added at run time grows in place (`grow`). */
 function twoPlacements() {
   const roots = [0, 1].map(() => ({ pages: PAGES, parked: false, hidden: false }))
-  // The packing's tables, which a placement added at run time grows in place (`grow`).
   const placed = {
     infoShift: new Uint32Array([0, 2 ** 32 - 2]),
     baseOfRoot: new Int32Array([0, 2]),
@@ -61,18 +64,14 @@ function twoPlacements() {
   })
   PACKED.forEach((_, i) => clusters.touchPage(i))
   residency.sync()
-  /** Root `rank` takes `flags`, written through its home's journal (`rootWritten`) at `named` —
-   *  its own rank, or `ANY_RANK`; the records synced; what each tally counts then. */
-  type Flags = { parked?: boolean; hidden?: boolean; mark?: number }
+  /** Root `rank` takes `flags`, journaled at `named` (`rootWritten`): what the tallies count. */
   const write = (rank: number, flags: Flags, named = rank) => {
     Object.assign(roots[rank], flags)
     rootWritten(named)
     residency.sync()
     return counted()
   }
-  /** A third placement of the primitive joins the roots, shown, the packing's tables grown in
-   *  place for its rank 2 — the records' buffer the same —, as a member added at run time does;
-   *  the records synced. */
+  /** A third placement joins, shown, its tables grown in place: a member added at run time. */
   const grow = () => {
     roots.push({ pages: PAGES, parked: false, hidden: false })
     placed.infoShift = new Uint32Array([0, 2 ** 32 - 2, 2 ** 32 - 4])
