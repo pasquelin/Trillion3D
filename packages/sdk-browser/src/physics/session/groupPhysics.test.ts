@@ -147,6 +147,33 @@ test('a body of no declared shape set on a group is refused at the write, naming
   }
 })
 
+/** The message `group.physics = option` is refused with. */
+function refusal(group: Group, option: PhysicsOption) {
+  try {
+    group.physics = option
+  } catch (error) {
+    return (error as Error).message
+  }
+  return assert.fail(`taken: ${JSON.stringify(option)}`)
+}
+
+test('a group’s refusal says why: a soft body, given a shape or not, that a soft body is a mesh’s vertices; a body of no shape, or one read from vertices, every shape a group takes, the height field among them', () => {
+  const group = new Group()
+  group.name = 'flag'
+  const cube = { type: 'box', halfExtents: [1, 1, 1] } as const
+  const soft: PhysicsOption[] = [{ type: 'cloth' }, { type: 'cloth', shape: cube } as PhysicsOption]
+  for (const option of soft) {
+    const said = refusal(group, option)
+    assert.ok(said.includes('cannot be a cloth') && said.includes('set it on a mesh'), said)
+    assert.ok(!said.includes("declare its body's shape"), `no shape asked of it: ${said}`)
+  }
+  const shapeless: PhysicsOption[] = ['dynamic', { type: 'static', shape: { type: 'hull' } }]
+  for (const option of shapeless) {
+    const said = refusal(group, option)
+    assert.ok(said.includes('"flag"') && said.includes('or a height field'), said)
+  }
+})
+
 test('a group whose declared sphere its scale stretches is refused, named, by the frame that would make it — never read from a geometry it does not have —, and the frames go on', async () => {
   const world = await liveOptions({ budget: { bodies: 8 } })
   try {
