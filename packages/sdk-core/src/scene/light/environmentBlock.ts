@@ -25,18 +25,30 @@ export type EnvironmentChange = 'same' | 'untransported' | 'transported'
  */
 export function createEnvironmentBlock() {
   const packed = new Float32Array(SCENE_ENVIRONMENT_FLOATS)
-  let held: SceneEnvironment | undefined
+  let held: SceneEnvironment | undefined,
+    written = 0
   return joined({
     packed,
     /** The environment held, none until one is set. */
     get current() {
       return held
     },
+    /** Bumped at each environment held that differs from the last, its fog's sun written apart
+     *  (`writeFogSun`). */
+    get written() {
+      return written
+    },
+    /** The fog's sun written into the block (`fogSun.ts`): `written` follows it. */
+    writeFogSun(write: (out: Float32Array) => void) {
+      write(packed)
+      written++
+    },
     /** Holds an environment already validated and packs it, and says what it changed. */
     set(next: SceneEnvironment): EnvironmentChange {
       if (held && sameSceneEnvironment(held, next)) return 'same'
       const untransported = held && sameSceneEnvironment(transportOf(held), transportOf(next))
       held = next
+      written++
       packEnvironment(held, packed)
       return untransported ? 'untransported' : 'transported'
     },
