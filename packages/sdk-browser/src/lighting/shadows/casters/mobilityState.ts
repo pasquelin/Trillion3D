@@ -149,6 +149,17 @@ export function sendArrivals(
   s.unsent.clear()
 }
 
+/** The placements whose arrival the diff's state per view has not told yet marked in `into`: the set
+ *  bits of the words `lit` lists, the walk of the diff reads them where they stand
+ *  (`castDiffList.ts`). */
+export function markArrivals(s: MobilityState, into: ChangedRuns) {
+  const { count, pairs } = s.lit.runs()
+  for (let run = 0; run < count; run++)
+    for (let word = pairs[2 * run]; word <= pairs[2 * run + 1]; word++)
+      for (let bits = s.arrivals[word]; bits !== 0; bits &= bits - 1)
+        into.mark(word * 32 + 31 - Math.clz32(bits & -bits))
+}
+
 /** Calls `visit` with each word `words` lists, in increasing order. */
 function markWords(words: ChangedRuns, visit: (word: number) => void) {
   const { count, pairs } = words.runs()

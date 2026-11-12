@@ -11,6 +11,7 @@ import {
 import { castFlagsOf } from './castFlags.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { createShadowMobility } from './mobility.ts'
+import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { PLACEMENT_CHANNELS_SHIFT } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import {
   ALL_LIGHTING_CHANNELS_MASK,
@@ -88,6 +89,32 @@ test('the arrivals are sent by the words that changed', () => {
   write()
   send(false)
   assert.deepEqual(sent[1], [0, [0, 0, 0x40, 0, 0, 0, 0]])
+})
+
+// The diff walks the arrivals it has not told among the placements it lists (`castDiffList.ts`): read off the set's
+// words where they stand, a word's last bit too, none once the state ran.
+test('the ranks that arrived are marked for the diff’s walk, each once, until the state ran', () => {
+  const mobility = createShadowMobility()
+  mobility.ensure(100, () => new Float64Array(16))
+  const write = () => mobility.writeRoots(() => {}, { castFlags: () => 0 })
+  const marked = () => {
+    const into = createChangedRuns()
+    mobility.markArrivals(into)
+    return [...into.take()]
+  }
+  write()
+  assert.deepEqual(marked(), [...Array(100).keys()], 'every placement of the layout')
+  mobility.clearArrivals()
+  assert.deepEqual(marked(), [])
+  for (const rank of [31, 32, 70, 95]) {
+    mobility.park(rank)
+    mobility.touch(rank)
+  }
+  write()
+  assert.deepEqual(marked(), [31, 32, 70, 95])
+  assert.deepEqual(marked(), [31, 32, 70, 95], 'kept until the state ran')
+  mobility.clearArrivals()
+  assert.deepEqual(marked(), [])
 })
 
 // Roots a growth appends arrive as the reference's primitives added do — one often moving cached as

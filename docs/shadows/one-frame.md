@@ -5,10 +5,12 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 
 1. Invalidation: one stale over the previous frame's maps, dispatch sized on the GPU. A moved,
    added or removed instance stales the pages of its previous and new bounds. A diff over the
-   placements (`shadows/casters/castDiffWgsl.ts`, `castDiff.ts`; a thread a placement, run when
-   the scene's revision moved or a placement's word was written) compares each placement's world
-   box and mobility word (`placement/roots/rootBoxes.ts`) with the last seen and appends boxes to
-   the changes' list (`shadows/casters/castChanges.ts`).
+   placements (`shadows/casters/castDiffWgsl.ts`, `castDiff.ts`; run when the scene's revision moved
+   or a placement's word was written, a thread a placement listed: the roots whose boxes the roots
+   pass derived, the words the upload wrote, the arrivals — every placement once a list cannot say,
+   `castDiffList.ts`) compares each placement's world box and mobility word
+   (`placement/roots/rootBoxes.ts`) with the last seen and appends boxes to the changes' list
+   (`shadows/casters/castChanges.ts`).
    - Leaves or arrives: names its box. Static, first move: box left in the static layer, box
      entered in the dynamic.
    - Moving: both ends in the dynamic layer; a map using the receiver cover leaves them out.

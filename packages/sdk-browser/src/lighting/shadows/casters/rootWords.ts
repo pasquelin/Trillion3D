@@ -4,6 +4,7 @@ import { readShadowSetting } from '../../../../../sdk-core/src/contracts/shadowO
 import { CAST_STATE_WORDS } from './castChanges.ts'
 import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
+import { noteWords, walkEvery } from './castDiffList.ts'
 
 /**
  * What `mobility.writeRoots` reads of the roots, built once per runtime and kept on its lights
@@ -58,6 +59,8 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
           first,
           count,
         )
+      // The diff and the state per view walk the placements whose words moved (`castDiffList.ts`).
+      noteWords(lights.casts, first, count)
     },
     // A banked root resting under its screen size, or another deformed root the cache no longer holds
     // moving: its record has not moved for the frames a move settles in (`invalidate`, `settle`).
@@ -135,6 +138,8 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
     lights.rootWords?.destroy()
     lights.rootWords = rootWordsBuffer(device, room)
     mobility.rewrite()
+    // Every word goes up, and the state per view the buffer held is gone: the diff walks every placement.
+    walkEvery(lights.casts)
   }
   let wrote = made
   mobility.writeRoots((first, count) => {
@@ -142,6 +147,9 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
     wrote = true
   }, source)
   if (!made && source.count === mobility.count) return wrote
+  // The placements between the count held and the one written read their words, or none, from now on.
+  const from = Math.max(0, Math.min(source.count, mobility.count))
+  if (!made) noteWords(lights.casts, from, Math.max(source.count, mobility.count) - from)
   source.count = countWord[0] = mobility.count
   device.queue.writeBuffer(lights.rootWords!, size - 4, countWord)
   return true
