@@ -137,29 +137,39 @@ export function modelRowsWritten(
 }
 
 /**
- * The links of `children` when each is a seated leaf mesh moving to no other row, else null: each
- * child's own local matrix, whose product by the parent's world is the child's world as the
- * transform tree composes it (`refreshNode`), the same factors in the same order.
+ * The links of `children` when each is a seated leaf mesh, else null: each child's own local
+ * matrix, whose product by the parent's world is the child's world as the transform tree composes
+ * it (`refreshNode`), the same factors in the same order — the rows a child moves to linked at it
+ * too (`appendMoveLinks`).
  */
 function linksOf(
   children: readonly Object3D[],
   seats: ReadonlyMap<Mesh, Seat>,
   movesOf: PoseState['movesOf'],
 ) {
-  const links = []
+  const links: PlacementLink[] = []
   for (const child of children) {
     const seat = seats.get(child as Mesh)
     if (!seat || !seat.batch.rows || seat.row < 0 || child.children.length) return null
-    // A sprite's row is no product of a world, an instanced mesh's are its placements'; the rows a
-    // mesh moves to follow it, and its parent, on the CPU till its hand-over (`writeMoves`).
+    // A sprite's row is no product of a world, an instanced mesh's are its placements'.
     if ((child as Mesh).primitive === 'sprite' || isInstancedNode(child)) return null
-    if (movesOf(child as Mesh).length) return null
     // A leaf the session composes is not walked by the pass: its pose is brought to its local
     // matrix by this read, the one the link carries.
     void child.worldMatrix
     links.push({ rows: seat.batch.rows, index: seat.row, local: child._matrixElements })
+    appendMoveLinks(links, movesOf(child as Mesh), child._matrixElements)
   }
   return links
+}
+
+/** Appends to `links` a link of each of `moves`, the rows a mesh moves to, that holds rows, at the
+ *  mesh's `local`: hidden till its hand-over — its flags the CPU's —, each follows the parent's
+ *  world on the GPU as the row the mesh is drawn from does. */
+function appendMoveLinks(links: PlacementLink[], moves: readonly Seat[], local: ArrayLike<number>) {
+  for (let k = 0; k < moves.length; k++) {
+    const { batch, row } = moves[k]
+    if (batch.rows && row >= 0) links.push({ rows: batch.rows, index: row, local })
+  }
 }
 
 /** Links every child of `node`, drawn or not as `drawn` says, when the session composes them. */
@@ -184,8 +194,9 @@ export function composeEnded(parent: Object3D) {
 }
 
 /**
- * A composed parent sends its world, its children follow on the GPU; each child that moved on
- * its own has its row written and sends its local matrix. False, the parent dropped, when its own
+ * A composed parent sends its world, its children follow on the GPU — the rows they move to with
+ * them —; each child that moved on its own has its rows written and sends its local matrix for
+ * each (`writeSeat`, `linksOf`). False, the parent dropped, when its own
  * drawn state flipped — every child's flag follows it — or a moved child is no seated leaf any
  * more: its subtree is then written whole.
  */

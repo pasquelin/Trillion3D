@@ -96,8 +96,9 @@ export const writeHidden = (state: PoseState, mesh: Mesh, seat: Seat) =>
   writeRows(state, mesh, seat, false)
 
 /** Writes the rows `mesh` moves to (`PoseState.movesOf`) at its pose, hidden till its hand-over —
- *  placements `from` to `to` of an instanced mesh's —, as the row it is drawn from is written: no
- *  composition holds them. */
+ *  placements `from` to `to` of an instanced mesh's —, wherever the row it is drawn from is written;
+ *  where the session composes that row, they are linked with it (`poseLinks.ts`, `appendMoveLinks`;
+ *  `poseInstances.ts`, `appendLinks`). */
 export function writeMoves(state: PoseState, mesh: Mesh, from = 0, to = Infinity) {
   const moves = state.movesOf(mesh)
   for (let k = 0; k < moves.length; k++)

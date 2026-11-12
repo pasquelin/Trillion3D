@@ -21,7 +21,8 @@
   camera asks of it resident — the camera's cut walks the hidden row for the pages its view reads
   and draws none of it, read from a readback cut after its pages last landed, the descent reaching
   one level past the pages resident (`geometry/dag/asking.ts`, `sourceAsked`), the hidden row written
-  with the mesh at each move while it waits (`session/world/poses/poseSeat.ts`, `writeMoves`) and
+  with the mesh at each move while it waits, or composed with it on the GPU where its drawn row is
+  (`session/world/poses/poseSeat.ts`, `writeMoves`) and
   walked no more once the mesh lets it go (`sourceLetGo`); every page while the
   camera keeps moving (`sourceResident`) —, the row it leaves parked in the same write
   (`session/world/seats.ts`, `handOver`): no image draws it nowhere or twice. The row joins the cut
