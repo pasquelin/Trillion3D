@@ -160,11 +160,12 @@ export function simulateComputeDispatch(
   if (stage !== 'dagWanted') return
   const { uniforms } = readDagUniforms(byBinding.get(DAG_SLOT.cutView)!.data)
   // The rule's residency lives in bits behind the cold records: the double rereads it through the
-  // shared decoder, in the buffer the host writes, where the shader reads it.
+  // shared decoder, in the buffer the host writes, where the shader reads it: a page's bit at its
+  // share's cluster record (`infoShift`).
   const cold = words(byBinding.get(DAG_SLOT.cold)!.data)
   const resident = {
-    ready: residentFlags(cold, dag.pageCount),
-    childReady: residentFlags(cold, dag.pageCount, childBase(dag.pageCount)),
+    ready: residentFlags(cold, dag),
+    childReady: residentFlags(cold, dag, childBase(dag.pageCount)),
   }
   // World matrices are read IN THE BOUND TABLE, where the shader reads them, each translation at
   // the eye of the same uniform block as the kernel reads it (`fakeWorldPose.ts`): the view and

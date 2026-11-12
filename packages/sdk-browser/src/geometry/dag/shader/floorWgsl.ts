@@ -15,8 +15,8 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
  *
  * Under the cut rule (`../../cut/rule.ts`) a cluster too coarse is still drawn when its
  * finer group is not resident: it is then the nearest resident ancestor of what is missing. The
- * leaf's OPEN count (`../pack/packNodes.ts`, `NODE_OPEN`) says whether its part holds such a
- * cluster, and an open leaf is never dropped on its floor. The frame's own threshold is the
+ * leaf's child bits (`recordWgsl.ts`, `leafClosed`) say whether its part holds such a cluster,
+ * and an open leaf is never dropped on its floor. The frame's own threshold is the
  * only one: nothing is carried from one frame to the next, and no primitive-wide fallback waits
  * behind a dropped floor.
  */
@@ -114,13 +114,13 @@ export const DAG_FLOOR_GUARD_WGSL = wgslBlock(
 export const DAG_FLOOR_WGSL = wgslBlock(
   'DAG_FLOOR_WGSL',
   [DAG_FLOOR_GUARD_WGSL],
-  `/** A node's verdict: is it a leaf too coarse for the threshold — is its floor seen past the
- *  threshold even at its LOD ball's largest edge scale, \`edge · t < F · scale · floor\`
- *  (\`error.ts\`)? An inner node, an open leaf — one holding a cluster whose finer group is not
- *  resident — and a floor of no error never are, nor any while the host turned this cull off
- *  (\`floorApplies\`). */
-fn floorPrunes(open:u32,node:CullNode,e:mat4x4f)->bool{
- if(!floorApplies(node)||open!=0u){return false;}
+  `/** A node's verdict but for its child bits: is it a leaf too coarse for the threshold — is its
+ *  floor seen past the threshold even at its LOD ball's largest edge scale,
+ *  \`edge · t < F · scale · floor\` (\`error.ts\`)? An inner node and a floor of no error never are,
+ *  nor any while the host turned this cull off (\`floorApplies\`); nor an open leaf — one holding a
+ *  cluster whose finer group is not resident —, which its caller tests after (\`descentShape.ts\`). */
+fn floorPrunes(node:CullNode,e:mat4x4f)->bool{
+ if(!floorApplies(node)){return false;}
  return sphereEdges(node.sphere,e).y*cutView.pixelError<viewPixels()*placedScale*node.minError;
 }
 `,

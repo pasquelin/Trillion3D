@@ -50,8 +50,32 @@ fn boxMax(r:u32)->vec3f{return vec3f(${coldWords(COLD_MAX, 3)});}
 /** Cluster triangles, read as a whole word: frame totals accumulate them. */
 fn trianglesOf(r:u32)->u32{return coldAt(coldBase()+r*COLD+${COLD_TRIANGLES}u);}
 /** The cut rule's two bit sets open the table, one word for thirty-two pages:
- *  \`resident(c)\` then \`resident(childGroup(c))\` (\`../../../page/cut/readiness.ts\`). */
-fn isResident(i:u32)->bool{return bitIsSet(coldAt(bitWord(i)),i);}
-fn childResident(i:u32)->bool{return bitIsSet(coldAt(residentWords()+bitWord(i)),i);}
+ *  \`resident(c)\` then \`resident(childGroup(c))\` (\`../../cut/readiness.ts\`). A bit is a page of a
+ *  page array, named by its cluster record \`n\` (\`infoOf\`): every placement of the array reads
+ *  the same residency (\`../readiness.ts\`). */
+fn isResident(n:u32)->bool{return bitIsSet(coldAt(bitWord(n)),n);}
+fn childResident(n:u32)->bool{return bitIsSet(coldAt(residentWords()+bitWord(n)),n);}
+/** The bits of the \`count\` cluster records from \`first\` — a leaf's, which follow each other — in
+ *  the bit set opening at word \`words\`: whether every one is set (\`all\`), else whether any is.
+ *  Whole words are read, masked at both ends: two for a leaf of thirty-two clusters or fewer, one
+ *  per cluster never. */
+fn bitRange(words:u32,first:u32,count:u32,all:bool)->bool{
+ if(count==0u){return all;}
+ let last=first+count-1u;
+ let w0=bitWord(first);
+ let w1=bitWord(last);
+ for(var w=w0;w<=w1;w++){
+  let lo=select(0u,first&31u,w==w0);
+  let hi=select(31u,last&31u,w==w1);
+  let mask=(0xffffffffu>>(31u-hi))&(0xffffffffu<<lo);
+  let bits=coldAt(words+w)&mask;
+  if(all&&bits!=mask){return false;}
+  if(!all&&bits!=0u){return true;}
+ }
+ return all;
+}
+/** Whether every cluster of a leaf has its finer group resident: none waits for one, the leaf may
+ *  be dropped on its floor (\`floorWgsl.ts\`). */
+fn leafClosed(first:u32,count:u32)->bool{return bitRange(residentWords(),first,count,true);}
 `,
 )

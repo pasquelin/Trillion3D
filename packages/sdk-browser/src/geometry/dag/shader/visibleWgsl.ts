@@ -114,15 +114,14 @@ fn depthBucketOf(w:u32,r:u32)->u32{
  let t=log2(clamp(z,lowest,highest))*a-log2(lowest)*a;
  return u32(clamp(i32(floor(t*f32(DEPTH_BUCKETS))),0,i32(DEPTH_BUCKETS)-1));
 }
-/** Cluster \`r\`, page \`page\` of placement \`w\`, drawn by the running pass: appended to the list of
- *  visible clusters, a blended one to the blend pass's mask too, and its triangles counted. A
- *  cluster the list has no room for is not drawn, nor counted. */
-fn drawCluster(page:u32,w:u32,r:u32,cluster:Cluster){
+/** Cluster \`r\`, page \`page\` of placement \`w\` — its cluster record \`n\` (\`infoOf\`) —, drawn by the
+ *  running pass: appended to the list of visible clusters, a blended one to the blend pass's mask
+ *  too, and its triangles counted. A cluster the list has no room for is not drawn, nor counted. */
+fn drawCluster(page:u32,w:u32,n:u32,r:u32,cluster:Cluster){
  if((cluster.flags&${CLUSTER_TRANSPARENT}u)!=0u){
   if(visibleAppend(page,w,visibleTag(0u,VIS_TAG_BLENDED),false)){markBlended(page);tallyDrawn(r,cluster.flags);}
   return;
  }
- let n=infoOf(page,w);
  let flags=info[n].flags;
  var tag=visibleTag(depthBucketOf(w,r),0u);
  var hardware=rasteredInHardware(w,n,r,cluster,flags);

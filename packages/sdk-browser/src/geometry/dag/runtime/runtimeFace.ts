@@ -291,7 +291,7 @@ type CutFace = Pick<
 export function selectionCut(run: DagRun, live: () => boolean, syncTables: () => void): CutFace {
   const { resources, state, uploadResidency } = run
   return {
-    updateResidency: (next, changes, moved) => updateRuntimeResidency(run, next, changes, moved),
+    updateResidency: (next, changes) => updateRuntimeResidency(run, next, changes),
     isReady: (page) => uploadResidency.isReady(page),
     isChildReady: (page) => uploadResidency.isChildReady(page),
     recut() {

@@ -42,7 +42,8 @@ export interface DescentShape {
   readonly cellOutside: string
   /** The expression of a kept leaf's request priority word, from `node` and its placement `w`. */
   readonly priority: string
-  /** The test a kept leaf asks for its pages by, from their `first` and `node`, none where it always does: a view that asks
+  /** The test a kept leaf asks for its pages by, from their `first`, their cluster records from
+   *  `records` and `node`, none where it always does: a view that asks
    *  for what it lacks alone asks nothing once it can draw whole, and holds no page for good. */
   readonly asks?: string
   /** What the frame's resets add for the camera's lists: its visible clusters (`visibleWgsl.ts`). */
@@ -61,10 +62,12 @@ export const CAMERA_DESCENT: DescentShape = {
   resets: '\n resetVisible();',
 }
 
-/** The test of a leaf too coarse, by the shape's `floor`: a condition of `node`, `w`, `c` and `e`. */
+/** The test of a leaf too coarse, by the shape's `floor`: a condition of `node`, `w` and `e`. */
 export const floorTest = (shape: DescentShape) =>
   ({
-    camera: 'floorPrunes(openOf(w,c,node.open),node,e)',
+    // Its pages' bits last, read for a leaf the floor alone would drop.
+    camera:
+      '(floorPrunes(node,e)&&leafClosed(infoOf(pageBaseOf(w)+node.firstPage,w),node.pageCount))',
     views: 'viewFloor(node,w)',
     none: 'false',
   })[shape.floor]

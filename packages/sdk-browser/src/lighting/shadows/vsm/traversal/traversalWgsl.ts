@@ -32,7 +32,7 @@
  *   mip (`vsmRenderLodAt` asks its parent's error to show). The error and the radius are taken at
  *   the placement's largest axis scale (`maxAxisScale`), as the cull and the camera's cut take them;
  * - a leaf not too coarse (`viewFloor`): a leaf none of whose clusters waits for a finer group
- *   (`childResident` of all its pages), whose floor (`minError`) shows past the threshold even at
+ *   (`leafClosed`, the child bits of all its pages), whose floor (`minError`) shows past the threshold even at
  *   the ball's largest edge scale, is dropped, as the reference's cluster cull drops it
  *   (`cutMinLodCulling` turns it off): no cluster of it is drawn in that mip;
  * - not hidden by the pyramid of the view's map (`boxSight`): while the previous frame's pyramid and
@@ -366,22 +366,17 @@ fn vsmDescentNeeded(node:CullNode,w:u32)->bool{
  return vsmDescentBoxInMap(descentHeld.pd,descentHeld.box)&&vsmDescentShows(node,w,node.maxParentError);
 }`
 
-/** Whether a leaf's groups are closed, the view floor and the request priority. */
-const descentClosedText = `/** Whether every cluster of the pages \`first\` to \`first + count\`, a leaf's, has its finer group
- *  resident: none waits for it. A leaf that does is kept (the reference's sign of \`MinLODError\`). */
-fn vsmDescentClosed(first:u32,count:u32)->bool{
- for(var k=0u;k<count;k++){if(!childResident(first+k)){return false;}}
- return true;
-}
-/** Whether the running entry's view drops the leaf \`node\` as too coarse (\`cutMinLodCulling\`): its
+/** The view floor and the request priority. */
+const descentClosedText = `/** Whether the running entry's view drops the leaf \`node\` as too coarse (\`cutMinLodCulling\`): its
  *  floor (\`minError\`) shows even at the largest edge scale of its ball, \`far · t < focal · floor\`
  *  multiplied out as the reference's cluster cull has it — and no cluster of it waits for a finer
- *  group. The clusters of such a leaf are all drawn at their parents' level in this mip. The scale is
- *  asked before the pages, which are many reads. */
+ *  group, its share's child bits read at its cluster records (\`leafClosed\`): a leaf one of whose
+ *  clusters waits is kept (the reference's sign of \`MinLODError\`). The clusters of such a leaf are
+ *  all drawn at their parents' level in this mip. The scale is asked before the bits. */
 fn viewFloor(node:CullNode,w:u32)->bool{
  if(!floorApplies(node)){return false;}
  if(!(vsmDescentScales(node,w).y*params.threshold<descentHeld.lens.focal*node.minError*maxAxisScale(worldsLinear(w)))){return false;}
- return vsmDescentClosed(pageBaseOf(w)+node.firstPage,node.pageCount);
+ return leafClosed(infoOf(pageBaseOf(w)+node.firstPage,w),node.pageCount);
 }
 /** A kept leaf's request priority: the reach of the error its pages replace over the threshold, as
  *  the camera's (\`leafPriority\`), at the shadow views' category; unbounded without a ceiling. */

@@ -3,13 +3,9 @@ import { childBase, residentWords } from './layout.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { flipBit, hasBit, setBit } from '../../../../math/src/scalar/bits.ts'
 import type { PackedDag } from './types.ts'
-import type { CameraFrames } from './cameraFrames.ts'
-import { OPEN_SLOT_WORDS, type HeldOpen } from './heldOpen.ts'
-import { heldOpenAt } from './lists/listCap.ts'
-import { SELECTION_HEADER_WORDS } from './readoutWords.ts'
-import { HELD_BY_WORD } from './frameTable.ts'
 import { createDagReadiness } from './readiness.ts'
-import { bufferRangeTarget, writeRanges, type RangeTarget } from './runWrites.ts'
+import { writeRanges, type RangeTarget } from './runWrites.ts'
+import { infoOfPacked } from '../selection/placements.ts'
 
 /**
  * One of the cut rule's residency bit sets: one word for thirty-two clusters, which is by itself
@@ -41,46 +37,51 @@ export function updateResidencyBits(
   return count
 }
 
-/** Both bit sets with nothing resident, written whole: cleared, then per placement, the bits its shared
- *  blank state raises (`readiness.blankPages`), the others already down. Costs the placements and
- *  the bits raised, never a readiness query per page. */
-function writeBlankBits(
-  packed: PackedDag,
-  readiness: Pick<ReturnType<typeof createDagReadiness>, 'blankPages'>,
-  bits: Uint32Array,
-) {
-  const sets = [0, childBase(packed.pageCount)]
-  bits.fill(0, 0, 2 * residentWords(packed.pageCount))
-  for (let w = 0; w < packed.cutLinks.length; w++) {
-    const { pageBase } = packed.cutLinks[w],
-      { ready, child } = readiness.blankPages(w)
-    ;[ready, child].forEach((offsets, set) => {
-      for (const offset of offsets) setBit(bits, pageBase + offset, sets[set])
-    })
-  }
-}
-
-/** Where the open counts placements hold go: the readout's table and the placements' frame words
- *  (`heldOpen.ts`); a host with neither keeps them for the oracle alone. */
-type HeldTarget = {
-  output: GPUBuffer
-  listCap: number
-  heldSlots: number
-  frames: Pick<CameraFrames, 'writeWord' | 'flushWords'>
-}
-
 /** What the upload holds: the packing, the readiness, the bits both sets extend the cold records
- *  with, the two bit sets, the words or nodes the last apply changed (`touched`) and the pages it
+ *  with, the two bit sets, the words the last apply changed (`touched`) and the cluster records it
  *  changed (`changed`), which grow to the largest change seen. */
 type Upload = {
   packed: PackedDag
   cold: RangeTarget
   readiness: ReturnType<typeof createDagReadiness>
-  sendHeld: () => boolean
   bits: Uint32Array
-  sets: { values: (page: number) => boolean; base: number }[]
+  sets: { values: (n: number) => boolean; base: number }[]
   touched: Int32Array
   changed: { pages: Int32Array; count: number }
+}
+
+/** Both bit sets with nothing resident at the shares from `from` on: per share, the bits its blank
+ *  state raises (`readiness.blankPages`) at its cluster records — the others are down, cleared at
+ *  creation and never raised since: records only grow. Costs the shares and the bits raised, never
+ *  the placements nor a readiness query per page. */
+function raiseBlankBits(u: Upload, from: number) {
+  const { readiness, bits } = u
+  for (let s = from; s < readiness.shareCount; s++) {
+    const base = readiness.shareBase(s),
+      { ready, child } = readiness.blankPages(s)
+    for (const offset of ready) setBit(bits, base + offset, u.sets[0].base)
+    for (const offset of child) setBit(bits, base + offset, u.sets[1].base)
+  }
+}
+
+/** The words the bits of the shares from `from` on lie in, sent: one write per set, their records
+ *  following each other. */
+function sendShareBits(u: Upload, from: number) {
+  const { readiness, packed } = u,
+    end = readiness.shareCount
+  if (from >= end) return
+  const records = readiness.shareBase(end - 1) + readiness.shareLinks(end - 1).pageCount
+  // Shares of no page bring no word.
+  if (records <= readiness.shareBase(from)) return
+  const first = readiness.shareBase(from) >>> 5,
+    last = (records - 1) >>> 5
+  for (const { base } of u.sets)
+    u.cold(
+      (base + first) * 4,
+      packed.coldWords.buffer as ArrayBuffer,
+      packed.coldWords.byteOffset + (base + first) * 4,
+      (last - first + 1) * 4,
+    )
 }
 
 /** One write per range of the `count` sorted ranks of `touched`, `stride` words each from
@@ -88,38 +89,33 @@ type Upload = {
 const upload = (u: Upload, data: Float32Array, base: number, stride: number, count: number) =>
   writeRanges(u.cold, u.touched, count, { data, sourceBase: base, targetBase: base, stride })
 
-/** Whether a page of `changed` was ready, or its children were, and no longer is: it voids the cuts
- *  that may draw it, read on the bits before they follow; a page that only arrived, or whose
- *  children did, voids none. */
+/** Whether a cluster record of `changed` was ready, or its children were, and no longer is: it
+ *  voids the cuts that may draw it, read on the bits before they follow; one that only arrived, or
+ *  whose children did, voids none. */
 function withdrawnIn(u: Upload) {
   const { bits, readiness, changed } = u
   for (let i = 0; i < changed.count; i++) {
-    const page = changed.pages[i]
+    const n = changed.pages[i]
     if (
-      (hasBit(bits, page, 0) && !readiness.isReady(page)) ||
-      (hasBit(bits, page, u.sets[1].base) && !readiness.isChildReady(page))
+      (hasBit(bits, n, 0) && !readiness.isReady(n)) ||
+      (hasBit(bits, n, u.sets[1].base) && !readiness.isChildReady(n))
     )
       return true
   }
   return false
 }
 
-function applyResidency(
-  u: Upload,
-  next: PageResidency,
-  changes?: ResidencyChanges,
-  moved?: (page: number) => void,
-) {
+/** `next` applied: false when no cluster record moved — a send in which nothing moved returns at
+ *  once —, else whether one was withdrawn or all only gained. */
+function applyResidency(u: Upload, next: PageResidency, changes?: ResidencyChanges) {
   const { packed, changed } = u
   const settled = u.readiness.apply(next, changes)
-  const held = u.sendHeld()
-  if (!settled.pages.length) return held && ('gained' as const)
-  if (moved) for (const page of settled.pages) moved(page)
+  if (!settled.pages.length) return false
   const most = settled.pages.length
   if (changed.pages.length < most) changed.pages = resized(changed.pages, most)
   if (u.touched.length < most) u.touched = resized(u.touched, most)
   changed.pages.set(settled.pages)
-  changed.count = settled.pages.length
+  changed.count = most
   const withdrawn = withdrawnIn(u)
   for (const { values, base } of u.sets)
     upload(
@@ -134,23 +130,20 @@ function applyResidency(
 
 /**
  * The kernel's residency, kept by difference: the pool's per-page residency goes in, the cut
- * rule's two bit sets and the open counts the placements hold come out (`readiness.ts`), and only
- * the word ranges and table slots that changed are written, each page whose readiness moved handed
- * to `moved`. Returns whether anything did. Its change lists grow to the largest change seen,
- * never to the catalogue.
+ * rule's two bit sets — a bit a share's cluster record, which every placement of the share reads —
+ * come out (`readiness.ts`), and only the word ranges that changed are written. Returns whether
+ * anything did. Its change lists grow to the largest change seen, never to the catalogue nor to
+ * the placements.
  */
-export function createDagResidencyUpload(
-  resources: { device: GPUDevice; packed: PackedDag; cold: RangeTarget } & Partial<HeldTarget>,
-) {
-  const { device, packed, cold } = resources,
+export function createDagResidencyUpload(resources: { packed: PackedDag; cold: RangeTarget }) {
+  const { packed, cold } = resources,
     pageCount = packed.pageCount
-  const readiness = createDagReadiness(packed, resources.heldSlots)
+  const readiness = createDagReadiness(packed)
   const { coldWords } = packed
   const u: Upload = {
     packed,
     cold,
     readiness,
-    sendHeld: heldSender(device, resources, packed.heldOpen!),
     // The bits extend the cold records in their buffer: one view, mirror and write source.
     bits: new Uint32Array(coldWords.buffer, coldWords.byteOffset, coldWords.length),
     sets: [
@@ -161,54 +154,34 @@ export function createDagResidencyUpload(
     changed: { pages: new Int32Array(8), count: 0 },
   }
   // Nothing is resident yet: both bit sets are written whole, once, from the readiness's state with
-  // nothing resident; the node counts are the packing's own, uploaded with the nodes
-  // (`packCullingNodes`). From then on only what moves is.
-  writeBlankBits(packed, readiness, u.bits)
+  // nothing resident. From then on only what moves is.
+  u.bits.fill(0, 0, 2 * residentWords(pageCount))
+  raiseBlankBits(u, 0)
   cold(0, coldWords.buffer as ArrayBuffer, coldWords.byteOffset, 2 * residentWords(pageCount) * 4)
-  const apply = (next: PageResidency, changes?: ResidencyChanges, moved?: (page: number) => void) =>
-    applyResidency(u, next, changes, moved)
+  const apply = (next: PageResidency, changes?: ResidencyChanges) =>
+    applyResidency(u, next, changes)
+  const recordOf = (page: number) => infoOfPacked(packed.pageIndex, packed.infoShift, page)
   return Object.defineProperties(apply, {
     /** Bytes of the host tables: the readiness and this upload's change lists. */
     hostBytes: {
-      get: () =>
-        readiness.hostBytes +
-        packed.heldOpen!.words.byteLength +
-        u.touched.byteLength +
-        u.changed.pages.byteLength,
+      get: () => readiness.hostBytes + u.touched.byteLength + u.changed.pages.byteLength,
     },
-    /** The cut rule's residency of a packed page (`readiness.ts`). */
-    isReady: { value: readiness.isReady },
-    isChildReady: { value: readiness.isChildReady },
-    /** The placements a growth appended join, nothing of theirs resident: each reads its nodes'
-     *  own open counts (`runtime/runtime.ts`). */
-    append: { value: readiness.append },
+    /** The cut rule's residency of a packed page: its share's (`readiness.ts`). */
+    isReady: { value: (page: number) => readiness.isReady(recordOf(page)) },
+    isChildReady: { value: (page: number) => readiness.isChildReady(recordOf(page)) },
+    /** The shares a growth appended join, nothing of theirs resident; a placement appended to a
+     *  share known reads its bits (`runtime/runtimeAppend.ts`). */
+    append: {
+      value: () => {
+        const from = readiness.append()
+        raiseBlankBits(u, from)
+        sendShareBits(u, from)
+      },
+    },
   }) as typeof apply & {
     readonly hostBytes: number
     readonly isReady: (page: number) => boolean
     readonly isChildReady: (page: number) => boolean
     readonly append: () => void
-  }
-}
-
-/**
- * The sender of the open counts `held` holds to `target`: the slots written since the last send
- * into its readout's table, each run as one write (`writeRanges`), and the entry count of each
- * placement whose count moved into its frame word, which tells the kernel to read the table for it
- * (`HELD_BY_WORD`). Whether anything moved. Without a readout, nothing leaves the host.
- */
-function heldSender(device: GPUDevice, target: Partial<HeldTarget>, held: HeldOpen) {
-  return () => {
-    const slots = held.takeSlots(),
-      placements = held.takePlacements()
-    const moved = slots.length > 0 || placements.length > 0
-    if (!moved || !target.output || !target.frames || !target.heldSlots) return moved
-    const { output, frames } = target
-    const at = (heldOpenAt(target as HeldTarget).base + SELECTION_HEADER_WORDS) * 4
-    const send = bufferRangeTarget(device, output, at)
-    const source = { data: held.words, sourceBase: 0, targetBase: 0, stride: OPEN_SLOT_WORDS }
-    writeRanges(send, slots, slots.length, source)
-    for (const w of placements) frames.writeWord(w, HELD_BY_WORD, held.heldBy(w))
-    if (placements.length) frames.flushWords()
-    return true
   }
 }
