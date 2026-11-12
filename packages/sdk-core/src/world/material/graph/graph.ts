@@ -229,9 +229,15 @@ export class GraphStore {
     return [...this.textures.values(), ...this.values.values()].includes(texture)
   }
 
-  /** Gives the parameter `name` a value: a number for a scalar, up to four numbers for a vector or
-   *  a colour, a texture for a texture parameter. */
+  /** Gives the parameter `name` a value: a number for a scalar, as many numbers as a vector or a
+   *  colour holds, a texture for a texture parameter. */
   set(name: string, value: ParameterValue) {
+    this.hold(name, value)
+  }
+
+  /** Holds `value` as the parameter `name`'s, unchecked: what a write keeps once checked, and what a
+   *  copy and a saved graph read back carry as they held it. */
+  protected hold(name: string, value: ParameterValue) {
     const was = this.values.get(name)
     if ((value as Texture).isTexture) (value as Texture)._listeners?.subscribe(this.heard)
     this.values.set(name, value)

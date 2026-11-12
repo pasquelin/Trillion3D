@@ -3,6 +3,7 @@ import { copyMaterial, ownCopy, type Material } from './material.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { ParameterValue } from './graph/graph.ts'
 import { GraphInstance, heldCopy } from './graph/instance.ts'
+import { assertParameterValue } from './graph/parameterValue.ts'
 import { graphError } from './graph/valueType.ts'
 
 /** A material instance (`materialInstance`): a material, its parent named. */
@@ -77,6 +78,8 @@ export function materialInstance(
   if (!parent?.isMaterial) throw graphError('an instance needs a parent material')
   if (!parent.graph && Object.keys(values).length)
     throw graphError('an instance writes the parameters of its parent’s graph: it wears none')
+  for (const [name, value] of Object.entries(values))
+    assertParameterValue(parent.graph!, name, value)
   let graph: GraphInstance | undefined
   let writes = 0
   let name = `${(parent.name as string) || parent.kind}_Inst`
