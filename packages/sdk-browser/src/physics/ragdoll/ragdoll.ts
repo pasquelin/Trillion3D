@@ -405,7 +405,7 @@ export class RagdollHandle implements Ragdoll {
     this._status = status
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
-    if (reported && !animated) this._reach.opened(was & ~status)
+    if (reported && !animated) this._reach.opened(was & ~status, rose)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
     if (grips || !(status & RAGDOLL_STATUS.reaching)) this._regrip = false
