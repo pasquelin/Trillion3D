@@ -14,6 +14,10 @@
  * nothing: a page calls them each frame.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import {
+  conjugateQuaternion,
+  rotateByQuaternion,
+} from '../../../../math/src/quaternion/quaternion.ts'
 import { lengthVector3, normalizeVector3 } from '../../../../math/src/vector/vector.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
@@ -84,22 +88,16 @@ function put(out: Float64Array, { x, y, z }: XYZLike) {
   return out
 }
 
-/** The point a grab asks: in the world, then in its object's frame. */
-const asked = new Float64Array(3)
+/** The point a grab asks: in the world, then in its object's frame; and the inverse of the
+ *  object's turn. */
+const asked = new Float64Array(3),
+  inverse = new Float64Array(4)
 /** `at`, a point of the world, into `object`'s frame in place, its scale left out: turned about
- *  the object's place by the conjugate of its turn, `rotateByQuaternion`'s arithmetic written out
- *  so that no number leaves the call. */
+ *  the object's place by the conjugate of its turn. */
 function toLocal(object: Object3D, at: Float64Array) {
   const { position: p, quaternion: q } = worldPoseOf(object)
-  const x = at[0] - p[0],
-    y = at[1] - p[1],
-    z = at[2] - p[2]
-  const tx = 2 * (q[2] * y - q[1] * z),
-    ty = 2 * (q[0] * z - q[2] * x),
-    tz = 2 * (q[1] * x - q[0] * y)
-  at[0] = x + q[3] * tx - q[1] * tz + q[2] * ty
-  at[1] = y + q[3] * ty - q[2] * tx + q[0] * tz
-  at[2] = z + q[3] * tz - q[0] * ty + q[1] * tx
+  conjugateQuaternion(inverse, q)
+  rotateByQuaternion(at, inverse, at[0] - p[0], at[1] - p[1], at[2] - p[2])
 }
 
 /** A weapon as a hand holds it: its object, and in its frame its muzzle, its line's unit way and
@@ -141,7 +139,7 @@ export const createReachSent = () => ({
   grips: [NO_INDEX, NO_INDEX],
   weapons: [NO_INDEX, NO_INDEX],
 })
-export type ReachSent = ReturnType<typeof createReachSent>
+type ReachSent = ReturnType<typeof createReachSent>
 
 /** The engine id of an object's body: -1 while it is not simulated. */
 type IdOf = (node: Object3D) => number
