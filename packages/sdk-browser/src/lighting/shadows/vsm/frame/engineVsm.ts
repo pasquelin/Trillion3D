@@ -78,8 +78,9 @@ export interface EngineVsm {
   mask: VsmMask | undefined
   /** What the mask was last projected from (`vsmProjectionHold.ts`). */
   projectionHold: ReturnType<typeof createVsmProjectionHold>
-  /** This frame's plan, until `finishVsmFrame`, with the raster's families the frame's pipelines
-   *  were compiled for and whether the compute throttle's are too (`planVsmFrame`). */
+  /** This frame's plan, until `finishVsmFrame` or its image dropped (`vsmImageDropped`), with the
+   *  raster's families the frame's pipelines were compiled for and whether the compute throttle's
+   *  are too (`planVsmFrame`). */
   plan: (VsmFramePlan & { tiers: CompiledTiers; throttleReady: boolean }) | undefined
   /** The plan whose pages the raster drew (or that had none to draw): another one's pages are not
    *  kept as cached (`finishVirtualShadowFrame`). */

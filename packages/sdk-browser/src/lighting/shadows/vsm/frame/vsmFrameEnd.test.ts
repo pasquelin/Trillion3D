@@ -1,10 +1,14 @@
 // A shadow frame end stands only once the queue takes the part of the image that carries it: an
 // image dropped after its plan — abandoned, its encode thrown, refused by the queue — ran none of
 // the frame, so the cache keeps no frame of it, its pages forgotten and every light drawn uncached
-// at the next frame; one the queue took is kept as it always was.
+// at the next frame; one the queue took is kept as it always was. An image dropped between its plan
+// and its frame end — a mirrored view's encode that threw, caught — forgets them as it is dropped
+// (`vsmImageDropped`): red at the base, where its marks stood for pages the GPU never drew.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
+import { abandonFrameEncoder, openFrameEncoder } from '../../../../frame/render/encoder.ts'
+import { makerDevice, submitting } from '../../../../frame/render/encoder.fixture.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
 import { createVsmSettle } from '../../../../frame/backend/state/vsmSettle.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
@@ -60,6 +64,65 @@ test('a frame end the queue takes is kept: its frame is the previous one, its pa
     kept: true,
     held: true,
     swaps: 1,
+  })
+})
+
+/** A cache whose main view kept a frame of its sun's and a lamp's maps, then a mirrored view
+ *  planned its own — its raster marking its sun and the lamp every view shares drawn —, the image of
+ *  `vsm`'s set dropped as `encodeImage` drops any image whose encode threw (`abandonFrameEncoder`):
+ *  `planned` false, before any plan of its own. What the next image finds. */
+function mirrorDropped(planned: boolean) {
+  const cache = new VsmCacheManager()
+  cache.beginFrame(1)
+  const sun = cache.lightEntryFor('sun', 1, ''),
+    lamp = cache.lightEntryFor('lamp', 6)
+  sun.markRendered(1)
+  lamp.markRendered(1)
+  cache.keepFrameForNext({ mapCount: 7, sunBase: 6 })
+  cache.beginFrame(2, 'view1')
+  const mirrored = cache.lightEntryFor('sun', 1, 'view1')
+  for (const marked of [mirrored, cache.lightEntryFor('lamp', 6)]) marked.markRendered(2)
+  const hold = createVsmProjectionHold()
+  const mask = {}
+  hold.held(mask)
+  hold.keep()
+  const plan = planned ? { projectionCount: 8, sunBase: 6, overflow: false } : undefined
+  const vsm = {
+    plan,
+    renderedPlan: plan,
+    state: { cache },
+    projectionHold: hold,
+    res: { layout: { cacheEnabled: true }, prevFrameKept: true },
+    frameScratch: { projecting: planned },
+  } as unknown as EngineVsm
+  const device = makerDevice('takes'),
+    rt = submitting(device)
+  Object.assign(rt.lights, { vsm })
+  openFrameEncoder(rt, device)
+  abandonFrameEncoder(rt)
+  return {
+    previous: [cache.prevFrame, cache.hasPreviousFrame(''), cache.hasPreviousFrame('view1')],
+    uncached: [sun, lamp, mirrored].map((entry) => entry.isInvalidated()),
+    kept: [vsm.res.prevFrameKept, hold.held(mask)],
+    plan: [vsm.plan, vsm.renderedPlan, vsm.frameScratch!.projecting],
+  }
+}
+
+test("a mirrored view's image that throws between its shadow plan and its frame end, caught and dropped, leaves no frame the GPU never ran: its plan and every view's pages are forgotten", () => {
+  assert.deepEqual(mirrorDropped(true), {
+    previous: [null, false, false],
+    uncached: [true, true, true],
+    kept: [false, false],
+    plan: [undefined, undefined, false],
+  })
+})
+
+test('an image dropped before it plans leaves the shadows’ cache its frame', () => {
+  assert.deepEqual(mirrorDropped(false), {
+    previous: [{ mapCount: 7, sunBase: 6 }, true, false],
+    uncached: [false, false, false],
+    kept: [true, true],
+    plan: [undefined, undefined, false],
   })
 })
 

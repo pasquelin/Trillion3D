@@ -111,6 +111,21 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
   vsm.overflow.drain((line) => rt.diag.engineDiagnostic('shadow-overflow', line, {}))
 }
 
+/** The image is dropped unsubmitted (`abandonFrameEncoder`) with a plan no frame end took: its encode
+ *  threw between the two — a mirrored view's is caught and the page goes on (`drawMirrored`) —, its
+ *  raster's marks and the ids it moved standing for pages the GPU never drew. They are forgotten as a
+ *  frame end dropped is (`forgetVsmPages`), and the plan with them, so that no later frame end keeps
+ *  it: the next frame that shadows draws every light uncached, in every view. An image dropped after
+ *  its frame end left no plan: its end's own hooks forget (`holdFrameEnd`). */
+export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
+  const vsm = rt.lights.vsm
+  if (!vsm?.plan) return
+  forgetVsmPages(vsm)
+  vsm.plan = undefined
+  vsm.renderedPlan = undefined
+  if (vsm.frameScratch) vsm.frameScratch.projecting = false
+}
+
 /** After the frame's submit: the feedback, counters and shadow views' requests
  *  copies map, and land a few frames late. */
 export function vsmSubmitted(rt: { lights: { vsm?: EngineVsm } }) {

@@ -9,7 +9,7 @@ import {
   cardCaptureDropped,
   cardCaptureSubmitted,
 } from '../../lighting/surfaceCache/capture/cardRequests.ts'
-import { vsmSubmitted } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
+import { vsmImageDropped, vsmSubmitted } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import {
   commitSubmitted,
@@ -207,7 +207,8 @@ function dropHeld(rt: WebgpuPagesCore, last: GPUCommandEncoder) {
 }
 
 /** Drops the open command buffer — with the parts a cut held before it (`cutImage`) — and settles the
- *  selection whose readback would have ridden in it. The passes they held never ran. */
+ *  selection whose readback would have ridden in it. The passes they held never ran: a shadow plan
+ *  the image made and no frame end took is forgotten with its pages (`vsmImageDropped`). */
 export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const { timing } = rt
   const dropped = timing.frameEncoder
@@ -218,6 +219,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),
+    () => vsmImageDropped(rt),
     () => dropHeld(rt, dropped),
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
