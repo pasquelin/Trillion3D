@@ -59,10 +59,10 @@ const newest = (ring: Ring) => ring.at[slot(ring, ring.count - 1)]
  * that pacer's own choice off for it; a page names no pace beside its cap, so the engine takes the
  * pacer's: the fewest refreshes a drawn frame spans by what the frames cost, so that a scene the
  * device cannot draw on every refresh is drawn on every `interval`-th one, each image shown for the
- * same time, rather than as fast as the device takes them — two images begun a refresh apart and
- * shown three apart, the world's time stepping by one refresh and then by several: the motion
- * jerks. One frame a pace is also one frame on the device: the next is begun once the last can be
- * shown, never queued behind it.
+ * same time (`presentsAfter`), rather than as fast as the device takes them — two images begun a
+ * refresh apart and shown three apart, the world's time stepping by one refresh and then by
+ * several: the motion jerks. One frame a pace is also one frame on the device: the next is begun
+ * once the last can be shown, never queued behind it.
  *
  * Over the last `SAMPLE_MS` of drawn frames: each frame's cost, the larger of its GPU time and the
  * CPU time of the engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n
@@ -120,6 +120,13 @@ const clearRing = (ring: Ring) => void (ring.first = ring.count = ring.sum = 0)
 /** The fewest refreshes of `period` ms a frame of `ms` fits in, one at least
  *  (`calculateSwapInterval`): a frame `ROUNDING_MS` past a whole number of them fits it. */
 const refreshesFor = (ms: number, period: number) => Math.max(1, ceilDiv(ms - ROUNDING_MS, period))
+
+/** The refreshes after its start the loop's image waits to be put on the canvas, 0 for with its own
+ *  submit: the last refresh of its slot where the pace spaces the frames, so that each image is
+ *  shown as its slot ends whether its work ends a refresh before it or within it — the reference's
+ *  pacer presents at the frame's start and its interval (`mPresentationTime`). The page's cap alone
+ *  holds no image back: its frames are shown as their work ends. */
+export const presentsAfter = (p: FramePace) => p.interval - 1
 
 /** The cost of a frame read at `now`, ms: its GPU busy time and the CPU time of the engine's image. */
 export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number) {

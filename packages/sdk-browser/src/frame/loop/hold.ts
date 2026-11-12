@@ -100,6 +100,29 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
   return presented
 }
 
+/**
+ * A PACED IMAGE IS PUT ON THE CANVAS AT ITS SLOT. At each tick the interactive loop reads, `at`
+ * (`skipsWebgpuFrame`): where the pace spaces the frames (`ScaleControl.presentsAfter`), the main
+ * image the loop draws at a tick goes on the canvas at its slot's last tick, never with its own
+ * submit (`../render/encoder.ts` `waitsForSlot`), so it is shown as its slot ends whether its work
+ * ends a refresh before it or within it — the reference's pacer presents at the frame's start and
+ * its interval; WebGPU names no time, so the copy waits for its tick, the queue for the work. Work
+ * that runs past the slot is shown as it ends, as before. A tick the loop leaves out (`skips`) puts
+ * the image owed on the canvas once its due tick came (`presentDue`); a tick it draws puts one still
+ * owed (its tick lost, a hidden page) on the canvas first, then is the tick its own image dates from
+ * (`presentFrom`) — none under a view placed over the main canvas, whose present takes the main
+ * image each frame (`placedOver`). The copy is the held frame's (`presentHeld`), none where the
+ * canvas holds the image.
+ */
+export function presentAtSlot(rt: WebgpuPagesRuntime, at: number, skips: boolean) {
+  const { run, gpu } = rt
+  if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
+    run.presentDue = NaN
+    if (gpu.device && !run.lost) presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
+  }
+  if (!skips) run.presentFrom = placedOver(rt.views) ? NaN : at
+}
+
 /** Why a drawn view is drawn again although nothing in it is unsettled (`BECAUSE`): its hold never
  *  kept an image (`firstImage`), else a revision moved since the kept image, the first of them
  *  (asked only now), else what its last keep left unarmed (`confirming` after a change, `unstable`

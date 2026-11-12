@@ -263,8 +263,22 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   distanceFieldsSubmitted(rt)
 }
 
+/** Whether the main image goes on the canvas at its slot's last tick rather than with its own
+ *  submit (`../loop/hold.ts` `presentAtSlot`): the image of the tick the loop drew it at
+ *  (`presentFrom`, read once) where the pace spaces the frames, its due tick then noted
+ *  (`presentDue`) — half a refresh before its slot's last, for the timestamps' jitter. */
+function waitsForSlot({ run, views }: WebgpuPagesCore) {
+  if (views.active !== views.main) return false
+  const from = run.presentFrom,
+    { presentsAfter: after, refreshMs: period } = views.main.scale
+  run.presentFrom = NaN
+  if (!Number.isFinite(from) || after === 0 || period === null) return false
+  run.presentDue = from + (after - 0.5) * period
+  return true
+}
+
 /** The display colour presented before the frame is submitted, unless the variant composes
- *  off-screen or the image is withheld. */
+ *  off-screen, the image is withheld, or it is the main image the pace holds to its slot. */
 function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
   const { run, gpu, capture, context } = rt
   // The off-screen variant does not touch the swap chain in any way: neither a composition target
@@ -272,7 +286,13 @@ function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
   // Nor does an image withheld — till the view has loaded, or while a load blocks on slow
   // streaming (`../loop/firstImage.ts`).
   const offscreen = composesOffscreen(context.diagnosticGpuVariant) || run.imageWithheld
-  if (!offscreen && gpu.presenter && gpu.displayTexture && !capture.capturing) {
+  if (
+    !offscreen &&
+    gpu.presenter &&
+    gpu.displayTexture &&
+    !capture.capturing &&
+    !waitsForSlot(rt)
+  ) {
     // The display colour at its size: a frame drawn below it is the resolve's input, never shown.
     // The main view at a rectangle of its canvas clears the canvas first (`world.viewport`), as a
     // view placed on a canvas of its own does; one placed on the main canvas fills its bars.
