@@ -10,25 +10,8 @@ export function finerGroup(structure: ClusterStructureIndex, page: number) {
 }
 
 /** Whether group `g` holds a child of its own: its outputs wait on it (`finerGroup`). */
-export const holdsChildren = (structure: ClusterStructureIndex, g: number) =>
+const holdsChildren = (structure: ClusterStructureIndex, g: number) =>
   structure.childOffsets[g] < structure.childOffsets[g + 1]
-
-/** Per DAG: how many of each leaf's clusters wait on a finer group (`finerGroup`) — its open count
- *  with nothing resident; an inner node's is zero. A property of the DAG like its links, derived
- *  once and shared by its placements. */
-const baseOpenOf = new WeakMap<CullingLinks, Int32Array>()
-
-export function baseOpen(links: CullingLinks, structure: ClusterStructureIndex) {
-  let base = baseOpenOf.get(links)
-  if (base) return base
-  base = new Int32Array(links.nodeCount)
-  for (let page = 0; page < links.leafOfPage.length; page++) {
-    const leaf = links.leafOfPage[page]
-    if (finerGroup(structure, page) >= 0 && leaf >= 0) base[leaf]++
-  }
-  baseOpenOf.set(links, base)
-  return base
-}
 
 /** Per DAG: how many roots each group outputs — outputs nothing replaces —, which stand in together
  *  (`./readiness.ts`). A property of the DAG, derived once and shared by its placements. */
@@ -50,8 +33,8 @@ export function rootCounts(s: ClusterStructureIndex) {
  * shape depends on no world matrix: they are computed once per primitive and shared by all of its
  * instances.
  *
- * They carry a cluster's readiness to the leaf that holds it (`open`), the one node the floor is
- * tested on (`../dag/shader/floorWgsl.ts`), without sweeping the hierarchy.
+ * They lead a cluster to the leaf that holds it without sweeping the hierarchy: the level its
+ * descent must reach once it is resident (`../dag/hierarchy.ts`, `pageDepths`).
  */
 export type CullingLinks = { nodeCount: number; leafOfPage: Int32Array }
 
@@ -72,7 +55,7 @@ export function cullingLinks(
 }
 
 /** Links derived for a hierarchy collected without them, shared by its placements and by every
- *  backend that reads it: one `baseOpen` per DAG. */
+ *  backend that reads it: made once per DAG. */
 const linksOf = new WeakMap<Float64Array, CullingLinks>()
 
 /** The hierarchy's own links, or those derived once for it. */

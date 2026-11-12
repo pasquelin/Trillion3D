@@ -2,7 +2,6 @@ import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { dagWorkLayout } from './shader/floorWgsl.ts'
 import { stagedOutputBytes } from './layout.ts'
-import { OPEN_SLOT_WORDS } from './heldOpen.ts'
 import { dagFlagShape } from './flagSections.ts'
 import { cutListCaps, type CutListCaps } from './lists/cutListCaps.ts'
 import { type PackedDag } from './types.ts'
@@ -77,11 +76,11 @@ export const visibleRow = (cap: number): DagBufferRow => ({
   size: visibleBytes(cap),
 })
 
-/** The readout of a cut whose list holds `listCap` ranks, then the `heldSlots` slots of the open
- *  counts placements hold (`heldOpen.ts`), as `createDagList` makes it (`lists/listCap.ts`). */
-export const readoutRow = (listCap: number, heldSlots = 0): DagBufferRow => ({
+/** The readout of a cut whose list holds `listCap` ranks, as `createDagList` makes it
+ *  (`lists/listCap.ts`). */
+export const readoutRow = (listCap: number): DagBufferRow => ({
   label: 'Trillion3D DAG readback',
-  size: stagedOutputBytes(listCap) + heldSlots * OPEN_SLOT_WORDS * 4,
+  size: stagedOutputBytes(listCap),
   copySource: true,
 })
 

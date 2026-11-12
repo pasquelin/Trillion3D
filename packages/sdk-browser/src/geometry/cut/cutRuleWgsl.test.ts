@@ -33,12 +33,12 @@ test('a rule that forgets the missing finer group opens holes', () => {
 })
 
 test('a call site reading its own group for the finer one is caught', () => {
-  const own = edited(',childResident(i))', ',isResident(i))')
+  const own = edited(',childResident(n))', ',isResident(n))')
   assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, own)), FAULT)
 })
 
 test('a residency read one word off the uploaded bits is caught', () => {
-  const shifted = edited('coldAt(bitWord(i))', 'coldAt(bitWord(i)+1u)')
+  const shifted = edited('coldAt(bitWord(n))', 'coldAt(bitWord(n)+1u)')
   assert.throws(() => randomFrames(wgslBackend(dag, THRESHOLD, shifted)), FAULT)
 })
 

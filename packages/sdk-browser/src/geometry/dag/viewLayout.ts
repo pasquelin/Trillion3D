@@ -57,10 +57,9 @@ const VIEW_FIELDS = [
   ['treeTop', 'u32'],
   ['cellBase', 'u32'],
   ['worldLinks', 'u32'],
-  // The open counts placements hold of their own (`heldOpen.ts`): the first word of their table in
-  // `out.pages`, and its slots less one.
-  ['heldBase', 'u32'],
-  ['heldMask', 'u32'],
+  // Two spare words, always 0: the words behind them keep their place, and the block its size.
+  ['spareA', 'u32'],
+  ['spareB', 'u32'],
   // The candidates hold `candCap` entries (`shader/listsWgsl.ts`, `../flagSections.ts`).
   ['candCap', 'u32'],
   // The scale every draw distance of an instance is multiplied by, and the one an object of its own's

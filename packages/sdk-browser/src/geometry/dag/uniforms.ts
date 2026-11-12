@@ -28,13 +28,10 @@ import { dagFlagShape, livePlacements, type FlagShape } from './flagSections.ts'
 import type { ListPeaks } from './lists/listFeedback.ts'
 import { INITIAL_VISIBLE } from './visible/layout.ts'
 
-/** Where a cut's tables lie for its kernels: the open counts placements hold in `out` — the first
- *  word in `out.pages`, the slots less one (`heldOpen.ts`) —, then the shape its `flags` is laid
- *  out for (`flagSections.ts`), the packing's at the lists' default caps when absent, and the
- *  records its list of visible clusters holds (`visible/layout.ts`). */
+/** Where a cut's tables lie for its kernels: the shape its `flags` is laid out for
+ *  (`flagSections.ts`), the packing's at the lists' default caps when absent, and the records its
+ *  list of visible clusters holds (`visible/layout.ts`). */
 export type CutTablesAt = {
-  base: number
-  mask: number
   shape?: FlagShape
   filter?: number
   visibleCap?: number
@@ -84,9 +81,8 @@ export const createDagOutputScratch = (): DagOutputScratch => ({
  * One view's block of the uniform array (`shader/viewsWgsl.ts`). Every word is written through
  * `viewWord`, the name the kernels read it by, so a field added to `viewLayout.ts` moves the host
  * and the shader together. The camera runs one view on buffers sized for one, whose queues hold
- * every node. `listCap` is the ranks its readout holds (`lists/listCap.ts`). `at`, where the
- * open counts placements hold lie in `out` (`lists/listCap.ts`, `heldOpenAt`) — none by default —,
- * and the shape the cut's `flags` is laid out for (`queueGrowth.ts`, `cutTablesAt`), the
+ * every node. `listCap` is the ranks its readout holds (`lists/listCap.ts`). `at`, the shape the
+ * cut's `flags` is laid out for (`queueGrowth.ts`, `cutTablesAt`), the
  * packing's at the lists' default caps by default, and the word of `work` the filter's bits lie at
  * (`filter`, `viewFilterRegion.ts`): a view that has a filter names it in its block, the others 0.
  */
@@ -95,7 +91,7 @@ export function writeDagUniforms(
   packed: PackedDag,
   uniforms: SelectionUniforms,
   listCap: number,
-  at: CutTablesAt = { base: 0, mask: 0 },
+  at: CutTablesAt = {},
 ) {
   const W = viewWord
   target.fill(0)
@@ -143,7 +139,7 @@ function writeEye(
   packDoubles(ints, W('eye'), cw, 0, 3)
 }
 
-/** The lists as the flags lay them out, the visible cap and where the open counts lie. */
+/** The lists as the flags lay them out, and the visible cap. */
 function writeListShape(ints: Uint32Array, packed: PackedDag, at: CutTablesAt) {
   const W = viewWord
   // The lists as the flags lay them out, and the nodes a pass opens at most (`flagSections.ts`):
@@ -153,9 +149,6 @@ function writeListShape(ints: Uint32Array, packed: PackedDag, at: CutTablesAt) {
   ints[W('candCap')] = shape.candCap
   ints[W('visCap')] = at.visibleCap ?? Math.min(packed.pageCount, INITIAL_VISIBLE)
   ints[W('nodeBudget')] = shape.nodeBudget
-  // The open counts placements hold of their own (`heldOpen.ts`): where in `out.pages`, how many.
-  ints[W('heldBase')] = at.base
-  ints[W('heldMask')] = at.mask
 }
 
 /** The placement tree's words, and the placements' links to the world's cells. */

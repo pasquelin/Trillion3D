@@ -80,10 +80,12 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.prims.clear()
   t.dirty.clear()
   t.words = new Uint32Array(Math.max(1, next.recordCount) * RECORD_WORDS)
-  next.cutLinks.forEach((links, w) => {
-    const base = (links.pageBase + next.recordShift[w]) >>> 0
-    if (t.prims.has(base) || !links.pageCount) return
-    const readiness = createCutReadiness(links.structure, undefined)
+  // A placement's records are its share's first placement's (`PackedDag.shares`).
+  for (const w of next.shares) {
+    const links = next.cutLinks[w],
+      base = (links.pageBase + next.recordShift[w]) >>> 0
+    if (t.prims.has(base) || !links.pageCount) continue
+    const readiness = createCutReadiness(links.structure)
     const prim = {
       base,
       first: links.pageBase,
@@ -96,7 +98,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
       readiness.set(p, rt.layout.clusters.offsetOf(prim.first + p) >= 0)
     readiness.settle()
     for (let p = 0; p < prim.count; p++) writeRecord(rt, t, prim, p)
-  })
+  }
 }
 
 /**

@@ -3,25 +3,29 @@ import {
   dagNodeFloor,
   dagNodeVerdict,
   dagTreeVerdict,
+  leafOpen,
   outsideRootDrawDistance,
 } from './nodeVerdict.fixture.ts'
 import { drawDistanceAt } from '../drawDistance.ts'
 import { NODE_FIRST_CHILD, NODE_KIND, NODE_MAX, NODE_MIN } from '../nodeLayout.ts'
 import { drawnAlways, TREE_GROUP, type PlacementTree } from '../placement/placementTree.ts'
 import type { DagViewFrames } from './math.fixture.ts'
+import type { PlacementIndex } from '../../selection/placements.ts'
 
 /** The eye of the render frame, whose worlds have it taken off. */
 const AT_THE_EYE = [0, 0, 0]
 
 /** One view's verdict on node `n` read by placement `w`: `-1` rejected — outside, too fine or too
- *  coarse —, else its children. `open`, the placement's open count there (`dagNodeFloor`). A node of
- *  the placement tree is read in the tree (`treeNode`). */
+ *  coarse —, else its children. A leaf is open when a cluster of it waits for its finer group, by
+ *  `childReady` (`leafOpen`, `dagNodeFloor`). A node of the placement tree is read in the tree
+ *  (`treeNode`). */
 function keeps(
   frames: DagViewFrames,
   packed: Descended,
   nodeInts: Uint32Array,
   n: number,
   w: number,
+  childReady: ArrayLike<number> | undefined,
 ) {
   const { nodes } = packed,
     t = treeNode(packed, n)
@@ -46,7 +50,7 @@ function keeps(
   }
   const children = dagNodeVerdict(frames, nodes, nodeInts, n, w)
   if (children < 0) return -1
-  const open = packed.heldOpen?.get(w, n)
+  const open = leafOpen(packed, nodeInts, n, w, childReady)
   return dagNodeFloor(frames, nodes, nodeInts, n, w, open) > frames.pixelError ? -1 : children
 }
 
@@ -83,7 +87,7 @@ type Descended = {
   worlds?: Float32Array
   drawDistance?: Float32Array
   placementTree?: PlacementTree
-  heldOpen?: { get(w: number, node: number): number | undefined }
+  pageIndex: PlacementIndex
 }
 
 /** Node `n` of the descent as a node of the placement tree — past the placements' own nodes, from
@@ -142,7 +146,8 @@ function placementRoot(packed: Descended, w: number, covers: Covers) {
  * nothing.
  *
  * Top-down pruning drops a leaf whose least own error is above the threshold, unless the leaf is
- * open — it holds the nearest resident ancestor of something missing (`../shader/floorWgsl.ts`).
+ * open — it holds the nearest resident ancestor of something missing (`../shader/floorWgsl.ts`):
+ * by `childReady`, a flag a packed page, none open when none is given (`leafOpen`).
  *
  * `levels`: the levels the cut dispatches (`levelsDispatched`, `../encode.ts`): an entry deposited
  * at a later level is never read, as on the device, and its node keeps no verdict.
@@ -154,6 +159,7 @@ export function dagOracleDescent(
   frames: DagViewFrames,
   covers: Covers = () => false,
   levels = Infinity,
+  childReady?: ArrayLike<number>,
 ) {
   const nodeInts = new Uint32Array(packed.nodes.buffer),
     tree = packed.placementTree
@@ -182,7 +188,7 @@ export function dagOracleDescent(
       ;({ w, root: n } = member)
     }
     if (treeNode(packed, n) < 0) nodeFlags.read(w)
-    const children = keeps(frames, packed, nodeInts, n, w)
+    const children = keeps(frames, packed, nodeInts, n, w, childReady)
     if (children < 0) {
       nodeFlags.set(w, n, 2)
       continue

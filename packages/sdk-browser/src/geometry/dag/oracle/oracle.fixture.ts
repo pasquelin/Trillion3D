@@ -40,8 +40,9 @@ export function evaluateDagSelectionKernel(
   // The per-primitive prologue and per-node verdict are those of `math.fixture.ts`,
   // written once: frontier counting rereads them, and neither it nor the oracle can drift alone.
   const frames = dagViewFrames(packed, uniforms)
-  // Descent, mirror of `../shader/levelWgsl.ts`, set aside: it returns each node's verdict.
-  const nodeFlags = dagOracleDescent(packed, frames, oracleWorldCovers(packed), levels)
+  // Descent, mirror of `../shader/levelWgsl.ts`: each node's verdict, a leaf open by its child bits.
+  const covers = oracleWorldCovers(packed)
+  const nodeFlags = dagOracleDescent(packed, frames, covers, levels, resident?.childReady)
   const { visible, draws } = createDagOraclePredicates({ records, nodeFlags, ...frames, rule })
   /** The camera's requests (`depositLeaf`, `../shader/levelWgsl.ts`): one a kept leaf, seen or not
    *  by the frustum and the cut rule — its first page, its page count, its priority — in page

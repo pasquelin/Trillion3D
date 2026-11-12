@@ -1,7 +1,6 @@
 import type { ClusterRoot } from '../selection/types.ts'
 import type { PlacementIndex } from '../selection/placements.ts'
 import { createCutReadiness, type CutReadiness } from './readiness.ts'
-import { linksFor } from './links.ts'
 import { createSparseInts } from './sparseInts.ts'
 import type { PageRecord } from './state.fixture.ts'
 import { rootOfPacked } from '../selection/placements.ts'
@@ -29,7 +28,7 @@ export type HeldResidency = ReturnType<typeof createHeldResidency>
 
 /** What the read walks between two reads: nothing. */
 const NO_RECORDS: readonly PageRecord[] = [],
-  NO_READINESS = createCutReadiness(undefined, undefined)
+  NO_READINESS = createCutReadiness(undefined)
 
 /** The packed rank of `pages[0]`, from the layout's table, by the rank `track` gave the root: -1
  *  when the placement could not name it, so the root is then read whole. */
@@ -87,7 +86,7 @@ export function createHeldResidency<T extends PageRecord>(
     const { culling } = root,
       count = root.pages.length
     const held = {
-      readiness: createCutReadiness(root.structure, culling && linksFor(culling, count)),
+      readiness: createCutReadiness(root.structure),
       moved: createSparseInts(),
       structure: root.structure,
       nodes: culling?.nodes,

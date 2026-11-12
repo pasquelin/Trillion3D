@@ -42,6 +42,18 @@ export function rootOfPacked(index: PlacementIndex, packed: number) {
   return (index.last = lastAtMost(baseOfRoot, packed))
 }
 
+/** The cluster record (`../dag/info/clusterInfoLayout.ts`) of page `page` of placement `w`, as the
+ *  kernels' `infoOf(i,w)` reads it: the page plus the placement's shift, a wrapping u32. Every
+ *  placement of a page array reaches the array's records. */
+export const infoAt = (infoShift: ArrayLike<number>, w: number, page: number) =>
+  (page + infoShift[w]) >>> 0
+
+/** The cluster record packed page `page` names (`infoAt`), -1 for a page no placement holds. */
+export function infoOfPacked(index: PlacementIndex, infoShift: ArrayLike<number>, page: number) {
+  const w = rootOfPacked(index, page)
+  return w < 0 ? -1 : infoAt(infoShift, w, page)
+}
+
 /** Whether root `rank` is the last whose first rank is not past `packed`. */
 const holds = (baseOfRoot: Int32Array, rank: number, packed: number) =>
   baseOfRoot[rank] <= packed && (rank + 1 === baseOfRoot.length || baseOfRoot[rank + 1] > packed)

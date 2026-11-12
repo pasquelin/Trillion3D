@@ -16,8 +16,6 @@ import type { PackedDag } from '../../../packages/sdk-browser/src/geometry/dag/t
 import { dagWorkLayout } from '../../../packages/sdk-browser/src/geometry/dag/shader/floorWgsl.ts'
 import { dagGroupEntries } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
 import { createDagResidencyUpload } from '../../../packages/sdk-browser/src/geometry/dag/residencyUpload.ts'
-import { heldOpenSlots } from '../../../packages/sdk-browser/src/geometry/dag/heldOpen.ts'
-import { heldOpenAt } from '../../../packages/sdk-browser/src/geometry/dag/lists/listCap.ts'
 import {
   cameraCutBuffers,
   readoutRow,
@@ -28,18 +26,12 @@ import { worldTableOn } from '../../../packages/sdk-browser/src/geometry/dag/wor
 import { createTreeTable } from '../../../packages/sdk-browser/src/geometry/dag/tree/treeTable.ts'
 import { createRecordTexture } from '../../../packages/sdk-browser/src/gpu/core/recordTexture.ts'
 import { FRAME_TABLE } from '../../../packages/sdk-browser/src/geometry/dag/frameTable.ts'
-import {
-  selectionListCap,
-  stagedOutputBytes,
-} from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
+import { selectionListCap } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { DEFAULT_STREAMING_MIN_REQUESTS } from '../../../packages/sdk-core/src/contracts/streamingOptions.ts'
 import { pageResidency } from '../../../packages/sdk-browser/src/geometry/dag/readiness.fixture.ts'
 import { writeHostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
-
-/** Slots of the open counts a case's placements hold: every count of the cases fits. */
-const HELD_SLOTS = heldOpenSlots(1 << 16)
 
 /** One cut to run: a packed scene, the camera's uniforms and each page's residency, every page
  *  resident when none is given. */
@@ -48,8 +40,6 @@ export interface SelectionCase {
   packed: PackedDag
   uniforms: SelectionUniforms
   resident?: ArrayLike<number>
-  /** Slots of the open counts its placements hold, every count fitting when none is given. */
-  heldSlots?: number
 }
 
 /** `camera` looking at the scene's origin from (`x`, 0, `z`), and `roots` packed for it: the kernel
@@ -68,17 +58,12 @@ export function posedSelection(
   return { packed, uniforms }
 }
 
-/** A device that takes the writes and keeps nothing: the host copy is what the kernel reads. */
-const NO_DEVICE = { queue: { writeBuffer() {} } } as unknown as GPUDevice
-
 /** The cold words as the engine's host uploads them for `resident` (`geometry/dag/residencyUpload.ts`):
- *  the cut rule's two residency bit sets and the world's stand-in flags, a copy, the open counts
- *  each placement holds kept in `packed.heldOpen`. */
-function withResidency(packed: PackedDag, resident: ArrayLike<number>, slots: number) {
-  const upload = createDagResidencyUpload({
-    ...{ device: NO_DEVICE, packed, cold: () => {} },
-    heldSlots: slots,
-  })
+ *  the cut rule's two residency bit sets, a bit a share's cluster record, and the world's stand-in
+ *  flags, a copy. */
+function withResidency(packed: PackedDag, resident: ArrayLike<number>) {
+  // The writes go nowhere: the host copy is what the kernel reads.
+  const upload = createDagResidencyUpload({ packed, cold: () => {} })
   upload(pageResidency(resident))
   const { buffer, byteOffset, length } = packed.coldWords
   return new Uint32Array(buffer, byteOffset, length).slice()
@@ -86,28 +71,21 @@ function withResidency(packed: PackedDag, resident: ArrayLike<number>, slots: nu
 
 /** What the kernel binds for `selectionCase`, each buffer under its WGSL name, with the sizes the
  *  engine gives the ones it writes. */
-function caseBuffers({ packed, uniforms, resident, heldSlots = HELD_SLOTS }: SelectionCase) {
-  // Before the frame words are read: readiness keeps the open counts each placement holds.
+function caseBuffers({ packed, uniforms, resident }: SelectionCase) {
   const all = new Uint8Array(packed.pageCount).fill(1)
-  const cold = withResidency(packed, resident ?? all, heldSlots)
+  const cold = withResidency(packed, resident ?? all)
   const listCap = selectionListCap(packed.pageCount, DEFAULT_STREAMING_MIN_REQUESTS)
   const views = new Float32Array(DAG_UNIFORM_BYTES / 4)
-  // The open counts behind the readout's lists, as the engine lays them (`listCap.ts`), and the
-  // room the list of visible clusters starts with (`bufferTable.ts`).
-  const held = { listCap, heldSlots }
+  // The room the list of visible clusters starts with (`bufferTable.ts`).
   const { visibleCap, rows } = cameraCutBuffers(packed)
-  writeDagUniforms(views, packed, uniforms, listCap, { ...heldOpenAt(held), visibleCap })
+  writeDagUniforms(views, packed, uniforms, listCap, { visibleCap })
   const blockCount = ceilDiv(Math.max(1, packed.pageCount), WORKGROUP_THREADS),
     worldCount = Math.max(1, packed.worldCount)
   return {
     work: dagWorkLayout(blockCount),
     flagShape: dagFlagShape(packed),
-    /** `out` as the engine sizes it for a list of `listCap` ranks, then the open counts the
-     *  placements hold. */
-    outBytes: readoutRow(listCap, heldSlots).size,
-    /** Where those counts lie in `out`, in bytes, and their words. */
-    heldAt: stagedOutputBytes(listCap),
-    heldWords: packed.heldOpen!.words,
+    /** `out` as the engine sizes it for a list of `listCap` ranks. */
+    outBytes: readoutRow(listCap).size,
     listCap,
     /** The list of visible clusters and the clusters' records and edges, which the cut writes and
      *  reads (`geometry/dag/info/clusterInfoLayout.ts`): none of a record is written here, so every
@@ -138,7 +116,6 @@ export function bindCase(device: GPUDevice, layout: GPUBindGroupLayout, selectio
     return { buffer: created }
   }
   const out = new Uint32Array(at.outBytes / 4)
-  out.set(at.heldWords, at.heldAt / 4)
   const uniform = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   const buffers = {
     views: buffer(256, at.views, uniform),

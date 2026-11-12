@@ -121,22 +121,23 @@ ${
     ? `fn putEntry(s:u32,entry:u32,w:u32){let at=${E}u*(s+descentView*rootSlots());setFlag(at,entry);setFlag(at+1u,w);${viewFlag(shape, 'at+2u')}}`
     : 'fn putEntry(s:u32,entry:u32,w:u32){setFlag(2u*s,entry);setFlag(2u*s+1u,w);}'
 }
-/** \`count\` pages from \`first\` of placement \`w\` on the candidates, behind the running pass's first
- *  (\`candFirst\`), within the budget they share with the clusters held for the post pass
- *  (\`cutMaxCandidateClusters\`): past it, they are neither tested nor drawn. */
+/** \`count\` pages from \`first\` of placement \`w\` — their cluster records from \`records\` (\`infoOf\`) — on
+ *  the candidates, behind the running pass's first (\`candFirst\`), within the budget they share with
+ *  the clusters held for the post pass (\`cutMaxCandidateClusters\`): past it, they are neither tested
+ *  nor drawn. */
 ${
   shape.views
-    ? `fn candAppend(first:u32,count:u32,w:u32){
+    ? `fn candAppend(first:u32,records:u32,count:u32,w:u32){
  for(var k=0u;k<count;k++){
   let i=first+k;
   // A page another view kept is listed once: its bit of the descent's mask (\`drawMaskWord\`).
-  if(!isResident(i)||(atomicOr(&work[drawMaskWord(i)],drawBit(i))&drawBit(i))!=0u){continue;}
+  if(!isResident(records+k)||(atomicOr(&work[drawMaskWord(i)],drawBit(i))&drawBit(i))!=0u){continue;}
   let kept=withinBudget(clusterTotalWord(),cutView.candCap,1u);
   listAppend(candCounter(),candGroups(),candBase(),${CAND_WORDS}u,cutView.candCap,candFirst(),i,kept,w);
  }
 }
 `
-    : `fn candAppend(first:u32,count:u32,w:u32){
+    : `fn candAppend(first:u32,records:u32,count:u32,w:u32){
  let kept=withinBudget(clusterTotalWord(),cutView.candCap,count);
  if(cutPass()==CUT_MAIN){atomicAdd(&work[mainClusterWord()],count);}
  listAppend(candCounter(),candGroups(),candBase(),2u,cutView.candCap,candFirst(),first,kept,w);

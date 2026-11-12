@@ -77,17 +77,20 @@ test('a placement of a page array packed before shares its records and root clus
   )
 })
 
-test('the blank residency of a placement is the pages its shared state reads ready', () => {
+test('the blank residency of a share is the pages its shared state reads ready', () => {
   const roots = world(9, 3, { sphere: 0, url: 0, parentError: 0 })
   const packed = packDagSelection(roots)
   const readiness = createDagReadiness(packed)
-  packed.cutLinks.forEach(({ pageBase, pageCount }, w) => {
-    const { ready, child } = readiness.blankPages(w)
-    const expected = (test: (page: number) => boolean) =>
-      Array.from({ length: pageCount }, (_, p) => p).filter((p) => test(pageBase + p))
+  assert.ok(readiness.shareCount > 1)
+  for (let s = 0; s < readiness.shareCount; s++) {
+    const base = readiness.shareBase(s),
+      { pageCount } = packed.cutLinks[packed.shares[s]]
+    const { ready, child } = readiness.blankPages(s)
+    const expected = (test: (n: number) => boolean) =>
+      Array.from({ length: pageCount }, (_, p) => p).filter((p) => test(base + p))
     assert.deepEqual(ready, expected(readiness.isReady))
     assert.deepEqual(child, expected(readiness.isChildReady))
-  })
+  }
 })
 
 test('a displaced surface grows the culling boxes of its primitive and of its clusters by its reach, the balls never', () => {

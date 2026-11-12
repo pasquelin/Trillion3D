@@ -1,6 +1,6 @@
 import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
-import { HELD_BY_WORD, MARK_WORD, PAGE_BASE_WORD, ROOT_WORD } from '../frameTable.ts'
+import { MARK_WORD, PAGE_BASE_WORD, ROOT_WORD } from '../frameTable.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { beginLine, CAMERA_DESCENT, floorTest, type DescentShape } from './descentShape.ts'
 
@@ -73,8 +73,6 @@ export const DAG_PAGE_BASE_OF_WGSL = wgslFn(
 const levelStepWgsl = (shape: DescentShape) =>
   `/** Index of the primitive's root node, deposited once and for all. */
 fn rootOf(w:u32)->u32{return framesWord(w,${ROOT_WORD}u);}
-/** The open counts placement \`w\` holds of its own (\`../heldOpen.ts\`): none, it reads its nodes'. */
-fn heldByOf(w:u32)->u32{return framesWord(w,${HELD_BY_WORD}u);}
 /** Entry \`s\` of the level slot \`src\` counts: an item flagged to be tested is tested, an accepted
  *  node has its children tested, a member a kept group deposited is tested as its placement's
  *  instance; what is kept enters the NEXT level, behind this one's entries — a leaf's pages the
@@ -184,13 +182,11 @@ fn sightOf(node:CullNode,w:u32)->u32{
  *  pass can draw of it. A leaf none of whose pages is resident is dropped, neither tested again nor
  *  asked for this image. */
 fn heldBack(node:CullNode,w:u32)->bool{
- return node.childCount>0u||leafLoaded(pageBaseOf(w)+node.firstPage,node.pageCount);
+ return node.childCount>0u||leafLoaded(infoOf(pageBaseOf(w)+node.firstPage,w),node.pageCount);
 }
-/** Whether a page of the \`count\` from \`first\`, a leaf's, is resident: what the cut can draw. */
-fn leafLoaded(first:u32,count:u32)->bool{
- for(var k=0u;k<count;k++){if(isResident(first+k)){return true;}}
- return false;
-}
+/** Whether a page of the \`count\` from cluster record \`first\` (\`infoOf\`), a leaf's, is resident: what
+ *  the cut can draw. */
+fn leafLoaded(first:u32,count:u32)->bool{return bitRange(0u,first,count,false);}
 /** Node \`index\` of placement \`w\` kept: its children tested at the next level, or, a leaf, its pages
  *  deposited. */
 fn acceptNode(dst:u32,index:u32,node:CullNode,w:u32){
@@ -203,8 +199,10 @@ fn acceptNode(dst:u32,index:u32,node:CullNode,w:u32){
  *  its parent, whose finer group is not resident (\`childResident\`). */
 fn depositLeaf(node:CullNode,w:u32){
  let first=pageBaseOf(w)+node.firstPage;
+ // Its pages' cluster records, which their residency is read at.
+ let records=infoOf(first,w);
  ${asked(shape, `requestPage(first,node.pageCount,${shape.priority});`)}
- if(leafLoaded(first,node.pageCount)){candAppend(first,node.pageCount,w);}
+ if(leafLoaded(records,node.pageCount)){candAppend(first,records,node.pageCount,w);}
 }
 `
 

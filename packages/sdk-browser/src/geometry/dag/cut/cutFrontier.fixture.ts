@@ -18,7 +18,7 @@
  */
 import { DAG_NODE_FLOATS, type PackedDag } from '../types.ts'
 import { dagViewFrames, projectedError, reachShows } from '../oracle/math.fixture.ts'
-import { dagNodeFloor, dagNodeVerdict } from '../oracle/nodeVerdict.fixture.ts'
+import { dagNodeFloor, dagNodeVerdict, leafOpen } from '../oracle/nodeVerdict.fixture.ts'
 import { bandError, bandSphere, dagRecords } from '../records.fixture.ts'
 import { NODE_FIRST_CHILD, NODE_FIRST_PAGE, NODE_PAGE_COUNT } from '../nodeLayout.ts'
 import type { SelectionUniforms } from '../../../gpu/core/selection.ts'
@@ -81,8 +81,10 @@ export function descenteComptee(
         continue
       }
       // A leaf's least own error, which it carries beside its ceiling: over the threshold, none
-      // of its clusters is fine enough, so no candidate will come out of it.
-      if (plancher && dagNodeFloor(frames, nodes, ints, n, w) > frames.pixelError) {
+      // of its clusters is fine enough, so no candidate will come out of it. Every page counts as
+      // resident here, as the oracle's cut rule holds them: no leaf is open (`leafOpen`).
+      const open = leafOpen(packed, ints, n, w)
+      if (plancher && dagNodeFloor(frames, nodes, ints, n, w, open) > frames.pixelError) {
         count.plancherCoupe++
         count.rejectedFrontier++
         continue

@@ -4,7 +4,7 @@ import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { awaitsPageBytes } from '../rows/page/pageSlots.ts'
 import { rowHasGeometry } from '../rows/page/pageRow.ts'
 import { castsIntoMaps, drawsIntoCards } from '../../materials/surface/transparentShadow.ts'
-import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
+import { infoOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
 import { noteClass, type PresentClasses } from '../../gpu/core/presentClasses.ts'
 import {
@@ -57,8 +57,10 @@ interface Records {
   target: () => InfoTarget | undefined
 }
 
+/** The cluster record of packed page `page`, its share's (`infoOfPacked`): -1 for a page no
+ *  placement holds. */
 const infoOf = (target: InfoTarget, page: number) =>
-  (page + target.infoShift[rootOfPacked(target.placement, page)]) >>> 0
+  infoOfPacked(target.placement, target.infoShift, page)
 
 /** Record `n` wears the class `key` in the tally `classes` it is told in by `of`, or none (-1). */
 const noteWorn = (classes: PresentClasses, of: Records['classOf'], n: number, key: number) => {
@@ -145,8 +147,10 @@ const rebuild = (r: Records, target: InfoTarget) => {
     const page = pages[i],
       rec = r.recordOf(page)
     if (!rec || !drawsFromRecord(rec)) continue
-    const offset = clusters.offsetOf(page)
-    if (offset >= 0 && !awaitsPageBytes(rec)) ensure(r, infoOf(target, page), page, rec, offset)
+    const offset = clusters.offsetOf(page),
+      n = infoOf(target, page)
+    // A page no placement holds — room a growth has not filled — has no cluster record.
+    if (n >= 0 && offset >= 0 && !awaitsPageBytes(rec)) ensure(r, n, page, rec, offset)
   }
 }
 
@@ -172,11 +176,9 @@ const followTouched = (r: Records, target: InfoTarget) => {
     if (!rec) continue
     const offset = clusters.offsetOf(page),
       inSlot = offset >= 0 && !awaitsPageBytes(rec)
-    if (drawsFromRecord(rec)) {
-      const n = infoOf(target, page)
-      if (inSlot) ensure(r, n, page, rec, offset)
-      else release(r, n)
-    }
+    const n = drawsFromRecord(rec) ? infoOf(target, page) : -1
+    if (n >= 0 && inSlot) ensure(r, n, page, rec, offset)
+    else if (n >= 0) release(r, n)
     const wasResident = clusters.residentFlag(page) === 1
     setResident(r, page, rec, inSlot)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.

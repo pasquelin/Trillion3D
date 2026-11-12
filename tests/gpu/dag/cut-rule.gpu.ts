@@ -30,7 +30,7 @@ test('the kernel draws its CPU model’s cut, each leaf once, whatever pages are
   })
   const { adapter, readings } = await runSelectionKernel(
     frames.map((resident, frame) => {
-      // One packing per frame: residency writes each node's open count into its nodes.
+      // One packing per frame: residency writes its bits into the packing's cold table.
       const { packed, uniforms } = stripUniforms(dag, THRESHOLD)
       return { name: `frame ${frame}`, packed, uniforms, resident }
     }),

@@ -71,14 +71,13 @@ export function updateRuntimeResidency(
   { resources, state, uploadResidency, links }: DagRun,
   next: PageResidency,
   changes?: ResidencyChanges,
-  moved?: (page: number) => void,
 ) {
   if (state.disposed || state.dead) return false
   // Each cell's readiness follows the rows: its actor's roots and its placements' (`../worlds/worldFollow.ts`).
   links?.residency(next, changes)
   // The pages its roots hold, never more than its tables are laid out for.
   if (next.length > resources.pageCount) throw new Error('GPU_SELECTION_RESIDENCY_COUNT_CHANGED')
-  const uploaded = uploadResidency(next, changes, moved)
+  const uploaded = uploadResidency(next, changes)
   if (!uploaded) return false
   voidCuts(state, uploaded === 'withdrawn')
   return true

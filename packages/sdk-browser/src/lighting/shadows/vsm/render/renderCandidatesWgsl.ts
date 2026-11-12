@@ -443,7 +443,7 @@ fn vsmRenderCaster(i:u32,w:u32){
  // Vertices that move — a dynamic geometry, a deformation, an offset — are judged for their raster at
  // the sphere around the box grown by their reach, as the camera's cut judges them (\`rasteredInHardware\`).
  let moving=(record.flags&${FLAG_DYNAMIC}u)!=0u||reach>0.0||record.wpo!=0u;
- let extra=select(0u,VSM_RENDER_CAND_TESSELLATED,tessellated)|select(0u,VSM_RENDER_CAND_CHILD_RESIDENT,childResident(i))|select(0u,VSM_RENDER_CAND_MOVING,moving);
+ let extra=select(0u,VSM_RENDER_CAND_TESSELLATED,tessellated)|select(0u,VSM_RENDER_CAND_CHILD_RESIDENT,childResident(n))|select(0u,VSM_RENDER_CAND_MOVING,moving);
  // A surface that wears an offset: its placement evaluates it, or the surface does whatever the placement says.
  let wears=record.wpo!=0u;
  let offsetAlways=wears&&(record.wpo&WPO_ROW_ALWAYS)!=0u;

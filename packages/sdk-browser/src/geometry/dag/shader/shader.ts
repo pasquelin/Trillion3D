@@ -20,7 +20,6 @@ import { DAG_OCCLUSION_WGSL } from './occlusionWgsl.ts'
 import { DAG_TREE_DESCENT_WGSL, DAG_TREE_PREPARE_WGSL } from './placementTreeWgsl.ts'
 import { DAG_WORLD_GATE_WGSL } from './worldGateWgsl.ts'
 import { BLOCK_MASK_WORDS_WGSL, DAG_FLOOR_WGSL } from './floorWgsl.ts'
-import { DAG_HELD_OPEN_WGSL } from '../heldOpen.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
 import { DAG_VIEWS_WGSL } from './viewsWgsl.ts'
@@ -36,7 +35,7 @@ import { CLUSTER_INFO } from '../info/clusterInfoLayout.ts'
 
 /** The descent's node record, as the packing laid it (`../nodeLayout.ts`). */
 export const CULL_NODE_STRUCT =
-  'struct CullNode{minimum:vec3f,firstChild:u32,maximum:vec3f,maxParentError:f32,sphere:vec4f,worldIndex:u32,firstPage:u32,pageCount:u32,childCount:u32,minError:f32,open:u32,kind:u32,pad:u32,}'
+  'struct CullNode{minimum:vec3f,firstChild:u32,maximum:vec3f,maxParentError:f32,sphere:vec4f,worldIndex:u32,firstPage:u32,pageCount:u32,childCount:u32,minError:f32,spare:u32,kind:u32,pad:u32,}'
 /** The cut's readout: its counters, then its lists (`../readoutWords.ts`). */
 export const DAG_OUTPUT_STRUCT =
   'struct Output{count:atomic<u32>,frustumRejected:atomic<u32>,lodLevel:atomic<u32>,overflow:atomic<u32>,selectedTriangles:atomic<u32>,transparentTriangles:atomic<u32>,occluded:atomic<u32>,postHidden:atomic<u32>,pages:array<u32>,}'
@@ -123,7 +122,6 @@ const dagSelectionParts = (copies: boolean) => [
   DAG_WORLD_GATE_WGSL,
   DAG_FLOOR_WGSL,
   BLOCK_MASK_WORDS_WGSL,
-  DAG_HELD_OPEN_WGSL,
   FLAT_INDEX_WGSL,
   WORKGROUP_THREADS_WGSL,
   DAG_VIEWS_WGSL,

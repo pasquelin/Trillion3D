@@ -86,7 +86,6 @@ export type GpuCut = {
 /** Pages whose residency flag just changed, in increasing order: a reader handed none visits
  *  every page. */
 export type ResidencyChanges = { pages: Int32Array; count: number }
-type Visit = (page: number) => void
 /** Told `true` when the shared command buffer reached the queue, `false` when the image dropped it. */
 export type SelectionSubmission = (submitted: boolean) => void
 export type GpuSelection = JoinedObject & {
@@ -265,8 +264,8 @@ export type GpuSelection = JoinedObject & {
    *  placement and its rank there: an actor's or a placement's turned to draw or to hide
    *  (`../../geometry/dag/worlds/worldSwitched.ts`); none without a world. */
   switchedPages(visit: (world: number, rank: number) => void): void
-  /** True when the cut's residency moved; each page whose readiness did goes to `moved`. */
-  updateResidency(resident: PageResidency, changes?: ResidencyChanges, moved?: Visit): boolean
+  /** True when the cut's residency moved. */
+  updateResidency(resident: PageResidency, changes?: ResidencyChanges): boolean
   /** The cut rule's `resident(c)` of `page`, then `resident(childGroup(c))` (`geometry/cut/rule.ts`). */
   isReady(page: number): boolean
   isChildReady(page: number): boolean

@@ -5,14 +5,16 @@ import {
   DAG_NODE_FLOATS,
   type DagCutLinks,
   type DagPackShared,
+  type DagShareFirst,
   type DagRoot,
   type PackedDag,
 } from '../types.ts'
-import { baseOpen, linksFor } from '../../cut/links.ts'
+import { linksFor } from '../../cut/links.ts'
 import { packCullingNodes } from './packNodes.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { hierarchyLevelSizes, pageDepths } from '../hierarchy.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { DagCapacity } from './packCapacity.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { drawDistanceMarks, ROOT_PARENT_MARK } from '../frameTable.ts'
@@ -52,6 +54,7 @@ export type Packing = Pick<
   nodeInts: Uint32Array
   pageIndex: PlacementIndex
   cutLinks: DagCutLinks[]
+  shares: number[]
   live: NonNullable<PackedDag['live']>
   shared: PackShared
   rootClusters: number
@@ -80,7 +83,7 @@ export function levelSizesOf(culling: Culling, shared: PackShared) {
 /**
  * The nodes of `root`'s primitive in the node table, packed behind the live ones at its first
  * placement and shared by every later one: each node's first page counted from the primitive's,
- * its open count the DAG's with nothing resident (`baseOpen`), and the node owning each page.
+ * and the node owning each page.
  */
 function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
   const known = p.shared.nodeBlocks.get(culling.nodes)
@@ -88,10 +91,9 @@ function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
   const count = root.pages.length,
     nodeBase = p.live.nodes,
     owner = new Uint32Array(count).fill(NO_INDEX)
-  const open = root.structure && baseOpen(linksFor(culling, count), root.structure)
   const place = { nodeBase, pageBase: 0 }
   const grow = pagesDisplacementReach(root.pages)
-  const nodeCount = packCullingNodes(p.nodes, p.nodeInts, culling, place, owner, open, grow)
+  const nodeCount = packCullingNodes(p.nodes, p.nodeInts, culling, place, owner, grow)
   const block = { nodeBase, nodeCount, owner }
   p.shared.nodeBlocks.set(culling.nodes, block)
   p.live.nodes += nodeCount
@@ -149,31 +151,32 @@ export function placeRoot(
   placeMark(p, root, w)
   const links = linksFor(culling, count)
   const { structure } = root
-  // The levels its pages need reached once resident: walked once per page array.
-  let depth = p.shared.depthsOf.get(root.pages)
+  // The levels its pages need reached once resident: walked once per node array.
+  let depth = p.shared.depthsOf.get(culling.nodes)
   if (!depth)
     p.shared.depthsOf.set(
-      root.pages,
+      culling.nodes,
       (depth = pageDepths(culling.nodes, culling.stride, links, structure)),
     )
   p.cutLinks.push({ structure, links, depth, pageBase, pageCount: count, nodeBase, nodeCount })
-  // A page array placed before, on the same nodes, has its records: one lookup, no record written.
-  let first = p.shared.firstOf.get(root.pages)
-  const base =
-    first?.nodes === culling.nodes ? first.recordBase : recordBase(culling, owner, nodeBase)
+  // A page array placed before on the same nodes — a share — has its records and its cluster
+  // records: one lookup, nothing written. On other nodes, it is a share of its own.
+  const ofPages = entryOf(p.shared.firstOf, root.pages, newShares)
+  let first = ofPages.get(culling.nodes)
   if (!first) {
-    p.shared.firstOf.set(
-      root.pages,
+    ofPages.set(
+      culling.nodes,
       (first = {
         pageBase,
-        recordBase: base,
+        recordBase: recordBase(culling, owner, nodeBase),
         infoBase: p.live.infos,
-        nodes: culling.nodes,
         rootClusters: rootClusterCount(root),
       }),
     )
+    p.shares.push(w)
     p.live.infos += count
   }
+  const base = first.recordBase
   p.recordShift[w] = (base - pageBase) >>> 0
   p.infoShift[w] = (first.infoBase - pageBase) >>> 0
   p.pageIndex.baseOfRoot[w] = pageBase
@@ -183,6 +186,8 @@ export function placeRoot(
   p.live.entries += nodeCount
   p.live.worlds = w + 1
 }
+
+const newShares = () => new Map<Float64Array, DagShareFirst>()
 
 /** The pages of `root` whose parent error is not finite: the clusters a view starts a descent on. */
 function rootClusterCount(root: DagRoot) {
@@ -212,6 +217,7 @@ export function allocatePacking(capacity: DagCapacity, shared: PackShared): Pack
     mark: new Uint32Array(worldSlots),
     parentNodes: new Map(),
     cutLinks: [],
+    shares: [],
     live: { pages: 0, nodes: 0, worlds: 0, entries: 0, infos: 0 },
     shared,
     rootClusters: 0,

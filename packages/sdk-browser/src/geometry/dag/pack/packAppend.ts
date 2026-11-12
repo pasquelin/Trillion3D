@@ -1,4 +1,5 @@
 import type { DagRoot, PackedDag } from '../types.ts'
+import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import { coldBase } from '../layout.ts'
 import { joinPlacementTree, joinStart } from '../placement/placementTreePack.ts'
 import { laidTree, memberShift, treeAsked, treeNodeCount } from '../placement/placementTree.ts'
@@ -97,14 +98,17 @@ export function fitsDagRoots(packed: PackedDag, roots: readonly DagRoot[]) {
 const wakesWith = (packed: PackedDag, live: NonNullable<PackedDag['live']>, count: number) =>
   !!packed.roomTree && treeAsked(live.worlds, live.worlds + count, packed.world?.roots.length ?? 0)
 
+const newNodeSet = () => new Set<Float64Array>()
+
 /** The first record of `root`'s pages when they are an earlier placement's: those of the same page
- *  array, or of another array of the same primitive whose records are the same words — a source
- *  wearing another surface —; -1 when the packing holds none of them. */
+ *  array on the same nodes — its share —, or of another array of the same primitive whose records
+ *  are the same words — a source wearing another surface —; -1 when the packing holds none of
+ *  them. */
 function recordsOf(root: DagRoot, shared: PackShared) {
-  const first = shared.firstOf.get(root.pages)
+  const nodes = cullingOf(root).nodes,
+    first = shared.firstOf.get(root.pages)?.get(nodes)
   if (first) return first.recordBase
-  const nodes = root.culling?.nodes,
-    block = nodes && shared.nodeBlocks.get(nodes)
+  const block = shared.nodeBlocks.get(nodes)
   return block ? (shared.records?.find(root.pages, nodes, block.owner, block.nodeBase) ?? -1) : -1
 }
 
@@ -140,21 +144,17 @@ function fitsRoom(
     nodes = live.nodes + added.nodes
   let records = shared.records!.count,
     infos = live.infos
-  const arrays = new Set<DagRoot['pages']>()
+  // The placements of one share — a page array on a node array — read its records once; a share
+  // the packing holds has them, and its cluster records: any other brings one of each per page.
+  const counted = new Map<DagRoot['pages'], Set<Float64Array>>()
   for (const root of roots) {
-    // The placements of one source share its page array: its records are written once.
-    if (!arrays.has(root.pages) && recordsOf(root, shared) < 0) {
-      arrays.add(root.pages)
-      records += root.pages.length
-    }
+    const array = cullingOf(root).nodes,
+      seen = entryOf(counted, root.pages, newNodeSet)
+    if (seen.has(array)) continue
+    seen.add(array)
+    if (recordsOf(root, shared) < 0) records += root.pages.length
+    if (!shared.firstOf.get(root.pages)?.has(array)) infos += root.pages.length
   }
-  // A page array the packing holds has its cluster records; any other brings one for each page.
-  const counted = new Set<DagRoot['pages']>()
-  for (const root of roots)
-    if (!counted.has(root.pages) && !shared.firstOf.has(root.pages)) {
-      counted.add(root.pages)
-      infos += root.pages.length
-    }
   // Its member slots take the batch from a new group on (`joinStart`).
   const tree = packed.placementTree
   if (tree && joinStart(tree) + roots.length > tree.capacity) return false
