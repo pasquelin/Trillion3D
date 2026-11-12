@@ -1,7 +1,9 @@
 // What the family's floor must show (`runtimeFamilyCases.ts`): at each pixel of the grid the page read, the
 // floor point its primary ray meets, the lobe of its reflection — the engine's GGX lobe at the floor's
 // roughness, a deterministic many-sample reference over the exact geometry (`runtimeFamilyRays.ts`) —, weighed
-// by the split-sum term of the floor's reflectance. A pixel is decided when it is floor alone and neither it
+// by the split-sum term of the floor's reflectance and by the share of the lobe the rays answer
+// (`tracedShare`): the reflection target holds that share alone, the rest being the screen probes' rough light.
+// A pixel is decided when it is floor alone and neither it
 // nor its four neighbours have their mirror ray end on another shape: the pixels on the edge of a reflected
 // shape are antialiased, which no ray answers whole.
 import { DEG2RAD, TAU } from '../../../packages/math/src/constants.ts'
@@ -12,6 +14,8 @@ import { halton } from '../../../packages/math/src/sequence/halton.ts'
 import { gridPixels, type FamilyCase, type Rgb } from './runtimeFamilyCases.ts'
 import { crossings, radiance } from './runtimeFamilyRays.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
 
 /**
  * The lobe's reference samples: the mean of the GGX lobe over this many directions, on every floor — the
@@ -22,6 +26,18 @@ const LOBE_SAMPLES = 4096
 /** The error the proof declares: relative to the expected value, plus an absolute floor. */
 export const TOLERANCE = { relative: 0.25, absolute: 0.02 }
 const FLOOR_REACH = 30
+
+/**
+ * The share of a lobe of roughness `rough` the engine's rays answer, by its rule (`reflectionTraceShare`, `reach.ts`) and its default
+ * settings, which the family's worlds keep: the roughness biased toward a mirror under the smooth bias (`reflectionSmoothed`), whole a
+ * fade under the roughness past which no ray is cast (0.3), none from it (0.4). The rest of the lobe is the screen probes' rough
+ * light, added by the opaque resolve: the reflection target the page reads never holds it.
+ */
+export function tracedShare(rough: number) {
+  const { maxRoughness, roughnessFade, smoothBias } = defaultReflections()
+  const x = smoothBias > 0 ? clamp(rough / smoothBias, 0, 1) : 1
+  return clamp((maxRoughness - rough * x * x * (3 - 2 * x)) / roughnessFade, 0, 1)
+}
 
 /** The split-sum term `f0 · A + B` of the GGX lobe (a public analytic fit of it). */
 function splitSum(f0: number, rough: number, nov: number) {
@@ -62,6 +78,9 @@ export function expectedFloor(
   }
   const mirror = (d: Vec3): Vec3 => [d[0], -d[1], d[2]]
   const rough = c.floor.roughness
+  // No ray past the bar: the target holds nothing of the lobe, which needs no sample.
+  const share = tracedShare(rough),
+    count = share > 0 ? lobeSamples : 0
   const out: Decided[] = []
   for (const [index, [i, j]] of gridPixels(width, height).entries()) {
     const here = floorPoint(primary(i, j))
@@ -85,7 +104,6 @@ export function expectedFloor(
       nov = v[1]
     const alpha = Math.max(rough * rough, 1e-4)
     const total: Rgb = [0, 0, 0]
-    const count = lobeSamples
     for (let k = 0; k < count; k++) {
       // The half vector of the lobe's D·cosθ, on a Hammersley set.
       const u = (k + 0.5) / count
@@ -102,7 +120,7 @@ export function expectedFloor(
       w = splitSum(f0, rough, nov)
     out.push({
       index,
-      expected: total.map((e) => e * w) as Rgb,
+      expected: total.map((e) => e * w * share) as Rgb,
       at: [i, j],
       hit: own,
       point: here,
@@ -112,13 +130,25 @@ export function expectedFloor(
   return out
 }
 
+/** What the first thing a decided pixel's mirror ray meets is (`hit`, a shape of `c` or -1): `none`, or the shape's kind, and
+ *  `blended`, `moving` where it is so — the classes `judge` tallies the decided and failing pixels by. */
+function classesOf(c: FamilyCase | undefined, hit: number) {
+  if (!c || hit < 0) return ['none']
+  const s = c.shapes[hit]
+  const moving = s.kind !== 'skinned' && s.move.some((v) => v !== 0)
+  return [s.kind, ...(s.opacity < 1 ? ['blended'] : []), ...(moving ? ['moving'] : [])]
+}
+
 /** The decided pixels `samples` (RGB, the grid order) meets, the share of them within the tolerance, and the
- *  worst one: the pixel off by the largest share of what it must show. */
-export function judge(decided: Decided[], samples: number[]) {
+ *  worst one: the pixel off by the largest share of what it must show; with the case `c`, the pixels failed and
+ *  decided by what their mirror ray meets first (`byFirst`, `classesOf`): a class far above the others names what
+ *  the reflection loses — the blended shapes, the moved ones, a kind the run-time fields or cards miss, a lobe's light (`none`). */
+export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
   let passed = 0
   // The failing pixels by what is wrong: nothing shown where something is expected (`missing`), something
   // shown where nothing is (`spurious`), both nonzero but off (`energy`: `over` brighter, `under` darker).
   const kinds = { missing: 0, spurious: 0, over: 0, under: 0 }
+  const byFirst: Record<string, [failed: number, decided: number]> = {}
   let worst = {
     index: -1,
     got: [0, 0, 0] as Rgb,
@@ -135,7 +165,8 @@ export function judge(decided: Decided[], samples: number[]) {
         return Math.max(0, miss - TOLERANCE.absolute) / Math.max(expected[m], TOLERANCE.absolute)
       }),
     )
-    if (off <= TOLERANCE.relative) passed++
+    const failed = off > TOLERANCE.relative
+    if (!failed) passed++
     else {
       const [g, e] = [maxOf(got), maxOf(expected)]
       if (e <= TOLERANCE.absolute) kinds.spurious++
@@ -143,10 +174,16 @@ export function judge(decided: Decided[], samples: number[]) {
       else if (g > e) kinds.over++
       else kinds.under++
     }
+    for (const k of classesOf(c, hit)) {
+      const tally = (byFirst[k] ??= [0, 0])
+      tally[0] += failed ? 1 : 0
+      tally[1]++
+    }
     if (off > worst.off) worst = { index, got, expected, off, at, hit }
   }
   return {
     kinds,
+    byFirst,
     decided: decided.length,
     passed,
     rate: decided.length ? passed / decided.length : 1,
