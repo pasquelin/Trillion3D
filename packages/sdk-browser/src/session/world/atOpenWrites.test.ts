@@ -96,6 +96,11 @@ for (const { name, field, rule, decided } of DECIDED)
     const before = family.get(field),
       value = another(rule)
     assert.notEqual(value, undefined, 'a value besides the default')
+    assert.deepEqual(
+      warned(() => family.set({ [field]: before })),
+      [],
+      'the value it holds, first: nothing to say',
+    )
     const place = `world.${memberOf(name)}.${field}`,
       opened = reached.length
     const said = warned(() => family.set({ [field]: value }))
