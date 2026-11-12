@@ -172,10 +172,12 @@ export function blendWeights(
       dy = at[2 * b + 1] - at[2 * a + 1],
       length2 = dx * dx + dy * dy
     // `saturate`'s expression (`handOver.ts`).
+    /* eslint-disable no-restricted-syntax -- no call on a frame's path (handOver.ts) */
     const t =
       length2 > 0
         ? Math.min(1, Math.max(0, ((px - at[2 * a]) * dx + (py - at[2 * a + 1]) * dy) / length2))
         : 0
+    /* eslint-enable no-restricted-syntax */
     const ex = at[2 * a] + t * dx - px,
       ey = at[2 * a + 1] + t * dy - py,
       d = ex * ex + ey * ey

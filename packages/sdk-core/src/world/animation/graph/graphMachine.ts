@@ -137,6 +137,7 @@ export class Machine {
       else if (fade.from === rank) total += 1 - fade.alpha
       if (fade.to === rank) total += fade.alpha
     }
+    // eslint-disable-next-line no-restricted-syntax -- no call on a frame's path (handOver.ts)
     this.weighed = Math.min(1, Math.max(0, total))
   }
   /** Writes each state's weight, taken by the graph's (`scale`, written by its caller), into its
@@ -192,8 +193,11 @@ export class Machine {
     // The weight it holds read from the machine (`weighed`), never one a call returns.
     const from = this.current
     this.weigh(to)
+    // `saturate`'s expression when not smooth (`handOver.ts`).
+    /* eslint-disable no-restricted-syntax -- no call on a frame's path (handOver.ts) */
     const t = 1 - this.weighed,
       undone = smooth ? (4 / 3) * t * t * t - 2 * t * t + (5 / 3) * t : Math.min(1, Math.max(0, t))
+    /* eslint-enable no-restricted-syntax */
     const fade = (this.fades[this.count] ??= {
       from: 0,
       to: 0,

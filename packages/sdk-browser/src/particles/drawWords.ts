@@ -115,7 +115,7 @@ const camera = new Float64Array(16)
  *  `camera`, whatever kind of array the view holds it in. A local-space pool's words turn them
  *  into its frame (`writeDrawWords`). */
 export function writeViewAxes(out: Float32Array, world: Vec) {
-  for (let i = 0; i < 16; i++) camera[i] = world[i]
+  copyMatrix4(camera, world)
   writeDividedVector3From(out, DRAW.at.right, camera, 0)
   writeDividedVector3From(out, DRAW.at.up, camera, 4)
   writeAll(out, DRAW.at.forward, cameraForward(looking, camera), 3)

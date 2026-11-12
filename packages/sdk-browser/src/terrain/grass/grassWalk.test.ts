@@ -78,7 +78,7 @@ test('a search walks the components within an eye’s reach alone, each once', (
 })
 
 test('the standing pieces are let go 64 a frame, in a lap an eye’s move begins, never all at once', () => {
-  const { field, node, frame, grow } = meadow(200, [128, 1, 128])
+  const { node, frame, grow } = meadow(200, [128, 1, 128])
   grow()
   assert.equal(node.children.length, 256, 'every piece within 260 m')
   // Every eye far past every band: a lap of the 256, 64 a frame.
