@@ -4,8 +4,9 @@
 
 - `world.softwareRaster` (also `createWorld` option, `true`): rasters in compute each cluster whose
   longest edge projects under `world.hardwareRasterEdgePixels` (also option, `32`, finite pixels
-  above zero) and whose box crosses neither clip plane. Others go to the hardware rasterizer;
-  `false` sends all.
+  above zero; above `64` it draws as `64`, the widest triangle the software rasterizer sets up, and
+  reads back as written) and whose box crosses neither clip plane. Others go to the hardware
+  rasterizer; `false` sends all.
 - `world.depthBucketing` (also option, `true`): software raster's cutout clusters rasterize nearest
   first. Each cluster goes in one of 256 buckets spread by log of its box's view depth between
   `world.depthBucketsMinZ` (`10`) and `world.depthBucketsMaxZ` (`1000`), metres, finite numbers
