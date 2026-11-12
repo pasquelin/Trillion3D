@@ -535,8 +535,9 @@ const perLightOf = (lightView: number, direct: DirectLightResources) =>
  * read here, swapped in by the frame's entry (`askPerLight`), no frame held — the image is lit as the batched path lights it: the local
  * lights' step lights every local light by the whole loop, the shadowed ones by their lanes of the packed mask — the image
  * `clusteredDeferredShading` true draws —, no per-light step is drawn and no mask encoded. With masks of their own
- * (`shadowOnePassProjection` false) no packed mask is projected: the loop reads the lighting's stand-in, the shadowed lights left dark
- * there, never a mask that was not written. Their landing draws the view again, with the path. Returns the draws made.
+ * (`shadowOnePassProjection` false) the frame projects its shadowed lights in one pass meanwhile, where that pass's pipelines are
+ * compiled (`projectsOnePass`), and the loop reads that packed mask, written this frame; where they are not, it reads the lighting's
+ * stand-in, the shadowed lights left dark there, until a landing draws the view again. Returns the draws made.
  */
 function drawLights(
   colour: Statics['colour'],

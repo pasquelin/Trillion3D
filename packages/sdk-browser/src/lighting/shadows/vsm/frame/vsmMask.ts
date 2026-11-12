@@ -24,6 +24,9 @@ export interface VsmMaskNeeds {
   onePass: boolean
   localLights: number
   perLightLayers: number
+  /** The one pass forced on the per-light path (`projectsOnePass`): the per-light mask held is kept beside the packed one for the
+   *  frames that come back to it, made again for none of them. */
+  keepsPerLight?: boolean
 }
 
 /** The per-light path's mask, an array a layer a light (`PER_LIGHT_MASK_LAYERS` at most), with the view the
@@ -147,8 +150,9 @@ const fitsLocals = (
     : locals.width >= width && locals.height >= height
 }
 
-/** Whether the per-light mask is what `needs` ask over `width` × `height`: none when they ask no layer or the one-pass path;
- *  else its layers exactly when `exact`, else at least them, over the size as `fitsLocals`. */
+/** Whether the per-light mask is what `needs` ask over `width` × `height`: none when they ask no layer or the one-pass path,
+ *  the one held kept where the one pass is forced (`keepsPerLight`) and it still holds their layers; else its layers exactly when
+ *  `exact`, else at least them, over the size as `fitsLocals`. */
 const fitsPerLight = (
   mask: VsmMask,
   width: number,
@@ -158,6 +162,12 @@ const fitsPerLight = (
 ) => {
   const layers = needs.onePass ? 0 : needs.perLightLayers
   const held = mask.perLight?.texture
+  if (needs.onePass && needs.keepsPerLight && held)
+    return (
+      held.width >= width &&
+      held.height >= height &&
+      held.depthOrArrayLayers >= needs.perLightLayers
+    )
   if (!layers) return !held
   if (!held) return false
   return exact

@@ -4,10 +4,16 @@ import { wantsContractLighting } from '../../../../frame/prepare/lit.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { compiledOrSwapped, firstImageShown, track } from '../../../deferred/compileLedger.ts'
 import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
-import { pipelinesFor } from '../projection/projectionPipelines.ts'
+import {
+  localsPipeline,
+  pipelinesFor,
+  sunsHairPass,
+  sunsPipeline,
+  type Pipelines,
+} from '../projection/projectionPipelines.ts'
+import type { onePassMaskFormat } from '../projection/maskFormat.ts'
 import { shadowsBatched, shadowsOn, shadowsOnePass } from './vsmGates.ts'
 import type { VsmLayout } from '../layout.ts'
-import type { DirectLightResources } from '../../../deferred/program.ts'
 
 /**
  * At a frame's entry, what the per-light path (`shadowOnePassProjection` or `clusteredDeferredShading` false) needs for a shadowed local light, under one guard: a lit
@@ -38,33 +44,54 @@ export function askPerLightLights(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (compiling && !firstImageShown(device)) track(device, compiling, true, 'lit program per light')
 }
 
-/** Whether a frame lit with `direct` draws its shadowed local lights one by one, each from a mask of its own: the per-light projection's
- *  pipeline compiled (`projected`) and the program `lighting`'s bind will pick able to draw them (`perLightDraws`, a pure read). */
-export const drawsOwnMasks = (
-  projected: boolean,
-  lighting: { perLightDraws(direct: DirectLightResources, packed: boolean): boolean } | undefined,
-  direct: DirectLightResources,
-) => projected && !!lighting?.perLightDraws(direct, false)
+/** The one pass a frame binds (`encodeVirtualShadowProjection`): the local lights' pipeline writing the packed mask of `format`, over
+ *  the capsules' layers where `capsule` (`capsuleLocalLayers`) and the strands' shadow where `hair`, the suns' beside it where `suns`. */
+export interface OnePassVariant {
+  format: ReturnType<typeof onePassMaskFormat>
+  capsule: boolean
+  hair: boolean
+  suns: boolean
+}
 
 /**
  * Whether the frame projects its shadowed local lights in one pass, into the packed mask: where the setting says so
- * (`shadowOnePassProjection`), and on the per-light path while its lights cannot be drawn one by one from masks of their own this
- * frame (`drawsOwnMasks`) — a lit key changed, a lamp added, the path's pipelines compiling. The lighting's batched loop then reads
- * their lanes of that mask, the image the one-pass setting draws, where it would read its stand-in and leave every shadowed lamp dark.
- * Its pipeline is the one-pass projection's, made with the set at the open (`compileVsmPipelines`). The per-light projection's, with
- * the strands' shadow where `hair`, is swapped in here as the per-light lights would (`PerLightFrame.ready`), which a frame projected
- * in one pass never asks. Read before the lighting binds, on the key it binds (`pickKeyOf`).
+ * (`shadowOnePassProjection`), and on the per-light path while its lights cannot be drawn one by one from masks of their own — the
+ * per-light projection's pipeline, with the strands' shadow where the variant's `hair`, not compiled, or the program the bind will pick
+ * (`pickKeyOf`, read before the lighting binds) unable to draw them (`perLightDraws`, a pure read): a lit key changed, a lamp added.
+ * The lighting's batched loop then reads their lanes of that mask, the image the one-pass setting draws. On that path it is forced
+ * only where the frame's `variant` projects (`onePassReady`), so that the loop reads a mask this frame wrote. The per-light
+ * projection is swapped in here as the per-light lights would (`PerLightFrame.ready`), which a frame projected in one pass never asks.
  */
 export function projectsOnePass(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   layout: VsmLayout,
-  hair: boolean,
+  variant: OnePassVariant,
 ) {
   // No shadowed local light: the setting's masks, nothing read.
   const setting = shadowsOnePass(rt)
   if (setting || !rt.lights.store.shadowedLocals) return setting
-  const { projection } = perLightPipelinesOf(pipelinesFor(device, layout), hair)
+  const p = pipelinesFor(device, layout)
+  const { projection } = perLightPipelinesOf(p, variant.hair)
   const projected = compiledOrSwapped(device, projection, rt.run.gate, CAUSE.litProgram)
-  return !drawsOwnMasks(projected, rt.gpu.deferred, pickKeyOf(rt))
+  if (projected && rt.gpu.deferred?.perLightDraws(pickKeyOf(rt), false)) return false
+  return onePassReady(rt, device, p, variant)
+}
+
+/**
+ * Whether the one pass `variant` names projects this frame: its local lights' pipeline compiled — one that is not is swapped in
+ * (`compiledOrSwapped`: the first image waits for it, a later one is drawn without it and its landing draws the view again), no frame
+ * held for it — and the suns' compiled where the frame projects suns, read alone: the pass asks it whatever the path. The open makes
+ * the variants it knows ahead (`onePassVariantsAhead`).
+ */
+function onePassReady(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  p: Pipelines,
+  variant: OnePassVariant,
+) {
+  const { pipeline } = localsPipeline(p, variant.format, 'gbuffer', variant.capsule, variant.hair)
+  const locals = compiledOrSwapped(device, pipeline, rt.run.gate, CAUSE.litProgram)
+  if (!variant.suns) return locals
+  return locals && (variant.hair ? sunsHairPass(p).pipeline : sunsPipeline(p)).ready
 }
