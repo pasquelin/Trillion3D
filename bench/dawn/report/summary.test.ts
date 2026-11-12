@@ -129,7 +129,7 @@ test('a segment counts its frames held empty by answer, flags them, and lists th
 })
 
 test('a segment lists the passes its union left out, by label and reason, and sums the passes', () => {
-  const left = (reason: 'no-work' | 'outside-window'): FrameRecord => {
+  const left = (reason: 'no-work' | 'no-stamp'): FrameRecord => {
     const one = frame(10)
     one.gpu!.passes.push({
       ...one.gpu!.passes[0],
@@ -141,10 +141,10 @@ test('a segment lists the passes its union left out, by label and reason, and su
     })
     return one
   }
-  const frames = [left('no-work'), left('no-work'), frame(10), left('outside-window')]
+  const frames = [left('no-work'), left('no-work'), frame(10), left('no-stamp')]
   assert.deepEqual(droppedPasses(frames), [
     { label: 'motion blur', reason: 'no-work', frames: 2 },
-    { label: 'motion blur', reason: 'outside-window', frames: 1 },
+    { label: 'motion blur', reason: 'no-stamp', frames: 1 },
   ])
   // The booked times added, which the report prints beside the frame time (`sumMs`).
   assert.equal(passTotals(frames)?.bookedMs, 10)
