@@ -14,6 +14,9 @@ import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { roadTile } from '../../../../sdk-core/src/world/spline/spline.fixture.ts'
+import { SplineMesh } from '../../../../sdk-core/src/world/spline/splineMesh.ts'
+import { Terrain } from '../../terrain/terrain.ts'
 import type { ToPhysics } from '../protocol.ts'
 import { poseRecord } from '../worker.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
@@ -172,6 +175,19 @@ test('a group’s refusal says why: a soft body, given a shape or not, that a so
     const said = refusal(group, option)
     assert.ok(said.includes('"flag"') && said.includes('or a height field'), said)
   }
+})
+
+test('a spline mesh or a terrain set a body of no shape is refused as what it is and told of its own collision; any other group, of a mesh', () => {
+  const spline = new SplineMesh(roadTile())
+  spline.name = 'road'
+  const land = new Terrain({ components: [1, 1], grain: 16 }, () => undefined)
+  land.name = 'land'
+  const crates = new Group()
+  crates.name = 'crates'
+  const [road, ground, group] = [spline, land, crates].map((node) => refusal(node, 'static'))
+  assert.ok(road.startsWith('The spline mesh "road"') && road.includes('own collision'), road)
+  assert.ok(ground.startsWith('The terrain "land"') && ground.includes('own collision'), ground)
+  assert.ok(group.startsWith('The group "crates"') && group.endsWith('physics on a mesh.'), group)
 })
 
 test('a group whose declared sphere its scale stretches is refused, named, by the frame that would make it — never read from a geometry it does not have —, and the frames go on', async () => {
