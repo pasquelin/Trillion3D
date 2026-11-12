@@ -2,7 +2,8 @@
 import { basename } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import { DEFAULT_LEAST_MS } from '../report/abStats.ts'
-import { engineRoot } from '../page/engineRoot.ts'
+import { namesAbSetting, readAbAsk } from './abSwitch.ts'
+import { engineRoot, holdsEngine } from '../page/engineRoot.ts'
 import { pageFile } from '../page/page.ts'
 import { PROFILES } from '../report/profiles.ts'
 import { readScenario } from './scenario.ts'
@@ -30,6 +31,8 @@ export const OPTIONS = {
   ab: { type: 'string' },
   'ab-images': { type: 'boolean', default: false },
   'ab-b': { type: 'string' },
+  'ab-switch': { type: 'string' },
+  'ab-rounds': { type: 'string', default: '2' },
   rounds: { type: 'string', default: '6' },
   least: { type: 'string', default: String(DEFAULT_LEAST_MS) },
   'dissect-segment': { type: 'string' },
@@ -39,15 +42,26 @@ export const OPTIONS = {
   'truth-from': { type: 'string' },
 } satisfies ParseArgsOptionsConfig
 
-/** `--ab A B` is two values: the second goes to `--ab-b`, so it is no page. */
+const AB_USAGE =
+  'usage: node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> | --ab <setting>[=<A>,<B>]'
+
+/** `--ab A B` is two values: the second goes to `--ab-b`, so it is no page. A first value that names
+ *  a setting is one value, flipped inside one play (`--ab-switch`, `abSwitch.ts`) — refused by name
+ *  where it or the word after it is also a checkout, never read as the one or the other in silence. */
 const abArgs = (args: string[]) => {
   const at = args.indexOf('--ab')
-  if (args.some((arg) => arg.startsWith('--ab=')))
-    throw new Error('usage: node bench/dawn/run.ts <page> --ab <checkout A> <checkout B>')
+  if (args.some((arg) => arg.startsWith('--ab='))) throw new Error(AB_USAGE)
   if (at < 0) return args
   const [a, b] = [args[at + 1], args[at + 2]]
-  if (!a || !b || a.startsWith('--') || b.startsWith('--'))
-    throw new Error('usage: node bench/dawn/run.ts <page> --ab <checkout A> <checkout B>')
+  if (a && namesAbSetting(a)) {
+    const checkout = [a, b].find((word) => word && holdsEngine(word))
+    if (checkout)
+      throw new Error(
+        `BENCH_AB: --ab ${a} names a setting, and ${checkout} is a checkout: --ab <setting> flips it in the --engine checkout, --ab <checkout A> <checkout B> compares two (a checkout named like a setting: ./${a})`,
+      )
+    return [...args.slice(0, at), '--ab-switch', a, ...args.slice(at + 2)]
+  }
+  if (!a || !b || a.startsWith('--') || b.startsWith('--')) throw new Error(AB_USAGE)
   return [...args.slice(0, at), '--ab', a, '--ab-b', b, ...args.slice(at + 3)]
 }
 
@@ -59,8 +73,7 @@ export function benchOptions(args = process.argv.slice(2)) {
     allowPositionals: true,
     options: OPTIONS,
   })
-  if (values.ab && !values['ab-b'])
-    throw new Error('usage: node bench/dawn/run.ts <page> --ab <checkout A> <checkout B>')
+  if (values.ab && !values['ab-b']) throw new Error(AB_USAGE)
   const rounds = Number(values.rounds)
   const least = Number(values.least)
   if (values['ab-images'] && !values.ab)
@@ -70,6 +83,7 @@ export function benchOptions(args = process.argv.slice(2)) {
   refuseTruthRuns(values)
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
+  refuseAbSwitchRuns(values)
   if (values.ab && (!Number.isInteger(rounds) || rounds < 2))
     throw new Error(`BENCH_AB: --rounds ${values.rounds}: two rounds at least, a whole number`)
   if (values.ab && !(least >= 0))
@@ -81,7 +95,8 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error(
       'usage: node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|parity:<path>|parity:all|<file>] …',
     )
-  // An A/B or a dissect measures through its children, which refuse a dirty checkout themselves.
+  // An A/B of two checkouts or a dissect measures through its children, which refuse a dirty
+  // checkout themselves; an A/B in one play measures the --engine checkout, as a run does.
   const engine = engineRoot(values.engine, values.dirty || Boolean(values.ab || values.dissect))
   const file = pageFile(page, engine.root)
   const profile = PROFILES[values.profile]
@@ -124,6 +139,8 @@ export function benchOptions(args = process.argv.slice(2)) {
     dissect: values.dissect,
     ab: values.ab && values['ab-b'] ? ([values.ab, values['ab-b']] as [string, string]) : undefined,
     abImages: values['ab-images'],
+    abSwitch: values['ab-switch'],
+    abRounds: Number(values['ab-rounds']),
     rounds,
     least,
     scenarioArg: values.scenario,
@@ -158,6 +175,25 @@ function refuseTruthRuns(values: Record<string, unknown>) {
   }
   if (values['truth-dir'] && !values.truth)
     throw new Error('usage: --truth-dir is where --truth writes; --truth-from reads')
+}
+
+/** Refuses by name a setting flipped inside one play (`--ab <setting>`) that does not read as one,
+ *  what it is not played with — a dissect, a truth drawn or judged, a CPU profile, `BENCH_VARIANTS`,
+ *  runs of their own —, and a count of rounds that is no whole number past zero. */
+function refuseAbSwitchRuns(values: Record<string, unknown>) {
+  if (!values['ab-switch']) return
+  readAbAsk(values['ab-switch'] as string)
+  const beside = ['dissect', 'ab-images', 'truth', 'truth-from', 'cpu-profile']
+    .filter((name) => values[name])
+    .map((name) => `--${name}`)
+  if (process.env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
+  if (beside.length)
+    throw new Error(`BENCH_AB: --ab <setting> plays alone, not with ${beside.join(', ')}`)
+  const rounds = Number(values['ab-rounds'])
+  if (!Number.isInteger(rounds) || rounds < 1)
+    throw new Error(
+      `BENCH_AB: --ab-rounds ${values['ab-rounds']}: one round at least, a whole number`,
+    )
 }
 
 /** Now, as a file name's part: an ISO time with no colon or dot. */

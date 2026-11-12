@@ -53,7 +53,16 @@ export async function createCalibration(gpu: BenchGpu, device: GPUDevice) {
   if (refused) throw new Error(`BENCH_CALIBRATION: ${refused.message}`)
   const { set, resolved, pipeline, halves } = made
   const workgroups = ceilDiv(HALF_BYTES / 16, 256)
+  /** Encodes one copy of the calibration's bytes into `pass`. */
+  const encode = (pass: GPUComputePassEncoder) => {
+    pass.setPipeline(pipeline)
+    for (const { bind } of halves) {
+      pass.setBindGroup(0, bind)
+      pass.dispatchWorkgroups(workgroups)
+    }
+  }
   return {
+    encode,
     /** One copy of the calibration's bytes, timed alone on an idle queue: ms. */
     async time() {
       await device.queue.onSubmittedWorkDone()
@@ -62,11 +71,7 @@ export async function createCalibration(gpu: BenchGpu, device: GPUDevice) {
         const pass = encoder.beginComputePass({
           timestampWrites: { querySet: set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
         })
-        pass.setPipeline(pipeline)
-        for (const { bind } of halves) {
-          pass.setBindGroup(0, bind)
-          pass.dispatchWorkgroups(workgroups)
-        }
+        encode(pass)
         pass.end()
         encoder.resolveQuerySet(set, 0, 2, resolved, 0)
         device.queue.submit([encoder.finish()])

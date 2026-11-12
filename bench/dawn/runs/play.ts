@@ -1,25 +1,19 @@
-// One play of a scenario on its page, in this process: the page opened as the browser opens it,
-// warmed until its images are timed, then each segment played and measured on its own.
-import { mkdirSync } from 'node:fs'
-import { createCalibration, CALIBRATION_BYTES } from '../machine/calibration.ts'
+// One play of a scenario on its page, in this process: the page opened as the browser opens it and
+// warmed until its images are timed (`openPlay.ts`), then each segment played and measured alone.
+import { CALIBRATION_BYTES } from '../machine/calibration.ts'
 import { captureCanvas } from '../capture/capture.ts'
 import { functionTimes, startCpuProfile } from '../machine/cpuProfile.ts'
-import { installGpu } from '../machine/device.ts'
 import { dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
-import { installBrowser } from '../page/dom.ts'
-import { machineFor } from '../machine/machine.ts'
-import { FED, REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
+import { FED, REFRESH_MS, runFrames } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
 import type { Capture, TruthRefusal } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
-import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy, watchGpu } from '../machine/gpuBusy.ts'
-import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
-import { pageAddress, readPage, runPage } from '../page/page.ts'
+import { openPlay } from './openPlay.ts'
 import { createPlayer } from './scenario.ts'
-import { VARIANT_SETTLE, applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
+import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
 import { runTrack } from './trackFrames.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
@@ -28,100 +22,9 @@ import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summa
 /** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
 export async function playScenario(options: BenchOptions, stem: string) {
   const { scenario } = options
-  const busyBefore = await gpuBusy()
-  const gpu = installGpu({ limits: options.profile.limits, featuresOff: options.featuresOff })
-  const page = readPage(options.file)
-  const address = pageAddress(options.file, options.search)
-  const browser = installBrowser(options.display, address, page.canvasIds, page.elementIds)
-  // The profiled play times the CPU alone: it captures nothing, its encoding would be profiled.
-  const captures =
-    !options.cpuProfile &&
-    !options.noCapture &&
-    scenario.segments.some((segment) => segment.capture)
-  for (const canvas of browser.canvases) canvas.readable = captures
-  const errors: string[] = []
-  // A truth is drawn by a world in reference mode at the truth's preset and maxima (`truth/settings.ts`).
-  if (options.truth) {
-    mkdirSync(options.truthDir, { recursive: true })
-    truthEnvironment(process.env)
-  }
-  const opened = performance.now()
-  const [world] = await runPage(options.file, options.engine.root, page.scripts)
-  if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
-  if (options.scale !== 'page') world.renderScale = Number(options.scale)
-  // The quality the page runs at. Under 'auto' a browser runs the hardware benchmark before the first image where none is kept for the
-  // adapter; the bench does the same, so it measures the levels the machine is given, and says them.
-  type Hardware = { groups?: unknown; gpu?: unknown } | null
-  const quality = (
-    world as unknown as {
-      quality?: { preset?: unknown; hardware?: Hardware; benchmark?: () => Promise<Hardware> }
-    }
-  ).quality
-  // A comparison with another engine pins the preset its reference runs at (`BENCH_QUALITY`, e.g. `max`), over the page's and the benchmark's.
-  if (quality && process.env.BENCH_QUALITY) quality.preset = process.env.BENCH_QUALITY
-  const found =
-    quality?.preset === 'auto' && !quality.hardware && quality.benchmark
-      ? await quality.benchmark()
-      : (quality?.hardware ?? null)
-  console.error(
-    `[bench] quality: preset ${JSON.stringify(quality?.preset)}, benchmark ${JSON.stringify(found ? { groups: found.groups, gpu: found.gpu } : null)}`,
-  )
-  // Option variants played in this one load (`BENCH_VARIANTS`): every family and option checked, written and read back before any frame.
-  const variants = readVariants()
-  const baseline = variants ? baselineOf(world, variants) : {}
-  if (variants) {
-    let previous: Variant | null = null
-    for (const variant of variants) applyVariant(world, baseline, previous, (previous = variant))
-    applyVariant(world, baseline, previous, null)
-  }
-  const clock = createClock()
-  const rig = { browser, gpu, world }
-  // The device is the engine's own, asked when its session opens: frames run until it submits.
-  const deadline = performance.now() + options.timeoutS * 500
-  const held = {}
-  while (!gpu.held.device) {
-    if (performance.now() > deadline || sessionFailure(world, held))
-      throw new Error(
-        `BENCH_DEVICE: the engine submitted nothing to a GPU device\n${worldFailure(world)}`,
-      )
-    browser.frame(clock.time)
-    await new Promise((done) => setTimeout(done, 1))
-  }
-  const device = gpu.held.device
-  device.addEventListener('uncapturederror', (event) => {
-    errors.push(String((event as GPUUncapturedErrorEvent).error.message).slice(0, 400))
-    // A shader that does not compile never will: the play ends at the first such error.
-    if (errors.at(-1)!.includes('Error while parsing WGSL')) {
-      console.error(`BENCH_WGSL: ${errors.at(-1)}`)
-      process.exit(4)
-    }
-    if (errors.length > 20) {
-      console.error(`BENCH_GPU_ERRORS: ${errors.length} errors, the first:\n${errors[0]}`)
-      process.exit(4)
-    }
-  })
-  let closing = false
-  void device.lost.then((lost) => {
-    if (closing) return // the bench's own dispose
-    // A lost device draws nothing more: the run stops rather than measure an empty queue.
-    console.error(`BENCH_DEVICE_LOST: ${lost.reason} ${lost.message.slice(0, 400)}`)
-    if ((world as { error?: unknown }).error) console.error(worldFailure(world))
-    process.exit(4)
-  })
-  const calibration = await createCalibration(gpu, device)
-  // The world's time stands still until its pages have arrived: every play starts its clip, its vehicles, its sun and its exposure from the same instant.
-  clock.frozen = true
-  await warmUp(rig, clock, options.timeoutS * 500, 8)
-  await settleLoading(rig, clock, options.timeoutS * 500)
-  await runFrames(rig, clock, options.warm)
-  const machine = await machineFor(
-    gpu,
-    device,
-    gpu.held.adapter,
-    options.recalibrate,
-    !busyBefore?.busy,
-  )
-  const readySeconds = (performance.now() - opened) / 1000
+  const opened = await openPlay(options)
+  const { busyBefore, gpu, page, browser, captures, errors, world, variants, baseline } = opened
+  const { clock, rig, device, calibration, machine, readySeconds, dispose } = opened
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
@@ -231,8 +134,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   const cpuSteps = options.cpuProfile ? world.cpuSteps() : null
   const busyAfter = await gpuBusy()
   calibration.destroy()
-  closing = true
-  world.dispose()
+  dispose()
   const calibrationMs = spread(unit)!
   return {
     bench: {
