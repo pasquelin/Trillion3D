@@ -5,6 +5,7 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { placedSphere } from '../../../../math/src/geometry/sphere.ts'
 import { framingFromBounds } from '../../camera/framing.ts'
+import { resolveCameraWorld } from '../../camera/world.ts'
 import { capturedRows } from './rows.ts'
 
 /** A model's box in its own frame, as a loaded model holds it (`LoadedModel.bounds`). */
@@ -92,8 +93,7 @@ function framingCamera(model: Boxed, aspect: number, direction: readonly number[
     fov: THUMBNAIL_FOV,
   })
   camera.showOnly = [model]
-  camera.updateMatrixWorld(true)
-  return camera
+  return resolveCameraWorld(camera)
 }
 
 /**
