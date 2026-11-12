@@ -21,6 +21,7 @@ import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import {
   VSM_CONSTANTS_WGSL,
   VSM_COUNT_CLEARED,
+  VSM_COUNT_CLEARED_UNCACHED,
   VSM_COUNT_DYNAMIC_KEPT,
   VSM_COUNT_EMPTY_PAGES,
   VSM_COUNT_GRANTED,
@@ -155,6 +156,7 @@ ${wgslConsts({
   VSM_COUNT_GRANTED,
   VSM_COUNT_EMPTY_PAGES,
   VSM_COUNT_WPO_CONSIDERED,
+  VSM_COUNT_CLEARED_UNCACHED,
 })}
 `,
 )
@@ -590,9 +592,10 @@ fn vsmListClears(@builtin(global_invocation_id) id:vec3u){
    }
   }
   // Its dynamic layer, unless cleared already; always when the static one was (its copy is stale).
+  // A page of a map drawn uncached, its static layer never cleared, is counted apart.
   if(vsmPm.fullClears!=0u||(pageInfo.flags&VSM_META_DYNAMIC_CLEARED)==0u||clearedFlags!=0u){
    pmListClear(poolIndex);
-   vsmCount(VSM_COUNT_CLEARED);
+   vsmCount(select(VSM_COUNT_CLEARED,VSM_COUNT_CLEARED_UNCACHED,(pageInfo.flags&VSM_META_VIEW_UNCACHED)!=0u));
    clearedFlags|=VSM_META_DYNAMIC_CLEARED|VSM_META_DYNAMIC_DRAWN;
   }
   vsmPoolPageInfo[poolIndex].flags=pageInfo.flags|clearedFlags;

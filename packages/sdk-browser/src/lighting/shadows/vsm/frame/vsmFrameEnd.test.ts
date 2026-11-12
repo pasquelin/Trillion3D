@@ -18,14 +18,9 @@ import { finishVsmFrame } from './vsmFrameEnd.ts'
 
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
  *  frame and recorded its end into `encoder` — `throws`: the end's own encode threw midway (its
- *  stats' accumulation) —, its maps' `cache` and its `settle` given or made; what the next frame
- *  finds of the cache. */
-function endedFrame(
-  encoder: GPUCommandEncoder,
-  throws = false,
-  cache = new VsmCacheManager(),
-  settle = createVsmSettle(),
-) {
+ *  stats' accumulation) —; what the next frame finds of the cache. */
+function endedFrame(encoder: GPUCommandEncoder, throws = false) {
+  const cache = new VsmCacheManager()
   const sun = cache.lightEntryFor('sun', 1)
   sun.markRendered(1)
   cache.keepFrameForNext({ mapCount: 4, sunBase: 0 })
@@ -48,7 +43,7 @@ function endedFrame(
       },
     },
     countersOn: false,
-    settle,
+    settle: createVsmSettle(),
     stats: createVsmEngineStats(),
     overflow: { drain() {} },
     projectionHold: hold,
@@ -147,18 +142,6 @@ test('a frame end whose image is dropped unsubmitted leaves no frame the GPU nev
     { previous: null, uncached: true, kept: false, held: false, swaps: 1 },
     'no previous frame, every light uncached, no buffer read as the previous frame, the mask projected again',
   )
-})
-
-test('a frame end of maps that keep no page tells their settle so: their draw of every light uncached is no cause', () => {
-  const encoder = {} as GPUCommandEncoder
-  const settle = createVsmSettle()
-  endedFrame(encoder, false, new VsmCacheManager({ cacheEnabled: false }), settle)
-  commitSubmitted(encoder)
-  assert.equal(settle.cached, false, 'the shadow cache off (`shadowCache`), the set keeps no page')
-  // A settle that last noted maps that kept nothing: the cache on again, the next frame end says so.
-  const kept = { ...createVsmSettle(), cached: false }
-  endedFrame({} as GPUCommandEncoder, false, new VsmCacheManager(), kept)
-  assert.equal(kept.cached, true)
 })
 
 test('a frame end whose own encode throws, its image then dropped, is forgotten: it stands on the queue from its first step', () => {

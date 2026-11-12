@@ -45,6 +45,7 @@ import {
 } from '../../../../frame/backend/state/vsmSettle.ts'
 import {
   VSM_COUNT_CLEARED,
+  VSM_COUNT_CLEARED_UNCACHED,
   VSM_COUNTERS,
   VSM_COUNT_DYNAMIC_KEPT,
   VSM_COUNT_EMPTY_PAGES,
@@ -130,15 +131,24 @@ export const engineVsmSideBytes = (limits: GPUSupportedLimits) =>
   vsmFeedbackReadbackBytes() +
   STATS_READBACKS * VSM_COUNTERS * 4
 
-/** Lands the page counters `mapped` in `stats` (`vsmSubmitted`); the pages drawn. */
-function readVsmStats(stats: EngineVsm['stats'], mapped: ArrayBuffer) {
+/** Lands the page counters `mapped` of the copy `staging` in `stats` (`vsmSubmitted`) and in the
+ *  maps' `settle`: the pages drawn, those of the maps drawn uncached apart (`landVsmStats`). */
+function readVsmStats(
+  settle: VsmSettle,
+  stats: EngineVsm['stats'],
+  mapped: ArrayBuffer,
+  staging: GPUBuffer,
+) {
   const words = new Uint32Array(mapped)
   stats.requestedPages = words[VSM_COUNT_WANTED]
   stats.allocatedPages = words[VSM_COUNT_GRANTED]
   stats.cachedPages = words[VSM_COUNT_STATIC_KEPT] + words[VSM_COUNT_DYNAMIC_KEPT]
   stats.emptyPages = words[VSM_COUNT_EMPTY_PAGES]
   stats.wpoConsideredPages = words[VSM_COUNT_WPO_CONSIDERED]
-  return (stats.renderedPages = words[VSM_COUNT_CLEARED])
+  const kept = words[VSM_COUNT_CLEARED],
+    uncached = words[VSM_COUNT_CLEARED_UNCACHED]
+  stats.renderedPages = kept + uncached
+  landVsmStats(settle, staging, kept, uncached)
 }
 
 /** The marking's light ids (`EngineVsm.lightIds`): one i32 per light slot. */
@@ -191,7 +201,7 @@ export function createEngineVsm(device: GPUDevice, options: VsmResourceOptions):
       statsReadback: createReadbackRing(
         device,
         { label: 'vsm.engine.statsReadback', bytes: VSM_COUNTERS * 4, count: STATS_READBACKS },
-        (mapped, staging) => landVsmStats(settle, staging, readVsmStats(stats, mapped)),
+        (mapped, staging) => readVsmStats(settle, stats, mapped, staging),
       ),
       accumulate: createStatsAccumulator(device),
       countersOn: vsmCountersOn(device),

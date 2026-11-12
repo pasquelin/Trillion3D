@@ -89,8 +89,9 @@ export interface VsmFramePlan {
   nextMapCount: number
   /** More maps than an id can name (`VSM_RECORD_MAP_COUNT`): no set holds them. */
   exhausted: boolean
-  /** Whether a light the raster draws starts uncached or invalidated, read as the lights are marked
-   *  rendered (`markVirtualShadowRendered`): a cause for the maps not to be settled yet. */
+  /** Whether a light the raster draws, of maps that keep their pages, starts uncached or
+   *  invalidated, read as the lights are marked rendered (`markVirtualShadowRendered`): a cause for
+   *  the maps not to be settled yet. */
   uncachedDrawn: boolean
   /** Map ids exceed the resources' capacity: nothing was uploaded; recreate the resources
    *  larger. */
@@ -252,8 +253,10 @@ export function commitVirtualShadowFrame(state: VsmFrameState, plan: VsmFramePla
 
 /**
  * The raster is about to draw the pages of `drawn` (lights of the plan): each is marked rendered, the
- * frame its pages are drawn at, and `plan.uncachedDrawn` says whether any of them started the frame
- * uncached or invalidated, which the marks erase.
+ * frame its pages are drawn at, and `plan.uncachedDrawn` says whether any of them whose maps keep
+ * their pages started the frame uncached or invalidated, which the marks erase. Maps that keep
+ * nothing (`VsmLightCache.keepsNothing`) are drawn so on every frame, whole, for the image that shows
+ * them: no cause, or a still view would never be held.
  */
 export function markVirtualShadowRendered(
   plan: VsmFramePlan,
@@ -261,7 +264,8 @@ export function markVirtualShadowRendered(
 ) {
   plan.uncachedDrawn = false
   for (const { entry } of drawn) {
-    if (entry.isUncached || entry.isInvalidated()) plan.uncachedDrawn = true
+    if (!entry.keepsNothing && (entry.isUncached || entry.isInvalidated()))
+      plan.uncachedDrawn = true
     entry.markRendered(plan.frameStamp)
   }
 }

@@ -1,0 +1,152 @@
+// A map that keeps no page from one frame to the next — a sun's first-person clipmap, every map with
+// the cache off, a sun's clipmap under `shadowPrefilteredDistant` or
+// `shadowForceInvalidateDirectional`, a lamp's under `shadowForceInvalidateLocal` — is drawn uncached
+// on every frame, whole, for the image that shows it: it is no cause of the maps' settle, its pages
+// counted apart (`VSM_COUNT_CLEARED_UNCACHED`), and a still view is held once the maps that keep
+// theirs are drawn. Red at the base: with the cache on, such a map's draw of every frame was a cause
+// (`plan.uncachedDrawn`), so a still view under a sun with a first-person stand-in, or under any of
+// those settings, was drawn again on every frame for ever.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
+import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import {
+  createVsmSettle,
+  landVsmStats,
+  noteVsmFrame,
+  stampVsmStats,
+  vsmUnsettled,
+} from '../../../frame/backend/state/vsmSettle.ts'
+import { createVsmResources } from './resources.ts'
+import { createVsmFrameState } from './frameState.ts'
+import { VSM_DEFAULT_MAPS } from './mapSettings.ts'
+import {
+  commitVirtualShadowFrame,
+  finishVirtualShadowFrame,
+  markVirtualShadowRendered,
+  planVirtualShadowFrame,
+  type VsmFramePlan,
+} from './frameSetup.ts'
+
+const SUN: SceneLight = {
+  ...{ id: 'sun', kind: 'directional', direction: [0, -1, 0.2], color: [1, 1, 1] },
+  ...{ intensity: 1, castsShadow: true },
+}
+const SPOT: SceneLight = {
+  ...{ id: 'spot', kind: 'spot', position: [0, 3, -4], direction: [0, -1, 0], range: 10 },
+  ...{ outerConeAngle: 0.6, innerConeAngle: 0.2, color: [1, 1, 1] },
+  ...{ intensity: 1, castsShadow: true },
+}
+const IMAGES = 8
+
+/** The pages the raster draws for the plan's lights as the clears count them (`listClears`), a page
+ *  a map: a map drawn uncached (`VSM_MAP_UNCACHED`) apart, a map that keeps its pages where it
+ *  starts invalidated, none where it keeps them. Read before the lights are marked rendered. */
+function countedPages(plan: VsmFramePlan) {
+  let kept = 0,
+    uncached = 0
+  for (const { entry } of plan.lights)
+    if (entry.isUncached) uncached += entry.mapCaches.length
+    else if (entry.isInvalidated()) kept += entry.mapCaches.length
+  return { kept, uncached }
+}
+
+/** What a still view needs to be planned: a sun's set on the kit's fake device, the shadow cache on
+ *  unless `cacheEnabled` is false, and the camera. */
+function viewSet(cacheEnabled: boolean) {
+  const { device } = fakeDevice({
+    limits: { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27 },
+  })
+  const res = createVsmResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 127,
+    sunMapCapacity: 35,
+    poolPages: 256,
+    cacheEnabled,
+  })
+  const camera = {
+    ...{ view: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1]) },
+    ...{ projection: perspectiveProjection(new Float64Array(16), 60, 4 / 3, 0.1, 1) },
+    ...{ eye: [0, 2, 0], perspective: true },
+  }
+  return { state: createVsmFrameState(device, res), camera }
+}
+
+/** `IMAGES` images of a still view of `lights` under the defaults changed by `shadows` (no light
+ *  distant: a distant lamp's turn is another rule), the suns given a first-person clipmap where
+ *  `firstPerson`: each planned, committed, marked drawn and ended as the engine does
+ *  (`planVsmFrame`, `encodeRasterWork`, `finishVsmFrame`), noted in a settle whose counts land two
+ *  images late and in one without counters. What each plan made a cause (`uncachedDrawn`), the
+ *  pages of maps drawn uncached, and whether each settle ends settled. */
+function stillView(
+  lights: readonly SceneLight[],
+  options: { shadows?: Partial<ShadowValues>; firstPerson?: boolean; cacheEnabled?: boolean },
+) {
+  const { state, camera } = viewSet(options.cacheEnabled ?? true)
+  const shadows = { ...VSM_DEFAULT_MAPS.shadows, shadowDistantLightMode: 0, ...options.shadows }
+  const firstPerson = { active: options.firstPerson === true }
+  const [counted, blind] = [createVsmSettle(), createVsmSettle()]
+  const inFlight: { copy: GPUBuffer; kept: number; uncached: number }[] = []
+  const causes: boolean[] = [],
+    uncached: number[] = []
+  for (let image = 1; image <= IMAGES; image++) {
+    state.maps = { ...VSM_DEFAULT_MAPS, shadows, frame: image, firstPerson }
+    const asked = lights.map((light) => ({ light }))
+    const plan = planVirtualShadowFrame(state, asked, camera, { width: 800, height: 600 })
+    assert.equal(plan.overflow, false, 'the tables hold the plan')
+    commitVirtualShadowFrame(state, plan)
+    const pages = countedPages(plan)
+    markVirtualShadowRendered(plan, plan.lights)
+    const copy = {} as GPUBuffer
+    stampVsmStats(counted, copy, image)
+    inFlight.push({ copy, ...pages })
+    for (const settle of [counted, blind]) noteVsmFrame(settle, image, plan, 0, 0, true)
+    finishVirtualShadowFrame(state, plan)
+    if (inFlight.length > 2) {
+      const landed = inFlight.shift()!
+      landVsmStats(counted, landed.copy, landed.kept, landed.uncached)
+    }
+    causes.push(plan.uncachedDrawn)
+    uncached.push(pages.uncached)
+  }
+  return {
+    causes,
+    uncached,
+    settled: [!vsmUnsettled(counted, true), !vsmUnsettled(blind, false)],
+  }
+}
+
+/** The causes of a view whose regular sun keeps its pages: drawn uncached at its first image, then
+ *  invalidated as it turns cached, then kept. */
+const SUN_KEPT = [true, true, ...new Array<boolean>(IMAGES - 2).fill(false)]
+
+test("a sun's first-person clipmap, drawn uncached on every image beside the sun's kept maps, is no cause: a still view is held", () => {
+  const view = stillView([SUN], { firstPerson: true })
+  assert.ok(
+    view.uncached.every((pages) => pages > 0),
+    'the first-person clipmap drawn uncached on every image',
+  )
+  assert.deepEqual(view.causes, SUN_KEPT, 'the regular maps alone are causes, as they turn cached')
+  assert.deepEqual(view.settled, [true, true], 'held: with the counters and without')
+})
+
+test('every other map that keeps no page is no cause either: the cache off, the prefiltered distant shadow, the forced invalidations', () => {
+  const views = {
+    cacheOff: stillView([SUN, SPOT], { cacheEnabled: false, firstPerson: true }),
+    prefiltered: stillView([SUN], { shadows: { shadowPrefilteredDistant: true } }),
+    sunForced: stillView([SUN], { shadows: { shadowForceInvalidateDirectional: true } }),
+    lampForced: stillView([SUN, SPOT], { shadows: { shadowForceInvalidateLocal: 2 } }),
+  }
+  const none = new Array<boolean>(IMAGES).fill(false)
+  const expected = { cacheOff: none, prefiltered: none, sunForced: none, lampForced: SUN_KEPT }
+  for (const [name, view] of Object.entries(views)) {
+    assert.ok(
+      view.uncached.every((pages) => pages > 0),
+      `${name}: drawn uncached on every image`,
+    )
+    assert.deepEqual(view.causes, expected[name as keyof typeof views], name)
+    assert.deepEqual(view.settled, [true, true], `${name}: held`)
+  }
+})
