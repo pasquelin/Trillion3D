@@ -10,7 +10,8 @@ import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
  *  it went to; `ended` the ranks of the workers the page ended; `ready` readies the last one;
  *  `start` the start message worker `to` was sent; `frame` a frame `seconds` after the last;
  *  `tick` a tick of the last worker, of no step: its pose `records`, then its contact `events`
- *  (an `EVENT` kind and two engine ids each). */
+ *  (an `EVENT` kind and two engine ids each); `handed` the result buffers the page handed back to
+ *  its workers. */
 export async function liveOptions(options: WorldPhysicsOptions = {}) {
   const sent: { to: number; message: ToPhysics }[] = []
   const { workers, restore } = fakeWorkers((message) =>
@@ -25,6 +26,7 @@ export async function liveOptions(options: WorldPhysicsOptions = {}) {
   return {
     ...{ physics, scene, workers, sent, ready, restore },
     ended: () => workers.flatMap((worker, at) => (worker.ended ? [at] : [])),
+    handed: () => sent.filter(({ message }) => message.type === 'buffer').length,
     start: (to: number) =>
       sent.find((one) => one.to === to && one.message.type === 'start')!.message as Extract<
         ToPhysics,
