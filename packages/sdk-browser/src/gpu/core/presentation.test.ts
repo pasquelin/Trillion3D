@@ -227,6 +227,28 @@ test('a canvas texture is taken only where the present program draws now: none w
   presenter.dispose()
 })
 
+// The frame-difference and atlas views take the canvas's texture and draw their own picture into it,
+// no display image (`composeImage`): once submitted, that texture is written. Before, it was still
+// handed back by the next frame dropped before its compose, which then presented the plain scene
+// over the picture the canvas showed.
+test('a canvas texture an image took is written once it is submitted, whatever it drew there: a frame dropped after hands none back', async () => {
+  const context = {
+    configure() {},
+    unconfigure() {},
+    getCurrentTexture: () => ({ createView: () => ({}) }),
+  }
+  const canvas = { width: 8, height: 8, getContext: () => context } as unknown as HTMLCanvasElement
+  const { device } = fakeDevice()
+  const presenter = createGpuPresenter(device, canvas)
+  presenter.targetView(8, 8)
+  presenter.submitted()
+  assert.equal(presenter.dropped(), undefined, 'nothing taken by the dropped frame')
+  presenter.targetView(8, 8)
+  assert.notEqual(presenter.dropped(), undefined, 'taken by the frame dropped: handed back')
+  await pipelinesSettled(device)
+  presenter.dispose()
+})
+
 // A view placed on the canvas that takes its texture first in a task puts the canvas's own image
 // back first (`keepInto`): asking for it may compose it again and submit, so it is asked only where
 // the present program draws now.
