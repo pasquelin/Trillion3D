@@ -468,6 +468,39 @@ function fillClipmap(
   return clipmap
 }
 
+/** The levels of `clipmap` from `firstLevel` to `lastLevel` about the world origin `origin` (metres), its entry's
+ *  `cacheEntry`: the last level snapped and the eye put in the light's view, in centimetres, each level built in turn (the
+ *  depth of the levels `depthSpanRatio` times their radius) and its projection data stored in its map of the entry. */
+function buildLevels(
+  clipmap: VsmClipmap,
+  cacheEntry: VsmLightCache,
+  origin: ArrayLike<number>,
+  firstLevel: number,
+  lastLevel: number,
+  depthSpanRatio: number,
+  config: VsmClipmapConfig,
+) {
+  const ox = origin[0] * VSM_CM_PER_UNIT,
+    oy = origin[1] * VSM_CM_PER_UNIT,
+    oz = origin[2] * VSM_CM_PER_UNIT
+  snapLastLevel(ox, oy, oz, lastLevel)
+  transformAffinePoint(eyeInLight, worldToLightView, ox, oy, oz)
+  const levelCount = lastLevel - firstLevel + 1
+  clipmap.levels.length = Math.min(clipmap.levels.length, levelCount)
+  let prevCullDistance = 0
+  for (let levelIndex = 0; levelIndex < levelCount; levelIndex++)
+    prevCullDistance = buildLevel(
+      clipmap,
+      levelIndex,
+      firstLevel,
+      depthSpanRatio,
+      config,
+      prevCullDistance,
+    )
+  for (let i = 0; i < levelCount; i++)
+    vsmClipmapProjectionData(clipmap, i, cacheEntry.mapCaches[i].projectionData, config)
+}
+
 /**
  * Builds a clipmap: finds/updates the light's cache entry, builds
  * every level, runs the per-level cache test and stores each level's projection data in its cache
@@ -493,12 +526,8 @@ export function createVsmClipmap(
   const viewHalfWidth = 1 / projectionScaleX(camera)
   const screenBias = clipmapScreenBias(camera, viewport, viewHalfWidth)
 
-  // World origin in metres: the eye, moved onto an orthographic view's target (`viewOrigin`); in
-  // centimetres for the levels.
+  // World origin in metres: the eye, moved onto an orthographic view's target (`viewOrigin`).
   const origin = viewOrigin(originScratch, camera)
-  const ox = origin[0] * VSM_CM_PER_UNIT,
-    oy = origin[1] * VSM_CM_PER_UNIT,
-    oz = origin[2] * VSM_CM_PER_UNIT
 
   const firstLevel = firstLevelOf(config, !camera.perspective, viewHalfWidth)
   const lastLevel = Math.max(firstLevel, config.lastLevel)
@@ -521,21 +550,15 @@ export function createVsmClipmap(
   updateEntry(cacheEntry, light, firstLevel, !cache.cacheEnabled || whole, config.useCover)
 
   const clipmap = fillClipmap(cacheEntry, light, lightDirection, origin, firstLevel, levelBias)
-  snapLastLevel(ox, oy, oz, lastLevel)
-  transformAffinePoint(eyeInLight, worldToLightView, ox, oy, oz)
-  clipmap.levels.length = Math.min(clipmap.levels.length, levelCount)
-  let prevCullDistance = 0
-  for (let levelIndex = 0; levelIndex < levelCount; levelIndex++)
-    prevCullDistance = buildLevel(
-      clipmap,
-      levelIndex,
-      firstLevel,
-      shadows.shadowClipmapZRangeScale,
-      config,
-      prevCullDistance,
-    )
-  for (let i = 0; i < levelCount; i++)
-    vsmClipmapProjectionData(clipmap, i, cacheEntry.mapCaches[i].projectionData, config)
+  buildLevels(
+    clipmap,
+    cacheEntry,
+    origin,
+    firstLevel,
+    lastLevel,
+    shadows.shadowClipmapZRangeScale,
+    config,
+  )
   return clipmap
 }
 
