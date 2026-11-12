@@ -43,8 +43,12 @@ function owedOnce(realTime: boolean) {
 test('a real-time cube made whole is shown and begins the bounce’s light again; an image drawn for a cubemap’s program landing begins nothing', () => {
   for (const realTime of [true, false]) {
     const { rt, device, broken } = owedOnce(realTime)
+    // The light handed to the frame (`readyLight`, `setSkyLightSource`) began it once already: a
+    // light that came. The step's own beginnings are counted.
+    const before = rt.bounce.skyEpoch
     encodeSkyCapture(rt, device, {} as GPUCommandEncoder)
-    assert.equal(rt.bounce.skyEpoch, realTime ? 1 : 0, realTime ? 'begun again' : 'no new light')
+    const begun = rt.bounce.skyEpoch - before
+    assert.equal(begun, realTime ? 1 : 0, realTime ? 'begun again' : 'no new light')
     assert.deepEqual(broken, realTime ? [CAUSE.skyCaptureShown] : [], 'the view drawn again')
   }
 })
