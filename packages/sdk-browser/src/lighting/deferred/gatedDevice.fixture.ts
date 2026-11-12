@@ -31,6 +31,20 @@ export function gateCompiles(device: GPUDevice, { auto = false } = {}) {
   return { compiled, land }
 }
 
+/** The render pipelines of `device` labelled `label` held apart until the returned function is
+ *  called, as a slower compile would be: the gate (`gateCompiles`) lands the others meanwhile, and
+ *  these at its first landing after. */
+export function holdApart(device: GPUDevice, label: string) {
+  const build = device.createRenderPipelineAsync.bind(device)
+  let release = () => {}
+  const apart = new Promise<void>((done) => (release = () => done()))
+  device.createRenderPipelineAsync = async (descriptor) => {
+    if (descriptor.label === label) await apart
+    return build(descriptor)
+  }
+  return release
+}
+
 /** The kit's recording device, its compiles gated (`gateCompiles`). */
 export function gatedDevice(...options: Parameters<typeof fakeDevice>) {
   const fake = fakeDevice(...options)

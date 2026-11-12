@@ -17,7 +17,11 @@ mips, harmonics, filter (`captureFilter.ts`).
 
 Faces use `ViewOverrides` (`frame/backend/state/viewOverrides.ts`): no sky light, roughness 1, no
 particle, shaft, light function, effect, exposure, tone curve, temporal pass or reflection; cut at `skyLightCaptureLodDistanceScale` (1; <= 0 = 1). `captureEmissiveOnly`: no lights, probes,
-reflections, occlusion; diffuse and specular zero (`lighting/deferred/surfaceOverride.ts`).
+reflections, occlusion; diffuse and specular zero (`lighting/deferred/surfaceOverride.ts`). The
+rewrite's program is one of the scene's, asked with the copy of its faces at the first look that
+wants them (`surfaceRewritePipeline`): before the first image the frames wait for them, after it
+they compile behind the images, the view drawn on, and the scene is captured once both landed; no
+frame is ever held for that compile, nor the capture slot taken to wait for it.
 
 Drawn after frame submit; `read()` = last cube made. Asked when: light created; cubemap or
 cubemap angle changes; `realTimeCapture` switches; cube remade; `recapture()`; not on colour, intensity, lower

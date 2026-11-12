@@ -1,7 +1,7 @@
 import type { ViewCamera } from '../../camera/world.ts'
 import {
-  prepareSurfaceRewrite,
   releaseSurfaceRewrite,
+  surfaceRewritePipeline,
 } from '../../lighting/deferred/surfaceOverride.ts'
 import { rewritesSurfaces, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -37,19 +37,22 @@ export interface HdrViewsJob {
  * curve — the image the lighting wrote, taken away by the job's copy before the radiance turn —,
  * never presented. A camera's cut is drawn whole before the next (`drawResidentCut`); the main
  * view's targets, cut and history are left as they were. The capture slot is taken at the call, in
- * the step that checks it (`assertCaptureReady`, `captureAside`): the program that rewrites the
- * surfaces is awaited once the slot is held, and its copy given back before the slot is let go, so
- * a capture asked at the same submit finds the slot held and waits, never draws beside this one.
+ * the step that checks it (`assertCaptureReady`, `captureAside`), and the copy of the surfaces it
+ * rewrote given back before the slot is let go, so a capture asked at the same submit finds the
+ * slot held and waits, never draws beside this one. The program that rewrites the surfaces is
+ * compiled ahead, with the captures' own (`surfaceRewritePipeline`): a job asked before it landed is
+ * refused at its call (`CAPTURE_NOT_READY`), no slot taken and no image held for it.
  */
 export async function captureHdrViews(rt: WebgpuPagesRuntime, job: HdrViewsJob) {
   const { device, main } = assertCaptureReady(rt)
+  if (rewritesSurfaces(job.overrides) && !surfaceRewritePipeline(device).ready)
+    throw new Error('CAPTURE_NOT_READY: the surface rewrite compiles')
   const size = { width: job.size, height: job.size }
   await captureAside(
     rt,
     size,
     async () => {
       try {
-        if (rewritesSurfaces(job.overrides)) await prepareSurfaceRewrite(device)
         for (const [at, camera] of job.cameras.entries()) {
           let taken = false
           // The projection has no far plane, and the camera of a face keeps none; a camera that

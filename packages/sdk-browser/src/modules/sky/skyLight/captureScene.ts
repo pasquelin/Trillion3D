@@ -170,6 +170,15 @@ async function drawScene(h: SceneHolds, host: SceneCaptureHost, input: SkyLightI
   }
 }
 
+/** Whether the programs a capture of the scene draws with have landed: the copy of its faces and
+ *  the rewrite of the surfaces they draw rough, both asked at the first look that wants them, never
+ *  one after the other. One started after the session's first image holds no frame: the light's
+ *  capture draws the view on until it lands (`SkyLightCapture.owed`), whose look starts the scene. */
+function sceneProgramsReady({ copyScene, rewrite }: CubemapPipelines) {
+  const copied = copyScene.ask().ready
+  return rewrite.ask().ready && copied
+}
+
 /**
  * The scene capture of a sky light: `due` looks at the light, `run` draws the six faces and makes
  * the cube, `recapture` asks one, `forget` starts over when the cube is made again.
@@ -193,9 +202,8 @@ export function createSceneCapture(
     landed,
   }
   return {
-    /** Looks at this frame's light: whether a capture is due now. */
-    due: (input: SkyLightInputs) =>
-      lookAtScene(h.state, input) && pipelines().copyScene.ask().ready,
+    /** Looks at this frame's light: whether a capture is due now, its programs landed. */
+    due: (input: SkyLightInputs) => lookAtScene(h.state, input) && sceneProgramsReady(pipelines()),
     run: (host: SceneCaptureHost, input: SkyLightInputs) => drawScene(h, host, input),
     recapture: () => recaptureScene(h.state),
     forget: () => forgetScene(h.state),
