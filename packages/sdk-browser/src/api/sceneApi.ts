@@ -124,6 +124,10 @@ function sourceJoins(check: () => void, engine: Engine) {
     sourceAsked:
       engine.sourceAsked &&
       ((rows: PlacementRows, row: number) => (check(), engine.sourceAsked!(rows, row))),
+    /** The packed pages a source joined in place draws from (`Engine.sourceSpan`). */
+    sourceSpan:
+      engine.sourceSpan &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceSpan!(rows, row))),
     /** The sources whose join landed join the cut now (`Engine.joinLanded`). */
     joinLanded: () => (check(), engine.joinLanded?.()),
     /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */

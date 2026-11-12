@@ -110,6 +110,11 @@ export function descentLevels(dag: PackedDag) {
     : undefined
 }
 
+/** What an image of the camera's cut drew (`dagWanted`, one record a cut, in order): the packed
+ *  pages it drew clusters from, and those of them not resident at that image — a hole. Proofs read
+ *  a mesh's presence in an image here, apart from any rule of the engine's. */
+export type FakeImage = { readonly drawn: readonly number[]; readonly missing: readonly number[] }
+
 export function simulateComputeDispatch(
   computePipeline:
     | {
@@ -123,6 +128,7 @@ export function simulateComputeDispatch(
   offsets?: readonly number[],
   groups?: number,
   rows?: number,
+  images?: FakeImage[],
 ) {
   if (computePipeline?.entryPoint === 'transcode' && computeBind?.entries)
     return simulatePageInstall(computeBind, groups ?? 0)
@@ -188,6 +194,9 @@ export function simulateComputeDispatch(
     undefined,
     descentLevels(dag),
   )
+  // The image's record: the pages it draws from, and those of them not resident at it.
+  const from = result.drawablePageIds ?? []
+  images?.push({ drawn: from, missing: from.filter((page) => !resident.ready[page]) })
   const work = byBinding.get(DAG_SLOT.work)!.data
   const ints = words(byBinding.get(DAG_SLOT.out)!.data)
   // A blended cluster is drawn by the blend pass: its bit in the frame's mask (`markBlended`).
