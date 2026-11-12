@@ -17,8 +17,9 @@ import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
 import { followDistantWorld } from './distantFollow.ts'
 
-/** A deformation as the read sees it: its records' revision and its banks' tracks. */
-type Deformation = { frame: { revision: number }; tracks: { count: number } }
+/** A deformation as the read sees it: its records' revision, and whether what its banks' tracks
+ *  pose changed at the image. */
+type Deformation = { frame: { revision: number }; tracks: { moved: boolean } }
 
 /** The graph outputs of a session whose one surface — `surface` — wears a graph whose `output`
  *  swings on the world's clock, or on the real one where `real`, its colour still. */
@@ -93,7 +94,7 @@ test('every writer of what a distant map draws moves the stamp for the plan that
     [
       'a caster deformed',
       () => {
-        world.vis.deformation = { frame: { revision: 1 }, tracks: { count: 0 } }
+        world.vis.deformation = { frame: { revision: 1 }, tracks: { moved: false } }
         return null
       },
     ],
@@ -129,12 +130,14 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
       graph(swinging('opacityMask', {}, true)),
       false,
     ],
+    // What the banked roots draw changed at the image (`createBankTracks().moved`), whatever the
+    // world's clock: a track it reads stands once it is done, paused or stopped (`bankTracksMoved`).
     [
-      'a bank track',
+      'a bank track posed otherwise',
       (on) => {
-        world.vis.deformation = { frame: { revision: 1 }, tracks: { count: on ? 1 : 0 } }
+        world.vis.deformation = { frame: { revision: 1 }, tracks: { moved: on } }
       },
-      true,
+      false,
     ],
   ]
   for (const [name, set, readsClock] of lasting) {

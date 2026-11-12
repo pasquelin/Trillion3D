@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { landedSoFar } from '../../../surfaceCache/surfacesChanged.ts'
-import { clockMoves, clocksReadBy, WORLD_TIME } from '../../../../materials/graph/clocks.ts'
+import { clockMoves, clocksReadBy } from '../../../../materials/graph/clocks.ts'
 import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import type { RasterProgram } from '../../../../materials/graph/outputProgram.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
@@ -45,8 +45,9 @@ function castersClocks(rasters: GraphRasters) {
  *    a parent composed on the GPU, a caster hidden —, the roots grown), the world's change boxes (a
  *    cell switched to its HLOD), a cut not yet taken under the view's poses, a clock that moved
  *    which a graph output the shadow rasters evaluate reads (`castersClocks`: an offset, a cutout,
- *    a depth offset or a height that animates), the animation banks' tracks under a world's clock
- *    that moved (`createBankTracks`: skinned crowds the GPU poses).
+ *    a depth offset or a height that animates), what the animation banks' roots draw changed at
+ *    this image (`createBankTracks().moved`: skinned crowds the GPU poses — a track playing or
+ *    looping, a root switched to another, never one finished, paused or stopped).
  *  - The view's camera — the casters' level of detail — and its view revision, read against the
  *    view's own last plan: two views drawn in turn each read their own.
  * The light's own pose, shape and record are its entry's (`VsmLightCache.noteRecord`); the settings
@@ -73,6 +74,6 @@ export function followDistantWorld(
     lights.changes.count() > 0 ||
     !run.cutPosesHeld ||
     clockMoves(rt, castersClocks(vis.rasters)) ||
-    (!!vis.deformation?.tracks.count && clockMoves(rt, WORLD_TIME))
+    !!vis.deformation?.tracks.moved
   cache.world.note(cache.frameStamp + 1, shared, rt.views.active.id, own, moved)
 }
