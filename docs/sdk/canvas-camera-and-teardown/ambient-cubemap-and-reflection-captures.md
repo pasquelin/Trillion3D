@@ -145,7 +145,8 @@ Fields:
 
 Drawn only while the viewer is on the side the normal points to, the box meets the frustum, and the
 camera is perspective. Clipped to the plane only when the world has `cutClipPlane` on
-(`createWorld({ cutClipPlane: true })`); otherwise the image shows what lies under the plane too. Read
+(`createWorld({ cutClipPlane: true })`: decided when the world opens, a later write refused by name);
+otherwise the image shows what lies under the plane too. Read
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
 Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.

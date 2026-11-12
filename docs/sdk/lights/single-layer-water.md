@@ -207,9 +207,9 @@ Distances in metres (reference: centimetres):
 | `singleLayerWaterDepthPrepass` | Water depth drawn first (tiles, refraction mask need it) | `true` |
 | `singleLayerWaterOptimizedClear` | Scene depth copied over the view only | `true` |
 | `singleLayerWaterVelocityOutputPass` | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'` | `'depthPrepass'` |
-| `singleLayerWaterShadersSupportDistanceFieldShadow` | Programs keep sun apart; read at session open | `true` |
+| `singleLayerWaterShadersSupportDistanceFieldShadow` | Programs keep sun apart; decided when the world opens (a later write is refused by name) | `true` |
 | `singleLayerWaterDistanceFieldShadow` | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above) | `true` |
-| `singleLayerWaterShadersSupportVsmFiltering` | Programs hold the full sun-shadow trace; read at session open | `false` |
+| `singleLayerWaterShadersSupportVsmFiltering` | Programs hold the full sun-shadow trace; decided when the world opens (a later write is refused by name) | `false` |
 | `singleLayerWaterVsmFiltering` | Sun shadow = full projection opaque surfaces get: shading reads sun unshadowed (`shadowSkipSun`), shadow maps projected onto water over water tiles, separated sun multiplied by that share before composite (needs setting above, `singleLayerWaterDepthPrepass`) | `false` |
 | `singleLayerWaterCloudShadow` | Clouds shade the sun lighting the volume | `false` |
 | `singleLayerWaterRefractionDownsample` | Refracted scene copy downsample per side (1 or 2) | `1` |
