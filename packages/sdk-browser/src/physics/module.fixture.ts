@@ -119,6 +119,7 @@ export function moduleRaycast(jolt: Module, bodies: ReturnType<typeof createPhys
   const session = {
     cast: async (queries: Uint32Array) => jolt.cast(queries),
     objectOf: bodies.meshOf,
+    partOf: () => null,
     engineIdOf: (node: Object3D) => engineIdOf(bodies, node),
     materialOf: () => -1,
   }

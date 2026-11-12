@@ -28,6 +28,7 @@ import {
   type OverlapShape,
   type PhysicsRaycastOptions,
 } from '../../physics/raycast.ts'
+import type { RagdollPartControl } from '../../physics/ragdoll/ragdollTypes.ts'
 import type { PhysicsSession } from '../../physics/session/session.ts'
 
 /** A point of the canvas, in CSS pixels from its top-left corner: `event.offsetX`, `offsetY`. */
@@ -242,5 +243,5 @@ export const createWorldRaycast = (
         channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
         objectTypes?: readonly (CollisionChannel | number)[]
       },
-    ): Promise<(Intersection & { material: number }) | null>
+    ): Promise<(Intersection & { material: number; part?: RagdollPartControl }) | null>
   }

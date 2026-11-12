@@ -81,7 +81,12 @@ async function streamed(file: object, memoryBytes = DEFAULT_PHYSICS_BUDGET.memor
   )
   await settle({ tiles, bodies, fetched }, [0, 0, 0], 1000)
   const hit = new Uint32Array(HIT_WORDS)
-  const session = { cast: async () => hit, objectOf: tiles.modelOf, materialOf: tiles.materialOf }
+  const session = {
+    cast: async () => hit,
+    objectOf: tiles.modelOf,
+    partOf: () => null,
+    materialOf: tiles.materialOf,
+  }
   return {
     tiles,
     model,
