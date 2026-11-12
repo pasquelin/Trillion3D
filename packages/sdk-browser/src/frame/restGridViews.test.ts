@@ -10,17 +10,17 @@ import test from 'node:test'
 import {
   MAIN_KEY,
   addSide,
-  imagesToRest,
   openGrid,
   removeSide,
   sideKey,
   type Grid,
   type GridSide,
 } from './restGrid.fixture.ts'
+import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { REST_TICKS, assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
 import { changeRow, clockRow, noOpRow, openedRow } from './restGridCases.fixture.ts'
 import { judgeChange } from './restGridJudges.fixture.ts'
-import { judgePool, smallPoolDevice } from './restGridPool.fixture.ts'
+import { TWO_HALVES, gridDevice, judgePool } from './restGridPool.fixture.ts'
 import { MEMBERS, SUN, backCamera, gridScene, memberOf } from './restGridScenes.fixture.ts'
 
 /** The world every layout opens on: the floor, the caster, a member behind the main view. */
@@ -103,10 +103,9 @@ const SMALL_POOL = { shadowMaxPhysicalPages: 1 }
  *  model, `restGridPool.fixture.ts`). */
 async function smallPoolRows(rows: GridRow[]) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.behind()])
-  const pool = smallPoolDevice(scene)
-  const grid = await openGrid(scene, { lights: [SUN], settings: SMALL_POOL, device: pool.device })
-  pool.watch(grid)
-  const name = 'the smallest pool'
+  const pool = gridDevice(scene, TWO_HALVES)
+  const grid = await openGrid(scene, { lights: [SUN], settings: SMALL_POOL, device: pool })
+  const name = "the smallest pool (its feedback the device double's, on a model of the asks)"
   try {
     await openedRow(rows, grid, `${name}: one view opened, its shadows under the load`)
     const id = `${name}: a page view on the other half added, the two views' shadows past the pool`

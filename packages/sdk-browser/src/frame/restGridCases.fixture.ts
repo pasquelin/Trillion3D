@@ -1,14 +1,8 @@
 // The rest grid's row makers on an open grid: each applies one case at rest — the opening, the
 // world's clock set running, a change, a write of what is held, a change made in motion — observes
 // the ticks after it and judges them by the rule (`restGridJudges.fixture.ts`), K read after it.
-import {
-  MAIN_KEY,
-  imagesToRest,
-  lastChanges,
-  sideKey,
-  tick,
-  type Grid,
-} from './restGrid.fixture.ts'
+import { MAIN_KEY, lastChanges, sideKey, tick, type Grid } from './restGrid.fixture.ts'
+import { imagesToRest } from './restGridHorizons.fixture.ts'
 import {
   AFTER_TICKS,
   REST_TICKS,

@@ -8,7 +8,8 @@
 // The engine's frame entry on the fake device (`restGrid.fixture.ts`); every row from the rule
 // (`restGridRows.fixture.ts`), the whole table asserted once.
 import test from 'node:test'
-import { MAIN_KEY, imagesToRest, openGrid, type GridOptions } from './restGrid.fixture.ts'
+import { MAIN_KEY, openGrid, type GridOptions } from './restGrid.fixture.ts'
+import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
 import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { clockRow, openedRow } from './restGridCases.fixture.ts'
