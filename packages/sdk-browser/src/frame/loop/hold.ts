@@ -7,7 +7,7 @@ import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
 import { displayOwed } from '../prepare/displayMoving.ts'
 import { presentHeld } from './present.ts'
-import { owesPresent } from './slot.ts'
+import { awaitsSlot } from './slot.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
 import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTrace.ts'
@@ -177,9 +177,9 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   recordHeld(rt, verdict)
   // Whether this held frame is an image of the view's number is `advanceImageNumber`'s rule (`imageNumber.ts`), applied by the frame entry.
-  // An image owed at its slot goes on the canvas there, never earlier (`slot.ts`).
+  // An image waiting for its slot goes on the canvas there, never earlier (`slot.ts`).
   const start = cpuNow()
-  const presented = !owesPresent(rt) && presentHeld(rt, device, awaited)
+  const presented = !awaitsSlot(rt) && presentHeld(rt, device, awaited)
   recordHeldFrameWork(rt, presented, msSince(start))
   return true
 }

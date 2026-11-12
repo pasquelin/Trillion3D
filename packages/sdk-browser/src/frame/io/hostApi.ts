@@ -6,6 +6,7 @@ import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { displayOwed, restDisplay } from '../prepare/displayMoving.ts'
 import { asideTargets } from '../prepare/targetsAside.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
+import { releaseHeld } from '../loop/slot.ts'
 import { waitOutCaptures } from './captureSlot.ts'
 import { defaultEngineCamera } from '../../camera/engineCamera.ts'
 import type { ViewCamera } from '../../camera/world.ts'
@@ -119,6 +120,9 @@ export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCa
   const { run, gpu, capture } = rt,
     gpuDevice = gpu.device
   if (run.lost) throw new Error('WEBGPU_LOST')
+  // A frame holding its submit for its slot is the image drawn last: sent before anything is read,
+  // its revision counted (`../loop/slot.ts` `releaseHeld`).
+  releaseHeld(rt)
   // A flush reading this image back already: its read serves the capture too.
   if (capture.capturePending) await capture.capturePending.catch(() => undefined)
   if (displayOwed(rt)) await drawExactImage(rt, draw)

@@ -268,7 +268,9 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
  *  (`surfaceLighting.ts` `composeImage`): the image of the tick the loop drew it at (`presentFrom`,
  *  read once) where the pace spaces the frames, and one shown — no capture, no image withheld or
  *  composed off-screen —, its due tick then noted (`presentDue`) — half a refresh before that tick,
- *  for the timestamps' jitter. */
+ *  for the timestamps' jitter. A shown image that goes with its frame — an explicit render between
+ *  two ticks, an unpaced loop — is the newest on the canvas: the one still waiting for its slot is
+ *  dropped, never put on after it. */
 export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) {
   if (views.active !== views.main) return false
   const from = run.presentFrom,
@@ -276,9 +278,10 @@ export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) 
   run.presentFrom = NaN
   const shown =
     !capture.capturing && !run.imageWithheld && !composesOffscreen(context.diagnosticGpuVariant)
-  if (!shown || !Number.isFinite(from) || after === 0 || period === null) return false
-  run.presentDue = from + (after - 0.5) * period
-  return true
+  if (!shown) return false
+  const paced = Number.isFinite(from) && after > 0 && period !== null
+  run.presentDue = paced ? from + (after - 0.5) * period : NaN
+  return paced
 }
 
 /** The display colour presented before the frame is submitted, unless the variant composes
