@@ -75,7 +75,12 @@ function heldUnits(context: GpuPageContext, old: Placement, fits: boolean): Held
 
 /** The catalogue a pool is laid out for when pages join it: the width the widest streaming page
  *  asks, and the width of each streaming page new to it (`extendHomes`). */
-export type GrownPages = { pageBytes: number; widths: ReadonlyMap<string, number> }
+export type GrownPages = {
+  /** The width the widest streaming page asks, in bytes. */
+  pageBytes: number
+  /** The width of each streaming page new to the pool. */
+  widths: ReadonlyMap<string, number>
+}
 
 type Planned = { held: HeldUnit; start: number; bytes: number }
 

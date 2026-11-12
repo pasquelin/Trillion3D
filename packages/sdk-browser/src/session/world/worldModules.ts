@@ -117,7 +117,7 @@ export function createWorldModules(host: {
       set: (name: ModuleName, value: ModuleOption) => write('page', name, value),
       /** Clears the page's value of module `name`, so the scene's word, if any, holds again. */
       clear: (name: ModuleName) => write('page', name, null),
-      /** The state of module `name` now, as its manager reports it. */
+      /** Whether module `name` runs now and who decided, with each part off or its merged fields. */
       state: (name: ModuleName) => manager.state(name),
     },
     /** The world the stats module watches, once the world is made. */

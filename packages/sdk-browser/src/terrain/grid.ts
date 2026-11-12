@@ -102,7 +102,16 @@ export function checkedFinite(values: ArrayLike<number>, what: string) {
 }
 
 /** A region of samples or quads, `[x, z)` to `[x + width, z + depth)`. */
-export type TerrainRegion = { x: number; z: number; width: number; depth: number }
+export type TerrainRegion = {
+  /** The first sample or quad along x. */
+  x: number
+  /** The first sample or quad along z. */
+  z: number
+  /** The region's size along x, in cells. */
+  width: number
+  /** The region's size along z, in cells. */
+  depth: number
+}
 
 /** `region` held to `width` × `depth` cells, or a refusal naming `what` when it leaves them or
  *  `values` is not `cells · stride` long. */

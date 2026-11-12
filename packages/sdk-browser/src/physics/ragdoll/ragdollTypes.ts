@@ -223,7 +223,10 @@ export interface RagdollActOptions {
  *  the `object` its scene holds for it (a weapon, what an anchor is on). */
 export type RagdollPerformParams = Readonly<
   Record<string, number | string | XYZLike | Object3D | undefined>
-> & { /** The behaviour's scene object, such as a weapon. */ readonly object?: Object3D }
+> & {
+  /** The behaviour's scene object, such as a weapon. */
+  readonly object?: Object3D
+}
 
 /** The clips a ragdoll gets up by (`Ragdoll.getUpClips`), each played once from its first frame,
  *  which lies as the body does: from lying on its back, and from lying on its front. */

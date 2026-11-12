@@ -64,7 +64,12 @@ export type CellFrameIo = {
 
 /** Structurally a `FrameBudget`, kept internal. */
 /** A frame's page budget: `admits()` says if it has room, `spend()` takes one. */
-export type CellBudget = { admits(): boolean; spend(): void }
+export type CellBudget = {
+  /** Whether the frame has room for one more page. */
+  admits(): boolean
+  /** Takes one page from the frame's room. */
+  spend(): void
+}
 
 /** Kept internal as a frame's: the streamer's verified read, the decodes, the catalogue; and, for
  *  a partition joining a running session (`running`), the session's growth and update. */

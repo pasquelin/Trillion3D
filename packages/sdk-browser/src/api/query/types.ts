@@ -27,7 +27,12 @@ export interface Intersection {
 /** The HLOD cell a hit lies in (`WorldRoots.chain`, its rank there) and the level it draws as, the
  *  HLOD view's colours: -1 the object itself, 0 its HLOD 0 cell's actor, n an actor of level n —
  *  the cell an object's own HLOD 0 cell, an actor's its own cell. */
-export type HlodHit = { /** The cell's rank in `WorldRoots.chain`. */ cell: number; level: number }
+export type HlodHit = {
+  /** The cell's rank in `WorldRoots.chain`. */
+  cell: number
+  /** The level drawn: -1 the object itself, 0 an HLOD 0 cell's actor, n an actor of level n. */
+  level: number
+}
 
 /** What the engine's ray query answers (`Engine.castRay`): the intersection, its `object`
  *  the node that drew it as the engine holds it — a loaded model's own graph node, which its
