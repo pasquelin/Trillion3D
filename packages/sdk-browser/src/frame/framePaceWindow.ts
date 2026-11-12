@@ -214,15 +214,24 @@ export type Trend = { slope: number; every: number }
 /**
  * The rise of the ring's GPU times, into `trend`, where four costs are filed at least: their
  * least-squares slope over the times they were filed, the costliest left out (one spike reads no
- * rise), where it stands `SURE` standard errors over none, else 0 — a cost that falls or sways
- * about its mean reads none —, and the longest time between two costs filed, as long as the next
- * may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise before.
+ * rise), where it stands `SURE` standard errors over none, else 0 — a cost that falls, sways
+ * about its mean or holds reads none —, and the longest time between two costs filed, as long as
+ * the next may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the
+ * rise before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
   if (n < 4) return
-  // Times from the newest, a few seconds at most, so that the sums keep their digits.
-  const newest = costs.at[slot(costs, n - 1)]
+  // Times from the newest, GPU times from the lower of the newest two (one of them is no spike):
+  // the sums keep their digits, and costs equal but the costliest, left out, sum to none — read as
+  // they are, their sums would cancel to a rounding whose residual, clamped at 0, leaves a slope of
+  // that rounding with no error to pass.
+  const last = slot(costs, n - 1),
+    newest = costs.at[last],
+    base = Math.min(
+      costs.values[last * COLUMNS + GPU],
+      costs.values[slot(costs, n - 2) * COLUMNS + GPU],
+    )
   let top = 0,
     every = 0,
     t = 0,
@@ -233,8 +242,9 @@ export function trendOf(costs: Ring, trend: Trend) {
   for (let j = 0; j < n; j++) {
     const i = slot(costs, j),
       at = costs.at[i] - newest,
-      gpu = costs.values[i * COLUMNS + GPU]
-    if (gpu > costs.values[slot(costs, top) * COLUMNS + GPU]) top = j
+      value = costs.values[i * COLUMNS + GPU],
+      gpu = value - base
+    if (value > costs.values[slot(costs, top) * COLUMNS + GPU]) top = j
     if (j > 0) every = Math.max(every, costs.at[i] - costs.at[slot(costs, j - 1)])
     t += at
     y += gpu
@@ -244,7 +254,7 @@ export function trendOf(costs: Ring, trend: Trend) {
   }
   const costliest = slot(costs, top),
     topAt = costs.at[costliest] - newest,
-    topGpu = costs.values[costliest * COLUMNS + GPU],
+    topGpu = costs.values[costliest * COLUMNS + GPU] - base,
     m = n - 1
   t -= topAt
   y -= topGpu
