@@ -50,12 +50,20 @@ export const surfaceOf = (opacity?: number) =>
     ...(opacity === undefined ? {} : { transparent: true, opacity }),
   })
 
-/** Images drawn, each entry joining what landed, until `done` holds or `most` were drawn. */
-export async function imagesUntil(rt: WebgpuPagesRuntime, done: () => boolean, most = 40) {
+/** Images drawn, each entry joining what landed, until `done` holds or `most` were drawn. `each`,
+ *  asked before each image, returns what is checked once it is drawn. */
+export async function imagesUntil(
+  rt: WebgpuPagesRuntime,
+  done: () => boolean,
+  most = 40,
+  each?: () => () => void,
+) {
   for (let image = 0; image < most && !done(); image++) {
+    const check = each?.()
     renderWebgpuPages(rt, camera())
     await rt.growth?.making
     await flushWebgpuPages(rt)
+    check?.()
   }
   assert.ok(done(), 'what the session was handed landed')
 }
