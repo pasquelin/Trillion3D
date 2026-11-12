@@ -31,18 +31,14 @@ import {
   withComments,
   type CommentEdit,
 } from './rule-comments.ts'
+import { entries, exposed, mirrors, rel, type Reading } from './rule-pairings.ts'
 import {
   besideTables,
   declarationOf,
-  entries,
-  exposed,
-  mirrors,
-  rel,
   renames,
   tableReadings,
   unpublishedReasons,
-  type Reading,
-} from './rule-pairings.ts'
+} from './rule-sources.ts'
 import { MATERIAL_PARAMETERS, objectFields } from './object-fields.ts'
 import type { Maker } from '../build/shared-rules/objectMakers.ts'
 import { writeGenerated } from './sdk-api-model.ts'
