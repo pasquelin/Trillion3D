@@ -82,6 +82,7 @@ export function taaGroupEntries(
     sceneColor: GPUBuffer
     vectors: GPUTextureView
     rejection: GPUTextureView
+    reprojected: GPUTextureView
     antiAliasing: GPUTextureView
     jacobian: GPUTextureView
     boundary: GPUTextureView
@@ -92,6 +93,7 @@ export function taaGroupEntries(
     history: image.color,
     historySampler: sampler,
     rejection: analysis.rejection,
+    reprojected: analysis.reprojected,
     vectors: analysis.vectors,
     antiAliasing: analysis.antiAliasing,
     view: { buffer: uniform },

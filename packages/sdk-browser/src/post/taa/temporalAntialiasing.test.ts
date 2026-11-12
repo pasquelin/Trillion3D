@@ -43,7 +43,7 @@ test('each history is a colour and its validity, stored together and counted', a
     ],
     'the updates store the colour and the validity, and the half-size image where the history is the display’s size',
   )
-  temporal.resize(taaShape(8, 4), 8, 4)
+  temporal.resize(taaShape(8, 4), 8, 4, 2)
   // First the 1×1 zero a frame without responsiveness reads and the 1×1 of no translucency, then the four frames of the history
   // — at twice the display's size, a colour and its validity each: two for good, two rolling —
   // and the half-size image, the resolve's image at the display's size, then the analysis's targets —
@@ -74,17 +74,18 @@ test('each history is a colour and its validity, stored together and counted', a
       ['closest', 'r32uint', 8, 4],
       ['reprojected', 'r32uint', 8, 4],
       ['marks', 'rgba8uint', 8, 4],
-      ['flickerReprojected', 'rgba8unorm', 8, 4],
-      ['rejection', 'rgba8unorm', 8, 4],
-      ['guidesReprojected', 'rgba16float', 8, 4],
       ['field', 'r32uint', 8, 4],
       // The measures before the translucency and the thin geometry's outputs, four layers of eight
       // bits (four bytes on the core's formats), since the flicker luma and the coverage are measured
       // apart and the weight relaxation is a pass of its own.
       ['measures', 'rgba8unorm', 8, 4],
-      ...[0, 1, 2, 3].map((frame) => [`shading history ${frame}`, 'rgba16float', 8, 4]),
+      // On the shading analysis's grid of 2×2: the shading histories, the rejection and the flicker
+      // histories.
+      ...[0, 1, 2, 3].map((frame) => [`shading history ${frame}`, 'rgba16float', 4, 2]),
+      ['rejection', 'rgba8unorm', 4, 2],
       ['boundary', 'r32uint', 8, 4],
-      ['flicker history', 'rgba8unorm', 8, 4],
+      ['flicker history 0', 'rgba8unorm', 4, 2],
+      ['flicker history 1', 'rgba8unorm', 4, 2],
       ['thin geometry', 'rgba8uint', 8, 4],
       // The anti-aliaser's offsets, stored by its dispatch.
       ['spatial anti-aliasing', 'rgba8uint', 8, 4],
@@ -97,19 +98,19 @@ test('each history is a colour and its validity, stored together and counted', a
   assert.deepEqual(['vectors', 'closest', 'field'].map(named), [0, 1, 1])
   // The four frames of the history at 16 × 8 (a half-float colour and the validity's four bytes on
   // the core's formats), the half-size image, the resolved image (its colour), then the analysis at
-  // 8 × 4: five
-  // words of targets, the scene colour (two words of half floats without the packed formats) and the
-  // LDR luma's byte, the anti-aliaser's four bytes, two layers each of the reprojected shading
-  // histories (four half floats on the core's formats) and the field, the flicker and thin geometry
-  // histories, a shading history of four half floats for
-  // each of the four frames, the field's boundary, a perspective's occluder word and the word of the
-  // rejection's mask the anti-aliaser reads.
+  // 8 × 4: three
+  // words of targets, the four measures, the scene colour (two words of half floats without the
+  // packed formats) and the LDR luma's byte, the anti-aliaser's four bytes, the field's two layers,
+  // the thin geometry history, the field's boundary and a perspective's occluder word; and on its
+  // grid at 4 × 2, the rejection, the two flicker histories and a shading history of four half
+  // floats for each of the four frames.
   assert.equal(
     temporal.historyBytes,
     4 * 16 * 8 * (8 + 4) +
       4 * 2 * 8 +
       8 * 4 * 8 +
-      8 * 4 * (5 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 8 + 2 * 4 + 4 + 4 + 4 * 8 + 4 + 4 + 4),
+      8 * 4 * (3 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 4 + 4 + 4 + 4) +
+      4 * 2 * (4 + 2 * 4 + 4 * 8),
   )
   temporal.dispose()
 })
@@ -117,7 +118,7 @@ test('each history is a colour and its validity, stored together and counted', a
 test('histories with layers store within the stage limit and release every history with their targets', async () => {
   const { device, textures, destroyed, computePipelines } = fakeDevice()
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
-  temporal.resize(taaShape(8, 4), 8, 4)
+  temporal.resize(taaShape(8, 4), 8, 4, 2)
   const view = () => ({}) as GPUTextureView
   const encoder = device.createCommandEncoder()
   const frame = taaInputs()
@@ -182,7 +183,7 @@ test("the velocity stage runs the displaced pipeline for an image that draws dis
   const { device, computePipelines } = fakeDevice()
   const velocity = createVelocity(device)
   const temporal = await createTemporalAntialiasing(device, velocity)
-  temporal.resize(taaShape(8, 4), 8, 4)
+  temporal.resize(taaShape(8, 4), 8, 4, 2)
   velocity.ensure(8, 4)
   const made = (entryPoint: string) =>
     computePipelines.filter(({ compute }) => compute.entryPoint === entryPoint).length
@@ -223,7 +224,7 @@ test('a resize of the colour pool makes the velocity groups again: the old pool 
   const { device, bindGroups } = fakeDevice()
   const velocity = createVelocity(device)
   const temporal = await createTemporalAntialiasing(device, velocity)
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   velocity.ensure(8, 4)
   const color = { views: [{}, {}, {}], pages: { buffer: {} } }
   const inputs = taaInputs({ textures: { color } as never })

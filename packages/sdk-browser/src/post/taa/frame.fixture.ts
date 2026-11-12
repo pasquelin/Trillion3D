@@ -106,8 +106,9 @@ function fakeEngine(
   return rt
 }
 
-/** The strict minimum of an engine: the fake pass, its inputs, the camera and the revisions. */
-export function runtime() {
+/** The strict minimum of an engine: the fake pass, its inputs, the camera and the revisions; its
+ *  device made with `options`. */
+export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
   const encoded: unknown[] = []
   const output = { color: {} }
   const velocity = fakeVelocity()
@@ -116,6 +117,7 @@ export function runtime() {
     frame: velocity.frame,
     inputs: {} as TaaInputs,
     analysisSize: [64, 32],
+    shading: { grid: [32, 16], step: 2 as const },
     shape: FIXTURE_SHAPE,
     wanted: () => FIXTURE_SHAPE,
     historyBytes: 0,
@@ -133,7 +135,7 @@ export function runtime() {
   }
   const revisions = { scene: 1, view: 0, resources: 0 }
   const rt = fakeEngine(temporal, velocity, revisions)
-  const { device, writes, computePipelines } = fakeDevice()
+  const { device, writes, computePipelines } = fakeDevice(options)
   rt.gpu.device = device
   const cam = {
     viewProjection: IDENTITY_MATRIX4,
@@ -141,8 +143,10 @@ export function runtime() {
     eye: [0, 0, 0],
   } as unknown as EngineCamera
   /** A whole frame: input, render matrix, pass; returns the written uniform, or `null`. A moving
-   *  one moves the view; the first image of a view moves whatever it is told, nothing before it. */
-  const frame = (quiet: boolean) => {
+   *  one moves the view; the first image of a view moves whatever it is told, nothing before it.
+   *  `scene`, what the image encodes between its motion and its pass, under the image's own number
+   *  as the engine encodes it: the measure before the translucency (`encodeClouds`). */
+  const frame = (quiet: boolean, scene?: (encoder: GPUCommandEncoder) => void) => {
     if (!quiet) revisions.view++
     // The image's number advances and its camera is begun, as the frame begins them (`encodeSurfaceLighting`).
     rt.run.frame++
@@ -152,6 +156,7 @@ export function runtime() {
     const before = writes.length
     const encoder = device.createCommandEncoder()
     encodeVelocity(rt, device, encoder, cam)
+    scene?.(encoder)
     encodeTaaPass(rt, device, encoder, cam, rt.gpu.hdrView!)
     return writes.length > before ? (writes[writes.length - 1].data as Float32Array) : null
   }
