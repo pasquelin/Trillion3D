@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+// The edges of a clock's walk: a seek closes no window of another action paused — its mixer's next
+// update does (`ordered`) —; a once action played backward tells the event at its start as its
+// clock arrives there, as one played forward tells the one at its end; one update's move past a
+// thousand laps tells its first 999 and the one it lands in, as Unreal gathers a move's notifies
+// over a thousand laps at most, and gives the room it held back once told; an infinite one walks
+// none. The updates of a log left waiting, joined past its cap, are told whole (`mixerLogCap`).
+import { Mixer } from './mixer.ts'
+import { Object3D } from '../object/object3d.ts'
+import { installRich } from './mixerRich.ts'
+import { SWING, clip, heard } from './mixerEvents.fixture.ts'
+import { told as queue } from './mixerLog.ts'
+
+test("a seek tells no close of another action paused: its mixer's next update does, the sought one as it stands", () => {
+  installRich()
+  const mixer = new Mixer(new Object3D()),
+    told: string[] = []
+  const [paused, sought] = ['paused', 'sought'].map((name) => mixer.clipAction(clip(SWING, name)))
+  paused.onEventEnd = () =>
+    told.push(`/paused, sought ${sought.playingNow ? 'playing' : 'stopped'}`)
+  paused.play()
+  mixer.update(0.5)
+  paused.playingNow = false
+  sought.seek(0.5)
+  assert.deepEqual(told, [], 'nothing told by the seek')
+  mixer.update(0.1)
+  assert.deepEqual(told, ['/paused, sought stopped'])
+})
+
+test('a once action played backward tells the event at its start as its clock arrives there, once', () => {
+  installRich()
+  const { mixer, action, told } = heard([{ name: 'start', time: 0 }])
+  Object.assign(action, { loop: 'once', time: 1, timeScale: -1 }).play()
+  mixer.update(0.5)
+  assert.deepEqual(told, [])
+  mixer.update(0.75)
+  mixer.update(1)
+  assert.deepEqual(told, ['start'])
+})
+
+test('a move past a thousand laps tells its first 999 and the one it lands in, then gives its room back', () => {
+  installRich()
+  const events = [0.1, 0.2, 0.3, 0.4, 0.5].map((time, k) => ({ name: `e${k}`, time }))
+  const { mixer, action, told } = heard(events)
+  action.play()
+  mixer.update(1e5 + 0.75)
+  const laps = told.filter((name) => name === 'loop').length
+  assert.deepEqual([laps, told.length], [999, 999 * 6 + 5], 'each lap its five events and its end')
+  assert.deepEqual(told.slice(-6), ['loop', 'e0', 'e1', 'e2', 'e3', 'e4'], 'the lap it lands in')
+  // The 4 096 calls `told` keeps past a burst (`drop`).
+  assert.ok(queue.calls.length <= 3 * 4096, `${queue.calls.length} slots kept`)
+  mixer.update(Infinity)
+  assert.equal(told.length, 999 * 6 + 5, 'an infinite move walks no lap')
+})

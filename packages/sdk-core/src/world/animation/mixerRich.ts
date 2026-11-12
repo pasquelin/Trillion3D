@@ -146,15 +146,18 @@ function cut<T>(order: T[], keys: number[], count: number) {
 
 /** The playing actions, the lowest layer first, in their order within a layer (`insertBy`). One
  *  not playing that holds windows of its clip open — a pause between two updates — closes them
- *  (`endWindows`), as Unreal ends the notify states of a montage paused, whose frame gathers none. */
-function ordered({ order, keys }: RichState, actions: readonly Action[]) {
+ *  (`endWindows`), as Unreal ends the notify states of a montage paused, whose frame gathers none:
+ *  by an update, never by a seek's pose (`seeking`), which moves no clock — so a seek or a scrub
+ *  tells no other action's close while the action it poses stands playing for its pose, and the
+ *  seek of a log, which sets every action aside but those it poses (`poseSeek`), closes nothing. */
+function ordered({ order, keys }: RichState, actions: readonly Action[], seeking: boolean) {
   let count = 0
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i]
     if (action.playingNow) {
       keys[count] = action._layer
       count = insertBy(order, keys, count, action)
-    } else if (action._opened) endWindows(action)
+    } else if (action._opened && !seeking) endWindows(action)
   }
   return cut(order, keys, count)
 }
@@ -492,7 +495,7 @@ function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end:
         handed[SINCE] = from
         handed[UNTIL] = to
         handed[COUNTED] = numberAt(log, r, WEIGHT)
-        walkStretch(action, mode, take)
+        walkStretch(action, mode, take, true)
       }
       if (kind === ENDED) tell(action, END)
       weight = byLength(weight, length, numberAt(log, r, WEIGHT), long)
@@ -576,12 +579,20 @@ function updateRich(
   if (!seeking) {
     // Left to this update from now on only by what its drivers and fades leave it (`stepFades`).
     mixer._pending = false
-    for (let i = 0; i < mixer._drivers.length; i++)
-      moving = mixer._drivers[i]._drive(seconds) || moving
+    // Each driver once, though one lets itself or an earlier one go (a graph a parameter's function
+    // disposes): the walk goes on after where the driver stands now, or stood.
+    const drivers = mixer._drivers
+    for (let i = 0; i < drivers.length; i++) {
+      const driver = drivers[i]
+      moving = driver._drive(seconds) || moving
+      if (drivers[i] === driver) continue
+      const at = drivers.indexOf(driver)
+      i = at >= 0 ? at : i - 1
+    }
     moving = stepFades(mixer, actions, seconds, null) || moving
   }
   let took = false
-  const order = ordered(state, actions)
+  const order = ordered(state, actions, seeking)
   for (let i = 0; i < order.length; i++) {
     const action = order[i]
     action.unbindStale()

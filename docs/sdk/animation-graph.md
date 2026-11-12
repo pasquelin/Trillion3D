@@ -33,7 +33,8 @@ action also has, as Unreal's animation system has them:
   ([Clip events](../compiler/clip-events.md#clip-events)).
   `action.onEvent(name, action)` hears each event its clock passes, either way, laps split as
   Unreal splits a notify range — an event where the clock starts is told, one where it arrives waits
-  for the next move, one past the clip's end at that end, as the compiler moves it —, and each
+  for the next move, but at the end a `'once'` action's clock reaches (its start, played backward),
+  told as it arrives; one past the clip's end at that end, as the compiler moves it —, and each
   window (from its time to its time plus its duration, the clip's end at most) a move overlaps
   while it is not open, as Unreal opens a notify state its frame's range meets: entered from either
   side, or from inside — after a seek, a play or a fade in from its middle, a weight back above the
@@ -41,15 +42,18 @@ action also has, as Unreal's animation system has them:
   hears each window it opened close (Unreal's `NotifyBegin` and `NotifyEnd`): once a move or a seek
   leaves the clock outside it — a window a repeat's seam passes through, or a seek lands in, stays
   open, as Unreal's `SetPosition` sets the time alone —, or as the action stops, fades out, is
-  paused (`playingNow` false: by its mixer's next update, as Unreal ends a paused montage's notify
-  states), is scrubbed (`mixer.evaluate`), falls to a weight that counts for nothing or stops
-  leading its graph's state; a window held open as its listeners leave closes, told to nobody, so
-  one heard again opens with its begin. Each stretch of a move (a lap) tells in Unreal's order
+  paused (`playingNow` false: by its mixer's next update, never a seek, as Unreal ends a paused
+  montage's notify states), is scrubbed (`mixer.evaluate`), falls to a weight that counts for
+  nothing or stops leading its graph's state; a window held open as its listeners leave closes,
+  told to nobody, so one heard again opens with its begin. Each stretch of a move (a lap) tells in Unreal's order
   (`TriggerAnimNotifies`): its instants in the clock's order — backward from the latest down —, then
   the closings of the windows open it no longer meets, then the openings, in the order the clock
   enters them (forward at their start, backward at their end); the move done, the windows it left
   close. A move's laps are those its pose reads (`clipTime`), whichever side of a seam a clock's
-  time rounds to. An action whose weight by its fade is below 1e-5 tells nothing (Unreal's
+  time rounds to; one update's move past a thousand laps — a hitch — tells its first 999 and the
+  one it lands in, as Unreal gathers a move's notifies over a thousand laps at most, the updates
+  made while the update of layers and masks was on its way told whole, and an infinite one tells
+  none. An action whose weight by its fade is below 1e-5 tells nothing (Unreal's
   `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). `action.onLoop(action)` hears each lap,
   `action.onFinished(action)` a `'once'` action's end or a fade out's. A clock standing still tells
   nothing; a `'once'` action standing still at its end keeps playing its last pose.
@@ -197,9 +201,11 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
   controls (`world.controls`) give a copy at each read, a physics body (`mesh.physics`) its own.
 - **The graph**: `layer` and `bones` set its actions' (an upper-body graph over a base one);
   `graph.weight` takes its states' weights; `graph.state`, `graph.stateWeight(name)`,
-  `graph.setState(name, seconds)` (a forced state, the ways leading on from it), `graph.onEnter`,
-  `graph.onEvent` and `graph.onEventEnd` (the leading clip's events and windows, at the weight it
-  plays at this update; a clip that stops leading or a state left closes its windows),
+  `graph.setState(name, seconds)` (a forced state, the ways leading on from it), `graph.onEnter`
+  (each state entered, once the update that entered it ended: after its events and closes, before
+  its ends; a forced one before `setState` returns), `graph.onEvent` and `graph.onEventEnd` (the
+  leading clip's events and windows, at the weight it plays at this update; a clip that stops
+  leading or a state left closes its windows),
   `graph.dispose()` (its clips' actions leave the mixer: an editor making the graph again at each
   edit leaves the mixer as it found it).
   A name it cannot read is refused by name (`RangeError`).

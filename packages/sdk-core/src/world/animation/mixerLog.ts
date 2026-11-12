@@ -54,18 +54,25 @@ export function advance(action: Action, seconds: number) {
   return ended
 }
 
+/** What holds the states a graph entered for its listener (`Graph.onEnter`): told each, as one
+ *  number naming the state entered and the one left (`tellEntered`), once the update that entered
+ *  them ended. */
+export type Entering = { _entered(pair: number): void }
+
 /** What a listener's call held in `told` names: its action, what it tells and, for a close, the
- *  listener it had (`tell`). */
-type Told = Action | ClipEvent | Action['onEventEnd'] | string | number
+ *  listener it had (`tell`); or a graph, `ENTER` and the states (`tellEntered`). */
+type Told = Action | Entering | ClipEvent | Action['onEventEnd'] | string | number
 
 /** The listeners' calls an update of the rich kind makes, held until it ends (`dispatch`,
  *  `actionTell.ts`) as Unreal queues its notifies and dispatches them once its update ended
  *  (`UAnimInstance::DispatchQueuedAnimEvents`): the first `count` of `calls`, three a call
- *  (`tell`). The slots past `count` are kept, emptied, so that an update that tells makes nothing
- *  once `calls` has room for the most one held: a list's length set back to 0 gives its room up. */
+ *  (`tell`, `tellEntered`). The slots past `count` are kept, emptied, so that an update that tells
+ *  makes nothing once `calls` has room for the most one held: a list's length set back to 0 gives
+ *  its room up — but past a burst (`drop`). */
 export const told = { calls: [] as Told[], count: 0 }
 export const LAP = 0,
-  END = 1
+  END = 1,
+  ENTER = 2
 
 /** Holds until the update under way ends (`told`) what `action` tells — an event's name, a lap
  *  (`LAP`), its end (`END`), a window of its clip closed (the `ClipEvent`) —, a close told to
@@ -80,6 +87,15 @@ export function tell(
   calls[told.count++] = action
   calls[told.count++] = what
   calls[told.count++] = heard
+}
+
+/** Holds until the update under way ends (`told`) that `entering`, a graph, entered a state: `pair`
+ *  names it and the state it left, for its listener to read back (`Entering._entered`). */
+export function tellEntered(entering: Entering, pair: number) {
+  const { calls } = told
+  calls[told.count++] = entering
+  calls[told.count++] = ENTER
+  calls[told.count++] = pair
 }
 
 /** The smallest time left a blend out starts fading at: a montage of no blend out ends at its end. */

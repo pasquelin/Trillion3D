@@ -107,7 +107,11 @@ export interface AnimationGraph {
    *  leading, its state is left or the graph disposed (`Action.onEventEnd`).
    *  @defaultValue null */
   onEventEnd: ((name: string, state: string) => void) | null
-  /** Told each state entered, with the state left. */
+  /** Told each state entered, with the state left: once the update that entered it ended, after
+   *  the events, laps and closes it passed and before its ends (`Action.onFinished`); one forced
+   *  (`setState`) before that call returns. A listener that disposes the graph, stops the mixer's
+   *  actions or forces a state finds the update whole.
+   *  @defaultValue null */
   onEnter: ((state: string, from: string) => void) | null
   /** The state it plays: the last one entered. */ readonly state: string
   /** The value of the parameter `name`, a boolean as one (`RangeError` for one it lacks). */
