@@ -17,10 +17,21 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { lamp, hopClip, paint, poseOf, writePose, type Pose } from './animatedCasterLamp.ts'
-import { against, matricesApart, readWorld, type WorldRead } from './animatedCasterReading.ts'
+import {
+  against,
+  masksApart,
+  matricesApart,
+  readWorld,
+  type WorldRead,
+} from './animatedCasterReading.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import { masksOf } from '../shadows/shadowMasks.ts'
+
+/** The runtime of the world opened last: its shadow masks are read as its view held. */
+const runtime = keepWorldRuntime()
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
@@ -144,8 +155,9 @@ const frame = async (world: World) => {
   world.render()
 }
 
-/** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read with the calls the hold took:
- *  a lamp that is still turning static is no settled view (its dynamic pages are drawn again each image, the maps unsettled). */
+/** The view held (`settleBy`, the proofs' own wait), then its pages resident and the image read with the calls the hold took
+ *  and the local lights' shadow mask the frame left: a lamp that is still turning static is no settled view (its dynamic
+ *  pages are drawn again each image, the maps unsettled). */
 async function settle(world: World) {
   let calls = 0
   const held = await settleBy(sessionOf(world).gpuDevice, () => {
@@ -155,7 +167,8 @@ async function settle(world: World) {
   })
   if (!held) throw new Error("the view did not hold within the proofs' settle budget")
   await world.awaitPages()
-  return { image: Uint8Array.from(await sessionOf(world).capture()), calls }
+  const image = Uint8Array.from(await sessionOf(world).capture())
+  return { image, calls, masks: await masksOf(sessionOf(world).gpuDevice!, runtime()) }
 }
 
 /** One case in a fresh world: `before` sets the lamp before the first frame, `drive` acts before
@@ -179,8 +192,8 @@ async function runCase(steps: {
       steps.observe?.(hero, i)
     }
     steps.after?.(hero)
-    const { image, calls } = await settle(world)
-    return readWorld(image, canvas.width, hero, world.camera, calls)
+    const { image, calls, masks } = await settle(world)
+    return readWorld(image, canvas.width, hero, world.camera, calls, masks)
   } finally {
     world.dispose()
     canvas.remove()
@@ -197,6 +210,9 @@ export type Reading = {
   /** Pixels of each image that differ from the fresh lamp's by more than `TOLERANCE` levels in a
    *  channel — all, on the lamp (either lamp covers them), off it with their box —, and the greatest channel difference. */
   against: Record<'mixer' | 'script', ReturnType<typeof against>>
+  /** The texels of each world's local lights' shadow mask apart from the fresh lamp's, word for word, with their box (row
+   *  from the top): none apart, the images differ by what no shadow map holds. */
+  masks: Record<'mixer' | 'script', ReturnType<typeof masksApart>>
   /** Each world as its view held: the lamp's pose, the words of its world matrices apart from the fresh lamp's (bit for bit),
    *  the pixels it covers and the calls of `render` the hold took; the fresh lamp's matrices, a mesh each. */
   atRead: Record<
@@ -240,6 +256,10 @@ export async function run(): Promise<Reading> {
     firstPose: trajectory[0],
     midPose: trajectory[trajectory.length >> 1],
     against: { mixer: against(viaMixer, fresh), script: against(viaScript, fresh) },
+    masks: {
+      mixer: masksApart(viaMixer.masks, fresh.masks),
+      script: masksApart(viaScript.masks, fresh.masks),
+    },
     atRead: {
       mixer: atReadOf(viaMixer, fresh),
       script: atReadOf(viaScript, fresh),

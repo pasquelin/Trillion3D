@@ -13,9 +13,17 @@ import { poseOf, type Pose } from './animatedCasterLamp.ts'
 /** A channel difference of up to this many levels is no difference: the images are 8-bit. */
 export const TOLERANCE = 3
 
+/** The local lights' shadow mask a world's last frame left (`../shadows/shadowMasks.ts`): `channels` words a texel, `width`
+ *  texels a row, the top row first. */
+export type MaskRead = {
+  readonly width: number
+  readonly locals: readonly number[]
+  readonly channels: number
+}
+
 /** A world read once its view held: its image (bottom row first, as `capture` gives it) of `width` pixels a row, the lamp's
  *  pose, its meshes' world matrices in the order its tree walks them, a byte a pixel set where a mesh's box meets the pixel's
- *  ray, and the calls of `render` the hold took. */
+ *  ray, the calls of `render` the hold took, and its local lights' shadow mask. */
 export type WorldRead = {
   image: Uint8Array
   width: number
@@ -23,6 +31,7 @@ export type WorldRead = {
   matrices: number[][]
   cover: Uint8Array
   settleCalls: number
+  masks: MaskRead
 }
 
 const local = new Ray()
@@ -68,6 +77,7 @@ export function readWorld(
   hero: Object3D,
   camera: Camera,
   settleCalls: number,
+  masks: MaskRead,
 ): WorldRead {
   const meshes: { inverse: Matrix4; box: Box3 }[] = []
   const matrices: number[][] = []
@@ -81,7 +91,37 @@ export function readWorld(
     })
   })
   const cover = coverOf(meshes, camera, width, image.length / 4 / width)
-  return { image, width, pose: poseOf(hero), matrices, cover, settleCalls }
+  return { image, width, pose: poseOf(hero), matrices, cover, settleCalls, masks }
+}
+
+/** `box` (min column, min row, max column, max row), none at first, grown to hold the pixel at column `x`, row `row`. */
+function boxWith(box: number[] | null, x: number, row: number) {
+  if (!box) return [x, row, x, row]
+  box[0] = Math.min(box[0], x)
+  box[1] = Math.min(box[1], row)
+  box[2] = Math.max(box[2], x)
+  box[3] = Math.max(box[3], row)
+  return box
+}
+
+/** The texels whose words `read`'s local lights' mask holds apart from `reference`'s, and their box (column, row from the
+ *  top): a shadow page that held the lamp where it was darkens or lights texels the fresh lamp's does not. None apart, an
+ *  image that differs differs by what no shadow map holds. Masks of other sizes are all apart (`sized` false). */
+export function masksApart(read: MaskRead, reference: MaskRead) {
+  const { width, channels, locals } = read
+  const sized =
+    locals.length === reference.locals.length && channels === reference.channels && width > 0
+  const found = { sized, texels: 0, box: null as number[] | null }
+  if (!sized) return found
+  for (let t = 0; t * channels < locals.length; t++) {
+    let apart = false
+    for (let c = 0; c < channels; c++)
+      apart ||= locals[t * channels + c] !== reference.locals[t * channels + c]
+    if (!apart) continue
+    found.texels++
+    found.box = boxWith(found.box, t % width, Math.floor(t / width))
+  }
+  return found
 }
 
 /** The words of the lamp's world matrices two reads hold apart, bit for bit. */
@@ -121,12 +161,7 @@ export function against(read: WorldRead, reference: WorldRead) {
       continue
     }
     found.offLamp++
-    const [x, row] = [p % width, Math.floor(p / width)]
-    const box = (found.offBox ??= [x, row, x, row])
-    box[0] = Math.min(box[0], x)
-    box[1] = Math.min(box[1], row)
-    box[2] = Math.max(box[2], x)
-    box[3] = Math.max(box[3], row)
+    found.offBox = boxWith(found.offBox, p % width, Math.floor(p / width))
   }
   return found
 }
