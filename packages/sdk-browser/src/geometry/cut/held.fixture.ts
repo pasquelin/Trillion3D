@@ -83,14 +83,12 @@ export function createHeldResidency<T extends PageRecord>(
     states.delete(pages)
   }
   const enter = (root: Root): Held => {
-    const { culling } = root,
-      count = root.pages.length
     const held = {
       readiness: createCutReadiness(root.structure),
       moved: createSparseInts(),
       structure: root.structure,
-      nodes: culling?.nodes,
-      pages: count,
+      nodes: root.culling?.nodes,
+      pages: root.pages.length,
       routed: baseOf(rankOfRoot, root, placement) >= 0,
       bytes: 0,
       seen: 0,

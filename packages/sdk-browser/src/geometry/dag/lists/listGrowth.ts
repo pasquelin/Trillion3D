@@ -22,7 +22,7 @@ import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 export async function growDagList(
   resources: DagResources,
   disposed: () => boolean,
-  listCap = resources.listCap,
+  listCap: number,
 ) {
   if (pastBinding(resources.device.limits, { out: readoutRow(listCap) })) return false
   // The readback ring's own growth — its slots take the new ranks when next taken — is kept aside,

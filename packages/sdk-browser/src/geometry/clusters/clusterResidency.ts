@@ -176,9 +176,12 @@ const followTouched = (r: Records, target: InfoTarget) => {
     if (!rec) continue
     const offset = clusters.offsetOf(page),
       inSlot = offset >= 0 && !awaitsPageBytes(rec)
+    // A page that draws from no cluster record of its own, or that no placement holds, keeps none.
     const n = drawsFromRecord(rec) ? infoOf(target, page) : -1
-    if (n >= 0 && inSlot) ensure(r, n, page, rec, offset)
-    else if (n >= 0) release(r, n)
+    if (n >= 0) {
+      if (inSlot) ensure(r, n, page, rec, offset)
+      else release(r, n)
+    }
     const wasResident = clusters.residentFlag(page) === 1
     setResident(r, page, rec, inSlot)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.
