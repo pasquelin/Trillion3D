@@ -262,7 +262,6 @@ export const WHY_CAUSES = [
   'reflectionChanged',
   'customDepthMoved',
   'referenceReleased',
-  'shadowSettings',
   'shadowOrigin',
   'captureAccumulation',
   'targetsMade',
