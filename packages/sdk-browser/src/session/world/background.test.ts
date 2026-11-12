@@ -119,3 +119,13 @@ test('WebGPU: the passes read the new colour, the frame is not held on the old o
   assert.equal(gate.revisions.scene, moved)
   assert.notEqual(gate.revisions.resources, resources)
 })
+
+test('WebGPU: the colour held written again breaks nothing; another breaks the held frame', () => {
+  const gate = createFrameGateCore(1)
+  const rt = { run: { clearColor: 0x171d28, gate } } as unknown as WebgpuPagesRuntime
+  const { resources } = gate.revisions
+  setWebgpuClearColor(rt, 0x171d28)
+  assert.equal(gate.revisions.resources, resources, 'the colour held: the frame stays held')
+  setWebgpuClearColor(rt, 0x102030)
+  assert.notEqual(gate.revisions.resources, resources, 'another colour: drawn again')
+})
