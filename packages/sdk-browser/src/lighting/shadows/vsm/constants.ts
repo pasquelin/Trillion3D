@@ -321,8 +321,8 @@ export const VSM_PRESSURE_CALM_FRAMES = 10
 /** The band under the pool's load (`VsmCacheManager.readPoolFeedback`, kept per view): the bias
  *  aims where the asks take a sixteenth less than the load, and a view whose last overflow holds
  *  keeps a fall at the bias that overflow raised it to until it asks a sixteenth less than it was
- *  measured asking there or at the overflow's own bias. A sixteenth is a tenth of a bias step (log2 16/15), wider than a page's
- *  rounding of the count (one page of the pool) and than a still view's frame-to-frame sway, and
+ *  measured asking there or at the overflow's own bias. A sixteenth moves the bias's target by about a tenth of a level
+ *  (log2 16/15 ≈ 0.093), wider than a page's rounding of the count (one page of the pool) and than a still view's frame-to-frame sway, and
  *  narrow enough that a pool a quarter free under the default load (0.85) still falls. Exact in
  *  binary. */
 export const VSM_PRESSURE_MARGIN = 1 / 16

@@ -5,7 +5,7 @@
  * measures its own asks: views drawn in turn, a planar reflection's plan, a capture's. The band is
  * kept per view: one view asking less is no change of another's asks. Made when the view is first
  * seen, refilled in place by each of its own feedbacks, whatever other views plan, gone with the
- * view and while it is parked (`VsmCacheManager.followParked`).
+ * view and while it is parked or no longer asked by the page (`VsmCacheManager.followParked`).
  */
 import { VSM_PRESSURE_MARGIN } from './constants.ts'
 
