@@ -113,7 +113,7 @@ function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendI
 }
 
 /**
- * The screen-space shadow of one light, marched on the GPU into `output` (the reference's Bend method): the dispatches that cover the
+ * The screen-space shadow of one light, marched on the GPU into `output` (the reference's wavefront method): the dispatches that cover the
  * light's rectangle (`bendDispatchList`), each of the kernel of the intensity mode, in `encoder`. False while the kernel compiles. The shadow
  * is then the light's contact shadow term at each pixel, multiplied into its mask. The pixels the waves do not reach keep what `output`
  * held: the caller fills it with 1 first.
