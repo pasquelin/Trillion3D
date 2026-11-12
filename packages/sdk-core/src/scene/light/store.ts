@@ -56,6 +56,7 @@ function layoutReaders(table: LightTable) {
     get packed() {
       return table.packed
     },
+    /** The environment's values packed for the GPU, read as they are. */
     environmentPacked: table.environment.packed,
     /** Each light's draw range, `DRAW_LANES` floats a slot (`DRAW_SHARE`, `DRAW_FARTHEST`): the CPU's alone, a new array when the table grows. */
     get draw() {
@@ -69,7 +70,9 @@ function layoutReaders(table: LightTable) {
     get capacity() {
       return table.capacity
     },
+    /** The shadow atlas slice of the light in `slot`, read from the packed buffer. */
     sliceOf: (slot: number) => sliceOf(table, slot),
+    /** The index of the light function the light in `slot` reads, 0 for none. */
     lightFunctionOf: (slot: number) => lightFunctionOf(table, slot),
     /** The atlas slice of a light's profile, held in its kind word; −1 for none. */
     lightProfileSliceOf: (slot: number) => lightProfileSliceOf(table, slot),
@@ -162,9 +165,13 @@ function writers(table: LightTable, simple: SimpleLights) {
       table.view = next
       table.epoch++
     },
+    /** Adds a light and returns its slot. */
     add: (light: SceneLight) => addLight(table, light),
+    /** Changes the light `id` by the fields of `patch`. */
     set: (id: string, patch: Partial<Omit<SceneLight, 'id'>>) => setLight(table, id, patch),
+    /** Removes the light `id`; the last light takes its slot. */
     remove: (id: string) => removeLight(table, id),
+    /** Sets the scene's environment. */
     setEnvironment: (next: SceneEnvironment) => setTableEnvironment(table, next),
     /** Turns the air on or off for the lights (`atmosphereOn`, the quality settings): off, the scene's
      *  atmosphere tints no light and shows in no block, as if it were not set; the environment keeps
@@ -197,10 +204,14 @@ function writers(table: LightTable, simple: SimpleLights) {
     /** Records the share of its strength the view leaves a light (`lightFade`) in its strength lane, without a change of the lights: whether
      *  the lane changed (`assignFade`). */
     assignFade: (slot: number, share: number) => assignFade(table, slot, share),
+    /** Records the light function the light in `slot` reads, 0 for none, changing nothing else. */
     assignLightFunction: (slot: number, index: number) => assignLightFunction(table, slot, index),
+    /** Records the atlas slice of the profile the light in `slot` names (-1 for none). */
     assignLightProfile: (slot: number, slice: number) => assignLightProfile(table, slot, slice),
+    /** Records the slot of the picture the rect in `slot` names in the atlas. */
     assignRectAtlasSlot: (slot: number, atlas: RectAtlasSlot) =>
       assignRectAtlasSlot(table, slot, atlas),
+    /** Records the shadow atlas slice of the light in `slot`; its transport stays as it was. */
     assignSlice: (slot: number, slice: number) => assignSlice(table, slot, slice),
   }
 }

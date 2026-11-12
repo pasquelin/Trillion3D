@@ -55,11 +55,17 @@ export interface TableTextureSlot {
  *  engine's `TextureFilter` it is: the one table between the two, read by the prepared loader at
  *  load. */
 export const TABLE_FILTERS = {
+  /** The nearest texel, with no mip level. */
   nearest: 'nearest',
+  /** The four nearest texels blended, with no mip level. */
   linear: 'linear',
+  /** The nearest texel of the nearest mip level. */
   'nearest-mip-nearest': 'nearestMipNearest',
+  /** The four nearest texels blended, in the nearest mip level. */
   'linear-mip-nearest': 'linearMipNearest',
+  /** The nearest texel, blended between the two nearest mip levels. */
   'nearest-mip-linear': 'nearestMipLinear',
+  /** The four nearest texels blended, then blended between the two nearest mip levels. */
   'linear-mip-linear': 'linearMipLinear',
 } as const satisfies Record<string, TextureFilter>
 
