@@ -9,8 +9,8 @@ import {
   toonPatternsAt,
 } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
-import { hearPictureLoad } from '../../materials/texture/imageExtent.ts'
-import { bakeToonPatterns, imageState, type ImageState, type ToonBakeSource } from './bake.ts'
+import { hearPictureLoad, type PictureState } from '../../materials/texture/imageExtent.ts'
+import { bakeToonPatterns, imageState, type ToonBakeSource } from './bake.ts'
 import { toonTablesOf, type Held } from './buffer.ts'
 import { registeredToonProfiles, toonImagesOf } from './registry.ts'
 
@@ -21,7 +21,7 @@ interface Written {
   baked: string
   images: readonly Texture[]
   versions: readonly number[]
-  states: readonly ImageState[]
+  states: readonly PictureState[]
 }
 const written = new WeakMap<GPUBuffer, Written>()
 
