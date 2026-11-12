@@ -27,15 +27,19 @@ import { CAUSE } from '../../../../diagnostic/why/names.ts'
  * The draw distances the casters take (`VsmRenderScene.drawDistance`): the view's factor, the
  * cut's own (`viewDistanceFactor`; the field of view's scale is the primitives' alone, the casters'
  * test reads none), when the camera's cut holds a placement that names a distance, those of the
- * instances while the host did not turn their cull off (`cutDrawDistanceCulling`), none otherwise.
+ * instances while the host did not turn their cull off (`cutDrawDistanceCulling`), written into
+ * `into`; none otherwise.
  */
-export const casterDrawDistance = (
+export function casterDrawDistance(
   rt: WebgpuPagesRuntime,
   cut: { readonly drawDistances: boolean } | null | undefined,
-) =>
-  cut?.drawDistances
-    ? { scale: viewDistanceFactor(rt), instances: readCutSetting(rt, 'cutDrawDistanceCulling') }
-    : undefined
+  into: { scale: number; instances: boolean },
+) {
+  if (!cut?.drawDistances) return undefined
+  into.scale = viewDistanceFactor(rt)
+  into.instances = readCutSetting(rt, 'cutDrawDistanceCulling')
+  return into
+}
 
 /** The watch of each session's shadow settings (`followShadowSettings`). */
 const watches = new WeakMap<object, ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>>()
