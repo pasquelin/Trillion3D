@@ -9,14 +9,8 @@
 // (`restGridRows.fixture.ts`), the whole table asserted once.
 import test from 'node:test'
 import { MAIN_KEY, imagesToRest, openGrid, type GridOptions } from './restGrid.fixture.ts'
-import {
-  assertGrid,
-  gridRow,
-  judgeMoving,
-  judgeStood,
-  observe,
-  type GridRow,
-} from './restGridRows.fixture.ts'
+import { assertGrid, gridRow, observe, type GridRow } from './restGridRows.fixture.ts'
+import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
   FRONT_LAMP,

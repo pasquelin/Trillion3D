@@ -59,9 +59,8 @@ async function layoutRows(rows: GridRow[], name: string) {
     const behind = memberOf(grid.scene, 'behind').position
     const seeBehind = options?.eye && side.drawn ? [sideKey(0)] : []
     const move = () => (behind.x += 0.1)
-    const id = `${name}: the member behind the main view moved`
-    if (seeBehind.length) await changeRow(rows, grid, id, move, seeBehind)
-    else await noOpRow(rows, grid, id, move)
+    // A scene change no view may show: a view drawn for it is listed with what it paid.
+    await changeRow(rows, grid, `${name}: the member behind the main view moved`, move, seeBehind)
   } finally {
     await grid.engine.dispose()
   }
