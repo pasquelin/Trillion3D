@@ -196,11 +196,15 @@ test('a placement’s copy words are its row’s random number, its group’s wo
   seatInstanceData(rows, 2, 0.5, 0)
   assert.deepEqual([...read.stamp], stamp, 'a copy’s data moves its rank, not the stamp')
   const { copyMoves } = rt.vis
-  assert.deepEqual(read.moved(0), { ranks: [], mark: 0 })
+  const since = (mark: number) => {
+    const moved = read.moved(mark)!
+    return { ranks: moved.ranks.slice(moved.from), mark: moved.mark }
+  }
+  assert.deepEqual(since(0), { ranks: [], mark: 0 })
   noteCopyMoved(copyMoves, 2)
-  assert.deepEqual(read.moved(0), { ranks: [2], mark: 1 })
-  assert.deepEqual(read.moved(1), { ranks: [], mark: 1 })
-  assert.equal(read.moved(1), read.moved(Infinity), 'nothing moved since: one answer, none made')
+  assert.deepEqual(since(0), { ranks: [2], mark: 1 })
+  assert.deepEqual(since(1), { ranks: [], mark: 1 })
+  assert.equal(read.moved(0), read.moved(Infinity), 'moved or not: one answer, none made')
   ;(rt.context as { cutViewDistanceScale: number }).cutViewDistanceScale = 2
   assert.notEqual(read.stamp[0], stamp[0], 'another table at another scale')
   // Past the bound the notes are let go: a mark they held reads none, the table written whole.
@@ -253,7 +257,7 @@ test('the copy words follow the placements’ materials once the session draws c
     },
     {
       stamp,
-      moved: (mark: number) => ({ ranks: moves.slice(mark), mark: moves.length }),
+      moved: (mark: number) => ({ ranks: moves, from: mark, mark: moves.length }),
     },
   ) as TracedCopyReader<{ mesh: number; rank: number }>
   // Roots of no primitive of the file: their records none, their copy words their own.
