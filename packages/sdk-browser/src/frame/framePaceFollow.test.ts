@@ -7,6 +7,7 @@ import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { cadence, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame } from './framePace.ts'
+import { PAUSE_MS } from './refreshClock.ts'
 
 test('the pace slows as the cost rises and comes back as it falls', () => {
   const control = createScaleControl(undefined)
@@ -26,7 +27,7 @@ test('a cost that rises is followed within a second', () => {
   assert.deepEqual(cadence(run(control, 1, () => 40, risen.at).begun), new Set([5]))
 })
 
-test('a burst of heavy costs spaces the frames 51 ms apart at most, and the pace comes back after it', () => {
+test('a burst of heavy costs spaces the frames under a pause apart, and the pace comes back after it', () => {
   // On the pace alone: 2.2 s of light frames on time at every refresh, then late frames 50 ms apart
   // whose costs are 150 ms — they ask 18 refreshes, a gap of 150 ms, which a pause (`PAUSE_MS`)
   // would hide from the pace for good —, then 5 s of 5-ms costs at the gaps the pace allows.
@@ -39,12 +40,26 @@ test('a burst of heavy costs spaces the frames 51 ms apart at most, and the pace
   }
   while (now < 2200) frame(HZ120, 5)
   for (let i = 0; i < 20; i++) frame(50, 150)
-  assert.ok(pace.spacing > 1 && pace.spacing <= 51 / HZ120 + 1e-9, `slowed to ${pace.spacing}`)
+  const longest = Math.ceil(pace.spacing) * HZ120
+  assert.ok(pace.spacing > 1 && longest < PAUSE_MS, `slowed to ${pace.spacing}`)
   for (const end = now + 5000; now < end;) {
-    assert.ok(pace.interval * HZ120 < 100, 'no frame it spaces is a pause')
+    assert.ok(pace.interval * HZ120 < PAUSE_MS, 'no frame it spaces is a pause')
     frame(pace.interval * HZ120, 5)
   }
   assert.equal(pace.spacing, 1, 'back at every refresh')
+})
+
+test('one heavy image among sparse costs moves no schedule: 17.5 ms at 60 Hz, one in six timed, one of 40 ms', () => {
+  // The GPU times one image in six, as a fixed render scale samples them; 54 a second, each image
+  // two on, before the heavy one and after it — the frames its own work holds back aside.
+  const control = createScaleControl(undefined),
+    page = { period: 1000 / 60, cpu: () => 2, every: 6 }
+  const { at } = run(control, 6, () => 17.5, undefined, page)
+  const before = control.presentsAfter
+  let frames = 0
+  const spiked = run(control, 3, () => (frames++ === 60 ? 40 : 17.5), at, page)
+  assert.ok(imagesPerSecond(spiked.begun) >= 52, `${imagesPerSecond(spiked.begun)} a second`)
+  assert.equal(control.presentsAfter, before, 'its delay')
 })
 
 test('a cost that falls is followed within a window, as its mean falls', () => {
