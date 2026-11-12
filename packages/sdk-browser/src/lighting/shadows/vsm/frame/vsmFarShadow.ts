@@ -1,5 +1,6 @@
 import {
   resolveSettingsStamped,
+  settingsRevision,
   settingsWatch,
 } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
@@ -61,7 +62,10 @@ export function followShadowSettings(rt: WebgpuPagesRuntime) {
 
 /** The shadow settings the session holds, resolved into the one object each call rewrites. */
 const shadows = {} as ShadowValues
-const mapSettings = { shadows, frame: 0, dof: noDofBias(), firstPerson: { active: false } }
+const mapSettings = {
+  ...{ shadows, frame: 0, dof: noDofBias(), firstPerson: { active: false } },
+  moves: { lights: Number.NaN, settings: Number.NaN, casters: true },
+}
 
 /** The shadow settings the session holds and the scene frame, as the maps' setup reads them
  *  (`VsmMapSettings`): the one object, rewritten by each call. */
@@ -69,6 +73,16 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   resolveSettingsStamped(SHADOW_RULES, rt.context, shadows)
   mapSettings.frame = rt.run.frame
   return mapSettings
+}
+
+/** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
+ *  by the plan once the placements are followed and before their changes are read: the light
+ *  store's epoch, the settings' revision, and whether a caster `changed`. */
+export function noteShadowMoves(rt: WebgpuPagesRuntime, changed: boolean) {
+  const { moves } = mapSettings
+  moves.lights = rt.lights.store.epoch
+  moves.settings = settingsRevision(rt.context)
+  moves.casters = changed
 }
 
 /** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap`, an object in the

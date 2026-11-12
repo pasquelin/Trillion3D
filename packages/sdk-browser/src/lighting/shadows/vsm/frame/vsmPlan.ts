@@ -23,7 +23,12 @@ import { shadowsFollowCells } from '../../casters/followChanges.ts'
 import { settingsRevision } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { createViewFingerprint } from '../../../../frame/view/viewFingerprint.ts'
 import { assignChannels, heldVsm } from './vsmPlanSteps.ts'
-import { sunCascadesOf, vsmFirstPersonActive, vsmMapSettings } from './vsmFarShadow.ts'
+import {
+  noteShadowMoves,
+  sunCascadesOf,
+  vsmFirstPersonActive,
+  vsmMapSettings,
+} from './vsmFarShadow.ts'
 import { followCacheContent } from './cacheContent.ts'
 import { applyCascades } from './vsmCascadeCache.ts'
 import { shadowsOn, tracesTranslucent } from './vsmGates.ts'
@@ -637,6 +642,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   // frame's maps, read before the plan gives this frame its ids — the maps only when something
   // changed.
   const changes = lights.changes
+  noteShadowMoves(rt, changes.count() > 0 || !!lights.casts?.appended)
   const boxes = vsmCastBoxes(state.cache, changes),
     castMaps = vsmCastMaps(state.cache, boxes, lights.casts)
   changes.settled()
