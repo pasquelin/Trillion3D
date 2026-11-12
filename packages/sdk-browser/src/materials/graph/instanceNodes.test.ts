@@ -15,7 +15,12 @@ import { shaderRun } from '../texture/shaderRun.fixture.ts'
 
 /** How a surface's graph is compiled for its shading. */
 const OPTIONS = { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' } as const
-import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL, instanceContext, recordCopy } from './program.ts'
+import {
+  GRAPH_INSTANCE_WGSL,
+  INSTANCE_FADE_WGSL,
+  instanceContext,
+  recordCopy,
+} from './instanceWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'

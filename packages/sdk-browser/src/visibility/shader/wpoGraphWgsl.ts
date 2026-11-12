@@ -18,7 +18,11 @@ import { tileDeclarations } from '../../materials/virtual/wgsl.ts'
 import { GRAPH_HEADER } from '../../materials/table/materialLayout.ts'
 import { FLAG_HAS_COLOR, WPO_ROW_ALWAYS } from '../types.ts'
 import { graphFrameWgsl } from './graphFrameWgsl.ts'
-import { INSTANCE_FADE_WGSL, instanceContext, recordCopy } from '../../materials/graph/program.ts'
+import {
+  INSTANCE_FADE_WGSL,
+  instanceContext,
+  recordCopy,
+} from '../../materials/graph/instanceWgsl.ts'
 import { PAGE_GEOMETRY_WGSL, PAGE_NORMAL_WGSL, QUANTIZED } from './pageGeometryWgsl.ts'
 import { PAGE_UV_OR_FIRST_WGSL } from './pageUvSetWgsl.ts'
 import { normalAtlasWgsl } from './pageWgsl.ts'
