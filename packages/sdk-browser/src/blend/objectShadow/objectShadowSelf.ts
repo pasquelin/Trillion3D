@@ -641,7 +641,13 @@ function askTable(
   if (retry && rows >= kit.refused) {
     // Said once a device, its words made then.
     if (!ahead && !refusals.has(device))
-      sayRefused(rt, device, `the packed table needs ${rows} rows, the device refused ${kit.refused}`, rows, false)
+      sayRefused(
+        rt,
+        device,
+        `the packed table needs ${rows} rows, the device refused ${kit.refused}`,
+        rows,
+        false,
+      )
     return
   }
   // Past a refusal, the exact rows.
