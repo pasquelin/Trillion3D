@@ -1,6 +1,6 @@
 import { TAA_VIEW_WGSL, packedStorageWgsl } from './bindingsWgsl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { TILE_CLAMP_WGSL } from './tileWgsl.ts'
 import { FULL_PRECISION, HALF_PRECISION, type Precision } from './colorSpaceWgsl.ts'
 import { LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
@@ -21,14 +21,6 @@ const OFFSET_SCALE = OFFSET_STEPS / 0.5
  *  what it writes where the rejection asks for none, and what the history update takes in place of
  *  its target where the level runs no anti-aliaser (`view.quality.y`, `resolveWgsl.ts`). */
 export const ANTI_ALIAS_NEUTRAL = OFFSET_ZERO | (OFFSET_ZERO << 4)
-
-/** The Rec. 601 luma the spatial anti-aliaser measures in, both its browse and whether aliasing
- *  is visible at all. */
-export const LUMA_601_WGSL = wgslFn(
-  'luma601',
-  [],
-  'fn luma601(c:vec3f)->f32{return dot(c,vec3f(0.299,0.587,0.114));}',
-)
 
 /** The edge search in precision `p` (`Precision`): its scalar, its two-component vector and the
  *  suffix of its names. */
