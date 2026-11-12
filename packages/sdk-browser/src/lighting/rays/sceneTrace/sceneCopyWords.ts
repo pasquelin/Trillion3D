@@ -1,5 +1,6 @@
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { extendSpan, type Span } from '../../../../../math/src/sequence/span.ts'
+import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 
 /** Whether the stamp `next` a reader names is `held`, part by part: what its words were made from
  *  stands. Read at every traced image: no closure made. */
@@ -38,9 +39,7 @@ export function copiesWriter(
     one.fill(0)
     read(root, one, floats, 0)
     const base = rank * SCENE_COPY_WORDS
-    let same = true
-    for (let k = 0; k < SCENE_COPY_WORDS; k++) same &&= words[base + k] === one[k]
-    if (same) return
+    if (sameRange(words, one, SCENE_COPY_WORDS, base)) return
     words.set(one, base)
     extendSpan(span, rank)
   }
@@ -63,8 +62,10 @@ export function copiesWriter(
         extendSpan(span, placed, length - 1)
       }
     } else {
+      const { ranks } = moved
       mark = moved.mark
-      for (const rank of moved.ranks) if (rank < placed) rewrite(list[rank]!, read, rank)
+      for (let k = moved.from; k < ranks.length; k++)
+        if (ranks[k]! < placed) rewrite(list[ranks[k]!]!, read, ranks[k]!)
       for (let rank = length; rank < placed; rank++) rewrite(list[rank]!, read, rank)
     }
     roots = list

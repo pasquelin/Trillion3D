@@ -1,6 +1,7 @@
 import { wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { INSTANCE_FADE_WGSL } from '../../../materials/graph/instanceWgsl.ts'
 import { TRACED_MATERIAL_WORDS } from '../../reflections/translucency/materialWords.ts'
+import type { CopyMovesSince } from '../../../placement/copyMoves.ts'
 
 /** The words a placement takes in the scene trace's table past the placements' material words, where the session draws copies of
  *  models' instances (`WebgpuVisState.drawsCopies`): its random number, its fade group's word at the view's scale (`copyFades.ts`)
@@ -19,9 +20,9 @@ export type TracedCopyReader<Root> = ((
   at: number,
 ) => void) & {
   readonly stamp: readonly unknown[]
-  /** The ranks whose copy words moved past `mark`, and the mark they reach; none where the marks were let go (the table is then
-   *  written whole). */
-  moved(mark: number): { readonly ranks: readonly number[]; readonly mark: number } | undefined
+  /** The ranks whose copy words moved past `mark` — those of `ranks` from `from` on, read at once —, and the mark they reach;
+   *  none where the marks were let go (the table is then written whole). */
+  moved(mark: number): CopyMovesSince | undefined
 }
 
 /** Where placement `placement`'s copy words begin in the scene trace's table: past the placements' material words, which

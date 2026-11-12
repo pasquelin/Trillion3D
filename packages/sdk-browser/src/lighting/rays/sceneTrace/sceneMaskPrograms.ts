@@ -14,10 +14,11 @@ export const NO_SCENE_MASKS: SceneMaskPrograms = []
 export const sceneMaskKey = (programs: SceneMaskPrograms) =>
   programs.map((program) => program.key).join('.') + (programs.copies ? '+copies' : '')
 
-/** The set of each set that gives a copy's words (`copies`), by the set without: held while that set is. */
+/** The set each set is asked as in a session that draws copies, by the set: the one that gives a copy's words (`copies`) where a
+ *  mask of it reads them, the set itself where none does — its masks read once, held while the set is. */
 const withCopies = new WeakMap<SceneMaskPrograms, SceneMaskPrograms>()
 
-/** Whether a mask reads what a copy carries: asked every frame, one function. */
+/** Whether a mask reads what a copy carries. */
 const readsCopy = (program: PixelProgram) => program.uses.instance
 
 /** The set of each array of programs the rasters held, by the array: `GraphRasters` makes another array when a graph joins (`graphRasters.ts`), so the array's identity tells the filtering is still good. */
@@ -43,9 +44,12 @@ const remember = (programs: readonly PixelProgram[], set: SceneMaskPrograms) => 
  */
 export function sceneMaskProgramsOf(rasters: GraphRasters, copies = false): SceneMaskPrograms {
   const set = cuttingProgramsOf(rasters)
-  if (!copies || !set.some(readsCopy)) return set
+  if (!copies) return set
   let held = withCopies.get(set)
-  if (!held) withCopies.set(set, (held = Object.assign([...set], { copies: true })))
+  if (!held) {
+    held = set.some(readsCopy) ? Object.assign([...set], { copies: true }) : set
+    withCopies.set(set, held)
+  }
   return held
 }
 
