@@ -163,17 +163,19 @@ export function stepFades(
 
 /** The numbers of a record of the log (`Log`), at these offsets: where its action's clock stood
  *  and where the update took it — a seek's time, at `TO` —, the weight it counted (`weighFaded`),
- *  the layer it stood in, its kind and what the walk reads of its action (`modeOf`). A group's
- *  head holds its mixer's root bone, by its rank in `Log.bones`, at `FROM`, 1 at `TO` when the
- *  mixer moved its root by its root motion (`Mixer.applyRootMotion`), and `POSED` at `KIND` when
- *  the group poses a seek's actions. */
-const STRIDE = 6
+ *  the layer it stood in, its kind, what the walk reads of its action (`modeOf`), and how many
+ *  updates it holds — one, more once stretches joined (`joins`): what bounds the laps its walk
+ *  tells (`walkStretch`). A group's head holds its mixer's root bone, by its rank in `Log.bones`,
+ *  at `FROM`, 1 at `TO` when the mixer moved its root by its root motion
+ *  (`Mixer.applyRootMotion`), and `POSED` at `KIND` when the group poses a seek's actions. */
+const STRIDE = 7
 export const FROM = 0,
   TO = 1,
   WEIGHT = 2,
   LAYER = 3,
   KIND = 4,
-  MODE = 5
+  MODE = 5,
+  UPDATES = 6
 /** A record's kind (`KIND`): an action a seek posed, at its time; a stretch a clock passed; one
  *  that took a `'once'` action listening to its end (`onFinished`) onto it; a fade out's end, its
  *  action listening to it. */
@@ -264,7 +266,7 @@ function push(
   mode: number,
 ) {
   log.actions.push(action)
-  log.numbers.push(from, to, weight, layer, kind, mode)
+  log.numbers.push(from, to, weight, layer, kind, mode, 1)
   log.tells ||= from !== to || kind !== PASSED
 }
 
@@ -346,7 +348,7 @@ function replaces(log: Log, head: number) {
 }
 
 /** A record's numbers set aside while it moves (`fold`): made once. */
-const moving = [0, 0, 0, 0, 0, 0]
+const moving = [0, 0, 0, 0, 0, 0, 0]
 
 /**
  * Folds the group `head` heads, the last of `log`, into the last group it keeps, past
@@ -395,10 +397,10 @@ function placeOf(log: Log, into: number, head: number, r: number) {
  * Joins record `r` of `log`, of the group being folded (`fold`), into record `at`, of the same
  * action, and whether it did: a seek's pose takes the later time; a stretch at the same layer, its
  * action walked the same (`MODE`) and its clock the same way, joins the stretch it goes on from,
- * or past `MAX_RECORDS` any stretch, counting their weights by their lengths (`byLength`): one
- * stretch that spans both the way they went — forward from the earlier start to the later end,
- * backward the other way round, so a stretch never turns —, each event and lap of it and its end
- * told once. Past it too a fade out's end joins one, told once.
+ * or past `MAX_RECORDS` any stretch, counting their weights by their lengths (`byLength`) and
+ * their updates (`UPDATES`): one stretch that spans both the way they went — forward from the
+ * earlier start to the later end, backward the other way round, so a stretch never turns —, each
+ * event and lap of it and its end told once. Past it too a fade out's end joins one, told once.
  */
 function joins(log: Log, at: number, r: number) {
   const n = log.numbers,
@@ -421,5 +423,6 @@ function joins(log: Log, at: number, r: number) {
   n[o + FROM] = (forward ? Math.min : Math.max)(n[o + FROM], n[i + FROM])
   n[o + TO] = (forward ? Math.max : Math.min)(n[o + TO], n[i + TO])
   n[o + KIND] = Math.max(was, kind)
+  n[o + UPDATES] += n[i + UPDATES]
   return true
 }

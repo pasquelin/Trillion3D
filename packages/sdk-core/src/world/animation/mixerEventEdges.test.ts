@@ -4,13 +4,26 @@ import assert from 'node:assert/strict'
 // update does (`ordered`) —; a once action played backward tells the event at its start as its
 // clock arrives there, as one played forward tells the one at its end; one update's move past a
 // thousand laps tells its first 999 and the one it lands in, as Unreal gathers a move's notifies
-// over a thousand laps at most, and gives the room it held back once told; an infinite one walks
-// none. The updates of a log left waiting, joined past its cap, are told whole (`mixerLogCap`).
+// over a thousand laps at most, made live or while the rich update was on its way, the updates a
+// log joined each bounded so (`mixerLogCap` tells every lap of updates of a frame each), and gives
+// the room it held back once told; an infinite one walks none.
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 import { SWING, clip, heard } from './mixerEvents.fixture.ts'
+import { onItsWay } from './mixerSeek.fixture.ts'
 import { told as queue } from './mixerLog.ts'
+
+/** Five instants of a one-second clip, from 0.1 s to 0.5 s. */
+const FIVE = [0.1, 0.2, 0.3, 0.4, 0.5].map((time, k) => ({ name: `e${k}`, time }))
+
+/** What `told` holds after a move of 100 000 laps and three quarters: its first 999 laps, each its
+ *  five events and its end, then the lap it lands in. */
+function hitched(told: string[]) {
+  const laps = told.filter((name) => name === 'loop').length
+  assert.deepEqual([laps, told.length], [999, 999 * 6 + 5], 'each lap its five events and its end')
+  assert.deepEqual(told.slice(-6), ['loop', 'e0', 'e1', 'e2', 'e3', 'e4'], 'the lap it lands in')
+}
 
 test("a seek tells no close of another action paused: its mixer's next update does, the sought one as it stands", () => {
   installRich()
@@ -41,15 +54,22 @@ test('a once action played backward tells the event at its start as its clock ar
 
 test('a move past a thousand laps tells its first 999 and the one it lands in, then gives its room back', () => {
   installRich()
-  const events = [0.1, 0.2, 0.3, 0.4, 0.5].map((time, k) => ({ name: `e${k}`, time }))
-  const { mixer, action, told } = heard(events)
+  const { mixer, action, told } = heard(FIVE)
   action.play()
   mixer.update(1e5 + 0.75)
-  const laps = told.filter((name) => name === 'loop').length
-  assert.deepEqual([laps, told.length], [999, 999 * 6 + 5], 'each lap its five events and its end')
-  assert.deepEqual(told.slice(-6), ['loop', 'e0', 'e1', 'e2', 'e3', 'e4'], 'the lap it lands in')
+  hitched(told)
   // The 4 096 calls `told` keeps past a burst (`drop`).
   assert.ok(queue.calls.length <= 3 * 4096, `${queue.calls.length} slots kept`)
   mixer.update(Infinity)
   assert.equal(told.length, 999 * 6 + 5, 'an infinite move walks no lap')
+})
+
+test('an update past a thousand laps made while the rich update was on its way tells as many once it arrived', () => {
+  onItsWay()
+  const { mixer, action, told } = heard(FIVE)
+  action.play()
+  mixer.update(1e5 + 0.75)
+  installRich()
+  mixer.update(0)
+  hitched(told)
 })
