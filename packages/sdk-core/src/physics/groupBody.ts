@@ -16,8 +16,7 @@ import { isSoftType } from './soft/soft.ts'
 type Named = { readonly name: string; readonly isSplineMesh?: true; readonly isTerrain?: true }
 
 /** Every shape a group's body may declare, as a refusal names them. */
-const DECLARED =
-  "a box, sphere, capsule or cylinder, { type: 'compound', parts } or a height field"
+const DECLARED = "a box, sphere, capsule or cylinder, { type: 'compound', parts } or a height field"
 
 /** What a refusal calls `node`, and the other way it is made solid: a spline mesh's segments and
  *  a terrain's components by their own collision (`SplineMesh.collision`, the terrain's
@@ -33,9 +32,8 @@ const kindOf = (node: Named) =>
  *  `instead`, handed the other way its kind is made solid (`kindOf`, read once). */
 const refused = (node: Named, why: string, instead: (solid: string) => string) => {
   const { kind, solid } = kindOf(node)
-  return new EngineError('PHYSICS_FAILED', `The ${kind} "${node.name}" ${why}: ${instead(solid)}.`, {
-    name: node.name,
-  })
+  const message = `The ${kind} "${node.name}" ${why}: ${instead(solid)}.`
+  return new EngineError('PHYSICS_FAILED', message, { name: node.name })
 }
 
 /** What a group of no shape it can stand on takes instead: a shape declared, or its other way. */
