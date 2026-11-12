@@ -127,13 +127,23 @@ export const BLOOM_LEVEL_COUNT = 6
  */
 export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** How the glow is made: `'gaussian'` or `'convolution'`. Takes one of 'gaussian',
+     *  'convolution'. @defaultValue 'gaussian' */
     method: choiceSetting('method', 'gaussian', BLOOM_METHODS),
+    /** Multiplier of the whole glow, 0 or more; 0 is off. Takes a finite number of at least 0.
+     *  @defaultValue 0.675 */
     intensity: nonNegative('intensity', 0.675),
+    /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off. Takes a finite
+     *  number of at least 0. @defaultValue 1 */
     gaussianIntensity: nonNegative('gaussianIntensity', 1),
+    /** The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow. Takes a finite
+     *  number of at least -1. @defaultValue -1 */
     threshold: {
       ...numberSetting('threshold', -1, atLeast(-1)),
       takes: 'a finite number of at least -1',
     },
+    /** Multiplier of every level's size, 0 or more. Takes a finite number of at least 0.
+     *  @defaultValue 4 */
     sizeScale: nonNegative('sizeScale', 4),
   }))()
 

@@ -107,8 +107,14 @@ export const capsuleIndirectOn = (
  */
 export const OBJECT_CAPSULE_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights
+     *  (`capsuleDirectShadows`); `false` by default. @defaultValue false */
     castCapsuleDirectShadow: flag('castCapsuleDirectShadow', false),
+    /** Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light
+     *  (`capsuleIndirectShadows`); `false` by default. @defaultValue false */
     castCapsuleIndirectShadow: flag('castCapsuleIndirectShadow', false),
+    /** The share of the indirect light that stays under the object's indirect capsule shadow, from
+     *  0 to 1; 0.1 by default. Takes a number from 0 to 1. @defaultValue 0.1 */
     capsuleIndirectShadowMinVisibility: number('capsuleIndirectShadowMinVisibility', 0.1, [0, 1]),
   }))()
 

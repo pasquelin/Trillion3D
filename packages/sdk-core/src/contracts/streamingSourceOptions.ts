@@ -29,9 +29,16 @@ export type StreamingSourceTarget = 'activated' | 'loaded'
 export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     name: text('name', ''),
+    /** Whether it streams. @defaultValue true */
     enabled: flag('enabled', true),
+    /** Its priority, 0 (the highest) to 255 (the lowest). Takes a whole number from 0 to 255.
+     *  @defaultValue 128 */
     priority: integer('priority', 128, [0, 255]),
+    /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
+     *  'activated' */
     targetState: choice('targetState', 'activated', ['activated', 'loaded']),
+    /** How `targetGrids` reads (`StreamingSourceOptions.targetBehavior`). Takes one of 'include',
+     *  'exclude'. @defaultValue 'include' */
     targetBehavior: choice('targetBehavior', 'include', ['include', 'exclude']),
   }))()
 
