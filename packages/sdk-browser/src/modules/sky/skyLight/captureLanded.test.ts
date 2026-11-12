@@ -7,6 +7,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { gatedDevice, holdApart } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverride.ts'
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightBackdrop } from './captureInputs.ts'
@@ -81,6 +82,7 @@ test('a captured scene is not due while the surface rewrite its faces draw with 
   await kit.land()
   noteFirstImage(device)
   assert.equal(capture.sceneDue(input), false, 'its programs asked at this look: not due yet')
+  assert.equal(surfaceRewritePipeline(device).pending, true, 'the rewrite asked with the copy')
   assert.equal(pipelinesCompiling(device), false, 'started after the first image: no frame waits')
   for (let tries = 0; tries < 5; tries++) await kit.land()
   assert.equal(capture.sceneDue(input), false, 'its copy landed, the rewrite not: not due')
