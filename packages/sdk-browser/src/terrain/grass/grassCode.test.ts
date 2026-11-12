@@ -9,7 +9,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 import type { World } from '../../session/world/world.ts'
 import { registerWorld } from '../../session/world/session.ts'
-import { createWorldSettings } from '../../session/world/settings.ts'
+import { worldSwitches } from '../../session/world/switches.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { isModelInstances, type ModelInstances } from '../../session/world/models/modelInstances.ts'
 import { createTerrain } from '../terrainCode.ts'
@@ -38,9 +38,11 @@ function meadow(options: Partial<TerrainGrassOptions> = {}, settings = false) {
     invalidate() {},
     beforeFrame: (step: () => void) => (steps.add(step), () => void steps.delete(step)),
   } as unknown as World
-  const own = createWorldSettings()
+  // The world's own switches — its settings and the families its terrain's frame reads — and a
+  // partition of no source, as a world's parts hold them (`worldPartsOf`).
+  const switches = worldSwitches({}, () => ({ explorer: null, invalidate() {} }), { last: null })
   if (settings) {
-    const parts = { switches: { settings: own } } as never
+    const parts = { switches, partition: { sources: [] } } as never
     registerWorld(
       world,
       { session: () => null, last: () => null, awaitPages: async () => {}, parts },
@@ -61,7 +63,7 @@ function meadow(options: Partial<TerrainGrassOptions> = {}, settings = false) {
     camera.position.x = x
     for (const step of [...steps]) step()
   }
-  return { world, land, grass, frame, steps, settings: own }
+  return { world, land, grass, frame, steps, settings: switches.settings }
 }
 
 /** The pieces grown now, each by the x of its square's first metre, its copies' count. */
