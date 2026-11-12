@@ -4,16 +4,8 @@ import type { MaterialDomain } from '../../../../sdk-core/src/contracts/volumeMa
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { GraphNode, Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
-import {
-  declaredWidth,
-  outputMasks,
-} from '../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
-import {
-  graphError,
-  maskFits,
-  maskRefused,
-  vectorType,
-} from '../../../../sdk-core/src/world/material/graph/valueType.ts'
+import { outputMasks } from '../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
+import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Emitter } from './emitter.ts'
 import { isGraphError, namedAt, type GraphCheck } from './graphCheck.ts'
 import type { Slots } from './layout.ts'
@@ -187,19 +179,16 @@ export class State {
     return made
   }
 
-  /** The value of the output of the node `pin` names, its component mask applied: a mask past the
-   *  numbers a vector parameter holds is refused, naming the parameter (`declaredWidth`), though its
-   *  slot holds four. */
+  /** The value of the output of the node `pin` names, its component mask applied. A vector
+   *  parameter's pins are masks of its slot of four whatever its count, so a wire made by rank (a
+   *  saved graph, an editor's) reads the slot as it always did; the count is checked at the page's
+   *  call (`channel`, `componentMask`). */
   value(pin: Pin): Value {
     const node = this.graph.nodes[pin.node]
     let whole = this.memo.get(node.id)
     if (!whole) this.memo.set(node.id, (whole = this.translated(node)))
     const letters = outputMasks(node.kind, node.props)[pin.output]
-    if (!letters) return whole
-    const width = declaredWidth(node.kind, node.props)
-    if (width !== undefined && !maskFits(letters, width))
-      throw maskRefused(vectorType(width), letters, { node: node.id })
-    return mask(this.e, whole, letters)
+    return letters ? mask(this.e, whole, letters) : whole
   }
 
   /** The value of `node` before its output's mask. A refusal names the node where it names none
