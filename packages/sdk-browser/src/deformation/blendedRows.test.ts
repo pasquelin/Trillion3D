@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BLEND_ITEM_WORDS, ITEM_FLAGS_WORD } from '../blend/items.ts'
+import { BLEND_ITEM_WORDS, blendItemWords, ITEM_FLAGS_WORD } from '../blend/items.ts'
 import type { WebgpuBlendState } from '../blend/state.ts'
 import type { TransparentTable } from '../blend/transparent/table.ts'
 import { ROW_WORDS } from '../visibility/types.ts'
@@ -10,13 +10,15 @@ import { createDeformedEntries, writeDeformedEntries } from './blendedRows.ts'
 const at = PAGE_INFO.at
 
 /** Two items of the table: the first's entries 0 and 1, the second's entry 4. Span words: the
- *  page's place, its index words, its results, the vertices its own row deforms. */
-function blended() {
+ *  page's place, its index words, its results, the vertices its own row deforms. The records are
+ *  `itemWords` each: a session that draws copies lays them wider (`blendItemWords`). */
+function blended(itemWords = BLEND_ITEM_WORDS) {
   const world = {},
     other = {}
-  const itemInts = new Uint32Array(3 * BLEND_ITEM_WORDS)
+  const itemInts = new Uint32Array(3 * itemWords)
   itemInts[ITEM_FLAGS_WORD] = 0x12345
-  itemInts[BLEND_ITEM_WORDS + ITEM_FLAGS_WORD] = 0x20
+  itemInts[itemWords + ITEM_FLAGS_WORD] = 0x20
+  itemInts[2 * itemWords + ITEM_FLAGS_WORD] = 0x30
   const state = {
     blendGpu: [
       { pagedIndex: 0, matrix: world, vertexBase: 7 },
@@ -39,7 +41,7 @@ function blended() {
   }
   return {
     table: state.table as unknown as TransparentTable,
-    state: { ...state, itemWords: BLEND_ITEM_WORDS } as unknown as Pick<
+    state: { ...state, itemWords } as unknown as Pick<
       WebgpuBlendState,
       'blendGpu' | 'itemInts' | 'itemWords'
     >,
@@ -61,6 +63,21 @@ test('a transparent cluster with results of its own takes a row of what its vert
   assert.equal(row[at.deform], 77)
   assert.equal(row[at.deformOutput], 501)
   assert.equal(row[at.deformCount], 40)
+})
+
+test('records laid out wider for copies give each row its own item’s flags', () => {
+  const wide = blendItemWords(true)
+  assert.ok(wide > BLEND_ITEM_WORDS)
+  const held = createDeformedEntries()
+  const { table, state, session } = blended(wide)
+  // The third item's entry deforms vertices of its own; a word where a record of the narrow
+  // layout would hold its flags stands inside the second's.
+  table.spans[4 * 4 + 3] = 12
+  state.itemInts[2 * BLEND_ITEM_WORDS + ITEM_FLAGS_WORD] = 0x99
+  writeDeformedEntries(held, table, state, session)
+  assert.equal(held.count, 2)
+  assert.equal(held.words[ROW_WORDS + at.flags], 0x30, 'its flags, read at its own record')
+  assert.equal(held.words[ROW_WORDS + at.selectionIndex], 11)
 })
 
 test('rows written again name what the spans name now', () => {
