@@ -5,6 +5,11 @@
 // slots read back from the arenas' states. No time passes until every pool's programs landed, so
 // the moment a program lands changes nothing.
 //
+// Its mutant, seen red on a GPU: `stepWgsl.ts`'s `birthEntry` comparing `emitStart < w` for
+// `emitStart <= w`. Pools 0 and 3 share a set of modules; pool 3's bursts start at the workgroup
+// after pool 0's births, which the mutant hands to pool 0: pool 3's births are lost together, not
+// alone. The plan's mutant (`particle-step.gpu.ts`) turns it red too.
+//
 //   node bench/dawn/proofs.ts tests/gpu/particles/batched-step.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
