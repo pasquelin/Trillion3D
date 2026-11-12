@@ -474,8 +474,8 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 }
 
 /**
- * Each mesh given another batch is handed over to its new row once `session` draws it with every
- * page resident (`handMovesOver`), the meshes that left with others entering go once those draw
+ * Each mesh given another batch is handed over to its new row once `session` draws it with the
+ * pages the camera asks of it resident (`handMovesOver`), the meshes that left with others entering go once those draw
  * (`letLeaversGo`), and the batches the hand-overs emptied leave it (`letGoEmptied`). What joined
  * the session since its last image joins its cut first, as that image's entry would join it
  * (`PlacementGrowth.joinLanded`): a row is handed over in the image that follows its join. True
@@ -635,8 +635,8 @@ function letGoEmptied(state: ContentsState, session: ModelSession) {
 }
 
 /**
- * Each mesh given another batch is handed over to its new row once `session` draws it with every
- * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
+ * Each mesh given another batch is handed over to its new row once `session` draws it with the
+ * pages the camera asks of it resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
  * the same write, its assemblies told the batch it now draws from, while one moves
  * (`batches.moving`). Counted on its frames' clock, `dt` since its last step (`stepSpan`). True
  * while one waits on a frame.
@@ -644,7 +644,9 @@ function letGoEmptied(state: ContentsState, session: ModelSession) {
 function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {
   const { batches } = state
   const moved: Mesh[] = []
-  const waiting = batches.handOver((mesh) => moved.push(mesh), session?.sourceResident, dt)
+  const pages = session?.sourceResident,
+    asked = session?.sourceAsked
+  const waiting = batches.handOver((mesh) => moved.push(mesh), pages, dt, asked)
   // The seats it held are no parent's links any more (`PoseComposer.epoch`).
   if (moved.length) state.seatEpoch++
   for (const mesh of moved) {

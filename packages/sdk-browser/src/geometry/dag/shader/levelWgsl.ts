@@ -3,6 +3,7 @@ import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { HELD_BY_WORD, MARK_WORD, PAGE_BASE_WORD, ROOT_WORD } from '../frameTable.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { beginLine, CAMERA_DESCENT, floorTest, type DescentShape } from './descentShape.ts'
+import { DAG_ASKING_WGSL } from './askingWgsl.ts'
 
 /**
  * Level-by-level descent of the cut hierarchy, and the subtree pruning it allows.
@@ -92,8 +93,8 @@ fn levelStep(src:u32,s:u32){
  let at=queueEntry(src,s);
  let entry=flagAt(at);
  if(entry==NO_INDEX){return;}
- let w=flagAt(at+1u);${shape.views ? '\n descentView=flagAt(at+2u);' : ''}
- let index=entry&ENTRY_INDEX;let tests=(entry&ENTRY_TEST)!=0u;
+ let w=${shape.asking ? 'readAsking(flagAt(at+1u))' : 'flagAt(at+1u)'};${shape.views ? '\n descentView=flagAt(at+2u);' : ''}
+ let index=entry&ENTRY_INDEX;let tests=(entry&ENTRY_TEST)!=0u;${shape.asking ? 'askedRoot=index;' : ''}
  // Past the nodes, a member a kept group of the tree deposited; past the placements' own nodes, a
  // cell of the tree (\`placementTreeWgsl.ts\`).
  if(index>=cutView.nodeCount){testMember(dst,index-cutView.nodeCount);return;}
@@ -112,17 +113,18 @@ const levelTestWgsl = (shape: DescentShape) =>
  *  distance (\`outsideDrawDistance\`), the group above its root (\`outsideRootParent\`), the view's
  *  clip plane (\`outsideClipPlane\`), its box in the frustum, then under the pyramid. Kept, it is accepted (\`acceptNode\`): no error of its
  *  own is compared, the root's children are. The previous pyramid alone hiding it, the instance is
- *  held whole for the post pass. */
+ *  held whole for the post pass. A row waiting on its hand-over reads its root from its entry, and
+ *  neither it nor its nodes are held for the post pass: it only asks (\`askingWgsl.ts\`). */
 fn testRoot(dst:u32,w:u32){
  if(filteredOut(w)){return;}
- let root=rootOf(w);let node=nodeAt(root);let mark=markOf(w);deformReach=markReach(mark);
+ let root=${shape.asking ? 'select(rootOf(w),askedRoot,askingRow)' : 'rootOf(w)'};let node=nodeAt(root);let mark=markOf(w);deformReach=markReach(mark);
  if(outsideDrawDistance(w,mark,node)){return;}
  if(outsideRootParent(w,mark)){return;}
  if(outsideClipPlane(w,node.minimum,node.maximum)){return;}
 ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&out.frustumRejected,1u);return;}
  let sight=sightOf(node,w);
  if(sight==BOX_SEEN){acceptNode(dst,root,node,w);}
- if(sight==BOX_OCCLUDED){postNode(root,w,1u);}
+ if(sight==BOX_OCCLUDED${shape.asking ? '&&!askingRow' : ''}){postNode(root,w,1u);}
 }
 /** The children of node \`index\` of placement \`w\`, accepted at the level before, each tested; those
  *  the previous pyramid alone hides held for the post pass by their parent, one entry and the mask of
@@ -154,7 +156,7 @@ ${shape.views ? '' : ' let e=viewWorld(w);\n'} if(!${shape.subtreeNeeded}){atomi
  if(${floorTest(shape)}){return false;}
  let sight=sightOf(node,w);
  if(sight==BOX_SEEN){acceptNode(dst,c,node,w);}
- return sight==BOX_OCCLUDED&&heldBack(node,w);
+ return sight==BOX_OCCLUDED${shape.asking ? '&&!askingRow' : ''}&&heldBack(node,w);
 }
 `
 
@@ -194,17 +196,18 @@ fn leafLoaded(first:u32,count:u32)->bool{
 /** Node \`index\` of placement \`w\` kept: its children tested at the next level, or, a leaf, its pages
  *  deposited. */
 fn acceptNode(dst:u32,index:u32,node:CullNode,w:u32){
- if(node.childCount>0u){queueAppend(dst,index,1u,w);return;}
+ if(node.childCount>0u){queueAppend(dst,index,1u,${shape.asking ? 'w|askTag()' : 'w'});return;}
  depositLeaf(node,w);
 }
 /** A leaf kept and seen: ONE request for its pages — the first of them, counted from the
  *  placement's first, how many, and the leaf's priority (\`leafPriority\`) —, whatever they hold
  *  resident unless the shape says otherwise (\`asks\`); its pages are candidates only when it is loaded (\`leafLoaded\`), else the cut draws
- *  its parent, whose finer group is not resident (\`childResident\`). */
+ *  its parent, whose finer group is not resident (\`childResident\`), and never those of a row waiting
+ *  on its hand-over (\`askingRow\`). */
 fn depositLeaf(node:CullNode,w:u32){
  let first=pageBaseOf(w)+node.firstPage;
  ${asked(shape, `requestPage(first,node.pageCount,${shape.priority});`)}
- if(leafLoaded(first,node.pageCount)){candAppend(first,node.pageCount,w);}
+ if(${shape.asking ? '!askingRow&&' : ''}leafLoaded(first,node.pageCount)){candAppend(first,node.pageCount,w);}
 }
 `
 
@@ -225,7 +228,16 @@ fn dagLevel${q}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups)
 export const dagLevelWgsl = (shape: DescentShape) =>
   wgslBlock(
     shape.views ? 'DAG_LEVEL_VIEWS_WGSL' : 'DAG_LEVEL_WGSL',
-    [FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL, NO_INDEX, DAG_MARK_OF_WGSL, DAG_PAGE_BASE_OF_WGSL],
+    [
+      ...[
+        FLAT_INDEX_WGSL,
+        WORKGROUP_THREADS_WGSL,
+        NO_INDEX,
+        DAG_MARK_OF_WGSL,
+        DAG_PAGE_BASE_OF_WGSL,
+      ],
+      ...(shape.asking ? [DAG_ASKING_WGSL] : []),
+    ],
     levelStepWgsl(shape) + levelTestWgsl(shape) + levelLeafWgsl(shape) + levelEntriesWgsl(),
   )
 

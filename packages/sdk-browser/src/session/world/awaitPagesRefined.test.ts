@@ -94,7 +94,7 @@ test('world.awaitPages ends with the mesh handed over to its coarser levels, no 
         seat?.batch.cut.key.endsWith('/levels'),
         `drawn from its levels: ${world.said.failed}`,
       )
-      assert.ok(world.draws(mesh), 'its row shown, every page of it resident')
+      assert.equal(seat!.batch.rows?.live[seat!.row], 1, 'its row shown')
     } finally {
       release()
     }

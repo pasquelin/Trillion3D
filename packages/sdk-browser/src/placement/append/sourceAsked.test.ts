@@ -1,0 +1,93 @@
+// A row a mesh waits on its hand-over to is listed for the camera's cut to walk, and draws once a
+// readback cut after it entered asks no page of it still to land, under the view in place
+// (`webgpuSourceAsked`): the pages its view asks, never every page of its primitive, none prefetched —
+// at once, as always, where every page is resident —;
+// the budget holding the cut coarser hands it over at once; a view the camera left since says so;
+// a page given up for good is waited on by none.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { webgpuSourceAsked } from './webgpuAppend.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { PlacementRows } from '../rows/rows.ts'
+import type { GpuCut } from '../../gpu/core/selection.ts'
+import { createSelectionUniforms } from '../../gpu/core/selection.ts'
+import { copySelectionUniforms } from '../../gpu/core/selectionCopy.ts'
+import { stampAsked } from '../../geometry/dag/asking.ts'
+
+/** A runtime whose one root reads row 0 of `rows`: four pages, the first two the view asks. */
+function waiting() {
+  const rows = { capacity: 1 } as unknown as PlacementRows
+  const pages = [0, 1, 2, 3].map((id) => ({ id, geometryPage: {} }))
+  const listed: unknown[][] = []
+  const state = {
+    since: 1 as number | undefined,
+    resident: new Set<number>(),
+    asked: new Set<object>([pages[0], pages[1]]),
+    refused: new Set<object>(),
+  }
+  const view = createSelectionUniforms()
+  const adopted = { uniforms: copySelectionUniforms(view) } as GpuCut
+  const run = { coverageBudgetLimited: false, selectionUniforms: view }
+  const rt = {
+    gpu: { device: {}, cache: {} },
+    run: {
+      ...run,
+      gpuSelection: { askWorld: (w: number, on: boolean) => (listed.push([w, on]), state.since) },
+    },
+    layout: {
+      selectionRoots: [{ placement: { rows, index: 0 }, packedBase: 20, pages }],
+      clusters: { offsetOf: (page: number) => (state.resident.has(page) ? 0 : -1) },
+    },
+    views: { main: { cut: { adopted } } },
+    services: {
+      residency: {
+        refused: (page: object) => state.refused.has(page),
+        prefetch: () => assert.fail('nothing is prefetched'),
+      },
+      residencySets: { asks: (page: object) => state.asked.has(page) },
+    },
+  } as unknown as WebgpuPagesRuntime
+  const ask = () => webgpuSourceAsked(rt, rows, 0)
+  return { ask, rt, state, adopted, listed }
+}
+
+test('a row with every page resident draws at once, as it always did, never listed', () => {
+  const { ask, state, listed } = waiting()
+  state.resident = new Set([20, 21, 22, 23])
+  assert.equal(ask(), 'asked')
+  assert.deepEqual(listed, [])
+})
+
+test('a row is listed for the camera to walk, and waits for a readback cut after it entered', () => {
+  const { ask, state, adopted, listed } = waiting()
+  state.resident = new Set([20, 21])
+  assert.equal(ask(), 'waiting', 'no readback cut on the list yet')
+  assert.deepEqual(listed, [[0, true]], 'listed for the camera’s cut')
+  stampAsked(adopted, 0)
+  assert.equal(ask(), 'waiting', 'a readback cut before it entered')
+  stampAsked(adopted, 1)
+  assert.equal(ask(), 'asked', 'the pages the view asks are resident; the others are not waited on')
+  state.since = undefined
+  assert.equal(ask(), 'waiting', 'the list full, it waits its turn')
+})
+
+test('an asked page still to land holds it, unless given up for good or the budget holds the cut coarser', () => {
+  const { ask, rt, state, adopted } = waiting()
+  stampAsked(adopted, 1)
+  state.resident = new Set([20])
+  assert.equal(ask(), 'waiting')
+  state.refused.add(rt.layout.selectionRoots[0].pages[1])
+  assert.equal(ask(), 'asked', 'a page given up for good is waited on by none')
+  state.refused.clear()
+  rt.run.coverageBudgetLimited = true
+  assert.equal(ask(), 'asked', 'the image a budget allows any mesh')
+})
+
+test('a readback cut under a view the camera has left since says so', () => {
+  const { ask, rt, state, adopted } = waiting()
+  stampAsked(adopted, 1)
+  state.resident = new Set([20, 21])
+  rt.run.selectionUniforms = copySelectionUniforms(rt.run.selectionUniforms)
+  rt.run.selectionUniforms.cameraWorld[0] += 1
+  assert.equal(ask(), 'moved')
+})

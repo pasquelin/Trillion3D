@@ -13,7 +13,11 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { growPlacementRows } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { refusalOf, type PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
+import {
+  refusalOf,
+  type EngineSceneUpdates,
+  type PlacementGrowth,
+} from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/soft.ts'
@@ -126,7 +130,8 @@ export function createWorldBatches(
       seated: (mesh: Mesh) => void,
       resident: PlacementGrowth['sourceResident'],
       dt: number,
-    ) => handOver(state, seated, resident, dt),
+      asked?: EngineSceneUpdates['sourceAsked'],
+    ) => handOver(state, seated, resident, dt, asked),
     /** How far `mesh` draws from its seat (`seats.ts`, `seatArrival`). */
     arrival: (mesh: Mesh, resident: PlacementGrowth['sourceResident']) =>
       seatArrival(state, mesh, resident),

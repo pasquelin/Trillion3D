@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
+import type { SourceAsked } from '../../placement/engineSceneUpdates.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import { createWorldBatches, type Batch, type Seat } from './batches.ts'
 import { createWorldRanks } from './ranks.ts'
@@ -159,6 +160,36 @@ test(`a row never resident is handed over all the same after ${LIVE_MS} ms of fr
   batches.handOver(count, never, step)
   assert.equal(seated, 1, 'its pages never came: it draws as the session can')
   assert.equal(batches.seats.get(cube)!.batch.entry.id, 1)
+})
+
+// A session that tells the pages the camera asks of the row (`sourceAsked`) hands the mesh over on
+// them: no page waited on whole — none prefetched — before a readback asks; every page, as before,
+// while the camera has left the view that readback was cut under.
+test('a mesh is handed over on the pages the camera asks of its new row, every page while the camera moved', async () => {
+  const { batches, cube } = cubeMoved()
+  await Promise.resolve()
+  let pages: SourceAsked = 'waiting',
+    whole = 0
+  const every = () => (whole++, false)
+  const hand = (each: Mesh) => show(batches, each)
+  assert.equal(
+    batches.handOver(hand, every, 16, () => pages),
+    true,
+    'not asked yet: it waits',
+  )
+  assert.equal(whole, 0, 'no page waited on whole, none prefetched')
+  pages = 'moved'
+  assert.equal(
+    batches.handOver(hand, every, 16, () => pages),
+    true,
+  )
+  assert.equal(whole, 1, 'the camera moved since: every page, as before')
+  pages = 'asked'
+  assert.equal(
+    batches.handOver(hand, every, 16, () => pages),
+    false,
+  )
+  assert.equal(batches.seats.get(cube)!.batch.entry.id, 1, 'handed over on the pages asked')
 })
 
 test('the next opening hands every moving mesh over to the row it moved to last', async () => {

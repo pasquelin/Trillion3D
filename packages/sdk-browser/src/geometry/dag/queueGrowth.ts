@@ -31,11 +31,13 @@ export const cutTablesAt = (resources: {
   flagShape: FlagShape
   workLayout: { filter: number }
   visibleCap: number
+  asking?: CutTablesAt['asking']
 }): CutTablesAt => ({
   ...heldOpenAt(resources),
   shape: resources.flagShape,
   filter: resources.workLayout.filter,
   visibleCap: resources.visibleCap,
+  asking: resources.asking,
 })
 
 /** The lists' caps the session asks of the cut from its next cut on (`GpuSelection.holdLists`):
