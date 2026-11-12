@@ -265,8 +265,3 @@ export function turnAbout(a: XYZLike, b: XYZLike, axis: XYZLike) {
   const [p, q] = [across(a), across(b)]
   return Math.atan2(dot(cross(p, q), axis), dot(p, q))
 }
-/** The distance from `point` to the line from `from` along `way`, metres. */
-export function offLine(point: XYZLike, from: XYZLike, way: XYZLike) {
-  const unit = new Vector3(way.x, way.y, way.z).multiplyScalar(1 / Math.hypot(way.x, way.y, way.z))
-  return cross(minus(point, from), unit).length()
-}
