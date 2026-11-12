@@ -78,17 +78,17 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    along the body —, never from the pose the model rests in, so a T-pose, an A-pose or a model drawn
    with its knees bent gets the same joints:
 
-   | Role | Neutral | Bend toward | Bend | Sideways | Twist |
-   | - | - | - | - | - | - |
-   | spine, chest (shared) | rest | front | -25 to 80 | ±35 | ±45 |
-   | neck, head (shared) | rest | front | -60 to 50 | ±45 | ±80 |
-   | upper arm | down | front | -50 to 180 | -45 to 180 | -90 to 70 |
-   | lower arm | along | front | -3 to 145 | ±5 | ±80 |
-   | hand | along | palm | ±75 | ±25 | ±5 |
-   | thigh | down | front | -30 to 120 | -30 to 45 | ±40 |
-   | calf | along | back | -3 to 140 | ±5 | ±10 |
-   | foot | carried | up | -50 to 20 | -20 to 10 | -15 to 35 |
-   | pelvis (not the root), other | rest | front | ±30 | ±30 | ±15 |
+   | Role                         | Neutral | Bend toward | Bend       | Sideways   | Twist     |
+   | ---------------------------- | ------- | ----------- | ---------- | ---------- | --------- |
+   | spine, chest (shared)        | rest    | front       | -25 to 80  | ±35        | ±45       |
+   | neck, head (shared)          | rest    | front       | -60 to 50  | ±45        | ±80       |
+   | upper arm                    | down    | front       | -50 to 180 | -45 to 180 | -90 to 70 |
+   | lower arm                    | along   | front       | -3 to 145  | ±5         | ±80       |
+   | hand                         | along   | palm        | ±75        | ±25        | ±5        |
+   | thigh                        | down    | front       | -30 to 120 | -30 to 45  | ±40       |
+   | calf                         | along   | back        | -3 to 140  | ±5         | ±10       |
+   | foot                         | carried | up          | -50 to 20  | -20 to 10  | -15 to 35 |
+   | pelvis (not the root), other | rest    | front       | ±30        | ±30        | ±15       |
 
    A bend turns the part toward its direction (flexion), a sideways turn outward on both sides
    (abduction), a twist the front — a foot's sole — toward the middle (internal rotation,
@@ -118,6 +118,7 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    and the twist parts it goes on through (the next segment hangs from them), any other (the
    mannequin's, beside the next segment, its correctives and pads under it) held fast. Every
    angle is fdlibm's: the same bytes natively and in the compiler's WebAssembly module.
+
 6. **Masses** (`mass.rs`). A human body `h` metres tall weighs `mass × (h / 1.8)³` kilograms, its
    height read from its skeleton, never its skin: the span from its shoulders' joints to its
    ankles' (its knees' or hips' where a foot or a shank joined the segment above) over the share
@@ -132,15 +133,15 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    human's density (`mass` per 0.075 m³), as Unreal weighs a body by its volume at its material's
    density.
 
-| Setting | Meaning | Default |
-| - | - | - |
-| `minBoneSize` | 0 to 10: the size, metres, under which a bone joins its parent (Unreal's `MinBoneSize`, 20 cm) | `0.07` |
-| `minWeldSize` | 0 to 10: the size, metres, under which a bone is passed over (`MinWeldSize`) | `0.000001` |
-| `minVertices` | Whole 1 to 1000000: the fewest vertices a part holds | `8` |
-| `vertexWeight` | `dominant` or `any`: the bones a vertex counts for (`VertWeight`) | `dominant` |
-| `bodyForAll` | Every bone with a vertex makes a part (`bBodyForAll`) | `false` |
-| `radiusPercentile` | 0.5 to 1: the share of a part's vertices its radius reaches | `0.9` |
-| `mass` | 0.001 to 100000: the kilograms of a body 1.8 m tall | `75` |
+| Setting            | Meaning                                                                                        | Default    |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ---------- |
+| `minBoneSize`      | 0 to 10: the size, metres, under which a bone joins its parent (Unreal's `MinBoneSize`, 20 cm) | `0.07`     |
+| `minWeldSize`      | 0 to 10: the size, metres, under which a bone is passed over (`MinWeldSize`)                   | `0.000001` |
+| `minVertices`      | Whole 1 to 1000000: the fewest vertices a part holds                                           | `8`        |
+| `vertexWeight`     | `dominant` or `any`: the bones a vertex counts for (`VertWeight`)                              | `dominant` |
+| `bodyForAll`       | Every bone with a vertex makes a part (`bBodyForAll`)                                          | `false`    |
+| `radiusPercentile` | 0.5 to 1: the share of a part's vertices its radius reaches                                    | `0.9`      |
+| `mass`             | 0.001 to 100000: the kilograms of a body 1.8 m tall                                            | `75`       |
 
 A job naming `ragdoll` as `true`, none or the defaults keeps its cache key; `false` or other settings
 change it.

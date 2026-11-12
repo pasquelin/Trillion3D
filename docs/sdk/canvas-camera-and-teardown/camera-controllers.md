@@ -12,17 +12,17 @@ world.controls.target.set(0, 1, 0) // orbit pivot
 Controllers follow `world.camera` when replaced; setting `kind` releases the current one and builds
 the next. `firstPerson` is the character's head without a body.
 
-| `world.controls.kind` | Motion | Gestures |
-| - | - | - |
-| `'orbit'` | around `pivot` (else `target`), up kept | drag turns, secondary drag or two fingers pan, wheel/pinch zoom |
-| `'fly'` | 6 degrees of freedom | `W`/`S`, `A`/`D`, `R`/`F`, arrows, `Q`/`E` roll, drag looks |
-| `'firstPerson'` | pointer-locked walk | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift` |
-| `'character'` | body that walks, jumps, falls | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps |
-| `'vehicle'` | drives `world.controls.vehicle` | `W` throttle, `S` brake, `A`/`D` steer, `Space` handbrake |
-| `'pawn'` | the pawn `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
-| `'trackball'` | free spin, roll | drag spins, secondary drag pans, wheel zooms |
-| `'panZoom'` | planar | drag slides, wheel/pinch zoom, arrows pan |
-| `'none'` (default) | host poses camera | none |
+| `world.controls.kind` | Motion                                         | Gestures                                                            |
+| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| `'orbit'`             | around `pivot` (else `target`), up kept        | drag turns, secondary drag or two fingers pan, wheel/pinch zoom     |
+| `'fly'`               | 6 degrees of freedom                           | `W`/`S`, `A`/`D`, `R`/`F`, arrows, `Q`/`E` roll, drag looks         |
+| `'firstPerson'`       | pointer-locked walk                            | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift`                     |
+| `'character'`         | body that walks, jumps, falls                  | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps                       |
+| `'vehicle'`           | drives `world.controls.vehicle`                | `W` throttle, `S` brake, `A`/`D` steer, `Space` handbrake           |
+| `'pawn'`              | the pawn `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
+| `'trackball'`         | free spin, roll                                | drag spins, secondary drag pans, wheel zooms                        |
+| `'panZoom'`           | planar                                         | drag slides, wheel/pinch zoom, arrows pan                           |
+| `'none'` (default)    | host poses camera                              | none                                                                |
 
 All publish `object.position`, `addEventListener('change')` (fires when the pose moved),
 `removeEventListener` and `dispose()`; the three with a pivot add `target`, `minDistance`,

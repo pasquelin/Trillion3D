@@ -104,11 +104,19 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
 test('the program within a sky pass whose feedback target is bound is started where one first draws it, no frame held, the one alone asked before the first image', async () => {
   const { device, land } = gatedDevice(BACKEND)
   backdropPass(device, true)
-  assert.equal(pipelinesCompiling(device), true, 'alone, before the first image: prepare waits for it')
+  assert.equal(
+    pipelinesCompiling(device),
+    true,
+    'alone, before the first image: prepare waits for it',
+  )
   await land()
   assert.equal(backdropInPass(device, false), true, 'alone, or in a sky pass with no feedback')
   assert.equal(backdropInPass(device, true), false, 'with feedback: started now, compiling')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it: the pass of its own draws')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'no frame waits for it: the pass of its own draws',
+  )
   await land()
   assert.equal(backdropInPass(device, true), true)
 })
