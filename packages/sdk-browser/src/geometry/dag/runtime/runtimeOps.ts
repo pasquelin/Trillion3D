@@ -27,6 +27,7 @@ import { DAG_NODE_FLOATS } from '../types.ts'
 import { markWithdraws } from '../placement/placementTree.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import type { DrawDistance, RootParent } from '../../selection/types.ts'
+import { askRow, dropIdle, dropRow } from '../asking.ts'
 
 /** What a camera cut's methods share (`runtime.ts`): its tables, its state, the residency upload,
  *  the tree's and the world cells' followers, and the main view's dispatch. */
@@ -94,7 +95,34 @@ export function parkRoot({ resources, state, tree, boxes }: DagRun, w: number, p
   frames.writeWord(w, ROOT_WORD, node)
   boxes.mark(w)
   tree?.touch(w)
+  // Shown, a row the camera asked for is drawn: it leaves the list (`../asking.ts`).
+  if (!parked) dropRow(resources.asking, w)
   voidCuts(state, true)
+}
+
+/**
+ * `GpuSelection.askWorld`: placement `w`, parked while it waits on its hand-over, asked for by the
+ * camera's cut — walked for the pages its view reads, never drawn (`../asking.ts`) —, or let go when
+ * `asking` is false. The list's revision it entered at; none while the list is full, for a row that is
+ * drawn, or let go. A row that enters or leaves makes the next cut another: the cut in hand stays
+ * adoptable, its requests short of the row's.
+ */
+export function askRoot({ resources, state }: DagRun, w: number, asking: boolean) {
+  const { asking: rows, packed, owner } = resources
+  const count = rows.count
+  const since =
+    asking && packed.rootNodes[w] === NO_INDEX
+      ? askRow(rows, w, packed.rootBases[w], owner.serial)
+      : void dropRow(rows, w)
+  if (rows.count !== count) voidCuts(state, false)
+  return since
+}
+
+/** The rows no hand-over asked for over `ASK_IDLE_CUTS` cuts leave the list, before a cut on it:
+ *  one compare for an empty list. */
+export function dropIdleRows({ resources, state }: Pick<DagRun, 'resources' | 'state'>) {
+  const { asking, owner } = resources
+  if (asking.count && dropIdle(asking, owner.serial)) voidCuts(state, false)
 }
 
 /** Primitive `w`'s mark, as `parkRoot`. */

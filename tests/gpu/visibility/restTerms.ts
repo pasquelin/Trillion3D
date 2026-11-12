@@ -34,11 +34,14 @@ export function restTerms(world: World) {
   return {
     catalogue: layout.packedPages.length,
     pool: { slots: setup.geometryPool.slots, roots: setup.geometryPool.roots.slots },
+    // What the image asks and keeps, and the pages asked for whole sources since the world opened:
+    // a mesh handed over to its refined row waits on the pages the camera asks of it, none prefetched.
     asked: {
       requested: sets.requestedCount,
       keep: sets.keepCount,
       cover: sets.coverSlots,
       drawnCoarse: sets.drawnCoarse,
+      prefetched: services.residency.counters.prefetched,
     },
     meshes: refinedMeshes(world),
   }

@@ -17,8 +17,10 @@
 - **What replaces a drawn source waits until it draws**: a mesh given another batch — another
   geometry, another material entry, the copy of an entry it shared, a material's `side` or
   `transparent` written — draws from the row it holds while the row it moves to is taken hidden and
-  joins the session; it is handed over to the newest such row that draws with every page resident
-  (`sourceResident`), the row it leaves parked in the same write (`session/world/seats.ts`,
+  joins the session; it is handed over to the newest such row that draws with every page the
+  camera asks of it resident — the camera's cut walks the hidden row for the pages its view reads
+  and draws none of it (`geometry/dag/asking.ts`, `sourceAsked`); every page while the camera keeps
+  moving (`sourceResident`) —, the row it leaves parked in the same write (`session/world/seats.ts`,
   `handOver`): no image draws it nowhere or twice. The row joins the cut in the change list of the
   frame that draws it (`session/world/contents.ts`, `handOver`, `joinLanded`), its pages read in
   their pool slots, which that frame flags resident: the new look is in the image of the frame that

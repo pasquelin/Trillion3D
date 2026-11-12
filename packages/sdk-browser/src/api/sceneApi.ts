@@ -119,6 +119,11 @@ function sourceJoins(check: () => void, engine: Engine) {
     sourcePages:
       engine.sourcePages &&
       ((rows: PlacementRows, row: number) => (check(), engine.sourcePages!(rows, row))),
+    /** How a row a mesh waits on its hand-over to draws under the camera's last readback
+     *  (`Engine.sourceAsked`). */
+    sourceAsked:
+      engine.sourceAsked &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceAsked!(rows, row))),
     /** The sources whose join landed join the cut now (`Engine.joinLanded`). */
     joinLanded: () => (check(), engine.joinLanded?.()),
     /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */

@@ -10,6 +10,7 @@ import { DAG_TOTALS_WGSL } from './totalsWgsl.ts'
 import { DAG_READING_WGSL } from './snapshotWgsl.ts'
 import { DAG_WANTED_WGSL } from './wantedWgsl.ts'
 import { DAG_LEVEL_WGSL } from './levelWgsl.ts'
+import { DAG_ASKING_WGSL } from './askingWgsl.ts'
 import { DAG_DRAW_DISTANCE_WGSL } from './drawDistanceWgsl.ts'
 import { DAG_ROOT_PARENT_WGSL } from './rootParentWgsl.ts'
 import { DAG_CLIP_PLANE_WGSL, DAG_NO_CLIP_PLANE_WGSL } from './clipPlaneWgsl.ts'
@@ -87,8 +88,10 @@ fn dagPrepare(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n
    atomicStore(&work[drawMaskBase()+BLOCK_MASK_WORDS*i+k],0u);atomicStore(&work[postMaskBase()+BLOCK_MASK_WORDS*i+k],0u);
   }
  }
+ // Behind the roots, the rows waiting on their hand-over: none, one compare (\`openAsked\`).
+ let slots=rootSlots();
+ if(i>=slots){openAsked(i,i-slots);return;}
  if(hasTree()){prepareTreeRoots(i);return;}
- if(i>=cutView.worldCount){return;}
  // The primitive's root opens the descent: one thread, one root, no counter to contend for, unless
  // its gate closes it (\`opensRoot\`).
  openRoot(i,i);
@@ -111,6 +114,7 @@ const DAG_SELECTION_PARTS = [
   DAG_READING_WGSL,
   DAG_WANTED_WGSL,
   DAG_LEVEL_WGSL,
+  DAG_ASKING_WGSL,
   DAG_DRAW_DISTANCE_WGSL,
   DAG_ROOT_PARENT_WGSL,
   DAG_VIEW_FILTER_WGSL,
