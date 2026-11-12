@@ -220,27 +220,36 @@ void poseTargets(Rig &rig, float dt, Pose pose) {
 
 void forgetBody(BodyID body) {
   if (!watching) return;
+  bool held = false;
   for (Rig &rig : allRigs()) {
     if (!rig.ragdoll) continue;
     Targets &t = rig.reflexes.targets;
     bool dropped = false;
     // Its slot leaves with it, and what counted the hands that held it (`Slot::held`).
     for (int s = 0; s < 2; ++s) {
-      if (t.weapons[s].body == body) t.weapons[s] = Weapon{};
+      if (t.weapons[s].body == body) {
+        t.weapons[s] = Weapon{};
+        held = true;
+      }
       bool gripped = t.grip[s] && t.grip[s]->GetBody2()->GetID() == body;
       if (t.grabBody[s] != body && !gripped) continue;
+      held = true;
       dropped = dropped || (t.grabs & handBit(s));
       t.grabs &= ~handBit(s);
       openGrips(rig, handBit(s));
       t.grabBody[s] = BodyID();
     }
-    for (size_t i = rig.carried.size(); i-- > 0;)
-      if (rig.carried[i].body == body) rig.carried.erase(rig.carried.begin() + ptrdiff_t(i));
+    for (size_t i = rig.carried.size(); i-- > 0;) {
+      if (rig.carried[i].body != body) continue;
+      rig.carried.erase(rig.carried.begin() + ptrdiff_t(i));
+      held = true;
+    }
     // A grab let go of, its controller is chosen anew: a limp body with nothing else asked is the
     // pose follower's again.
     if (dropped) wakeRig(rig);
   }
-  noteHeld();
+  // A body no ragdoll held leaves what they hold as it was: no walk to read it anew.
+  if (held) noteHeld();
 }
 
 void carryBody(uint32_t part, BodyID body, uint32_t joint, bool on) {
@@ -263,8 +272,7 @@ bool ragdollHolds(uint32_t part, BodyID other) {
   // The end of an arm passes into what it grips, closed around it; reaching, it is stopped by it.
   for (int s = 0; s < 2; ++s) {
     const Arm &arm = rig->reflexes.arms[s];
-    int end = arm.hand >= 0 ? arm.hand : arm.lower;
-    if (t.grip[s] && t.grip[s]->GetBody2()->GetID() == other && rig->parts[end].slot == part) return true;
+    if (t.grip[s] && t.grip[s]->GetBody2()->GetID() == other && rig->parts[endOf(arm)].slot == part) return true;
   }
   return false;
 }
