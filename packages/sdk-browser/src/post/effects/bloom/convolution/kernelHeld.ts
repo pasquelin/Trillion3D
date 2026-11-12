@@ -13,20 +13,22 @@ export interface KernelSpectrum {
   passes: number
 }
 
+/** The transform a slot holds: the kernel's `image` and the plan's `key` it was made for, its
+ *  `buffer`, what was read of the kernel, and the passes that made it. */
+interface HeldTransform {
+  image: BloomKernelImage
+  key: string
+  buffer: GPUBuffer | undefined
+  stats: KernelStats
+  passes: number
+}
+
 /** What the convolution holds of its kernel for an image: the transform made for a kernel and a plan,
  *  and what the answer to the next ask is rewritten into, an image allocating none. A transform is
  *  made once the encoder that makes it is submitted (`commitOnSubmit`): read meanwhile by the passes
  *  after it in that encoder, it is made again by the next image where that encoder was dropped. */
 export function createSpectrumSlot(device: GPUDevice) {
-  let held:
-    | {
-        image: BloomKernelImage
-        key: string
-        buffer: GPUBuffer | undefined
-        stats: KernelStats
-        passes: number
-      }
-    | undefined
+  let held: HeldTransform | undefined
   // The encoder that makes the transform held, until it is submitted.
   let making: GPUCommandEncoder | undefined
   const made = () => void (making = undefined)
