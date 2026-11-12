@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { quadScene } from '../../frame/backend/testScenes.fixture.ts'
+import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
@@ -14,6 +15,18 @@ import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks (`grantsOit`). */
 const GRANTS = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
+/**
+ * The device the barrier's row draws a translucent layer on, with what the engine asks of an adapter at the open (`WEBGPU_REQUIRED_LIMITS`,
+ * `session/engine/common.ts`): the sampled textures of the blends' widest fragment stage (`BLEND_SAMPLED_TEXTURES_ASKED`), beside the ten
+ * storage buffers the collect binds, and the async compiles a browser's device has. On WebGPU's default sixteen, the collect's layout is the
+ * blend group's sixteen (its rectangle pictures among them) and the collect's depth: seventeen, refused — a device that grants the buffers and
+ * not the textures; this layout is the same at develop (2d50a600bb), a defect said in the hand-back, not this row's.
+ */
+const SORTING_DEVICE = {
+  ...GRANTS,
+  asyncPipelines: true,
+  limits: { ...GRANTS.limits, maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED },
+}
 /** The blend-only quad: one translucent layer, which the sorting collects (as `persistentView.test.ts` makes it). */
 function paneScene() {
   const scene = quadScene()
@@ -66,7 +79,7 @@ test('a barrier after the switch is written waits for the programs built for it:
   // device with the async compiles a browser's has as the session opens: its handle forwards only the
   // creates the device had then (`sessionHandle.ts`); without them every compile is made at the call,
   // which no gate holds.
-  const { rt, gpu } = await drawnQuad({}, paneScene(), { ...GRANTS, asyncPipelines: true })
+  const { rt, gpu } = await drawnQuad({}, paneScene(), SORTING_DEVICE)
   const opened = rt.vis.blendPipelines
   assert.ok(opened, 'the pane’s programs')
   assert.equal(rt.blendState.blendGpu.length, 1, 'one translucent layer')
