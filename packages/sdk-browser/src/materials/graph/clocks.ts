@@ -21,31 +21,33 @@ export interface GraphClocks {
  * The image's own clock, in milliseconds — what an image takes for the wall clock (`takeGraphClocks`'s
  * `realTime`) and the distance field's update steps by —: the wall clock now, or where the session
  * opened on it (`EngineContext.worldImageClock`) the real seconds the world's frames lived
- * (`realClock`), its pause and dilation aside: a world on a fixed time step lives the step each
- * frame whatever the wall clock, as the reference's `-FixedTimeStep` steps its real time too, and
- * one in reference mode stands while a reference capture draws.
+ * (`realClock`, read in its slot), its pause and dilation aside: a world on a fixed time step lives
+ * the step each frame whatever the wall clock, as the reference's `-FixedTimeStep` steps its real
+ * time too, and one in reference mode stands while a reference capture draws.
  */
 export const imageTimeMs = ({
   context,
 }: {
-  context: { worldImageClock?: boolean; realClock?: () => number }
+  context: { worldImageClock?: boolean; realClock?: Float64Array }
 }) =>
-  context.worldImageClock && context.realClock ? context.realClock() * 1000 : performance.now()
+  context.worldImageClock && context.realClock ? context.realClock[0] * 1000 : performance.now()
 
 /** The clocks before any image took them. */
 export const newGraphClocks = (): GraphClocks => ({ time: 0, realTime: 0 })
 
 /**
- * Takes the clocks of an image into `clocks`: the wall clock now, and the world's time from
- * `worldClock`, the wall clock again where the engine has no world (a bench, a test).
+ * Takes the clocks of an image into `clocks`: the wall clock now, and the world's time in
+ * `worldClock`'s slot, the wall clock again where the engine has no world (a bench, a test). The
+ * world's time is read in place, never a number a call returns, which is boxed wherever the
+ * optimiser does not inline the call (`docs/engine/rules-across-files.md`, "No garbage in a frame").
  */
 export function takeGraphClocks(
   clocks: GraphClocks,
-  worldClock: (() => number) | undefined,
+  worldClock: Float64Array | undefined,
   now = performance.now(),
 ) {
   clocks.realTime = now / 1000
-  clocks.time = worldClock?.() ?? clocks.realTime
+  clocks.time = worldClock ? worldClock[0] : clocks.realTime
 }
 
 /** What a graph reads of the clocks (`timeReadOf`), a mask: the world's time (`WORLD_TIME`), the
@@ -70,13 +72,14 @@ export function clocksReadBy<T>(
 
 /** Whether the world's time moved since the view's last image (`WebgpuRun.drawnTime`): never while
  *  the world's clock is paused, nor between two images of one step; always where the engine has no
- *  world, whose time is the wall clock. */
+ *  world, whose time is the wall clock. The world's time read in place, in its slot
+ *  (`EngineContext.worldClock`), as `takeGraphClocks` reads it. */
 export function worldTimeMoved(rt: {
-  context: { worldClock?: (() => number) | undefined }
+  context: { worldClock?: Float64Array | undefined }
   run: { drawnTime: number }
 }) {
   const clock = rt.context.worldClock
-  return !clock || clock() !== rt.run.drawnTime
+  return !clock || clock[0] !== rt.run.drawnTime
 }
 
 /** Whether what reads the clocks `read` (`timeReadOf`) changes at this image with nothing else

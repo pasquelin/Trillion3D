@@ -1,0 +1,57 @@
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { worldOfScene, worldPartsOf } from '../session.ts'
+import type { WorldSettings } from '../settings.ts'
+import type { ModelInstances } from './modelInstances.ts'
+
+/**
+ * THE FOLIAGE'S DENSITY THE COPIES OF MODELS' INSTANCES ARE DRAWN AT (`enableDensityScaling`, the
+ * reference's `foliage.DensityScale`): their world's setting (`world.foliage.foliageDensityScale`,
+ * the preset's or the page's), which the first copies that scale with it in a world follow from
+ * then on — a new value writes each of them again (`SceneLink.instances`) and nothing else. Out of
+ * a world, and for copies that scale with none, every copy is drawn. Cost: nothing in the core, and
+ * nothing while no copy scales with it.
+ */
+const following = new WeakMap<WorldSettings, Set<ModelInstances>>(),
+  heldIn = new WeakMap<ModelInstances, Set<ModelInstances>>()
+
+/** The settings of the world whose scene holds `node`, none out of a world. */
+function settingsOf(node: Object3D) {
+  let root = node
+  while (root.parent) root = root.parent
+  const world = worldOfScene(root)
+  return world && worldPartsOf(world)?.switches.settings
+}
+
+/** The settings whose density `model`'s copies are drawn at: its world's where it scales with it,
+ *  none else. */
+export const scalingSettings = (model: ModelInstances): WorldSettings | undefined =>
+  model.enableDensityScaling ? settingsOf(model) : undefined
+
+/** The density `model`'s copies are drawn at, 1 where it scales with none or stands in no world —
+ *  a new value then writes it no more —: what a write of its rows reads, which follows it from then
+ *  on (a query reads it with `scalingSettings` and follows nothing). */
+export function densityOf(model: ModelInstances) {
+  const settings = scalingSettings(model)
+  if (!settings) {
+    forgetDensity(model)
+    return 1
+  }
+  let scaling = following.get(settings)
+  if (!scaling) {
+    const held = (scaling = new Set())
+    following.set(settings, held)
+    settings.watch('foliageDensityScale', () => {
+      for (const copies of held)
+        if (copies.count > 0) copies._link?.instances?.(copies, 0, copies.count - 1)
+    })
+  }
+  scaling.add(model)
+  heldIn.set(model, scaling)
+  return settings.get('foliageDensityScale')
+}
+
+/** `model` destroyed: a new density writes it no more. */
+export function forgetDensity(model: ModelInstances) {
+  heldIn.get(model)?.delete(model)
+  heldIn.delete(model)
+}

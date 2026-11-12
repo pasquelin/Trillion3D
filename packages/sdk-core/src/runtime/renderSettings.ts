@@ -17,6 +17,7 @@ export const QUALITY_GROUPS = [
   'textures',
   'effects',
   'indirectLight',
+  'foliage',
 ] as const
 /** A group a quality level is chosen for. */
 export type QualityGroup = (typeof QUALITY_GROUPS)[number]

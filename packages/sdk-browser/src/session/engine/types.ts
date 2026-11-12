@@ -311,13 +311,15 @@ export interface EngineContext extends SettingOptions {
   /** Image pixels per CSS pixel, read each frame: the host's `pixelRatio`, which a resize may
    *  change. A line's `linewidth` counts CSS pixels, so a line keeps its look when the pixel ratio changes. */
   pixelRatio?: () => number
-  /** The world's time, in seconds, read at each image (`MeasuredWorldOptions.worldClock`): what the
-   *  automatic exposure adapts on, the difference between two images, and what the `time` of a
-   *  material graph reads (`materials/graph/clocks.ts`). Absent, the image clock. */
-  worldClock?: () => number
-  /** The real seconds the world's frames lived (`MeasuredWorldOptions.realClock`): the image's own
-   *  clock where it is the world's (`worldImageClock`), running on while the world is paused. */
-  realClock?: () => number
+  /** The world's time, in seconds, in its slot `[0]`, read in place at each image
+   *  (`MeasuredWorldOptions.worldClock`): what the automatic exposure adapts on, the difference
+   *  between two images, and what the `time` of a material graph reads
+   *  (`materials/graph/clocks.ts`). Absent, the image clock. */
+  worldClock?: Float64Array
+  /** The real seconds the world's frames lived, in its slot `[0]` (`MeasuredWorldOptions.realClock`):
+   *  the image's own clock where it is the world's (`worldImageClock`), running on while the world
+   *  is paused. */
+  realClock?: Float64Array
   /** The world's record of why each image was drawn or held (`MeasuredWorldOptions.why`), written
    *  by the hold only while a reader is open (`../../diagnostic/why/image.ts`). */
   why?: WhyRecord

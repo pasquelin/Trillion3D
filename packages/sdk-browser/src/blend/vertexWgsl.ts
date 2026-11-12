@@ -7,6 +7,7 @@ import {
   TRI_MATERIAL_SHIFT,
   TRI_RESPONSIVE_SHIFT,
   VERTEX_LISTS_WGSL,
+  VERTEX_READS_COPY_WGSL,
   VERTEX_READS_WGSL,
   WORDS,
   vsOutWgsl,
@@ -49,6 +50,7 @@ import { NO_WPO, wpoKey, type WpoSet } from '../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../visibility/shader/wpoGraphWgsl.ts'
 import { translucencyLightingFlags } from '../lighting/translucency/modeWgsl.ts'
 import { blendShadingFlags } from './shaderSurface.ts'
+import { BLEND_COPY_LANE_WGSL } from './copyLane.ts'
 
 /** The pass's flags an item's own carry beside its row's: every bit of the view's but the diagnostic view's
  *  code (`DIAGNOSTIC_CODE_SHIFT`), which a fragment reads from `uni.viewFlags` where the pixel model's number
@@ -140,7 +142,9 @@ const LAYOUTS = {
  * program that reads the fog per vertex, and the clouds where it reads them (`cloudVertexText`): the stage
  * works the fog out at each vertex (`fogLaidFar`) and, with the clouds, reads their shade (`cloudShadeAt`) and
  * the cloud image (`cloudFogOver`), and hands them over as two extras of its output (`cloudVertexText.ts`,
- * `vertexExtras.ts`). With `graphs`, a graph item's colour lane is its vertex colour alone.
+ * `vertexExtras.ts`). With `graphs`, a graph item's colour lane is its vertex colour alone; where the words say a graph
+ * of the module reads what a copy of a model's instances carries (`CloudVertexText.copies`), the fourth lane of the
+ * barycentric weights hands it over (`copyLane.ts`).
  */
 export const blendVertexWgsl = (
   lobes: boolean,
@@ -149,7 +153,8 @@ export const blendVertexWgsl = (
   wpo: WpoSet = NO_WPO,
   graphs = false,
 ) => {
-  const layout = LAYOUTS[lobes ? 'lobed' : 'lobeless']
+  const layout = LAYOUTS[lobes ? 'lobed' : 'lobeless'],
+    copies = clouds.copies === true
   const moved = wpo.programs.length > 0
   return wgslBlock(
     `blendVertexWgsl(${lobes}${clipping ? `, ${clipping}` : ''}${clouds.key}${moved ? `, offsets ${wpoKey(wpo)}` : ''}${graphs ? ', graphs' : ''})`,
@@ -157,10 +162,10 @@ export const blendVertexWgsl = (
       PAGE_GEOMETRY_WGSL,
       NORMAL_TRANSFORM_WGSL,
       unitOrZero,
-      VERTEX_READS_WGSL,
+      copies ? VERTEX_READS_COPY_WGSL : VERTEX_READS_WGSL,
       ...layout.read,
       VERTEX_LISTS_WGSL,
-      vsOutWgsl(layout.uv, layout.ids, clipping, clouds.extras, clouds.ordered),
+      vsOutWgsl(layout.uv, layout.ids, clipping, clouds.extras, clouds.ordered, copies),
       DIAGNOSTIC_PALETTE_WGSL,
       BLEND_DIAGNOSTIC_CODE_WGSL,
       BLEND_RESPONSIVE_WGSL,
@@ -176,16 +181,19 @@ export const blendVertexWgsl = (
       ...clouds.declared,
       ...(clipping ? [planeDistance] : []),
       ...(moved ? [wpoGraphWgsl(wpo)] : []),
+      ...(copies ? [BLEND_COPY_LANE_WGSL] : []),
     ],
-    `${blendVertexStage(layout, clipping, clouds, moved, graphs)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
+    `${blendVertexStage(layout, clipping, clouds, moved ? offsetPage(layout.page, wpo, copies) : '', graphs, copies)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
   )
 }
 
-/** What a module that moves vertices adds to the page its vertex stage builds from the item: its world,
- *  its surface's record and the words of its offset (`wpo` and the three beside it), which
- *  `pagePosition` reads the offset from; a record without an offset program has none. */
-const WPO_PAGE = (layoutPage: string) =>
-  `page.world=it.world;page.wpo=it.wpo;page.wpoDisableSq=it.wpoDisableSq;page.wpoCentre=it.wpoCentre;page.wpoMost=it.wpoMost;${layoutPage ? '' : 'page.material=it.material;'}`
+/** What a module that moves vertices by `wpo` adds to the page its vertex stage builds from the item:
+ *  its world, its surface's record and the words of its offset (`wpo` and the three beside it), which
+ *  `pagePosition` reads the offset from, and where an offset reads what a copy of a model's instances
+ *  carries, the copy's random number and fade, as the raster's decode gives them; a record without an
+ *  offset program has none. */
+const offsetPage = (layoutPage: string, wpo: WpoSet, copies: boolean) =>
+  `page.world=it.world;page.wpo=it.wpo;page.wpoDisableSq=it.wpoDisableSq;page.wpoCentre=it.wpoCentre;page.wpoMost=it.wpoMost;${layoutPage ? '' : 'page.material=it.material;'}${copies && wpo.programs.some((program) => program.uses.instance) ? 'page.random=it.random;page.fade=it.fade;' : ''}`
 
 /** The cluster's span, the corners of its triangle and its facing; a padding lane reads none. */
 const VERTEX_PAGE = ` let span=clusterSpans[slot.y];
@@ -203,7 +211,7 @@ const VERTEX_PAGE = ` let span=clusterSpans[slot.y];
 
 /** The corner's colour, position, diagnostics and frame, the clouds' values (`clouds`, `cloudVertexText.ts`)
  *  written once it has its place. */
-const vertexCorner = (clouds: CloudVertexText) => ` let v=corners[local%3u];
+const vertexCorner = (clouds: CloudVertexText, copies: boolean) => ` let v=corners[local%3u];
  // The material colour times the vertex colour, alpha included, as the forward path reads it.
  if((flags&${itemFlags.FLAG_HAS_COLOR}u)!=0u){out.color*=pageColor(page,h,v);}
  let p=pagePosition(page,h,v);
@@ -227,7 +235,7 @@ const vertexCorner = (clouds: CloudVertexText) => ` let v=corners[local%3u];
   if(blendDiagnosticCode(uni.viewFlags)==${DIAGNOSTIC_VIEWS.hlod.code}u){out.${WORDS.diagId}=diagnosticDrawnAs(out.${WORDS.diagId},(it.flags>>${ITEM_HLOD.shift}u)&${ITEM_HLOD.mask}u);}
   if(blendDiagnosticCode(uni.viewFlags)==${DIAGNOSTIC_VIEWS['screen-error'].code}u){out.${WORDS.diagId}=bitcast<u32>(diagnosticWorldError(out.${WORDS.diagId},it.world));}
  }
- ${clouds.vertexLanes}out.bary=cornerBarycentric(local%3u);
+ ${clouds.vertexLanes}out.bary=${copies ? 'vec4f(cornerBarycentric(local%3u),blendCopyLane(it))' : 'cornerBarycentric(local%3u)'};
  out.normal=vec4f(vec3f(0.0),out.normal.w);
  if((flags&${itemFlags.FLAG_HAS_NORMAL}u)!=0u){out.normal=vec4f(xformNormal(it.world,pageNormal(page,h,v)),out.normal.w);}
  out.tangent=vec4f(vec3f(0.0),out.tangent.w);out.bitangent=vec4f(vec3f(0.0),out.bitangent.w);
@@ -257,8 +265,9 @@ const blendVertexStage = (
   { ids, word, page, write }: (typeof LAYOUTS)['lobed'],
   clipping: Clipping | undefined,
   clouds: CloudVertexText,
-  moved: boolean,
+  offsets: string,
   graphs: boolean,
+  copies: boolean,
 ) => `@vertex fn vs(@builtin(vertex_index) vertexIndex:u32,@builtin(instance_index) instance:u32)->${clipReturnType('VSOut', clipping)}{
  var out:VSOut;
  let slot=planInstances[(vertexIndex>>uni.vertexShift)+instance];
@@ -267,7 +276,7 @@ const blendVertexStage = (
  let local=vertexIndex&lowBits(uni.vertexShift);
  let flags=(it.flags&${ITEM_FLAG_BITS}u)|(uni.viewFlags&${VIEW_FLAGS_OF_ITEM}u);
  var page:PageInfo;
- page.flags=flags;page.vertexBase=it.vertexBase;page.deform=it.deform;${page}${moved ? WPO_PAGE(page) : ''}
+ page.flags=flags;page.vertexBase=it.vertexBase;page.deform=it.deform;${page}${offsets}
 ${VERTEX_PAGE}
  // A padding or dropped lane leaves the clip volume; every output but \`material\` and the normal stays zero, as declared.
  if(local>=count||facing==${FACING_DROP}u){out.position=vec4f(0.0,0.0,2.0,1.0);out.normal=vec4f(0.0,0.0,1.0,0.0);return ${clipReturn('VSOut', clipping, 'out', '1.0')};}
@@ -283,7 +292,7 @@ ${VERTEX_PAGE}
  out.pbr=vec4f(m.roughness,m.metalness,m.normalScale,select(m.normalScaleY,m.tangentNormalScaleY,(it.flags&${itemFlags.FLAG_HAS_TANGENT}u)!=0u));
  out.emissive=vec4f(m.emissive,f32(m.subsurfaceMap));
  out.normal.w=m.subsurface.x;out.tangent.w=m.subsurface.y;out.bitangent.w=m.subsurface.z;
-${vertexCorner(clouds)}
+${vertexCorner(clouds, copies)}
  ${write}
  return ${clipReturn('VSOut', clipping, 'out', 'planeDistance(uni.clipPlane,out.view)')};
 }`

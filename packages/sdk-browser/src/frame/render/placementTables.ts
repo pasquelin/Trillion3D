@@ -5,6 +5,9 @@ import { rowWrittenAs } from '../prepare/worldRoot.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { viewDistanceFactor } from '../../../../sdk-core/src/contracts/cutOptions.ts'
+import { families } from '../../session/host/families.ts'
+import { rowCopyCentre } from '../../placement/rows/rows.ts'
 
 /**
  * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
@@ -25,6 +28,13 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
     pageBase: (rank) => layout.placement.baseOfRoot[rank] ?? 0,
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,
     pageCount: (rank) => layout.selectionRoots[rank]?.pages.length ?? 0,
+    row: (rank) => layout.selectionRoots[rank]?.placement,
+    centre: (rank, into) => rowCopyCentre(layout.selectionRoots[rank]?.placement, into),
+    drawsCopy(fades) {
+      rt.vis.drawsCopies = true
+      if (fades) rt.vis.fadesCopies = true
+    },
+    cullMoved: (rank) => rt.run.gpuSelection?.cullPointMoved(rank),
   }
 }
 
@@ -32,8 +42,9 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
  * The placements' records and the deformed results of their pages sent to the GPU, before the cut
  * and the decode read them: made at their first image, larger when the placements or the results
  * grew — the whole table sent again then, and whenever the cut was made again, whose page
- * indices the records name (`infoShift`) —, the records marked since sent in runs. Returns whether
- * they are in place.
+ * indices the records name (`infoShift`) —, the records marked since sent in runs; in a session
+ * that draws copies that fade, named to the cut, which culls such a copy at its centre from them
+ * (`GpuSelection.drawCopies`). Returns whether they are in place.
  */
 export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis, run } = rt,
@@ -61,6 +72,7 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
         size: grownLength(held?.outputs.size ?? 0, wantOutputs),
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       }),
+      fades: held?.fades,
     }
     whole = true
   }
@@ -69,8 +81,51 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   whole ||= cutHeld.get(gpu) !== run.gpuSelection
   cutHeld.set(gpu, run.gpuSelection)
   host.flush(device, gpu.buffer, gpu.outputs, whole)
+  // A session that draws no copy holds no table of fade groups and its decode binds none; one that
+  // draws no copy that fades culls as it did before copies, one that does culls such a copy at its
+  // whole copy's centre.
+  if (!vis.drawsCopies) return true
+  sendFades(rt, device, gpu)
+  if (vis.fadesCopies) run.gpuSelection.drawCopies(gpu.buffer)
   return true
 }
 
 /** The cut each table of records was last made for. */
 const cutHeld = new WeakMap<object, object>()
+
+/** No copy's fade group: the table's word 0, none. */
+const NO_FADES = new Uint32Array(1)
+
+const fadeBuffer = (device: GPUDevice, size: number) =>
+  device.createBuffer({
+    label: 'Trillion3D copies fade groups',
+    size,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  })
+
+/** The copies' fade groups at the view's distance scale (`copyFades.ts`), the one table the
+ *  decode, the translucent items and the path tracer read; none before the session draws a copy
+ *  (`WebgpuVisState.drawsCopies`). */
+export const copyFadesOf = (rt: WebgpuPagesCore) =>
+  rt.vis.drawsCopies ? families.modelCopies.get()?.fadeTable(viewDistanceFactor(rt), rt) : undefined
+
+/** The fade groups' table each buffer last held (`copyFades.ts`). */
+const fadesHeld = new WeakMap<GPUBuffer, Uint32Array>()
+
+/** The copies' fade groups at the view's distance scale sent where they are another table than the
+ *  buffer holds — a group made or let go, a new scale —, the buffer made at the first, grown when
+ *  short. A few words: no record is made again. */
+function sendFades(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  gpu: NonNullable<WebgpuPagesRuntime['vis']['placementGpu']>,
+) {
+  const table = copyFadesOf(rt) ?? NO_FADES
+  if (gpu.fades && fadesHeld.get(gpu.fades) === table) return
+  if (!gpu.fades || gpu.fades.size < table.byteLength) {
+    if (gpu.fades) retire(device, gpu.fades)
+    gpu.fades = fadeBuffer(device, grownLength(gpu.fades?.size ?? 0, table.byteLength))
+  }
+  device.queue.writeBuffer(gpu.fades, 0, table)
+  fadesHeld.set(gpu.fades, table)
+}

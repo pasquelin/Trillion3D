@@ -1,33 +1,32 @@
-// A pool's buffers brought to the shape the page gave it while it lives (`ParticlePool.reshape`,
-// `webgpuParticles.ts`), as Niagara reallocates an emitter's data in place: another capacity, a state
-// of that size, the newest live particles copied into it at the slots their birth numbers name, so
-// the ring goes on where it stood; other births an image, partial windows of that count; a space
-// switched, every live particle re-expressed in the new frame by one dispatch over the window, the
-// first of the image's pass (`reframeWgsl.ts`). What is replaced is retired, never destroyed under
-// the image that copies from it (`../../gpu/core/frameRetire.ts`). Nothing is made at an image where
-// the shape holds, and the effect is drawn at every image, before and after: no frame without it.
-import { PARTICLE_FLOATS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+// A pool brought to the shape the page gave it while it lives (`ParticlePool.reshape`,
+// `webgpuParticles.ts`), as Niagara reallocates an emitter's data in place: another capacity, a room
+// of that size in its arena — in another where its own cannot grow so far —, the newest live
+// particles carried into it at the slots their birth numbers name (`arenas.ts`), so the ring goes on
+// where it stood; other births an image, nothing: its arena's partial windows hold a pool's births
+// up to its capacity; a space switched, every live particle re-expressed in the new frame by one
+// dispatch over its window, the first of the image's pass (`reframeWgsl.ts`). What is replaced is
+// retired, never destroyed under the image that copies from it (`../../gpu/core/frameRetire.ts`).
+// Nothing is made at an image where the shape holds, and the effect is drawn at every image, before
+// and after: no frame without it.
+import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { settleFrame } from '../../../../sdk-core/src/fluids/poolShape.ts'
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { dispatchGrid } from '../../gpu/dispatch/grid.ts'
-import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { particleGroups, PARTICLE_STATE_HEAD } from './particlesWgsl.ts'
-import { partialsBuffer, stateBuffer } from './poolBuffers.ts'
-import type { PoolBuffers, PoolState } from './poolModules.ts'
-import { REFRAME_BYTES } from './reframeWgsl.ts'
+import { particleGroups } from './particlesWgsl.ts'
+import { giveRows, type PoolState } from './poolModules.ts'
+import { queueWindow } from './poolBuffers.ts'
+import type { Arenas } from './arenas.ts'
+import { memberArgsAt } from './arena.ts'
+import { WINDOW_BYTES } from './stateWgsl.ts'
+import { REFRAME } from './reframeWgsl.ts'
+import type { StepSlots } from './stepSlots.ts'
 
-/** Bytes of one particle's slot. */
-const SLOT_BYTES = PARTICLE_FLOATS * 4
-/** The byte a slot starts at in a pool's state. */
-const slotAt = (slot: number) => PARTICLE_STATE_HEAD + slot * SLOT_BYTES
-
-/** The words written for a window and its dispatch, and for a re-expression, kept: a reshape
- *  allocates nothing but the buffers it makes. */
-const head = new Uint32Array(PARTICLE_STATE_HEAD / 4),
+/** The words written for a window and its dispatch (`writeWindow`, then copied by the queue at
+ *  `queueWindow`'s call), and a column of a turn (`writeRows`), kept: a reshape allocates nothing
+ *  but the carry it asks. */
+const head = new Uint32Array(WINDOW_BYTES / 4),
   groups = new Uint32Array(3),
-  rows = new Float32Array(REFRAME_BYTES / 4),
   column = new Float64Array(3)
 
 /** Writes into `head` the window the newest `count` of `born` births span in a ring of `now` slots,
@@ -44,122 +43,82 @@ function writeWindow(born: number, count: number, now: number, vertices: number)
   groups[2] = 1
 }
 
-/** Copies the newest `count` of the `born` births `from`'s ring of `was` slots holds into `into`'s of
- *  `now`, each from slot `birth mod was` to slot `birth mod now`, in runs neither ring wraps
- *  inside: three copies at most. */
-function carry(
-  encoder: GPUCommandEncoder,
-  from: GPUBuffer,
-  was: number,
-  into: GPUBuffer,
-  now: number,
-  born: number,
-  count: number,
-) {
-  for (let birth = born - count, left = count; left > 0;) {
-    const source = birth % was,
-      target = birth % now,
-      run = Math.min(left, was - source, now - target)
-    encoder.copyBufferToBuffer(from, slotAt(source), into, slotAt(target), run * SLOT_BYTES)
-    birth += run
-    left -= run
-  }
-}
-
-/** `kept`'s state made again at `pool`'s capacity in `encoder`, the newest live particles that fit
- *  carried into it (`carry`), its window and dispatch written for them, its ring's next slot the
- *  one its next birth names; its sort's words and list, sized by the capacity, and every group
- *  that binds the state made again at their next use. */
-function resizeState(
+/**
+ * `kept` brought to `pool`'s capacity where the page changed it (`ParticlePool.reshape`): a room of
+ * that capacity among `arenas`, the newest live particles that fit carried into it at the arenas'
+ * next `prepare`, its window and dispatch written for them, its ring's next slot the one its next
+ * birth names; where its arena changed, its rows of the one it left given back, its modules written
+ * anew in the other at the image's refresh (`refreshModules`); its sort's words and list, sized by
+ * the capacity, given back, and the groups that bind its place made again at their next use. Run
+ * before the image steps or draws the pool.
+ */
+export function reshapeState(
   device: GPUDevice,
-  encoder: GPUCommandEncoder,
+  arenas: Arenas,
   pool: ParticlePool,
   kept: PoolState,
 ) {
-  const { ring, capacity: was } = kept,
+  const { ring, capacity: was, arena } = kept,
     now = pool.capacity,
     count = Math.min(was, now, ring.born)
+  if (arenas.reshape(kept, was, now, ring.born, count)) giveRows(arena, kept)
   writeWindow(ring.born, count, now, kept.vertices)
-  const from = kept.state
-  kept.state = stateBuffer(device, pool, head)
-  carry(encoder, from, was, kept.state, now, ring.born, count)
-  device.queue.writeBuffer(kept.args, 0, groups)
+  queueWindow(device, kept, head, groups)
   ring.cursor = ring.born % now
-  for (const gone of [from, kept.sortWords, kept.sortList]) if (gone) retire(device, gone)
-  kept.sortWords = kept.sortList = undefined
-  kept.sortGroup = kept.counter = kept.reframeGroup = undefined
+  kept.capacity = now
+  for (const gone of [kept.sortWords, kept.sortList]) if (gone) retire(device, gone)
+  kept.sortWords = kept.sortList = kept.sortGroup = undefined
   // The draw's group, made again at its next draw.
   kept.depth = undefined
 }
 
-/**
- * `kept` brought in `encoder` to `pool`'s capacity and births an image where the page changed them
- * (`ParticlePool.reshape`): its state made again for another capacity, the live particles carried
- * (`resizeState`); its partial windows for either; the step's and the bound's groups made again at
- * their next use. Run before the image steps or draws the pool.
- */
-export function reshapeState(
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  pool: ParticlePool,
-  kept: PoolState,
-) {
-  const resized = kept.capacity !== pool.capacity
-  if (!resized && kept.emitPerFrame === pool.emitPerFrame) return
-  if (resized) resizeState(device, encoder, pool, kept)
-  retire(device, kept.partials)
-  kept.partials = partialsBuffer(device, pool)
-  kept.capacity = pool.capacity
-  kept.emitPerFrame = pool.emitPerFrame
-  kept.group = undefined
-  kept.generation = -1
-}
-
-/** Writes into `rows` the move `pool.reframe` as three rows of its turn, each with its shift. */
-function writeRows(pool: ParticlePool) {
-  const { turn, shift } = pool.reframe
+/** Writes at word `base` of `floats` the move `pool.reframe` as three rows of its turn, each with
+ *  its shift. */
+function writeRows(floats: Float32Array, base: number, pool: ParticlePool) {
+  const { turn, shift } = pool.reframe,
+    at = base + REFRAME.at.rows
   for (let axis = 0; axis < 3; axis++) {
     rotateByQuaternion(column, turn, +(axis === 0), +(axis === 1), +(axis === 2))
-    for (let row = 0; row < 3; row++) rows[row * 4 + axis] = column[row]
+    for (let row = 0; row < 3; row++) floats[at + row * 4 + axis] = column[row]
   }
-  for (let row = 0; row < 3; row++) rows[row * 4 + 3] = shift[row]
+  for (let row = 0; row < 3; row++) floats[at + row * 4 + 3] = shift[row]
 }
 
 /** Readies `kept`'s re-expression where `pool`'s space switched since its last (`reframes`): the
- *  move's words written, its group made at the first; the move settled on the pool. Whether one is
- *  due: the image's pass then dispatches it first (`encodeReframes`). */
-export function reframeState(buffers: PoolBuffers, pool: ParticlePool, kept: PoolState) {
+ *  move's words written into slot `slot` of the image's words `words` — its rows, the pool's member
+ *  and first slot —, the move settled on the pool. Whether one is due: the image's pass then
+ *  dispatches it first (`encodeReframes`). */
+export function reframeState(words: StepSlots, slot: number, pool: ParticlePool, kept: PoolState) {
   if (kept.reframes === pool.reframes) return false
-  const { device, reframeLayout } = buffers
-  writeRows(pool)
-  kept.reframeWords ??= device.createBuffer({
-    label: `${PARTICLES_PASS} reframe`,
-    size: REFRAME_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(kept.reframeWords, 0, rows)
-  kept.reframeGroup ??= device.createBindGroup({
-    label: `${PARTICLES_PASS} reframe`,
-    layout: reframeLayout,
-    entries: sequentialEntries([{ buffer: kept.reframeWords }, { buffer: kept.state }]),
-  })
+  const { floats, uints } = words.reserve(slot),
+    base = words.base(slot)
+  writeRows(floats, base, pool)
+  uints[base + REFRAME.at.member] = kept.member
+  uints[base + REFRAME.at.base] = kept.slots.start
   kept.reframes = pool.reframes
   settleFrame(pool.reframe)
   return true
 }
 
-/** The re-expressions of `states` in `computing`, ahead of their steps, each over the window its
- *  last `bound` wrote — the dispatch read by the GPU. Returns the dispatches. */
+/** The image's re-expressions in `computing`, ahead of their steps: the first `reframes` of
+ *  `reframed`, each with its words at slot `reframeSlots[at]` of the image's `words`, over the
+ *  window its last `bound` wrote — the dispatch read by the GPU. Returns the dispatches. */
 export function encodeReframes(
   computing: GPUComputePassEncoder,
   pipeline: GPUComputePipeline,
-  states: readonly PoolState[],
+  {
+    reframed,
+    reframeSlots,
+    reframes,
+  }: { reframed: readonly PoolState[]; reframeSlots: readonly number[]; reframes: number },
+  words: StepSlots,
 ) {
-  if (!states.length) return 0
+  if (!reframes) return 0
   computing.setPipeline(pipeline)
-  for (const kept of states) {
-    computing.setBindGroup(0, kept.reframeGroup!)
-    computing.dispatchWorkgroupsIndirect(kept.args, 0)
+  for (let at = 0; at < reframes; at++) {
+    const { arena, member } = reframed[at]
+    computing.setBindGroup(0, arena.groups!.reframe, words.offset(reframeSlots[at]))
+    computing.dispatchWorkgroupsIndirect(arena.args, memberArgsAt(member))
   }
-  return states.length
+  return reframes
 }

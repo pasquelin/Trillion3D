@@ -13,6 +13,7 @@ import type {
 import type {
   RagdollBehaviourId,
   RagdollState,
+  RagdollStimulus,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { refuseRagdollProblems } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 import {
@@ -22,6 +23,7 @@ import {
   RAGDOLL_MODES,
   type RagdollMode,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+import type { RagdollActName } from '../../../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type {
   RagdollMeasures,
@@ -30,6 +32,7 @@ import type {
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { ActControl } from './ragdollAct.ts'
 import { bindAsset } from './ragdollBind.ts'
 import { frozenCopy } from './ragdollFrozen.ts'
 import { createGetUp } from './ragdollGetUp.ts'
@@ -50,6 +53,7 @@ import {
 import { TuningControl } from './ragdollTune.ts'
 import type {
   Ragdoll,
+  RagdollActOptions,
   RagdollDamping,
   RagdollEvent,
   RagdollGetUpClips,
@@ -115,9 +119,10 @@ export class RagdollHandle implements Ragdoll {
   #hold: number = RAGDOLL_CONTROLS.hold.default
   readonly #reflexes = new ReflexControl(() => this._asked())
   readonly #damping = new DampingControl(() => this._asked())
-  /** Where its head and hands reach (`ragdollReach.ts`), and its tuning (`ragdollTune.ts`): each
-   *  written by the frame that follows a change. */
+  /** Where its head and hands reach (`ragdollReach.ts`), what it is asked to do (`ragdollAct.ts`),
+   *  and its tuning (`ragdollTune.ts`): each written by the frame that follows a change. */
   readonly _reach = new ReachControl(() => this._session?.invalidate())
+  readonly _acts = new ActControl(() => this._session?.invalidate())
   readonly _tuning: TuningControl
   readonly #events = new Map(RAGDOLL_EVENTS.map((event) => [event, createListeners()]))
   getUpClips: RagdollGetUpClips | null = null
@@ -135,6 +140,8 @@ export class RagdollHandle implements Ragdoll {
   /** A recovery asked and not yet begun: its seconds. A mode set asks one of none: a recovery or a
    *  get-up going on ends at once. */
   _recover: number | null = null
+  /** Whether a recovery goes on: its pose still blending back into the animation (`frameMade`). */
+  _recovering = false
   /** The hits and shots asked and not yet written (`ragdollStrikes.ts`). */
   readonly _strikes: Strike[] = []
   /** The pose its parts are framed on the animation by while none of its bodies stood
@@ -148,6 +155,9 @@ export class RagdollHandle implements Ragdoll {
   _engines: readonly number[] | null = null
   _scale = 1
   _status = 0
+  /** Its parts whose joint is broken, a bit a part by its rank, as the simulation last told
+   *  (`RagdollPartControl.broken`). */
+  _broken = 0
   _demoted = false
   /** As its last made ragdoll was let go of (`dropMade`): where the animation held its root
    *  (world, metres), and whether the level of detail had let it go — its bodies asleep for that,
@@ -188,6 +198,11 @@ export class RagdollHandle implements Ragdoll {
   get parts() {
     return this.#parts
   }
+  /** Its part whose body the engine id `id` names while it is made, else `null`: what a scene
+   *  query that met one of its bodies tells (`BodySlots.partOf`). */
+  _partOf(id: number): RagdollPartControl | null {
+    return this.#parts[this._engines?.indexOf(id) ?? -1] ?? null
+  }
   get mode() {
     return this.#mode
   }
@@ -196,6 +211,7 @@ export class RagdollHandle implements Ragdoll {
       throw new RangeError(`A ragdoll's mode is one of ${RAGDOLL_MODES.join(', ')}, not ${mode}.`)
     // Any mode set ends a recovery going on; the drive is asked again for a change alone.
     this._recover = 0
+    this._recovering = false
     if (mode === this.#mode) return
     this.#mode = mode
     this._asked()
@@ -238,6 +254,11 @@ export class RagdollHandle implements Ragdoll {
     this._tuning.set(patch)
     if (this._tuning.changes !== was) this._session?.invalidate()
   }
+  resetTuning() {
+    const was = this._tuning.changes
+    this._tuning.forget(this.#asset)
+    if (this._tuning.changes !== was) this._session?.invalidate()
+  }
   get measures() {
     return this._measures ?? measuresOf(this)
   }
@@ -254,13 +275,15 @@ export class RagdollHandle implements Ragdoll {
     return this._demoted
   }
   is(state: RagdollState) {
-    return ragdollIs(this._status, this.#mode, state)
+    // A recovery asked of a made ragdoll begins at its next frame: it is on its way already.
+    const recovering = this._recovering || (!!this._session && !!this._recover)
+    return ragdollIs(this._status, this.#mode, state, recovering)
   }
   perform(id: RagdollBehaviourId, params?: RagdollPerformParams) {
     performBehaviour(this, id, params)
   }
-  show(id: RagdollBehaviourId, params?: RagdollPerformParams) {
-    showBehaviour(this, id, params)
+  show(id: RagdollBehaviourId, params?: RagdollPerformParams, stimulus?: RagdollStimulus) {
+    showBehaviour(this, id, params, stimulus)
   }
   part(which: number | RagdollRole, side?: -1 | 0 | 1): RagdollPartControl {
     const found =
@@ -279,16 +302,30 @@ export class RagdollHandle implements Ragdoll {
     this.#asset.parts.forEach((p, k) => p.parent >= 0 && under.has(p.parent) && under.add(k))
     return this.parts.filter(({ index }) => under.has(index) && (includeSelf || index !== top))
   }
-  hit(point: XYZLike, impulse: XYZLike): RagdollPartControl {
+  hit(point: XYZLike, impulse: XYZLike, part?: RagdollPartControl | number): RagdollPartControl {
     const at = finiteXyz('hit point', point),
       push = finiteXyz('hit impulse', impulse)
-    return this._strike(this.#nearest(at), at, push, null)
+    return this._strike(this.#struck('hit', at, part), at, push, null)
   }
-  shot(point: XYZLike, impulse: XYZLike, reactions?: Partial<RagdollShotReactions>) {
+  shot(
+    point: XYZLike,
+    impulse: XYZLike,
+    reactions?: Partial<RagdollShotReactions>,
+    part?: RagdollPartControl | number,
+  ) {
     const at = finiteXyz('shot point', point),
       push = finiteXyz('shot impulse', impulse),
       reacts = shotReactions(reactions)
-    return this._strike(this.#nearest(at), at, push, reacts)
+    return this._strike(this.#struck('shot', at, part), at, push, reacts)
+  }
+  /** The rank of the part a `what` at `at` (world) strikes: `part`'s — one of its own, or its rank
+   *  —, else the nearest's; a `RangeError` for a part not its own. */
+  #struck(what: string, at: readonly number[], part?: RagdollPartControl | number) {
+    if (part === undefined) return this.#nearest(at)
+    const rank = typeof part === 'number' ? part : part.index
+    if (this.#parts[rank] === undefined || (typeof part !== 'number' && this.#parts[rank] !== part))
+      throw new RangeError(`A ragdoll's ${what} is on one of its parts, not ${rank}.`)
+    return rank
   }
   /** The rank of the part whose capsule, as it stands, is nearest `point` (world). */
   #nearest(point: readonly number[]) {
@@ -331,6 +368,12 @@ export class RagdollHandle implements Ragdoll {
     this._reach.release(side)
     // Nothing left to grab, a grip its new bodies were to take again is let go.
     if (!this._reach.grabbing) this._regrip = false
+  }
+  act(name: RagdollActName, options: RagdollActOptions | null = {}) {
+    this._acts.act(name, options, this.#parts.length)
+  }
+  acting(name: RagdollActName) {
+    return this._acts.acting(name)
   }
   fall() {
     this.mode = 'limp'
@@ -390,11 +433,13 @@ export class RagdollHandle implements Ragdoll {
   }
   /** The simulation told `status`: the events of the bits that rose are told, in the order a fall
    *  goes; settled once, asleep or at rest; each hand's grip that fell marked opened on its reach
-   *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). */
-  _told(status: number) {
+   *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). `broken`: its
+   *  parts whose joint is broken, a bit a part. */
+  _told(status: number, broken = 0) {
     const was = this._status,
       rose = status & ~was
     this._status = status
+    this._broken = broken
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
     this._reach.opened(was & ~status)

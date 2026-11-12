@@ -43,6 +43,7 @@ import {
   frameTableWgsl,
 } from '../../../../geometry/dag/frameTable.ts'
 import { OUTSIDE_DRAW_DISTANCES_WGSL } from '../../../../geometry/dag/shader/drawDistanceWgsl.ts'
+import { copyRecordsWgsl } from '../../../../geometry/dag/shader/copyCullWgsl.ts'
 import { DAG_RECORD_WGSL } from '../../../../geometry/dag/shader/recordWgsl.ts'
 import { worldGateWgsl } from '../../../../geometry/dag/shader/worldGateWgsl.ts'
 import { DAG_MARK_OF_WGSL } from '../../../../geometry/dag/shader/levelWgsl.ts'
@@ -268,40 +269,50 @@ const CASTER_RESIDENT_WORDS_WGSL = wgslFn(
   'fn residentWords()->u32{return ceilDiv(params.pageCount,32u);}',
 )
 
+/** The binding of the placements' records in the candidates of a session that draws copies of
+ *  models' instances that fade (`copyCullWgsl.ts`): a session that draws none binds none. */
+export const VSM_RENDER_COPIES_BINDING = 8
+
 /**
  * What a candidates kernel reads — group 0: 0 params (uniform, dynamic), 1 the clusters' records, 2
  * the placements' words, 3 the placements' world boxes, 4 the list of casters it writes, 5 the
- * candidates (rw), 6 the counters (rw atomic), 7 the clusters' edges; group 1 the cut's tables (`VSM_RENDER_WORLD_WGSL`).
+ * candidates (rw), 6 the counters (rw atomic), 7 the clusters' edges, and 8 the placements' records
+ * in a session that draws copies that fade (`VSM_RENDER_COPIES_BINDING`); group 1 the cut's tables (`VSM_RENDER_WORLD_WGSL`).
+ * Its text as a session that draws no copy of a model's instances that fades runs it, or (`copies`)
+ * one that draws some: there, a copy that fades is measured from the main view's eye to its whole
+ * copy's centre (`copyCullCentre`), as the camera's cut measures it (`DAG_DRAW_DISTANCE_COPIES_WGSL`).
  */
-const VSM_RENDER_CASTERS_WGSL = wgslBlock(
-  'VSM_RENDER_CASTERS_WGSL',
-  [
-    PAGE_INFO_STRUCT_WGSL,
-    VSM_RENDER_PARAMS_WGSL,
-    VISIBLE_LAYOUT_WGSL,
-    FLOAT32_MAX,
-    matrixWindingCw,
-    VSM_RENDER_WORLD_WGSL,
-    OUTSIDE_DRAW_DISTANCES_WGSL,
-    TESSELLATED_FLAGS_WGSL,
-    DAG_MARK_OF_WGSL,
-    markReachWgsl,
-    casterReachWgsl,
-    DAG_RECORD_WGSL,
-    CASTER_RESIDENT_WORDS_WGSL,
-    NO_INDEX,
-    dAdd,
-    dSub,
-    fromF32,
-    doubleAsSingle,
-    splitDouble,
-    VSM_CASTER_SPHERE_WGSL,
-    VSM_PREV_SHIFT_WGSL,
-    DAG_AXIS_SCALES_WGSL,
-    ROOT_WORDS_WGSL,
-    LIGHTING_CHANNELS_WGSL,
-  ],
-  `
+const vsmRenderCastersWgsl = (copies: boolean) =>
+  wgslBlock(
+    copies ? 'VSM_RENDER_CASTERS_COPIES_WGSL' : 'VSM_RENDER_CASTERS_WGSL',
+    [
+      PAGE_INFO_STRUCT_WGSL,
+      VSM_RENDER_PARAMS_WGSL,
+      VISIBLE_LAYOUT_WGSL,
+      FLOAT32_MAX,
+      matrixWindingCw,
+      VSM_RENDER_WORLD_WGSL,
+      OUTSIDE_DRAW_DISTANCES_WGSL,
+      TESSELLATED_FLAGS_WGSL,
+      DAG_MARK_OF_WGSL,
+      markReachWgsl,
+      casterReachWgsl,
+      DAG_RECORD_WGSL,
+      CASTER_RESIDENT_WORDS_WGSL,
+      NO_INDEX,
+      dAdd,
+      dSub,
+      fromF32,
+      doubleAsSingle,
+      splitDouble,
+      VSM_CASTER_SPHERE_WGSL,
+      VSM_PREV_SHIFT_WGSL,
+      DAG_AXIS_SCALES_WGSL,
+      ROOT_WORDS_WGSL,
+      LIGHTING_CHANNELS_WGSL,
+      ...(copies ? [copyRecordsWgsl(0, VSM_RENDER_COPIES_BINDING)] : []),
+    ],
+    `
 ${CLUSTER_INFO.wgsl}
 ${CLUSTER_LAYOUT.wgsl}
 @group(0) @binding(0) var<uniform> params:VsmRenderParams;
@@ -424,7 +435,7 @@ fn vsmRenderCaster(i:u32,w:u32){
  let own=cluster.sphere;
  let ownRel=(pose*vec4f(own.xyz,1.0)).xyz;
  let object=vsmRenderObject(w,vec4f(ownRel,own.w*stretch+reach),reach);
- if(vsmRenderOutsideDrawDistance(w,object.xyz)){return;}
+ if(vsmRenderOutsideDrawDistance(w,${copies ? 'copyCullCentre(w,pose,object.xyz)' : 'object.xyz'})){return;}
  let flipped=matrixWindingCw(pose)!=((record.flags&${FLAG_BACK}u)!=0u);
  var page:PageInfo;
  page.flags=record.flags;
@@ -482,14 +493,14 @@ fn vsmRenderCaster(i:u32,w:u32){
  casters[at+1u]=w;
  casters[at+2u]=0u;
 }`,
-)
+  )
 
-/** The casters' kernel: a thread a page the descent listed (`VSM_RENDER_CASTERS_WGSL`). */
+/** The casters' kernel: a thread a page the descent listed (`vsmRenderCastersWgsl`). */
 export const VSM_RENDER_CASTERS_ENTRY = 'vsmRenderCandidates'
-/** The casters of the frame (`VSM_RENDER_CASTERS_WGSL`): one thread a page the descent listed, from
+/** The casters of the frame (`vsmRenderCastersWgsl`): one thread a page the descent listed, from
  *  the first it listed in the running pass (`VSM_RENDER_COUNT_LISTED_FIRST`, none in the main
- *  pass) up to its end. */
-export const vsmRenderCandidatesWgsl = () =>
+ *  pass) up to its end; `copies`, in a session that draws copies of models' instances that fade. */
+export const vsmRenderCandidatesWgsl = (copies = false) =>
   wgslProgram(
     `
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_RENDER_CASTERS_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
@@ -499,7 +510,7 @@ export const vsmRenderCandidatesWgsl = () =>
  vsmRenderCaster(listedWord(at,0u).x,listedWord(at+1u,0u).x);
 }
 `,
-    [VSM_RENDER_CASTERS_WGSL, FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL],
+    [vsmRenderCastersWgsl(copies), FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL],
   )
 
 /** The kernel that closes the list of casters: one thread, the count held to the room — what was

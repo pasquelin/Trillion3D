@@ -15,11 +15,11 @@ test('the clouds drift and flash by the world’s clock: a paused world with win
   skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
   // The view's last image drawn at the world's time 5, long since settled; the hold reads the world's time now.
   Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99 } } })
-  let now = 5
+  const now = Float64Array.of(5)
   Object.assign(rt.run, { drawnTime: 5 })
-  Object.assign(rt.context, { worldClock: () => now })
+  Object.assign(rt.context, { worldClock: now })
   assert.equal(cloudsMoved(rt), false, 'the world is paused: the wind drifts nothing')
-  now = 5.5
+  now[0] = 5.5
   assert.equal(
     cloudsMoved(rt),
     true,
@@ -33,7 +33,7 @@ test('the clouds drift and flash by the world’s clock: a paused world with win
   material.wind = [0, 0, 0, 0]
   material.stormAmount = 1
   assert.equal(cloudsMoved(rt), true, 'the storm flashes while the world runs')
-  now = 5
+  now[0] = 5
   assert.equal(cloudsMoved(rt), false, 'a paused world’s storm stands')
   // A cut leaves the rebuilding unfinished whatever the clock.
   rt.gpu.clouds!.last.images = 3
@@ -46,7 +46,7 @@ test('while a reference stands the world’s clock, the clouds’ drift leaves t
   skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
   Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99 } } })
   Object.assign(rt.run, { drawnTime: 5, gate: { hold: { asks: STANDING_ASKS } } })
-  Object.assign(rt.context, { worldClock: () => 5.5 })
+  Object.assign(rt.context, { worldClock: Float64Array.of(5.5) })
   assert.equal(cloudsMoved(rt), false, 'the drift is the clock’s alone')
   rt.gpu.clouds!.last.images = 3
   assert.equal(cloudsMoved(rt), true, 'a cut’s rebuilding is work')

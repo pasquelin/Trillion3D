@@ -52,6 +52,15 @@ export class TuningControl {
     this.#values = this.#over(asset)
     this.#read = null
   }
+  /** Forgets what the page set — `asset`'s tuning over the defaults again —; counted when the
+   *  page had set a value. */
+  forget(asset: RagdollAsset) {
+    const groups = Object.keys(this.#page)
+    if (!groups.length) return
+    for (const group of groups) delete this.#page[group]
+    this.reset(asset)
+    this.changes++
+  }
   /** Sets each value `patch` gives, all checked before any is set (`checkRagdollTuning`, a
    *  `RangeError` naming the first problem); counted when one changed. */
   set(patch: RagdollTuningPatch) {

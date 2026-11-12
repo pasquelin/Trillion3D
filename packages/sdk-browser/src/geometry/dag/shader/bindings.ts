@@ -39,6 +39,13 @@ export const DAG_BINDING = {
 
 const B = DAG_BINDING
 
+/** The binding of the placements' records in the cut of a session that draws copies of models'
+ *  instances (`copyCullWgsl.ts`, `dagSelectionShader`'s `copies`), past every other of the cut's
+ *  module, the arming kernel's 14 and 15 among them (`armWgsl.ts`, `DAG_ARM_BINDING`): no two
+ *  variables of the module share one. A session that draws none binds none, its layout and its
+ *  text as they were. */
+export const DAG_COPIES_BINDING = 16
+
 /** The bindings that are buffers; every other is a record table's view. */
 const DAG_BUFFERS = {
   cutView: 'uniform',
@@ -54,10 +61,15 @@ type DagTableName = Exclude<keyof typeof DAG_BINDING, DagBufferName>
 /** Group 0 of the selection kernel, each buffer and each record table's view at its WGSL name's
  *  binding (`../cameraFrames.ts`): the camera cut's and the dispatch bench's. */
 export function dagGroupEntries(
-  group: Record<DagBufferName, GPUBuffer> & Record<DagTableName, GPUTextureView>,
+  group: Record<DagBufferName, GPUBuffer> &
+    Record<DagTableName, GPUTextureView> & {
+      /** The placements' records, bound by the cut of a session that draws copies alone
+       *  (`DAG_COPIES_BINDING`). */
+      copies?: GPUBuffer
+    },
 ) {
-  const { cutView, out, work, visible, info, edges, ...tables } = group
-  return namedEntries(DAG_BINDING, {
+  const { cutView, out, work, visible, info, edges, copies, ...tables } = group
+  const entries = namedEntries(DAG_BINDING, {
     ...tables,
     cutView: { buffer: cutView },
     out: { buffer: out },
@@ -66,6 +78,8 @@ export function dagGroupEntries(
     info: { buffer: info },
     edges: { buffer: edges },
   })
+  if (copies) entries.push({ binding: DAG_COPIES_BINDING, resource: { buffer: copies } })
+  return entries
 }
 
 /** Group 0 of the selection kernel as the descents of the view and of the cards bind it: the tables, the uniform, the flags, the readout and the work
@@ -191,12 +205,16 @@ fn setFlag(i:u32,v:u32){flagsWordStore(i,0u,vec4u(v,0u,0u,0u));}`,
 
 /**
  * Group-0 bindings, published under the WGSL that declares them. The production layout and the
- * browser probes READ them here — none copies them, so none can lag behind the shader.
+ * browser probes READ them here — none copies them, so none can lag behind the shader. With
+ * `copies`, the layout of the cut of a session that draws copies (`DAG_COPIES_BINDING`).
  */
-export function dagBindEntries(): GPUBindGroupLayoutEntry[] {
-  return Object.entries(DAG_BINDING).map(([name, binding]) => {
+export function dagBindEntries(copies = false): GPUBindGroupLayoutEntry[] {
+  const entries = Object.entries(DAG_BINDING).map(([name, binding]) => {
     if (name in DAG_BUFFERS) return computeBufferEntry(binding, DAG_BUFFERS[name as DagBufferName])
     if (name !== 'flags') return computeTextureEntry(binding, 'uint', '2d-array')
     return computeStorageTextureEntry(binding, FLAG_TABLE.format, 'read-write', '2d-array')
   })
+  // The cut of a session that draws copies binds the placements' records past them.
+  if (copies) entries.push(computeBufferEntry(DAG_COPIES_BINDING, 'read-only-storage'))
+  return entries
 }

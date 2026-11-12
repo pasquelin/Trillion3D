@@ -7,12 +7,16 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { pageTableBuffer } from './pageTable.ts'
 import { uploadPlacementTables } from './placementTables.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { families } from '../../session/host/families.ts'
 
 /** The decode and the stages of the bins asked, off the thread, at the frame's entry: the frame
- *  waits for them (`PreparedPipeline.ask`), and the measure of the clusters' edges with them. */
+ *  waits for them (`PreparedPipeline.ask`), and the measure of the clusters' edges with them; the
+ *  decode of the copies asked too once their family arrived, ahead of the first copy drawn — the
+ *  frame never waits for it (`decodeOf`). */
 export function askVisibleStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
   vis.gpuDecode ??= createGpuDecode(device)
+  if (families.modelCopies.arrived) vis.gpuCopyDecode ??= createGpuDecode(device, true)
   if (!vis.binStages || vis.binStages.layerSlots !== vis.drawLayerSlots)
     vis.binStages = createBinStages(device, vis.drawLayerSlots)
   vis.clusterMeasure ??= createClusterMeasure(device)

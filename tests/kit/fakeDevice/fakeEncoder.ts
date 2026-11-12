@@ -7,6 +7,7 @@ import type {
   FakeResolve,
   FakeTextureBufferCopy,
   FakeTextureCopy,
+  KernelGroups,
 } from './fakeRecords.ts'
 import { renderPass, type FakeDraw, type FakePass, type PassCommands } from './fakeRenderPass.ts'
 import { copyTexels } from './fakeResources.ts'
@@ -74,6 +75,9 @@ export function createFakeCommandEncoderFactory(
     computeOffsets: readonly number[] | undefined,
     computePipeline: { entryPoint: string } | undefined,
     visPassFails = failVisPass
+  // Every group the open compute pass has set, by its index, with its offsets: a test's double
+  // reads them. A pass begins with none, as a device's does.
+  const computeGroups: KernelGroups = []
   return () => {
     // The work the encoder holds until its command buffer is submitted, deferred.
     const ops: Array<() => void> = []
@@ -93,6 +97,7 @@ export function createFakeCommandEncoderFactory(
       },
       beginComputePass: (desc?: GPUComputePassDescriptor) => {
         refuseOneTimestamp(desc?.timestampWrites)
+        computeGroups.length = 0
         const pass = passDescriptors.push(desc) - 1,
           taken: PassCommands = []
         records.computePasses.push({ label: desc?.label, commands: taken })
@@ -106,8 +111,9 @@ export function createFakeCommandEncoderFactory(
           if (call.buffer) scope.indirect(call.buffer, entryPoint)
           dispatches.push({ pass, entryPoint, ...call })
           const [pipeline, bind, offsets] = [computePipeline, computeBind, computeOffsets]
+          const groups = computeGroups.slice()
           act(
-            kernel?.(entryPoint, bind, offsets) ??
+            kernel?.(entryPoint, bind, offsets, { ...call, groups, pipeline }) ??
               (() =>
                 simulateComputeDispatch(pipeline, bind, packed, offsets, call.direct, call.rows)),
           )
@@ -123,6 +129,7 @@ export function createFakeCommandEncoderFactory(
             setBindGroup(i: number, group: typeof computeBind, offsets?: readonly number[]) {
               computeBind = group
               computeOffsets = offsets
+              computeGroups[i] = { bind: group, offsets: offsets?.slice() }
               scope.setBindGroup(i, group, offsets)
             },
             // Kernels that spread over the live-cluster list go through here: the double replays the

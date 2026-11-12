@@ -6,7 +6,7 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
 import { BLEND_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { bufferEntry } from '../../gpu/bind/liveEntries.ts'
-import { BLEND_ITEM_WORDS, ITEM_MATERIAL_WORD } from '../items.ts'
+import { ITEM_MATERIAL_WORD } from '../items.ts'
 import { FACING_MATERIAL_MASK } from '../facing.ts'
 import { blendEntries } from '../identity.ts'
 import { readByRadianceMark, radianceMarkBlendLayout } from '../radianceMarkStage.ts'
@@ -272,7 +272,7 @@ function writeShadowLaw(words: Float32Array, at: number, m: PageSurface) {
  * up (`writeChanged`); only the materials of items that cast hold a row. False while the items' records do not exist: there is no table to draw with.
  */
 function writeMaterials(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
-  const { blendGpu, itemInts } = rt.blendState
+  const { blendGpu, itemInts, itemWords } = rt.blendState
   if (!itemInts) return false
   const scene = rt.run.gate.revisions.scene
   if (
@@ -286,10 +286,7 @@ function writeMaterials(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) 
   let most = 0
   for (let i = 0; i < blendGpu.length; i++)
     if (state.casting[i])
-      most = Math.max(
-        most,
-        itemInts[i * BLEND_ITEM_WORDS + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK,
-      )
+      most = Math.max(most, itemInts[i * itemWords + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK)
   const length = (most + 1) * rows
   state.materialWords = resized(state.materialWords, length)
   const words = state.materialWords
@@ -297,7 +294,7 @@ function writeMaterials(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) 
   for (let i = 0; i < blendGpu.length; i++) {
     if (!state.casting[i]) continue
     const m = blendGpu[i]!.surface
-    const at = (itemInts[i * BLEND_ITEM_WORDS + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK) * rows
+    const at = (itemInts[i * itemWords + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK) * rows
     const extinction = m.translucentMultipleScatteringExtinction ?? EXTINCTION_DEFAULT
     writeShadowLaw(words, at, m)
     words[at + 5] =
@@ -555,6 +552,7 @@ const readInput = (rt: WebgpuPagesRuntime, state: Kept) => ({
   casting: state.casting,
   count: rt.blendState.blendGpu.length,
   materialRank: (i: number) =>
-    rt.blendState.itemInts![i * BLEND_ITEM_WORDS + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK,
+    rt.blendState.itemInts![i * rt.blendState.itemWords + ITEM_MATERIAL_WORD]! &
+    FACING_MATERIAL_MASK,
   materialWords: state.materialWords,
 })

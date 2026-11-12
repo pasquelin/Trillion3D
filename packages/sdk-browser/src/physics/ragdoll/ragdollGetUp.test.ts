@@ -8,7 +8,7 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
-import { lowestOf, made, watch } from './ragdollBehaviour.fixture.ts'
+import { block, lowestOf, made, watch } from './ragdollBehaviour.fixture.ts'
 import { heard, holdClip, shove } from './ragdollReflexes.fixture.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -62,6 +62,31 @@ test('settled face down, it gets up by the face-down clip where it lies, then st
   const after = told.slice(told.indexOf('settled') + 1)
   assert.equal(after[0], 'gotUp', `up, it tells it (${told})`)
   assert.equal(after.filter((e) => e === 'gotUp').length, 1)
+})
+
+test('fallen off a ledge, it gets up on the ground it landed on: its model set down there, and it stands', async () => {
+  const world = await ragdollWorld()
+  // A ledge 1 m high, its edge 0.25 m before its soles; let go 0.4 m over it, it lands on it and
+  // stands that far under its model.
+  block(world, [2, 1, 2], [0, 0.5, 0.75])
+  const { ragdoll } = made(world, [0, 1.4, 0])
+  const told = heard(ragdoll)
+  ragdoll.reflexes = { writhe: 0, getUp: 1 }
+  ragdoll.mode = 'active'
+  world.run(90)
+  assert.ok(!told.includes('lostBalance'), `it landed on the ledge on its feet (${told})`)
+  shove(ragdoll, [0, 0, -1], 180)
+  for (let f = 0; f < 900 && !told.includes('gotUp'); f++) world.run(1)
+  assert.ok(told.includes('gotUp'), `it got up (${told})`)
+  world.run(120)
+  const [model, pelvis] = [ragdoll.model.position.y, ragdoll.parts[0].position.y]
+  assert.ok(
+    Math.abs(model) < 0.03,
+    `its model stands on the ground (${model.toFixed(3)} m over it)`,
+  )
+  assert.ok(pelvis > 0.8 && pelvis < 1.1, `it stands there (its pelvis ${pelvis.toFixed(3)} m)`)
+  const after = told.slice(told.indexOf('gotUp'))
+  assert.ok(!after.includes('lostBalance'), `up, its feet stand on that ground (${after})`)
 })
 
 /** An active ragdoll made on the page, its get-up at 1, its bodies at rest 2 m along z from where

@@ -53,37 +53,6 @@ export type {
   RagdollTuningUnit,
   RagdollTuningValues,
 } from '../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-export {
-  EUPHORIA_MESSAGES,
-  RAGDOLL_BEHAVIOURS,
-  RAGDOLL_CALLS,
-  RAGDOLL_FAMILIES,
-  RAGDOLL_NEEDS,
-  RAGDOLL_SETTINGS,
-  RAGDOLL_STARTS,
-  RAGDOLL_STATES,
-  RAGDOLL_STIMULI,
-  RAGDOLL_TRIGGERS,
-  RAGDOLL_WAYS,
-  ragdollBehaviour,
-} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-export type {
-  EuphoriaMessage,
-  RagdollBehaviour,
-  RagdollBehaviourId,
-  RagdollBodyPoint,
-  RagdollCall,
-  RagdollFamily,
-  RagdollNeed,
-  RagdollParam,
-  RagdollParamUnit,
-  RagdollSetting,
-  RagdollStart,
-  RagdollState,
-  RagdollStimulus,
-  RagdollTrigger,
-  RagdollWay,
-} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 export type {
   GravityInput,
   WorldPhysicsOptions,
@@ -116,6 +85,7 @@ export type {
 export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'
 export type {
   Ragdoll,
+  RagdollActOptions,
   RagdollDamping,
   RagdollEvent,
   RagdollGetUpClips,
@@ -132,6 +102,41 @@ export type {
   RagdollTuning,
   RagdollWeapon,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
+export { RAGDOLL_ACT_NAMES, RAGDOLL_ACTS } from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
+export type {
+  RagdollActName,
+  RagdollActSpec,
+  RagdollActTake,
+} from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
+export {
+  RAGDOLL_BEHAVIOURS,
+  RAGDOLL_CALLS,
+  RAGDOLL_FAMILIES,
+  RAGDOLL_NEEDS,
+  RAGDOLL_SETTINGS,
+  RAGDOLL_STARTS,
+  RAGDOLL_STATES,
+  RAGDOLL_STIMULI,
+  RAGDOLL_TRIGGERS,
+  RAGDOLL_WAYS,
+  ragdollBehaviour,
+} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+export type {
+  RagdollBehaviour,
+  RagdollBehaviourId,
+  RagdollBodyPoint,
+  RagdollCall,
+  RagdollFamily,
+  RagdollNeed,
+  RagdollParam,
+  RagdollParamUnit,
+  RagdollSetting,
+  RagdollStart,
+  RagdollState,
+  RagdollStimulus,
+  RagdollTrigger,
+  RagdollWay,
+} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 export {
   RAGDOLL_CONTROLS,
   RAGDOLL_DAMPING,
