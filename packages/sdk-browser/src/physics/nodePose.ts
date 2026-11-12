@@ -2,17 +2,11 @@ import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Quaternion } from '../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../sdk-core/src/world/object/hangsUnder.ts'
 import { resolveCameraWorld } from '../camera/world.ts'
 import type { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
 import { worldPoseOf } from './bodies/bodyFrame.ts'
 import type { NodeMove } from './cooked/cookedBodies.ts'
-
-/** Whether `node` is `ancestor` or lies under it. */
-const under = (node: Object3D, ancestor: Object3D) => {
-  let at: Object3D | null = node
-  while (at && at !== ancestor) at = at.parent
-  return at !== null
-}
 
 const world = new Matrix4(),
   at = new Vector3(),
@@ -99,7 +93,7 @@ export function createNestedNodes(
   let ancestor: Object3D | null = null,
     holding: ((index: number) => void) | null = null
   const followOne = (node: Object3D, index: number) => {
-    if (!under(node, ancestor!)) return
+    if (!hangsUnder(node, ancestor!)) return
     read(index, node)
     holding!(index)
   }
@@ -155,7 +149,7 @@ export function createMoveFollower(
 ) {
   let moved: Object3D | null = null
   const step = ({ node }: NodeMove, slot: number) => {
-    if (!under(node, moved!)) return
+    if (!hangsUnder(node, moved!)) return
     const now = worldPoseOf(node)
     writer.teleport(slot, now.position, now.quaternion)
   }
