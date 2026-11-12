@@ -2,7 +2,8 @@
 // entry, and the mesh moves to the copy's batch. Through that move, as through a switch written
 // (`side`), the mesh is drawn in every frame: from the row it holds, with what it wore, until the
 // session draws its new row with every page resident, then from the new row alone. The mesh it
-// shared the entry with keeps it and its row.
+// shared the entry with keeps it and its row. The row it moves to holds its pose from its take and
+// follows it while it waits, hidden; let go before its hand-over, it is told so at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -100,6 +101,27 @@ test('a switch written moves its mesh without a frame that draws it nowhere', as
 
 /** Where row `row` of `batch` stands on x. */
 const xOf = ({ batch, row }: Seat) => batch.rows!.matrices[row * 16 + 12]
+
+// Written at once, the camera's cut walks it for the pages its view asks before its hand-over, where
+// a fresh row's zeros covered no pixel and asked nothing.
+test('the row a mesh moves to is written at the pose it stands at as it is taken, hidden, before any hand-over', async () => {
+  const { contents, cube, cubePaint, handed, session } = await cubeAndFloor()
+  // Moved since the session opened, its world brought up to date by no frame.
+  cube.position.set(3, 0, 0)
+  cubePaint.roughness = 0.2
+  contents.stale(cube)
+  await contents.resolve()
+  contents.seat(session)
+  const [copy] = handed
+  const next = { batch: copy, row: copy.owners.indexOf(cube) }
+  assert.ok(next.row >= 0, 'its row taken as its batch is sized')
+  const world = [...copy.rows!.matrices.subarray(next.row * 16, next.row * 16 + 16)]
+  cube.updateWorldMatrix(true, false)
+  assert.deepEqual(world, [...cube.matrixWorld.elements], 'its world')
+  assert.deepEqual([xOf(next), live(next)], [3, false], 'where it stands now, hidden')
+  assert.ok(live(contents.seats.get(cube)!), 'drawn from the row it holds meanwhile')
+  contents.cuts.dispose()
+})
 
 // The camera's cut walks the row a mesh moves to where the mesh stands (`webgpuSourceAsked`), and
 // the poses the last image drew follow it: its first image on it moves it a frame's way.
