@@ -112,7 +112,8 @@ test('the struct the kernels bind is the one the table describes, in order', () 
       'treeTop:u32,cellBase:u32,worldLinks:u32,' +
       'heldBase:u32,heldMask:u32,candCap:u32,viewDistanceScale:f32,primitiveDistanceScale:f32,' +
       'eye:array<vec4u,2>,clipPlane:vec4f,filterBase:u32,' +
-      'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,}',
+      'hardwareEdge:f32,softwareRaster:u32,tessellation:u32,depthBuckets:u32,bucketMinZ:f32,bucketMaxZ:f32,' +
+      'askCount:u32,}',
   )
   // And the shipped shader carries that exact struct, not a copy of it.
   assert.ok(DAG_SELECTION_SHADER.includes(VIEW_UNIFORM_STRUCT))
