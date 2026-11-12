@@ -3,6 +3,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { askFramePipelines } from './framePipelines.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
 import { createGuideSet } from '../../guides/guideSet.ts'
 import { noteClass } from '../../gpu/core/presentClasses.ts'
@@ -81,7 +86,7 @@ test('a graph whose mask or offset joined the session joins the set the modules 
   assert.equal(told.length, 1, 'joined once')
 })
 
-test('a surface that came to emit switches the classes once those writing the layer compiled', async () => {
+test('a surface that came to emit keeps the set in place, no frame held, and switches once the classes writing the layer landed', async () => {
   const armedRt = armed(),
     { rt, device, compiled } = armedRt
   const scene = census([5, 9])
@@ -92,10 +97,17 @@ test('a surface that came to emit switches the classes once those writing the la
     FEEDBACK: 1,
   })
   Object.assign(rt.vis, { shadeCensus: scene, shadeClasses: before, writesEmissiveAo: false })
+  askFramePipelines(rt)
+  drawFinalImage(rt, device)
+  // The session showed its first image (`firstImage.ts`): what it swaps in from now on is started.
+  noteFirstImage(device)
   scene.emits = true
   scene.moved()
   askFramePipelines(rt)
-  assert.equal(holdWebgpuFrame(rt, device), true, 'held on the classes writing the layer')
+  assert.equal(pipelinesCompiling(device), false, 'started: no frame waits for them')
+  assert.ok(swapsSettled(device), 'swapped in: a page’s read waits for them')
+  holdWebgpuFrame(rt, device)
+  assert.equal(rt.run.heldEmpty, false, 'never held empty: the set in place draws')
   assert.equal(rt.vis.shadeClasses, before, 'the set in place until they compiled')
   assert.equal(rt.vis.writesEmissiveAo, false)
   await armedRt.land()
@@ -103,6 +115,7 @@ test('a surface that came to emit switches the classes once those writing the la
   const after = rt.vis.shadeClasses!
   assert.notEqual(after, before)
   assert.equal(rt.vis.writesEmissiveAo, true)
+  assert.equal(holdWebgpuFrame(rt, device), false, 'the view drawn again, with the layer')
   for (const key of [5, 9])
     assert.deepEqual(
       stageOf(after.of(key).get()).constants,

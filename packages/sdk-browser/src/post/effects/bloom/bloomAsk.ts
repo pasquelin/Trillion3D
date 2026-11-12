@@ -5,13 +5,19 @@ import { askConvolutionPrograms } from './convolution/convolutionPrograms.ts'
 
 /**
  * Asks the programs a bloom that draws needs beyond the Gaussian glow's — the convolution's — of
- * `device` off the frame, the frames held until they landed (`../../../frame/loop/framePipelines.ts`,
- * `KIND_RULES.bloom.ask`): the kernel's, the input's, and the transform's for the lines it makes at
- * the sizes the view draws at, and the program of the dirt mask's levels where it shows. Nothing
- * else for the Gaussian glow: it costs nothing then. The view's
- * resolution is read apart (`KindSettings.peek`), as the frame reads it.
+ * `device` off the frame (`../../../frame/loop/framePipelines.ts`, `KIND_RULES.bloom.ask`): the
+ * kernel's, the input's, and the transform's for the lines it makes at the sizes the view draws at
+ * — the frames held until they landed where `held` (prepare's), else started, the image drawn
+ * without the glow until they land —, and the program of the dirt mask's levels where it shows,
+ * held: its draw asks it (`drawImageLevels`). Nothing else for the Gaussian glow: it costs nothing
+ * then. The view's resolution is read apart (`KindSettings.peek`), as the frame reads it.
  */
-export function askBloomPrograms(bloom: Bloom, device: GPUDevice, rt: WebgpuPagesRuntime) {
+export function askBloomPrograms(
+  bloom: Bloom,
+  device: GPUDevice,
+  rt: WebgpuPagesRuntime,
+  held: boolean,
+) {
   if (dirtShows(bloom.dirtMask, bloom.intensity)) askDirtMask(device)
   if (bloom.method !== 'convolution') return
   const { gpu } = rt
@@ -21,5 +27,6 @@ export function askBloomPrograms(bloom: Bloom, device: GPUDevice, rt: WebgpuPage
     [gpu.displaySize, gpu.targetSize],
     bloomScreenPercentage,
     bloom.convolution,
+    held,
   )
 }
