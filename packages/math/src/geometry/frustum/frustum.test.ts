@@ -4,6 +4,7 @@ import {
   clipPlanesFromMatrix,
   frustumContainsPoint,
   frustumExcludesSphere,
+  frustumFarPlane,
   frustumPlanesFromMatrix,
 } from './frustum.ts'
 import { HALTON_SWEEP, haltonSpan } from '../../sequence/sweep.fixture.ts'
@@ -83,6 +84,27 @@ test('frustumExcludesSphere: past a face by more than its radius, and the light-
         Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= 1,
       `${i}`,
     )
+  }
+})
+
+test('frustumFarPlane writes the view’s depth row moved by the distance at its offset, unit where asked, in both widths', () => {
+  // The depth row (3, 0, 4, 5), a far plane at 7: (3, 0, 4, 12), of normal length 5.
+  const view = [1, 0, 3, 0, 0, 1, 0, 0, 0, 0, 4, 0, 0, 0, 5, 1],
+    plane = [3, 0, 4, 12]
+  for (const width of [Float64Array, Float32Array]) {
+    const raw = new width(24).fill(9),
+      unit = new width(24).fill(9)
+    frustumFarPlane(raw, 16, view, 7, false)
+    frustumFarPlane(unit, 16, view, 7, true)
+    const around = (p: number[]) => {
+      const expected = new width(24).fill(9)
+      expected.set(p, 16)
+      return expected
+    }
+    assertBits(raw, around(plane), `${width.name}, as it is`)
+    assertBits(unit, around(plane.map((x) => x * (1 / 5))), `${width.name}, unit`)
+    frustumFarPlane(raw, 16, view, Infinity, false)
+    assertBits(raw, around(plane), `${width.name}, an unbounded far plane writes nothing`)
   }
 })
 
