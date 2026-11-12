@@ -1,21 +1,35 @@
 // `copyExternalImageToTexture` for the bench's decoded images (`images.ts`): Dawn in Node copies no
 // browser image, so a bench bitmap's region is written with `writeTexture` — straight from the
 // bitmap's own rows when it is taken as it is, which a browser's copy costs the CPU nothing either,
-// else from its rows flipped, premultiplied or swapped once per bitmap.
+// else from its rows flipped, premultiplied or swapped once per bitmap. A bench canvas, whose 2D
+// context draws nothing (`../page/canvas.ts`), goes up as its blank pixels.
 import { BenchBitmap, shapedPixels } from './images.ts'
+import { FakeCanvas } from '../page/canvas.ts'
+
+/** A bench canvas's pixels as a bitmap: transparent black of its size now, one a canvas, made
+ *  again when the canvas is resized. */
+const blanks = new WeakMap<FakeCanvas, BenchBitmap>()
+function blankOf(canvas: FakeCanvas) {
+  const { width, height } = canvas
+  const held = blanks.get(canvas)
+  if (held?.width === width && held.height === height) return held
+  const blank = new BenchBitmap(width, height, new Uint8Array(width * height * 4))
+  blanks.set(canvas, blank)
+  return blank
+}
 
 const pair = (origin: GPUOrigin2D | undefined): [number, number] =>
   Array.isArray(origin)
     ? [origin[0] ?? 0, origin[1] ?? 0]
     : [(origin as GPUOrigin2DDict)?.x ?? 0, (origin as GPUOrigin2DDict)?.y ?? 0]
 
-/** Patches `queue`'s prototype: a bench bitmap goes through `writeTexture`, anything else to Dawn. */
+/** Patches `queue`'s prototype: a bench bitmap or canvas goes through `writeTexture`, anything else
+ *  to Dawn. */
 export function writeBitmap(queue: GPUQueue) {
   const original = queue.copyExternalImageToTexture
   queue.copyExternalImageToTexture = function (this: GPUQueue, source, destination, size) {
-    if (!(source.source instanceof BenchBitmap))
-      return original.call(this, source, destination, size)
-    const bitmap = source.source
+    const bitmap = source.source instanceof FakeCanvas ? blankOf(source.source) : source.source
+    if (!(bitmap instanceof BenchBitmap)) return original.call(this, source, destination, size)
     const extent = size as GPUExtent3DDict
     const [width, height = 1] = Array.isArray(size) ? size : [extent.width, extent.height ?? 1]
     const format = destination.texture.format

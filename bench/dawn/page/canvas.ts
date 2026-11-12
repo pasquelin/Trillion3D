@@ -2,11 +2,42 @@
 // texture of that size — the engine draws into it as into a window's canvas, and nothing is shown.
 import { FakeElement } from './elements.ts'
 
-/** A 2D context that draws nothing: the kit's sparklines keep their own numbers. */
+/** A gradient or a pattern of the 2D context: its stops and its matrix kept nowhere. */
+const noFill = () => ({ addColorStop() {}, setTransform() {} })
+/** `ImageData` of `width` × `height` pixels of transparent black: what a canvas that draws nothing
+ *  holds. */
+const noPixels = (width: number, height: number) => ({
+  width: Math.abs(width),
+  height: Math.abs(height),
+  data: new Uint8ClampedArray(Math.abs(width * height) * 4),
+  colorSpace: 'srgb',
+})
+/** The methods of a 2D context that hand an object back in a browser, each handing back one that
+ *  holds nothing; every other method draws nothing. */
+const ANSWERS = new Map<string | symbol, (...args: never[]) => unknown>([
+  ['measureText', () => ({ width: 0 })],
+  ['createLinearGradient', noFill],
+  ['createRadialGradient', noFill],
+  ['createConicGradient', noFill],
+  ['createPattern', noFill],
+  [
+    'getImageData',
+    (_x: number, _y: number, width: number, height: number) => noPixels(width, height),
+  ],
+  [
+    'createImageData',
+    (width: number | ImageData, height = 0) =>
+      typeof width === 'number' ? noPixels(width, height) : noPixels(width.width, width.height),
+  ],
+])
+const nothing = () => {}
+const answerOf = (key: string | symbol) => ANSWERS.get(key) ?? nothing
+
+/** A 2D context that draws nothing: the kit's sparklines keep their own numbers, and a page that
+ *  paints a canvas for a texture loads, its canvas left blank. */
 const noDrawing = () =>
   new Proxy({} as Record<string | symbol, unknown>, {
-    get: (held, key) =>
-      key in held ? held[key] : key === 'measureText' ? () => ({ width: 0 }) : () => {},
+    get: (held, key) => (key in held ? held[key] : answerOf(key)),
     set: (held, key, value) => ((held[key] = value), true),
   })
 
