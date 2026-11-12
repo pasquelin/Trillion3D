@@ -1,13 +1,19 @@
 // The comment above each rule entry (`rule-tables.ts`) is the mirror of the setting's meaning — the
 // sentence the LLM kit publishes for it (`packages/sdk-core/src/llm/`), written once there — so that
 // every type built from the table reads it (`SettingOptions`, `SettingValues`, a family's values)
-// and no comment on a rule is ever written by hand: a meaning is found where the kit pairs the
-// rule with it (`rule-pairings.ts`), read at run time — a constant its module does not export is
-// exposed for this reading alone —, and mirrored by `rule-comments.ts`.
+// and no comment on a rule is ever written by hand. The one source of a rule's sentence is its
+// meaning where the kit pairs the rule with one (`rule-pairings.ts`), read at run time — a constant
+// its module does not export is exposed for this reading alone —; else, where the kit publishes
+// the rule as a field of one of its objects (`objectMakers.ts`), that field's declaration's comment
+// — the one in the rule's own file where several fields publish it. `rule-comments.ts` makes the
+// comment.
 //
 //   node scripts/sdkApi/rule-meanings.ts           writes the comments
 //   node scripts/sdkApi/rule-meanings.ts --check   fails where one differs, or one is by hand
 //   … --report <file>                              also writes the rules with no meaning, as JSON
+//   … --show <file>                                writes nothing: prints, for each rule entry of
+//                                                  the tables of <file>, the comment its sentence
+//                                                  makes, or that it has none
 import { readFileSync, writeFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { join } from 'node:path'
@@ -18,10 +24,22 @@ import {
   commentAbove,
   commentEdit,
   commentText,
+  declaredSentences,
   withComments,
   type CommentEdit,
 } from './rule-comments.ts'
-import { entries, exposed, mirrors, rel, renames, type Reading } from './rule-pairings.ts'
+import {
+  declarationOf,
+  entries,
+  exposed,
+  mirrors,
+  rel,
+  renames,
+  tableReadings,
+  type Reading,
+} from './rule-pairings.ts'
+import { MATERIAL_PARAMETERS, objectFields } from './object-fields.ts'
+import type { Maker } from '../build/shared-rules/objectMakers.ts'
 import { writeGenerated } from './sdk-api-model.ts'
 import type { SettingRule } from '../../packages/sdk-core/src/contracts/settingRules.ts'
 
@@ -73,7 +91,64 @@ async function texts() {
   return { text, disagree }
 }
 
+/** The fields the kit publishes of its objects whose rule an entry no meaning pairs holds, by
+ *  entry: each field's declaration, its comment on one line (what the kit publishes,
+ *  `object-fields.ts`) and its rule — the one its type's maker holds it to (`objectMakers.ts`: the
+ *  first of its tables that holds the field, or a member's of a set of named numbers). */
+async function publishedFields(meant: ReadonlyMap<string, string>) {
+  const ofRule = new Map<unknown, string[]>()
+  for (const [key, { file, table, field }] of entries) {
+    const reading = table !== null && !meant.has(key) && tableReadings.get(`${file}#${table}`)
+    const rule = reading ? (await valueOf(reading))?.[field] : undefined
+    if (rule) ofRule.set(rule, [...(ofRule.get(rule) ?? []), key])
+  }
+  const [{ MAKERS }, { mergedRules }, { materialDrawn }] = await Promise.all([
+    import('../build/shared-rules/objectMakers.ts'),
+    import('../../packages/sdk-core/src/world/fields/fieldRanges.ts'),
+    import('../build/shared-rules/fieldTables.ts'),
+  ])
+  const drawn = objectFields()
+  const found = new Map<string, { at: string; description: string; rule: SettingRule }[]>()
+  const publish = (
+    rule: SettingRule | undefined,
+    description: string,
+    type: string,
+    path: string[],
+  ) => {
+    const at = rule && ofRule.has(rule) ? declarationOf(type, path) : null
+    if (at)
+      for (const key of ofRule.get(rule)!)
+        found.set(key, [...(found.get(key) ?? []), { at, description, rule: rule! }])
+  }
+  for (const [type, maker] of Object.entries(MAKERS) as [keyof typeof drawn, Maker][]) {
+    const own = new Set(drawn[type].map(({ name }) => name))
+    const ranges = mergedRules(maker.ranges ?? [])
+    for (const field of type === 'Material' ? materialDrawn(drawn.Material) : drawn[type]) {
+      const owner = own.has(field.name) ? type : MATERIAL_PARAMETERS.name
+      publish(ranges[field.name], field.description, owner, [field.name])
+      for (const member of field.members ?? [])
+        publish(maker.members?.[field.name]?.[member.name], member.description, owner, [
+          field.name,
+          member.name,
+        ])
+    }
+  }
+  return found
+}
+
 const { text, disagree } = await texts()
+const meanings = text.size
+const published = await publishedFields(text)
+for (const [key, fields] of published) {
+  const made = declaredSentences(fields, entries.get(key)!.file).map((one) =>
+    commentText(one, fields[0]!.rule),
+  )
+  if (made.length === 1) text.set(key, made[0]!)
+  else if (made.length > 1)
+    disagree.push(
+      `${key} ${entries.get(key)!.field}: ${made.length} declarations (${fields.map(({ at }) => at).join(', ')})`,
+    )
+}
 const edits = new Map<string, CommentEdit[]>()
 const handwritten: string[] = []
 /** Puts the comment `comment` (or none) above `node` of `file`. */
@@ -110,20 +185,44 @@ if (report > 0)
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           table,
           paired: mirrors.has(key),
+          declared: published.get(key)?.map(({ at }) => at) ?? [],
         })),
       null,
       1,
     ),
   )
+const show = process.argv.indexOf('--show')
+if (show > 0) {
+  const file = rel(join(process.cwd(), process.argv[show + 1]!))
+  for (const [key, { file: at, source, node, field }] of entries)
+    if (at === file)
+      console.log(
+        `${at}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1} ${field}: ${
+          text.get(key) ??
+          `NO SENTENCE${
+            published.has(key)
+              ? ` (published at ${published
+                  .get(key)!
+                  .map(({ at }) => at)
+                  .join(', ')}, its comment empty)`
+              : ''
+          }`
+        }`,
+      )
+  process.exit(disagree.length ? 1 : 0)
+}
+const stale: string[] = []
 for (const [file, list] of edits) {
   const before = readFileSync(join(REPOSITORY_ROOT, file), 'utf8')
   const after = withComments(before, list)
-  if (after !== before || process.argv.includes('--check')) await writeGenerated(file, after)
+  if (after !== before || process.argv.includes('--check'))
+    await writeGenerated(file, after).catch((error: Error) => stale.push(error.message))
 }
 console.log(
-  `${text.size} rule entries mirror their meaning, ${entries.size - text.size} have none; ${renames.size} renamed entries`,
+  `${meanings} rule entries mirror their meaning, ${text.size - meanings} their published field's declaration, ${entries.size - text.size} have none; ${renames.size} renamed entries`,
 )
-if (disagree.length || handwritten.length) {
+if (disagree.length || handwritten.length || stale.length) {
+  for (const line of stale) console.error(line)
   for (const line of disagree) console.error(`two meanings: ${line}`)
   for (const line of handwritten)
     console.error(`a comment written by hand on a rule with no meaning: ${line}`)

@@ -8,11 +8,13 @@ import {
   commentEdit,
   commentLines,
   commentText,
+  declaredSentences,
   defaultText,
   firstSentence,
   takesText,
   withComments,
 } from './rule-comments.ts'
+import { declarationOf } from './rule-pairings.ts'
 import {
   ANY_NUMBER,
   choiceSetting,
@@ -105,4 +107,32 @@ test('the comment above an entry is replaced, one is put above a bare entry, and
   // A comment that is no block of its own above the entry is left where it is.
   const line = "rulesOf({\n  // Why.\n  a: flag('a', true),\n})\n"
   assert.equal(commentAbove(line, line.indexOf('  a:')), null)
+})
+
+test('a rule published as a field takes the sentence of its declaration, its own file first', () => {
+  const option = { at: 'a/options.ts:30', description: 'Metres around the camera.' }
+  const handle = { at: 'a/world.ts:145', description: 'The range of the running world.' }
+  const empty = { at: 'a/other.ts:9', description: '' }
+  assert.deepEqual(declaredSentences([handle, option], 'a/options.ts'), [option.description])
+  assert.deepEqual(declaredSentences([empty, handle], 'a/options.ts'), [handle.description])
+  assert.deepEqual(declaredSentences([handle, option], 'a/elsewhere.ts'), [
+    handle.description,
+    option.description,
+  ])
+  assert.deepEqual(declaredSentences([empty], 'a/other.ts'), [])
+  assert.deepEqual(declaredSentences([handle, { ...handle, at: 'b.ts:1' }], 'c.ts'), [
+    handle.description,
+  ])
+})
+
+test('the declaration of a published field and of a member of its set of numbers is found', () => {
+  assert.match(
+    declarationOf('Bloom', ['intensity'])!,
+    /^packages\/sdk-core\/src\/world\/effect\/bloom\.ts:\d+$/,
+  )
+  assert.match(
+    declarationOf('WorldPhysicsOptions', ['budget', 'bodies'])!,
+    /^packages\/sdk-core\/src\/physics\/options\.ts:\d+$/,
+  )
+  assert.equal(declarationOf('Bloom', ['noSuchField']), null)
 })
