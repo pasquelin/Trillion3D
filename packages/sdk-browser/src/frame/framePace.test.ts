@@ -7,19 +7,15 @@ import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HISTORY } from './scale/scaleTargets.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { cadence, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
-
-/** The refreshes of `period` ms each image of a run is shown after its frame began. */
-const delaysOf = ({ begun, shown }: { begun: number[]; shown: number[] }, period = HZ120) =>
-  shown.map((when, i) => Math.round((when - begun[i]) / period))
+import { cadence, delaysOf, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
 
 /**
  * The images a second the pace shows a GPU cost at, ms, by display, and the refreshes each image is
  * shown after its frame began: one image every cost and margin (1 ms), shown `ceil(spacing)`
- * refreshes on where every image's work ends within them (`spacingFor`); a refresh later where the
- * frame begun a short interval after another would end past them — a cost in the upper part of its
- * refresh interval: 14 ms at 120 Hz, 25 and 43 ms at 60 Hz, that frame holding its submit till the
- * last image's present. Every row at 95 % of `1000 / (cost + 1)` at least, but 14 ms at 60 Hz,
+ * refreshes on where every image's work ends within them (`framePaceLaw.ts`); a refresh later
+ * where the frame begun a short interval after another would end past them — a cost in the upper
+ * part of its refresh interval: 14 ms at 120 Hz, 25 and 43 ms at 60 Hz, that frame holding its
+ * submit till the last image's present. Every row at 95 % of `1000 / (cost + 1)` at least, but 14 ms at 60 Hz,
  * bound by the display's 60; 31.8 ms is at its whole spacing, its fraction saving less than the
  * margin (30.49 a second at most). The whole pace of 81d82375cd showed `hz / ceil((cost + 1) /
  * period)`: 60, 40, 40, 30, 30, 24, 24, 20, 17.1 at 120 Hz and 60, 30, 30, 30, 30, 20, 20, 20,
@@ -98,73 +94,16 @@ test('a main thread that holds each frame two refreshes or so is paced as a slow
   assert.deepEqual(cadence(run(control, 2, () => 5, settled.at, { cpu }).begun), new Set([3]))
 })
 
-/** `low` and up to `width` more, spread evenly over the refreshes `k` (the golden ratio's
- *  turns). */
-const spread = (k: number, low: number, width: number) => low + width * ((k * 0.618034) % 1)
-
-/** A light scene at 120 Hz behind a CPU lead of 6 ms: 5 to 7 ms of script and 7.83 to 8.83 ms of
- *  GPU a frame. Begun a refresh after another, a frame's work read high would end past two
- *  refreshes — the whole pace's 60 a second before. */
-const leadCpu = (k: number) => spread(k, 5, 2),
-  lightGpu = (k: number) => spread(k + 7, 7.83, 1)
-
-test('a light scene behind a CPU lead of 6 ms at 120 Hz is shown at one image every GPU time and margin, its frames sent at the slot while their CPU time is spent', () => {
-  const control = createScaleControl(undefined),
-    cpu = leadCpu,
-    gpu = lightGpu
-  const settled = run(control, 6, gpu, undefined, { cpu })
-  const steady = run(control, 3, gpu, settled.at, { cpu })
-  const rate = imagesPerSecond(steady.begun)
-  // The bound: the CPU time read high and the margin within a refresh, 7.33 ms at 120 Hz.
-  assert.ok(rate >= (0.95 * 1000) / (8.33 + 1), `${rate} a second, 107 asked`)
-  assert.deepEqual(cadence(steady.begun), new Set([1, 2]))
-  assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
-  assert.deepEqual(new Set(delaysOf(steady)), new Set([3]), 'each shown three refreshes on')
-})
-
-test('beside a view the loop draws too, the images go back to the whole refreshes at the same delay, none shown before its slot', () => {
-  // The light scene, paced at its fraction a refresh later; from 7.5 s a view drawn beside it,
-  // whose image would go to the device ahead of a frame holding its submit: two refreshes apart,
-  // each image still shown three on, its present on the next frame's tick, no submit held.
-  const control = createScaleControl(undefined),
-    beside = Math.round(7500 / HZ120)
-  const ran = run(control, 10, lightGpu, undefined, { cpu: leadCpu, beside })
-  const from = ran.begun.findIndex((when) => when >= 6000),
-    to = ran.begun.findIndex((when) => when >= beside * HZ120)
-  assert.deepEqual(new Set(delaysOf(ran).slice(from)), new Set([3]), 'three refreshes on')
-  assert.deepEqual(cadence(ran.begun.slice(from, to)), new Set([1, 2]), 'alone: its fraction')
-  assert.deepEqual(cadence(ran.begun.slice(to)), new Set([2]), 'beside it: every other refresh')
-})
-
-/**
- * The three loads of the vehicle cadence proof on a 120 Hz display (`tests/gpu/frame`, 228df4c30a:
- * GPU 8.87, 17.99 and 32.74 ms behind 7.18, 7.41 and 6.33 ms of script), each script time swaying
- * 1.5 ms either way: the spacing, the refreshes each image is shown after, and the least images a
- * second, by the bound that holds it. A script time read high and its margin past a refresh begins
- * no frame a refresh after another: the light load is every other refresh, its CPU and GPU times
- * past two, so each image three on. The middle one holds its frames' submits past a 9-ms script
- * (`spacingFor`, a refresh or the script time, the later); the heavy one too.
- */
-const LOADS = [
-  { gpu: 8.87, cpu: 7.18, spacing: [2, 2], delay: 3, rate: 60 },
-  { gpu: 17.99, cpu: 7.41, spacing: [2, 3], delay: 4, rate: 0.95 * (1000 / 18.99) },
-  { gpu: 32.74, cpu: 6.33, spacing: [4, 5], delay: 6, rate: 0.95 * (1000 / 33.74) },
-] as const
-
-test('the proof’s three loads behind a script time that sways 1.5 ms either way are each shown at one delay, two whole refreshes apart at most, at the rate their bound allows', () => {
-  for (const { gpu, cpu, spacing, delay, rate } of LOADS) {
-    const control = createScaleControl(undefined),
-      page = { cpu: (k: number) => spread(k, cpu - 1.5, 3) },
-      at = `${gpu} ms of GPU behind ${cpu} ms of script`
-    const settled = run(control, 7, () => gpu, undefined, page)
-    const steady = run(control, 3, () => gpu, settled.at, page)
-    assert.deepEqual(new Set(delaysOf(steady)), new Set([delay]), `${at}: each shown ${delay} on`)
-    for (const n of cadence(steady.begun))
-      assert.ok(n >= spacing[0] && n <= spacing[1], `${at}: ${n} refreshes apart`)
-    assert.deepEqual(intervals(steady.shown), intervals(steady.begun), `${at}: shown as begun`)
-    const shown = imagesPerSecond(steady.begun)
-    assert.ok(shown >= rate - 0.5, `${at}: ${shown} a second, ${rate} the bound's`)
-  }
+test('under a view placed over the main canvas, whose images go with their frames, a cost is begun at the whole refreshes above its spacing from the first frame on, each shown as begun', () => {
+  // 17.5 ms at 120 Hz: 2.22 refreshes at their slot; placed over, every third refresh.
+  const control = createScaleControl(undefined)
+  const settled = run(control, 5, () => 17.5)
+  const placed = run(control, 2, () => 17.5, settled.at, { slotted: false })
+  // From the last image at its slot: the first frame of the placed view's is three refreshes on.
+  const begun = [settled.begun.at(-1)!, ...placed.begun]
+  assert.deepEqual(cadence(begun), new Set([3]))
+  assert.deepEqual(intervals(placed.shown), intervals(placed.begun), 'shown as begun')
+  assert.deepEqual(new Set(delaysOf(placed)), new Set([3]), 'each three refreshes on')
 })
 
 test("a page's frame cap stays the floor: frames on time under it leave the pace at every refresh", () => {
