@@ -40,22 +40,16 @@ pub(super) fn decode(
         .collect();
     let declared = json!({ "images": listed });
     let source = (&declared, &[][..], root);
+    let mut chains: Vec<Option<Arc<Texels>>> = images.iter().map(found).collect();
     let ranks: Vec<usize> = (0..images.len())
-        .filter(|&at| found(&images[at]).is_none())
+        .filter(|&at| chains[at].is_none())
         .collect();
     let decoded = crate::texture::admission::decode_admitted(o, reserved, source, &ranks, |at| {
         let (_, kind, flip) = &images[at];
         chain_of(source, at, (*kind, *flip))
     })?;
-    let mut decoded = ranks.into_iter().zip(decoded);
-    Ok((images.iter().enumerate())
-        .map(|(at, image)| match found(image) {
-            Some(chain) => Some(chain),
-            None => {
-                let (rank, chain) = decoded.next().expect("an image not shared is decoded");
-                debug_assert_eq!(rank, at);
-                chain.map(Arc::new)
-            }
-        })
-        .collect())
+    for (at, chain) in ranks.into_iter().zip(decoded) {
+        chains[at] = chain.map(Arc::new);
+    }
+    Ok(chains)
 }
