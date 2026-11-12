@@ -79,12 +79,12 @@ test('the capture’s tracing of the clouds, first wanted after the first image,
   }
 })
 
-const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-
 /** The inputs of a real-time capture of 16 texels sliced a face a frame, over the air, its sky
  *  shaded by the opaque scene where `shaded` says (`skyLightShadowFromOpaque`, the maps handed). */
 function slicedInput(device: GPUDevice) {
+  // Read here, the device made: the kit installs the usage flags with its first device.
+  const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   const base = skyLightInput(device, {})
   const buffer = (usage: number) => device.createBuffer({ size: BLOCK_STRIDE * 6, usage })
   const maps = {
