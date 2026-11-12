@@ -1,0 +1,119 @@
+// The rule the frame pace is held to, for the pace grid (`paceGrid*.test.ts`) and the device's
+// played display (`tests/gpu/frame`), written from the rule and from nothing the pace computes:
+// what a window of a played run shows (`judge`), whether it is even (`even`, rule (b)), the images
+// a second a cost allows (`allowed`, rules (c) and (d)), and the line a row prints.
+import { countBy } from '../../../math/src/sequence/counts.ts'
+import { periodAt, type Shot } from './paceGridQueue.fixture.ts'
+
+/** The margin the rule gives a frame's GPU cost, ms: one image every cost and 1 ms. */
+export const MARGIN_MS = 1
+/** (c): every row shows 95 % at least of the images a second its cost allows. */
+export const SHARE_C = 0.95
+/** (d): a row the one held submit cannot bring to (c) still shows 90 % of them; and a frame holds
+ *  its submit one refresh at most. */
+const SHARE_D = 0.9
+/** (a), (g): the share of the unpaced loop's images, or of the display's refreshes, that counts as
+ *  all of them — a window's first and last image fall where they fall. */
+export const ALL = 0.995
+/** (a): the share of the fastest schedule that holds the pace shows at least — the search's own
+ *  step of a quarter of a percent allowed. */
+export const FASTEST = 0.99
+
+/** The images a second the rule allows a GPU cost of `gpu` ms on a page given `hz` ticks a second:
+ *  `min(hz, 1000 / (gpu + 1 ms))` (rules (c), (d)). */
+export const allowed = (hz: number, gpu: number) => Math.min(hz, 1000 / (gpu + MARGIN_MS))
+
+/** What the images begun in `[from, to)` ms of a run show: the images a second shown, the mean
+ *  interval between them (`spacing`, refreshes), the histograms of their delays — the refreshes from
+ *  each frame's begin to its image shown — and of the intervals, the changes of delay from image to
+ *  image, the turns of the pace's `presentsAfter`, the images never shown, shown twice or out of
+ *  order, the frames that held their submit and the longest hold (refreshes), the frames the pace
+ *  slotted on a refresh it had not measured, and the costliest GPU time. */
+export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number, to: number) {
+  const begun = shots.filter((shot) => shot.at >= from && shot.at < to),
+    seen = begun.filter((shot) => Number.isFinite(shot.shown)),
+    delays = new Map<number, number>(),
+    intervals = new Map<number, number>()
+  let delayChanges = 0,
+    outOfOrder = 0,
+    turns = 0,
+    maxHeld = 0,
+    gpu = 0
+  for (let j = 0; j < seen.length; j++) {
+    countBy(delays, seen[j].shown - seen[j].k, 1)
+    if (j === 0) continue
+    countBy(intervals, seen[j].shown - seen[j - 1].shown, 1)
+    if (seen[j].shown - seen[j].k !== seen[j - 1].shown - seen[j - 1].k) delayChanges++
+    if (seen[j].order < seen[j - 1].order) outOfOrder++
+  }
+  for (let j = 0; j < begun.length; j++) {
+    if (j > 0 && begun[j].after !== begun[j - 1].after) turns++
+    if (begun[j].held) maxHeld = Math.max(maxHeld, begun[j].heldMs / periodAt(vsyncs, begun[j].k))
+    gpu = Math.max(gpu, begun[j].gpu)
+  }
+  const first = seen[0],
+    last = seen[seen.length - 1],
+    span = seen.length > 1 ? vsyncs[last.shown] - vsyncs[first.shown] : 0
+  return {
+    images: seen.length,
+    rate: span > 0 ? ((seen.length - 1) * 1000) / span : 0,
+    spacing: seen.length > 1 ? (last.shown - first.shown) / (seen.length - 1) : NaN,
+    delays,
+    intervals,
+    delayChanges,
+    turns,
+    outOfOrder,
+    skipped: begun.length - seen.length,
+    twice: begun.filter((shot) => shot.presents > 1).length,
+    held: begun.filter((shot) => shot.held).length,
+    maxHeld,
+    unmeasured: begun.filter((shot) => shot.refresh === null && shot.after > 0).length,
+    gpu,
+  }
+}
+export type Judged = ReturnType<typeof judge>
+
+/** Rule (b): every image shown the same number of refreshes after its frame began, the intervals
+ *  between them the two whole numbers about their mean, none shown twice, left unshown or out of
+ *  order. */
+export function even(j: Judged) {
+  const low = Math.floor(j.spacing + 1e-9),
+    high = Math.ceil(j.spacing - 1e-9)
+  let around = true
+  for (const n of j.intervals.keys()) around &&= n === low || n === high
+  return around && j.delays.size === 1 && j.skipped === 0 && j.twice === 0 && j.outOfOrder === 0
+}
+
+/** The keys of `counts` in order, joined: two histograms over the same values say the same. */
+export const keysOf = (counts: Map<number, number>) =>
+  [...counts.keys()].sort((a, b) => a - b).join(' ')
+
+/** A histogram as a row prints it: `{value:count …}`. */
+export const tally = (counts: Map<number, number>) =>
+  `{${[...counts]
+    .sort(([a], [b]) => a - b)
+    .map(([value, count]) => `${value}:${count}`)
+    .join(' ')}}`
+
+/** A number as a row prints it. */
+export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(n))
+
+/** What a window shows, as a row prints it. */
+export const shows = (j: Judged) =>
+  `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
+
+/** What window `j` breaks of rules (b), (c) and (d) — its cost `gpu` ms on a page given `hz` ticks
+ *  a second — and of (f) — a frame slotted on a refresh never measured —, said with `tag`. */
+export function broken(j: Judged, hz: number, gpu: number, tag = '') {
+  const breaks: string[] = [],
+    most = allowed(hz, gpu)
+  if (!even(j)) breaks.push(`b${tag}`)
+  if (j.rate < SHARE_C * most) breaks.push(`c${tag}`)
+  if (j.rate < SHARE_D * most || j.maxHeld > 1 + 1e-9) breaks.push(`d${tag}`)
+  if (j.unmeasured > 0) breaks.push(`f unmeasured${tag}`)
+  return breaks
+}
+
+/** The floors of (c) and (d) for a cost of `gpu` ms on a page given `hz` ticks a second, printed. */
+export const floors = (hz: number, gpu: number) =>
+  `c ≥ ${fixed(SHARE_C * allowed(hz, gpu))}, d ≥ ${fixed(SHARE_D * allowed(hz, gpu))}`
