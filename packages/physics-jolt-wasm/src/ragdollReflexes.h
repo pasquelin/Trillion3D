@@ -24,7 +24,9 @@
 //    ground then pushes the centre by a = ω²·(flat(c) − p − d), through a sole on it alone, which
 //    drives ξ to r at the rate ω. The
 //    animated pose is held around the real centre of mass — its parts' world holds aimed there
-//    carry their weight and keep its shape but give the centre no horizontal force —, the legs
+//    carry their weight and keep its shape but give the centre no horizontal force; off the
+//    ground, what they change of its parts' momentum together is taken back from them all, its
+//    centre's flight its own —, the legs
 //    reach their planted ankles by two-bone IK (knees bending as the animation's) within
 //    `balance.legReach` of their length — a ready stance's knees, some 23° bent —, the pelvis lowered
 //    when they cannot; the hip strategy bends the trunk toward the fall by the share of the
@@ -41,7 +43,8 @@
 //    `HOP_TIME`, both do, coming to hang under the body over `HANG_TIME` —; a step longer than
 //    `step.reach`·balance legs, `step.most` steps in a row, no foot down for longer than a fall of
 //    `fall.land` lasts — from less it lands on its feet; never sooner than `UNSUPPORTED_TIME`,
-//    and no later when a lift or its own grip holds it up —, a step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a
+//    and no later when a lift or its own grip holds it up, or it left the ground faster than such
+//    a fall lands —, a step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a
 //    leg lose the balance: the holds let go and the body falls. So does a fall the balance never saw
 //    — off, or on legs the animation moves —: the root dropped below half its standing height
 //    (`RAGDOLL_STATUS_FALLEN`).
@@ -373,6 +376,9 @@ struct Reflexes {
   /// swung; the seconds its capture point has stood past its feet with no step begun.
   int swing = -1, steps = 0, last = -1;
   float swingTime = 0, swingSpan = 0, steady = 0, unsupported = 0, reacting = 0;
+  /// Whether it balances at this step with no sole down: its holds then keep its shape and leave
+  /// its centre its own (`applyDrive`).
+  bool aloft = false;
   JPH::Vec3 swingFrom = JPH::Vec3::sZero(), swingTo = JPH::Vec3::sZero();
   /// The centre of mass and its velocity at this step (`measureParts`), the bodies it carries
   /// counted, and its mass with them; its parts' own centre and velocity; its spin about that

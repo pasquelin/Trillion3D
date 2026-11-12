@@ -166,6 +166,7 @@ void measureParts(Rig &rig) {
   rig.asleep = asleep;
   r.own = r.centre = sum / r.mass;
   r.ownVelocity = r.velocity = momentum / r.mass;
+  r.aloft = false;
   // What it carries moves its centre of mass: the balance stands under both. A body jointed to
   // it twice — a rifle in both hands — weighs once; one its hands hold fast, as much as they bear.
   float mass = r.mass, weight = rig.carried.empty() ? 0.0f : world().system->GetGravity().Length() * world().fixedStep;

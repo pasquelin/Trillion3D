@@ -480,9 +480,12 @@ bool balance(Rig &rig, float dt) {
   if (r.acts.live) pull *= r.acts.weigh;
   // Off the ground it still lands on its feet from a drop its legs take (`fall.land`): lost once
   // no foot has been down for longer than a fall from that height lasts, never sooner than a hop
-  // — a hop past, at once when a lift or its own grip holds it up: it waits for no landing.
-  float air = r.acts.borne || hangs(rig) ? 0.0f : std::sqrt(2 * rig.tuned[TUNE_FALL_LAND] / std::max(pull, 1e-3f));
-  if (r.unsupported > std::max(UNSUPPORTED_TIME, air)) return false;
+  // — a hop past, at once when a lift or its own grip holds it up, it waits for no landing, nor
+  // when it was thrown up faster than a fall from that height lands: the speed it left the ground
+  // at, its speed up now and what its weight has taken of it since.
+  float land = 2 * rig.tuned[TUNE_FALL_LAND], thrown = r.velocity.Dot(at.up) + pull * r.unsupported;
+  bool waits = !r.acts.borne && !hangs(rig) && (thrown <= 0 || thrown * thrown <= land * pull);
+  if (r.unsupported > std::max(UNSUPPORTED_TIME, waits ? std::sqrt(land / std::max(pull, 1e-3f)) : 0.0f)) return false;
   Vec3 reference = pendulumOf(rig, at, pull) + teeterLean(rig), within;
   if (r.acts.live) reference += r.acts.lean;
   // Its weight is asked no further than its feet hold it: leant past them it would never stand
@@ -538,6 +541,7 @@ bool balance(Rig &rig, float dt) {
   }
   // The ground pushes through the soles on it alone.
   if (touching) push(rig, (at.centre - pressure) * (at.omega * at.omega), dt);
+  r.aloft = !touching;
   return true;
 }
 

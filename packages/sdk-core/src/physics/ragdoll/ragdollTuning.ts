@@ -270,7 +270,8 @@ export const RAGDOLL_TUNING = {
     ),
     /** The highest drop it lands on its feet: off the ground, its balance is lost once no foot
      *  has been down for longer than a fall from that height lasts — a step down, a kerb, a low
-     *  wall jumped off are landed, its legs giving; 0 loses it as soon as a hop is past. */
+     *  wall jumped off are landed, its legs giving; thrown up faster than such a fall lands, it
+     *  is lost as soon as a hop is past, as with 0. */
     land: legs(0.5, 0, 3),
   },
   /** Its muscles' own spring, whatever drives them. */
