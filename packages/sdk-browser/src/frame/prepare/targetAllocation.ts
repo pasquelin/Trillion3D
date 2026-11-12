@@ -11,7 +11,7 @@ import {
   frameTargetBytes,
 } from '../../materials/surface/surfaceBuffer.ts'
 import { RESPONSIVE_BYTES } from '../../blend/responsive.ts'
-import { wantsResponsive } from './responsiveTarget.ts'
+import { programsResponsive } from './responsiveTarget.ts'
 import { waterBytes } from '../../blend/water/waterBytes.ts'
 import { backdropBytes } from '../../blend/transparent/transmission.ts'
 import { translucencyBytes } from '../../blend/translucency.ts'
@@ -106,7 +106,7 @@ export function frameTargetAllocation(rt: WebgpuPagesRuntime, size: FrameSize, a
     // The emission-and-occlusion layer, or its 1×1 stand-in (`emissiveAoLayer.ts`).
     emissiveAoBytes(width, height, rt.vis.writesEmissiveAo) -
     emissiveAoBytes(width, height, true) +
-    (wantsResponsive(rt) ? width * height * RESPONSIVE_BYTES : 0) +
+    (programsResponsive(rt) ? width * height * RESPONSIVE_BYTES : 0) +
     additional +
     // frameTargetBytes already counts the 1×1 placeholder.
     SUBSURFACE_TARGET.bytes(width, height, wantsSubsurface(rt)) -
