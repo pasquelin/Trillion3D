@@ -27,6 +27,7 @@ import {
   stagingValues,
   type RagdollStagingValues,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -86,7 +87,7 @@ const isMade = (ragdoll: Ragdoll) => ragdoll.parts[0]._engine >= 0
 /** The pull of `world`'s gravity, m/s². */
 function gravityOf(world: RagdollStageWorld) {
   const { x, y, z } = world.physics.gravity
-  return Math.hypot(x, y, z)
+  return length3(x, y, z)
 }
 
 /** The scene `model` is in: its topmost node; a `RangeError` for a model in none. */
