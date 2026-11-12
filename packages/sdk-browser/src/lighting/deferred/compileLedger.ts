@@ -209,8 +209,8 @@ export function track(
   enter(device, compile, held ? HELD : AHEAD, label)
 }
 
-/** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered
- *  once, raised where more waits for it, named `label` where given, else as it was. */
+/** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,
+ *  named `label` where given, else as it was. A swap follows compiles asked as they started (`followLanding`): no ask of its own. */
 function enter(
   device: GPUDevice,
   compile: Promise<unknown> | undefined,
@@ -223,8 +223,10 @@ function enter(
   if (known === undefined) {
     const settled = () => untrack(device, compile)
     compile.then(settled, settled)
-    ledger.asked++
-    ledger.lastAsked = label ?? UNNAMED
+    if (waits !== SWAPPED) {
+      ledger.asked++
+      ledger.lastAsked = label ?? UNNAMED
+    }
   } else if (known.waits >= waits) return
   const named = label ?? known?.label ?? UNNAMED
   ledger.compiles.set(compile, { waits, label: named })
