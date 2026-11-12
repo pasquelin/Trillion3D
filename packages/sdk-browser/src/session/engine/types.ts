@@ -165,10 +165,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  a reflection capture) —, a frame of the loop drawn once it gave the view back
    *  (`../../frame/loop/interactiveFrame.ts`, `holdsWebgpuFrame`). */
   holdsFrame(): boolean
-  /** While a capture draws aside — a sky light's captured scene, a reflection capture, a page's
-   *  own —, what settles as it lets the engine go, the frame asked meanwhile then drawn (the cause
-   *  `captureDue`); none while none draws (`../../frame/io/captureSlot.ts`, `captureDrawing`). A
-   *  frame waits it out (`frameWaits`), as the families it draws with. */
+  /** While a capture is under way — a sky light's captured scene, a reflection capture, a page's
+   *  own —, what settles once it is over, an engine capture's once its owner applied what it drew,
+   *  the frame asked meanwhile then drawn (the cause `captureDue`); none while none is under way
+   *  (`../../frame/io/captureSlot.ts`, `captureDrawing`). A frame waits it out (`frameWaits`), as
+   *  the families it draws with, and holds its views beside the main one with its main image. */
   captureDrawing(): Promise<void> | undefined
   /** The interactive loop's display frame began: true where the engine leaves it out under its
    *  frame cap (`../../frame/cadence.ts`) — nothing drawn, no frame counted; an explicit render never

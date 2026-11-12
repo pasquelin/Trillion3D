@@ -168,8 +168,10 @@ reported via `reportError`.
 
 A `render()` while a capture draws aside — a reflection capture, a captured-scene sky light, a
 page's own capture — is never refused either: it steps nothing, each view keeps the image it shows,
-and its frame is drawn, with its step, once the capture lets the engine go, that image drawn for the
-cause `captureDue` (`world.diagnostic.why`).
+and its frame is drawn, with its step, once the capture is over, that image drawn for the cause
+`captureDue` (`world.diagnostic.why`). `awaitPages()`, `capture.buffer` and `capture.surface` asked
+then wait for it alike; a second `capture.surface` while the first result is kept is refused
+(`SURFACE_CAPTURE_BUSY`) until that result is disposed.
 
 ## The world's clock
 

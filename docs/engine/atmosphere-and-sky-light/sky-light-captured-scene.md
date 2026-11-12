@@ -27,12 +27,17 @@ Drawn after frame submit; `read()` = last cube made. Asked when: light created; 
 cubemap angle changes; `realTimeCapture` switches; cube remade; `recapture()`; not on colour, intensity, lower
 hemisphere, threshold or move. Static light or `affectsWorld` off: not captured. While the faces are
 drawn aside the interactive loop holds its frames (`Engine.holdsFrame`, `holdsWebgpuFrame`) and
-draws again once the capture gave the view back. Nothing asked meanwhile is refused
-(`Engine.captureDrawing`, `frame/io/captureSlot.ts`): a page's own `world.render()` steps nothing
-and is drawn once the capture lets go, as a frame asked before the world can draw; an image asked of
-the engine draws nothing, every view keeping the image it shows; `world.awaitPages()`, a flush and a
-read of the image (`capture.buffer`, `capture.surface`, `Engine.capture`) wait for the capture and
-end on the image drawn after it, the cause `captureDue` (`world.diagnostic.why`). Reflection
+draws again once the capture gave the view back. No frame, wait, read or capture asked meanwhile is
+refused (`Engine.captureDrawing`, `frame/io/captureSlot.ts`): a page's own `world.render()` steps
+nothing and is drawn once the capture is over, as a frame asked before the world can draw; an image
+asked of the engine draws nothing, every view keeping the image it shows; `world.awaitPages()`, a
+flush, a read of the image (`Engine.capture`) and a page's capture (`capture.buffer`,
+`capture.surface`) wait for it. An engine capture is over once its owner applied what it drew — the
+cube filtered, the records written, the light told —, so the image they end on is lit with it; a
+flush whose settle a capture interrupted settles again, and ends on the settled image, the cause
+`captureDue` (`world.diagnostic.why`). A wait is bounded: past every reflection capture and the
+sky light's scene in a row it is refused by name (`CAPTURES_UNENDING`), and a capture that drew no
+image is asked again from the next frame, never by the images a wait draws after it. Reflection
 captures, and a page's own capture, draw aside the same way.
 One capture holds the engine at a time (`frame/io/captureSlot.ts`), taken in the step that checks
 it: a captured scene or a reflection capture due while another holds it — a capture aside, one

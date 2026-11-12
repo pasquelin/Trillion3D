@@ -20,6 +20,22 @@ const SHADOW_DRAIN_LIMIT = 64
  *  asks of textures. */
 const POSE_ROUNDS = 4
 
+/** One image of the pose's settle, `textureConverging` for it alone — a capture drawn aside
+ *  between two of them never reads it —; whether it was drawn: none while a capture draws aside,
+ *  whose turn would draw nothing (`render.ts`): the settle stops, and the flush settles again once
+ *  the capture is over (`flushWebgpuPages`). */
+function settleImage(rt: WebgpuPagesRuntime) {
+  const { run, capture } = rt
+  if (capture.capturing) return false
+  run.textureConverging = true
+  try {
+    renderWebgpuPages(rt, run.lastCamera!)
+  } finally {
+    run.textureConverging = false
+  }
+  return true
+}
+
 /**
  * Converges the textures of a pose: the image is rendered with all its pixels on feedback, every
  * other row naming the first of its picks whose tile is missing (`everyPick`), the others the tile
@@ -51,7 +67,7 @@ async function convergeTextures(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, pi
     quiet = 0
   const phasesOf = () => (pictured ? taaPhaseCount(rt) : 1)
   for (let image = 0; image < convergeBound(phasesOf()); image++) {
-    renderWebgpuPages(rt, run.lastCamera!)
+    if (!settleImage(rt)) break
     await gpuDevice.queue.onSubmittedWorkDone()
     await textures.settled()
     const { served, pending } = textures.pump(run.frame, true)
@@ -107,7 +123,7 @@ async function drainShadows(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, pictur
     seen = revision()
   const again = () => drainsAgain(seen, revision(), () => shadowsAwaited(lights, pictured))
   for (; drains < SHADOW_DRAIN_LIMIT && again(); drains++) {
-    renderWebgpuPages(rt, rt.run.lastCamera!)
+    if (!settleImage(rt)) break
     seen = revision()
     await gpuDevice.queue.onSubmittedWorkDone()
     await services.residency.pending
@@ -138,23 +154,15 @@ export async function settlePose(
     drains = 0,
     rayTracingWaited = false
   for (let again = true; again;) {
-    run.textureConverging = true
-    try {
-      // Cluster records the per-image time budget left owed are part of the pose: a barrier image,
-      // with the budget lifted, writes them all, and the GPU cut the barrier then adopts sees every
-      // page.
-      if (rt.services.clustersOwed()) {
-        renderWebgpuPages(rt, run.lastCamera)
-        await gpuDevice.queue.onSubmittedWorkDone()
-      }
-      for (let round = 0; round < POSE_ROUNDS; round++, rounds++) {
-        if (vis.textures) served += await convergeTextures(rt, gpuDevice, pictured)
-        const drained = await drainShadows(rt, gpuDevice, pictured)
-        drains += drained
-        if (!drained) break
-      }
-    } finally {
-      run.textureConverging = false
+    // Cluster records the per-image time budget left owed are part of the pose: a barrier image,
+    // with the budget lifted, writes them all, and the GPU cut the barrier then adopts sees every
+    // page.
+    if (rt.services.clustersOwed() && settleImage(rt)) await gpuDevice.queue.onSubmittedWorkDone()
+    for (let round = 0; round < POSE_ROUNDS && !capture.capturing; round++, rounds++) {
+      if (vis.textures) served += await convergeTextures(rt, gpuDevice, pictured)
+      const drained = await drainShadows(rt, gpuDevice, pictured)
+      drains += drained
+      if (!drained) break
     }
     // At most once more: nothing asks the file twice.
     again = await landRayTracing(rt, gpuDevice)

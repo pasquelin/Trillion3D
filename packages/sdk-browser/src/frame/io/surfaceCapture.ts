@@ -19,7 +19,7 @@ import {
   drawResidentCut,
   renderForCapture,
 } from './captureAside.ts'
-import { captureSlotFreed } from './captureSlot.ts'
+import { captureSlotFreed, waitForSlot } from './captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAPTURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
@@ -166,8 +166,12 @@ export async function captureSurfaceView(
   options: CaptureOptions,
 ) {
   const { run, capture, context, diag } = rt
-  context.signal?.throwIfAborted()
-  options.signal?.throwIfAborted()
+  const throwIfAborted = () => {
+    options.signal?.throwIfAborted()
+    context.signal?.throwIfAborted()
+  }
+  throwIfAborted()
+  for (let waited = 0; capture.drawing;) waited = await waitForSlot(capture, waited)
   const { device: gpuDevice } = assertCaptureReady(rt, 'SURFACE_CAPTURE_UNAVAILABLE')
   // The owned surfaces and depth. Other views and temporal histories stay live and are
   // charged once by the device ledger during admission, not again as owned capture bytes.
@@ -178,10 +182,6 @@ export async function captureSurfaceView(
   // of the surface written into, not the one it declares for the host's canvas.
   const aspect = options.width / options.height
   const started = cpuNow()
-  const throwIfAborted = () => {
-    options.signal?.throwIfAborted()
-    context.signal?.throwIfAborted()
-  }
   const diagnostic = run.diagnostic
   let result: SurfaceCapture | undefined
   capture.captureAllocationBytes = reserve

@@ -10,6 +10,12 @@ export interface WebgpuCaptureState {
   /** An engine capture — a sky light's scene, a reflection capture — found the slot held by
    *  another, and waits for it: its release draws the views once (`captureSlotFreed`). */
   slotWanted: boolean
+  /** The capture under way, settled once it is over: from the slot's claim to its release, or to
+   *  its owner's end for an engine capture (`../../io/captureSlot.ts`, `captureDrawing`). */
+  drawing: Promise<void> | undefined
+  /** The frame (`timing.mainImage`) an engine capture drew no image in: none is drawn aside again
+   *  before the next frame (`../../io/hdrCapture.ts`). NaN for none. */
+  undrawnAt: number
   surfaceRenderAllowed: boolean
   capturedRevision: number
   capturedPixels: Uint8Array | undefined
@@ -32,6 +38,8 @@ export function createWebgpuCaptureState(): WebgpuCaptureState {
     surfaceCapture: undefined,
     capturing: false,
     slotWanted: false,
+    drawing: undefined,
+    undrawnAt: NaN,
     surfaceRenderAllowed: false,
     capturedRevision: -1,
     capturedPixels: undefined,

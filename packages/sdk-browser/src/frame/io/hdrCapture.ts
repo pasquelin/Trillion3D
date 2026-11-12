@@ -41,12 +41,16 @@ export interface HdrViewsJob {
  * rewrote given back before the slot is let go, so a capture asked at the same submit finds the
  * slot held and waits, never draws beside this one. The program that rewrites the surfaces is
  * compiled ahead, with the captures' own (`surfaceRewritePipeline`): a job asked before it landed is
- * refused at its call (`CAPTURE_NOT_READY`), no slot taken and no image held for it.
+ * refused at its call (`CAPTURE_NOT_READY`), no slot taken and no image held for it. So is one asked
+ * in the frame a capture drew no image in (`undrawnAt`): what readies it comes with a frame, never
+ * with the images a wait draws after it (`waitOutCaptures`), which would start it again each.
  */
 export async function captureHdrViews(rt: WebgpuPagesRuntime, job: HdrViewsJob) {
   const { device, main } = assertCaptureReady(rt)
   if (rewritesSurfaces(job.overrides) && !surfaceRewritePipeline(device).ready)
     throw new Error('CAPTURE_NOT_READY: the surface rewrite compiles')
+  if (rt.capture.undrawnAt === rt.timing.mainImage)
+    throw new Error('CAPTURE_NOT_READY: no frame since a capture drew no image')
   const size = { width: job.size, height: job.size }
   await captureAside(
     rt,
@@ -69,8 +73,12 @@ export async function captureHdrViews(rt: WebgpuPagesRuntime, job: HdrViewsJob) 
           await drawResidentCut(rt, camera, 1)
           // The aside targets are drawn into again by the next camera.
           await device.queue.onSubmittedWorkDone()
-          // An image never drawn leaves nothing to take: the capture is refused, not made blank.
-          if (!taken) throw new Error('CAPTURE_NOT_READY: no image was drawn for a camera')
+          // An image never drawn leaves nothing to take: the capture is refused, not made blank, and
+          // asked again from the next frame on. No frame is stamped while a capture draws.
+          if (!taken) {
+            rt.capture.undrawnAt = rt.timing.mainImage
+            throw new Error('CAPTURE_NOT_READY: no image was drawn for a camera')
+          }
         }
       } finally {
         // The slot still held: the copy given back is this capture's, never the next one's.

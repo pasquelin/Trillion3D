@@ -149,27 +149,16 @@ async function adoptFlushedCut(
   }
 }
 
-/** Settles everything the last render left in flight: texture tiles, residency, timing, the GPU
- *  selection readback and the explicit image readback — skipped under `image: false`: a wait for
- *  pages takes no picture, and a view the world's loop keeps redrawing never holds one still. */
-export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?: boolean } = {}) {
-  const { run, gpu, capture, timing, services } = rt,
-    gpuDevice = gpu.device
-  // A frame holding its submit for its last image's slot is sent: the wait is for its work too.
-  releaseHeld(rt)
-  // The held-image witness is NOT removed by default: a host that drains every image would then
-  // never have a held image. Every drain that actually changes the image announces it itself — a
-  // texture that arrives and a page that enters or leaves residency increment the resource
-  // revision, an abandoned selection removes the witness. What remains is adoption of a readback,
-  // which is replayed here after the host has taken its lists: it is removed below, and only when
-  // it has changed something.
-  await Promise.resolve()
-  const redraw = () => {
-    if (run.lastCamera && !capture.capturing && !run.lost) renderWebgpuPages(rt, run.lastCamera)
-  }
-  // A capture drawing aside is waited out, the image owed then drawn: the flush settles the image
-  // of the view as it stands, never refused, never the image of before the capture.
-  await waitOutCaptures(capture, redraw)
+/** One settle of a flush: what the device answers waited for and the pose drawn after each, then
+ *  the pose's textures and shadows (`settlePose`), the residency, the timing and the cut's
+ *  readback adopted. */
+async function settleFlushed(
+  rt: WebgpuPagesRuntime,
+  gpuDevice: GPUDevice | undefined,
+  pictured: boolean,
+  redraw: () => void,
+) {
+  const { run, timing, services } = rt
   // A frame held on a device answer (`holdWebgpuFrame`) drew nothing, no cut to adopt below: the
   // answer is waited for and the pose drawn, as `pendingWebgpuFrame` does, then what an image
   // swapped in (`barrierAnswer`). A redraw may ask again (a view resized meanwhile); a refused
@@ -183,7 +172,7 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   // image; the barrier converges the rest here, outside the measured loop, then drains the shadow
   // maps, and starts again as long as a drain redrew something (`settlePose`): a drained pose is
   // a pose served as well as the pool can give, whose shadow describes the image.
-  await settlePose(rt, gpuDevice, options.image !== false)
+  await settlePose(rt, gpuDevice, pictured)
   await services.bootstrapState.ensure()
   await services.residency.pending
   if (run.coverageBudgetEvent) {
@@ -193,8 +182,37 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   await timing.gpuTiming?.flush()
   reportProgress(rt)
   if (run.gpuSelection) await adoptFlushedCut(rt, run.gpuSelection)
-  // One an image of the flush started (`skyLightSubmitted`) likewise, before the image is read.
-  await waitOutCaptures(capture, redraw)
+}
+
+/** Settles everything the last render left in flight: texture tiles, residency, timing, the GPU
+ *  selection readback and the explicit image readback — skipped under `image: false`: a wait for
+ *  pages takes no picture, and a view the world's loop keeps redrawing never holds one still. */
+export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?: boolean } = {}) {
+  const { run, gpu, capture } = rt,
+    gpuDevice = gpu.device
+  // A frame holding its submit for its last image's slot is sent: the wait is for its work too.
+  releaseHeld(rt)
+  // The held-image witness is NOT removed by default: a host that drains every image would then
+  // never have a held image. Every drain that actually changes the image announces it itself — a
+  // texture that arrives and a page that enters or leaves residency increment the resource
+  // revision, an abandoned selection removes the witness. What remains is adoption of a readback,
+  // which is replayed here after the host has taken its lists: it is removed below, and only when
+  // it has changed something.
+  await Promise.resolve()
+  // An image asked while a capture draws aside is held, owed (`render.ts`).
+  const redraw = () => {
+    if (run.lastCamera && !run.lost) renderWebgpuPages(rt, run.lastCamera)
+  }
+  // A capture under way is waited out, the image owed then drawn; one an image of the flush starts
+  // — whose images drew nothing meanwhile — makes the flush settle again once it is over: the flush
+  // ends on the settled image of the view as it stands, past `CAPTURES_IN_A_ROW` captures refused
+  // by name (`waitOutCaptures`).
+  let waited = await waitOutCaptures(capture, redraw)
+  for (let settled = -1; settled < waited;) {
+    settled = waited
+    await settleFlushed(rt, gpuDevice, options.image !== false, redraw)
+    waited = await waitOutCaptures(capture, redraw, waited)
+  }
   if (
     options.image !== false &&
     gpuDevice &&
