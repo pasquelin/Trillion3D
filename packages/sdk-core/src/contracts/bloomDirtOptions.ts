@@ -22,9 +22,16 @@ import {
 export type BloomDirtImage = HostImage
 
 /** The dirt mask's scalar settings: its strength, 0 or more, 0 the reference's default — no dirt,
- *  and the dirt added to the glow is linear in it. */
-const BLOOM_DIRT_RULES = /* @__PURE__ */ (() =>
-  rulesOf({ intensity: nonNegative('intensity', 0) }))()
+ *  and the dirt added to the glow is linear in it; what the LLM kit publishes
+ *  (`../llm/bloomSchema.ts`). */
+export const BLOOM_DIRT_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Strength of the dirt mask, 0 or more: each pixel of the glow is multiplied by 1 + mask ×
+     *  tint × intensity / the bloom's intensity, so the dirt shows only where light spills; 0, the
+     *  default, or no picture draws no dirt and costs nothing. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
+    intensity: nonNegative('intensity', 0),
+  }))()
 
 /** What a page may pass to `effect.bloom({ dirtMask })`. */
 export interface BloomDirtMaskOptions extends SettingOptions<typeof BLOOM_DIRT_RULES> {
