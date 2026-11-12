@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter, type ParticleEmitterSpec } from './emitter.ts'
+import type { ParticleFlipbook, ParticleWind } from './particleModules.ts'
 import { MAX_STEP } from './particles.ts'
 import { leastHeapGrowth } from '../runtime/collect.fixture.ts'
 
@@ -226,4 +227,32 @@ test('a quality share is read when the emitter is made and at each update: writt
   assert.equal(burst(), 5, 'written into, no update: the share it was made with')
   emitter.update({ qualityShare: shares })
   assert.equal(burst(), 2, 'given again by an update: the share follows')
+})
+
+test('a culling, a wind, a curl noise and a flipbook are read when made and at each update: written into after, they change nothing', () => {
+  const cull = { distance: 10 },
+    wind: ParticleWind = { velocity: [1, 0, 0] },
+    curlNoise = { strength: 2 },
+    flipbook: ParticleFlipbook = { image: { width: 4, height: 4 }, rate: 10 }
+  const emitter = new ParticleEmitter({ capacity: 4, cull, wind, curlNoise, flipbook }),
+    { spawn } = emitter.pool
+  const seen = () => [
+    spawn.cull?.distance,
+    spawn.wind?.velocity?.[0],
+    spawn.curlNoise?.strength,
+    spawn.flipbook?.rate,
+  ]
+  assert.deepEqual(seen(), [10, 1, 2, 10])
+  cull.distance = 20
+  wind.velocity = [3, 0, 0]
+  curlNoise.strength = 4
+  flipbook.rate = 30
+  assert.deepEqual(seen(), [10, 1, 2, 10], 'written into, no update: as made')
+  emitter.update({ cull, wind, curlNoise, flipbook })
+  const { spawn: now } = emitter.pool
+  assert.deepEqual(
+    [now.cull?.distance, now.wind?.velocity?.[0], now.curlNoise?.strength, now.flipbook?.rate],
+    [20, 3, 4, 30],
+    'given again by an update: followed',
+  )
 })
