@@ -23,8 +23,8 @@ type SunSources = {
   /** The air the lights go through: the environment's atmosphere, none where it is off
    *  (`SceneLightStore.setAirOn`). */
   atmosphere: () => ResolvedAtmosphere | undefined
-  /** The environment's block, which holds the fog's sun. */
-  environmentPacked: Float32Array<ArrayBuffer>
+  /** Writes the fog's sun into the environment's block, which counts it (`written`). */
+  writeFogSun: (write: (out: Float32Array<ArrayBuffer>) => void) => void
   /** Writes a light's declared fields into its slot. */
   write: (slot: number, light: SceneLight) => void
 }
@@ -91,7 +91,7 @@ function createTints(
  * directional light the forward readers take (`forwardLight.ts`) is chosen beside them.
  */
 export function createSunBlocks(sources: SunSources) {
-  const { records, environmentPacked } = sources
+  const { records } = sources
   const air = createAtmosphereBlock()
   const hold = createSunHold(sources.ids, records, sources.rankOf)
   let airless = false
@@ -100,7 +100,9 @@ export function createSunBlocks(sources: SunSources) {
   /** The sun may have changed: the atmosphere's block and the fog's sun in the environment's follow. */
   const settle = () => {
     tints.apply()
-    if (sources.environment()?.fog) packFogSun(heldBy(records, hold.fogSun), environmentPacked)
+    if (!sources.environment()?.fog) return
+    const sun = heldBy(records, hold.fogSun)
+    sources.writeFogSun((out) => packFogSun(sun, out))
   }
   return {
     /** The atmosphere's block as the GPU reads it, and its versions. */

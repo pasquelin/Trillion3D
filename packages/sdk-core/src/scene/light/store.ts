@@ -37,11 +37,21 @@ import {
 
 /** The atmosphere's block as the GPU reads it, behind the environment's (`atmospherePack.ts`), and
  *  its versions. */
-const airReads = (air: ReturnType<typeof createSunBlocks>['air']) => ({
+const airReads = (
+  air: ReturnType<typeof createSunBlocks>['air'],
+  environment: LightTable['environment'],
+) => ({
   atmospherePacked: air.packed,
   /** Bumped when the air changes: what its lookup tables are made from. */
   get atmosphereVersion() {
     return air.version
+  },
+  /** Bumped when what a sky is drawn from is written again: the air, a light of the air — added,
+   *  removed, turned, its colour or intensity —, the environment, or the sun its fog scatters.
+   *  Never by a lamp, a shadow slice or the view's settings, which `epoch` counts too: what keys a
+   *  capture of the sky (`encodeSkyLight.ts`). */
+  get skyInputsEpoch() {
+    return air.written + environment.written
   },
 })
 
@@ -225,6 +235,6 @@ export function createSceneLightStore() {
     },
     writers(table, simple),
     table.kinds.counts,
-    airReads(table.suns.air),
+    airReads(table.suns.air, table.environment),
   )
 }

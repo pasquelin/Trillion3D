@@ -200,7 +200,7 @@ export function createLightTable(): LightTable {
     header: () => table.header,
     environment: () => table.environment.current,
     atmosphere: () => (table.airOn ? table.environment.current?.atmosphere : undefined),
-    environmentPacked: table.environment.packed,
+    writeFogSun: table.environment.writeFogSun,
     write: (slot, light) => writeSlot(table, slot, light),
   })
   return table

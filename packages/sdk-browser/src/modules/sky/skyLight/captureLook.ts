@@ -16,8 +16,8 @@ function timeRead(input: SkyLightInputs) {
 /**
  * WHAT THE FACES OF A REAL-TIME CAPTURE OVER THE BACKDROP READ, held from frame to frame and compared
  * in place: the backdrop's picture as the frame hands it (one object while it shows the same), the
- * light's part, the cube's side, the pre-exposure, the place, the scene's lights and environment
- * (`lit`: the sun, the atmosphere, the fog), the fog read and shown, the atmosphere, the clouds
+ * light's part, the cube's side, the pre-exposure, the place, what the faces read of the lights
+ * (`lit`: the air, its suns, the environment, the fog's sun — no lamp), the fog read and shown, the atmosphere, the clouds
  * and, where it changes the faces, their time (`timeRead`), the sky meshes' image. Nothing
  * allocated but the frame's trace of clouds that read the time, asked once a frame and shared with
  * the faces (`capturedClouds`). A camera that moves moves none of it, nor a world's clock under
