@@ -115,14 +115,8 @@ function glassWorld() {
     renderScale: 1,
   })
   // The translucent object shadows are cast into the classic maps alone, read as the session opens;
-  // the table the glass asks exists with them alone (`volumetricShadowsOn`). The cascades are cached
-  // (`shadowCsmCaching`): drawn whole at every image otherwise, the maps never settle and a still
-  // world is never held.
-  world.shadows = {
-    shadowVirtualEnable: false,
-    shadowCsmCaching: true,
-    translucentObjectShadows: true,
-  }
+  // the table the glass asks exists with them alone (`volumetricShadowsOn`).
+  world.shadows = { shadowVirtualEnable: false, translucentObjectShadows: true }
   world.exposure = 1
   world.scene.background = math.color('#5b8fd0')
   const sun = light.directional({ intensity: 3, castShadow: true })
