@@ -26,7 +26,11 @@ image. A paced image goes on the canvas `ceil(s) − 1` ticks
 after its frame began — `ceil(s)` where shown a tick later —, not as its work ends — composed onto
 it then where nothing else draws on it —, so each image is shown after the one before by the ticks
 its frame began after the last one's, the time the world stepped; an image whose work runs past is
-shown as it ends. An `'auto'` render scale that can still lower its cost fits it to the tick first.
+shown as it ends. A paced image the device still runs a tick past the vsync it was due at holds the
+loop's next frame till the device ran out, a pause at most: one heavy image leaves itself and the
+frame begun behind it late, the next begun on an idle device at the schedule's delay, never a queue
+drained for seconds. An `'auto'` render scale that can still lower its cost fits it to the tick
+first.
 `onFrame` is the per-frame hook.
 
 ```js
