@@ -368,11 +368,10 @@ function composeImage(
   const shown = difference || atlas ? undefined : presentation
   run.gpuDrawCalls++
   const writesDisplay = writesDisplayOf(rt, shown, filter)
-  gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source }
   gpu.composedDisplay = gpu.displayTexture
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
-  gpu.deferred!.compose(
+  const composer = gpu.deferred!.compose(
     encoder,
     gpu.displayView!,
     clear,
@@ -382,6 +381,10 @@ function composeImage(
     source,
     writesDisplay,
   )
+  // What the canvas alone got, composed again by a held frame or a read with the composer it was
+  // composed with (`freshDisplay`): a view drawn since — a mirror's, a capture's — lights the
+  // lighting with a program of its own, or with none.
+  gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source, composer }
   if (filter) endDisplayFilter(rt, filter, encoder, accumulated?.filter, shown)
   // The chain's passes after tone mapping, over the display image whole: an outline's line.
   encodeOverlayEffects(rt, device, encoder, shown)

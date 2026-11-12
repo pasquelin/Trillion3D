@@ -636,10 +636,15 @@ function composeDescriptors() {
 }
 
 /** The lighting's `compose`: composes the lit image, or `composed`: the temporal output, or the
- *  effect chain's, finished by its group when it has one, a debug view's as-is pixels drawn over it
+ *  effect chain's, finished by its group when it has one and the composition's finishing pipelines
+ *  are compiled (`finishes`; else plain), a debug view's as-is pixels drawn over it
  *  from the surfaces; reading none when `asIs` says none is in the frame. `source` is the size of the image composed and the display's, which it upscales to
  *  where it was drawn below it (`writeSource`); none, an image at the display's size. With a
- *  `presentation`, the display colour `view` is written as well unless `writesDisplay` is false. */
+ *  `presentation`, the display colour `view` is written as well unless `writesDisplay` is false.
+ *  `composer` is the composer it composes with: the one of the program the frame is lit with
+ *  (`composerOf`), or the one an image composed before was composed with, which a held frame or a
+ *  read composes again (`canvasOnly`) — another view lit since by a program of its own, or by
+ *  none, changes nothing of it. Returns the composer it composed with. */
 function composePass(composerOf: () => Composer, uniform: DeferredView) {
   const { target, shown, plain, presented, canvasOnly } = composeDescriptors()
   const groups: GPUBindGroup[] = []
@@ -652,8 +657,8 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
     asIs = true,
     source: ComposeSource = AT_DISPLAY,
     writesDisplay = true,
+    composer: Composer = composerOf(),
   ) => {
-    const composer = composerOf()
     const composition = composer.composition(composed, asIs)
     const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
     if (!composition) throw new Error('SURFACE_NOT_BOUND')
@@ -663,9 +668,9 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
       shown.view = presentation
       shown.clearValue = clear
     }
-    const finish = composed?.finish,
+    const { compositions } = composer,
+      finish = compositions.finishes(!!composed?.finish) ? composed?.finish : undefined,
       fringes = composed?.fringes ?? true,
-      { compositions } = composer,
       { input } = composition
     // The canvas alone where nothing reads the display colour this frame (`writesDisplay` false);
     // until its pipeline lands, both, through what is compiled already.
@@ -683,5 +688,6 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
       pipeline,
       groups,
     )
+    return composer
   }
 }

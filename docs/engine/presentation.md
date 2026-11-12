@@ -10,7 +10,10 @@ The composition writes the display colour and the canvas in one draw (two attach
 something reads the display colour, else the canvas alone (a pipeline compiled at the first such
 frame; until then both are written), so the image is tone mapped once. A reader finding the display
 colour left behind (`displayStale`: a capture, the host's image readback) has the pose drawn again
-with it; a held frame the canvas lost draws instead of presenting. The display colour is the copy a
+with it; a held frame the canvas lost draws instead of presenting. The image the canvas alone got is
+composed again into the display colour, for a held frame or a read, by the composer it was composed
+with (`gpu.canvasOnly`, `freshDisplay`): a view drawn since — a mirror's, a capture's face — lit the
+shared lighting with a program of its own, or with none. The display colour is the copy a
 capture, a view placed at a rectangle of the canvas and an offscreen composition read; it stays
 because the canvas cannot serve them (§ 21.2 and § 21.4 of the WebGPU specification).
 
