@@ -461,6 +461,8 @@ void dropRagdollOf(uint32_t index) {
   }
   rig->carried.clear();
   for (const BodyID &id : rig->ragdoll->GetBodyIDs()) forgetBody(id);
+  // What the ragdolls hold read anew once, its own weapons and carried bodies gone with it.
+  noteHeld();
   rig->ragdoll->RemoveFromPhysicsSystem(false);
   // Each part's pairs left and its joints and vehicles taken out; the slots but `index` wait for
   // the page's own REMOVE, as a refused body's.
