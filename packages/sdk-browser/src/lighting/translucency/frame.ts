@@ -111,7 +111,8 @@ const wanted = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>
 const made = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>
   rt.blendState.runCount > 0 && wanted(rt, settings)
 
-/** The volume's GPU work made where there is none: its pipelines compile off the frame, the frames wait for them. */
+/** The volume's GPU work made where there is none: its pipelines compile off the frame, the frames wait for them — none where the
+ *  layers lit from it compiled them before they joined (`prepareTranslucencyVolume`). */
 function start(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
