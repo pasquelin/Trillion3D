@@ -52,13 +52,18 @@ test('programs built for another cause while the switch waits — a grant, a fee
 })
 
 test('a barrier after the switch is written waits for the programs built for it: held while they compile, ended with them in place', async () => {
-  const { rt, gpu } = await drawnQuad({}, undefined, GRANTS)
+  // A device with the async compiles a browser's has, as the session opens: its handle forwards only
+  // the creates the device had then (`sessionHandle.ts`) — without them, every compile is made at the
+  // call, which no gate holds.
+  const { rt, gpu } = await drawnQuad({}, undefined, { ...GRANTS, asyncPipelines: true })
   // The compiles from here on land when the test says: the programs built for the switch are held.
-  const { land } = gateCompiles(gpu.device)
+  const { compiled, land } = gateCompiles(gpu.device)
   Object.assign(rt.context, { oitSortedPixels: true })
   let atEnd: unknown = 'not ended'
   const flushed = flushWebgpuPages(rt).then(() => void (atEnd = rt.vis.blendPipelines?.oit))
   for (let turn = 0; turn < 10; turn++) await new Promise((next) => setImmediate(next))
+  assert.ok(compiled.async > 0, 'the programs built for the switch are compiled through the gate')
+  assert.equal(rt.vis.blendPipelines?.oit, undefined, 'held: the programs in place draw meanwhile')
   assert.equal(atEnd, 'not ended', 'held while the programs compile')
   for (let tries = 0; tries < 20 && atEnd === 'not ended'; tries++) await land()
   await flushed
