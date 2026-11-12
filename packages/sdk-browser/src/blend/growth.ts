@@ -95,19 +95,6 @@ async function buildGranted(
   return built
 }
 
-/** The variant the programs in place stand for, as the world is asked: the water's cut is the world's where there are no water programs (those hold none to
- *  follow); true where there are no programs (`BlendVariant`). */
-const appliedVariant = (rt: WebgpuPagesRuntime): BlendVariant | undefined => {
-  const programs = rt.vis.blendPipelines
-  if (!programs) return undefined
-  const world = worldVariant(rt)
-  return {
-    exclusion: programs.water ? programs.water.exclusion : world.exclusion,
-    objectShadow: programs.world.objectShadow,
-    oit: !!programs.world.oit,
-  }
-}
-
 /** Whether the water programs in place are the variant the world asks: with the cut where it holds an exclusion volume, else without
  *  (`blendContext`, `BlendVariant.exclusion`); true where there are no water programs. */
 const followsExclusion = (rt: WebgpuPagesRuntime) => {
@@ -115,10 +102,18 @@ const followsExclusion = (rt: WebgpuPagesRuntime) => {
   return !water || water.exclusion === worldVariant(rt).exclusion
 }
 
-/** Whether the programs in place are the variant the world asks, one key comparison: the water's cut, the object shadow read and the sorting stage; true where there are no programs. */
+/** Whether the programs in place are the variant the world asks (`worldVariant`), compared field by field at every frame's entry, nothing
+ *  made: the water's cut (the world's where there are no water programs, which hold none to follow), the object shadow read and the
+ *  sorting stage; true where there are no programs. */
 const followsWorld = (rt: WebgpuPagesRuntime) => {
-  const applied = appliedVariant(rt)
-  return !applied || variantKey(applied) === variantKey(worldVariant(rt))
+  const programs = rt.vis.blendPipelines
+  if (!programs) return true
+  const world = worldVariant(rt)
+  return (
+    (!programs.water || programs.water.exclusion === world.exclusion) &&
+    programs.world.objectShadow === world.objectShadow &&
+    !!programs.world.oit === !!world.oit
+  )
 }
 
 /** The runtimes whose programs are being built again for the world, by the build in flight (what a barrier waits for, `blendWorldLanding`),
