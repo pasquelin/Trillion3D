@@ -1,9 +1,14 @@
 // What the plan notes of a frame for a classic sun's cascades (`noteShadowMoves`, `stillCascades.ts`): whether a caster
-// changed, the light store each sun reads its own light's revision in, the shadow settings' revision and the texture
-// tiles landed — each still while nothing moves, so a still classic world's shadows settle.
+// changed, the light store each sun reads its own light's revision in, the shadow settings' revision and the writes of
+// the texture atlases' texels — each still while nothing moves, so a still classic world's shadows settle, and a page's
+// canvas copied in for a masked caster draws the sun whole on the next plan.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followShadowSettings, noteShadowMoves, vsmMapSettings } from '../vsm/frame/vsmFarShadow.ts'
+import { classicSunMoved } from './stillCascades.ts'
+import { PROJECTION, VIEW } from '../vsm/clipmap.fixture.ts'
+import { picture, sourcesOver } from '../../../materials/virtual/sources/sources.fixture.ts'
+import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   settingsWritten,
@@ -11,15 +16,15 @@ import {
 } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** A runtime of what the plan's note reads: the shadow settings in `context`, the light store, the world's change
- *  boxes (`boxes()` of them), a cast list whose room is asked each frame, and the texture tiles landed (`tiles()`). */
+ *  boxes (`boxes()` of them), a cast list whose room is asked each frame, and the textures' tally (`tally`). */
 const noteRuntime = (
   context: Record<string, unknown>,
   boxes: () => number,
-  tiles: () => number = () => 0,
+  tally: { texelsWritten(): number } = { texelsWritten: () => 0 },
 ) => {
   const store = { slotOf: () => 0, revision: [1], membersEpoch: 2 }
   const lights = { store, changes: { count: boxes }, casts: { appended: true } }
-  const vis = { textures: { residency: { tally: { landed: tiles } } } }
+  const vis = { textures: { residency: { tally } } }
   const run = { frame: 3, gate: { breakView() {} } }
   const rt = { context, views: { active: {} }, run, lights, vis }
   return { rt, runtime: rt as unknown as WebgpuPagesRuntime }
@@ -47,18 +52,31 @@ test('the plan notes a caster changed for a box the world declared or a run of t
   assert.equal(noted(runtime, STILL).lights, rt.lights.store, 'the light store, read by each sun')
 })
 
-test('the plan notes the texture tiles landed, which a masked caster’s cutout reads', () => {
-  let landed = 4
-  const { runtime } = noteRuntime(
-    {},
-    () => 0,
-    () => landed,
-  )
+test('the plan notes the writes of the texture atlases’ texels, which a masked caster’s cutout reads', () => {
+  let written = 4
+  const { runtime } = noteRuntime({}, () => 0, { texelsWritten: () => written })
   const first = noted(runtime, STILL)
-  assert.equal(first.tiles, 4)
-  assert.deepEqual(noted(runtime, STILL), first, 'none landed: no move')
-  landed = 6
-  assert.deepEqual(noted(runtime, STILL), { ...first, tiles: 6 }, 'two tiles landed')
+  assert.equal(first.texels, 4)
+  assert.deepEqual(noted(runtime, STILL), first, 'none written: no move')
+  written = 6
+  assert.deepEqual(noted(runtime, STILL), { ...first, texels: 6 }, 'two places written')
+})
+
+test('a still classic sun is drawn whole on the plan after a page’s canvas a caster wears is copied in', () => {
+  const canvas = new Texture(picture())
+  const { atlas, sources, counters } = sourcesOver(canvas, null)
+  const { runtime } = noteRuntime({}, () => 0, counters)
+  const camera = { view: VIEW, projection: PROJECTION, eye: [0, 0, 0], perspective: true }
+  const sun = { lightId: 'sun' }
+  /** The gate of the next plan: whether it draws the sun whole. */
+  const whole = () => {
+    noteShadowMoves(runtime, STILL)
+    return classicSunMoved(sun, camera, { width: 64, height: 64 }, 0, 0, vsmMapSettings(runtime))
+  }
+  assert.deepEqual([whole(), whole()], [true, false], 'drawn once, then kept')
+  assert.equal(sources.refresh(atlas, 1), true, 'the canvas’s new picture copied in')
+  assert.deepEqual([whole(), whole()], [true, false], 'drawn whole on the next plan, then kept')
+  sources.destroy()
 })
 
 // The proof kit's engines read a context whose writes are not tracked (`settingsRevision` NaN): their shadow settings'
