@@ -103,7 +103,7 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
       rootWritten(rank)
       settleRoot(root, rank, flip, false, layout.viewHidden)
       setup.pagedBlendCopies.delete(root.world)
-      // Its deformation record written by no frame while it is parked.
+      // Its deformation written by no frame while it is parked: its record, its track's play.
       rt.vis.deformation?.retire(rank, true)
     }
   const generations = retireItems(rt, leaving)
