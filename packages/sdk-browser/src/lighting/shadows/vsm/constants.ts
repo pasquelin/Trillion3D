@@ -291,16 +291,32 @@ export const VSM_LOCAL_NEAR_PLANE = 1 * VSM_UNIT_PER_CM
 // Cache and budget. The ages and the dynamic resolution's limits are the view's shadow settings
 // (`shadowMapOptions.ts`); the global resolution bias, past the pool's load, rises (coarser) by half
 // the gap to its target a frame and falls by a tenth of it after 10 calm frames, its target the
-// bias where the asks take a margin under the load (`VSM_PRESSURE_MARGIN`).
+// bias where the asks take a margin under the load (`VSM_PRESSURE_MARGIN`), each move a quantum at
+// least (`VSM_PRESSURE_BIAS_STEP`).
 /** The views whose instance cache state a map reads: a word holds a bit each, the cached-as-dynamic
  *  ones then the transitioned ones (`casters/castDiffWgsl.ts`). */
 export const VSM_VIEW_SLOTS = 16
 export const VSM_PRESSURE_RISE = 0.5
 /** A float constant: the f32 nearest a tenth. */
 export const VSM_PRESSURE_FALL = Math.fround(0.1)
-/** The global resolution bias under which it is none: its fall stalls on a subnormal above 0
- *  (`resolutionLodBiasStall.test.ts`), and under this bound a bias leaves every level where it was. */
+/** The global resolution bias under which it is none, and is set to 0: under this bound a bias
+ *  leaves every level the CPU and the GPU's marking compute where it was
+ *  (`resolutionLodBiasStall.test.ts`). */
 export const VSM_PRESSURE_BIAS_NONE = 2 ** -54
+/**
+ * The least move of the global resolution bias, in levels (`VsmCacheManager.readPoolFeedback`).
+ * The marking floors a continuous sum, the level of a pixel's footprint plus the biases
+ * (`vsmMarkedLevel`, `vsmLocalMipLevel`): any move of the bias shifts every level's edge, the pages
+ * of a band that wide changing level, so the code holds no move small enough to change no page —
+ * above `VSM_PRESSURE_BIAS_NONE`, one f32 step can. The quantum is chosen: under the targets' model
+ * (the asks halve a level coarser: `target = bias + log2(share / fit)`), a sixteenth of a level
+ * changes the asks by 1 − 2^(−1/16) ≈ 4 %, under the band's margin (`VSM_PRESSURE_MARGIN`,
+ * log2 16/15 ≈ 0.093 of a level), so a target within a quantum of the bias is one the band calls no
+ * change, and is taken silently. A move is a quantum at least, or lands on its target: a fall from
+ * a bias `b` ends in at most ⌊b × 16⌋ + 1 moves, 33 from the default limit (2), each drawing every
+ * view once. Exact in binary.
+ */
+export const VSM_PRESSURE_BIAS_STEP = 1 / 16
 export const VSM_PRESSURE_CALM_FRAMES = 10
 /** The band under the pool's load (`VsmCacheManager.readPoolFeedback`, kept per view): the bias
  *  aims where the asks take a sixteenth less than the load, and falls only once each view asks a

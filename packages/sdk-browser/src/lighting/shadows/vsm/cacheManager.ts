@@ -11,6 +11,8 @@ import {
   VSM_PRESSURE_RISE,
   VSM_PRESSURE_FALL,
   VSM_PRESSURE_MARGIN,
+  VSM_PRESSURE_BIAS_NONE,
+  VSM_PRESSURE_BIAS_STEP,
 } from './constants.ts'
 import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { VsmLightCache, vsmCacheKey, type VsmShadowType } from './lightCache.ts'
@@ -266,7 +268,13 @@ export class VsmCacheManager {
    * than at its own last overflow, measured at one bias (`asksLess`), and toward the coarsest of
    * their targets: the pool is shared, the bias serves the view that needs it most. Between the two
    * it holds. A demand that does not move settles at the coarser bias and stays; one that moves
-   * starts one run of moves.
+   * starts one run of moves, which ends: each move is a quantum at least or lands on its target
+   * (`stepToward`, `VSM_PRESSURE_BIAS_STEP`), a target within a quantum of the bias is taken
+   * silently, and a bias under `VSM_PRESSURE_BIAS_NONE` is 0. Only a move raises a cause in the
+   * views' settles (`noteVsmBias`, `noteVsmFrame` compare the bias returned here), so a fall from a
+   * bias `b` wakes every view at most ⌊16 b⌋ + 1 times — 33 from the default limit of two levels.
+   * A still view draws one image per move where its count lands before the next move, and at most
+   * the frames a count takes to land more per move otherwise; then it rests.
    */
   readPoolFeedback(freePages: number, lastPressureBias: number, view = '') {
     this.lastFreePages = freePages
@@ -274,11 +282,12 @@ export class VsmCacheManager {
     const asks = this.asked.get(view)
     // A load of 0 turns the dynamic resolution off: the bias stays where it is, held to its limit.
     if (load > 0 && asks) this.followAsks(asks, freePages, lastPressureBias, load)
-    this.pressureBias = clamp(
+    const held = clamp(
       this.pressureBias,
       0,
       this.shadows.shadowDynamicResolutionMaxResolutionLodBias,
     )
+    this.pressureBias = held < VSM_PRESSURE_BIAS_NONE ? 0 : held
     return this.pressureBias
   }
 
@@ -299,14 +308,14 @@ export class VsmCacheManager {
       noteOverflow(asks, currentAllocation, bias)
       // A frame drawn before another view's rise landed may aim under the bias already.
       if (targetBias > this.pressureBias)
-        this.pressureBias = approach(this.pressureBias, targetBias, VSM_PRESSURE_RISE)
+        this.pressureBias = stepToward(this.pressureBias, targetBias, VSM_PRESSURE_RISE)
       return
     }
     asks.lets = asksLess(asks, currentAllocation, bias) && currentAllocation < fit
     if ((frameStamp - this.lastFrameOverBudget) >>> 0 <= VSM_PRESSURE_CALM_FRAMES) return
     const aim = this.fallAim(frameStamp)
     if (aim < this.pressureBias)
-      this.pressureBias = approach(this.pressureBias, aim, VSM_PRESSURE_FALL)
+      this.pressureBias = stepToward(this.pressureBias, aim, VSM_PRESSURE_FALL)
   }
 
   /** The bias a fall aims at: the coarsest target of the views whose record holds; NaN, no fall,
@@ -331,8 +340,14 @@ export class VsmCacheManager {
   }
 }
 
-/** `from` moved `share` of the way to `to` as a float lerp does: a rounding at each of the three
- *  operations, so the step stalls on a subnormal above 0 when it stops moving the value. */
-function approach(from: number, to: number, share: number) {
-  return Math.fround(from + Math.fround(share * Math.fround(to - from)))
+/** `from` moved `share` of the way to `to` as a float lerp does, a rounding at each of the three
+ *  operations — by a quantum at least (`VSM_PRESSURE_BIAS_STEP`), and onto `to` once within a
+ *  quantum of it. Where `from` lies within a quantum of `to` already it stays, but for a `to` of 0,
+ *  which it takes: no move is under a quantum but the one that lands on none. */
+function stepToward(from: number, to: number, share: number) {
+  if (Math.abs(to - from) <= VSM_PRESSURE_BIAS_STEP && to !== 0) return from
+  let next = Math.fround(from + Math.fround(share * Math.fround(to - from)))
+  if (Math.abs(next - from) < VSM_PRESSURE_BIAS_STEP)
+    next = Math.fround(from + Math.sign(to - from) * VSM_PRESSURE_BIAS_STEP)
+  return Math.abs(to - next) <= VSM_PRESSURE_BIAS_STEP ? to : next
 }

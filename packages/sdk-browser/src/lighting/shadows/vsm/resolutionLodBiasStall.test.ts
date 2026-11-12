@@ -1,19 +1,34 @@
-// The global resolution bias, a plain f32 lerp (`approach`), falls until a step no longer moves it,
-// on a subnormal. Under 2^-54 a bias leaves every level the CPU's local mip (f64) and the GPU's
-// marking (f32) compute where it was, and the bound is tight.
+// The global resolution bias falls by a quantum at least and lands on its target
+// (`VSM_PRESSURE_BIAS_STEP`): from the limit to none in a bounded run of moves, each of which draws
+// every view again. Red where it fell a tenth of the gap at each feedback, a plain f32 lerp that
+// stalled only on a subnormal: about 950 moves from 2, the last ~590 under 2^-54. Under 2^-54 a bias
+// leaves every level the CPU's local mip (f64) and the GPU's marking (f32) compute where it was,
+// and the bound is tight: a bias under it is none.
 import { f32Bits, fromF32Bits } from '../../../../../math/src/float/bits.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_PRESSURE_BIAS_NONE, VSM_PRESSURE_CALM_FRAMES, vsmLocalMipLevel } from './constants.ts'
+import {
+  VSM_POOL_PAGES,
+  VSM_PRESSURE_BIAS_NONE,
+  VSM_PRESSURE_BIAS_STEP,
+  VSM_PRESSURE_CALM_FRAMES,
+  vsmLocalMipLevel,
+} from './constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
+import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
 const F64 = new Float64Array(1),
   B64 = new BigInt64Array(F64.buffer)
 /** The double right below `x` (x > 0). */
 const below = (x: number) => ((F64[0] = x), (B64[0] -= 1n), F64[0])
-/** The largest f32 under 2^-54: the largest bias the bound lets through. */
-const G = fromF32Bits(f32Bits(2 ** -54) - 1)
+/** The largest f32 under 2^-54: the largest bias the bound calls none. */
+const G = fromF32Bits(f32Bits(VSM_PRESSURE_BIAS_NONE) - 1)
 
-test('after an overload the bias falls to where its f32 step stalls, under 2^-54, and stays there', () => {
+/** The most moves of a fall from the default limit: every move a quantum at least but the last,
+ *  which may land on none from under one. */
+const MOST_MOVES =
+  VSM_DEFAULT_SHADOWS.shadowDynamicResolutionMaxResolutionLodBias / VSM_PRESSURE_BIAS_STEP + 1
+
+test('after an overload the bias falls to none in at most one move a quantum, 33 from the limit, and stays there', () => {
   const cache = new VsmCacheManager()
   let bias = 0
   // No page free for 20 frames: up to the limit.
@@ -22,24 +37,30 @@ test('after an overload the bias falls to where its f32 step stalls, under 2^-54
     bias = cache.readPoolFeedback(0, bias)
   }
   assert.equal(bias, 2)
+  assert.equal(MOST_MOVES, 33)
   // A quarter of the pool free, below the load: the calm frames hold the bias, then it falls, the
-  // bias echoed back, until a step no longer moves it.
+  // bias echoed back — its target, a fixed step under it, never reached until none.
   let frame = 20
   const step = () => {
     cache.frameStamp = ++frame
     return (bias = cache.readPoolFeedback(1024, bias))
   }
   for (let n = 0; n < VSM_PRESSURE_CALM_FRAMES; n++) assert.equal(step(), 2, 'the wait holds it')
-  for (let last = -1; bias !== last && frame < 2000;) {
-    last = bias
-    step()
-  }
-  assert.ok(frame < 2000, `stalled within ${frame} frames`)
-  assert.ok(bias > 0 && bias < VSM_PRESSURE_BIAS_NONE, `${bias} is under 2^-54`)
+  let moves = 0
+  for (let last = bias; bias !== 0 && frame < 2000; last = bias) if (step() !== last) moves++
+  assert.equal(bias, 0, `none at frame ${frame}`)
+  assert.ok(moves <= MOST_MOVES, `${moves} moves`)
   for (let n = 0; n < 100; n++) {
     cache.frameStamp = ++frame
-    assert.equal(cache.readPoolFeedback(1024, 0), bias, 'and it stays there')
+    assert.equal(cache.readPoolFeedback(1024, 0), 0, 'and it stays there')
   }
+})
+
+test('a bias left under 2^-54 — a limit set there — is none', () => {
+  const cache = new VsmCacheManager()
+  cache.shadows = { ...VSM_DEFAULT_SHADOWS, shadowDynamicResolutionMaxResolutionLodBias: 2 ** -60 }
+  cache.frameStamp = 1
+  assert.equal(cache.readPoolFeedback(-VSM_POOL_PAGES, 0), 0)
 })
 
 test('under 2^-54 the bias moves no level on the CPU: the local mip of every double below 1..23', () => {

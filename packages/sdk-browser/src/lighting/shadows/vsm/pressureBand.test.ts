@@ -5,10 +5,13 @@
 // of the first's. Red where one band was shared by every feedback: the smaller view's feedback,
 // drawn at the overflow's bias or at the new one, read as the asks dropping by a margin, forgot the
 // overflow; after the calm frames the bias fell toward that view's target, under the larger view's
-// need, which overflowed again, every move drawing every view again (`noteBias`).
+// need, which overflowed again, every move drawing every view again (`noteBias`). A real change
+// starts one run of moves that ends, each move a quantum at least or onto its target
+// (`VSM_PRESSURE_BIAS_STEP`): red where a fall went a tenth of the gap at each feedback until the
+// f32 stalled, a still view drawn at each of hundreds of moves.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_POOL_PAGES, VSM_PRESSURE_CALM_FRAMES } from './constants.ts'
+import { VSM_POOL_PAGES, VSM_PRESSURE_BIAS_STEP, VSM_PRESSURE_CALM_FRAMES } from './constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import type { VsmFramePlan } from './frameSetup.ts'
 import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
@@ -52,7 +55,8 @@ const freeOf = (share: number) => VSM_POOL_PAGES - Math.round(share * VSM_POOL_P
  * cause, the band's worst case. A bias that moved wakes every settle (`noteBias`). The images
  * counted are those the shadows' settle asks: a view awake is drawn, planned at the bias, its count
  * landed with no page drawn; one at rest is asked none. `event` runs at each frame's start.
- * Returns the bias after each frame, its moves, and the images of each settle.
+ * Returns the bias after each frame, its moves, the images of each settle and the frames they were
+ * drawn at.
  */
 function run(
   views: readonly ModelView[],
@@ -64,7 +68,7 @@ function run(
   let drawn = ''
   const settles = createVsmViewSettles(() => drawn)
   const keys = new Set(views.map((view) => view.settle))
-  const images: Record<string, number> = Object.fromEntries([...keys].map((key) => [key, 0]))
+  const drawnAt: Record<string, number[]> = Object.fromEntries([...keys].map((key) => [key, []]))
   const biases: number[] = []
   let stamp = 0
   const land = (view: ModelView, share: number) =>
@@ -88,15 +92,20 @@ function run(
       drawn = key
       const settle = settles.current
       if (!vsmUnsettled(settle, true)) continue
-      images[key]++
+      drawnAt[key].push(frame)
       const copy = {} as GPUBuffer
       noteVsmFrame(settle, frame, PLAN, 0, cache.pressureBias, true)
       stampVsmStats(settle, copy, frame)
       settles.land(copy, 0)
     }
   }
-  return { biases, images, moves: biases.filter((bias, k) => bias !== (biases[k - 1] ?? 0)) }
+  const images = Object.fromEntries(Object.entries(drawnAt).map(([key, at]) => [key, at.length]))
+  return { biases, images, drawnAt, moves: movesOf(biases) }
 }
+
+/** The frames whose bias differs from the frame before's (0 before the first). */
+const movesOf = (biases: readonly number[]) =>
+  biases.filter((bias, k) => bias !== (biases[k - 1] ?? 0))
 
 /** Asks that sit at the load (0.85): past it at the finest bias, under its margin once a little
  *  coarser — a clipmap level that a small bias drops. */
@@ -179,7 +188,7 @@ test('the larger view asks less, a real change: the bias falls to the coarsest v
 
 test('the larger view released: what the feedback said of it goes, its last feedback landing late moves nothing, and the bias falls', () => {
   const views = pair((bias, frame) => (frame < GONE ? atTheLoad(bias) : undefined))
-  const { biases } = run(views, (frame, engine) => {
+  const { biases, drawnAt } = run(views, (frame, engine) => {
     if (frame !== GONE) return
     engine.release(views[0])
     // Its last frame's copy lands after the release: read, past the load, it would raise the bias.
@@ -193,6 +202,31 @@ test('the larger view released: what the feedback said of it goes, its last feed
     'held while it lives',
   )
   assert.equal(fallsFrom(biases, GONE), true, 'it falls at the release, and never rises')
+  // Within a quantum of none: one move onto it, the main view drawn once for it, then at rest.
+  assert.equal(biases.at(-1), 0)
+  assert.deepEqual(
+    drawnAt[''].filter((frame) => frame >= GONE),
+    [GONE],
+  )
+})
+
+test('a real fall from the limit, the view that overflowed it released: at most 33 moves, a still view drawn once a move, then at rest', () => {
+  const views = pair((_, frame) => (frame < GONE ? 2 : undefined))
+  const { biases, drawnAt } = run(views, (frame, engine) => {
+    if (frame === GONE) engine.release(views[0])
+  })
+  const limit = VSM_DEFAULT_SHADOWS.shadowDynamicResolutionMaxResolutionLodBias
+  assert.equal(biases[GONE - 2], limit)
+  // From the frame before the release: `after[k]` is the bias frame GONE - 1 + k left.
+  const after = biases.slice(GONE - 2)
+  const moved = after.flatMap((bias, k) => (k > 0 && bias !== after[k - 1] ? [GONE - 1 + k] : []))
+  assert.ok(moved.length <= limit / VSM_PRESSURE_BIAS_STEP + 1, `${moved.length} moves`)
+  assert.equal(after.at(-1), 0, 'it lands on none')
+  // The main view's images from the release on: one at each frame the bias moved, no other.
+  assert.deepEqual(
+    drawnAt[''].filter((frame) => frame >= GONE),
+    moved,
+  )
 })
 
 test('the larger view drawn no more: its record holds the bias for the pool’s page age, then lets it fall; back with less to ask, a demand anew', () => {
