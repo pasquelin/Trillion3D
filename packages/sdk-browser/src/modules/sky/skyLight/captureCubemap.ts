@@ -50,9 +50,18 @@ const newHolds = (w: 0 | 1, shared: CubemapShared): CubemapHolds => ({
   done: false,
 })
 
-/** What a reader reads of the copies' programs: the cubemap's and the captured scene's layouts and
- *  pipelines, the layouts made at the first call, each pipeline asked where it is wanted; whether one
- *  made since still compiles (`askedPipelines`); whether one landed since the last call, told once. */
+/** No cube given nor picture: the last cube stops lighting, the group of its source let go. One
+ *  the light read is a light gone the rays have not read: told (`landed`), once. */
+function letGo(h: CubemapHolds) {
+  if (h.done) h.shared.landed()
+  h.key = h.sliced = h.copySource = undefined
+  h.done = false
+}
+
+/** What a reader reads of the copies' programs: the cubemap's and the captured scene's layouts
+ *  and pipelines, the layouts made at the first call, each pipeline asked where it is wanted;
+ *  whether one made since still compiles (`askedPipelines`); whether one landed since the last
+ *  call, told once. */
 const copyPrograms = (shared: CubemapShared) => ({
   pipelines: () => cubemapPipelinesOf(shared),
   compiling: () => shared.pipelines?.compiling() ?? false,
@@ -84,11 +93,7 @@ export function createCubemapCapture(
       if (cubemap) encodeCubemap(source, encoder, t, input, cubemap, input.cubemapScale)
       // No cube given: the backdrop's picture in its place, as the image shows it.
       else if (backdrop) encodePicture(source, encoder, t, input, backdrop)
-      else {
-        // No cubemap, no light: the last cube stops lighting, the group of its source let go.
-        source.key = source.sliced = source.copySource = undefined
-        source.done = false
-      }
+      else letGo(source)
       const next = blend && blend.fraction > 0 && sourceDone ? blend : undefined
       if (next) encodeCubemap(destination, encoder, t, input, next.destination, next.scale)
       fraction = next && destination.done ? Math.min(next.fraction, 1) : 0
