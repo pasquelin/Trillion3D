@@ -2,10 +2,10 @@
 // (`shadowVirtualEnable` off), drawn into the atlas and joined to the pool.
 // - The scene: a wall, four still casters and a mover before it, under a shadowed sun, a shadowed point lamp and a
 //   shadowed spot. The point lamp's six faces and the spot's map are drawn each frame beside the sun's cascades.
-// - The play is the same on two engines, each on a device of its own: the view drawn steady (a fixed count of frames,
-//   `STEADY_FRAMES`); the mover's steps; a step in which its surface turns two-sided, so the
-//   table holds a two-sided row from then on and the tiers drawn change; more steps, two still frames, and the view
-//   drawn steady again.
+// - The play is the same on two engines, each on a device of its own: the view drawn until it holds (`HELD_WITHIN`
+//   frames at most); the mover's steps; a step in which its surface turns two-sided, so the table holds a two-sided row
+//   from then on and the tiers drawn change; more steps, two still frames, and the view drawn past the frames the mover
+//   stays dynamic (`shadowCacheFramesStaticThreshold`) until it holds again.
 // - Both engines draw on one fixed exposure and one phase of the noise.
 // - Every wait is bounded in frames and named: a frame waits for the compiles in flight `COMPILE_FRAMES` frames at most,
 //   then the play fails naming them and the refused ones. A line is printed as each step starts and ends.
@@ -22,6 +22,8 @@ import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { runtimeKeepingEngine, whyRecorder } from '../../kit/device/pagesRuntime.ts'
+import { HELD_WITHIN } from '../../kit/device/sceneImageProof.ts'
+import { VSM_DEFAULT_SHADOWS } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/mapSettings.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 import {
   heldCompiles,
@@ -123,12 +125,13 @@ const engineOptions = (why: ReturnType<typeof whyRecorder>['why']) =>
  *  included: past them the play fails naming them. */
 const COMPILE_FRAMES = 600
 /**
- * The frames a still view is drawn before it is read, the same on both devices: past the sixty or so images the
- * histories forget a change in (`HELD_WITHIN`'s reason). A hold is not waited for: the mover stays cached as dynamic for
- * a hundred frames after its last step (`shadowCacheFramesStaticThreshold`), its pages drawn again each image till then.
- * Whether the view held is printed, with the hold's reasons where it did not.
+ * The frames a view stopped after the mover's last step is drawn before its hold is waited for: the mover stays cached
+ * as dynamic that long (`shadowCacheFramesStaticThreshold`), its pages drawn again each image till then. A still view
+ * is then drawn until the engine holds it, `HELD_WITHIN` frames at most (the histories forget a change in about sixty
+ * images each): a held image is the settled one, the same on both devices. Whether the view held is printed, with the
+ * hold's reasons where it did not.
  */
-const STEADY_FRAMES = 72
+const DYNAMIC_FRAMES = VSM_DEFAULT_SHADOWS.shadowCacheFramesStaticThreshold
 
 /** A frame of `backend` drawn in an animation frame once no compile is in flight on `device`, `COMPILE_FRAMES` at
  *  most (`step` names the wait that failed): its pixels where `read` (none kept otherwise) and whether the engine held
@@ -195,9 +198,11 @@ async function play(device: GPUDevice, events: unknown[], name: string) {
     return made
   }
   let at = MOVER.from
-  const steady = async (step: string) => {
+  /** The view drawn `dynamic` frames, then until the engine holds it (`HELD_WITHIN` frames at most), then read. */
+  const steady = async (step: string, dynamic = 0) => {
     say(step, 'starts')
-    for (let k = 1; k < STEADY_FRAMES; k++) await frame(step, false)
+    for (let k = 0; k < dynamic; k++) await frame(step, false)
+    for (let k = 0; k < HELD_WITHIN; k++) if ((await frame(step, false)).held) break
     const last = await frame(step)
     await keep(step, last, at)
     if (!last.held) Object.assign(steps[step]!, { why: whyNotHeld(), rest: restOf(runtime()) })
@@ -222,7 +227,7 @@ async function play(device: GPUDevice, events: unknown[], name: string) {
       await step(k === SWITCH ? 'switched' : `moved ${k}`, before)
     }
     for (let k = 1; k <= STILL_FRAMES; k++) await step(`still ${k}`)
-    await steady('stopped, steady')
+    await steady('stopped, steady', DYNAMIC_FRAMES)
     return { steps }
   } finally {
     await K.release(backend, canvas, prepared)
