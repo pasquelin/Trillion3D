@@ -2,9 +2,13 @@
 // off the frame (`fullscreen.ts`), and the programs a frame needs that no ready one stands in for
 // (`track`, `held`). The frame gate reads it (`../../frame/loop/deviceAnswer.ts`). An object whose
 // classes compile is not among them: it does not join the session before they are ready
-// (`../../placement/append/classGate.ts`).
+// (`../../placement/append/classGate.ts`). A session tracks its compiles under its handle on the
+// device (`../../gpu/core/sessionHandle.ts`); a wait on the device itself takes them in
+// (`pipelinesSettled`), as a page that holds the device, not the handle, waits for what its
+// sessions compile.
 
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
+import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 
 /** The compiles in flight on a device — a session's handle, or the device itself —, each with
  *  whether its frames wait for it and the name it was tracked under, and how many they wait for. */
@@ -36,6 +40,11 @@ const ledgerOf = (device: GPUDevice) => {
     )
   return ledger
 }
+
+/** The compiles in flight on each device through its sessions' handles (`sharedGpuDevice`), and
+ *  whether the session's frames wait for each: what a wait on the device itself takes in
+ *  (`pipelinesSettled`). Nothing of a frame reads it. */
+const beneath = new WeakMap<GPUDevice, Map<Promise<unknown>, boolean>>()
 
 /** `retry` called once, `ms` from now, off the frame — a view at rest tries a refused compile again as well, and a frame's entry does no work for it —, unless it was collected meanwhile: it is held weakly, so a pipeline nothing names takes its retry with it, and `lost` is called in its place (whoever waits for the retry is not left waiting for ever).
  *  A timer waits no process out (`unref`, where the host has one). */
@@ -86,7 +95,8 @@ export function pipelineLabel(descriptor: object) {
  *  a frame needs that no ready one stands in for, as a lobed surface's lobe code
  *  (`../../frame/prepare/contractLight.ts`). `label` names it in a trace of what the frames wait for
  *  (`heldCompiles`). `compile` keeps its identity while in flight:
- *  asked again, it adds nothing; none, nothing to track. */
+ *  asked again, it adds nothing; none, nothing to track. Tracked under a session's handle, it is
+ *  noted on the device behind it too (`beneath`), held there where any session's frames wait for it. */
 export function track(
   device: GPUDevice,
   compile: Promise<unknown> | undefined,
@@ -104,15 +114,22 @@ export function track(
   } else if (known.held || !held) return
   ledger.compiles.set(compile, { held, label })
   if (held) ledger.held++
+  const shared = sharedGpuDevice(device)
+  if (shared === device) return
+  let under = beneath.get(shared)
+  if (!under) beneath.set(shared, (under = new Map()))
+  under.set(compile, held || under.get(compile) === true)
 }
 
-/** `compile` leaves `device`'s ledger: it settled, or its pipeline was made without it. */
+/** `compile` leaves `device`'s ledger, and the device's behind it: it settled, or its pipeline was
+ *  made without it. */
 function untrack(device: GPUDevice, compile: Promise<unknown>) {
   const ledger = ledgers.get(device),
     known = ledger?.compiles.get(compile)
   if (!ledger || !known) return
   ledger.compiles.delete(compile)
   if (known.held) ledger.held--
+  beneath.get(sharedGpuDevice(device))?.delete(compile)
 }
 
 /** The compiles `device` was ever asked, each counted once as it entered the ledger (`track`): a
@@ -138,10 +155,16 @@ export const pipelinesCompiling = (device: GPUDevice | undefined) =>
 /** Settles once every compile in flight on `device` has, refused ones included — those its frames
  *  wait for alone when `held` —; `undefined` when none is. Prepare's end and a held frame wait for
  *  those the frames wait for, so the first frame compiles none of what it binds and a candidate
- *  compiles on behind it; a capture's barrier waits for all. */
+ *  compiles on behind it; a capture's barrier waits for all. On a device sessions draw on through
+ *  their handles, those of the sessions too (`beneath`): a page holds the device, the session its
+ *  handle, and a page that waits for the compiles before it draws (a proof's frame) waits for the
+ *  sessions' own. */
 export function pipelinesSettled(device: GPUDevice | undefined, held = false) {
-  const compiles = device && ledgers.get(device)?.compiles
-  if (!compiles?.size) return undefined
-  const waits = [...compiles].filter(([, known]) => known.held || !held).map(([compile]) => compile)
+  if (!device) return undefined
+  const waits: Promise<unknown>[] = []
+  for (const [compile, known] of ledgers.get(device)?.compiles ?? [])
+    if (known.held || !held) waits.push(compile)
+  for (const [compile, frames] of beneath.get(device) ?? [])
+    if (frames || !held) waits.push(compile)
   return waits.length ? Promise.allSettled(waits).then(() => undefined) : undefined
 }
