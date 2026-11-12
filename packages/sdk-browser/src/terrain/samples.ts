@@ -17,7 +17,7 @@ export type TerrainSamples = {
   holeCount: number
   readonly present: Uint8Array
   /** The writes of heights, weights or holes each component's samples were met by, and of them all:
-   *  what grass grown over a component reads to grow it again (`grass/grassCode.ts`). */
+   *  what grass grown over a component reads to grow it again (`grass/grassField.ts`). */
   readonly revisions: Uint32Array
   revision: number
   readonly layers: readonly TerrainLayer[]

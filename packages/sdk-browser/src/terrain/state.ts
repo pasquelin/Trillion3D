@@ -50,7 +50,7 @@ export type TerrainState = {
   sourceCount: number
   pending: boolean
   /** The frames it worked at — a view or a source moved, a write or a build waited —: what grows on
-   *  it looks again at each (`grass/grassCode.ts`), a still terrain's still. */
+   *  it looks again at each (`fieldFrame`, `grass/grassField.ts`), a still terrain's still. */
   worked: number
   readonly edges: Uint8Array
   /** The resource the world draws a mesh from now, none while it draws it from no row

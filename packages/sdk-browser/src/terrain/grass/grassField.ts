@@ -1,6 +1,6 @@
 import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
 import { GOLDEN_U32 } from '../../../../math/src/constants.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { largestAxisScale, length3 } from '../../../../math/src/vector/vector.ts'
 import type { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import { ModelInstances } from '../../session/world/models/modelInstances.ts'
@@ -38,6 +38,9 @@ type Growing = { piece: FieldPiece; revision: number; steps: Generator<void, Flo
 /** Copies a piece outgrew, drawn until the piece's new ones are, and the frames they waited. */
 type Leaving = { piece: FieldPiece; copies: ModelInstances; waited: number }
 
+/** The nearest piece a search wanted so far, and its distance in the world's metres. */
+type Best = { piece: FieldPiece | undefined; distance: number }
+
 /**
  * A TERRAIN'S GRASS BETWEEN FRAMES: the terrain it grows on, what it grows, the node its copies hang
  * under, its pieces at the density it grows at, the one growing and what was last looked at.
@@ -62,6 +65,8 @@ export type GrassField = {
   leaving: Leaving[]
   /** Whether the world draws a model's instances now: joined and shown (`ModelJoins.shown`). */
   readonly drawn: (copies: ModelInstances) => boolean
+  /** The farthest a variety of its grass grows from an eye, in the world's metres (`reachOf`). */
+  readonly reach: number
 }
 
 /** The seed of a piece, as the reference seeds a grass component: its grass's name, its component's
@@ -92,9 +97,16 @@ function piecesOf(data: TerrainSamples, grass: CheckedGrass, density: number) {
         for (let sx = 0; sx < subsections; sx++)
           for (let sz = 0; sz < subsections; sz++, halton += points)
             pieces.push({
-              ...{ x: cx * metres + sx * extent, z: cz * metres + sz * extent, extent, cells },
-              ...{ seed: seedOf(grass.name, cx, cz, sx, sz, variety), halton, rank, variety },
-              ...{ grown: undefined, revision: 0 },
+              x: cx * metres + sx * extent,
+              z: cz * metres + sz * extent,
+              extent,
+              cells,
+              seed: seedOf(grass.name, cx, cz, sx, sz, variety),
+              halton,
+              rank,
+              variety,
+              grown: undefined,
+              revision: 0,
             })
       })
     }
@@ -112,13 +124,19 @@ export function createField(
 ): GrassField {
   const pieces = piecesOf(terrain.data, grass, density)
   return {
-    ...{ terrain, grass, node, pieces, growing: null, worked: -1, revision: -1, pending: true },
-    ...{
-      byRank: byRankOf(terrain.data, pieces),
-      standing: new Set<FieldPiece>(),
-      leaving: [],
-      drawn,
-    },
+    terrain,
+    grass,
+    node,
+    pieces,
+    growing: null,
+    worked: -1,
+    revision: -1,
+    pending: true,
+    byRank: byRankOf(terrain.data, pieces),
+    standing: new Set<FieldPiece>(),
+    leaving: [],
+    drawn,
+    reach: reachOf(grass),
   }
 }
 
@@ -142,12 +160,15 @@ function setGrown(field: GrassField, piece: FieldPiece, grown: ModelInstances | 
  *  those, never one with neither —, those whose piece was let go, and any that waited
  *  `LEAVE_FRAMES`. */
 function handOver(field: GrassField) {
-  field.leaving = field.leaving.filter((left) => {
-    const next = left.piece.grown
-    if (next && !field.drawn(next) && ++left.waited < LEAVE_FRAMES) return true
-    left.copies.destroy()
-    return false
-  })
+  const { leaving } = field
+  let kept = 0
+  for (let k = 0; k < leaving.length; k++) {
+    const left = leaving[k]!,
+      next = left.piece.grown
+    if (next && !field.drawn(next) && ++left.waited < LEAVE_FRAMES) leaving[kept++] = left
+    else left.copies.destroy()
+  }
+  leaving.length = kept
 }
 
 /** How far `at` lies outside `[low, high]`, 0 within. */
@@ -200,44 +221,45 @@ function letGo(field: GrassField, scale: number) {
 const reachOf = (grass: CheckedGrass) =>
   grass.varieties.reduce((most, v) => Math.max(most, GROW_BAND * v.endCullDistance), 0)
 
+/** The nearest piece wanted so far and its distance, and the components walked: a search's own,
+ *  emptied as it begins, its piece let go as it returns. */
+const best: Best = { piece: undefined, distance: Infinity },
+  seen = new Set<number>()
+
 /** The nearest piece to grow: not grown, or grown before a write of its component, within its grow
  *  band of an eye; none when every such piece is grown. The components within the farthest band of
- *  an eye (`reachOf`, in the terrain's metres at its world `scale`) are walked alone, each once. */
+ *  an eye (`GrassField.reach`, in the terrain's metres at its world `scale`) are walked alone, each
+ *  once. */
 function nearestWanted(field: GrassField, scale: number) {
-  const { terrain, grass, byRank } = field
+  const { terrain, byRank } = field
   const { grain, quad, componentsX, componentsZ } = terrain.data.grid,
     metres = grain * quad,
-    reach = reachOf(grass) / Math.max(scale, 1e-9)
-  const best = { piece: undefined as FieldPiece | undefined, distance: Infinity }
-  const seen = new Set<number>()
+    reach = field.reach / Math.max(scale, 1e-9)
+  best.piece = undefined
+  best.distance = Infinity
+  seen.clear()
   const { views, viewCount } = terrain
-  const span = (at: number, count: number) =>
-    [
-      Math.max(0, Math.floor((at - reach) / metres)),
-      Math.min(count - 1, Math.floor((at + reach) / metres)),
-    ] as const
   for (let v = 0, o = 2; v < viewCount; v++, o += 5) {
-    const [x0, x1] = span(views[o]!, componentsX),
-      [z0, z1] = span(views[o + 2]!, componentsZ)
+    const x0 = Math.max(0, Math.floor((views[o]! - reach) / metres)),
+      x1 = Math.min(componentsX - 1, Math.floor((views[o]! + reach) / metres)),
+      z0 = Math.max(0, Math.floor((views[o + 2]! - reach) / metres)),
+      z1 = Math.min(componentsZ - 1, Math.floor((views[o + 2]! + reach) / metres))
     for (let cz = z0; cz <= z1; cz++)
       for (let cx = x0; cx <= x1; cx++) {
         const rank = cz * componentsX + cx
         if (seen.has(rank)) continue
         seen.add(rank)
-        for (const piece of byRank[rank] ?? []) nearer(field, piece, scale, best)
+        for (const piece of byRank[rank]!) nearer(field, piece, scale, best)
       }
   }
-  return best.piece
+  const found = best.piece
+  best.piece = undefined
+  return found
 }
 
 /** `best` made `piece` where it is wanted — not grown, or grown before a write of its component —
  *  within its grow band of an eye, and nearer than `best`. */
-function nearer(
-  { terrain, grass }: GrassField,
-  piece: FieldPiece,
-  scale: number,
-  best: { piece: FieldPiece | undefined; distance: number },
-) {
+function nearer({ terrain, grass }: GrassField, piece: FieldPiece, scale: number, best: Best) {
   if (piece.grown !== undefined && piece.revision === terrain.data.revisions[piece.rank]) return
   const distance = eyeDistance(terrain, piece) * scale
   const end = grass.varieties[piece.variety].endCullDistance
@@ -320,12 +342,7 @@ export function fieldFrame(field: GrassField, clock: FrameClock) {
     return false
   field.worked = terrain.worked
   field.revision = terrain.data.revision
-  const m = terrain.root.matrixWorld.elements,
-    scale = Math.max(
-      length3(m[0], m[1], m[2]),
-      length3(m[4], m[5], m[6]),
-      length3(m[8], m[9], m[10]),
-    )
+  const scale = largestAxisScale(terrain.root.matrixWorld.elements)
   letGo(field, scale)
   handOver(field)
   const left = grow(field, scale, clock)

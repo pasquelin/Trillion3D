@@ -1,5 +1,6 @@
 import { lcgFractions, type Random } from '../../../../math/src/sequence/random.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
+import { halton } from '../../../../math/src/sequence/halton.ts'
+import { length3, writeCrossVector3 } from '../../../../math/src/vector/vector.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { TAU } from '../../../../math/src/constants.ts'
@@ -52,9 +53,10 @@ const within = (i: number, count: number) => clamp(i, 0, count - 1)
 
 /** The unit normal along `u × v`, its up side, into `at`. */
 function normalOf(ux: number, uy: number, uz: number, vx: number, vy: number, vz: number) {
-  const nx = uy * vz - uz * vy,
-    ny = uz * vx - ux * vz,
-    nz = ux * vy - uy * vx,
+  writeCrossVector3(at, NORMAL, ux, uy, uz, vx, vy, vz)
+  const nx = at[NORMAL],
+    ny = at[NORMAL + 1],
+    nz = at[NORMAL + 2],
     length = length3(nx, ny, nz) * (ny < 0 ? -1 : 1)
   at[NORMAL] = nx / length
   at[NORMAL + 1] = ny / length
@@ -177,7 +179,9 @@ function writeCopy(
     zx = ay * nz,
     zy = -ax * nz,
     zz = ax * ny - ay * nx
-  const [sx, sy, sz] = scale,
+  const sx = scale[0],
+    sy = scale[1],
+    sz = scale[2],
     o = 16 * k
   out[o] = (ax * c - zx * s) * sx
   out[o + 1] = (ay * c - zy * s) * sx
@@ -239,14 +243,6 @@ function* gridCopies(
     yield
   }
   return out
-}
-
-/** The radical inverse of `index` in `base`: the reference's Halton point along one axis. */
-function halton(index: number, base: number) {
-  let result = 0
-  for (let f = 1 / base, i = index; i > 0; i = Math.floor(i / base), f /= base)
-    result += f * (i % base)
-  return result
 }
 
 /** The copies of `v` at the points of the Halton sequence from `piece.halton` (`bUseGrid` off),
