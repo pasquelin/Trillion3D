@@ -128,6 +128,11 @@ test('the steps that read translucency drawn smaller than the image are started 
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before, 'a scene without a transparent asks none')
   blendGpu.push({})
+  // Its one transparent retired by a class move: the pass draws none, so none is asked.
+  rt.blendState.retiredItems = 1
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async, before, 'a scene whose every transparent is retired asks none')
+  rt.blendState.retiredItems = 0
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before + 2, 'the rejection, resurrecting too: no relaxation')
   Object.assign(rt.context, { temporalThinGeometry: true })
