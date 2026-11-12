@@ -11,7 +11,7 @@ import { REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
 
 /** An entry of a table as written: a rule under its key — `field` the field its builder is given,
  *  `null` where it is another table's entry —, or a spread of another table, by its name. */
-export type RuleEntry =
+type RuleEntry =
   | {
       readonly kind: 'rule'
       readonly key: string
@@ -23,7 +23,7 @@ export type RuleEntry =
 /** A `rulesOf` call as written: its file, line, the constant that holds it and whether that is
  *  exported, what it takes — an object, a table already made (`rulesOf(TABLE)`) or, refused, a
  *  list —, the object and its entries. */
-export interface RuleTable {
+interface RuleTable {
   readonly file: string
   readonly source: ts.SourceFile
   readonly line: number
