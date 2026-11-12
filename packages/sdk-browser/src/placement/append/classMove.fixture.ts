@@ -11,6 +11,8 @@ import { QUAD_MANIFEST, triangleGeometry } from '../../session/engine/pagesEngin
 import { renderWebgpuPages } from '../../frame/render/render.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
+import type { FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createPlacementRows } from '../rows/rows.ts'
 import { drawSourceOf, type DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
@@ -61,22 +63,30 @@ export const still = (rt: WebgpuPagesRuntime) =>
   !pendingClassMoves(rt)?.size && !rt.growth?.roots.length && !rt.growth?.copies.length
 
 /** A session opened on nothing that `sources` joined, each drawn by its row. One primitive for
- *  them all, as one resource's batches share one. */
-export async function movingSession(sources: readonly DrawSource[]) {
-  const { rt, events } = await drawnQuad({ maxResidentPages: 64 }, {
-    ...quadScene(),
-    source: new Group(),
-    pages: [],
-    metadata: { ...QUAD_MANIFEST, primitives: [] },
-    indices: new Map([['held', new Uint32Array([0, 1, 2])]]),
-    associations: new Map(),
-    draws: [],
-  } as unknown as ReturnType<typeof quadScene>)
+ *  them all, as one resource's batches share one. `options`, the session's; `device`, its mock's. */
+export async function movingSession(
+  sources: readonly DrawSource[],
+  options: Partial<EngineContext> = {},
+  device?: FakeDeviceOptions,
+) {
+  const { rt, gpu, events } = await drawnQuad(
+    { maxResidentPages: 64, ...options },
+    {
+      ...quadScene(),
+      source: new Group(),
+      pages: [],
+      metadata: { ...QUAD_MANIFEST, primitives: [] },
+      indices: new Map([['held', new Uint32Array([0, 1, 2])]]),
+      associations: new Map(),
+      draws: [],
+    } as unknown as ReturnType<typeof quadScene>,
+    device,
+  )
   const drawn = primitive(7, 'held')
   for (const source of sources)
     assert.equal(await addWebgpuPlacements(rt, source, drawn), undefined, 'joined')
   await imagesUntil(rt, () => rt.layout.selectionRoots.length === sources.length && still(rt))
-  return { rt, events }
+  return { rt, gpu, events }
 }
 
 /** `mode` written on `surfaces` as the material API writes it (`../../api/materialApi.ts`):

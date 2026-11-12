@@ -3,7 +3,7 @@
 // a transparent first comes into view in finds them made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { startFrontStages } from './frontPass.ts'
+import { prepareJoiningStages, startFrontStages } from './frontPass.ts'
 
 test('the front stages are started ahead where the scene holds a transparent, the water’s cut set too, never asked', () => {
   const sets = new Map<string, { started: number; asked: number }>()
@@ -31,4 +31,28 @@ test('the front stages are started ahead where the scene holds a transparent, th
   blendPipelines.water = { exclusion: true }
   startFrontStages(rt)
   assert.deepEqual(sets.get('1 cut'), { started: 1, asked: 0 }, 'the water’s cut set too')
+})
+
+test('the stages the first image of a layer about to join binds are compiled before it joins — the front stage its scene reaches, the object shadows’ where the programs cast them —, none started nor asked', async () => {
+  const prepared: string[] = []
+  const stage = (name: string) => ({
+    prepare: async () => void prepared.push(name),
+    start: () => assert.fail(`${name} started`),
+    ask: () => assert.fail(`${name} asked`),
+  })
+  const blendPipelines = {
+    front: (outputs: number, cut = false) => stage(`front ${outputs}${cut ? ' cut' : ''}`),
+    water: undefined,
+    world: { objectShadow: true },
+    objectShadow: stage('object shadow'),
+  }
+  // A session that never held a blend: no item, its front layer not made full size yet.
+  const rt = {
+    gpu: { reflection: { front: { wanted: false }, settings: () => ({ frontLayer: true }) } },
+    vis: { blendPipelines },
+    blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
+    context: {},
+  } as unknown as Parameters<typeof prepareJoiningStages>[0]
+  await prepareJoiningStages(rt, [{ surface: { blending: 'normal' } }] as never)
+  assert.deepEqual(prepared.sort(), ['front 1', 'object shadow'])
 })

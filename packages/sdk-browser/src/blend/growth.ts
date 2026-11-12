@@ -45,6 +45,7 @@ import { contactShadowsOf, translucencyVolumeOf } from '../materials/surface/ble
 import { readSingleLayerWaterSetting } from '../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
+import { prepareJoiningStages } from './frontPass.ts'
 import { lobedSurface } from './items.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
@@ -260,7 +261,7 @@ function mountTransparent(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * THE ENTRY OF A LAYER: the copies do not join the pass before the programs that draw them are compiled, as a render proxy is not created while its pipeline states precache.
  * The lights' key the frame will light them with is read as `askBlendReach` reads it, their lobes from their surfaces (`lobedSurface`); the program of that key is made, then
  * it is widened by the scope the copies bring (`reachedBy`, their modes and what they need: the display layers, the holdout, the responsiveness, the transmission) and
- * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`). The frames then find it made when the scene's reach widens (`reach`).
+ * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`) in every program, with the stages their first image binds (`prepareJoiningStages`). The frames then find it made when the scene's reach widens (`reach`).
  */
 async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
   const { blendPipelines } = rt.vis
@@ -269,12 +270,12 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
       rt.blendState.lobed || copies.some((copy) => lobedSurface(copy.surface, limitOf(rt.vis))),
     key = wantsContractLighting(rt) ? keyFor('blend', rt) : FULL_CONTRACT
   await blendPipelines.litAwaited(key, lobed)
-  const program = blendPipelines.lit(key, lobed)
-  const items = itemsOf(rt, copies)
-  if (program) {
-    const widened = reachedBy(items, !!activeResponsive(rt), rt.context.diagnosticGpuVariant)
-    await program.prepare(widened)
-  }
+  const items = itemsOf(rt, copies),
+    widened = reachedBy(items, !!activeResponsive(rt), rt.context.diagnosticGpuVariant)
+  await Promise.all([
+    blendPipelines.lit(key, lobed)?.prepare(widened),
+    prepareJoiningStages(rt, copies),
+  ])
 }
 
 /**
