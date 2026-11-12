@@ -1,7 +1,7 @@
 import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import { bindForwardReflection } from '../lighting/reflections/group.ts'
-import { blendEntries, blendGroupsOf } from './identity.ts'
+import { blendEntries, blendGroupsOf, keptBlendGroup } from './identity.ts'
 import { waterRank } from './plan/planCull.ts'
 import { markDrawn } from './translucency.ts'
 import { createBlendOverdraw } from './overdraw.ts'
@@ -64,15 +64,12 @@ function blendBindGroup(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** The same group on the layout of the display-filtered pipelines (`blendGroupLayouts`): without the rectangle lights' pictures where that layout holds none. */
 function filteredBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const entries = (blendGroupsOf(rt).identity.entries[0] ??= blendEntries(rt))
-  return device.createBindGroup({
-    layout: blendLayoutsFor(
-      device,
-      !!rt.vis.blendPipelines?.world.objectShadow,
-      oitProgramsWanted(rt.setup.oitSortedPixels, device),
-    ).filtered,
-    entries: entries.filter(notRectPicture),
-  })
+  const { filtered } = blendLayoutsFor(
+    device,
+    !!rt.vis.blendPipelines?.world.objectShadow,
+    oitProgramsWanted(rt.setup.oitSortedPixels, device),
+  )
+  return keptBlendGroup(rt, device, filtered, notRectPicture)
 }
 const notRectPicture = ({ binding }: GPUBindGroupEntry) =>
   binding !== BLEND_RECT_BINDINGS.atlas && binding !== BLEND_RECT_BINDINGS.sampler

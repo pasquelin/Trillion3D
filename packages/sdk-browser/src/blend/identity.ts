@@ -103,6 +103,20 @@ export function blendEntries(rt: WebgpuPagesRuntime) {
   )
 }
 
+/** The image's blend group (group 0) on `layout`, which holds part of it: the entries the identity names (`blendEntries`) that `keep`
+ *  holds, under `label`. The display-filtered pipelines' group without the rectangle lights' pictures where their layout holds none, and
+ *  the water's shading's and composite's, each on the part its pass reads (`waterBlendGroup`). */
+export function keptBlendGroup(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  keep: (entry: GPUBindGroupEntry) => boolean,
+  label?: string,
+) {
+  const entries = (blendGroupsOf(rt).identity.entries[0] ??= blendEntries(rt))
+  return device.createBindGroup({ label, layout, entries: entries.filter(keep) })
+}
+
 /** The one group covers the resources shared by every item. Also publishes the
  *  image's `lighting` on `blendState`, which the live entries read. */
 export function voidStaleBlendGroups(rt: WebgpuPagesRuntime, lighting: BlendLighting) {
