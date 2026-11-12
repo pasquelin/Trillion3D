@@ -125,7 +125,10 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    queue takes the part of the image that carries it (`EngineVsm.frameEnd`, `commitOnSubmit`): an
    image dropped after its plan (the object shadows' table awaited, an encode thrown, a submit
    refused) ran none of it, so its pages are forgotten as a dropped cache's are (`forgetVsmPages`) and
-   the next frame that shadows draws every light uncached, never pages that hold nothing.
+   the next frame that shadows draws every light uncached, in every view, never pages that hold
+   nothing. An image dropped before its frame end — its encode thrown, a mirrored view's caught and
+   the page going on — forgets them as it is dropped, its plan with them (`vsmImageDropped`, called by
+   `abandonFrameEncoder`): no later frame end keeps a plan its image never ran.
 
 Across passes: every allocated valid page is drawn this frame (or next after a short list); a still scene draws nothing after its first frames; a static caster that moves redraws
 only the pages its previous and new box cover, into the dynamic slice
