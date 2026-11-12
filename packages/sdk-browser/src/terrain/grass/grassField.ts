@@ -230,7 +230,7 @@ const best: Best = { piece: undefined, distance: Infinity },
  *  band of an eye; none when every such piece is grown. The components within the farthest band of
  *  an eye (`GrassField.reach`, in the terrain's metres at its world `scale`) are walked alone, each
  *  once. */
-function nearestWanted(field: GrassField, scale: number) {
+function nearestWanted(field: GrassField, scale: number): FieldPiece | undefined {
   const { terrain, byRank } = field
   const { grain, quad, componentsX, componentsZ } = terrain.data.grid,
     metres = grain * quad,
