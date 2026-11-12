@@ -20,10 +20,16 @@ import { Group, type Object3D } from '../../../../sdk-core/src/world/object/obje
 import { lines } from '../../api/helperLines.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
-import { rigOf } from './ragdollMake.ts'
+import { scaledRigOf } from './ragdollMake.ts'
 import { pickGuides, type PickedPart } from './ragdollPick.ts'
 import { capsuleLines, coneLines, coneRim, coneTriangles } from './ragdollShapes.ts'
-import type { Ragdoll, RagdollGuides, RagdollHelperColours, RagdollPick } from './ragdollTypes.ts'
+import type {
+  Ragdoll,
+  RagdollGuides,
+  RagdollHelperColours,
+  RagdollPick,
+  RagdollPickKind,
+} from './ragdollTypes.ts'
 
 /** A cone's length, in multiples of its part's radius. */
 const CONE_RADII = 2
@@ -44,7 +50,7 @@ type Built = { marks: Group[]; parts: PickedPart[] }
 /** The guides of `asset` on `model` (its root) into `group`: a mark a part holding its capsule,
  *  each joint's cone on its parent's mark, in `colours`. */
 function build(group: Group, model: Object3D, asset: RagdollAsset, colours: typeof COLOURS) {
-  const { scale, rig } = rigOf({ model, asset })
+  const { scale, rig } = scaledRigOf({ model, asset })
   const count = asset.parts.length
   const words = rig.words(
     new Array<number>(count).fill(0),
@@ -93,25 +99,41 @@ function onBone(pick: Lit, was: RagdollAsset, now: RagdollAsset): Lit {
   return part < 0 ? null : { part, kind: pick.kind }
 }
 
-/** Paints each capsule and cone its colour — selected, else hovered, else its own —, a colour that
- *  stays left as it is. */
-function paint(built: Built, colours: typeof COLOURS, lit: RagdollLit) {
-  const same = (a: Lit, part: number, kind: string) => !!a && a.part === part && a.kind === kind
-  built.parts.forEach(({ capsule, cone }, k) => {
-    for (const [mesh, kind, own] of [
-      [capsule, 'capsule', colours.capsule],
-      [cone, 'cone', colours.joint],
-    ] as const) {
-      if (!mesh) continue
-      const colour: ColorInput = same(lit.selected, k, kind)
-        ? colours.selected
-        : same(lit.hovered, k, kind)
-          ? colours.hovered
-          : own
-      const { color } = (mesh as Mesh).material as Material
-      if (color.getHex() !== scratch.set(colour).getHex()) color.copy(scratch)
-    }
-  })
+/** Whether `lit` names part `part`'s `kind`. */
+const names = (lit: Lit, part: number, kind: RagdollPickKind) =>
+  !!lit && lit.part === part && lit.kind === kind
+
+/** The guides' colours as numbers (`0xrrggbb`), read once. */
+type Hexes = Record<keyof typeof COLOURS, number>
+
+/** Paints `mesh`, part `k`'s `kind`, its colour — selected, else hovered, else its own —; a colour
+ *  that stays left as it is. */
+function paintOne(
+  mesh: Object3D | null,
+  k: number,
+  kind: RagdollPickKind,
+  colours: Hexes,
+  lit: RagdollLit,
+) {
+  if (!mesh) return
+  const hex = names(lit.selected, k, kind)
+    ? colours.selected
+    : names(lit.hovered, k, kind)
+      ? colours.hovered
+      : kind === 'capsule'
+        ? colours.capsule
+        : colours.joint
+  const { color } = (mesh as Mesh).material as Material
+  if (color.getHex() !== hex) color.setHex(hex)
+}
+
+/** Paints each capsule and cone its colour (`paintOne`), its colours read once: a call makes no
+ *  list, and parses no colour. */
+function paint(built: Built, colours: Hexes, lit: RagdollLit) {
+  for (let k = 0; k < built.parts.length; k++) {
+    paintOne(built.parts[k].capsule, k, 'capsule', colours, lit)
+    paintOne(built.parts[k].cone, k, 'cone', colours, lit)
+  }
 }
 
 /**
@@ -136,9 +158,15 @@ export function fillRagdollHelper(
     hovered: given.hovered ?? COLOURS.hovered,
   }
   let built = build(group, model, asset, colours)
+  const hexes: Hexes = {
+    capsule: scratch.set(colours.capsule).getHex(),
+    joint: scratch.set(colours.joint).getHex(),
+    selected: scratch.set(colours.selected).getHex(),
+    hovered: scratch.set(colours.hovered).getHex(),
+  }
   const light = (which: keyof RagdollLit, pick: Lit) => {
     lit[which] = pick && { part: pick.part, kind: pick.kind }
-    paint(built, colours, lit)
+    paint(built, hexes, lit)
   }
   group.update = () => {
     if ('parts' in target && target.asset !== asset) {
@@ -147,13 +175,13 @@ export function fillRagdollHelper(
       built = build(group, model, (asset = target.asset), colours)
       lit.selected = onBone(lit.selected, was, asset)
       lit.hovered = onBone(lit.hovered, was, asset)
-      paint(built, colours, lit)
+      paint(built, hexes, lit)
     }
     for (let k = 0; k < built.marks.length; k++) place(built.marks[k], target, asset!, k)
   }
   group.pick = (ray) => pickGuides(group, built.parts, ray)
   group.select = (pick) => light('selected', pick)
   group.hover = (pick) => light('hovered', pick)
-  paint(built, colours, lit)
+  paint(built, hexes, lit)
   group.update()
 }

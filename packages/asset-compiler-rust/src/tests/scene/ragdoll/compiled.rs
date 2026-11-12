@@ -64,5 +64,5 @@ fn a_model_with_no_skin_or_a_job_asking_none_publishes_a_null_ragdoll() {
     assert_eq!(tables["ragdoll"], Value::Null, "a job that asks for none");
     let tables = compiled(Rig::Mannequin, Some(json!({"bodyForAll": true})));
     let parts = tables["ragdoll"]["parts"].as_array().map_or(0, Vec::len);
-    assert_eq!(parts, 22, "a job's settings reach the fit");
+    assert_eq!(parts, 23, "a job's settings reach the fit");
 }

@@ -1,0 +1,233 @@
+/**
+ * An aiming humanoid (`ragdollReflexes.h` law 10, `ragdollAim.cpp`) as the aim tests take it: a
+ * person's joints and hands, standing on its balance, its hands aiming at points `FAR` from its
+ * eyes — bare, or holding a gun jointed fixed to the hand —, read frame by frame.
+ */
+import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import {
+  angleOf,
+  block,
+  centreOf,
+  made,
+  minus,
+  personJoints,
+  pointOf,
+  STEP,
+  tipOf,
+  turnAbout,
+  UP,
+  withHands,
+} from './ragdollBehaviour.fixture.ts'
+import {
+  DEG,
+  jointOf,
+  massCentreOf,
+  placed,
+  rankOf,
+  reader,
+  tuned,
+  turnBetween,
+  type BodyPose,
+} from './ragdollBehaviourBody.fixture.ts'
+
+/** How far the points are from the eyes, m; seconds it aims; frames it stands first. */
+export const FAR = 5
+const AIM = 3
+const SETTLE = 30
+export const SPEED = tuned('aim.speed')
+/** Seconds the arm's sweep takes to come up to its speed and to slow from it (`aim.rise`), and
+ *  seconds after it the aim is held to be there: a hold's own lag. */
+const RISE = tuned('aim.rise', 0.35)
+const SETTLED = 0.4
+
+/** A gun in a hand: its size, m — its bore along its own x, through its middle —, its mass, kg,
+ *  where its muzzle stands along its bore and the point the other hand holds (null: none), in its
+ *  own frame; where its middle stands in the hand's frame — the T pose's, palm down — and its turn
+ *  there. */
+export interface Gun {
+  size: readonly number[]
+  mass: number
+  muzzle: number
+  support: readonly number[] | null
+  at: readonly number[]
+  turn: Quaternion
+}
+
+const about = (x: number, y: number, z: number, angle: number) =>
+  new Quaternion().setFromAxisAngle(new Vector3(x, y, z), angle)
+
+/** A pistol in the right hand, its barrel along the hand, the wrist straight behind its grip, its
+ *  middle 12 cm out. */
+export const PISTOL: Gun = {
+  size: [0.2, 0.12, 0.04],
+  mass: 1,
+  muzzle: 0.1,
+  support: null,
+  at: [0.12, 0, 0],
+  turn: new Quaternion(),
+}
+/** The pistol in the left hand. */
+export const LEFT_PISTOL: Gun = { ...PISTOL, at: [-0.12, 0, 0], turn: about(0, 1, 0, Math.PI) }
+/** A rifle shouldered as a person holds one, the forearm coming in from a raised elbow: the right
+ *  hand closed on its pistol grip — 10 cm behind its middle and 7 cm under its bore, 8 cm into the
+ *  hand —, the hand's axis 60° in from the bore and the bore over the back of the hand, the thumb
+ *  over the top; the left hand under its fore-end, 20 cm before its middle. Its butt, 45 cm behind
+ *  its middle, comes to the shoulder with the wrist at aim.shouldered. */
+export const RIFLE: Gun = {
+  size: [0.9, 0.08, 0.06],
+  mass: 3.5,
+  muzzle: 0.45,
+  support: [0.2, -0.04, 0],
+  at: [0.13, 0.1, -0.04],
+  turn: about(1, 0, 0, 20 * DEG)
+    .multiply(about(0, 0, 1, 60 * DEG))
+    .multiply(about(1, 0, 0, -90 * DEG)),
+}
+
+/** `v` as a point. */
+export const xyz = (v: readonly number[]) => ({ x: v[0], y: v[1], z: v[2] })
+
+/** The largest of `key` over `frames`. */
+export const most = (frames: readonly Record<string, number>[], key: string) =>
+  frames.reduce((m, frame) => Math.max(m, frame[key]), 0)
+
+/** The frame from which an arm swept `sweep` radians has had time to get there and settle. */
+export const settledAfter = (sweep: number) => Math.round((sweep / SPEED + RISE + SETTLED) / STEP)
+
+/** The humanoid with a person's joints and hands standing on its balance `SETTLE` frames: its
+ *  world, ragdoll and reader, and the meshes the reader follows. */
+export async function aimBody() {
+  const world = await ragdollWorld()
+  const { ragdoll, id } = made(world, [0, 0, 0], { asset: (a) => withHands(personJoints(a)) })
+  ragdoll.reflexes = { getUp: 0 }
+  ragdoll.mode = 'active'
+  const meshes: Mesh[] = []
+  const run = reader(world, id, meshes)
+  run.run(SETTLE)
+  return { world, ragdoll, run, meshes }
+}
+export type AimBody = Awaited<ReturnType<typeof aimBody>>
+
+/** Puts `gun` in the hand on `side` of `body` as that hand's weapon, jointed fixed to it, their
+ *  contacts off, and steps a frame; its rank among the reader's poses. */
+export function armed(body: AimBody, side: -1 | 1, gun: Gun) {
+  const { world, ragdoll, meshes } = body
+  const hand = rankOf(ragdoll, 'hand', side)
+  const mesh = block(world, gun.size, pointOf(ragdoll, hand, gun.at).toArray(), gun.mass)
+  mesh.quaternion.copy(ragdoll.parts[hand].quaternion).multiply(gun.turn)
+  world.wanted.add(joint.fixed(ragdoll.part(hand), mesh, { collide: false }))
+  world.touch()
+  ragdoll.weapon(side, {
+    object: mesh,
+    muzzle: { x: gun.muzzle, y: 0, z: 0 },
+    direction: { x: 1, y: 0, z: 0 },
+    support: gun.support ? xyz(gun.support) : undefined,
+  })
+  const at = meshes.push(mesh) - 1
+  body.run.run(1)
+  return at
+}
+
+/** How far a gun at `pose` is rolled about its bore from upright, radians: its top's turn from up,
+ *  both across the bore. */
+export function cantOf(pose: BodyPose) {
+  const bore = new Vector3(1, 0, 0).applyQuaternion(pose.quaternion)
+  return Math.abs(turnAbout(new Vector3(0, 1, 0).applyQuaternion(pose.quaternion), UP, bore))
+}
+
+/** The angle between the line of fire of `gun`, its body at `pose`, and the way from its muzzle to
+ *  `point`. */
+export function muzzleOff(pose: BodyPose, gun: Gun, point: Vector3) {
+  const muzzle = placed(pose, { x: gun.muzzle, y: 0, z: 0 })
+  return angleOf(new Vector3(1, 0, 0).applyQuaternion(pose.quaternion), minus(point, muzzle))
+}
+
+/**
+ * `aimBody`'s right arm — both arms for `side` 0 — aiming `AIM` s at the point `FAR` along `way`
+ * from its eyes, the right hand holding `gun` when given, the point moving `drift` m/s to its
+ * right: frame by frame the angle between the eye line to the point and the one through the right
+ * hand's tip, that hand's axis's angle to the point, its bend off the forearm, the muzzle line's,
+ * the arm's sweep speed, the wrist's distance from the shoulder, the left hand's tip's from the
+ * support, the hand's spin, and how far the centre of mass of the body and what it holds moved
+ * across the ground; its status rises; the sweep's angle.
+ */
+export async function aiming(way: Vector3, gun: Gun | null = null, drift = 0, side: 0 | 1 = 1) {
+  const body = await aimBody()
+  const { ragdoll, run } = body
+  const [head, hand, left] = [
+    rankOf(ragdoll, 'head'),
+    rankOf(ragdoll, 'hand', 1),
+    rankOf(ragdoll, 'hand', -1),
+  ]
+  const [shoulder, forearm] = [rankOf(ragdoll, 'upperArm', 1), rankOf(ragdoll, 'lowerArm', 1)]
+  const held = gun && armed(body, 1, gun)
+  const mass = ragdoll.asset.parts.reduce((sum, part) => sum + part.mass, 0)
+  const centre = () => {
+    const pose = held === null ? undefined : run.poses[held]
+    const sum = massCentreOf(ragdoll).multiplyScalar(mass)
+    if (!gun || !pose) return sum.multiplyScalar(1 / mass)
+    return sum.addScaledVector(pose.position, gun.mass).multiplyScalar(1 / (mass + gun.mass))
+  }
+  const arm = () => minus(tipOf(ragdoll, hand), jointOf(ragdoll, shoulder))
+  const point = centreOf(ragdoll, head).add(way.clone().multiplyScalar(FAR))
+  const sweep = angleOf(arm(), minus(point, jointOf(ragdoll, shoulder)))
+  const stood = centre()
+  let [before, turn] = [arm(), new Quaternion().copy(ragdoll.parts[hand].quaternion)]
+  const frames: Record<string, number>[] = []
+  ragdoll.aim(point, side)
+  run.run(Math.round(AIM / STEP), () => {
+    if (drift) {
+      point.x += drift * STEP
+      ragdoll.aim(point, side)
+    }
+    const [eye, tip, wrist, now] = [
+      centreOf(ragdoll, head),
+      tipOf(ragdoll, hand),
+      jointOf(ragdoll, hand),
+      arm(),
+    ]
+    const moved = minus(centre(), stood)
+    const frame: Record<string, number> = {
+      eyeLine: angleOf(minus(tip, eye), minus(point, eye)),
+      axis: angleOf(minus(tip, wrist), minus(point, wrist)),
+      bend: angleOf(minus(wrist, jointOf(ragdoll, forearm)), minus(tip, wrist)),
+      sweep: angleOf(now, before) / STEP,
+      out: wrist.distanceTo(jointOf(ragdoll, shoulder)),
+      spin: turnBetween(turn, ragdoll.parts[hand].quaternion) / STEP,
+      drift: Math.hypot(moved.x, moved.z),
+    }
+    const pose = held === null ? undefined : run.poses[held]
+    if (gun && pose) {
+      frame.muzzle = muzzleOff(pose, gun, point)
+      if (gun.support) {
+        frame.support = tipOf(ragdoll, left).distanceTo(placed(pose, xyz(gun.support)))
+        frame.cant = cantOf(pose)
+      }
+    }
+    before = now
+    turn = new Quaternion().copy(ragdoll.parts[hand].quaternion)
+    frames.push(frame)
+  })
+  return { frames, run, sweep }
+}
+
+/** The longest a body takes to fall asleep, s; frames it is watched asleep. */
+export const REST_WITHIN = 8
+const WATCHED = 60
+
+/** Runs `body` until it sleeps, `REST_WITHIN` s at most: whether it slept, and the steps its
+ *  reflexes ran and its drive was applied over the `WATCHED` frames after. */
+export function restCost({ world, run }: Pick<AimBody, 'world' | 'run'>) {
+  const reflexes = world.jolt.raw.exports.jolt_reflex_visits as () => number,
+    drives = world.jolt.raw.exports.jolt_drive_visits as () => number
+  for (let f = 0; f < Math.round(REST_WITHIN / STEP) && !run.has(S.asleep); f++) run.run(1)
+  const slept = run.has(S.asleep)
+  const [r, d] = [reflexes(), drives()]
+  run.run(WATCHED)
+  return { slept, reflexes: reflexes() - r, drives: drives() - d, watched: WATCHED }
+}

@@ -103,3 +103,78 @@ async function fallDigest() {
 test('the same input gives the same reflexes, bit for bit', async () => {
   assert.equal(await fallDigest(), await fallDigest())
 })
+
+/** A plain active ragdoll left to sleep on its still animation, then hit on a forearm: asleep,
+ *  what its drive was applied (`jolt_drive_visits`) over 30 steps; the hit's first step's; and the
+ *  digest of the 120 steps after the hit. */
+async function sleptThenHit() {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  ragdoll.reflexes = NO_REFLEXES
+  const drives = world.jolt.raw.exports.jolt_drive_visits as () => number
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(150)
+  assert.ok(ragdoll.settled, 'at rest')
+  const resting = drives()
+  world.run(30)
+  const asleep = drives() - resting
+  ragdoll.hit(ragdoll.part('lowerArm', -1).position, { x: 0, y: 0, z: -20 })
+  world.run(1)
+  const woken = drives() - resting - asleep
+  let hash = foldPoses([ragdoll], SEED)
+  for (let f = 1; f < 120; f++) {
+    world.run(1)
+    hash = foldPoses([ragdoll], hash)
+  }
+  return { asleep, woken, digest: hash.toString(16) }
+}
+
+/** What `sleptThenHit` drew on the module that drove a sleeping ragdoll at every step. */
+const SLEPT_THEN_HIT = 'unrecorded'
+
+test('a plain active ragdoll that slept, then was hit, moves bit for bit as one driven at every step', async () => {
+  assert.equal((await sleptThenHit()).digest, SLEPT_THEN_HIT)
+})
+
+test('asleep on a still animation, a plain active ragdoll is driven no more; the step that takes a hit drives it', async () => {
+  const { asleep, woken } = await sleptThenHit()
+  assert.equal(asleep, 0, 'asleep and asked nothing, no drive')
+  assert.equal(woken, 1, 'driven in the step that takes the hit')
+})
+
+/** A fall from a hard shove, its head's guard at `protectHead`: the casts through the scene
+ *  (`jolt_scene_cast_visits`) from the shove to its rest, and the digest of those steps. */
+async function fallCasts(protectHead: number) {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  ragdoll.reflexes = { protectHead, getUp: 0 }
+  const casts = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(20)
+  shove(ragdoll, [0, 0, -1], 180)
+  const before = casts()
+  let hash = SEED
+  for (let f = 0; f < 240; f++) {
+    world.run(1)
+    hash = foldPoses([ragdoll], hash)
+  }
+  return { casts: casts() - before, digest: hash.toString(16) }
+}
+
+/** What `fallCasts(0)` drew on the module that cast the head's path whatever its guard. */
+const FALL_UNGUARDED = 'unrecorded'
+
+test("a fall with its head unguarded moves bit for bit as when its head's path was cast for nothing", async () => {
+  assert.equal((await fallCasts(0)).digest, FALL_UNGUARDED)
+})
+
+test("its head unguarded, a fall casts its chest's path alone: under 0.7 of the guarded fall's casts", async () => {
+  const [bare, guarded] = [await fallCasts(0), await fallCasts(1)]
+  assert.ok(guarded.casts > 60, `the guarded fall casts both paths (${guarded.casts})`)
+  assert.ok(
+    bare.casts < 0.7 * guarded.casts,
+    `unguarded ${bare.casts} casts, guarded ${guarded.casts}`,
+  )
+})

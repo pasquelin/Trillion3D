@@ -1,6 +1,23 @@
 import { createListeners } from '../../runtime/listeners.ts'
+import type { Quaternion } from '../../world/math/quaternion.ts'
+import type { Vector3 } from '../../world/math/vector3.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import type { JointKind, JointMotor, JointOptions } from './jointOptions.ts'
+
+/** A body a joint holds that is no node of the scene: a ragdoll's part (`RagdollPartControl`) —
+ *  its body's engine id while it is simulated, else -1, and where it stands in the world. */
+export interface JointPart {
+  /** Its body's engine id while its ragdoll is made in the simulation, else -1: the joint waits. */
+  readonly _engine: number
+  /** Where its body stands in the world now: the joint's frames on it are read from there. */
+  readonly position: Readonly<Vector3>
+  /** Its body's turn in the world now. */
+  readonly quaternion: Readonly<Quaternion>
+}
+/** What a joint holds: a node's body, or a ragdoll's part. */
+export type JointEnd = Object3D | JointPart
+/** Whether `end` is a ragdoll's part. */
+export const isJointPart = (end: JointEnd): end is JointPart => '_engine' in end
 
 /** The options each kind has, past `anchor`, `anchorB`, `axis` and `breakForce`. */
 const ALL = ['limits', 'spring', 'motor'] as const
@@ -25,7 +42,7 @@ const refuse = (kind: JointKind, tuning: Tuning) => {
   if (!TUNINGS[kind].includes(tuning)) throw new RangeError(`A ${kind} joint has no ${tuning}.`)
 }
 /** What a kind cannot be made without: a second body, a track, the wheels. */
-function required(kind: JointKind, b: Object3D | null, options: JointOptions) {
+function required(kind: JointKind, b: JointEnd | null, options: JointOptions) {
   if (!b && (kind === 'pulley' || kind === 'gear' || kind === 'rackAndPinion'))
     throw new RangeError(`A ${kind} joint connects two bodies.`)
   if (kind === 'path' && (options.path?.length ?? 0) < 2)
@@ -35,8 +52,8 @@ function required(kind: JointKind, b: Object3D | null, options: JointOptions) {
 
 /**
  * A joint between two bodies, or a body and the world (`b` null), made by `joint.*` and added to
- * the simulation by `world.physics.add`. It holds while both bodies are simulated, and until it
- * breaks.
+ * the simulation by `world.physics.add`. A body is a node's, or a ragdoll's part's
+ * (`ragdoll.part('hand', 1)`). It holds while both bodies are simulated, and until it breaks.
  */
 export class Joint {
   private _motor: JointMotor | null
@@ -51,11 +68,11 @@ export class Joint {
   _frames: { a: number[]; b: number[]; length: number; extra: number[] } | null = null
 
   /** What the joint is. */ readonly kind: JointKind
-  /** The first body. */ readonly a: Object3D
-  /** The second body, or `null` for the world. */ readonly b: Object3D | null
+  /** The first body. */ readonly a: JointEnd
+  /** The second body, or `null` for the world. */ readonly b: JointEnd | null
   /** What it was made with. */ readonly options: Readonly<JointOptions>
 
-  constructor(kind: JointKind, a: Object3D, b: Object3D | null, options: JointOptions = {}) {
+  constructor(kind: JointKind, a: JointEnd, b: JointEnd | null, options: JointOptions = {}) {
     this.kind = kind
     this.a = a
     this.b = b
@@ -95,7 +112,7 @@ export class Joint {
   }
 }
 
-const make = (kind: JointKind) => (a: Object3D, b: Object3D | null, options?: JointOptions) =>
+const make = (kind: JointKind) => (a: JointEnd, b: JointEnd | null, options?: JointOptions) =>
   new Joint(kind, a, b, options)
 
 /** The `joint` family: two bodies connected, or a body and the world (`b` null). */

@@ -1,10 +1,48 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
-import { localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import { holdClip } from './ragdollReflexes.fixture.ts'
+import { ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+
+/** A limp ragdoll made on the page, its bodies lying 0.5 m below its animation, then recovering
+ *  over a second, a frame in; its id and its bones' animated poses. */
+function recovering() {
+  const page = ragdollPage()
+  const placed = page.place()
+  const { ragdoll, model } = placed
+  const animated = ragdoll.parts.map(({ bone }) => localOf(model.bone(bone)!))
+  ragdoll.mode = 'limp'
+  page.frame()
+  const id = ofOp(taken(page.writer), OP.ragdoll)[0].words[1]
+  page.tick(id, ragdoll, 0, [0, -0.5, 0])
+  page.frame()
+  ragdoll.recover(1)
+  page.frame()
+  return { page, id, animated, ...placed }
+}
+
+test('a mode set during a recovery ends it: limp again, its bones are drawn on its bodies (no module)', () => {
+  const { page, id, ragdoll, model } = recovering()
+  ragdoll.mode = 'limp'
+  page.frame()
+  page.tick(id, ragdoll, 0, [0, -0.2, 0])
+  page.frame()
+  const [hips, body] = [model.bone('hips')!.position.y, ragdoll.parts[0].position.y]
+  assert.ok(Math.abs(hips - body) < 1e-6, `its pelvis drawn on its body (${hips}, ${body})`)
+})
+
+test("a mode set during a recovery ends it: 'animated', its bones are the animation's at once (no module)", () => {
+  const { page, ragdoll, model, animated } = recovering()
+  ragdoll.mode = 'animated'
+  page.frame()
+  ragdoll.parts.forEach(({ bone }, k) =>
+    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
+  )
+})
 
 test('recover blends the fallen pose back into the animation, which it is at the end exactly', async () => {
   const world = await ragdollWorld()

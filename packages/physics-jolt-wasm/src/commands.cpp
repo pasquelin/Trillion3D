@@ -111,6 +111,14 @@ bool add(const uint32_t *w) {
   return true;
 }
 
+/// Keeps the body `id` awake to move by the velocity or the impulse `given` it: Jolt sleeps a body
+/// by how far it moved over its sleep time, whatever its speed at the end of it, and would stop
+/// one struck in that time's last step. None given, it sleeps when it would, as Jolt wakes no body
+/// for a zero velocity.
+void keepAwake(BodyInterface &bodies, BodyID id, Vec3 given) {
+  if (!given.IsNearZero() && bodies.IsActive(id)) bodies.ResetSleepTimer(id);
+}
+
 /// Runs command `w` on the body of slot `index`, held and of a kind the command moves.
 void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
   World &world = trillion::world();
@@ -120,8 +128,11 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       removeBody(index);
       break;
     case TELEPORT:
+      // A static body moved changes what stands still (`World::staticEpoch`).
+      if (!slot.soft && bodies.GetMotionType(slot.id) == EMotionType::Static) ++world.staticEpoch;
       if (slot.soft) teleportSoft(slot, vec3(w + 2), quat(w + 5));
       else bodies.SetPositionAndRotation(slot.id, RVec3(vec3(w + 2)), quat(w + 5), EActivation::Activate);
+      if (slot.held) redriveHolders(slot.id);
       break;
     // Driven there over one of the page's fixed steps, the only step a body is ever moved by;
     // in a run without a step it gets there over the next one.
@@ -130,18 +141,23 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       break;
     case VELOCITY:
       bodies.SetLinearVelocity(slot.id, vec3(w + 2));
+      keepAwake(bodies, slot.id, vec3(w + 2));
       break;
     case IMPULSE:
       bodies.AddImpulse(slot.id, vec3(w + 2));
+      keepAwake(bodies, slot.id, vec3(w + 2));
       break;
     case ANGULAR_VELOCITY:
       bodies.SetAngularVelocity(slot.id, vec3(w + 2));
+      keepAwake(bodies, slot.id, vec3(w + 2));
       break;
     case ANGULAR_IMPULSE:
       bodies.AddAngularImpulse(slot.id, vec3(w + 2));
+      keepAwake(bodies, slot.id, vec3(w + 2));
       break;
     case IMPULSE_AT:
       bodies.AddImpulse(slot.id, vec3(w + 2), RVec3(vec3(w + 5)));
+      keepAwake(bodies, slot.id, vec3(w + 2));
       if (slot.part) noteRagdollHit(index, vec3(w + 2));
       break;
     case WAKE:
@@ -170,6 +186,9 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
 uint32_t worldCommand(const uint32_t *w) {
   switch (w[0]) {
     case GRAVITY:
+      // A new up turns the casts the ground under the ragdolls' soles was proved by
+      // (`World::staticEpoch`).
+      if (vec3(w + 1) != trillion::world().system->GetGravity()) ++trillion::world().staticEpoch;
       trillion::world().system->SetGravity(vec3(w + 1));
       holdSofts();
       return 4;
@@ -238,7 +257,7 @@ bool runCommands(const uint32_t *w, uint32_t count) {
       w += vehicleCommand(w);
       continue;
     }
-    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE) {
+    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE || (op >= RAGDOLL_TARGET && op <= RAGDOLL_LIMITS)) {
       uint32_t words = 0;
       if (!ragdollCommand(w, words)) return false;
       w += words;

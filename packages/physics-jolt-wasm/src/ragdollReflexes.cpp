@@ -2,6 +2,7 @@
 // make —, what each step measures of it, the phase it runs, a hit's stagger, and the strengths a
 // drive sets. Word layouts: `packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts`.
 #include "ragdoll.h"
+#include "ragdollArms.h"
 #include "ragdollShared.h"
 #include "words.h"
 
@@ -20,17 +21,10 @@ uint32_t reflexVisits = 0;
 
 namespace {
 
-/// A hit of this speed, m/s, given to the part struck and those hanging from it, makes them yield
-/// fully: their muscle mostly, their hold all of it.
-constexpr float YIELD_SPEED = 2.0f;
-/// Seconds a yield fades over, and the share of the muscle a full one takes.
-constexpr float YIELD_TIME = 0.4f, YIELD_MUSCLE = 0.8f;
-/// Seconds the arms guard the head after a hit on it.
-constexpr float HEAD_HIT_TIME = 0.8f;
-/// A body striking a part is a hit once its blow would move the part and those hanging from it
-/// this fast, m/s, a quarter of a full yield: below it, a touch — a foot set on a crate, a hand
-/// brushing a passing body.
-constexpr float STRIKE_SPEED = 0.25f * YIELD_SPEED;
+/// The share of the muscle a full yield takes — a hit of `stagger.speed` given to the part struck
+/// and those hanging from it: their muscle mostly, their hold all of it, fading over
+/// `stagger.time`.
+constexpr float YIELD_MUSCLE = 0.8f;
 
 /// Whether role `b` follows role `a` along a limb or the spine: the part whose joint is `a`'s far
 /// end.
@@ -95,6 +89,8 @@ void mapLimbs(Rig &rig) {
     leg.thigh = findPart(rig, ROLE_THIGH, side, -1, 1);
     leg.calf = leg.thigh < 0 ? -1 : findPart(rig, ROLE_CALF, side, leg.thigh);
     leg.foot = leg.calf < 0 ? -1 : findPart(rig, ROLE_FOOT, side, leg.calf);
+    for (int i : {leg.thigh, leg.calf, leg.foot})
+      if (i >= 0) rig.parts[i].leg = s;
     if (leg.calf >= 0) {
       leg.upper = (rig.parts[leg.thigh].tip - rig.parts[leg.thigh].joint).Length();
       leg.lower = (rig.parts[leg.calf].tip - rig.parts[leg.calf].joint).Length();
@@ -106,6 +102,7 @@ void mapLimbs(Rig &rig) {
     if (arm.lower >= 0) {
       arm.upperLength = (rig.parts[arm.upper].tip - rig.parts[arm.upper].joint).Length();
       arm.lowerLength = (rig.parts[arm.lower].tip - rig.parts[arm.lower].joint).Length();
+      mapArm(rig, arm);
     }
   }
 }
@@ -122,14 +119,32 @@ void mapFront(Rig &rig, const uint32_t *w) {
   int top = r.head >= 0 ? r.head : r.chest;
   Vec3 up = (rest(top) - rest(r.pelvis)).NormalizedOr(Vec3::sAxisY());
   Vec3 front = up.Cross(right.NormalizedOr(Vec3::sAxisX())).NormalizedOr(Vec3::sAxisZ());
-  Quat inverse = quat(w + RAGDOLL_WORDS + r.pelvis * RAGDOLL_PART_WORDS + RAGDOLL_AT_REST + 3).Conjugated();
+  auto restTurn = [&](int i) { return quat(w + RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS + RAGDOLL_AT_REST + 3); };
+  Quat inverse = restTurn(r.pelvis).Conjugated();
   r.front = inverse * front;
   r.right = inverse * front.Cross(up).Normalized();
+  if (r.head >= 0) r.face = restTurn(r.head).Conjugated() * front;
+  r.chestHeight = rest(r.chest).GetY() - rig.low;
 }
 
-/// Where each part of `rig` stands now (`RagdollPartState::now` and on), the centre of mass and
-/// its velocity; whether every part sleeps.
-bool measureParts(Rig &rig) {
+/// A hit's yield on the parts it struck: their muscle and hold let go, fading.
+void yieldHits(Rig &rig, float dt) {
+  for (RagdollPartState &part : rig.parts) {
+    if (part.yield <= 0) continue;
+    part.driveMuscle *= 1 - YIELD_MUSCLE * part.yield;
+    part.driveHold *= 1 - part.yield;
+    // What its hold lets go of weighs again: a struck limb hangs, it does not float.
+    part.carry *= 1 - part.yield;
+    part.yield = std::max(0.0f, part.yield - dt / rig.tuned[TUNE_STAGGER_TIME]);
+  }
+}
+
+}  // namespace
+
+void measureParts(Rig &rig) {
+  if (rig.measured) return;
+  rig.measured = true;
+  rig.spun = false;
   Reflexes &r = rig.reflexes;
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   Vec3 sum = Vec3::sZero(), momentum = Vec3::sZero();
@@ -148,36 +163,79 @@ bool measureParts(Rig &rig) {
     momentum += part.speed * part.mass;
     asleep = asleep && !body.IsActive();
   }
-  r.centre = sum / r.mass;
-  r.velocity = momentum / r.mass;
-  return asleep;
-}
-
-/// A hit's yield on the parts it struck: their muscle and hold let go, fading.
-void yieldHits(Rig &rig, float dt) {
-  for (RagdollPartState &part : rig.parts) {
-    if (part.yield <= 0) continue;
-    part.driveMuscle *= 1 - YIELD_MUSCLE * part.yield;
-    part.driveHold *= 1 - part.yield;
-    part.yield = std::max(0.0f, part.yield - dt / YIELD_TIME);
+  rig.asleep = asleep;
+  r.own = r.centre = sum / r.mass;
+  r.ownVelocity = r.velocity = momentum / r.mass;
+  // What it carries moves its centre of mass: the balance stands under both. A body jointed to
+  // it twice — a rifle in both hands — weighs once; one its hands hold fast, as much as they bear.
+  float mass = r.mass, weight = rig.carried.empty() ? 0.0f : world().system->GetGravity().Length() * world().fixedStep;
+  Vec3 up = rig.carried.empty() ? Vec3::sZero() : upward();
+  for (size_t k = 0; k < rig.carried.size(); ++k) {
+    const Carried &carried = rig.carried[k];
+    bool again = false;
+    for (size_t j = 0; j < k; ++j) again = again || rig.carried[j].body == carried.body;
+    if (again) continue;
+    BodyLockRead lock(locks, carried.body);
+    if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) continue;
+    float whole = 1 / lock.GetBody().GetMotionPropertiesUnchecked()->GetInverseMass();
+    float load = carriedLoad(rig, carried.body, whole, up, weight);
+    sum += Vec3(lock.GetBody().GetCenterOfMassPosition()) * load;
+    momentum += lock.GetBody().GetLinearVelocity() * load;
+    mass += load;
+  }
+  r.loaded = mass;
+  if (mass > r.mass) {
+    r.centre = sum / mass;
+    r.velocity = momentum / mass;
   }
 }
 
-}  // namespace
+Vec3 bodySpin(Rig &rig) {
+  Reflexes &r = rig.reflexes;
+  measureParts(rig);
+  if (rig.spun) return r.spin;
+  rig.spun = true;
+  Vec3 turning = Vec3::sZero();
+  float inertia = 0;
+  for (const RagdollPartState &part : rig.parts) {
+    Vec3 arm = part.nowCentre - r.own;
+    turning += arm.Cross(part.speed - r.ownVelocity) * part.mass;
+    inertia += arm.LengthSq() * part.mass;
+  }
+  return r.spin = inertia > 1e-6f ? turning / inertia : Vec3::sZero();
+}
 
 bool reflexesRun(const Reflexes &r, uint32_t mode) {
-  bool falls = r.brace > 0 || r.protectHead > 0 || r.writhe > 0;
-  return mode == RAGDOLL_LIMP ? falls : mode == RAGDOLL_ACTIVE && (falls || r.balance > 0 || r.stagger > 0);
+  bool falls = r.brace > 0 || r.protectHead > 0 || r.writhe > 0 || r.windmill > 0 || r.overWall > 0;
+  bool asked = r.targets.grabs != 0 || r.shot.time >= 0;
+  if (mode == RAGDOLL_LIMP) return falls || asked;
+  // A head still turned from a look let go of turns back first, at its speed.
+  bool posed = r.targets.looks || r.targets.aims != 0 || r.targets.lookTurned();
+  return mode == RAGDOLL_ACTIVE && (falls || asked || posed || r.balance > 0 || r.stagger > 0);
+}
+
+void chooseController(Rig &rig) {
+  // Asleep — let go of by the level of detail — it is paused: its controller waits as it is for
+  // the mode it wakes in.
+  if (rig.mode == RAGDOLL_ASLEEP) return;
+  rig.controller = reflexesRun(rig.reflexes, rig.mode) ? reflexControl : nullptr;
 }
 
 bool reflexesAtRest(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
-  if (!(rig.status & RAGDOLL_STATUS_ASLEEP) || rig.redrive || rig.moving || r.swing >= 0 || r.headHit > 0)
+  if (!(rig.status & RAGDOLL_STATUS_ASLEEP) || rig.redrive || rig.moving || r.swing >= 0 || r.headHit > 0 || r.guard > 0)
     return false;
+  // A shot's reactions run on; so does a body held back at an edge, over a wall or on its knees.
+  if (r.shot.time >= 0 || r.wallTime >= 0 || (r.bits & (RAGDOLL_STATUS_TEETERING | RAGDOLL_STATUS_KNEELING))) return false;
+  // Its head or a hand still on its way to what the page asked, or a hand reaching for a body that
+  // moves.
+  if (!r.targets.settled || grabMoves(rig)) return false;
   // Fallen while it stood, its fall has yet to begin (`reflexControl`).
   bool fallen = rig.status & RAGDOLL_STATUS_FALLEN;
   bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING) && !fallen;
-  if (!steady && r.phase != Phase::Rested) return false;
+  // Hanging still by its grips alone, nothing is left to drive either.
+  bool hanging = r.phase == Phase::Falling && hangs(rig);
+  if (!steady && !hanging && r.phase != Phase::Rested) return false;
   for (const RagdollPartState &part : rig.parts)
     if (part.yield > 0) return false;
   return true;
@@ -203,29 +261,44 @@ void mapReflexBody(Rig &rig, const uint32_t *w) {
   r.head = findAny(rig, {ROLE_HEAD, ROLE_NECK}, -1);
   mapLimbs(rig);
   mapFront(rig, w);
+  mapMoments(rig, w);
 }
 
 void resetReflexes(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.phase = Phase::Standing;
-  r.time = r.steady = r.unsupported = r.slow = r.still = r.headHit = 0;
+  r.time = r.steady = r.unsupported = r.slow = r.still = r.stirred = r.headHit = r.guard = r.unbraced = 0;
   r.bits = 0;
   r.swing = r.last = -1;
   r.steps = 0;
   r.impactTime = r.headTime = -1;
-  for (Leg &leg : r.legs) leg.planted = false;
+  r.edged = r.circling = r.circled = false;
+  r.backed = r.circle = r.reacting = 0;
+  r.wallTime = r.shot.time = r.shot.kneel = r.shot.held = -1;
+  r.shot.limp = false;
+  r.hips = r.taken = Vec3::sZero();
+  // What its head and arms swept toward is where they stood then: asked again, they start anew.
+  r.targets.aiming[0] = r.targets.aiming[1] = false;
+  r.targets.lookYaw = r.targets.lookPitch = 0;
+  // Where it is put, its feet stand anew and how far its animation holds them over the ground is
+  // read again.
+  for (Leg &leg : r.legs) {
+    leg.planted = false;
+    leg.hang = 1;
+  }
+  r.clear = -1;
   for (RagdollPartState &part : rig.parts) part.yield = 0;
   rig.aimed = false;
 }
 
 void setReflexes(Rig &rig, const uint32_t *w, uint32_t was) {
   Reflexes &r = rig.reflexes;
-  float *strengths[] = {&r.balance, &r.brace, &r.protectHead, &r.writhe, &r.stagger};
-  for (uint32_t k = 0; k < 5; ++k) *strengths[k] = Clamp(f32(w + RAGDOLL_REFLEX_BALANCE + k), 0.0f, 1.0f);
+  float *strengths[] = {&r.balance, &r.brace, &r.protectHead, &r.writhe, &r.stagger, &r.teeter, &r.overWall, &r.windmill};
+  for (uint32_t k = 0; k < 8; ++k) *strengths[k] = Clamp(f32(w + RAGDOLL_REFLEX_BALANCE + k), 0.0f, 1.0f);
   // Asleep — let go of by the level of detail — it is paused: its controller and its reflexes'
   // phase wait as they are for the mode it wakes in, a fall told once.
   if (rig.mode == RAGDOLL_ASLEEP) return;
-  rig.controller = reflexesRun(r, rig.mode) ? reflexControl : nullptr;
+  chooseController(rig);
   // Taken from the animation, or given back to it, or the reflexes off: it stands where it is.
   if (!rig.controller || (was == RAGDOLL_ANIMATED && rig.mode != was)) resetReflexes(rig);
 }
@@ -251,14 +324,20 @@ void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody) {
   float mass = 0;
   for (int i = struck; i < int(parts.size()); ++i)
     if (under(i)) mass += parts[i].mass;
-  if (struckByBody && impulse.Length() < mass * STRIKE_SPEED) return;
+  // A full yield's blow: `stagger.speed` given to the part and those hanging from it.
+  float blow = impulse.Length(), full = mass * rig->tuned[TUNE_STAGGER_SPEED];
+  // A body striking it moves it less than `stagger.struck` of a full yield: a touch — a foot set on
+  // a crate, a hand brushing a passing body —, no hit.
+  if (struckByBody && blow < rig->tuned[TUNE_STAGGER_STRUCK] * full) return;
   // Hit at rest, its reflexes answer in this very step (`reflexesAtRest`).
   rig->redrive = true;
-  float yield = r.stagger * std::min(1.0f, impulse.Length() / (mass * YIELD_SPEED));
+  float yield = r.stagger * std::min(1.0f, blow / full);
   for (int i = struck; i < int(parts.size()); ++i)
     if (under(i)) parts[i].yield = std::max(parts[i].yield, yield);
   if (r.protectHead > 0 && (parts[struck].role == ROLE_HEAD || parts[struck].role == ROLE_NECK)) {
-    r.headHit = HEAD_HIT_TIME;
+    // A guard up or coming up stays up; else it comes a reaction after the first hit, however many
+    // follow before it is up.
+    if (r.headHit <= HEAD_HIT_TIME) r.headHit = HEAD_HIT_TIME + (r.guard > 0 || r.headHit > 0 ? 0.0f : rig->tuned[TUNE_BODY_REACTION]);
     r.hitFrom = -impulse.NormalizedOr(Vec3::sZero());
   }
 }
@@ -266,20 +345,34 @@ void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody) {
 void reflexControl(Rig &rig, float dt) {
   followPose(rig, dt);
   Reflexes &r = rig.reflexes;
+  // Nothing left for the reflexes — a shot over, a grip let go of, a head turned back —: the pose
+  // follower drives it from this step on (`wakeRig`).
+  if (!reflexesRun(r, rig.mode)) return wakeRig(rig);
   ++reflexVisits;
-  bool asleep = measureParts(rig);
+  measureParts(rig);
   r.clock += dt;
   r.time += dt;
   r.headHit = std::max(0.0f, r.headHit - dt);
   r.aimedLast = rig.aimed;
   rig.aimed = false;
+  r.circled = r.circling;
+  r.circling = false;
+  r.fold = r.crouch = 0;
+  if (r.shot.time >= 0) shotStep(rig, dt);
   // A limp ragdoll falls; so does one fallen while it stood — its balance off, or its legs the
   // animation's —: its fall's reflexes run, then it lies, rests and may get up.
   bool down = rig.mode == RAGDOLL_LIMP || (rig.status & RAGDOLL_STATUS_FALLEN);
   if (r.phase == Phase::Standing && down) loseBalance(rig);
   if (r.phase == Phase::Standing) stand(rig, dt);
-  else if (r.phase == Phase::Falling) fall(rig, dt);
-  else lie(rig, dt, asleep);
+  // The step its balance is lost its fall begins: nothing holds it to the animation it left.
+  if (r.phase == Phase::Falling) fall(rig, dt);
+  else if (r.phase != Phase::Standing) {
+    lie(rig, dt, rig.asleep);
+    // Lying, its head and hands reach for nothing: what was asked waits for it to stand.
+    r.targets.settled = true;
+  }
+  // Its aims let go of, a part the animation moves goes back onto its target, then stops there.
+  if (r.aimedLast && !rig.aimed) rig.moving = std::max(rig.moving, 2u);
   yieldHits(rig, dt);
 }
 

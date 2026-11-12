@@ -32,16 +32,34 @@ fn a_limbs_capsule_follows_its_bone_and_spans_its_vertices() {
     let points = cylinder(0.05, (0.0, 0.3), 12);
     // The bone toward its child lies 10° off the vertices' axis: the capsule follows the bone.
     let tilted = [10f64.to_radians().cos(), 10f64.to_radians().sin(), 0.0];
-    let capsule = fit(&points, Some(tilted), 0.9).expect("a capsule");
+    let capsule = fit(
+        &points,
+        Lead::Bone(Some(tilted)),
+        0.9,
+        &mut Scratch::default(),
+    )
+    .expect("a capsule");
     assert_eq!(capsule.axis, tilted);
     // Along the bone itself it holds the vertices: its radius theirs, its cylinder their length,
     // as a capsule holds a tube's rim only so.
-    let capsule = fit(&points, Some([1.0, 0.0, 0.0]), 0.9).expect("a capsule");
+    let capsule = fit(
+        &points,
+        Lead::Bone(Some([1.0, 0.0, 0.0])),
+        0.9,
+        &mut Scratch::default(),
+    )
+    .expect("a capsule");
     assert!((capsule.radius - 0.05).abs() < 1e-9, "{capsule:?}");
     assert!((capsule.half_height - 0.15).abs() < 1e-9, "{capsule:?}");
     assert!((capsule.center[0] - 0.15).abs() < 1e-9 && capsule.center[1].abs() < 1e-9);
     // A bone across its vertices is not followed: the vertices' own axis is.
-    let capsule = fit(&points, Some([0.0, 1.0, 0.0]), 0.9).expect("a capsule");
+    let capsule = fit(
+        &points,
+        Lead::Bone(Some([0.0, 1.0, 0.0])),
+        0.9,
+        &mut Scratch::default(),
+    )
+    .expect("a capsule");
     assert!((capsule.axis[0] - 1.0).abs() < 1e-9, "{capsule:?}");
 }
 
@@ -58,7 +76,13 @@ fn a_rounded_end_ends_the_capsule_near_the_skin() {
             points.push([0.1 * s * a.cos(), 0.3 + 0.1 * c, 0.1 * s * a.sin()]);
         }
     }
-    let capsule = fit(&points, Some([0.0, 1.0, 0.0]), 0.9).expect("a capsule");
+    let capsule = fit(
+        &points,
+        Lead::Bone(Some([0.0, 1.0, 0.0])),
+        0.9,
+        &mut Scratch::default(),
+    )
+    .expect("a capsule");
     assert!((capsule.radius - 0.1).abs() < 0.005, "{capsule:?}");
     assert!(capsule.half_height + capsule.radius < 0.13, "{capsule:?}");
     assert!((capsule.center[1] - 0.3).abs() < 1e-9, "{capsule:?}");
@@ -68,12 +92,27 @@ fn a_rounded_end_ends_the_capsule_near_the_skin() {
 fn a_few_stray_vertices_never_swell_the_radius() {
     let mut points = cylinder(0.05, (0.0, 0.3), 12);
     points.extend([[0.15, 0.5, 0.0], [0.15, 0.0, 0.6], [0.1, -0.4, 0.0]]);
-    let capsule = fit(&points, Some([1.0, 0.0, 0.0]), 0.9).expect("a capsule");
+    let capsule = fit(
+        &points,
+        Lead::Bone(Some([1.0, 0.0, 0.0])),
+        0.9,
+        &mut Scratch::default(),
+    )
+    .expect("a capsule");
     assert!(capsule.radius < 0.06, "{capsule:?}");
     // The farthest vertex would have made it ten times wider.
-    let widest = fit(&points, Some([1.0, 0.0, 0.0]), 1.0).expect("a capsule");
+    let widest = fit(
+        &points,
+        Lead::Bone(Some([1.0, 0.0, 0.0])),
+        1.0,
+        &mut Scratch::default(),
+    )
+    .expect("a capsule");
     assert!(widest.radius > 0.5, "{widest:?}");
-    assert_eq!(fit(&[], None, 0.9).map(|c| c.radius), None);
+    assert_eq!(
+        fit(&[], Lead::Bone(None), 0.9, &mut Scratch::default()).map(|c| c.radius),
+        None
+    );
 }
 
 #[test]

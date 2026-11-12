@@ -1,11 +1,12 @@
 /**
  * THE GET-UP (`Ragdoll.reflexes.getUp`), the page's reflex beside the module's
  * (`packages/physics-jolt-wasm/src/ragdollReflexes.h`, law 5): an `'active'` ragdoll the module
- * told at rest after a fall of its own waits `1 - getUp` of `GET_UP_WAIT` seconds, then rises. Its
- * model is turned about up and moved across it so that its animation's pelvis — the get-up clip of
- * the side it lies on (`getUpClips`) posed at its first frame, else the animation it has — lies
- * where its body's lies, turned by the yaw between them; its pose is drawn from its bodies there,
- * kept, and blended into the animation as `recover` blends it. The clip plays as Unreal's get-up
+ * told at rest after a fall of its own waits `1 - getUp` of its tuning's `getUp.wait`, then rises.
+ * Its model is turned about up and moved across it so that its animation's pelvis — the get-up
+ * clip of the side it lies on (`getUpClips`) posed at its first frame, else the animation it has —
+ * lies where its body's lies, turned by the yaw between them; its pose is drawn from its bodies
+ * there, kept, and blended into the animation as `recover` blends it, over its tuning's
+ * `getUp.blend`. The clip plays as Unreal's get-up
  * montage, over the model's own animation, and blends out into it at its end. Once the blend is
  * done and the clip has played, it is `'active'` again and tells `'gotUp'`. Nothing per frame
  * allocates.
@@ -17,16 +18,13 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import {
-  GET_UP_WAIT,
-  RAGDOLL_CONTROLS,
-} from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import { Mixer, playingOn, type Action } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { Made } from './ragdollMade.ts'
 
-/** A made ragdoll's get-up: the seconds it has rested, the mixer and the action of the clip it
- *  rises by, and whether it rises. */
+/** A ragdoll's get-up: the seconds it has rested, the mixer and the action of the clip it rises
+ *  by, and whether it rises. Its ragdoll's, kept over its remakes: a rise goes on on its new
+ *  bodies. */
 export function createGetUp() {
   return { rested: 0, mixer: null as Mixer | null, action: null as Action | null, rising: false }
 }
@@ -43,7 +41,8 @@ const yaw = new Float64Array(4),
  *  playing on the model —, whole at once, blended out into it at its end. Nothing animating the
  *  model, on a mixer of its own, its last frame kept. `null` for none. */
 function startClip(made: Made, faceDown: boolean) {
-  const { ragdoll, getUp } = made
+  const { ragdoll } = made,
+    getUp = ragdoll._getUp
   const clip = faceDown ? ragdoll.getUpClips?.faceDown : ragdoll.getUpClips?.faceUp
   if (!clip) return null
   const own = playingOn(ragdoll.model, getUp.mixer)
@@ -85,29 +84,32 @@ function placeModel(made: Made) {
   model.quaternion.set(turn[0], turn[1], turn[2], turn[3])
 }
 
-/** `made`'s ragdoll rises: its model placed onto its body, its pose drawn there and kept, blended
- *  into the animation from now on. */
+/** `made`'s ragdoll rises: its model placed onto its body, its targets and its pose taken there, the
+ *  pose drawn, then recovered (`recover`, begun by this frame). The frame's own read then sees no
+ *  move: the targets it sends are these. */
 function rise(made: Made) {
-  const { ragdoll, pose, getUp } = made
+  const { ragdoll, pose } = made,
+    getUp = ragdoll._getUp
   getUp.rested = 0
   getUp.action = startClip(made, (ragdoll._status & RAGDOLL_STATUS.faceDown) !== 0)
   pose.read()
   placeModel(made)
   pose.read()
+  pose.target()
   pose.draw(made.weights, false)
-  pose.snap()
-  ragdoll.mode = 'animated'
-  made.recovery.left = made.recovery.total = RAGDOLL_CONTROLS.recover.default
+  ragdoll.recover(ragdoll.tuning.getUp.blend)
   getUp.rising = true
 }
 
 /** `made`'s ragdoll rising: up once its blend is done and its clip played, `'active'` again; let
- *  go of when the page set another mode meanwhile. */
+ *  go of when the page set a mode or asked a recovery meanwhile (`_recover`). */
 function risen(made: Made) {
-  const { ragdoll, getUp } = made
-  if (ragdoll.mode === 'animated' && (made.recovery.left > 0 || getUp.action?.playingNow)) return
+  const { ragdoll } = made,
+    getUp = ragdoll._getUp
+  const asked = ragdoll._recover !== null
+  if (!asked && (made.recovery.left > 0 || getUp.action?.playingNow)) return
   getUp.rising = false
-  if (ragdoll.mode !== 'animated') return void getUp.action?.stop()
+  if (asked) return void getUp.action?.stop()
   getUp.action = null
   ragdoll.mode = 'active'
   ragdoll._emit('gotUp')
@@ -116,18 +118,21 @@ function risen(made: Made) {
 /** `made`'s get-up this frame, `seconds` on: the rest it waits, its rise, its end; whether it waits
  *  or rises. */
 export function getUpFrame(made: Made, seconds: number) {
-  const { ragdoll, getUp } = made
+  const { ragdoll } = made,
+    getUp = ragdoll._getUp
   if (getUp.rising) {
     risen(made)
     return getUp.rising
   }
   const reflex = ragdoll.reflexes.getUp
   const rested = (ragdoll._status & RAGDOLL_STATUS.rested) !== 0
-  if (!rested || reflex <= 0 || ragdoll.mode !== 'active' || made.demoted || !made.drew) {
+  if (!rested || reflex <= 0 || ragdoll.mode !== 'active' || made.demoted) {
     getUp.rested = 0
     return false
   }
+  // Made again where it rests, it is drawn from its next frame: its wait goes on from there.
+  if (!made.drew) return false
   getUp.rested += seconds
-  if (getUp.rested >= (1 - reflex) * GET_UP_WAIT) rise(made)
+  if (getUp.rested >= (1 - reflex) * ragdoll.tuning.getUp.wait) rise(made)
   return true
 }

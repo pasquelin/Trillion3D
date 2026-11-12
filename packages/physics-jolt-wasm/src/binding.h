@@ -46,6 +46,9 @@ struct Slot {
    *  ragdoll's record, not the pose buffer, and its removal takes the whole ragdoll out. */
   bool part = false;
   uint32_t rig = 0;
+  /** The ragdolls' hands that hold it — a weapon, a grip (`countHeld`) —: a contact of a body none
+   *  holds asks no ragdoll whether it passes through (`ragdollHolds`). */
+  uint32_t held = 0;
   /** A height field's samples a side and its frame's scale, as its ADD gave them: what its writes
    *  are read in (`terrain.cpp`); 0 samples for any other body. */
   uint32_t fieldSamples = 0;
@@ -115,6 +118,10 @@ struct World {
    *  and non-finite eyes. */
   double travel = 0;
   uint32_t viewEpoch = 1;
+  /** Counts the changes of what stands still — a static body removed or moved, a height field
+   *  written — and of up (gravity): the ground proved under the ragdolls' soles stands while it
+   *  does not move on (`Leg::proved`). A body added only adds to what a cast meets. */
+  uint32_t staticEpoch = 1;
   /** Touching pairs by engine ids: sub-shape contacts counted, `ENTERED` once the page was told;
    *  a soft body's with the step that last saw it touch (`softContacts.cpp`). */
   PairIndex pairs;
@@ -221,11 +228,29 @@ bool ragdollCommand(const uint32_t *w, uint32_t &words);
 void dropRagdollOf(uint32_t index);
 /// The ragdoll whose part is in slot `index` was pushed by `impulse` (N·s, world): its stagger and
 /// its head guard (`ragdollReflexes.cpp`). Struck by a body (`contacts.cpp`), a blow too light to
-/// move it (`STRIKE_SPEED`) is none.
+/// move it (`stagger.struck` of `stagger.speed`) is none.
 void noteRagdollHit(uint32_t index, JPH::Vec3 impulse, bool struckByBody = false);
 /// Whether slot `index` is a part of a ragdoll whose reflexes run: what a blow on it is noted for.
 /// Read during the step, from any thread: nothing written.
 bool ragdollReacts(uint32_t index);
+/// Whether slot `index` is a part of a ragdoll the level of detail paused (`RAGDOLL_ASLEEP`): it
+/// waits asleep as it is until its drive wakes it (`ragdoll.cpp`).
+bool ragdollPaused(uint32_t index);
+/// A body left the world: no ragdoll grips it, aims with it or carries it any more
+/// (`ragdollTargets.cpp`).
+void forgetBody(JPH::BodyID body);
+/// A body a ragdoll's hand grips was put elsewhere at once: each ragdoll gripping it runs its
+/// controller before the next step, at rest or not, which opens a grip whose ends parted
+/// (`ragdollGrab.cpp` holdGrip) rather than have its joint yank them together.
+void redriveHolders(JPH::BodyID body);
+/// The page jointed (`on`) or unjointed the body `body` and the ragdoll part in slot `part`, by
+/// the joint `joint`: what the part's ragdoll carries, its balance counts (`joints.cpp`).
+void carryBody(uint32_t part, JPH::BodyID body, uint32_t joint, bool on);
+/// Whether the ragdoll whose part is in slot `part` holds `other`: what a hand aims with, or what
+/// the part — the end of an arm — grips, closed around it. The two never collide (`contacts.cpp`).
+/// `ragdollsHold` says whether any ragdoll holds or grips a body (`noteHeld`).
+bool ragdollHolds(uint32_t part, JPH::BodyID other);
+extern bool ragdollsHold;
 /// Drives each ragdoll's parts for a step of `dt` seconds, before the bodies move.
 void driveRagdolls(float dt);
 /// Writes the ragdolls' state once the bodies have stepped.

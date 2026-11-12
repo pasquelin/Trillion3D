@@ -17,6 +17,7 @@
  * (`checkRagdollAsset`, `ragdoll.check`), never the type system, as Unreal's Physics Asset editor
  * validates the bodies it loads.
  */
+import type { RagdollTuningPatch } from './ragdollTuning.ts'
 
 /** Three numbers: a point or a direction. */
 export type RagdollVector = readonly number[]
@@ -48,10 +49,51 @@ export interface RagdollJoint {
   readonly twistAxis: RagdollVector
   /** A unit axis normal to `twistAxis`, in the part's bone frame at rest. */
   readonly planeAxis: RagdollVector
+  /** How far the part swings about `n = twistAxis × planeAxis` either way from its swing cone's
+   *  middle, radians — its twist axis toward `planeAxis` —: the cone's half angle in that turn,
+   *  its middle moved by `normalCentre`. From 0 to π. */
   readonly normalHalfCone: number
+  /** How far the part swings about `planeAxis` either way from its swing cone's middle, radians —
+   *  its twist axis toward `planeAxis × twistAxis` —: the cone's half angle in that turn, its
+   *  middle moved by `planeCentre`. From 0 to π. */
   readonly planeHalfCone: number
+  /** The least turn of the part about `twistAxis`, radians, counted from its swing cone's middle.
+   *  From -π to π. */
   readonly twistMin: number
+  /** The most turn of the part about `twistAxis`, radians, counted from its swing cone's middle;
+   *  not below `twistMin`. From -π to π. */
   readonly twistMax: number
+  /** Where the swing cone's middle stands from the rest pose, radians, its turn about
+   *  `planeAxis` — the turn `planeHalfCone` swings about, its twist axis toward
+   *  `planeAxis × twistAxis` —: the part at the cone's middle is the part at rest turned by
+   *  `R(planeAxis, planeCentre) · R(n, normalCentre)`, `n = twistAxis × planeAxis`, the right turn
+   *  first, in its bone frame at rest; its twist range is counted from there. A knee that bends
+   *  140° one way and none the other is a cone of 70° whose middle is 70° into its bend, as
+   *  Unreal's constraint offsets its frame (`AngularRotationOffset`). From -π to π, the cone
+   *  within a half turn of the rest pose. @defaultValue 0 */
+  readonly planeCentre?: number
+  /** The swing cone's middle's turn about `n = twistAxis × planeAxis`, radians — the turn
+   *  `normalHalfCone` swings about, its twist axis toward `planeAxis` —, applied before
+   *  `planeCentre`'s (`R(planeAxis, planeCentre) · R(n, normalCentre)`). From -π to π, the cone
+   *  within a half turn of the rest pose. @defaultValue 0 */
+  readonly normalCentre?: number
+  /** Its soft limit, Unreal's soft constraint and Euphoria's soft limit: left out, the limits
+   *  alone stop it, hard. */
+  readonly soft?: RagdollSoftLimit
+}
+
+/** A joint's soft limit: within `margin` radians of its swing cone's edge or of a twist limit, a
+ *  spring of `frequency` Hz and `damping` ratio — on what hangs from the joint — turns it back
+ *  across that edge, so a limb slows into its limit rather than striking it. The limits
+ *  themselves stay hard; a cone or a twist held locked (under half a degree) has none to soften. */
+export interface RagdollSoftLimit {
+  /** How far before its swing cone or a twist limit the spring begins, radians: above 0, up to
+   *  π; one wider than half the joint's narrowest free range acts as that half. */
+  readonly margin: number
+  /** The spring's frequency, Hz: above 0, up to 30. */
+  readonly frequency: number
+  /** The spring's damping ratio, 1 critical: from 0 to 4. */
+  readonly damping: number
 }
 
 /** One body of a ragdoll: a capsule moving with one bone of the model's skeleton. */
@@ -83,7 +125,9 @@ export interface RagdollPart {
   readonly joint: RagdollJoint
 }
 
-/** A model's ragdoll: its parts, parents first, the root first of all. */
+/** A model's ragdoll: its parts, parents first, the root first of all, and what fits its
+ *  behaviours to this body where it differs from the defaults (`RAGDOLL_TUNING`). */
 export interface RagdollAsset {
   readonly parts: readonly RagdollPart[]
+  readonly tuning?: RagdollTuningPatch
 }

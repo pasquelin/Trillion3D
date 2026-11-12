@@ -9,7 +9,14 @@
 import { hypot4 } from '../../../../math/src/float/hypot.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { RagdollAsset, RagdollJoint, RagdollPart } from './ragdollAsset.ts'
-import { isRagdollRole, RAGDOLL_PART_BOUNDS, RAGDOLL_ROLES } from './ragdollSpec.ts'
+import {
+  isRagdollRole,
+  RAGDOLL_CENTRE_BOUNDS,
+  RAGDOLL_PART_BOUNDS,
+  RAGDOLL_ROLES,
+  RAGDOLL_SOFT_BOUNDS,
+} from './ragdollSpec.ts'
+import { tuningEntries } from './ragdollTuning.ts'
 
 /** A problem `checkRagdollAsset` finds in an asset. */
 export interface RagdollProblem {
@@ -26,11 +33,21 @@ const UNIT = 1e-3
 
 /** A bound of `RAGDOLL_PART_BOUNDS`, read whole. */
 type Bound = { minimum?: number; maximum?: number; exclusiveMinimum?: number }
+/** The bounds of a part's numbers and of a soft limit's, by name, read once. */
+const PART_BOUNDS = Object.entries(RAGDOLL_PART_BOUNDS) as [string, Bound][]
+const SOFT_BOUNDS = Object.entries(RAGDOLL_SOFT_BOUNDS) as [string, Bound][]
 
 /** `bound` in words. */
 function boundText({ minimum, maximum, exclusiveMinimum }: Bound) {
-  if (exclusiveMinimum !== undefined) return `above ${exclusiveMinimum}`
+  if (exclusiveMinimum !== undefined)
+    return `above ${exclusiveMinimum}${maximum === undefined ? '' : `, up to ${maximum}`}`
   return maximum === undefined ? `${minimum} or more` : `from ${minimum} to ${maximum}`
+}
+
+/** Whether `value` is a finite number within `bound`. */
+function withinBound(value: number, bound: Bound) {
+  const low = value > (bound.exclusiveMinimum ?? -Infinity) && value >= (bound.minimum ?? -Infinity)
+  return Number.isFinite(value) && low && value <= (bound.maximum ?? Infinity)
 }
 
 /** Whether `value` is `n` finite numbers. */
@@ -82,17 +99,54 @@ const JOINT_BOUNDED: ReadonlySet<string> = new Set([
  *  that closes on itself. */
 function boundProblems(part: RagdollPart, found: Found) {
   const joint: Partial<RagdollJoint> = part.joint ?? {}
-  for (const [name, bound] of Object.entries(RAGDOLL_PART_BOUNDS) as [string, Bound][]) {
+  for (const [name, bound] of PART_BOUNDS) {
     const inJoint = JOINT_BOUNDED.has(name)
     const value = ((inJoint ? joint : part) as Record<string, unknown>)[name] as number
-    const low =
-      value > (bound.exclusiveMinimum ?? -Infinity) && value >= (bound.minimum ?? -Infinity)
-    if (Number.isFinite(value) && low && value <= (bound.maximum ?? Infinity)) continue
+    if (withinBound(value, bound)) continue
     found(inJoint ? `joint.${name}` : name, `${name} ${value} is not ${boundText(bound)}`)
   }
   const { twistMin = 0, twistMax = 0 } = joint
   if (twistMin > twistMax)
     found('joint.twistMax', `twistMax ${twistMax} is below twistMin ${twistMin}`)
+}
+
+/** The joint's soft limit, where it has one: each of its numbers out of its bound
+ *  (`RAGDOLL_SOFT_BOUNDS`). */
+function softProblems(part: RagdollPart, found: Found) {
+  const soft: unknown = part.joint?.soft
+  if (soft === undefined) return
+  if (!soft || typeof soft !== 'object')
+    return found('joint.soft', 'its soft limit is not a margin, a frequency and a damping')
+  for (const [name, bound] of SOFT_BOUNDS) {
+    const value = (soft as Record<string, unknown>)[name] as number
+    if (!withinBound(value, bound))
+      found(`joint.soft.${name}`, `soft ${name} ${value} is not ${boundText(bound)}`)
+  }
+}
+
+/** Each half cone its middle turns: `planeCentre` turns about the plane axis, as `planeHalfCone`
+ *  swings, `normalCentre` about the normal axis, as `normalHalfCone`. */
+const CENTRED = { planeCentre: 'planeHalfCone', normalCentre: 'normalHalfCone' } as const
+/** The bounds of a cone's middle's turns, by name, read once. */
+const CENTRE_BOUNDS = Object.entries(RAGDOLL_CENTRE_BOUNDS) as [keyof typeof CENTRED, Bound][]
+
+/** The middle of the joint's swing cone, where given: each turn within its bound
+ *  (`RAGDOLL_CENTRE_BOUNDS`), and the cone it centres — of a half cone within its own bound —
+ *  within a half turn of the rest pose. */
+function centreProblems(part: RagdollPart, found: Found) {
+  const joint: Partial<RagdollJoint> = part.joint ?? {}
+  for (const [name, bound] of CENTRE_BOUNDS) {
+    const value = joint[name]
+    if (value === undefined) continue
+    if (!withinBound(value, bound)) {
+      found(`joint.${name}`, `${name} ${value} is not ${boundText(bound)}`)
+      continue
+    }
+    // A half cone out of its own bound is told by its own name.
+    const half = joint[CENTRED[name]] ?? 0
+    if (withinBound(half, RAGDOLL_PART_BOUNDS[CENTRED[name]]) && Math.abs(value) + half > Math.PI)
+      found(`joint.${name}`, `${name} ${value} turns its cone of ${half} past a half turn`)
+  }
 }
 
 /** The part's frames: its capsule's centre and turn, its joint's place and axes. */
@@ -115,9 +169,11 @@ function frameProblems({ center, rotation, joint }: RagdollPart, found: Found) {
  * Every problem of `asset`, by part, in the order of its parts and of their fields: no part; a part
  * out of order, or whose parent is not a part before it; a bone its skeleton lacks (`hasBone`, by
  * rank; any rank from 0 when left out), or two parts on one bone; a role or a side none of the
- * contract's; a number out of its bound (`RAGDOLL_PART_BOUNDS`); a capsule's turn or a joint's axis
- * not of unit length, a plane axis not normal to the twist axis. Empty for an asset a ragdoll is
- * made of; nothing is thrown, whatever the asset holds.
+ * contract's; a number out of its bound (`RAGDOLL_PART_BOUNDS`, a soft limit's
+ * `RAGDOLL_SOFT_BOUNDS`, a cone's middle's `RAGDOLL_CENTRE_BOUNDS`), a cone its middle turns past a
+ * half turn; a capsule's turn or a joint's axis not of unit length, a plane axis not normal to the
+ * twist axis; then its tuning's (`checkRagdollTuning`). Empty for an asset a ragdoll is made of;
+ * nothing is thrown, whatever the asset holds.
  * @param asset - The asset to check.
  * @param hasBone - Whether the skeleton it is made for has a bone of a rank.
  * @returns The problems, `{ part, field, message }` each.
@@ -136,9 +192,37 @@ export function checkRagdollAsset(
     if (!part || typeof part !== 'object') return found('part', 'it is not a part')
     placeProblems(part, index, { hasBone, seen }, found)
     boundProblems(part, found)
+    centreProblems(part, found)
+    softProblems(part, found)
     frameProblems(part, found)
     seen.add(part.bone)
   })
+  const { tuning } = asset as { tuning?: unknown }
+  if (tuning !== undefined) for (const problem of checkRagdollTuning(tuning)) problems.push(problem)
+  return problems
+}
+
+/**
+ * Every problem of a ragdoll's `tuning` (`RagdollAsset.tuning`, `Ragdoll.tuning`), the asset's own
+ * (`part` -1), each named by its field, `tuning.<group>.<name>`: a group or a name the table lacks
+ * (`RAGDOLL_TUNING`), a value that is no number or past its bounds. Empty for a tuning a ragdoll
+ * takes; nothing is thrown, whatever it holds.
+ */
+export function checkRagdollTuning(tuning: unknown): RagdollProblem[] {
+  const problems: RagdollProblem[] = []
+  const found: Found = (field, message) => problems.push({ part: -1, field, message })
+  if (!tuning || typeof tuning !== 'object') {
+    found('tuning', 'its tuning is not values by behaviour')
+    return problems
+  }
+  for (const { group, name, value, spec } of tuningEntries(tuning)) {
+    const field = `tuning.${group}.${name}`
+    if (name === null)
+      found(`tuning.${group}`, `${group} is no behaviour of the tuning's, its values by name`)
+    else if (!spec) found(field, `${group} holds no value ${name}`)
+    else if (typeof value !== 'number' || !withinBound(value, spec))
+      found(field, `${group}.${name} ${value} is not ${boundText(spec)}`)
+  }
   return problems
 }
 

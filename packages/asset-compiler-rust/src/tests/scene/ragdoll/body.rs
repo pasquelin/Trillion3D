@@ -1,9 +1,10 @@
 //! A humanoid 1.82 m tall, standing in a T-pose facing `+Z`, skinned to the skeleton a rig names
 //! its way: Mixamo's (`mixamorig:LeftForeArm`, under an armature scaled to centimetres), Unreal's
-//! mannequin (`lowerarm_l`, its twist and IK bones, each bone's `x` along it), or plain Blender
-//! names (`Bone.007`, on Mixamo's tree), which say nothing. Each segment of the body is a tube of
-//! rings weighted to its bone, its first ring shared with the parent bone; fingers, a thumb, eyes
-//! and toes are tubes of their own.
+//! mannequin (`lowerarm_l`, its twist and IK bones, its two neck bones, each bone's `x` along it),
+//! or names that say nothing: plain Blender names (`Bone.007`, on Mixamo's tree), or numbered
+//! joints (`joint12`) on the mannequin's tree, its twist bones carrying the next segment. Each
+//! segment of the body is a tube of rings weighted to its bone, its first ring shared with the
+//! parent bone; fingers, a thumb, eyes and toes are tubes of their own.
 
 /// The rigs the humanoid is named and built by.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -11,6 +12,10 @@ pub(crate) enum Rig {
     Mixamo,
     Mannequin,
     Plain,
+    /// The mannequin's bones numbered, each twist bone carrying its limb's next segment — the
+    /// forearm under the upper arm's, the calf under the thigh's —, as Daz's `lShldrTwist` carries
+    /// `lForearmBend` (`build.rs`).
+    Numbered,
 }
 
 /// A bone: its key, its parent's, where it stands (the left one; `_r` mirrors it), and its Mixamo
@@ -23,14 +28,15 @@ type Joint = (
     &'static str,
 );
 
-const JOINTS: [Joint; 26] = [
+const JOINTS: [Joint; 27] = [
     ("root", "", [0.0, 0.0, 0.0], "", "root"),
     ("pelvis", "root", [0.0, 1.0, 0.0], "Hips", "pelvis"),
     ("spine1", "pelvis", [0.0, 1.1, 0.0], "Spine", "spine_01"),
     ("spine2", "spine1", [0.0, 1.25, 0.0], "Spine1", "spine_02"),
     ("spine3", "spine2", [0.0, 1.4, 0.0], "Spine2", "spine_03"),
     ("neck", "spine3", [0.0, 1.5, 0.0], "Neck", "neck_01"),
-    ("head", "neck", [0.0, 1.6, 0.0], "Head", "head"),
+    ("neck2", "neck", [0.0, 1.55, 0.0], "", "neck_02"),
+    ("head", "neck2", [0.0, 1.6, 0.0], "Head", "head"),
     ("headtop", "head", [0.0, 1.82, 0.0], "HeadTop_End", ""),
     ("eye_l", "head", [0.03, 1.7, 0.08], "LeftEye", ""),
     (
@@ -133,7 +139,7 @@ const JOINTS: [Joint; 26] = [
 /// A tube of the body: the bone its vertices weigh on, its two ends and its two radii.
 type Segment = (&'static str, [f64; 3], [f64; 3], [f64; 2]);
 
-const SEGMENTS: [Segment; 21] = [
+const SEGMENTS: [Segment; 22] = [
     ("pelvis", [0.0, 0.88, 0.0], [0.0, 1.05, 0.0], [0.16, 0.11]),
     ("spine1", [0.0, 1.05, 0.0], [0.0, 1.18, 0.0], [0.15, 0.10]),
     ("spine2", [0.0, 1.18, 0.0], [0.0, 1.32, 0.0], [0.16, 0.11]),
@@ -144,7 +150,8 @@ const SEGMENTS: [Segment; 21] = [
         [0.17, 1.48, 0.0],
         [0.05, 0.05],
     ),
-    ("neck", [0.0, 1.46, 0.0], [0.0, 1.6, 0.0], [0.055, 0.055]),
+    ("neck", [0.0, 1.46, 0.0], [0.0, 1.55, 0.0], [0.055, 0.055]),
+    ("neck2", [0.0, 1.55, 0.0], [0.0, 1.6, 0.0], [0.055, 0.055]),
     ("head", [0.0, 1.6, 0.01], [0.0, 1.82, 0.01], [0.09, 0.1]),
     (
         "eye_l",
@@ -275,6 +282,7 @@ impl Bone {
         match rig {
             Rig::Mixamo => (!self.mixamo.is_empty()).then(|| format!("mixamorig:{}", self.mixamo)),
             Rig::Mannequin => (!self.mannequin.is_empty()).then(|| self.mannequin.clone()),
+            Rig::Numbered => (!self.mannequin.is_empty()).then(|| format!("joint{rank}")),
             Rig::Plain => (!self.mixamo.is_empty()).then(|| match rank {
                 0 => "Bone".to_string(),
                 _ => format!("Bone.{rank:03}"),

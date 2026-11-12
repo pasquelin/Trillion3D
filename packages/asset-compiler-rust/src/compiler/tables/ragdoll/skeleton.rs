@@ -20,6 +20,8 @@ pub(super) struct Skeleton {
     pub pairs: Vec<Pair>,
     /// Each joint's rank, by its node.
     pub rank: BTreeMap<usize, usize>,
+    /// Each node's parent node, by node, read once for the skeleton and its frames (`frames.rs`).
+    pub above: Vec<Option<usize>>,
 }
 
 /// The pairs the nodes `nodes` publish (`mesh_map`) with a skin, each once.
@@ -92,5 +94,6 @@ pub(super) fn choose(
         parents,
         pairs,
         rank,
+        above: parent_of,
     })
 }

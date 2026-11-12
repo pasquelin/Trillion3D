@@ -24,6 +24,9 @@ export const part = (
     planeHalfCone: 0.5,
     twistMin: -0.2,
     twistMax: 0.2,
+    planeCentre: 0.25,
+    normalCentre: -0.25,
+    soft: { margin: 0.1, frequency: 4, damping: 1 },
   },
   ...change,
 })

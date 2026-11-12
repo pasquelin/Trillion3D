@@ -66,7 +66,7 @@ export function localOf(
 }
 
 /** `out`'s position and quaternion = the fraction `t` of the way from `a`'s to `b`'s: on the line,
- *  on the shorter arc. `out` may be `a`. */
+ *  on the shorter arc. `out` may be `a` or `b`. */
 export function blendFrames(out: Frame, a: Frame, b: Frame, t: number) {
   for (let k = 0; k < 3; k++) out.p[k] = lerp(a.p[k], b.p[k], t)
   slerpQuaternion(out.q, a.q, 0, b.q, 0, t)
