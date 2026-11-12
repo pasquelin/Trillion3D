@@ -105,6 +105,21 @@ test('an image is classified by what its source is: absent, loading, decoded or 
   assert.equal(of({ width: 0, height: 0 }), 'failed')
 })
 
+test('raw texels of half floats or floats bake no pattern: failed, where bytes in memory are decoded', () => {
+  const of = (format: string, data: ArrayBufferView) =>
+    imageState({
+      isTexture: true,
+      id: 'x',
+      version: 0,
+      layout: 'data',
+      format,
+      image: { data, width: 1, height: 1 },
+    } as never)
+  assert.equal(of('rgba', new Uint8Array(4)), 'decoded', 'bytes: a pattern bakes from them')
+  assert.equal(of('rgba16f', new Uint16Array(4)), 'failed', 'half floats')
+  assert.equal(of('rgb32f', new Float32Array(3)), 'failed', 'floats')
+})
+
 test('a profile whose image loads hears it once: its landing writes it, with no per-frame work meanwhile', () => {
   const heard: string[] = []
   const element = {
