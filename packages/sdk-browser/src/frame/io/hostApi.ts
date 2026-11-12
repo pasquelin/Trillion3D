@@ -94,7 +94,9 @@ const DRAWN_AFTER = () => {}
  * the size asked (`displayMoving.ts`), drawn as a frame is, with the views beside it (`draw`). What
  * the device still answers for the frame comes first, targets made aside too, which would hold back
  * the size asked, and a capture drawing aside, whose frame owed is this draw (`waitOutCaptures`).
- * Nothing awaited after this draw lets another frame in. None to read while no frame drew yet.
+ * Nothing awaited after this draw lets another frame in. None to read while no frame drew yet, nor
+ * while another capture still holds the engine with nothing under way to wait out: refused, the
+ * kept image neither drawn over nor its display moved.
  */
 async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
   const { run, gpu, capture } = rt
@@ -102,7 +104,7 @@ async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera)
   await asideTargets(rt)?.done
   await waitOutCaptures(capture, DRAWN_AFTER)
   if (!displayOwed(rt)) return
-  if (run.lastCamera) {
+  if (run.lastCamera && !capture.capturing) {
     restDisplay(rt)
     draw(run.lastCamera)
     if (gpu.composedDisplay === gpu.displayTexture && !displayOwed(rt)) return
