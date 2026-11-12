@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { landedSoFar } from '../../../surfaceCache/surfacesChanged.ts'
 import { clockMoves } from '../../../../materials/graph/clocks.ts'
-import { presentClassKeys, type PresentClasses } from '../../../../gpu/core/presentClasses.ts'
+import { presentMask } from '../../../../gpu/core/presentClasses.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import type { VsmCacheManager } from '../cacheManager.ts'
 
@@ -9,17 +9,6 @@ import type { VsmCacheManager } from '../cacheManager.ts'
  *  reads alike, and the view's own — its view revision, then its camera. */
 const shared = [0, 0, 0, 0, 0]
 const own: number[] = []
-
-/** The clocks (`timeReadOf`) the resident casters' shadows move with: the masks the tally
- *  `WebgpuVisState.casterClocks` holds now, one a cluster record the maps draw — opaque, masked,
- *  frosted blended, displaced or tessellated —, each the clocks its surface's raster outputs read
- *  (`rasterClocksOf`: cutout, depth offset, height, vertex offset; never its colour). A caster that
- *  leaves the pool, removed or evicted, leaves the tally with its record. */
-function castersClocks(tally: PresentClasses) {
-  let read = 0
-  for (const clocks of presentClassKeys(tally)) read |= clocks
-  return read
-}
 
 /**
  * What the distant lights' maps are drawn from, read for the plan about to be set up for the active
@@ -35,8 +24,10 @@ function castersClocks(tally: PresentClasses) {
  *  - Beside them, `moved`: the casts' diff asked (`diff`: a placement's world or word written —
  *    a parent composed on the GPU, a caster hidden —, the roots grown), the world's change boxes (a
  *    cell switched to its HLOD), a cut not yet taken under the view's poses, a clock that moved
- *    which a raster output of a resident caster's graph reads (`castersClocks`: an offset, a cutout,
- *    a depth offset or a height that animates), what the animation banks' roots draw changed at
+ *    which a raster output of a resident caster's graph reads (`WebgpuVisState.casterClocks`: an
+ *    offset, a cutout, a depth offset or a height that animates — opaque, masked, frosted blended,
+ *    displaced or tessellated, never its colour —, while one placement of it casts: a caster
+ *    parked or hidden for good, evicted or removed leaves the tally), what the animation banks' roots draw changed at
  *    this image (`createBankTracks().moved`: skinned crowds the GPU poses — a track playing or
  *    looping, a root switched to another, never one finished, paused or stopped).
  *  - The view's camera — the casters' level of detail — and its view revision, read against the
@@ -64,7 +55,7 @@ export function followDistantWorld(
     !!diff?.diff ||
     lights.changes.count() > 0 ||
     !run.cutPosesHeld ||
-    clockMoves(rt, castersClocks(vis.casterClocks)) ||
+    clockMoves(rt, presentMask(vis.casterClocks)) ||
     !!vis.deformation?.tracks.moved
   cache.world.note(cache.frameStamp + 1, shared, rt.views.active.id, own, moved)
 }

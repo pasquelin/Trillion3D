@@ -46,3 +46,11 @@ export function presentClassKeys(into: PresentClasses) {
   into.keys.sort((a, b) => a - b)
   return into.keys
 }
+
+/** The keys of a tally of masks joined (`presentClassKeys`): every bit a present mask holds, 0 for
+ *  none — the clocks of the casters' raster outputs (`WebgpuVisState.casterClocks`). */
+export function presentMask(into: PresentClasses) {
+  let mask = 0
+  for (const key of presentClassKeys(into)) mask |= key
+  return mask
+}

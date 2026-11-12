@@ -32,6 +32,8 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   const residency = createClusterResidency({
     clusters,
     packedPages: PAGES,
+    // One root places them, shown.
+    roots: [{ pages: PAGES }],
     follower: { sync() {}, dirty: false },
     cacheReady: () => true,
     target: () => ({
@@ -48,6 +50,7 @@ test('a frosted blended page has its cluster record written and casts, a clear o
       return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey, clocks: WORLD_TIME }
     },
     classes,
+    drawnClasses: createPresentClasses(),
     cardClasses,
     displacedClasses: createPresentClasses(),
     casterClocks,
