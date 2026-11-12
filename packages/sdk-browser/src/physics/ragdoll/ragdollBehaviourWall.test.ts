@@ -22,7 +22,8 @@ import {
   watch,
 } from './ragdollBehaviour.fixture.ts'
 import { n, reader, seconds } from './ragdollBehaviourBody.fixture.ts'
-import { centreOf, evenedMasses, heard, shove } from './ragdollReflexes.fixture.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
+import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The wall's near face and far face (`z`), 0.5 m ahead of the soles, 0.2 m thick; the shove on

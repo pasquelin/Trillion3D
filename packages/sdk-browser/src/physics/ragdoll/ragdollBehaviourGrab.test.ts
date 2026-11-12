@@ -240,7 +240,7 @@ test('released while it hangs, its grip opens at once', async () => {
 
 // Not dragged: its centre of mass stays over its feet and no step is taken. Its pelvis does move:
 // the arm swung ahead shifts the hips the other way, as a person's do — the more for this body's
-// arms, evened to 10.3 kg each (`ragdollReflexes.fixture.ts` evenedMasses).
+// arms, evened to 10.3 kg each (`ragdollMeasures.ts` evenedMasses).
 test('a point out of reach (grab.reach arms + 0.3 m): the arm stretches toward it, no grip, the body not dragged', async () => {
   const far = tuned('grab.reach') * HUMANOID.arm + 0.3
   const point = new Vector3(0.18, 1.55, -far)

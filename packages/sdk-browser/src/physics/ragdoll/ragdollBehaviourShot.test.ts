@@ -40,7 +40,7 @@ import {
   shotBody,
   type ShotBody,
 } from './ragdollBehaviourShot.fixture.ts'
-import { evenedMasses } from './ragdollReflexes.fixture.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
