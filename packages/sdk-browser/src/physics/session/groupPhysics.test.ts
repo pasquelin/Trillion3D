@@ -169,11 +169,17 @@ test('a group’s refusal says why: a soft body, given a shape or not, that a so
     const said = refusal(group, option)
     assert.ok(said.includes('cannot be a cloth') && said.includes('set it on a mesh'), said)
     assert.ok(!said.includes("declare its body's shape"), `no shape asked of it: ${said}`)
+    assert.equal(said.split(':').length, 2, `why, then what it takes: ${said}`)
   }
   const shapeless: PhysicsOption[] = ['dynamic', { type: 'static', shape: { type: 'hull' } }]
   for (const option of shapeless) {
     const said = refusal(group, option)
     assert.ok(said.includes('"flag"') && said.includes('or a height field'), said)
+  }
+  // A shape it declared, read from vertices it has none of: named, never told it declared none.
+  for (const type of ['hull', 'triangles'] as const) {
+    const said = refusal(group, { type: 'dynamic', shape: { type } })
+    assert.ok(said.includes(`a ${type} shape`) && !said.includes('no geometry'), said)
   }
 })
 
