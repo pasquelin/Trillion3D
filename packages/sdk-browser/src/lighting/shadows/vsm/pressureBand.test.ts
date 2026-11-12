@@ -11,8 +11,9 @@
 // f32 stalled, a still view drawn at each of hundreds of moves. A view inside its band bounds a fall
 // where it rested: red where it stopped every fall, the bias left at another view's peak. Its record
 // lives with it: red where it aged in every view's plans, a still view losing its band beside a view
-// drawn on, and a small page age turning the band off. A view parked holds the bias no longer: red
-// where its need held every other view's shadows at its peak for as long as it stayed parked.
+// drawn on, and a small page age turning the band off. A view parked, or one the page stops asking
+// (its last ask past its rhythm), holds the bias no longer: red where its need held every other
+// view's shadows at its peak for as long as it stayed away; one asked and held at rest keeps it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_POOL_PAGES, VSM_PRESSURE_BIAS_STEP, VSM_PRESSURE_CALM_FRAMES } from './constants.ts'
@@ -119,6 +120,22 @@ test('a page view parked after its asks raised the bias holds it no longer: it f
   assert.equal(parked.at(-1), rested, `back to the main view's need: ${parked.at(-1)}`)
   assert.ok(movesFrom(parked, GONE - 2) <= Math.floor(16 * peak) + 1, 'within the bound')
   assert.equal(biases.at(-1), peak, `drawn again, it rises: ${biases.at(-1)}`)
+})
+
+test('a page view the page stops asking after its asks raised the bias holds it no longer: it falls back to the main view’s need in a bounded run; one asked and held at rest keeps it', () => {
+  const asked = (frame: number) => frame < GONE
+  const main: ModelView = { id: '', settle: '', asks: halving }
+  const gone: ModelView = { id: 'view1', settle: 'view1', asks: spiking(asked), asked }
+  const { biases } = run([main, gone])
+  const rested = biases[48],
+    peak = biases[GONE - 2]
+  assert.ok(rested < 0.1 && peak > 1.5, `rested at ${rested}, raised to ${peak}`)
+  assert.equal(fallsFrom(biases, GONE), true, 'it falls once its rhythm passed, and never rises')
+  assert.equal(biases.at(-1), rested, `back to the main view's need: ${biases.at(-1)}`)
+  assert.ok(movesFrom(biases, GONE - 2) <= Math.floor(16 * peak) + 1, 'within the bound')
+  // Asked at every frame, its plans held at rest from GONE: its record stays, the bias stands.
+  const held = run([main, { ...gone, asked: () => true }]).biases
+  assert.deepEqual([movesFrom(held, GONE - 2), held.at(-1)], [0, peak], 'asked and held')
 })
 
 test('the larger view asks less, a real change: the bias falls to the coarsest view’s target, not the smaller view’s, and stays', () => {

@@ -1,0 +1,88 @@
+// What a session's frame hands the shadows, on the engine's own frame on the kit's device (the rest grid's session,
+// `restGrid.fixture.ts`). With masks of their own (`shadowOnePassProjection` false), a shadowed lamp added after the first image:
+// the frame of the change projects its lights in one pass (`projectsOnePass`, read by `encodeVsmProjection`) and the lighting is
+// bound with that packed mask (`vsmShadowMask`) and no light drawn alone, until the per-light path landed and the frames draw
+// masks of their own again. A page
+// view the page stops asking leaves the pool's band at a plan past its rhythm (`followParked`, read by `planMaps`): a feedback of
+// it moves the bias no more; drawn again and held at rest, it is asked still and keeps its band.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { addSide, openGrid, tick, type Grid } from '../../../../frame/restGrid.fixture.ts'
+import { observe } from '../../../../frame/restGridRows.fixture.ts'
+import {
+  FRONT_LAMP,
+  MEMBERS,
+  SUN,
+  gridScene,
+  memberOf,
+} from '../../../../frame/restGridScenes.fixture.ts'
+
+/** The ticks the per-light path is given to land. */
+const LANDING_TICKS = 30
+
+/** The floor and the caster under the sun, the session opened with `settings`, `play` given it; closed after. */
+async function played(settings: Record<string, unknown>, play: (grid: Grid) => Promise<void>) {
+  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster()])
+  const grid = await openGrid(scene, { lights: [SUN], settings })
+  try {
+    await play(grid)
+  } finally {
+    await grid.engine.dispose()
+  }
+}
+
+test('masks of their own, a shadowed lamp added after the first image: its frame projects in one pass and the lighting reads that mask, until the per-light path landed', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(console, 'info', () => {})
+  await played({ shadowOnePassProjection: false }, async (grid) => {
+    await observe(grid, () => {})
+    // What the lighting is bound with at each image (`bind`'s resources), read there: the frame's plan, which the frame's
+    // masks are read through (`vsmShadowMask`, `vsmPerLight`), is let go at its end.
+    const deferred = grid.rt.gpu.deferred!
+    const bind = deferred.bind
+    const bound: { mask?: GPUTextureView; perLight?: unknown }[] = []
+    t.mock.method(deferred, 'bind', (...args: Parameters<typeof bind>) => {
+      bound.push({ mask: args[4]?.vsmMask, perLight: args[4]?.perLight })
+      return bind(...args)
+    })
+    grid.session.lights.addLight(FRONT_LAMP)
+    await tick(grid)
+    const mask = grid.rt.lights.vsm?.mask
+    assert.ok(mask?.locals, 'the frame of the change projects its lights in one pass')
+    assert.equal(bound.at(-1)?.mask, mask.localsView, 'the lighting reads that packed mask')
+    assert.equal(
+      bound.at(-1)?.perLight,
+      undefined,
+      'no light drawn alone: the batched loop lights them',
+    )
+    let own = false
+    for (let k = 0; k < LANDING_TICKS && !own; k++) {
+      await tick(grid)
+      own = !grid.rt.lights.vsm?.mask?.locals
+    }
+    assert.equal(own, true, 'the per-light path landed: masks of their own again')
+  })
+})
+
+test('a page view the page stops asking leaves the band at the next plan past its rhythm; asked again and held at rest, it keeps it', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(console, 'info', () => {})
+  await played({}, async (grid) => {
+    const side = await addSide(grid)
+    await observe(grid, () => {})
+    const cache = grid.rt.lights.vsm!.state.cache
+    /** Whether a feedback of the page view's frame that took the whole pool moves the bias. */
+    const moves = () => {
+      const before = cache.pressureBias
+      return cache.readPoolFeedback(0, before, side.view.id) !== before
+    }
+    // The page stops asking it; the main view drawn on, past the page view's rhythm.
+    side.drawn = false
+    await observe(grid, () => (memberOf(grid.scene, 'caster').position.x += 0.1))
+    assert.equal(moves(), false, 'a view no longer asked holds no band')
+    // Asked again: it plans, then rests, held, asked at every tick.
+    side.drawn = true
+    await observe(grid, () => (memberOf(grid.scene, 'caster').position.x -= 0.1))
+    assert.equal(moves(), true, 'a view asked and held at rest keeps its band')
+  })
+})

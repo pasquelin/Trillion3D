@@ -29,6 +29,16 @@ interface VsmCacheManagerOptions {
   poolPages?: number
 }
 
+/** What a plan reads of a persistent view (`WebgpuView`) to tell whether it asks the pool: whether it
+ *  is parked, the main image the page last asked it beside and the main images between its last two
+ *  asks (`renderWebgpuView`), none for a view the page never asked. */
+type AskedView = {
+  readonly id: string
+  readonly parked?: boolean
+  readonly drawnBeside?: number
+  readonly every?: number
+}
+
 /** The array-level cache manager (CPU part). */
 export class VsmCacheManager {
   readonly cacheEnabled: boolean
@@ -134,12 +144,17 @@ export class VsmCacheManager {
     return entry
   }
 
-  /** The views of `views` parked (`WebgpuView.parked`: a planar reflection out of view, the custom
-   *  depth no object asks) ask the pool nothing for now: what their feedback said of their asks
-   *  goes, made anew at their next plan (`beginFrame`), and a feedback of theirs landing meanwhile
-   *  moves nothing. Read at each plan; their entries stay, kept as any view's. */
-  followParked(views: readonly { readonly id: string; readonly parked?: boolean }[]) {
-    for (const view of views) if (view.parked) this.asked.delete(view.id)
+  /** The views of `views` that ask the pool nothing for now: parked (`WebgpuView.parked`: a planar
+   *  reflection out of view, the custom depth no object asks), or no longer asked by the page — a
+   *  persistent view whose last ask (`drawnBeside`, stamped drawn or held) lags the main images
+   *  (`mainImages`) past its own rhythm (`every`): a viewport hidden, a panel closed. A view asked
+   *  and held at rest is asked still. What their feedback said of their asks goes, made anew at
+   *  their next plan (`beginFrame`), and a feedback of theirs landing meanwhile moves nothing. Read
+   *  at each plan; their entries stay, kept as any view's. */
+  followParked(views: readonly AskedView[], mainImages: number) {
+    for (const view of views)
+      if (view.parked || mainImages - (view.drawnBeside ?? mainImages) > (view.every ?? 1))
+        this.asked.delete(view.id)
   }
 
   /** `view` is no longer drawn: its entries go, their pages freed as any unreferenced map's, and
@@ -275,8 +290,9 @@ export class VsmCacheManager {
    * toward the coarsest of the views' needs (`VsmViewAsks.need`): the pool is shared, the bias
    * serves the view that needs it most. A view's record lives as long as the view, refilled by its
    * own feedbacks alone, whatever other views plan: a view held at rest keeps its need until it is
-   * drawn again or released (`dropView`), and no page age reads into it; a view parked asks the
-   * pool nothing and holds no need until it plans again (`followParked`). A view whose last overflow
+   * drawn again or released (`dropView`), and no page age reads into it; a view parked, or one the
+   * page no longer asks, asks the pool nothing and holds no need until it plans again
+   * (`followParked`). A view whose last overflow
    * holds needs the bias that overflow raised the bias to, where it rested, until it asks a margin
    * less than measured before at one bias (`noteFit`); any other its target. So a view inside its
    * band bounds the fall where it rested, and stops none above it: another view's rise taken back,

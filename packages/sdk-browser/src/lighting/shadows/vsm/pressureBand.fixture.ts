@@ -20,22 +20,36 @@ const PLAN = {
 const FRAMES = 20 * (VSM_PRESSURE_CALM_FRAMES + 1) + 1
 
 /** A view of the model: its name in the cache (`WebgpuView.id`), the settle its images read
- *  (`settleKeyOf`: a page view its own, a planar reflection the main view's), and the share of the
- *  pool its plan asks at a bias at a frame — none where it plans nothing that frame. */
+ *  (`settleKeyOf`: a page view its own, a planar reflection the main view's), the share of the
+ *  pool its plan asks at a bias at a frame — none where it plans nothing that frame —, and, for a
+ *  view beside the main one, whether the page asks it at a frame, drawn or held at rest
+ *  (`renderWebgpuView`: its `drawnBeside`), at every frame where unsaid. */
 export interface ModelView {
   id: string
   settle: string
   asks: (bias: number, frame: number) => number | undefined
+  asked?: (frame: number) => boolean
 }
 
 /** What the engine does to a view at a frame, before the frame plans: lets it go (its cache
  *  records and its settle, as `releaseWebgpuView`), parks it (`WebgpuView.parked`, read at each
  *  plan: `followParked`), or lands a feedback of a frame of it drawn before (`share` of the pool
  *  asked at the bias the frame starts with). */
-export interface Engine {
+interface Engine {
   release(view: ModelView): void
   park(view: ModelView): void
   land(view: ModelView, share: number): void
+}
+
+/** A view beside the main one as a plan reads it (`followParked`): the main image the page last asked it beside, and the main
+ *  images between its last two asks. */
+type Beside = { view: ModelView; id: string; drawnBeside?: number; every?: number }
+
+/** The page's ask of `asked` at main image `frame`, where it asks it (`renderWebgpuView`'s stamps). */
+function askedAt(asked: Beside, frame: number) {
+  if (!(asked.view.asked?.(frame) ?? true)) return
+  asked.every = frame - (asked.drawnBeside ?? frame - 1)
+  asked.drawnBeside = frame
 }
 
 /** The free pages of a frame that asked `share` of the pool. */
@@ -70,9 +84,13 @@ export function run(
     settles.drop(view.settle)
     keys.delete(view.settle)
   }
-  const park = (view: ModelView) => cache.followParked([{ id: view.id, parked: true }])
+  const park = (view: ModelView) => cache.followParked([{ id: view.id, parked: true }], 0)
+  // The views beside the main one as the plans read them: the main image the page last asked each beside, and its rhythm.
+  const beside = views.filter((view) => view.id).map((view) => ({ view, id: view.id }))
   for (let frame = 1; frame <= FRAMES; frame++) {
     event?.(frame, { release, park, land })
+    for (const asked of beside) askedAt(asked, frame)
+    cache.followParked(beside, frame)
     const at = cache.pressureBias
     for (const view of views) {
       const share = view.asks(at, frame)
