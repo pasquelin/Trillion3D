@@ -6,7 +6,7 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
 import { BLEND_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { bufferEntry } from '../../gpu/bind/liveEntries.ts'
-import { BLEND_ITEM_WORDS, ITEM_MATERIAL_WORD, itemNode } from '../items.ts'
+import { BLEND_ITEM_WORDS, ITEM_MATERIAL_WORD } from '../items.ts'
 import { FACING_MATERIAL_MASK } from '../facing.ts'
 import { blendEntries } from '../identity.ts'
 import { readByRadianceMark, radianceMarkBlendLayout } from '../radianceMarkStage.ts'
@@ -30,6 +30,7 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishObjectShadowRead, releaseObjectShadowRead } from './objectShadowSelf.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { drawnBlendItems } from '../drawnItems.ts'
+import { countCasting, forFinest } from './objectShadowCasting.ts'
 
 import {
   OBJECT_SHADOW_DRAW_BINDING,
@@ -83,11 +84,12 @@ interface Kept {
   /** The per-material table and the values to write (the words the buffer holds are kept beside it by `writeChanged`). */
   materials: GPUBuffer | undefined
   materialWords: Float32Array<ArrayBuffer>
-  /** What the ranges were written from. */
+  /** What the ranges were written from, a class move's park or move back among it (`retireRevision`). */
   casters: unknown
   volumetric: boolean
   blend: unknown
   items: number
+  retires: number
   epoch: number
   table: unknown
   /** What the materials were written from: the casting (a count of the times it was made) and the scene's revision. */
@@ -133,6 +135,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice): Kept {
         volumetric: false,
         blend: undefined,
         items: -1,
+        retires: -1,
         epoch: -1,
         table: undefined,
         castingEpoch: 0,
@@ -170,13 +173,14 @@ export function releaseObjectShadowDraw(rt: WebgpuPagesRuntime, keepProfiles = f
 }
 
 /**
- * The casters' cluster ranges and the items that cast, written where the casters, the items or the table moved since they were: for each
- * caster in turn, the clusters of the finest level of its items, as the instances (item, entry) the vertex stage reads, in the pass's own instance
- * buffer. Returns whether there is something to draw.
+ * The casters' cluster ranges and the items that cast, written where the casters, the items — a class move's park or move back among
+ * them (`retireRevision`) — or the table moved since they were: for each caster in turn, the clusters of the finest level of its items
+ * (`countCasting`), as the instances (item, entry) the vertex stage reads, in the pass's own instance buffer. Returns whether there is
+ * something to draw.
  */
 function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
   const { blendState } = rt
-  const { blendGpu, verdictEpoch, table } = blendState
+  const { blendGpu, verdictEpoch, table, retireRevision } = blendState
   // The switch read once: the casters' list is chosen under it, and the surfaces cast by it.
   const volumetric = volumetricShadowsOn(rt)
   const casters = translucentCastersOf(rt, volumetric)
@@ -187,35 +191,13 @@ function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
     state.volumetric === volumetric &&
     state.items === count &&
     state.blend === blendGpu &&
+    state.retires === retireRevision &&
     state.epoch === verdictEpoch &&
     state.table === table
   )
     return state.clusterCount > 0
-  const { placeOf } = state
-  placeOf.clear()
-  casters.forEach((caster, place) => placeOf.set(caster.node, place))
-  state.casting = resized(state.casting, count)
-  state.ranges = resized(state.ranges, casters.length * 2)
-  state.cursors = resized(state.cursors, casters.length)
+  countCasting(state, blendGpu, casters, volumetric, table)
   const { ranges, cursors, casting } = state
-  ranges.fill(0, 0, casters.length * 2)
-  // The finest-level clusters of an item: the entries of its range of the table that are of level 0.
-  const finest = (item: (typeof blendGpu)[number], visit: (entry: number) => void) => {
-    if (item.pagedIndex === undefined) return
-    const first = table.itemRanges[item.pagedIndex * 2]!
-    const held = table.itemRanges[item.pagedIndex * 2 + 1]!
-    for (let e = first; e < first + held; e++) if (table.isFinest(e)) visit(e)
-  }
-  for (let i = 0; i < count; i++) {
-    const item = blendGpu[i]!
-    const place = placeOf.get(itemNode(item) as Object3D)
-    // A surface casts by its own ask, or by its node's volumetric switch while those cast: on a node that holds a pane, the pane alone casts by its ask.
-    const casts =
-      place !== undefined &&
-      (asksTransparentShadow(item.surface) || (casters[place]!.switched && volumetric))
-    casting[i] = casts ? place + 1 : 0
-    if (casts) finest(item, () => (ranges[place * 2 + 1] = ranges[place * 2 + 1]! + 1))
-  }
   let total = 0
   for (let c = 0; c < casters.length; c++) {
     ranges[c * 2] = total
@@ -227,7 +209,7 @@ function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
   for (let i = 0; i < count; i++) {
     if (!casting[i]) continue
     const place = casting[i]! - 1
-    finest(blendGpu[i]!, (entry) => {
+    forFinest(table, blendGpu[i]!, (entry) => {
       const slot = ranges[place * 2]! + cursors[place]!
       cursors[place] = cursors[place]! + 1
       clusters[slot * 2] = i
@@ -249,6 +231,7 @@ function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
   state.volumetric = volumetric
   state.blend = blendGpu
   state.items = count
+  state.retires = retireRevision
   state.epoch = verdictEpoch
   state.table = table
   state.castingEpoch++

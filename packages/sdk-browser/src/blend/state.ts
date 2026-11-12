@@ -94,6 +94,10 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
     /** How many of `blendGpu` a class move retired (`BlendGpuItem.retired`): the others are those
      *  the pass draws (`drawnItems.ts`). */
     retiredItems: 0,
+    /** Moves at each park and each move back of a class move (`classMoveParked.ts`): what the walks
+     *  that skip retired items and roots are found again by (the object shadows' casters and ranges),
+     *  where a count stays the same through a swap. */
+    retireRevision: 0,
     /** The draws' index by node, its slots made at its first read (`../frame/render/movedNode.ts`). */
     blendIndex: { revision: 0 } as NodeIndex,
     visibleBlend,
