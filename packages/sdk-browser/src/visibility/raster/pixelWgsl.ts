@@ -226,6 +226,12 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
   )
 }
 
+/** What a cut of the pixel stage keeps alive (`bench/dawn/passes/shaderCuts.ts`, `--dissect` on the
+ *  software raster's passes): a write no key reaches, so the work above the cut stays. The cuts tell
+ *  apart a covered pixel's setup (`covered`), its read of the pixel (`tested`), its cutout
+ *  (`kept`) and its write (the whole stage). */
+const CUT_KEEP = 'if(bitcast<f32>(key)<-1e30){visWrite(offset,key,0u,ids);}'
+
 /** The pixel stage with the test `keep` of a masked row; with `moves`, the depth a row's
  *  `pixelDepthOffset` moves the pixel to, in place of the plane's. An opaque row's depth phase
  *  writes its key without reading the pixel first (`cutout` false): the maximum keeps the nearer
@@ -245,7 +251,9 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
  let cutout=(page.flags&${FLAG_MASK}u)!=0u;
+ // @cut covered keep: ${CUT_KEEP}
 ${moves ? ` let moved=(page.flags&${FLAG_DEPTH_OFFSET}u)!=0u;\n` : ''} if(${moves ? '!moved&&' : ''}(ids||cutout)&&!rasterPasses(offset,pixel,key,ids)){return;}
+ // @cut tested keep: ${CUT_KEEP}
  if(cutout){
   let cut=triCutout(t,c);
   let tc=cut.at;let ddx=cut.ddx;let ddy=cut.ddy;
@@ -261,6 +269,7 @@ ${
 `
     : ''
 } }
+ // @cut kept keep: ${CUT_KEEP}
 ${moves ? ' if(moved&&!rasterPasses(offset,pixel,key,ids)){return;}\n' : ''} visWrite(offset,key,page.packedBase|visTriangle(t.triangle),ids);
 }
 `
