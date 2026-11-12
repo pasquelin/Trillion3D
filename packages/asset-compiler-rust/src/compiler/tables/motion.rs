@@ -9,10 +9,12 @@
 use super::*;
 
 pub(crate) mod bank;
+mod channels;
 mod events;
 mod frame;
 mod rate;
 mod sample;
+use channels::channels;
 
 /// The paths an animation channel may drive, as glTF names them: the first `POSE_PATHS` a node's
 /// pose — its translation, rotation and scale, in the order glTF composes them —, then its mesh's
@@ -61,13 +63,15 @@ struct Channel {
 }
 
 /// A clip as every reader takes it (`channels`): its channels that move a node, their last key
-/// (`played`), and its last key over every channel — glTF's length of it, one of no node included
-/// (a clip of events alone).
+/// (`played`), its last key over every channel — glTF's length of it, one of no node nor extension
+/// included (a clip of events alone) —, and each such channel whose keys did not read, by its rank
+/// and why (`channels::tell_unread`).
 #[derive(Default)]
 struct Channels {
     moving: Vec<Channel>,
     played: f32,
     last: f32,
+    unread: Vec<(usize, String)>,
 }
 
 /// A float as the shortest decimal that reads back to the same `f32`.
@@ -139,8 +143,9 @@ pub(super) fn skin_table(g: &Value, bin: &[u8]) -> Result<Vec<Value>> {
 /// Every animation of the document, each channel with the node it moves, the path it drives, its
 /// interpolation and its keys: times in seconds, then the values, `CUBICSPLINE` ones as the
 /// specification lays them — in-tangent, value, out-tangent per key —, and its `"length"` where a
-/// channel of no node outlasts them (`channels`); and its events by time, for one that has any
-/// (`events.rs`), each at its length at most, each its file lays out otherwise told in `ignored`.
+/// channel of no node outlasts them (`channels.rs`, one whose keys do not read told in `ignored`);
+/// and its events by time, for one that has any (`events.rs`), each at its length at most, each
+/// its file lays out otherwise told in `ignored`.
 pub(super) fn animation_table(
     g: &Value,
     bin: &[u8],
@@ -156,6 +161,7 @@ pub(super) fn animation_table(
         .enumerate()
         .map(|(rank, animation)| {
             let read = channels(g, bin, animation, nodes)?;
+            channels::tell_unread(animation, rank, &read, ignored);
             let tabled: Vec<Value> = (read.moving.iter())
                 .map(|channel| {
                     json!({"node": channel.node, "path": PATHS[channel.path],
@@ -177,89 +183,6 @@ pub(super) fn animation_table(
             Ok(clip)
         })
         .collect()
-}
-
-/// The channels of `animation` that move a node of the document's `nodes`, in its order, each
-/// read once from its sampler (`clip_channel`), their last key, and the last key of all its
-/// channels, one of no node included (`last_key`): the one reading of a clip, the tables' and the
-/// banks'.
-fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Channels> {
-    let samplers = values(animation, "samplers")?;
-    let mut read = Channels::default();
-    for channel in values(animation, "channels")? {
-        // A channel with no node drives something outside the node graph: nothing to play, its
-        // last key the clip's length all the same (a clip of events alone, `events.rs`).
-        let Some(target) = channel.pointer("/target/node") else {
-            if let Some(last) = last_key(g, bin, samplers, channel) {
-                read.last = read.last.max(last);
-            }
-            continue;
-        };
-        let one = clip_channel(g, bin, samplers, channel, target, nodes)?;
-        if let Some(&last) = one.times.last() {
-            read.played = read.played.max(last);
-            read.last = read.last.max(last);
-        }
-        read.moving.push(one);
-    }
-    Ok(read)
-}
-
-/// The last key time of the sampler `channel` reads, finite; none where it reads none — a channel
-/// of no node is left out, never refused: what drives outside the node graph is not the tables'.
-fn last_key(g: &Value, bin: &[u8], samplers: &[Value], channel: &Value) -> Option<f32> {
-    let sampler = samplers.get(crate::support::json::as_usize(channel.get("sampler")?)?)?;
-    let times = f32s(g, bin, sampler.get("input")?, "sampler.input").ok()?;
-    times.last().copied()
-}
-
-fn clip_channel(
-    g: &Value,
-    bin: &[u8],
-    samplers: &[Value],
-    channel: &Value,
-    target: &Value,
-    nodes: usize,
-) -> Result<Channel> {
-    let path = channel
-        .pointer("/target/path")
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let Some(path) = PATHS.iter().position(|named| *named == path) else {
-        return Err(invalid(format!("animation path {path:?} is not a node's")));
-    };
-    let sampler = item(
-        samplers,
-        required_index(channel.get("sampler"), "channel.sampler")?,
-        "sampler",
-    )?;
-    let interpolation = sampler
-        .get("interpolation")
-        .and_then(Value::as_str)
-        .unwrap_or(INTERPOLATIONS[0].0);
-    let named = INTERPOLATIONS
-        .iter()
-        .find(|(name, _)| *name == interpolation);
-    let Some(&(_, interpolation)) = named else {
-        return Err(invalid(format!(
-            "interpolation {interpolation:?} is not glTF's"
-        )));
-    };
-    let times = f32s(g, bin, required(sampler, "input")?, "sampler.input")?;
-    let values = f32s(g, bin, required(sampler, "output")?, "sampler.output")?;
-    Ok(Channel {
-        node: bounded(target, "channel.target.node", nodes)?,
-        path,
-        interpolation,
-        times,
-        values,
-    })
-}
-
-fn required<'a>(owner: &'a Value, field: &str) -> Result<&'a Value> {
-    owner
-        .get(field)
-        .ok_or_else(|| invalid(format!("sampler.{field} is required")))
 }
 
 /// The nodes a channel of an animation targets, whatever it drives: their pose, or what hangs
