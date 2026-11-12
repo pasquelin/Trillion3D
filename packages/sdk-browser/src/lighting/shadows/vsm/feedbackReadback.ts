@@ -8,6 +8,7 @@ import {
 } from './constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import type { VsmOverflowLog } from './overflowLog.ts'
+import { noteVsmBias, type VsmSettle } from '../../../frame/backend/state/vsmSettle.ts'
 
 /** Bytes of one readback: the 3-word message, then the overflow flags word of the frame. */
 const READBACK_BYTES = FEEDBACK_MESSAGE_BYTES + 4
@@ -18,13 +19,36 @@ const FLAGS_WORD = FEEDBACK_MESSAGE_BYTES / 4
 /** Bytes the readback holds at most: `maxInFlight` copies of the message and the flags word. */
 export const vsmFeedbackReadbackBytes = (maxInFlight = 3) => maxInFlight * READBACK_BYTES
 
+/** @internal A readback `mapped` landed at `now`: the pool's free pages move the resolution bias
+ *  (`VsmCacheManager.readPoolFeedback`), a cause of the maps' `settle` where it is not the bias the
+ *  last plan used (`noteVsmBias`), and the overflow log takes the frame's flags. */
+export function landPoolFeedback(
+  mapped: ArrayBuffer,
+  now: number,
+  cache: VsmCacheManager,
+  overflow: VsmOverflowLog,
+  settle: VsmSettle,
+) {
+  const words = new Uint32Array(mapped)
+  let pagesShort = 0
+  if (words[0] === (VSM_FEEDBACK_POOL as number)) {
+    const freePages = words[1] | 0
+    const lastBias = new Float32Array(mapped, PRESSURE_WORD * 4, 1)[0]
+    noteVsmBias(settle, cache.readPoolFeedback(freePages, lastBias))
+    // The pool is short of the pages asked when its free count goes negative.
+    pagesShort = Math.max(0, -freePages)
+    if (pagesShort === 0) overflow.poolServed()
+  }
+  overflow.note(words[FLAGS_WORD] | (pagesShort > 0 ? VSM_OVERFLOW_PAGE_POOL : 0), now, pagesShort)
+}
+
 /**
  * The GPU → CPU path of the status feedback message (the status feedback kernel): copies the 3-word
  * message of the `feedback` buffer ([message id, free pages, pressure bias bits]) and the overflow flags
  * word of the `stats` buffer into a mappable buffer and, when it maps, feeds
- * `VsmCacheManager.readPoolFeedback` and the overflow log. The flags ride the message's copy, so they
- * are read back whatever the counters say, with no ring of their own. A few frames in flight, never
- * stalls.
+ * `VsmCacheManager.readPoolFeedback`, the maps' settle and the overflow log (`landPoolFeedback`). The
+ * flags ride the message's copy, so they are read back whatever the counters say, with no ring of
+ * their own. A few frames in flight, never stalls.
  */
 export class VsmFeedbackReadback {
   private readonly ring: ReadbackRing
@@ -33,28 +57,13 @@ export class VsmFeedbackReadback {
     device: GPUDevice,
     cache: VsmCacheManager,
     overflow: VsmOverflowLog,
+    settle: VsmSettle,
     maxInFlight = 3,
   ) {
     this.ring = createReadbackRing(
       device,
       { label: 'vsm.feedbackReadback', bytes: READBACK_BYTES, count: maxInFlight },
-      (mapped) => {
-        const words = new Uint32Array(mapped),
-          now = performance.now()
-        let pagesShort = 0
-        if (words[0] === (VSM_FEEDBACK_POOL as number)) {
-          const freePages = words[1] | 0
-          cache.readPoolFeedback(freePages, new Float32Array(mapped, PRESSURE_WORD * 4, 1)[0])
-          // The pool is short of the pages asked when its free count goes negative.
-          pagesShort = Math.max(0, -freePages)
-          if (pagesShort === 0) overflow.poolServed()
-        }
-        overflow.note(
-          words[FLAGS_WORD] | (pagesShort > 0 ? VSM_OVERFLOW_PAGE_POOL : 0),
-          now,
-          pagesShort,
-        )
-      },
+      (mapped) => landPoolFeedback(mapped, performance.now(), cache, overflow, settle),
     )
   }
 
