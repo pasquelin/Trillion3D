@@ -26,13 +26,19 @@ type SkyPartName = (typeof SKY_PARTS)[number]
  * settings); the backdrop shows a picture only where one is given. Off unless a source
  * switches it on (`scene.sky`, `world.modules`): off, it holds no light, draws no pass and
  * allocates nothing. Light shafts are settings of the sun, the volumetric fog a setting of the
- * height fog.
+ * height fog. Its data, read by identity: the texels of the sky light's cube, of the cube it blends
+ * to and of the height fog's cube (`./skyLightCubemap.ts`, `sameSceneFog`).
  */
 export const SKY_MODULE = defineModule({
   name: 'sky',
   enabledByDefault: false,
   requires: [],
   parts: SKY_PARTS,
+  data: [
+    'skyLight.cubemap.texels',
+    'skyLight.cubemapBlend.destination.texels',
+    'heightFog.cubemap.texels',
+  ],
 })
 
 /** The fields that make a fog a linear one or an extinction one: a part naming one of them is
