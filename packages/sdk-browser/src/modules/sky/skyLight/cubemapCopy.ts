@@ -1,7 +1,7 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { skyLightCubemapRotation } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { backdropSampler } from '../backdrop/sampler.ts'
-import type { CubemapPipelines } from './cubemapPipelines.ts'
+import { createCubemapPipelines, type CubemapPipelines } from './cubemapPipelines.ts'
 import { copyBlockGroup, copyFacePass, type createCopyWords, type FaceCopy } from './captureCopy.ts'
 import type { Held, SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import type { FilterStage } from './captureFilter.ts'
@@ -15,7 +15,10 @@ export interface CubemapShared {
   readonly device: GPUDevice
   readonly failed: (error: unknown) => void
   readonly filters: FilterStage
-  /** Made when the first cubemap is captured. */
+  /** Whether a pipeline made now holds the frames: before the session's first image
+   *  (`askedPipelines`). */
+  readonly held?: () => boolean
+  /** Made when the first cubemap is captured (`cubemapPipelinesOf`). */
   pipelines?: CubemapPipelines
   copyBlock?: { for: SkyLightTargets; group: GPUBindGroup }
   sampler?: GPUSampler
@@ -23,6 +26,11 @@ export interface CubemapShared {
   /** Told when a cube is made (`createSkyLightCapture`). */
   readonly landed: () => void
 }
+
+/** The copies' layouts and pipelines `shared` holds, made at the first ask, held or started as
+ *  `held` says (`createCubemapPipelines`). */
+export const cubemapPipelinesOf = (shared: CubemapShared) =>
+  (shared.pipelines ??= createCubemapPipelines(shared.device, shared.failed, shared.held))
 
 /** The capture of one cube: the source (`w` 0) or the blend's destination (`w` 1, `SetCubemapBlend`), each its own
  *  filtered cube and harmonics, captured in a frame of its own (they share the copy's block). */
