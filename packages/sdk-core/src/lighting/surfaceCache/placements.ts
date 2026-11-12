@@ -13,7 +13,7 @@ import { removeCardFromAtlas } from './virtualSurface.ts'
  * THE PLACEMENTS OF THE SCENE the surface cache follows, and the mesh cards each has while it is
  * near enough to be seen: a placement is a mesh at a matrix. It is told to the cache when it is made,
  * moved, changed or removed (`setPlacement`, `removePlacement`, `invalidatePlacement`); whether it has
- * mesh cards is the cache's to decide, from its distance (`cullPlacements`, `requests.ts`).
+ * mesh cards is the cache's to decide, from its distance (`cullPlacements`, `placementCull.ts`).
  */
 
 /** A placement of a mesh, as the scene tells it. */

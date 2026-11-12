@@ -1,12 +1,14 @@
+import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
-import type { Placement } from './state.ts'
+import { createWatch, type Watch } from './eyeTravel.ts'
+import type { IndexList, Placement } from './state.ts'
 
 /**
- * THE PLACEMENTS AS THE CULL READS THEM (`cullPlacements`, `requests.ts`): by a placement's id, its box in the world,
- * its greater half side, its order, its flags and the eyes' distance it was last added at, each a typed array kept
- * across images. The cull judges a placement from its row, no record nor map read; a row is written whenever what it
- * holds changes — a placement made, moved, given or robbed of its mesh cards, refused them, removed
- * (`placements.ts`).
+ * THE PLACEMENTS AS THE CULL READS THEM (`cullPlacements`, `placementCull.ts`): by a placement's id, its box in the
+ * world, its greater half side, its order, its flags and the eyes' distance it was last added at, each a typed array
+ * kept across images. The cull judges a placement from its row, no record nor map read; a row is written whenever what
+ * it holds changes — a placement made, moved, given or robbed of its mesh cards, refused them, removed
+ * (`placements.ts`). Beside the rows, what else the cull keeps between images (`PlacementCulling`).
  */
 
 /** The flags of a placement's record in the GPU-driven update's table (`gpuDriven.ts`), and of its row. */
@@ -47,7 +49,7 @@ export interface PlacementTable {
 /** Rows a table is made with. */
 const FIRST_ROWS = 64
 
-export const createPlacementTable = (): PlacementTable => ({
+const createPlacementTable = (): PlacementTable => ({
   boxes: new Float64Array(6 * FIRST_ROWS),
   extents: new Float64Array(FIRST_ROWS),
   orders: new Float64Array(FIRST_ROWS),
@@ -75,3 +77,29 @@ export function writeRow(table: PlacementTable, placement: Placement) {
 export function clearRow(table: PlacementTable, id: number) {
   table.flags[id] = 0
 }
+
+/** What the cull of the placements keeps between images (`cullPlacements`). */
+export interface PlacementCulling {
+  /** The verdicts that hold until the eyes travel past them, and the odometer's epoch they were given under. */
+  readonly watch: Watch
+  /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
+   *  those still waiting to be given them or to lose them. */
+  readonly due: IndexList
+  /** What the cull reads of each placement. */
+  readonly table: PlacementTable
+  /** The image's placements that want mesh cards and have none, and those that have them and want none, by id. */
+  readonly adds: IndexList
+  readonly removes: IndexList
+  /** The ids of those of `adds` given mesh cards, the nearest first (`addNearest`). */
+  nearest: Int32Array
+}
+
+/** A cull that holds no verdict: its first image judges every placement. */
+export const createCulling = (): PlacementCulling => ({
+  watch: createWatch(),
+  due: createMarkedList(),
+  table: createPlacementTable(),
+  adds: createMarkedList(),
+  removes: createMarkedList(),
+  nearest: new Int32Array(64),
+})
