@@ -101,20 +101,21 @@ export function parkRoot({ resources, state, tree, boxes }: DagRun, w: number, p
 }
 
 /**
- * `GpuSelection.askWorld`: placement `w`, parked while it waits on its hand-over, asked for by the
- * camera's cut — walked for the pages its view reads, never drawn (`../asking.ts`) —, or let go when
- * `asking` is false. The list's revision it entered at; none while the list is full, for a row that is
- * drawn, or let go. A row that enters or leaves makes the next cut another: the cut in hand stays
- * adoptable, its requests short of the row's.
+ * `GpuSelection.askWorld`: placement `w`, parked while it waits on its hand-over, `held` of its pages
+ * resident, asked for by the camera's cut — walked for the pages its view reads, never drawn
+ * (`../asking.ts`) —, or let go when `asking` is false. The list's revision it entered at, or was
+ * asked again at as its pages landed; none while the list is full, for a row that is drawn, or let
+ * go. A row that enters, leaves or is asked again makes the next cut another, its readback taken: the
+ * cut in hand stays adoptable, its requests short of the row's.
  */
-export function askRoot({ resources, state }: DagRun, w: number, asking: boolean) {
+export function askRoot({ resources, state }: DagRun, w: number, asking: boolean, held = 0) {
   const { asking: rows, packed, owner } = resources
-  const count = rows.count
+  const { count, revision } = rows
   const since =
     asking && packed.rootNodes[w] === NO_INDEX
-      ? askRow(rows, w, packed.rootBases[w], owner.serial)
+      ? askRow(rows, w, packed.rootBases[w], owner.serial, held)
       : void dropRow(rows, w)
-  if (rows.count !== count) voidCuts(state, false)
+  if (rows.count !== count || rows.revision !== revision) voidCuts(state, false)
   return since
 }
 

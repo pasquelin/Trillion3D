@@ -1,10 +1,13 @@
 // The list of rows the camera's cut asks for and never draws (`asking.ts`): a row enters once, at
-// a revision of the list, written into `work` as it enters; one past the room waits its turn; a row
-// leaves as it is shown or once no hand-over asked for it over `ASK_IDLE_CUTS` cuts, the last row
-// moved to its place; a readback says the revision it was cut on.
+// a revision of the list, written into `work` as it enters; one holding more pages resident than as
+// it was last asked for is asked again, at a new revision, and the next cut is another; one past the
+// room waits its turn; a row leaves as it is shown or once no hand-over asked for it over
+// `ASK_IDLE_CUTS` cuts, the last row moved to its place; a readback says the revision it was cut on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { GpuCut } from '../../gpu/core/selection.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { askRoot, type DagRun } from './runtime/runtimeOps.ts'
 import {
   ASK_IDLE_CUTS,
   askedUnder,
@@ -40,6 +43,44 @@ test('a row enters once, at a revision of the list, written into work as it ente
     [10, 7, 300],
     [12, 9, 400],
   ])
+})
+
+test('a listed row holding more pages resident than as it was last asked for is asked again, at a new revision; holding as many or fewer, it keeps its own', () => {
+  const { rows, writes } = listOf()
+  assert.equal(askRow(rows, 7, 300, 1, 1), 1)
+  assert.equal(askRow(rows, 9, 400, 1, 1), 2)
+  assert.equal(askRow(rows, 7, 300, 2, 1), 1, 'as many: its own revision')
+  assert.equal(
+    askRow(rows, 7, 300, 3, 3),
+    3,
+    'two pages landed: a readback cut on them asks past them',
+  )
+  assert.equal(
+    askRow(rows, 7, 300, 4, 2),
+    3,
+    'a page left: a readback cut since asks no more of it',
+  )
+  assert.equal(askRow(rows, 7, 300, 5, 3), 4, 'it landed again')
+  assert.equal(writes.length, 2, 'the rows the cut walks are the same: nothing written')
+  assert.ok(dropRow(rows, 7))
+  assert.equal(
+    askRow(rows, 9, 400, 6, 2),
+    5,
+    'moved into its place, it keeps what it held: one more landed',
+  )
+})
+
+test('a row asked again as its pages landed makes the next cut another, its readback taken; as it stood, the cut in hand stands', () => {
+  const { rows } = listOf()
+  const state = { residencyRevision: 0, withdrawnRevision: 0, last: null }
+  const packed = { rootNodes: Uint32Array.of(NO_INDEX), rootBases: Uint32Array.of(300) }
+  const run = { resources: { asking: rows, packed, owner: { serial: 1 } }, state }
+  askRoot(run as unknown as DagRun, 0, true, 1)
+  assert.equal(state.residencyRevision, 1, 'it entered')
+  askRoot(run as unknown as DagRun, 0, true, 1)
+  assert.equal(state.residencyRevision, 1, 'asked again as it stood')
+  askRoot(run as unknown as DagRun, 0, true, 2)
+  assert.equal(state.residencyRevision, 2, 'a page of it landed')
 })
 
 test('one past the room waits its turn, and takes the place a row leaves', () => {

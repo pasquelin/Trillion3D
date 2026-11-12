@@ -11,7 +11,9 @@ import { ASK_ROWS } from './shader/floorWgsl.ts'
  * the list as it is shown (`parkRoot`), and when no hand-over asked for it over `ASK_IDLE_CUTS` cuts:
  * its mover went without being handed over. One past the room waits its turn, asked again until a
  * row leaves. Each readback of the camera's carries the list's revision it was cut on
- * (`askedUnder`): a row is asked by a readback cut after it entered.
+ * (`askedUnder`): a row is asked by a readback cut after it entered, and after its pages last landed
+ * — the descent reaches one level past the pages resident (`encode.ts`, `levelsDispatched`;
+ * `hierarchy.ts`, `pageDepths`), so a readback cut before they landed asks nothing past them.
  */
 export type AskingRows = {
   /** Where the list lies: `work`, from word `base` (`dagWorkLayout`, `asking`); with the rows it
@@ -22,10 +24,13 @@ export type AskingRows = {
   count: number
   /** A placement and its root node a row, as `work` holds them. */
   readonly pairs: Uint32Array
-  /** The list's revision as each row entered, and the cut that last asked for it (`owner.serial`). */
+  /** The list's revision as each row entered — again as its pages landed (`askRow`) —, and the cut
+   *  that last asked for it (`owner.serial`). */
   readonly since: Int32Array
   readonly asked: Float64Array
-  /** Moves as a row enters. */
+  /** The pages of each row resident as it was last asked for. */
+  readonly held: Int32Array
+  /** Moves as a row enters, or as its pages land. */
   revision: number
 }
 
@@ -41,6 +46,7 @@ export const createAskingRows = (device: GPUDevice, work: GPUBuffer, base: numbe
   pairs: new Uint32Array(2 * ASK_ROWS),
   since: new Int32Array(ASK_ROWS),
   asked: new Float64Array(ASK_ROWS),
+  held: new Int32Array(ASK_ROWS),
 })
 
 /** Row `k` written into `work`. */
@@ -68,12 +74,15 @@ function dropAt(rows: AskingRows, k: number) {
   rows.pairs.copyWithin(2 * k, 2 * last, 2 * last + 2)
   rows.since[k] = rows.since[last]
   rows.asked[k] = rows.asked[last]
+  rows.held[k] = rows.held[last]
   send(rows, k)
 }
 
-/** Placement `w`, of root node `node`, asked for by the cut `serial`: listed where it was not and the
- *  list has room; the list's revision it entered at, none while the list is full. */
-export function askRow(rows: AskingRows, w: number, node: number, serial: number) {
+/** Placement `w`, of root node `node`, `held` of its pages resident, asked for by the cut `serial`:
+ *  listed where it was not and the list has room; listed, at a new revision where it holds more
+ *  pages resident than it did as it was last asked for — a readback cut on them asks the level
+ *  past them. The list's revision it entered at, none while the list is full. */
+export function askRow(rows: AskingRows, w: number, node: number, serial: number, held = 0) {
   let k = rowOf(rows, w)
   if (k < 0) {
     if (rows.count >= ASK_ROWS) return undefined
@@ -82,7 +91,8 @@ export function askRow(rows: AskingRows, w: number, node: number, serial: number
     rows.pairs[2 * k + 1] = node
     rows.since[k] = ++rows.revision
     send(rows, k)
-  }
+  } else if (held > rows.held[k]) rows.since[k] = ++rows.revision
+  rows.held[k] = held
   rows.asked[k] = serial
   return rows.since[k]
 }
