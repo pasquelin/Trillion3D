@@ -8,7 +8,12 @@ import {
   PIXEL_MODEL_SHIFT,
   shadingReflects,
 } from '../materials/surface/pixelModel.ts'
-import { SHADING_MODEL_MODEL_SHIFT, SURFACE_MODEL } from '../materials/surface/surfaceModelWord.ts'
+import {
+  SHADING_MODEL_MODEL_SHIFT,
+  SURFACE_MODEL,
+  TRANSLUCENCY_LIGHTING_FLAG_HIGH,
+  TRANSLUCENCY_LIGHTING_FLAG_LOW,
+} from '../materials/surface/surfaceModelWord.ts'
 import { shadingModelCode } from '../materials/surface/shadingModelCode.ts'
 import { writeMaterialRecord, type MaterialSurface } from '../materials/table/materialRecord.ts'
 import {
@@ -26,8 +31,9 @@ import {
   DIAGNOSTIC_CODE_MASK,
   DIAGNOSTIC_CODE_SHIFT,
   FLAG_DIAGNOSTIC_VIEW,
+  FLAG_LIT,
 } from '../visibility/types.ts'
-import { blendReflects, blendFrontShader } from './frontStageWgsl.ts'
+import { blendFrontLit, blendReflects, blendFrontShader } from './frontStageWgsl.ts'
 
 test('the vertex stage carries the shading model to the fragments: the unlit one clears the lit flag, a hair reflects nothing', () => {
   for (const code of [blendShader({}), blendShader({}, { translucencyVolume: true })]) {
@@ -80,12 +86,12 @@ test('the front pass writes a reflecting surface exactly where the blend fragmen
     false,
   )
   assert.equal(blendReflects({ ...medium, translucencyLighting: 'volume' }), true)
-  assert.match(blendFrontShader(1), /&&!translucencyMedium\(flags\)/)
+  assert.match(blendFrontShader(1), /&&\(own\|\|!translucencyMedium\(flags\)\)/)
   // The WGSL twin reads the same three facts: the lit flag (unlit clears it), the model lane and the hair's pixel model.
   const front = blendFrontShader(1)
   assert.match(
     front,
-    /fn frontReflects\(flags:u32\)->bool\{return blendLit\(flags\)&&surfaceReflects\(modelFlag\(flags\)\|pixelModelFlag\(pixelModelOf\(flags\)\)\)&&!translucencyMedium\(flags\);\}/,
+    /fn frontReflects\(flags:u32,own:bool\)->bool\{return blendLit\(flags\)&&surfaceReflects\(modelFlag\(flags\)\|pixelModelFlag\(pixelModelOf\(flags\)\)\)&&\(own\|\|!translucencyMedium\(flags\)\);\}/,
   )
   assert.match(
     front,
@@ -93,6 +99,37 @@ test('the front pass writes a reflecting surface exactly where the blend fragmen
       `fn surfaceReflects\\(flags:u32\\)->bool\\{return \\(flags&7u\\)==2u&&pixelModelOf\\(flags\\)!=${PIXEL_MODEL.hair}u;\\}`,
     ),
   )
+})
+
+test('a layer its own stage lights — a transmissive one, the single-layer water — is written reflecting whatever lighting mode it names, as its stage reflects it', () => {
+  // The mode a material made in code names by default: a medium with no direction.
+  const medium = {
+    lit: true,
+    model: SURFACE_MODEL.standard,
+    translucencyLighting: 'volumetricNonDirectional' as const,
+  }
+  assert.equal(blendReflects(medium), false)
+  assert.equal(blendFrontLit(medium), false)
+  for (const own of [{ transmission: 0.5 }, { water: true }]) {
+    assert.equal(blendReflects({ ...medium, ...own }), true, JSON.stringify(own))
+    assert.equal(blendFrontLit({ ...medium, ...own }), true, JSON.stringify(own))
+  }
+  // The WGSL twins, run on the flags of a lit item of the physical model in that mode: written where its own stage lights it alone.
+  const flags =
+    (FLAG_LIT | (1 << TRANSLUCENCY_LIGHTING_FLAG_LOW) | (1 << TRANSLUCENCY_LIGHTING_FLAG_HIGH)) >>> 0
+  const run = shaderRun<{
+    frontReflects: (flags: number, own: boolean) => boolean
+    frontLit: (flags: number, own: boolean) => boolean
+  }>(blendFrontShader(3), ['frontReflects', 'frontLit'], {})
+  for (const own of [false, true]) {
+    assert.equal(run.frontReflects(flags, own), own, `reflects, own ${own}`)
+    assert.equal(run.frontLit(flags, own), own, `lit, own ${own}`)
+  }
+  // A thin layer is its own (the water too, where a program of the module wears it), and the stage hands the test its answer.
+  const front = blendFrontShader(1)
+  assert.match(front, /let own=thin;\n let covers=own\|\|blendAlpha\(in,base\)>=/)
+  assert.match(front, /let reflects=frontReflects\(in\.ids\.y,own\);/)
+  assert.match(blendFrontShader(3), /let reflects=frontLit\(in\.ids\.y,own\);/)
 })
 
 test('the pixel model number rides the bits of the diagnostic view code, and the vertex stage keeps the view code out of the item flags', () => {

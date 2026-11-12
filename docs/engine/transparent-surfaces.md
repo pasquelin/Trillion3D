@@ -122,6 +122,10 @@ takes its direct light from a volume built each image (`lighting/translucency/`)
   `TRANSLUCENCY_LIGHTING_MODEL_SHIFT`), then of the item's flags (`translucencyLightingFlags`,
   `lighting/translucency/modeWgsl.ts`), read by the fragment (`translucencyLightingOf`).
 - Pipeline by lighting program (`blendLightingOf`: forward, volume, lightless, unlit; `BLEND_LIGHTING`).
+- A layer its own stage lights, a transmissive one or the single-layer water (`blendLightSource`'s
+  `own`), reads no mode: whatever mode its material names, the front pass writes it reflecting and the
+  radiance mark marks the cache cells it reads (`ownLayerText`, `blend/frontStageWgsl.ts`; on the CPU
+  `blendReflects`, `blendFrontLit`), as its stage reflects it (`surfaceReflection`).
 - A scene whose blended surfaces are all forward, or none translucent or additive, builds
   `BlendModePipelines.translucencyVolume` false (the volume lights those two blending modes alone, and
   only default lit and thin subsurface surfaces; others get no declared light, `blendLightsOf`): no volume code (`translucencyVolumeOf`, `blend/pipelines.ts`), no pass
