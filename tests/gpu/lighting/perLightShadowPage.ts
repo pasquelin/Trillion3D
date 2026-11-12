@@ -197,6 +197,13 @@ export async function run(): Promise<Reading> {
     'again',
   )
   const same = compareImages(onePass, again, { alpha: false })
+  // The per-light path with the mask denoise on (the default): its layers filtered at the shadow's edges, which the path
+  // hands its frame (`takePerLightPath`, `perLightAfterLayer`).
+  const { pixels: denoised } = await image(
+    { castShadow: true, shadowOnePassProjection: false, without: { shadowDenoise: true } },
+    'perLightDenoised',
+  )
+  const filtered = compareImages(perLight, denoised, { alpha: false })
   const withoutEffect: Reading['withoutEffect'] = {}
   for (const [name, settings] of Object.entries(EFFECTS))
     withoutEffect[name] = await differingWithout(settings).catch((error: unknown) => String(error))
@@ -217,6 +224,7 @@ export async function run(): Promise<Reading> {
       timeline: warmTimeline,
     },
     sameConfiguration: { differing: same.differentPixels, maxChannelError: same.maxChannelError },
+    denoised: { differing: filtered.differentPixels, maxChannelError: filtered.maxChannelError },
     beyondNoise: beyondNoiseOf(onePass, perLight, open, onePassTimeline.width),
     timelines: {
       open: openTimeline,
