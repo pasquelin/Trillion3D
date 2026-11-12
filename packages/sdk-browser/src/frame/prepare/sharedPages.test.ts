@@ -11,6 +11,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { releaseWebgpuTexture } from '../io/appendTexture.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { redeclareSurface } from '../../geometry/pages/surfaceRecord.ts'
 import { materialRecordsSent } from '../../materials/table/materialRecordsSent.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -214,4 +215,34 @@ test('two worlds opening at once share one set of pages, the picture sent once',
   await a.close()
   await b.close()
   assert.equal(pages(gpu).length, 0, 'the last world gone, every page given back')
+})
+
+test('a slot a held record reads through the rows worn stays resident until the hold ended, then is given back', async () => {
+  installGpuGlobals()
+  const gpu = fakeDevice(BACKEND)
+  const map = picture()
+  const surface = G.basicSurface({ color: 0xffffff, map })
+  const a = await world(gpu, surface)
+  const slot = a.slot(map)!,
+    atlas = a.rt.vis.textures!.color,
+    table = a.rt.vis.materialTable
+  // The class a write in place moves the surface's rows into compiles until the test lands it.
+  let compiled = false
+  table.takeClassesBy({
+    added: (_mat, _worn, _ahead, waits) => void waits.keys.push(1),
+    landed: () => compiled,
+  })
+  table.follow(a.rt.vis)
+  surface.alphaTest = 0.5
+  surfaceWritten(surface)
+  table.follow(a.rt.vis)
+  // Its material let go of the map meanwhile: the session gives its slot back.
+  releaseWebgpuTexture(a.rt, map, 'color')
+  assert.equal(a.slot(map), undefined, 'the session wears it no more')
+  assert.ok(!atlas.textures[slot].retired, 'resident: the held record reads it')
+  compiled = true
+  table.follow(a.rt.vis)
+  assert.ok(atlas.textures[slot].retired, 'given back once the hold ended')
+  assert.equal(failures(a), 0)
+  await a.close()
 })

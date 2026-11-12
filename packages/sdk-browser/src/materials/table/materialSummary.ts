@@ -1,6 +1,7 @@
 import type { MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts'
-import { rowFlags, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
+import { emptySurfaceRow, rowFlags, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { neverCulled } from '../../visibility/shader/spriteWgsl.ts'
+import { FLAG_DISPLACED } from '../../visibility/types.ts'
 import { surfaceEmitsLight, surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
 import { hasPhysicalLobes } from '../surface/physicalLobes.ts'
 import { writesSubsurfaceTarget } from '../surface/subsurface.ts'
@@ -41,27 +42,60 @@ function factsOf(mat: MaterialSurface) {
 const blendedSurface = (mat: MaterialSurface) =>
   mat.transparent || mat.transmission > 0 || mat.water === true
 
+/** What a surface brings to its rows, read ahead of them (`readAhead`): its row — the one row
+ *  ahead, which `summarize` hands the surface, taking its former row for the next read, so no row
+ *  is copied —, and its flags and its resolve class as a row without geometry has them
+ *  (`rowFlags`). One object, refilled by each read: valid until the next. */
+const AHEAD = { row: emptySurfaceRow(), flags: 0, classKey: 0 }
+export type Ahead = typeof AHEAD
+
+/** What `mat` brings to its rows now, read ahead of them into the one row ahead (`AHEAD`): what
+ *  the table compares with what its rows wear before it lets them take it (`materialHold.ts`). */
+export function readAhead(mat: MaterialSurface, layers: MaterialLayers): Readonly<Ahead> {
+  const row = surfaceRow(mat, layers, AHEAD.row),
+    { flags, classKey } = rowFlags(row, undefined, layers.textures)
+  AHEAD.flags = flags
+  AHEAD.classKey = classKey
+  return AHEAD
+}
+
+/** Whether what a surface brings to its rows, read ahead (`ahead`), may draw them under another
+ *  resolve class than `seen`'s, or displaced where they were not: the class without geometry
+ *  moved, what a geometry adds to it — the vertex colours, a second UV set, a graph —, or its
+ *  displacement (`FLAG_DISPLACED`, no class feature). A colour or a factor moves none of these. */
+export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
+  const worn = seen.row,
+    { row } = ahead
+  return (
+    ahead.classKey !== seen.classKey ||
+    ((ahead.flags ^ seen.flags) & FLAG_DISPLACED) !== 0 ||
+    row.vertexColors !== worn.vertexColors ||
+    row.readsExtraUv !== worn.readsExtraUv ||
+    row.graph !== worn.graph
+  )
+}
+
 /**
  * What the rows and items of `mat` read of it beside its record, into `seen`: what it brings to
  * each row (`surfaceRow`), its flags' surface bits and its resolve class's, as a row without
  * geometry has them (`rowFlags`), whether its vertices are moved (`SurfaceRow.wpo`), and its facts. True when a former summary of it moved — a row of
  * it must be written again —, or when a blended or transmitting surface's record did (`changed`):
- * never on its `first`.
+ * never on its `first`. `ahead` is what `readAhead` read of `mat` last: its row becomes the
+ * surface's own, and the row the surface wore the one the next read fills.
  */
 export function summarize(
   seen: SurfaceSeen,
   mat: MaterialSurface,
-  layers: MaterialLayers,
+  ahead: Readonly<Ahead>,
   changed: boolean,
   first: boolean,
 ) {
-  const offsetBefore = seen.row.wpo
-  const { flags, classKey } = rowFlags(
-      surfaceRow(mat, layers, seen.row),
-      undefined,
-      layers.textures,
-    ),
+  const offsetBefore = seen.row.wpo,
+    { flags, classKey } = ahead,
     facts = factsOf(mat)
+  const worn = seen.row
+  seen.row = ahead.row
+  AHEAD.row = worn
   const moved =
     !first &&
     (flags !== seen.flags ||
