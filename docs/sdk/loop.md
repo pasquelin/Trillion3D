@@ -91,7 +91,9 @@ pane's too) — leaves in parts, one submit each, so that no command buffer hold
 system's watchdog. `metrics.imagesCut` counts the images of the session's views submitted in parts
 since it opened, `metrics.imageCutParts` their parts: `imageCutParts - imagesCut` is the submits the cuts
 added. A world that has composited its field and drawn its shadows once in each of its views moves
-neither — but under a debug setting that composites the field whole at each clipmap's turn
+neither until its shadows' cache begins again, wholly or for one view (a setting of the pages, a
+shadow raster skipped while its tessellation compiles: each image then) — and under a debug setting
+that composites the field whole at each clipmap's turn
 (`globalDistanceFieldPartialUpdates: false`, `globalDistanceFieldForceFullUpdate`,
 `globalDistanceFieldForceRecacheOnStreaming`), where every image that composites a clipmap is cut.
 

@@ -268,8 +268,8 @@ export function markVirtualShadowRendered(
 
 /**
  * End of frame, after the GPU work is encoded: when the raster was skipped (`rendered` false) every
- * light starts uncached next frame, then the frame data is extracted: the frame's buffers become
- * `resources.prev`.
+ * light starts uncached next frame and the frame's view keeps no frame of it, then the frame data is
+ * extracted: the frame's buffers become `resources.prev`.
  */
 export function finishVirtualShadowFrame(
   state: VsmFrameState,
@@ -282,6 +282,7 @@ export function finishVirtualShadowFrame(
   const hasData = !plan.overflow && plan.projectionCount > 0
   state.cache.keepFrameForNext(
     hasData ? { mapCount: plan.projectionCount, sunBase: plan.sunBase } : null,
+    rendered,
   )
   // The buffers themselves swap in `keepVsmFrame` (pageManagementEncode.ts), called after.
 }

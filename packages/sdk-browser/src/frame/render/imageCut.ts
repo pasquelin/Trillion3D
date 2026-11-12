@@ -24,9 +24,10 @@ import { cutImage } from './encoder.ts'
  * shadows once in each of its views submits one command buffer an image, whatever its sun does — a
  * sun that turns draws its own maps again (`VsmLightCache.updateClipmap`), the cache keeping its
  * frame —, and an image fills again only where the field is composited whole or the shadows' cache
- * began again (a setting of the pages, a set made anew, a frame that shadowed nothing, an image
- * dropped after its plan): the image of each view once, the next one keeping what it drew
- * (`keepFrameForNext`). The field's debug settings that composite a clipmap whole at each of its
+ * began again, wholly or for its view (`VsmCacheManager.restart`: a setting of the pages, a set made
+ * anew, a frame that shadowed nothing, an image dropped after its plan, a descent budget raised past
+ * a raster, a raster skipped — every image while the shadows' tessellation compiles): the image of
+ * each view once, the next one keeping what it drew (`keepFrameForNext`). The field's debug settings that composite a clipmap whole at each of its
  * turns — `globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
  * `globalDistanceFieldForceRecacheOnStreaming` — make every image that composites one a fill, cut
  * after it: a submit more an image, beside the whole clipmap's work the setting asks of it. An image
@@ -36,10 +37,11 @@ import { cutImage } from './encoder.ts'
 
 /** Whether this image's shadow plan fills its maps: it draws maps into a cache that holds no frame of
  *  its view's, `view` (`VsmCacheManager.hasPreviousFrame`) — their first image, the first after the
- *  cache began again, or a view's first beside others that kept theirs (a mirror's drawn before the
- *  main view, a second pane): its own suns' clipmaps all drawn now. A plan that overflowed keeps no
- *  frame and is no fill, nor a cache turned off, which draws every page every image; before the
- *  image's plan (`planVsmFrame`, made with the light lists), none. */
+ *  cache began again for it (`VsmCacheManager.restart`), or a view's first beside others that kept
+ *  theirs (a mirror's drawn before the main view, a second pane): its own suns' clipmaps all drawn
+ *  now. A plan that overflowed keeps no frame and is no fill, nor a cache turned off, which draws
+ *  every page every image; before the image's plan (`planVsmFrame`, made with the light lists),
+ *  none. */
 export function shadowsFill(vsm: WebgpuPagesCore['lights']['vsm'], view: string) {
   if (!vsm?.plan) return false
   const { plan, state } = vsm

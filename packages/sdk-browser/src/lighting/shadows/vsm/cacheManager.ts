@@ -45,21 +45,22 @@ export class VsmCacheManager {
   frameStamp = 0
   /** Previous frame's map count; null = no cache data. */
   prevFrame: { mapCount: number; sunBase: number } | null = null
-  /** The views drawn, in the order they were first set up, each with whether it kept a frame since
-   *  the cache last began (`keepFrameForNext`, `invalidate`). Views drawn in turn (`world.addView`)
+  /** The views drawn, in the order they were first set up, each with whether the cache holds what
+   *  the frame it last kept drew (`restart` holds the rule). Views drawn in turn (`world.addView`)
    *  each keep their suns' clipmaps, centred on their own eyes, and share the local lights' maps and
    *  the pool: another view's frame holds none of a view's own clipmaps. */
   private readonly views = new Map<string, boolean>()
-  /** The view of the frame being set up (`beginFrame`), none before the first. */
+  /** The view of the frame being set up (`beginFrame`), which its end keeps (`keepFrameForNext`);
+   *  none before the first, nor once a restart dropped what that frame drew (`restart`). */
   private frameView: string | undefined
   constructor(options: VsmCacheManagerOptions = {}) {
     this.cacheEnabled = options.cacheEnabled ?? true
     this.poolPages = options.poolPages ?? VSM_POOL_PAGES
   }
 
-  /** Whether the cache holds a previous frame's maps; with `view`, whether that view kept a frame of
-   *  its own since the cache last began — its suns' clipmaps drawn into the pool —, where a view
-   *  whose first frame is set up after another's holds none (`views`). */
+  /** Whether the cache holds a previous frame's maps; with `view`, whether it holds what that view's
+   *  last kept frame drew — its suns' clipmaps in the pool —, where a view whose first frame is set
+   *  up after another's holds none (`views`, `restart`). */
   hasPreviousFrame(view?: string) {
     return (
       this.cacheEnabled &&
@@ -166,21 +167,44 @@ export class VsmCacheManager {
 
   /**
    * Extracts the frame data (CPU part): a frame that allocated shadow data replaces the previous
-   * frame's (`frame`), and its view (`beginFrame`) holds a frame of its own from then on; a frame
-   * without (`null`) keeps it.
+   * frame's (`frame`), a frame without (`null`) keeps it. The frame's view (`beginFrame`) holds a
+   * frame of its own from then on where the frame `drew` its pages; a skipped raster drew none of
+   * them (`restart`).
    */
-  keepFrameForNext(frame: { mapCount: number; sunBase: number } | null) {
+  keepFrameForNext(frame: { mapCount: number; sunBase: number } | null, drew = true) {
     if (!frame) return
     this.prevFrame = this.cacheEnabled ? { ...frame } : null
-    if (this.cacheEnabled && this.frameView !== undefined) this.views.set(this.frameView, true)
+    const view = this.frameView
+    if (view === undefined) return
+    if (drew) this.views.set(view, true)
+    else this.restart(view)
   }
 
   /** Invalidates: drops the previous frame's buffers and has every light drawn uncached again
-   *  (all pages become uncached), every view's frame with them; the entries and their ids stand. */
+   *  (all pages become uncached), every view restarted with them (`restart`); the entries and their
+   *  ids stand. */
   invalidate() {
     this.prevFrame = null
     for (const entry of this.entries.values()) entry.invalidate()
-    for (const view of this.views.keys()) this.views.set(view, false)
+    this.restart()
+  }
+
+  /**
+   * THE RULE OF A KEPT VIEW: a view is kept — its next frame no fill (`hasPreviousFrame`) — only
+   * while the cache holds what the frame it last kept drew. A view starts unkept (`beginFrame`) and
+   * is kept by the end of a frame of it that drew (`keepFrameForNext`); whatever drops what it drew
+   * unkeeps it here, and the frame of it already set up keeps nothing at its end: the whole cache
+   * restarted (`invalidate`, every view — a setting of the pages, a descent budget raised inside a
+   * frame, a frame that shadowed nothing, an image or a frame end dropped), or `view`'s frame whose
+   * pages were planned and never drawn (a skipped raster). Its next frame draws its maps from
+   * nothing: a fill, cut in parts as a first image is (`shadowsFill`). The local lights' maps drawn
+   * again alone — a lamp moved or come into view, its turn in the schedule — are no view's fill, as
+   * a sun that turns is not.
+   */
+  private restart(view?: string) {
+    for (const seen of this.views.keys())
+      if (view === undefined || seen === view) this.views.set(seen, false)
+    if (view === undefined || view === this.frameView) this.frameView = undefined
   }
 
   /** Processes the removed lights: entries of removed lights go (their ids may be reused), and
