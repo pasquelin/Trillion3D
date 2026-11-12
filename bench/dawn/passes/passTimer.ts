@@ -2,7 +2,8 @@
 // time carries the bench's two timestamps, so the GPU time of the whole frame is read from the GPU
 // — the union of its passes' spans, passes the GPU overlaps counted once — and never from a host
 // clock a busy main thread would stretch. A pass the engine times keeps its own timestamps: a frame
-// that holds one is marked, its total left out.
+// that holds one is marked, its total left out. So is a frame where a pass that encoded work wrote
+// one of its two timestamps and not the other (`halfWritten`): that frame alone.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import {
   createSlotMemory,
@@ -41,10 +42,20 @@ type Window = {
  *  reads as none: a pass the driver skipped (an empty one) leaves its slots holding what the
  *  window's last frame wrote there, a time of no pass of this frame — the engine's rule
  *  (`slotMemory.ts`). */
-export function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
+function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
   for (let slot = 0; slot < stamps.length; slot++) if (stale(slot, stamps[slot]!)) stamps[slot] = 0n
   return stamps
 }
+
+/** Whether a pass of `passes` that encoded work holds one timestamp of this frame and not the other
+ *  in `stamps` (`unwrittenAsZero`'s): it ran, its time is unknown, and the frame's union is no
+ *  more than a lower bound — the engine's `invalid` pair (`sample.ts`). A pass that encoded nothing
+ *  reads zero (`readPasses`) and voids nothing: a pass empty every frame never voids every frame. */
+const halfWritten = (stamps: BigInt64Array, passes: Window['passes']) =>
+  passes.some(
+    ({ at, calls, indirect }) =>
+      (calls > 0 || indirect > 0) && (stamps[at] === 0n) !== (stamps[at + 1] === 0n),
+  )
 
 /** The pass timer of one device; `quiet` runs the bench's own commands uncounted. */
 export function createPassTimer(quiet: <T>(work: () => T) => T) {
@@ -142,7 +153,8 @@ export function createPassTimer(quiet: <T>(work: () => T) => T) {
           return readGpuBuffer(on, from, count * 8)
         }))!.buffer,
       )
-      return readPasses(unwrittenAsZero(stamps, memory.read(frame)), passes, !engineTimed)
+      const written = unwrittenAsZero(stamps, memory.read(frame))
+      return readPasses(written, passes, !engineTimed && !halfWritten(written, passes))
     },
   }
 }
