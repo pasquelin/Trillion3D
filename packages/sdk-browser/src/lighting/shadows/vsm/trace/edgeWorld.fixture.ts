@@ -8,6 +8,7 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { mulberry32, type Random } from '../../../../../../math/src/sequence/random.ts'
 import { f32Bits } from '../../../../../../math/src/float/bits.ts'
+import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { vsmLayout } from '../layout.ts'
 import { vsmPhysicalPageKernels } from '../physicalPagesWgsl.ts'
 
@@ -214,7 +215,7 @@ export function receiverOn(world: ReturnType<typeof edgeWorld>, map: number, ran
   const pages = MAPPED.filter(([m, p]) => m === map && p === mip)
   const axis = (k: 2 | 3) => {
     const keys = pages.map((key) => key[k])
-    const [low, high] = [Math.min(...keys), Math.max(...keys) + 1]
+    const [low, high] = [minOf(keys), maxOf(keys) + 1]
     const border = (low + 1 + Math.floor(random() * (high - low))) * PAGE
     const texel =
       random() < 0.5

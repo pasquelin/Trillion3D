@@ -18,6 +18,7 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { TAU } from '../../../packages/math/src/constants.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { openedDevice } from './perLightShadowPage.ts'
 
@@ -61,7 +62,7 @@ const pebbles = (x: number, z: number) => {
 /** Eight shadowed point lamps on a ring 6 m round (`x`, `z`), 1.4 m high, reaching 9 m: the open world's. */
 const lamps = (x: number, z: number) =>
   Array.from({ length: 8 }, (_, k) => {
-    const turn = (k / 8) * Math.PI * 2
+    const turn = (k / 8) * TAU
     const position: [number, number, number] = [x + 6 * Math.cos(turn), 1.4, z + 6 * Math.sin(turn)]
     const color = k % 2 ? '#ffb45e' : '#8ec5ff'
     return light.point({ color, intensity: 14, distance: 9, position })
@@ -184,7 +185,8 @@ async function masksOf(mode: EdgeProof) {
       sun([6, 10, 4]),
       light.hemisphere({ color: '#8aa4ff', groundColor: '#3b2c22', intensity: 0.5 }),
     )
-    for (const { casters } of Object.values(SCENES)) world.scene.add(...casters())
+    for (const { casters } of Object.values(SCENES))
+      for (const caster of casters()) world.scene.add(caster)
     const opened = await openedDevice(world)
     if (!opened) throw new Error(`${mode}: no device`)
     const masks = {} as Record<SceneName, Masks>
