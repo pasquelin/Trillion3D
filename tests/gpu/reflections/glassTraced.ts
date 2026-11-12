@@ -9,6 +9,7 @@ import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts
 import { FRONT_TRACED_FORMAT } from '../../../packages/sdk-browser/src/lighting/reflections/frontLayer.ts'
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { HEIGHT, WIDTH } from './glassView.ts'
+import type { ReflectionFrameMetrics } from '../../../packages/sdk-core/src/contracts/reflectionMetrics.ts'
 
 /** The front layer's textures' labels (`frontLayer.ts`), with the suffix a view's resources may carry: the traced radiance's
  *  apart (`TRACED_LABEL`), since the layer's history has its format and usage and is made after it. */
@@ -57,8 +58,14 @@ const unpack = (w: number) =>
   [w & 511, (w >>> 9) & 511, (w >>> 18) & 511].map((m) => m * 2 ** ((w >>> 27) - 24))
 
 /** What the front layer held at each pixel of the proof's image: the trace's radiance of the base lobe (RGB), the front
- *  pass's flags, and the sizes of the two textures read (a texel each while nothing reflects). */
-export type FrontReading = { rgb: number[]; flags: number[]; sizes: [number, number][] }
+ *  pass's flags, and the sizes of the two textures read (a texel each while nothing reflects); the page adds the
+ *  reflections' counters of the last image counted (`census`, `glassPage.ts`). */
+export type FrontReading = {
+  rgb: number[]
+  flags: number[]
+  sizes: [number, number][]
+  census?: ReflectionFrameMetrics | null
+}
 
 /** The newest of the front layer's textures `device` made that `test` passes, read a pixel of the image each: `at`
  *  gives a pixel's first word, scaled to the texture's width (its rows past the image's height are not read). */
