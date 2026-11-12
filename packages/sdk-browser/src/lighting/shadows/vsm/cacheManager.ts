@@ -20,7 +20,7 @@ import type { VsmMapIds } from './mapIds.ts'
 import { VsmWorldWatch } from './distantWorld.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { VSM_DEFAULT_SHADOWS, type VsmLightMove } from './mapSettings.ts'
-import { asksLess, noteOverflow, vsmViewAsks, type VsmViewAsks } from './poolAsks.ts'
+import { forgetOverflow, noteFit, noteOverflow, vsmViewAsks, type VsmViewAsks } from './poolAsks.ts'
 
 interface VsmCacheManagerOptions {
   /** Whether the cache is on, default 1. */
@@ -264,12 +264,14 @@ export class VsmCacheManager {
    * that views whose asks sit at the load never sway across it, each move drawing every view again:
    * the bias rises while a view's plan asks past the pool's load, toward the bias where its asks take
    * a margin under it (`fit`, `VSM_PRESSURE_MARGIN`), never lower; it falls, after the calm frames,
-   * only while every view whose record holds (`holds`) takes less than `fit` and asks a margin less
-   * than at its own last overflow, measured at one bias (`asksLess`), and toward the coarsest of
-   * their targets: the pool is shared, the bias serves the view that needs it most. Between the two
-   * it holds. A demand that does not move settles at the coarser bias and stays; one that moves
-   * starts one run of moves, which ends: each move is a quantum at least or lands on its target
-   * (`stepToward`, `VSM_PRESSURE_BIAS_STEP`), a target within a quantum of the bias is taken
+   * toward the coarsest of the needs of the views whose record holds (`holds`, `VsmViewAsks.need`):
+   * the pool is shared, the bias serves the view that needs it most. A view whose last overflow
+   * holds needs the bias that overflow raised the bias to, where it rested, until it asks a margin
+   * less than measured before at one bias (`noteFit`); any other its target. So a view inside its
+   * band bounds the fall where it rested, and stops none above it: another view's rise taken back,
+   * the bias returns there. A demand that does not move settles at the coarser bias and stays; one
+   * that moves starts one run of moves, which ends: each move is a quantum at least or lands on its
+   * target (`stepToward`, `VSM_PRESSURE_BIAS_STEP`), a target within a quantum of the bias is taken
    * silently, and a bias under `VSM_PRESSURE_BIAS_NONE` is 0. Only a move raises a cause in the
    * views' settles (`noteVsmBias`, `noteVsmFrame` compare the bias returned here), so a fall from a
    * bias `b` wakes every view at most ⌊16 b⌋ + 1 times — 33 from the default limit of two levels.
@@ -282,51 +284,53 @@ export class VsmCacheManager {
     const asks = this.asked.get(view)
     // A load of 0 turns the dynamic resolution off: the bias stays where it is, held to its limit.
     if (load > 0 && asks) this.followAsks(asks, freePages, lastPressureBias, load)
-    const held = clamp(
-      this.pressureBias,
-      0,
-      this.shadows.shadowDynamicResolutionMaxResolutionLodBias,
-    )
-    this.pressureBias = held < VSM_PRESSURE_BIAS_NONE ? 0 : held
+    this.pressureBias = this.withinLimit(this.pressureBias)
     return this.pressureBias
   }
 
-  /** One view's feedback (`readPoolFeedback`): its record refilled, then the rise its overflow asks
-   *  or the fall every view lets. */
+  /** `bias` held to the limit (`shadowDynamicResolutionMaxResolutionLodBias`), and none under
+   *  `VSM_PRESSURE_BIAS_NONE`. */
+  private withinLimit(bias: number) {
+    const held = clamp(bias, 0, this.shadows.shadowDynamicResolutionMaxResolutionLodBias)
+    return held < VSM_PRESSURE_BIAS_NONE ? 0 : held
+  }
+
+  /** One view's feedback (`readPoolFeedback`), of a frame drawn at `bias`: its record refilled,
+   *  then the rise its overflow asks or the fall the views' needs leave room for. */
   private followAsks(asks: VsmViewAsks, freePages: number, bias: number, load: number) {
     const frameStamp = this.frameStamp >>> 0
+    // The bias as the frame's uniforms held it, f32: what its record is compared at.
+    const drawn = Math.fround(bias)
     const currentAllocation = Math.fround(1 - Math.fround(freePages / this.poolPages))
     const fit = Math.fround(load * (1 - VSM_PRESSURE_MARGIN))
     const allocationRatio = Math.fround(currentAllocation / fit)
     const targetBias = Math.fround(Math.max(0, bias + Math.log2(allocationRatio)))
     // Back after its record stopped holding: a demand anew, its last overflow forgotten.
-    if (!this.holds(asks, frameStamp)) asks.edgeBias = Number.NaN
+    if (!this.holds(asks, frameStamp)) forgetOverflow(asks)
     asks.frame = frameStamp
-    asks.target = targetBias
     if (currentAllocation > load) {
       this.lastFrameOverBudget = frameStamp
-      noteOverflow(asks, currentAllocation, bias)
       // A frame drawn before another view's rise landed may aim under the bias already.
       if (targetBias > this.pressureBias)
-        this.pressureBias = stepToward(this.pressureBias, targetBias, VSM_PRESSURE_RISE)
+        this.pressureBias = this.withinLimit(
+          stepToward(this.pressureBias, targetBias, VSM_PRESSURE_RISE),
+        )
+      const need = Math.fround(Math.min(this.pressureBias, targetBias))
+      noteOverflow(asks, currentAllocation, drawn, need)
       return
     }
-    asks.lets = asksLess(asks, currentAllocation, bias) && currentAllocation < fit
+    noteFit(asks, currentAllocation, drawn, targetBias)
     if ((frameStamp - this.lastFrameOverBudget) >>> 0 <= VSM_PRESSURE_CALM_FRAMES) return
     const aim = this.fallAim(frameStamp)
     if (aim < this.pressureBias)
       this.pressureBias = stepToward(this.pressureBias, aim, VSM_PRESSURE_FALL)
   }
 
-  /** The bias a fall aims at: the coarsest target of the views whose record holds; NaN, no fall,
-   *  where one of them does not let it. */
+  /** The bias a fall aims at: the coarsest need of the views whose record holds, 0 with none. */
   private fallAim(frameStamp: number) {
     let aim = 0
-    for (const asks of this.asked.values()) {
-      if (!this.holds(asks, frameStamp)) continue
-      if (!asks.lets) return Number.NaN
-      aim = Math.max(aim, asks.target)
-    }
+    for (const asks of this.asked.values())
+      if (this.holds(asks, frameStamp)) aim = Math.max(aim, asks.need)
     return aim
   }
 

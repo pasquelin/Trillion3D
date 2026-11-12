@@ -137,7 +137,7 @@ test('the main view at the load and a planar reflection, added once the bias ros
   assert.deepEqual(images, { '': 1 })
 })
 
-test('an overflow measured at a bias finer than the one another view’s overflow raised it to leaves it: a rise never lowers', () => {
+test('an overflow measured at a bias finer than the one another view’s overflow raised it to leaves it, and holds it no higher than its own target: a rise never lowers', () => {
   const cache = new VsmCacheManager()
   cache.beginFrame(1, 'view1')
   // The main view's plans ask twice the pool: up to the limit.
@@ -150,6 +150,10 @@ test('an overflow measured at a bias finer than the one another view’s overflo
   // The page view's frame drawn at none, past the load: its target is under the bias reached.
   cache.readPoolFeedback(freeOf(atTheLoad(0)), 0, 'view1')
   assert.equal(cache.pressureBias, risen)
+  // The main view asks less at the limit, its overflow's bias: the page view holds no fall there.
+  cache.frameStamp = 8 + VSM_PRESSURE_CALM_FRAMES
+  cache.readPoolFeedback(freeOf(SMALL), risen)
+  assert.ok(cache.pressureBias < risen, `it falls: ${cache.pressureBias}`)
 })
 
 test('a calm feedback of a frame drawn at a coarser bias than the bias left aims above it: a fall never rises', () => {
@@ -175,6 +179,30 @@ function fallsFrom(biases: readonly number[], from: number) {
   const after = biases.slice(from - 2)
   return after.every((bias, k) => k === 0 || bias <= after[k - 1]) && after.at(-1)! < after[0]
 }
+
+test('a view at rest inside its band, another view’s rise taken back: the bias returns where the first rested, in a bounded run of finite moves', () => {
+  // The main view's asks halve a level coarser: past the load at none, it rests at the bias its
+  // overflow raised the bias to, under the load. A page view's asks then raise it some 1.5 levels.
+  const views: ModelView[] = [
+    { id: '', settle: '', asks: (bias) => 0.9 * 2 ** -bias },
+    {
+      ...{ id: 'view1', settle: 'view1' },
+      asks: (bias, frame) => (frame < 50 ? SMALL : frame < GONE ? 2.4 * 2 ** -bias : undefined),
+    },
+  ]
+  const { biases } = run(views, (frame, engine) => {
+    if (frame === GONE) engine.release(views[1])
+  })
+  const rested = biases[48],
+    peak = biases[GONE - 2]
+  assert.ok(rested > 0 && rested < 0.1 && peak > 1.5, `rested at ${rested}, raised to ${peak}`)
+  assert.equal(biases.every(Number.isFinite), true, 'every move finite')
+  const after = biases.slice(GONE - 2)
+  const moves = after.filter((bias, k) => k > 0 && bias !== after[k - 1]).length
+  assert.ok(moves <= Math.floor(16 * peak) + 1, `${moves} moves`)
+  assert.equal(fallsFrom(biases, GONE), true, 'one fall, no rise')
+  assert.equal(biases.at(-1), rested, `back where it rested: ${biases.at(-1)}`)
+})
 
 test('the larger view asks less, a real change: the bias falls to the coarsest view’s target, not the smaller view’s, and stays', () => {
   // From then on its asks halve at each level, as the targets' model reads them: it fits the
