@@ -83,6 +83,7 @@ test('before the session’s first image, the frames wait for the program the li
 })
 
 test('a program the device refuses is said once and wakes nothing; the layers keep the program in place until its stand-in lands', async () => {
+  // The lamp's key leaves out no code but the lobes': a twin's key, whose refusal once the pass is made was said nowhere.
   const lampLabel = `LIT${variantLabel({ ...LAMP, contactless: true })}`
   // Its stand-in, the program with every code path, compiles once the test says.
   let standInOpen = () => {}
@@ -112,4 +113,20 @@ test('a program the device refuses is said once and wakes nothing; the layers ke
   const standIn = layers.tick(LAMP).drawnWith
   assert.notEqual(standIn, before, 'lit by the stand-in, every code path')
   assert.equal(layers.said.length, 1)
+})
+
+test('a twin refused while the pass is made, the program with every code path lighting in its place, is said once', async () => {
+  const said: unknown[] = []
+  const lampLabel = `LIT${variantLabel({ ...LAMP, contactless: true })}`
+  const programs = await createForwardVariants(
+    async (key) => {
+      const label = `LIT${variantLabel(key)}`
+      if (label === lampLabel) throw new Error(`${label} refused`)
+      return label
+    },
+    { precompile: true, key: LAMP, onFailure: (error) => void said.push(error) },
+  )
+  assert.equal(said.length, 1, 'said once, by the one voice of the pass’s refusals')
+  const lit = programs.pick(LAMP, false)
+  assert.ok(lit && lit !== lampLabel, 'the program with every code path lights in its place')
 })
