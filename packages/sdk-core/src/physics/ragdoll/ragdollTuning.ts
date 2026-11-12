@@ -14,12 +14,15 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { GET_UP_WAIT, RAGDOLL_CONTROLS } from './ragdollSpec.ts'
 
-/** What a tuning value is counted in: a plain number; seconds; radians; radians a second; a length
- *  of the body's own — legs, arms, heights (`RagdollMeasures`) —; or a speed, in its legs a
- *  second. */
+/** What a tuning value is counted in: a plain number; a whole number of things; seconds; hertz;
+ *  radians; radians a second; kilograms a cubic metre; a length of the body's own — legs, arms,
+ *  heights (`RagdollMeasures`) —; or a speed, in its legs a second. */
 export type RagdollTuningUnit =
   | 'ratio'
+  | 'count'
   | 'seconds'
+  | 'hertz'
+  | 'kilogramsPerCubicMetre'
   | 'radians'
   | 'radiansPerSecond'
   | 'legs'
@@ -72,7 +75,10 @@ const spec =
     unit,
   })
 const ratio = spec('ratio'),
+  count = spec('count'),
   seconds = spec('seconds'),
+  hertz = spec('hertz'),
+  density = spec('kilogramsPerCubicMetre'),
   radians = spec('radians'),
   perSecond = spec('radiansPerSecond'),
   legs = spec('legs'),
@@ -267,7 +273,7 @@ export const RAGDOLL_TUNING = {
   muscle: {
     /** The rate of a muscle of strength 1, Hz, a weaker one's that share of it: 4 follows a pose
      *  loosely and gives under a hit; 10 is stiff, a body that barely gives. */
-    frequency: ratio(4, 0.5, 30),
+    frequency: hertz(4, 0.5, 30),
     /** Its damping, a share of the critical: 1 comes to its pose without swinging past it; less
      *  swings on, more creeps there. */
     damping: ratio(1, 0, 4),
@@ -284,7 +290,7 @@ export const RAGDOLL_TUNING = {
     /** How high the foot is lifted through a step, in the leg's lengths. */
     lift: ratio(0.08, 0, 0.5),
     /** The steps it takes in a row before its balance gives up: 0 never steps. */
-    most: ratio(4, 0, 20),
+    most: count(4, 0, 20),
   },
   /** `act('lean' | 'hipsLean' | 'forceLean')`: leaning its weight where it stands. */
   lean: {
@@ -414,7 +420,7 @@ export const RAGDOLL_TUNING = {
   stream: {
     /** What it weighs, kg/m³: 1.2 the air, 1000 water — each part is pushed as its side's area
      *  and the square of the stream's speed past it. */
-    density: ratio(1.2, 0, 2000),
+    density: density(1.2, 0, 2000),
   },
   /** `act('weightless')`: floating, nothing weighing. */
   weightless: {

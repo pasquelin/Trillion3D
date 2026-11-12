@@ -77,7 +77,10 @@ const number = (
 /** What each tuning unit counts. */
 const UNITS: Record<RagdollTuningUnit, string> = {
   ratio: 'a plain number',
+  count: 'a whole number',
   seconds: 'seconds',
+  hertz: 'hertz',
+  kilogramsPerCubicMetre: 'kg/m³',
   radians: 'radians',
   radiansPerSecond: 'radians a second',
   legs: "the body's legs (measures.leg)",
@@ -86,10 +89,12 @@ const UNITS: Record<RagdollTuningUnit, string> = {
   legsPerSecond: "the body's legs a second (measures.leg)",
 }
 
-/** The unit a form shows beside a tuning value: a time's or an angle's; a plain number and a
- *  length of the body's own carry none. */
+/** The unit a form shows beside a tuning value: a time's, a rate's, an angle's or a density's; a
+ *  plain number, a count and a length of the body's own carry none. */
 const SHOWN: Partial<Record<RagdollTuningUnit, SettingUnit>> = {
   seconds: 'seconds',
+  hertz: 'hertz',
+  kilogramsPerCubicMetre: 'kilogramsPerCubicMetre',
   radians: 'radians',
   radiansPerSecond: 'radiansPerSecond',
 }
