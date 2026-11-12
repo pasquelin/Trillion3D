@@ -45,30 +45,55 @@ const LOADING_CELLS: readonly [number, number] = INT32_RANGE
  *  (`packages/sdk-browser/src/geometry/partition/sourceSet.ts`). */
 const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
   ({
+    /** How many cells may load at once, 4 by default; 0 or less lifts the limit. */
     maxLoadingCells: integer('worldStreamingMaxLoadingCells', 4, LOADING_CELLS),
+    /** How far a cell's angle off the view's heading counts, 0 to 1; 0 ignores it. */
     angleWeight: number('worldStreamingAngleWeight', 0.4, [0, 1]),
+    /** Whether the wider cells load first, by their extent; off, by their level. */
     sortByExtent: flag('worldStreamingSortByExtent', true),
+    /** Whether a cell's priority is compared before its distance, on by default. */
     sortByPriority: flag('worldStreamingSortByPriority', true),
+    /** Whether a cell's reach is its grid's own range scaled by `rangeScale`, else `radius`. */
     useGridRange: flag('worldStreamingUseGridRange', true),
+    /** The factor on a grid's own range when `useGridRange` is on, 1 by default. */
     rangeScale: nonNegative('worldStreamingRangeScale', 1),
+    /** The reach of a cell in metres when `useGridRange` is off, 100 by default. */
     radius: nonNegative('worldStreamingRadius', 100),
+    /** Whether only the cells inside a sector of `sectorAngle` around the heading load. */
     sector: flag('worldStreamingSector', false),
+    /** The width of the sector in degrees, 0 to 360, a whole turn by default. */
     sectorAngle: number('worldStreamingSectorAngle', 360, [0, 360]),
+    /** Whether a cell lying beyond the view's reach in height is left out, off by default. */
     zCulling: flag('worldStreamingZCulling', false),
+    /** Whether a load waits on a blocking grid whose cells stream slowly, on by default. */
     blockOnSlowStreaming: flag('worldStreamingBlockOnSlowStreaming', true),
+    /** The ratio under which a blocking cell is waited on, 0.25 by default. */
     blockOnSlowStreamingRatio: nonNegative('worldStreamingBlockOnSlowStreamingRatio', 0.25),
+    /** Whether the HLOD actors load, on by default. */
     hlod: flag('hlodEnabled', true),
+    /** Whether a view that has not moved past its quantization skips the wish, on by default. */
     updateOptimization: flag('worldStreamingUpdateOptimization', true),
+    /** How far the view's location must move, in metres, before its cells are wished again. */
     locationQuantization: nonNegative('worldStreamingLocationQuantization', 4),
+    /** How far the view turns, in degrees, before its cells are wished again; 10 by default. */
     rotationQuantization: nonNegative('worldStreamingRotationQuantization', 10),
+    /** Every how many frames the cells are wished even when the view stands still; 0 never. */
     forceUpdateFrames: count('worldStreamingForceUpdateFrameCount', 0, 0),
+    /** Whether every shape is forced flat onto the ground, off by default. */
     force2D: flag('worldStreamingForce2D', false),
+    /** A radius in metres added to every cell's reach, 0 by default. */
     extraRadius: nonNegative('worldStreamingExtraRadius', 0),
+    /** An angle in degrees added to the sector's width, 0 by default. */
     extraAngle: nonNegative('worldStreamingExtraAngle', 0),
+    /** `'activated'` shows a loaded cell, `'loaded'` only loads it; activated by default. */
     targetState: choice('worldStreamingTargetState', 'activated', ['activated', 'loaded']),
+    /** The view's priority, 0 the highest to 255 the lowest, 128 by default. */
     priority: integer('worldStreamingPriority', 128, [0, 255]),
+    /** Whether the view's velocity pushes the cells it sorts ahead of it, off by default. */
     useVelocity: flag('worldStreamingUseVelocity', false),
+    /** The HLOD level forced on every object: -1 lets each follow its distance, 0 to 255. */
     forcedLevel: integer('hlodForcedLevel', -1, [-1, 255]),
+    /** Whether the camera is a streaming source, on by default; off, the page's sources alone. */
     cameraSource: flag('worldStreamingCameraSource', true),
   }) as const)()
 /** How the view streams a partitioned scene's cells, every setting named. */
