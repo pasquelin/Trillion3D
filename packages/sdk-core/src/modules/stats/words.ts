@@ -216,6 +216,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Programs asked late',
     'Compiles the device was asked since the first image was shown, each a wait an image may be held on, a group of programs asked together counted once; the last one named.',
   ),
+  'why.imagesCut': word(
+    'Images cut',
+    "Images of the session's views sent in parts since it opened, so that no command buffer holds the GPU past the system's watchdog: an image whose distance field is composited whole, or whose shadow maps fill a cache that holds no frame of its view's. A world settled in every view cuts none.",
+  ),
+  'why.imageCutParts': word(
+    'Parts of images cut',
+    'The parts the queue took of the images cut, a submit each: less the images cut, the submits the cuts added.',
+  ),
   'why.sinceChange': word(
     'Since the change',
     'Images since the main view last changed, against the images its temporal history takes to forget the view before; greyed when the last window compared none (a view moving or held).',
