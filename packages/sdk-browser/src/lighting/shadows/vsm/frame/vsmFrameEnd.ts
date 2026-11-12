@@ -70,7 +70,8 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
   vsm.plan = undefined
   holdFrameEnd(vsm, encoder)
   const hasData = plan.projectionCount > 0
-  if (hasData) vsm.feedback.encode(encoder, vsm.res.feedback, vsm.res.stats)
+  // The feedback measures this view's plan's asks: tagged with the name its plan began under.
+  if (hasData) vsm.feedback.encode(encoder, vsm.res.feedback, vsm.res.stats, rt.views.active.id)
   if (hasData && vsm.countersOn) {
     const staging = vsm.statsReadback.take()
     if (staging) {
