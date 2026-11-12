@@ -16,7 +16,9 @@ function topRowFirst(bottomUp: Uint8Array, width: number, height: number) {
 type CaptureSession = Awaited<ReturnType<typeof readySessionOf>>
 
 /** `width × height` checked at a capture's door: whole numbers of pixels, 1 or more, else refused by
- *  name (`INVALID_CAPTURE`) before anything is waited for or drawn. */
+ *  name (`INVALID_CAPTURE`) before anything is waited for or drawn. A side past what the device
+ *  makes is refused by the same name once the session is ready, by the engine that knows the
+ *  device (`../../frame/io/colorCapture.ts`, `checkedSide`). */
 function checkedSize(width: number, height: number) {
   for (const [name, pixels] of [
     ['width', width],
