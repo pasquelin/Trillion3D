@@ -142,6 +142,30 @@ test('a once action tells an event at its very end, then its end, once', () => {
   assert.deepEqual(told, ['last', 'end'])
 })
 
+test("an update tells its events and laps first, then its ends — a fade out's, a 'once' action's —, as Unreal triggers its notifies, then its montages' ends: the rich update there or on its way", () => {
+  const { late, loaded } = lateAndLoadedOf(
+    () => {
+      const mixer = new Mixer(new Object3D()),
+        told: string[] = [],
+        ends = Object.assign(mixer.clipAction(stepped([])), { loop: 'once' as const, time: 0.9 }),
+        cued = Object.assign(mixer.clipAction(stepped([{ time: 0.95, name: 'e' }])), { time: 0.9 }),
+        fades = mixer.clipAction(stepped([]))
+      ends.onFinished = () => told.push('A end')
+      cued.onEvent = (name) => told.push(`B ${name}`)
+      fades.onFinished = () => told.push('F end')
+      for (const action of [ends, cued, fades]) action.play()
+      fades.fadeOut(0.05)
+      return { mixer, told }
+    },
+    ({ told }) => [...told],
+    [({ mixer }) => void mixer.update(0.2), ({ mixer }) => void mixer.update(0)],
+    1,
+  )
+  assert.deepEqual(loaded[1], ['B e', 'F end', 'A end'], 'the event, then the ends in turn')
+  assert.deepEqual(late[0], [], 'nothing told while it is on its way')
+  assert.deepEqual(late[1], loaded[1], 'once it arrived, as the update told them')
+})
+
 test('a once action standing still at its end keeps playing its last pose', () => {
   const root = new Object3D(),
     mixer = new Mixer(root),

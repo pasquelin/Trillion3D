@@ -32,9 +32,10 @@ action also has, as Unreal's animation system has them:
   for the next move —; `action.onLoop(action)` each lap, `action.onFinished(action)` a `'once'`
   action's end or a fade out's. A clock standing still tells nothing; a `'once'` action standing
   still at its end keeps playing its last pose. What an update passes is told once it ended — its
-  pose written, its root motion published —, in the order it passed it, as Unreal dispatches its
-  notifies after its update (`UAnimInstance::DispatchQueuedAnimEvents`): a listener that seeks or
-  updates the mixer finds that update whole.
+  pose written, its root motion published —: its events and laps in the order it passed them, then
+  its ends (`onFinished`, a fade out's and a `'once'` action's) in theirs, as Unreal's
+  `UAnimInstance::DispatchQueuedAnimEvents` triggers its notifies, then its montages' ends, after
+  its update: a listener that seeks or updates the mixer finds that update whole.
 - **Root motion**: `mixer.rootBone` names the bone that carries the character's move (best at its
   feet, Unreal's root bone). An action with `rootMotion` has that bone held at its clip's first key,
   and its move — each stretch its clock passes, read from where the bone stood, so a turn turns the
@@ -73,8 +74,8 @@ Before it arrived, nothing is lost and a seek still poses now:
   later changes none of it. A listener replaced since is told in place of the one it replaced, one
   removed nothing; the clip, its duration and its events are the action's for good.
 - The first call once it arrived walks the seeks and the updates in the order they were made, as
-  the updates it missed: each update's fade outs' ends (`onFinished`) first, then each action the
-  lowest layer first — its events, then its end —, told at that update's end, and its root motion
+  the updates it missed: each update's events and laps, each action the lowest layer first, then
+  its ends — its fade outs', then its actions' —, told at that update's end, and its root motion
   blended by the weights and layers it had, the moves summed, as Unreal takes each tick's root
   motion and notifies in that tick. The pose and the root land where a world that had it all along
   stands, and the first update after it publishes the moves missed with its own in
@@ -85,14 +86,16 @@ Before it arrived, nothing is lost and a seek still poses now:
   partial weight, several blended. A seek that poses the same actions as the seek before replaces
   it, which poses the same. Past 256 groups — about four seconds of a host's own updates at 60 a
   second, or a family that never arrives — each new group folds into the last, so the log stays
-  bounded and only the late part grows coarser: an action's stretch joins the one its clock goes
-  on from at the same layer, the same way and as it stood, their weights counted by their lengths;
-  any other — a time written, a layer changed, an end, a fade out's end — goes after its action's
-  records, told in turn, the folded group's events and ends told action by action; a seek's poses
-  join those of their actions there, the later time kept. Past 4096 records an action's stretches
-  join whatever lies between them — one stretch from the first's start to the last's end, its
-  events and its end told once however often its clock passed them —, and its fade outs' ends join, told
-  once: nothing is told twice.
+  bounded and only the late part grows coarser; one whose `rootBone` or `applyRootMotion` changed
+  keeps a group of its own, the root moved as it was. An action's stretch joins the one its clock
+  goes on from at the same layer, the same way and as it stood, their weights counted by their
+  lengths; any other — a time written, a layer changed, an end, a fade out's end — goes after its
+  action's records, told in turn, the folded group's events told action by action, then its ends; a
+  seek's poses join those of their actions there, the later time kept. Past 4096 records an
+  action's stretches that went the same way join whatever lies between them — one stretch over
+  both, forward from the earliest start to the latest end, backward the other way round, so it
+  never turns: each event its clock passed told once however often it passed it, and one it
+  skipped between them too —, and its fade outs' ends join, told once: nothing is told twice.
 
 A mixer whose clocks all stand still asks no frame: an action held (`timeScale` 0), a sequence
 paused, a graph on a held pose, a montage held. A write that changes an action's `time`, `weight`,

@@ -389,8 +389,9 @@ export class Mixer {
    *  each seek posed again, each update's events, ends and root motion, its moves summed, as Unreal
    *  sums its ticks'. An update that moved nothing logs nothing, a seek of the actions the seek
    *  before posed replaces it, and every other keeps its group, up to 256 groups, walked exactly;
-   *  past them each folds into the last, its stretches joined to those they go on from — past 4096
-   *  records to any of their action's —, each event and end it holds told once (`fold`). */
+   *  past them each folds into the last that moved the root alike, its stretches joined to those
+   *  they go on from — past 4096 records to any of their action's the same way, one stretch over
+   *  both —, each event and end it holds told once (`fold`). */
   declare _log: object | undefined
   /** @internal Whether it has seeks or updates logged for the rich update (`_log`), or a fade runs
    *  or holds short of all of it (`Action._fade`): what that update alone plays. Set by what makes
