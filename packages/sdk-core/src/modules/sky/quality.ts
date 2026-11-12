@@ -1,6 +1,7 @@
 import {
   ANY_NUMBER,
   atLeast,
+  atOpen,
   choiceSetting as choice,
   flagSetting as flag,
   integerSetting as integer,
@@ -113,7 +114,7 @@ const CLOUD_SAMPLING_RULES = /* @__PURE__ */ (() =>
 const CLOUD_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     flag('cloudShadowMap', true),
-    flag('cloudShadowOnTranslucent', false),
+    atOpen(flag('cloudShadowOnTranslucent', false)),
     integer('cloudShadowMapResolutionMax', 2048, INT32),
     number('cloudShadowMapSamplesMax', 128, ANY_NUMBER),
     number('cloudShadowMapHorizonMultiplier', 2, atLeast(1)),

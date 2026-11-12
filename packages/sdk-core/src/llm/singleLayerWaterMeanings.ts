@@ -39,11 +39,11 @@ export const SINGLE_LAYER_WATER_MEANINGS: Readonly<Record<SingleLayerWaterField,
   singleLayerWaterVelocityOutputPass:
     "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone.",
   singleLayerWaterShadersSupportDistanceFieldShadow:
-    "Whether the water programs keep the sun apart from the rest of the water's light, for the sun's distance-field shadow; true by default. Read when the session opens.",
+    "Whether the water programs keep the sun apart from the rest of the water's light, for the sun's distance-field shadow; true by default. Decided when the world opens: a write after it is refused by name, the value left as it was.",
   singleLayerWaterDistanceFieldShadow:
     "Whether the sun's light on the water is kept apart and shadowed by the classic distance-field cascade of the sun (shadowVirtualEnable off), traced on the water's depth and upsampled over the tiles that hold water; true by default. Needs singleLayerWaterShadersSupportDistanceFieldShadow and a scene whose meshes have distance fields.",
   singleLayerWaterShadersSupportVsmFiltering:
-    "Whether the water programs hold the full trace of the sun's shadow that singleLayerWaterVsmFiltering turns on; false by default. Read when the session opens.",
+    "Whether the water programs hold the full trace of the sun's shadow that singleLayerWaterVsmFiltering turns on; false by default. Decided when the world opens: a write after it is refused by name, the value left as it was.",
   singleLayerWaterVsmFiltering:
     "Whether the sun's shadow on the water is the full trace the opaque surfaces get, not one sample of the shadow map; false by default. Needs singleLayerWaterShadersSupportVsmFiltering.",
   singleLayerWaterCloudShadow: 'Whether the clouds shade the sun on the water; false by default.',

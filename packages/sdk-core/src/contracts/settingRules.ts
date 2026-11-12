@@ -34,7 +34,9 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
  * of the view distance's group (`packages/sdk-browser/src/session/world/settings.ts`), and the LLM
  * schemas name it by its field and say what it means (`../llm/settingProperties.ts`). Each is read
  * by `resolveSetting` wherever it is taken — the world, a session at its opening, the session's
- * setter, the frame or the streaming's update.
+ * setter, the frame or the streaming's update. A few are project switches decided when the world
+ * opens (`atOpen`, read by `readAtOpen`): no off-frame rebuild follows them, and a write of one after
+ * the open is refused by name, its value left (`atOpenVerdict`).
  */
 
 /** The range a number setting takes, both ends included. */
@@ -125,6 +127,32 @@ export const atLeast = (low: number): SettingRange => [low, ANY_NUMBER[1]]
 /** A switch of field `field` and default `value`. */
 export const flagSetting = <F extends string>(field: F, value: boolean) =>
   ({ kind: 'flag', field, default: value }) as const
+
+/**
+ * `rule` DECIDED WHEN THE WORLD OPENS: a project switch the session reads once, as it opens, its programs made with it, which no
+ * off-frame rebuild follows. A write of it after the open is refused by name, said once, and the value stays as it was, so that
+ * reading it back tells the truth (`atOpenVerdict`). With `part`, the words of what keeps the verdict of the open, the session follows
+ * the switch but in part: the write is applied and that part said, once.
+ */
+export const atOpen = <R extends SettingRule>(rule: R, part?: string) =>
+  ({ ...rule, atOpen: part ?? true }) as R & { readonly atOpen: true | string }
+
+/** What of `rule` is decided when the world opens (`atOpen`): `true` the whole of it, the words of the part that keeps the open's
+ *  verdict, nothing for a rule the session follows. */
+export const decidedAtOpen = (rule: SettingRule): true | string | undefined =>
+  (rule as { readonly atOpen?: true | string }).atOpen
+
+/**
+ * What a write of `option` after the open makes of the setting of `rule`, its value `held` now: nothing to say (`undefined`) where
+ * the session follows the rule, or the value held is written again; `true`, refused, where the whole switch is decided when the world
+ * opens (`atOpen`); the words of the part that keeps the open's verdict where the write is applied but in part. Said by the writer
+ * (`../../../sdk-browser/src/session/world/atOpenWrites.ts`).
+ * @throws TypeError naming the field and the values it takes when `rule` takes no such `option` (`resolveSetting`).
+ */
+export function atOpenVerdict(rule: SettingRule, option: unknown, held: unknown) {
+  const decided = decidedAtOpen(rule)
+  return !decided || sameWritten(resolveSetting(rule, option as never), held) ? undefined : decided
+}
 /** A switch of field `field` and default `value` that reads off while the switch of field `gate` (default on) is off: the way a project-wide
  *  switch (`rayTracingEnable`) turns off every feature that hangs on it, whatever its own value. */
 export const gatedFlagSetting = <F extends string, G extends string>(
@@ -379,6 +407,21 @@ export const readSetting = <R extends SettingRules, F extends keyof R>(
   options: SettingOptions<R>,
   field: F,
 ): R[F]['default'] => resolveHeld(rules[field], options) as R[F]['default']
+
+/**
+ * `readSetting` of a setting the session reads once, as it opens: one decided when the world opens (`atOpen`) alone, so that what a
+ * session reads once is its rules' own list — the one its writes after the open are refused by (`atOpenVerdict`).
+ * @throws Error naming a field read at the open whose rule is not so marked.
+ */
+export function readAtOpen<R extends SettingRules, F extends keyof R>(
+  rules: R,
+  options: SettingOptions<R>,
+  field: F,
+): R[F]['default'] {
+  if (!decidedAtOpen(rules[field]))
+    throw new Error(`${String(field)} is read as the world opens, but its rule is not atOpen`)
+  return readSetting(rules, options, field)
+}
 
 /** Every setting of `rules` at its default, by the name `rules` give it, its members made at once:
  *  the object a reading (`resolveSettingsInto`) writes in place and a frame reads by name. Given

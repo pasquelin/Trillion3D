@@ -42,7 +42,7 @@ export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<VolumetricFogField, string
   volumetricFogReadJitter:
     "A random offset, in cells (of 4 to 16 pixels), of the point a surface reads the fog's volume at, so that the cells' pixelisation does not show; 0, the default, none.",
   localFogVolumeSupport:
-    "The project switch of the local fog volumes, read once when the session opens (changing it later changes nothing): on by default. false, no program holds any of the local fog volumes' code and no pass, buffer or block is made for them: they can still be declared (addLocalFogVolume) but are never drawn.",
+    "The project switch of the local fog volumes, decided when the world opens (a write after it is refused by name, the value left as it was): on by default. false, no program holds any of the local fog volumes' code and no pass, buffer or block is made for them: they can still be declared (addLocalFogVolume) but are never drawn.",
   localFogVolumes:
     "Whether the local fog volumes of the scene (addLocalFogVolume) are drawn: spheres of fog whose density thins out radially and with height, lit by the sun and the sky light, over the scene's fog; on by default.",
   localFogVolumeInVolume:

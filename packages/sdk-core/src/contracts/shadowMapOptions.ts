@@ -1,6 +1,7 @@
 import {
   ANY_NUMBER,
   INT32_RANGE,
+  atOpen,
   countSetting as count,
   flagSetting as flag,
   integerSetting as integer,
@@ -136,7 +137,8 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     count('shadowMaxPhysicalPages', 4096, 1),
     integer('shadowDistantLightMode', 1, [0, 2]),
     integer('shadowMaxDistantUpdatePerFrame', 1, [-1, INT32_RANGE[1]]),
-    flag('shadowVirtualEnable', true),
+    // Followed by the shadow maps at each image; the translucent programs read the shadows by the verdict of the open.
+    atOpen(flag('shadowVirtualEnable', true), 'the translucent surfaces'),
     integer('shadowCsmMaxCascades', 10, [0, 10]),
     number('shadowCsmTransitionScale', 1, [0, 2]),
     integer('shadowMaxCsmResolution', 2048, [1, 8192]),
@@ -178,9 +180,9 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     nonNegative('shadowTexelsPerPixelSpot', 2.54648),
     nonNegative('shadowTexelsPerPixelRect', 1.27324),
     integer('shadowQuality', 5, [0, 5]),
-    integer('shadowTranslucentQuality', 0, [0, 1]),
-    flag('shadowTranslucentLocalLights', false),
-    flag('translucentRectLights', false),
+    atOpen(integer('shadowTranslucentQuality', 0, [0, 1])),
+    atOpen(flag('shadowTranslucentLocalLights', false)),
+    atOpen(flag('translucentRectLights', false)),
     nonNegative('lightMinScreenRadius', 0.03),
     nonNegative('lightMaxDrawDistanceScale', 1),
     flag('lightDrawRangeFollowsFieldOfView', true),
@@ -534,9 +536,9 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * programs without their shadow code —, at 1 to 5 every light takes the same one, these maps having
  * a single method. The first quality level writes 0, the second 3, the third and the fifth 5.
  *
- * The last three are the project switches of how a translucent surface is lit, read once when the
- * session opens (they change the translucent programs, as a switch compiled into a shader does;
- * changing them later changes nothing) and written by no quality level.
+ * The last three are the project switches of how a translucent surface is lit, decided when the
+ * world opens (`atOpen`: they change the translucent programs, as a switch compiled into a shader
+ * does; a write after the open is refused by name, the value left) and written by no quality level.
  * `shadowTranslucentQuality` is 0, a single sample of the light's map at the surface's point, or 1,
  * the receiver's full trace the opaque projection runs and a dither on the share in a penumbra, and
  * the sun's pages marked as well for the nearest translucent surface the image before drew in front of
