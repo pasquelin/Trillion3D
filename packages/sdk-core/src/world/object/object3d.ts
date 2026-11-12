@@ -16,9 +16,8 @@ import type { ObjectMobility } from '../../contracts/objectAbi.ts'
 import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
 import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
-import { EngineError } from '../../contracts/cache.ts'
-import { ObjectPhysics } from '../../physics/objectPhysics.ts'
-import { isSoftType } from '../../physics/soft/soft.ts'
+import type { ObjectPhysics } from '../../physics/objectPhysics.ts'
+import { groupBodyOf } from '../../physics/groupBody.ts'
 import type { PhysicsOption } from '../../physics/options.ts'
 
 /** Scratch values of the pose methods below — the world reads too: none of them allocates. */
@@ -422,12 +421,6 @@ defineOffsetSwitches(Object3D.prototype)
 /** Whether `node` is a light (`Light.isLight`), whose `castShadow` says whether the light casts. */
 const isLight = (node: Object3D) => (node as { isLight?: boolean }).isLight === true
 
-/** Whether `body` holds its shape whole without a geometry, as a group's must: a declared
- *  primitive, a compound of them or a height field — never one read from vertices (`'hull'`,
- *  `'triangles'`). */
-const declaredWhole = ({ shape }: ObjectPhysics) =>
-  !!shape && shape.type !== 'hull' && shape.type !== 'triangles'
-
 /** A node that groups others: one body of the physics, its children moving with it, when its
  *  `physics` declares a shape. */
 export class Group extends Object3D {
@@ -449,21 +442,7 @@ export class Group extends Object3D {
     return this._physics ?? null
   }
   set physics(option: PhysicsOption | ObjectPhysics | null) {
-    // A soft body is refused from the raw option, before its settings are read as a body's.
-    const soft = typeof option === 'object' && option !== null && isSoftType(option.type)
-    const body =
-      option === null || option instanceof ObjectPhysics
-        ? option
-        : soft
-          ? null
-          : new ObjectPhysics(option)
-    if (soft || (body && !declaredWhole(body)))
-      throw new EngineError(
-        'PHYSICS_FAILED',
-        `The group "${this.name}" has no geometry to take a shape from: declare its body's shape (a box, sphere, capsule or cylinder, or { type: 'compound', parts }), or set physics on a mesh.`,
-        { name: this.name },
-      )
-    this._physics = body
+    this._physics = groupBodyOf(option, this)
     // Nothing drawn changes: the physics reads it again at its next frame.
     this._link?.collision?.(this)
   }
