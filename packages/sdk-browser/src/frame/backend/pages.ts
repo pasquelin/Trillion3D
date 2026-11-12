@@ -73,6 +73,8 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
       return run.overBudget
     },
     setDiagnostic(mode) {
+      // The view it shows already: its history and its held image stand.
+      if (run.diagnostic === mode) return
       run.diagnostic = mode
       // The history accumulated another view: none of it is an image of this one.
       dropTaaHistory(rt.gpu.temporal?.frame)
