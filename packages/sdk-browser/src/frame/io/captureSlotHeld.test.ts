@@ -1,13 +1,15 @@
 // The capture slot is held from the step that checks it to its release, on every path that takes it
-// (`captureSlot.ts`). An engine capture takes it at its call, before the program that rewrites its
-// surfaces compiles: a second asked in that step is refused (`SURFACE_CAPTURE_BUSY`) and the
-// frame's look waits for it, so two captures never draw aside at once. A capture drawn aside lets it
-// go as it ends, done or refused, drawing the views once for an engine capture that waited
-// (`captureDue`). A `capture.surface` result takes it over before its drawing lets it go, and its
-// dispose draws the views once.
+// (`captureSlot.ts`). An engine capture takes it at its call: a second asked in that step is refused
+// (`SURFACE_CAPTURE_BUSY`) and the frame's look waits for it, so two captures never draw aside at
+// once; one asked before the program that rewrites its surfaces landed is refused at its call, no
+// slot taken nor image held for that compile. A capture drawn aside lets it go as it ends, done or
+// refused, drawing the views once for an engine capture that waited (`captureDue`). A
+// `capture.surface` result takes it over before its drawing lets it go, and its dispose draws the
+// views once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
@@ -34,19 +36,23 @@ async function quadAsked() {
 
 const SIZE = { width: 16, height: 16 }
 
-test('an engine capture takes the slot at its call, before the surface rewrite compiles: a second asked in that step is refused, the look waits, and the end draws the views once', async () => {
+/** A reflection capture's job, its views' every surface rough (the surfaces' rewrite drawn with),
+ *  of no camera: what is read here is the slot. */
+const ROUGH: HdrViewsJob = {
+  size: 8,
+  cameras: [],
+  overrides: { ...NO_OVERRIDES, roughness: { min: 1, range: 0 }, post: false },
+  copy() {},
+}
+
+test('an engine capture takes the slot at its call: a second asked in that step is refused, the look waits, and the end draws the views once', async () => {
   const { rt, due } = await quadAsked()
-  // A reflection capture's views, every surface rough: the rewrite's program is compiled first.
-  const job: HdrViewsJob = {
-    size: 8,
-    cameras: [],
-    overrides: { ...NO_OVERRIDES, roughness: { min: 1, range: 0 }, post: false },
-    copy() {},
-  }
+  // Its programs landed, as the captures' look waits for them.
+  await surfaceRewritePipeline(rt.gpu.device!).prepare()
   // All in one step, as one submit asks them: a reflection capture, another, the sky light's look.
-  const first = captureHdrViews(rt, job)
+  const first = captureHdrViews(rt, ROUGH)
   assert.equal(captureSlotTaken(rt.capture), true, 'taken at the call, in the step of its check')
-  const second = captureHdrViews(rt, job)
+  const second = captureHdrViews(rt, ROUGH)
   assert.equal(captureSlotFree(rt), false, 'a captured scene due at that submit waits for it')
   await assert.rejects(second, /SURFACE_CAPTURE_BUSY/, 'never two captures aside at once')
   await first
@@ -56,6 +62,21 @@ test('an engine capture takes the slot at its call, before the surface rewrite c
     [CAUSE.captureDue],
     'the views drawn once, whose look starts the one waiting',
   )
+})
+
+test('an engine capture asked before the surface rewrite landed is refused at its call, no slot taken and no image held for it; once it landed, the capture takes the slot', async () => {
+  const { rt } = await quadAsked()
+  const rewrite = surfaceRewritePipeline(rt.gpu.device!)
+  const early = captureHdrViews(rt, ROUGH)
+  assert.equal(captureSlotTaken(rt.capture), false, 'no slot taken for the compile')
+  assert.equal(rt.capture.capturing, false, 'no image of the loop held for it')
+  await assert.rejects(early, /CAPTURE_NOT_READY/, 'refused, asked again at a later look')
+  assert.equal(rewrite.ready, false, 'its refusal compiles nothing: the captures compile it ahead')
+  await rewrite.prepare()
+  const drawing = captureHdrViews(rt, ROUGH)
+  assert.equal(captureSlotTaken(rt.capture), true, 'landed: the slot taken at the call')
+  await drawing
+  assert.equal(captureSlotTaken(rt.capture), false)
 })
 
 test('a capture drawn aside holds the slot while it draws and lets it go as it ends, done or refused, drawing the views once for an engine capture that waited', async () => {
