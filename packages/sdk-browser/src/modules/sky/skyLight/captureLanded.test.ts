@@ -57,9 +57,9 @@ test('a scene captured says it landed once its faces are in the cube, and at eac
   capture.dispose()
 })
 
-// The look that found the capture slot free starts the scene in its own step (`skyLightSubmitted`),
-// and the drawing takes the slot at its call (`captureHdrViews`): an await between the two would
-// leave the slot free for another capture of the same submit.
+// The start that found the capture slot free starts the scene in its own step (`skyLightSubmitted`'s
+// `startDue`), and the drawing takes the slot at its call (`captureHdrViews`): an await between the
+// two would leave the slot free for another capture started with it.
 test('a scene capture asks its host to draw in the step that starts it, before any await', async () => {
   const { capture, input } = capturing('capturedScene')
   let asked = 0
