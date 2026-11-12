@@ -119,7 +119,8 @@ export function prepareOit(
     return undefined
   }
   if (!oit || filtered || !oitCombineCompiled(device)) return undefined
-  // The depth lies in the packed table: the layers are collected only once the pass that writes it is compiled (asked: the frame waits) and the table of the image holds its rows
+  // The depth lies in the packed table: the layers are collected only once the pass that writes it is compiled (asked before the session's first image, which waits for
+  // it; started after it, the layers blended until it lands: `depthFoldReady`) and the table of the image holds its rows
   // (the same predicate `encodeOit` folds by), never without their depth test: else the layers stay in the blends' pass, none is lost.
   if (foldsDepth(rt) && !(depthFoldReady(device) && foldedDepthPublished(rt, device)))
     return undefined

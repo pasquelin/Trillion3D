@@ -184,12 +184,12 @@ interface Grant {
   readonly fitting: number
   destroy(): void
 }
-/** The ask of a view in flight, one at a time: `dead` once the view was given back (`disposeOit`), the grant landing is then destroyed and counts for nothing; `grant` the frames wait for where the view holds no buffers — `held`: asked
- *  before the session drawing on the device showed its first image (`firstImageShown`); after it no frame waits, the layers drawn blended until the grant lands. */
+/** The ask of a view in flight, one at a time: `dead` once the view was given back (`disposeOit`), the grant landing is then destroyed and counts for nothing; `grant` the grant of buffers made whole where the view holds none — `awaited`: the frames
+ *  wait for it, asked before the session drawing on the device showed its first image (`firstImageShown`); after it no frame waits, the layers drawn blended until the grant lands. */
 interface Flight {
   dead: boolean
   grant: DeviceGrant | undefined
-  held: boolean
+  awaited: boolean
 }
 const asks = new WeakMap<object, Flight>()
 const DEMAND_READBACKS = 2
@@ -492,7 +492,7 @@ function askFirstBuffers(
 
 /**
  * The first buffers asked at a frame's entry, before the frames' wait for the device is read (`oitBuffersAwaited`, `deviceAnswer`): before the session's first image the frame that finds the
- * layers to sort is held as the others are, not drawn unsorted; after it, none is held, the layers drawn blended until they land (`Flight.held`). Asked as `oitBuffersOf` asks them (the same extent and samples), once, where the view holds none, none is asked or granted and no refusal is in force
+ * layers to sort is held as the others are, not drawn unsorted; after it, none is held, the layers drawn blended until they land (`Flight.awaited`). Asked as `oitBuffersOf` asks them (the same extent and samples), once, where the view holds none, none is asked or granted and no refusal is in force
  * (the draw's own ask handles a refusal's retry).
  */
 export function askOitBuffers(
@@ -641,11 +641,11 @@ function growth(
  * out-of-memory scope, the budget's tentative admission, the `gpu-out-of-memory` diagnostic). The answer lands in `own.granted`; a refusal lowers what
  * the view may ask for (`own.cap`, `own.maxSamples`), starts the clock of its retry (`own.refusal`) and is said once per device; a failure of the ask itself is a
  * refusal too. One ask at a time for a view; the grant of a view given back meanwhile (`disposeOit`) is destroyed and counts for nothing. Where the view holds
- * no buffers the frames wait for the answer (`oitBuffersAwaited`), before the session's first image alone (`Flight.held`).
+ * no buffers the frames wait for the answer (`oitBuffersAwaited`), before the session's first image alone (`Flight.awaited`).
  */
 function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, diagnose: Diagnose) {
   if (asks.has(owner)) return
-  const flight: Flight = { dead: false, grant: undefined, held: !firstImageShown(device) }
+  const flight: Flight = { dead: false, grant: undefined, awaited: !firstImageShown(device) }
   asks.set(owner, flight)
   const refuse = (nodes: number | undefined) => {
     own.refusal = { pixels: shape.pixels, frame: own.frame }
@@ -697,15 +697,16 @@ function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, diagno
       if (!over()) refuse(undefined)
     },
   )
-  // The frames wait for buffers that are made whole where none is held: the unsorted image would be shown meanwhile.
+  // Buffers made whole where none is held: before the session's first image the frames wait for them, the unsorted image never shown
+  // (`Flight.awaited`); after it the layers are drawn blended until they land.
   if (!shape.current && !shape.upgrading) flight.grant = startGrant(work)
 }
 
 /** The sorted translucency's buffers `owner` waits for the device to grant while it holds none, for the frame loop to hold the frame on (`deviceAnswer`): asked before the
- *  session's first image alone (`Flight.held`). */
+ *  session's first image alone (`Flight.awaited`). */
 export const oitBuffersAwaited = (owner: object) => {
   const flight = asks.get(owner)
-  return flight && !flight.dead && flight.held ? grantPending(flight.grant) : undefined
+  return flight && !flight.dead && flight.awaited ? grantPending(flight.grant) : undefined
 }
 
 /**
