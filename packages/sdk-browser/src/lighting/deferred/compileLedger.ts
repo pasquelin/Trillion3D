@@ -45,14 +45,21 @@ const ledgerOf = (device: GPUDevice) => {
  *  held (`askedWhileLoading`). */
 export const noteFirstImage = (device: GPUDevice) => void (ledgerOf(device).shown = true)
 
+/** Whether the session drawing on `device` showed its first image (`noteFirstImage`): what a
+ *  caller swaps in — a program, the device's answer — holds no frame from then on. */
+export const firstImageShown = (device: GPUDevice) => !!ledgers.get(device)?.shown
+
 /**
  * `pipeline`, a program its caller swaps in, keeping what it showed until it lands: asked while
  * `device`'s session has not shown its first image — known ahead, made ahead: the first image waits
  * for it —, started after it (`noteFirstImage`), no frame held. Whether it was started: the caller
  * then draws the view on until it lands (the backdrop's pass, the sky light's capture).
  */
-export function askedWhileLoading(device: GPUDevice, pipeline: { ask(): unknown; start(): unknown }) {
-  const shown = !!ledgers.get(device)?.shown
+export function askedWhileLoading(
+  device: GPUDevice,
+  pipeline: { ask(): unknown; start(): unknown },
+) {
+  const shown = firstImageShown(device)
   if (shown) pipeline.start()
   else pipeline.ask()
   return shown

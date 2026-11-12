@@ -16,6 +16,7 @@ import { opensDisplayFilter } from '../../frame/render/encodeDisplayFilter.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import {
   OBJECT_SHADOW_PACKED_LAYER_ROWS as LAYER_ROWS,
   OBJECT_SHADOW_PACKED_WIDTH as WIDTH,
@@ -82,15 +83,19 @@ const stage = oncePerDevice((device: GPUDevice) => {
 })
 
 /**
- * Whether the pass is compiled; asked (the frame waits for it) where it is not. The sorted translucency whose depth lies in the table collects only once it is: a frame never
- * collects without the depth test.
+ * Whether the pass is compiled; where it is not, asked while the session drawing on `device` has not shown its first image — that image waits for it —, started after it, no frame
+ * held (`askedWhileLoading`). The sorted translucency whose depth lies in the table collects only once it is: a frame never collects without the depth test, its layers drawn
+ * blended meanwhile.
  */
 export function depthFoldReady(device: GPUDevice) {
   const { pipeline } = stage(device)
   if (pipeline.ready) return true
-  pipeline.ask()
+  askedWhileLoading(device, pipeline)
   return false
 }
+
+/** The pass started with what no frame waits for (`startOitStages`). */
+export const startDepthFold = (device: GPUDevice) => void stage(device).pipeline.start()
 
 /**
  * Whether this frame sorts its translucency with the depth in the table (`prepareOit` sorts under the same conditions): the table reserves the depth's rows for such a frame alone. The layers are

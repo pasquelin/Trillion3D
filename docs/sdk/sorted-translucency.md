@@ -68,8 +68,11 @@ Differences from the reference (which sorts under a raster-ordered view WebGPU l
   the pool in place stays when no larger one is granted, and the pool is held to what was granted. The samples are lowered (to the square below)
   only when not even the `1024`-node pool beside the head buffer and the slots a pixel owns is granted. A refusal is never terminal and is
   said once per device; it is lifted when the extent changes, or after `60` images with the pool spent the whole time (the count of nodes stops at the pool, so a spent
-  pool is the sign that more is wanted) or no buffer is held, and the engine asks again, the samples too where they were lowered. The first buffers
-  of a view are a grant the frame loop waits for, as it waits for its targets: the frame is held and a capture waits, instead of showing the layers unsorted.
+  pool is the sign that more is wanted) or no buffer is held, and the engine asks again, the samples too where they were lowered. Before the
+  session's first image, the first buffers of a view are a grant the frame loop waits for, as it waits for its targets: the frame is held and a
+  capture waits, instead of showing the layers unsorted. After it — a first translucent layer brought later, the switch turned on — no frame is
+  held: the layers are blended in drawing order until the grant lands, a frame or two. The combination's pipelines are compiled with what no
+  frame waits for wherever the project sorts (`oitSortedPixels`), so a layer brought later finds them made.
 - The binding limit: the engine asks the adapter for its maximum storage-buffer binding and buffer size, so the cap is the adapter's own, read
   from the device; the engine does not state a figure. At that limit the pool buffer holds `limit / 24` nodes less the slots it owns, and the slots
   are split over the head buffer and the pool buffer so that the samples asked fit (`oitSplit`). For a limit of `2 GiB` and `4` samples: at
