@@ -11,6 +11,9 @@ import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 type Ledger = {
   compiles: Map<Promise<unknown>, { held: boolean; label: string }>
   held: number
+  /** The label of the last compile the frames wait for of those in flight, `null` with none
+   *  (`heldCompileLabel`): kept as they enter and leave, so a held frame reads it. */
+  heldLabel: string | null
   /** Who hears of a refused compile landing on a retry (`onRetryLanded`). */
   landings: Set<() => void>
   /** The compiles the device refused, not yet said (`takeRefusals`). */
@@ -30,6 +33,7 @@ const ledgerOf = (device: GPUDevice) => {
       (ledger = {
         compiles: new Map(),
         held: 0,
+        heldLabel: null,
         landings: new Set(),
         refusals: [],
         asked: 0,
@@ -191,16 +195,23 @@ export function track(
     ledger.lastAsked = label
   } else if (known.held || !held) return
   ledger.compiles.set(compile, { held, label })
-  if (held) ledger.held++
+  if (!held) return
+  ledger.held++
+  ledger.heldLabel = label
 }
 
-/** `compile` leaves `device`'s ledger: it settled, or its pipeline was made without it. */
+/** `compile` leaves `device`'s ledger: it settled, or its pipeline was made without it. A held one
+ *  hands the name of what the frames wait for to the last held one left (`heldLabel`). */
 function untrack(device: GPUDevice, compile: Promise<unknown>) {
   const ledger = ledgers.get(device),
     known = ledger?.compiles.get(compile)
   if (!ledger || !known) return
   ledger.compiles.delete(compile)
-  if (known.held) ledger.held--
+  if (!known.held) return
+  ledger.held--
+  ledger.heldLabel = null
+  if (ledger.held)
+    for (const { held, label } of ledger.compiles.values()) if (held) ledger.heldLabel = label
 }
 
 /** The compiles `device` was ever asked, each counted once as it entered the ledger (`track`): a
@@ -211,6 +222,11 @@ export const programsAsked = (device: GPUDevice | undefined) =>
 /** The label of the last compile `device` was asked (`programsAsked`), `null` before any. */
 export const lastProgramAsked = (device: GPUDevice | undefined) =>
   (device && ledgers.get(device)?.lastAsked) ?? null
+
+/** The label of the last compile the frames of `device` wait for of those in flight now, `null`
+ *  with none: a held frame records it (`recordHeld`), so it is read without allocating. */
+export const heldCompileLabel = (device: GPUDevice | undefined) =>
+  (device && ledgers.get(device)?.heldLabel) ?? null
 
 /** The labels of the compiles the frames of `device` wait for now, for a trace of why a frame was held. */
 export const heldCompiles = (device: GPUDevice | undefined) =>

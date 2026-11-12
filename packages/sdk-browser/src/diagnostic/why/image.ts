@@ -1,11 +1,13 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lowestBit, setBit } from '../../../../math/src/scalar/bits.ts'
 import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
+import { heldCompileLabel } from '../../lighting/deferred/compileLedger.ts'
 import { fileRow } from '../rowRing.ts'
 import { DEVICE_ANSWER, DRAWN_BECAUSE, EVERY_IMAGE_TERMS, FRAME_VERDICTS } from './names.ts'
 import {
   CAUSE_COUNTS,
   CAUSE_WORDS,
+  noteHeldCompile,
   REASON_COUNTS,
   ROLE_COUNTS,
   TERM_COUNTS,
@@ -41,7 +43,8 @@ function noteCauses(
 
 /** One image of the drawn view into the open record: its words in the ring, the answer it was
  *  held on (-1 none) and, held on targets refused, the wait before they are asked again, and its
- *  counts under its view's role. Integers only, nothing made; closed, one test. */
+ *  counts under its view's role. Integers only, nothing made; closed, one test. Where its words
+ *  start in the ring, -1 closed. */
 function noteImage(
   rt: WebgpuPagesRuntime,
   verdict: number,
@@ -51,7 +54,7 @@ function noteImage(
 ) {
   const { run } = rt,
     { why } = run.gate
-  if (!why?.ring.starts.length) return
+  if (!why?.ring.starts.length) return -1
   const view = rt.views.active,
     at = fileRow(why.ring),
     ring = why.ring.rows!,
@@ -75,6 +78,7 @@ function noteImage(
   // A term that drew the image is its reason: the terms open `DRAWN_BECAUSE`.
   if (because >= 0 && because < EVERY_IMAGE_TERMS.length) counts[from + TERM_COUNTS.at + because]++
   noteCauses(why, ring, at + WHY_WORD.causes, run.gate.hold, from + CAUSE_COUNTS.at)
+  return at
 }
 
 /**
@@ -97,11 +101,15 @@ export function recordDrawn(
 
 /** A held image of the drawn view: its verdict published, drawn for nothing (`null`), and kept
  *  in the record while a reader is open (`recordDrawn`) with the answer it was held on
- *  (`run.heldOn`). */
+ *  (`run.heldOn`) — held on `pipelines`, with the label of the compile it waited for
+ *  (`heldCompileLabel`, a string the ledger holds): what asked it held, by name. */
 export function recordHeld(rt: WebgpuPagesRuntime, verdict: number) {
-  rt.run.frameVerdict = FRAME_VERDICTS[verdict]
-  rt.run.drawnBecause = null
-  noteImage(rt, verdict, -1, 0, rt.run.heldOn)
+  const { run } = rt
+  run.frameVerdict = FRAME_VERDICTS[verdict]
+  run.drawnBecause = null
+  const at = noteImage(rt, verdict, -1, 0, run.heldOn)
+  if (at >= 0 && run.heldOn === DEVICE_ANSWER.pipelines)
+    noteHeldCompile(run.gate.why!, at, heldCompileLabel(rt.gpu.device))
 }
 
 /**
