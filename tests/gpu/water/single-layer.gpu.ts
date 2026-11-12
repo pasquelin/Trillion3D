@@ -4,7 +4,8 @@
 // water where it stands — the front pass drawn with the volume in the world —, and beside a pane whose fog is laid per
 // vertex. No device error, no refused pipeline, no engine warning. Every case is printed first — its pixels, what the
 // devices and the console said, the stages past their device's limits and the counts of the water's, the front's and
-// the object shadow's stages —, then held to its expectations. On the profile `TRILLION3D_PROOF_PROFILE` names
+// the object shadow's stages, when its world was ready, drew its first frame and held its image (`ms`) —, then held to
+// its expectations. On the profile `TRILLION3D_PROOF_PROFILE` names
 // (`tests/kit/device/proofProfile.ts`): the GPU's own by default, WebGPU's default limits with `mobile`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
