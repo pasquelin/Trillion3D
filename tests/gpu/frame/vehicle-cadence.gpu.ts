@@ -68,12 +68,30 @@ for (const pixelRatio of [1, 3])
       `'timestamp-query' granted: ${JUDGED} frames under way are judged, each placed by the engine's GPU timer, yet the world drew ${under.length} in ${result.refreshes} refreshes past its first frame (after an opening of ${result.opening}), the timer read ${frames.length}: ${JSON.stringify(result.timer)}`,
     )
     assert.ok(result.speed! > 5, `driven: ${result.speed} m/s`)
+    // Every reading first, printed whole, then judged: a check that fails hides none after it.
     // Steady: one interval between the images shown.
     const intervals = frames.slice(1).map((frame, i) => Math.round(frame.shown - frames[i].shown))
     const counts = tally(intervals)
     const [mode, kept] = [...counts].sort((a, b) => b[1] - a[1])[0]
     // The refreshes from each frame's start to its image shown: one more for an image made late.
     const delays = tally(frames.map((frame) => Math.round(frame.shown - frame.drawn)))
+    // Smooth: every frame steps the world by the display's time from the frame before's start to
+    // its own; how late the display shows each image is the display's (`delays`).
+    let strayed = 0
+    for (let i = 1; i < frames.length; i++) {
+      const lived = (frames[i].drawn - frames[i - 1].drawn) * REFRESH
+      if (Math.abs(frames[i].delta * 1000 - lived) >= 1e-6) strayed++
+    }
+    // The car's speed from frame to frame does not jump: a tenth at most from one image to the next.
+    const speeds = frames.slice(1).map((frame, i) => {
+      const [x, y, z] = frame.at.map((v, c) => v - frames[i].at[c])
+      return length3(x, y, z) / frame.delta
+    })
+    let even = 0
+    for (let i = 1; i < speeds.length; i++)
+      if (Math.abs(speeds[i] / speeds[i - 1] - 1) <= 0.1) even++
+    // The chase camera aims at the car as drawn.
+    const aim = maxOf(frames.map((frame) => frame.aim))
     console.log(
       JSON.stringify({
         pixelRatio,
@@ -88,34 +106,20 @@ for (const pixelRatio of [1, 3])
           frames.map((frame) => frame.gpu),
           0.5,
         ),
+        strayed,
+        even: `${even} of ${speeds.length - 1}`,
+        aim,
       }),
     )
     assert.ok(
       kept >= STEADY * intervals.length,
       `steady at ${mode}: ${kept} of ${intervals.length}: ${JSON.stringify(result.timer)}`,
     )
-    // Smooth: every frame steps the world by the display's time from the frame before's start to
-    // its own; how late the display shows each image is the display's (`delays`).
-    let strayed = 0
-    for (let i = 1; i < frames.length; i++) {
-      const lived = (frames[i].drawn - frames[i - 1].drawn) * REFRESH
-      if (Math.abs(frames[i].delta * 1000 - lived) >= 1e-6) strayed++
-    }
     assert.equal(
       strayed,
       0,
       `the world's step is the display's time from frame to frame: ${strayed} of ${frames.length - 1} strayed`,
     )
-    // The car's speed from frame to frame does not jump: a tenth at most from one image to the next.
-    const speeds = frames.slice(1).map((frame, i) => {
-      const [x, y, z] = frame.at.map((v, c) => v - frames[i].at[c])
-      return length3(x, y, z) / frame.delta
-    })
-    let even = 0
-    for (let i = 1; i < speeds.length; i++)
-      if (Math.abs(speeds[i] / speeds[i - 1] - 1) <= 0.1) even++
     assert.ok(even >= STEADY * (speeds.length - 1), `even speed: ${even} of ${speeds.length - 1}`)
-    // The chase camera aims at the car as drawn.
-    const aim = maxOf(frames.map((frame) => frame.aim))
     assert.ok(aim < 1e-4, `the camera aims at the drawn car: ${aim} rad off`)
   })
