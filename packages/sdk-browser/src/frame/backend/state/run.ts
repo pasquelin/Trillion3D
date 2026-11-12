@@ -164,6 +164,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  (`programsAsked`, `../../loop/firstImage.ts`): those asked since are late
    *  (`FrameMetrics.programsAskedLate`). */
   programsAskedBefore: number
+  /** The images, every view's, submitted in parts since the session opened, cut at their fills
+   *  (`FrameMetrics.imagesCut`, `../../render/imageCut.ts`), and the parts the queue took of them
+   *  (`imageCutParts`): moved by a cut image alone (`takeImage`, `../../render/encoder.ts`). */
+  imagesCut: number
+  imageCutParts: number
   /** True while every image is drawn and none is presented (`../../loop/firstImage.ts`), every
    *  view's: until the main view has loaded once (`initialLoad`), and while a partition's load
    *  blocks on slow streaming (`streamingBlocks`). */
