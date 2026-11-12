@@ -104,6 +104,40 @@ test('an entry written in place lets go of the key of the values it held', () =>
   assert.equal(table.writeValues(lamp), false, 'another write pending: read again')
 })
 
+test('a vector written with the numbers the entry holds is no write; one written in place in its own array is', () => {
+  const table = createWorldMaterials()
+  const g = material.graph('surface')
+  g.output('baseColor', g.vectorParameter('tint', [1, 1, 1, 1]))
+  const lamp = material.meshStandard({ graph: g })
+  const entry = table.entryOf(lamp)
+  g.set('tint', [1, 0, 0, 1])
+  table.writeValues(lamp)
+  assert.deepEqual(table.takeRepainted(), [{ entry, values: true }], 'other numbers: written')
+  g.set('tint', [1, 0, 0, 1])
+  assert.equal(table.writeValues(lamp), true)
+  assert.deepEqual(table.takeRepainted(), [], 'a new array of the same numbers: nothing written')
+  const tint = [0, 1, 0, 1]
+  g.set('tint', tint)
+  table.writeValues(lamp)
+  table.takeRepainted()
+  tint[0] = 1
+  g.set('tint', tint)
+  table.writeValues(lamp)
+  assert.deepEqual(
+    table.takeRepainted(),
+    [{ entry, values: true }],
+    'its own array written in place: written',
+  )
+  assert.deepEqual(entry.material.graph!.values.get('tint'), [1, 1, 0, 1])
+  g.set('tint', tint)
+  table.writeValues(lamp)
+  assert.deepEqual(
+    table.takeRepainted(),
+    [],
+    'its own array again, unchanged: the entry keeps a copy',
+  )
+})
+
 test('values the table cannot take in place are read again as any write', async (t) => {
   const wind = material.parameterCollection('Breeze', { strength: 0.5 })
   t.after(() => wind.dispose())
