@@ -133,12 +133,10 @@ function notWholeCounts(drawn: readonly FrameRecord[]) {
 }
 export type NotWholeFrames = ReturnType<typeof notWholeCounts>
 
-/** The drawn frames of `frames` whose window lasted twice the median of the drawn ones', each by
- *  its rank with what it made or sent — a pipeline compiled, memory made, bytes uploaded — that
- *  the other frames did not. */
-function hitchesOf(frames: readonly FrameRecord[]) {
-  const drawn = frames.filter((frame) => frame.drawn)
-  const wall = spread(drawn.map((frame) => frame.wallMs))?.median ?? Infinity
+/** The drawn frames of `frames` whose window lasted twice `wall`, the median of the drawn ones',
+ *  each by its rank with what it made or sent — a pipeline compiled, memory made, bytes uploaded —
+ *  that the other frames did not. */
+function hitchesOf(frames: readonly FrameRecord[], wall: number) {
   return frames.flatMap((frame, i) =>
     frame.drawn && frame.wallMs > 2 * wall
       ? [
@@ -166,7 +164,8 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
   const drawn = frames.filter((frame) => frame.drawn)
   const complete = drawn.filter((frame) => frame.gpu?.notWhole === null)
   const gpu = complete.map((frame) => frame.gpu!.unionMs)
-  const hitches = hitchesOf(frames)
+  const wallMs = spread(drawn.map((frame) => frame.wallMs))
+  const hitches = hitchesOf(frames, wallMs?.median ?? Infinity)
   const lastDrawn = frames.findLastIndex((frame) => frame.drawn)
   return {
     frames: frames.length,
@@ -187,7 +186,7 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
       }),
     ) as Record<string, number>,
     cpuMs: spread(drawn.map((frame) => frame.cpuMs)),
-    wallMs: spread(drawn.map((frame) => frame.wallMs)),
+    wallMs,
     loopMs: spread(drawn.map((frame) => frame.loopMs)),
     engineGpuMs: spread(samplesOf(drawn).map(sampleTotal)),
     engineFrameGpuMs: spread(drawn.map((frame) => frame.engineGpuMs ?? NaN)),
