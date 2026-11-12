@@ -33,10 +33,11 @@ tables](../format/prepared-scene-tables.md#prepared-scene-tables)).
 
 **What is left out.** An event is left out when its `name` is not a text of one character or more,
 when its `time` is not a number of 0 or more, or when it has a `duration` that is not a number of 0
-or more; `events` is ignored whole when it is not a list. An `events` or a `duration` of `null`
+or more; `events` is ignored whole when it is not a list, and when its clip has no length (its
+keys all at 0), which plays no clock and so would tell none. An `events` or a `duration` of `null`
 counts as none written. Each is reported as an `ANIMATION_EVENT_IGNORED` warning (T3D-W246) on the
-compile's `tables` step, naming the animation and the event; the clip, its other events and the job
-go on.
+compile's `tables` step, naming the animation and the event's place in its list; the clip, its
+other events and the job go on.
 
 **Past the clip's end.** glTF makes a clip as long as its last key. An event at or after that end
 is moved onto it, so it is told as each lap ends rather than never, as Unreal moves a notify past
@@ -49,6 +50,11 @@ clip's `duration` as its length: a track that ends earlier is held to it, one wi
 cut there. A clip none of whose tracks the export writes — a clip of events alone — keeps its
 length on a channel that moves no node (glTF's `target.node` left out), which other glTF
 readers skip. The compiler counts that channel's last key in the clip's length and plays nothing
-on it: played beside a walk, such a clip leaves the walk its whole travel. An event the compiler
+on it: played beside a walk, such a clip leaves the walk its whole travel. A channel whose target
+an extension names (`KHR_animation_pointer`, a material's or a light's value animated) is that
+extension's, which the engine does not play: as glTF counts only the channels a reader does not
+ignore, its keys lengthen no clip. A channel of no node whose keys do not read is left out of the
+length and reported as an `ANIMATION_LENGTH_IGNORED` warning (T3D-W247) naming the animation and
+the channel. An event the compiler
 would leave out is not written; the export lists it in `skipped` (`animation-event`, its field
 `events[i]`).
