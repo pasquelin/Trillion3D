@@ -78,7 +78,9 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   in the last place (on Apple's GPU the rasterizer's depth and the fragment's `position.z` differ by
   that unit on about 2 % of the pixels). Two different surfaces laid exactly in one plane with no
   layer between them fight, as they did before the stage, their winner per pixel unspecified; a
-  coplanar layer or a line's layer keeps the winner. Software writes two 32-bit planes, a depth key by `atomicMax`,
+  coplanar layer or a line's layer keeps the winner. Software writes two 32-bit planes, a depth key by `atomicMax`
+  (an opaque row's without reading the pixel first, as the reference's fixed-function write; a cutout row's
+  after a read that lets a hidden fragment leave before its mask),
   then, once both passes' depths are down, the identifier of each fragment whose key is the pixel's, by
   `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier.
 

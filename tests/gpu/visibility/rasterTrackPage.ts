@@ -17,8 +17,9 @@ import { heldTargets, inWorld, raised } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
 import type { TargetReading } from './readings.ts'
 
-/** A world's variant: drawn as the lots draw (`lot`), or without one of their steps. */
-export type RasterVariant = 'lot' | 'unordered'
+/** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
+ *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`). */
+export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque'
 
 /** What a world read: its targets; how many modules of the software raster its device made, how many rewrites took and the ones
  *  whose step's text a module lacked; its errors. */
@@ -38,6 +39,13 @@ const RASTER_MODULE = 'Trillion3D software raster'
 const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
   lot: [],
   unordered: [],
+  readsOpaque: [
+    {
+      label: RASTER_MODULE,
+      lot: '(ids||cutout)&&!visPasses(offset,key,ids)',
+      before: '!visPasses(offset,key,ids)',
+    },
+  ],
 }
 
 /** The rewrites of the world opening now, and what its device made. */
