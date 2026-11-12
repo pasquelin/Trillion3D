@@ -1,6 +1,7 @@
 // A play starts from the same instant: the clock stands still while the pages arrive, and the loading is over when its counters have been quiet;
 // the engine's frame time is read by one reader across the loading, one per segment, never one a frame, each frame's image matched by its number;
-// a frame held empty paces the next at the clock's step.
+// a frame held empty paces the next at the clock's step; what a segment does between its frames
+// lies in no frame's window.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -101,6 +102,14 @@ test('the loading keeps one reader of the frame time open across its frames, nev
   const { rig, heard } = quietRig()
   await settleLoading(rig, createClock(), 60_000)
   assert.deepEqual(heard, ['open', 'close'])
+})
+
+test('what a segment does between its frames runs before each frame’s window opens', async () => {
+  const { rig } = quietRig()
+  const order: string[] = []
+  ;(rig.gpu.timer as unknown as { open: () => void }).open = () => void order.push('window')
+  await runFrames({ ...rig, between: () => void order.push('between') }, createClock(), 2)
+  assert.deepEqual(order, ['between', 'window', 'between', 'window'])
 })
 
 test('a segment reads its frame time once, after its samples landed', async () => {

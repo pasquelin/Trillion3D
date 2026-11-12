@@ -45,23 +45,37 @@ export async function gpuBusy(samples = 8, everyMs = 250) {
   return { ...reading, busy: reading.median > BUSY_PERCENT }
 }
 
-/** The gauge read every `everyMs` while the caller works, without stopping its event loop: `stop()`
- *  gives the readings' median, highest and count (`null` for none). Through a segment it reads the
- *  whole device's use, the bench's own frames included: how busy the GPU was, not by whom. The
- *  bench cannot take its own share out: the figure is the accelerator's, its averaging its own,
- *  and the bench times only the passes it wraps in a frame, never its own commands. */
-export function watchGpu(everyMs = 500) {
+/** Starts one reading of the gauge without stopping the event loop: `done` takes the share once
+ *  `ioreg` answers, `null` where it says none. */
+const ioregReading = (done: (value: number | null) => void) =>
+  void execFile('ioreg', IOREG, { encoding: 'utf8' }, (error, text) =>
+    done(error ? null : utilizationOf(text)),
+  )
+
+/** The gauge read through a stretch of frames: `between()`, called between two frames, in no
+ *  frame's window, starts a reading (`take`) once `everyMs` passed since the last began and none is
+ *  out — starting a process costs the main thread time a frame would count as its own, and only
+ *  the answer, a few kilobytes, lands in one; `stop()` gives the readings' median, highest and
+ *  count (`null` for none). Through a segment it reads the whole device's use, the bench's own
+ *  frames included: how busy the GPU was, not by whom. The bench cannot take its own share out: the
+ *  figure is the accelerator's, its averaging its own, and the bench times only the passes it wraps
+ *  in a frame, never its own commands. */
+export function watchGpu(everyMs = 500, take = ioregReading) {
   const read: number[] = []
-  const take = () =>
-    execFile('ioreg', IOREG, { encoding: 'utf8' }, (error, text) => {
-      const value = error ? null : utilizationOf(text)
-      if (value !== null) read.push(value)
-    })
-  take()
-  const timer = setInterval(take, everyMs)
+  let last = -Infinity,
+    out = false
   return {
+    between() {
+      const now = performance.now()
+      if (out || now - last < everyMs) return
+      last = now
+      out = true
+      take((value) => {
+        out = false
+        if (value !== null) read.push(value)
+      })
+    },
     stop() {
-      clearInterval(timer)
       if (!read.length) return null
       return { ...readingOf(read), n: read.length }
     },
