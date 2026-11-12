@@ -35,6 +35,11 @@ after(() => {
 
 export type Open = NonNullable<Parameters<typeof createWorldRuntime>[0]['open']>
 
+/** The notices each runtime made here says on (`runtimeOf`). */
+const noticesByRuntime = new WeakMap<object, ReturnType<typeof createWorldNotices>>()
+/** The notices `runtime`, made by `runtimeOf`, says on: what a proof of their closing says on. */
+export const noticesOf = (runtime: object) => noticesByRuntime.get(runtime)
+
 /** A runtime on a canvas stand-in, whose every failure is handed to `failed`; `more` sets the
  *  inputs a test reads itself (the page's camera, the loads in flight). Its notices close when it
  *  is disposed, as a world's close when it stops (`handles.ts`, `worldDiagnostic`): what its work
@@ -66,6 +71,7 @@ export function runtimeOf(
     ...more,
   })
   openNotices.add(notices)
+  noticesByRuntime.set(runtime, notices)
   const dispose = runtime.dispose
   runtime.dispose = () => {
     try {
