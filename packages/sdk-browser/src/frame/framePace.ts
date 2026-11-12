@@ -111,7 +111,7 @@ export function createFramePace() {
     /** The costs as `measure` last read them, ms; the rise they read (`trendOf`); the reading
      *  carried by it to the last frame begun before the next cost is known (`carry`). */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
-    trend: { slope: 0, every: 0 } as Trend,
+    trend: { slope: 0, falls: false, every: 0 } as Trend,
     coming: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The reading moved by its noise, either way (`turned`), then the costs to come raised by it
      *  (`within`). */
@@ -152,6 +152,7 @@ export function resetPace(p: FramePace) {
   p.ahead = 0
   p.late = false
   p.trend.slope = p.trend.every = 0
+  p.trend.falls = false
   clearRing(p.frames)
   clearRing(p.costs)
 }
@@ -270,7 +271,7 @@ function comingOf(p: FramePace, period: number) {
  * a reading that crosses one of them and back within its noise turns nothing: one turn a crossing.
  * (Out of its reach, the schedule leaves it at once: `within`.)
  *
- * - Past its upper edge (`upward`): to the later delay.
+ * - Past its upper edge (`upward`), never while a fall is read: to the later delay.
  * - Under an earlier delay's edge, with no frame of the window late and no rise read — a delay
  *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
@@ -294,10 +295,13 @@ function turned(
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 
-/** Whether `delay` is past its upper edge: the reading — lowered by its noise but where a rise is
- *  read — holds no schedule under `delay` refreshes there with no margin, and shows `LATER_GAIN`
- *  more images at a later delay, into `fit`, than its least at `delay` (`better`). A cost that falls
- *  never passes it: the least at a delay only grows with the cost. */
+/** Whether `delay` is past its upper edge: no fall is read, the reading — lowered by its noise but
+ *  where a rise is read — holds no schedule under `delay` refreshes there with no margin, and it
+ *  shows `LATER_GAIN` more images at a later delay, into `fit`, than its least at `delay`
+ *  (`better`). Never on a fall: where the delay holds only its whole refreshes, a later delay's
+ *  least shrinks as the cost falls and its count passes the delay's — 24 ms at 120 Hz is whole 3
+ *  at delay 3 to the bit, and at 23.8 ms delay 4's held 2.91 shows 3 % more. A delay that no longer
+ *  holds the costs at all is left by its schedule (`within`). */
 function upward(
   p: FramePace,
   delay: number,
@@ -307,6 +311,7 @@ function upward(
   most: number,
 ) {
   const { reading, moved, fit, same, slotted } = p
+  if (p.trend.falls) return false
   shift(reading, p.trend.slope > 0 ? 0 : -noise, moved)
   if (stay(delay, moved, period, 0, slotted, held, same).spacing < delay) return false
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
