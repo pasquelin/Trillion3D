@@ -7,8 +7,10 @@
 // told the change once more. A crowd's state is decided for every view on screen, the finest any
 // asks (`votersOf`, `animatesForAny`). Red without it: two still views on either side of its screen
 // size switched it at each image, which told a change each time. Only a view that draws the crowd
-// votes for it: red where a parked view, or a view whose cut keeps other objects (the six faces of
-// the sky meshes' capture), voted for a crowd it never draws.
+// votes for it (`votesFor`): red where a parked view, a view whose cut keeps other objects, or a face
+// of the sky meshes' capture whose cut keeps every root (a sky surface with no node) but whose image
+// is sky surfaces alone, voted for a crowd it never draws. An image whose view draws no banked crowd
+// plays nothing: red where it played the tracks for the views kept, work a still view paid again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -36,17 +38,21 @@ const camAt = (distance: number) =>
     eye: [0, 0, distance],
   }) as unknown as EngineCamera
 
+/** A face of the sky meshes' capture: its image is the sky surfaces alone (`encodeVis.ts`). */
+const SKY_FACE = { skyMeshCapture: { depthBuffer: false, empty: () => {} } }
+
 /** One unit cube playing the one track of a bank — a second long, looping where `looping`, of
  *  screen size `size` (negative: it animates at any distance, `animates`) — on the deformation's
  *  runtime (`deformationRuntime`), whose main view looks through `main` and whose persistent views
- *  through `beside`, those `parked` drawing nothing for now. `drawn` steps the world by each of its
- *  seconds, then draws the deformation of an image of the view at `cam`: the boxes its shadows are
- *  told of; `image` an image of the main view. */
+ *  through `beside`, those `parked` drawing nothing for now, each with the `overrides` of its
+ *  passes. `drawn` steps the world by each of its seconds, then draws the deformation of an image of
+ *  the view at `cam` (a capture's own where no view looks through it): the boxes its shadows are
+ *  told of; `image` an image of the main view; `plays` the times the tracks were played. */
 function crowd(
   looping: boolean,
   size = -1,
   main = camAt(5),
-  beside: { cam: EngineCamera; parked?: boolean }[] = [],
+  beside: { cam: EngineCamera; parked?: boolean; overrides?: typeof SKY_FACE }[] = [],
 ) {
   const decoded: DecodedBanks = {
     bakes: [{ joints: 1, frames: 25, inverseAt: 0, keysAt: 12, rate: 24 }],
@@ -81,19 +87,25 @@ function crowd(
     update: () => frame.update(),
   }
   const { rt, changed } = deformationRuntime(world, frame, [root], { vis: { deformation } })
-  // Every view draws every root: no cut's filter leaves one out (`castersFilter`).
-  const views = {
-    main: { cam: main, run: {} },
-    persistent: beside.map((view) => ({ ...view, run: {} })),
-  }
+  // No cut's filter leaves a root out (`castersFilter`): a view draws what its overrides draw.
+  const kept = [
+    { cam: main, run: {}, overrides: {} },
+    ...beside.map((view) => ({ overrides: {}, ...view, run: {} })),
+  ]
+  const views = { main: kept[0], persistent: kept.slice(1), active: kept[0] }
   Object.assign(rt, { context: {}, views })
+  let plays = 0
+  const play = tracks.play
+  tracks.play = (...args) => (plays++, play(...args))
   const drawn = (cam: EngineCamera, ...steps: number[]) => {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
+    views.active = kept.find((view) => view.cam === cam) ?? { cam, run: {}, overrides: {} }
     const before = changed.length
     updateWebgpuDeformation(rt, cam)
     return changed.length - before
   }
-  return { drawn, image: (...steps: number[]) => drawn(main, ...steps), tracks }
+  const image = (...steps: number[]) => drawn(main, ...steps)
+  return { drawn, image, tracks, plays: () => plays }
 }
 
 test('a track that ends while frames are not drawn stales its crowd’s shadows at the first image drawn after, once; a finished track stales nothing more', () => {
@@ -134,7 +146,9 @@ test('a view votes for the crowds it draws alone: a parked view, a view whose cu
   assert.equal(parked.image(0.25, 0.25), 0, 'no change: it stays on its rest pages')
   // A view whose cut keeps other objects (`castersFilter`, a face of the sky meshes' capture).
   const { tracks } = crowd(false, 0.5, far)
-  const voter = (eye: ArrayLike<number>, hidden?: Uint32Array) => ({ eye, multiple2: 1, hidden })
+  const voter = (eye: ArrayLike<number>, hidden?: Uint32Array) => ({
+    ...{ eye, multiple2: 1, hidden, skyAlone: false },
+  })
   tracks.write(1, true)
   tracks.play([voter(far.eye), voter(near.eye, new Uint32Array([1]))], -1)
   assert.equal(tracks.roots[0].flipped, false, 'the near view leaves it out: its rest pages')
@@ -144,4 +158,19 @@ test('a view votes for the crowds it draws alone: a parked view, a view whose cu
   // their state back, then nothing more.
   const capture = crowd(false, 0.5, far)
   assert.deepEqual([capture.drawn(near, 0.25), capture.image(0.25), capture.image(0.25)], [1, 1, 0])
+})
+
+test('a face of the sky meshes’ capture draws sky surfaces alone: near a crowd its cut keeps, it votes none and its image plays nothing; a crowd that wears a sky surface it votes for', () => {
+  const near = camAt(2),
+    far = camAt(10)
+  // Its cut keeps every root (a sky surface with no node, `skyOpen`), the crowd 2 units away.
+  const face = crowd(false, 0.5, far, [{ cam: near, overrides: SKY_FACE }])
+  const images = [face.drawn(near, 0.25), face.image(0.25), face.drawn(near, 0.25)]
+  assert.deepEqual(images, [0, 0, 0], 'no change: the crowd stays on its rest pages')
+  assert.equal(face.plays(), 1, 'played for the main image alone')
+  // A crowd that wears a sky surface: the face draws it, and votes for it.
+  const sky = crowd(false, 0.5, far, [{ cam: near, overrides: SKY_FACE }])
+  sky.tracks.roots[0].root.worn = { surface: { sky: true } } as never
+  assert.deepEqual([sky.drawn(near, 0.25), sky.image(0.25)], [1, 1])
+  assert.equal(sky.plays(), 2)
 })

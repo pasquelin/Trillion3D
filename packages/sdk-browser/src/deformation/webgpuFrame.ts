@@ -7,10 +7,11 @@ import { holdReach } from './halfFloat.ts'
 import { updateWavePages } from './wavePages.ts'
 import { followRootBlocks } from './outputs.ts'
 import type { SessionDeformation } from './session.ts'
-import type { BankVoter } from './bankTracks.ts'
+import { votesFor, type BankVoter } from './bankTracks.ts'
 import type { SelectionUniforms } from '../gpu/core/selection.ts'
 import { castersFilter } from '../frame/render/cutViewSet.ts'
-import { hasBit } from '../../../math/src/scalar/bits.ts'
+import type { ViewOverrides } from '../frame/backend/state/viewOverrides.ts'
+import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 
 /** The animation's setting `field` the session holds (`animationOptions.ts`), by its one
  *  resolver, read at each frame. */
@@ -27,44 +28,59 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
 }
 
 /** The views a banked root's state is decided for (`createBankTracks().play`), rewritten each image
- *  — a view votes for the roots it draws, and only for those —: the drawn view, through `cam` (a
- *  capture's too, for its own image), and the last of every view kept on screen, the main one and
- *  each persistent one that draws (not `parked`). Each vote holds the view's eye, its screen multiple
- *  squared, and the roots its cut leaves out by its lists (`castersFilter`: a face of the sky
- *  meshes' capture keeps the sky's nodes alone, the custom depth's view the objects that ask for it),
- *  read where the view keeps its cut (`selectionUniforms`: the gate's while it is drawn). */
+ *  — a view votes for the roots it draws, and only for those (`votesFor`) —: the drawn view, through
+ *  `cam` (a capture's too, for its own image), and the last of every view kept on screen, the main
+ *  one and each persistent one that draws (not `parked`). Each vote holds the view's eye, its screen
+ *  multiple squared, the roots its cut leaves out by its lists (`castersFilter`: the custom depth's
+ *  view keeps the objects that ask for it, a face of the sky meshes' capture the sky's nodes where
+ *  each sky surface has one), read where the view keeps its cut (`selectionUniforms`: the gate's
+ *  while it is drawn), and whether its image is sky surfaces alone (`skyMeshCapture`, the one
+ *  override its draw reads to draw them alone, `encodeVis.ts`). */
 const voters: BankVoter[] = []
 let votes = 0
 
-/** The next vote: the view through `cam`, whose cut's uniforms are `uniforms`. */
-function vote(cam: EngineCamera, uniforms: SelectionUniforms | undefined) {
-  const voter = (voters[votes++] ??= { eye: cam.eye, multiple2: 0, hidden: undefined })
+/** The next vote: the view through `cam`, whose cut's uniforms are `uniforms` and whose passes
+ *  `overrides` turns off or forces. */
+function vote(
+  cam: EngineCamera,
+  uniforms: SelectionUniforms | undefined,
+  overrides: ViewOverrides,
+) {
+  const voter = (voters[votes++] ??= {
+    eye: cam.eye,
+    multiple2: 0,
+    hidden: undefined,
+    skyAlone: false,
+  })
   const p = cam.projection,
     multiple = Math.max(p[0], p[5])
   voter.eye = cam.eye
   voter.multiple2 = multiple * multiple
   voter.hidden = uniforms && castersFilter(uniforms)
+  voter.skyAlone = !!overrides.skyMeshCapture
 }
 
 function votersOf(rt: WebgpuPagesRuntime, cam: EngineCamera) {
-  const { main, persistent } = rt.views
+  const { main, persistent, active } = rt.views
   votes = 0
-  vote(cam, rt.run.selectionUniforms)
-  if (main.cam !== cam) vote(main.cam, main.run.selectionUniforms)
+  vote(cam, rt.run.selectionUniforms, active.overrides)
+  if (main.cam !== cam) vote(main.cam, main.run.selectionUniforms, main.overrides)
   for (let k = 0; k < persistent.length; k++) {
     const view = persistent[k]
-    if (!view.parked && view.cam !== cam) vote(view.cam, view.run.selectionUniforms)
+    if (!view.parked && view.cam !== cam) vote(view.cam, view.run.selectionUniforms, view.overrides)
   }
   voters.length = votes
   return voters
 }
 
-/** Whether the view of the vote `drawn` draws none of the banked `roots`: a face of the sky
- *  meshes' capture, a view kept to other objects. */
-function drawsNone(drawn: BankVoter, roots: readonly { rank: number }[]) {
-  const { hidden } = drawn
-  if (!hidden) return false
-  for (let k = 0; k < roots.length; k++) if (!hasBit(hidden, roots[k].rank)) return false
+/** Whether the view of the vote `drawn` draws none of the banked `roots` (`votesFor`): a face of
+ *  the sky meshes' capture, a view kept to other objects. */
+function drawsNone(
+  drawn: BankVoter,
+  roots: readonly { rank: number; root: ClusterRoot<PageRec> }[],
+) {
+  for (let k = 0; k < roots.length; k++)
+    if (votesFor(drawn, roots[k].root, roots[k].rank)) return false
   return true
 }
 

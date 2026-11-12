@@ -187,19 +187,29 @@ function keepPoses(t: TrackTable) {
 }
 
 /** A view a banked root's state is decided for (`play`): its eye, the square of its projection's
- *  screen multiple (`animates`), and the bits of the roots it does not draw (`castersFilter`), none
- *  where it draws them all. A view votes for the roots it draws, and only for those. */
+ *  screen multiple (`animates`), the bits of the roots its cut leaves out (`castersFilter`), none
+ *  where it keeps them all, and whether it draws sky surfaces alone (`skyAlone`: a face of the sky
+ *  meshes' capture, `ViewOverrides.skyMeshCapture`). A view votes for the roots it draws, and only
+ *  for those (`votesFor`). */
 export type BankVoter = {
   eye: ArrayLike<number>
   multiple2: number
   hidden: Uint32Array | undefined
+  skyAlone: boolean
 }
 
+/** Whether `voter` draws root `rank`, `root`: its cut keeps it, and the view draws what the root
+ *  wears — a view of sky surfaces alone draws a root that wears one (`RootWorn`), no other, whatever
+ *  its cut keeps (all of it where a sky surface has no node, `skyOpen`). */
+export const votesFor = (voter: BankVoter, root: ClusterRoot<PageRec>, rank: number) =>
+  !(voter.hidden && hasBit(voter.hidden, rank)) &&
+  (!voter.skyAlone || root.worn?.surface.sky === true)
+
 /** Whether root `rank`, `root`, playing `track` animates for one of the `voters` that draw it
- *  (`animates`): the finest any of them asks. It is the one state every view draws the root in and
- *  every shadow holds of it: the root's rows read one record, the camera's rasters and the shadows'
- *  alike, in every image. The reference also poses a skinned mesh once a frame, at the finest level
- *  its views ask. */
+ *  (`votesFor`, `animates`): the finest any of them asks. It is the one state every view draws the
+ *  root in and every shadow holds of it: the root's rows read one record, the camera's rasters and
+ *  the shadows' alike, in every image. The reference also poses a skinned mesh once a frame, at the
+ *  finest level its views ask. */
 function animatesForAny(
   root: ClusterRoot<PageRec>,
   rank: number,
@@ -208,9 +218,9 @@ function animatesForAny(
   minScreenSize: number,
 ) {
   for (let k = 0; k < voters.length; k++) {
-    const { eye, multiple2, hidden } = voters[k]
-    if (hidden && hasBit(hidden, rank)) continue
-    if (animates(root, track, multiple2, eye, minScreenSize)) return true
+    const voter = voters[k]
+    if (!votesFor(voter, root, rank)) continue
+    if (animates(root, track, voter.multiple2, voter.eye, minScreenSize)) return true
   }
   return false
 }
