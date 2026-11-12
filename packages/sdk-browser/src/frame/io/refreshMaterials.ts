@@ -15,7 +15,6 @@ import type { PageMaterials } from '../../geometry/pages/pageMesh.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import { pagesBlend } from '../../geometry/selection/collectBlend.ts'
 import { blendRefusal } from '../../blend/growth.ts'
-import { NO_ROWS } from '../../placement/append/webgpuAppend.ts'
 import {
   classMoveWearers,
   movesPasses,
@@ -31,6 +30,12 @@ function surfaceAfter(alpha: AlphaChange, source: DrawSource) {
   return { transparent: alpha.to === 'blend', transmission, water }
 }
 
+/** Why a drawable no rows place enters, leaves or takes another surface in the blended pass no
+ *  more inside the session: the open laid that pass out, and only a source its rows place joins
+ *  the session again. */
+const LAID_OUT_AT_OPEN =
+  'its forward pass is laid out when the session opens, and no rows place it to join it again'
+
 /**
  * Opaque and masked clusters are drawn by the same visibility passes, told apart by the flag and
  * cutoff the cluster records' writer rereads off the surface (`../../geometry/clusters/infoWrite.ts`),
@@ -39,7 +44,7 @@ function surfaceAfter(alpha: AlphaChange, source: DrawSource) {
  * out of the blended pass — or, drawn blended, given another surface, which its copies wear —
  * joins the session again in its new class (`../../placement/append/classMove.ts`), the old class
  * drawn until the new one has joined. Refused by name, before any write: a drawable no rows place,
- * which no join takes (`NO_ROWS`), and one moved into the blended pass of a session whose blend
+ * which no join takes (`LAID_OUT_AT_OPEN`), and one moved into the blended pass of a session whose blend
  * pass was refused (`blendRefusal`). A drawable whose primitive the session does not draw yet joins
  * in what it wears when it comes.
  */
@@ -53,7 +58,7 @@ export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaC
       then = pagesBlend(primitive, surfaceAfter(alpha, source))
     // Out of the blended pass before and after, or in it, its surface written in place.
     if ((!now && !then) || (now && then && !isAssignment(alpha))) continue
-    if (!source.rows) return NO_ROWS
+    if (!source.rows) return LAID_OUT_AT_OPEN
     const blend = then && blendRefusal(rt)
     if (blend) return blend
   }
