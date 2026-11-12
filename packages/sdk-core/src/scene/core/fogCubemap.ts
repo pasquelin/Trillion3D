@@ -82,9 +82,34 @@ const CUBEMAP_RANGES = {
   averageUntil: [0, Infinity],
 } as const satisfies Record<string, FogRange>
 
-/** A cubemap checked: a whole number of texels a face, the faces' numbers finite and ≥ 0, the
- *  colours of three, the distances and the turn within their ranges. The texels are kept, not
- *  copied. */
+/** A cube as data: `size` texels across a face, and its `texels` array. */
+type CubeTexels = { readonly size: number; readonly texels: ArrayLike<number> }
+
+/** The cube each texels array was read through into: a cube written again with the same array is
+ *  not read through again, and is one cube — what the engine makes of it is kept by it — until it
+ *  is given again (`renewCube`). The fog's cubemap and the sky light's (`skyLightCubemap.ts`). */
+const cubes = new WeakMap<object, CubeTexels>()
+
+/** The cube of `size` texels a face whose `texels` — of the length that size asks, checked by the
+ *  caller — are finite numbers ≥ 0, read through once while the array is the same; none where one
+ *  is not. The texels are kept, not copied. */
+export function checkedCube(size: number, texels: ArrayLike<number>): CubeTexels | undefined {
+  const known = cubes.get(texels)
+  if (known) return known
+  for (let i = 0; i < texels.length; i++)
+    if (!isFiniteNumber(texels[i]) || texels[i] < 0) return undefined
+  const cube = { size, texels }
+  cubes.set(texels, cube)
+  return cube
+}
+
+/** `texels`, written in place since they were given, are read through again at their next check:
+ *  another cube. */
+export const renewCube = (texels: ArrayLike<number>) => void cubes.delete(texels)
+
+/** A cubemap checked: a whole number of texels a face, the faces' numbers finite and ≥ 0 — read
+ *  through once while the array is the same (`checkedCube`) —, the colours of three, the distances
+ *  and the turn within their ranges. The texels are kept, not copied. */
 export function validateFogCubemap(cube: unknown, fog: unknown): SceneFogCubemap {
   const c = objectOf<SceneFogCubemap>(cube, 'cubemap', fog)
   if (!Number.isInteger(c.size) || c.size < 1 || c.size > CUBEMAP_MAX_SIZE)
@@ -93,9 +118,7 @@ export function validateFogCubemap(cube: unknown, fog: unknown): SceneFogCubemap
   const { texels } = c
   if (!texels || texels.length !== need)
     refuse(`cubemap.texels expects ${need} numbers, six faces of ${c.size}² texels`, fog)
-  for (let i = 0; i < need; i++)
-    if (!isFiniteNumber(texels[i]) || texels[i] < 0)
-      refuse('cubemap.texels expects finite numbers ≥ 0', fog)
+  if (!checkedCube(c.size, texels)) refuse('cubemap.texels expects finite numbers ≥ 0', fog)
   const out: SceneFogCubemap = { size: c.size, texels }
   if (c.tint !== undefined) out.tint = colourOf(c.tint, 'cubemap.tint', fog)
   rangedFields(c, out, CUBEMAP_RANGES, fog, 'cubemap.')
