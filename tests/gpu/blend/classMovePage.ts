@@ -95,15 +95,35 @@ function recordPasses(device: GPUDevice) {
   return { labels, restore: () => void (device.createCommandEncoder = create) }
 }
 
-/** One image drawn as a page draws it — no compile awaited —: its centre, and the images held
- *  empty so far. */
+/** One image drawn as a page draws it — no compile awaited —: its centre, the images held empty so
+ *  far and by the answer each waited for, and the compiles asked since the first image, the last
+ *  by its label. A held image's capture is the last one read back, or, where its targets were
+ *  made again, theirs, which no image drew yet — the canvas keeps showing the last one presented. */
 async function frame(backend: Engine, camera = cameraFace()) {
   backend.render(camera)
   backend.cpuFrameEnd()
   await backend.flush()
   const pixels = await backend.capture()
-  return { centre: colorAt(pixels, camera, 0, 0), heldEmpty: backend.metrics().imagesHeldEmpty }
+  const metrics = backend.metrics()
+  return {
+    centre: colorAt(pixels, camera, 0, 0),
+    heldEmpty: metrics.imagesHeldEmpty ?? 0,
+    byAnswer: metrics.heldEmptyByAnswer ?? {},
+    asked: metrics.programsAskedLate ?? 0,
+    lastAsked: metrics.lastProgramAskedLate ?? null,
+  }
 }
+
+/** The images held empty from census `from` to census `to`, by the answer each waited for. */
+const heldSince = (
+  from: Readonly<Record<string, number | undefined>>,
+  to: Readonly<Record<string, number | undefined>>,
+) =>
+  Object.fromEntries(
+    Object.entries(to)
+      .map(([answer, count]) => [answer, (count ?? 0) - (from[answer] ?? 0)] as const)
+      .filter(([, count]) => count > 0),
+  )
 
 /** The passes of the transparents `labels` hears over images drawn under a camera sliding a
  *  hair each image — none held, each encoded —, sorted. */
@@ -122,8 +142,10 @@ type Colours = { before: number[]; after: number[]; ground: number[] }
 
 /** The images from `mode` written on `surface` until eight show its settled colour: each centre
  *  the quad's `before` — until the first `after` —, its `after`, the ground's alone (`missing`), or
- *  none of them (`other`: the additive quad twice is brighter than either); and the images held
- *  empty meanwhile. */
+ *  none of them (`other`: the additive quad twice is brighter than either, a capture of targets
+ *  no image drew yet is black, the old class after the new one is a flicker back), each `other`
+ *  with its image and centre; the images held empty meanwhile, by the answer each waited for
+ *  (`heldOn`); and the compiles asked meanwhile, the last by its label. */
 async function move(
   backend: Engine,
   surface: PageSurface,
@@ -139,19 +161,27 @@ async function move(
   // Asked before any write, as the material API asks it.
   const refused = backend.materialClassRefusal(alpha)
   if (refused) throw new Error(`refused: ${refused}`)
-  const heldBefore = (await frame(backend)).heldEmpty
+  const start = await frame(backend)
   write(surface, { alphaMode: mode, opacity }, mode)
   backend.refreshMaterials(true, alpha)
   const seen = { before: 0, after: 0, missing: 0, other: 0, heldEmpty: 0 }
+  const others: { image: number; centre: number[] }[] = []
+  let last = start
   for (let image = 0; image < 600 && seen.after < 8; image++) {
-    const { centre, heldEmpty } = await frame(backend)
-    seen.heldEmpty = heldEmpty - heldBefore
+    last = await frame(backend)
+    const { centre } = last
+    seen.heldEmpty = last.heldEmpty - start.heldEmpty
     if (near(centre, colours.after)) seen.after++
     else if (!seen.after && near(centre, colours.before)) seen.before++
     else if (near(centre, colours.ground)) seen.missing++
-    else seen.other++
+    else {
+      seen.other++
+      others.push({ image, centre: [...centre] })
+    }
   }
-  return seen
+  const heldOn = heldSince(start.byAnswer, last.byAnswer),
+    asked = { count: last.asked - start.asked, last: last.lastAsked }
+  return { ...seen, others, heldOn, asked }
 }
 
 /** The moves of session `a` — into blend, out of it, into it again —, each settled image compared
