@@ -233,3 +233,22 @@ test('the vector followed reads the translucency as its program reads it everywh
   )
   assert.doesNotMatch(reduced, /loadHeld\(translucency,/)
 })
+
+test("a layer moving with the scene behind it at speed is not told apart by the half float its motion is stored in", () => {
+  // 40 render pixels an image: a half float holds the layer's motion to a 32nd of a pixel. The layer
+  // one store step off the scene's motion moves with it; two pixels off, it moves apart.
+  const scene = device([40, 0])
+  const probe = followedIn({ layers: [0, 0, 0, 0], vectorAt: () => scene })
+  const behind = (probe.decodeVector(probe.encodeVector(scene))[0] * W) / 2
+  const holding = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68, 0.68, 0.68] }
+  const at = (pixels: number) =>
+    followedIn({
+      layers: [1, 0, 0, 0],
+      vectorAt: () => scene,
+      motionAt: () => [pixels, 0, 0, 0],
+      ...holding,
+    }).followedVector([7, 7])
+  const rounded = at(behind + 1 / 32)
+  assert.deepEqual([rounded.layered, rounded.astray], [false, false], "the store's step")
+  assert.equal(at(behind + 2).layered, true, 'two pixels apart')
+})
