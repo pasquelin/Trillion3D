@@ -36,8 +36,10 @@ host's `beforeFrame` and `onFrame` with it — in a task right after the browser
 that follows its tick, at its tick's time: the image the tick put on the canvas is handed to the
 display in that update, never once a long script ends past the next vsync, where it would show a
 refresh late and the image after it never. A frame whose image goes on the canvas with it is drawn
-in its tick. The loop keeps its own account of the device: a paced image ends its script and
-its GPU time read high after its frame's tick, once the device ran the image before it by its mean.
+in its tick. A frame's lead runs from its tick to its script's end — the callbacks before its own
+and, drawn after the update, that update in it —: the pace spaces its images by it, read high. The
+loop keeps its own account of the device: a paced image ends its lead and its GPU time read high
+after its frame's tick, once the device ran the image before it by its mean.
 The device's answer that an image ran comes later than that — through the browser, a few
 milliseconds and at times two ticks —, so an image the account has ended is on its way, no longer on
 the device, while its answer is no later than the answers have come (the fourth latest of the last
