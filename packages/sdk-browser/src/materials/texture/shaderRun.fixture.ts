@@ -46,9 +46,18 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
       )
       .join('\n')
     // A private variable with an initial value is a variable the functions may write, its own. A
-    // constant is taken where the functions name it or a constant taken names it, in the text's
-    // order (`const TV_L0 = PI`).
-    const declared = [...source.matchAll(NAMED)].filter(([, , name]) => !(name in all))
+    // constant is taken where the functions name it or a constant taken names it (`const TV_L0 = PI`),
+    // after the constants it names: WGSL's module scope holds in any order — a fragment's constant may
+    // name one its program declares below it (`SP_TILE_SIDE` of `SP_GROUP`) —, JavaScript's `const`
+    // is read only once written. The text's order where none names another.
+    const listed = [...source.matchAll(NAMED)].filter(([, , name]) => !(name in all))
+    const declared: typeof listed = []
+    while (listed.length) {
+      const at = listed.findIndex(([, , name, by]) =>
+        listed.every(([, , other]) => other === name || !new RegExp(`\\b${other}\\b`).test(by)),
+      )
+      declared.push(...listed.splice(Math.max(at, 0), 1))
+    }
     const named = (name: string, by: string) => new RegExp(`\\b${name}\\b`).test(by)
     const taken = new Set<string>()
     const wanted = (name: string) =>
