@@ -8,10 +8,17 @@ import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 /** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
  *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
  *  (`firstImage.ts`); nor while its canvas still shows it as it was presented, whole or at its rectangle (`holds`) — a view placed on the main canvas holds
- *  nothing there, and no view is placed over the main one (`placedOver`). */
-export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean) {
+ *  nothing there, and no view is placed over the main one (`placedOver`). `source`: an image set
+ *  aside in a texture of its own (`slot.ts` `sendHeldAside`), presented from it as it is. */
+export function presentHeld(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  awaited: boolean,
+  source?: GPUTexture,
+) {
   const { run, gpu } = rt
-  const { presenter, displayTexture } = gpu,
+  const { presenter } = gpu,
+    displayTexture = source ?? gpu.displayTexture,
     [width, height] = gpu.displaySize,
     at = rt.views.active.rect
   if (
@@ -26,8 +33,10 @@ export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: 
   // An image for the canvas alone (`canvasOnly`) is composed onto it whole again, in one pass; else
   // the display colour is made fresh (`freshDisplay`, none while the targets hold no image), copied.
   const kept =
-    !at && !run.lost && gpu.composedDisplay === displayTexture ? gpu.canvasOnly : undefined
-  if (!kept && !freshDisplay(rt)) return false
+    !source && !at && !run.lost && gpu.composedDisplay === displayTexture
+      ? gpu.canvasOnly
+      : undefined
+  if (!source && !kept && !freshDisplay(rt)) return false
   // No image's: work outside the images, timed under its own label while the frame's time is read.
   const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
   const { active, main } = rt.views

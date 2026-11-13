@@ -11,7 +11,7 @@ import { camera } from '../backend/testScenes.fixture.ts'
 import { placeMainView } from '../backend/state/persistentView.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { captureImage } from '../io/hostApi.ts'
-import { awaitsSlot, holdsImage } from './slot.ts'
+import { awaitsSlot, holdsImage, sendHeldAside } from './slot.ts'
 import { slottedQuad } from './slot.fixture.ts'
 
 /** The quad paced two ticks a slot, its image owed at refresh 2 and the frame drawn at refresh 1
@@ -51,6 +51,19 @@ test('a read of the display colour while a frame holds its submit sends it first
   assert.deepEqual(received, ['canvas', 'held'], 'the owed image on the canvas, then its work')
   assert.deepEqual(tick(2, true), [], 'nothing owed at refresh 2 any more')
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
+})
+
+// A page's render between two ticks — its still view then held, or drawn — sends the held frame
+// first, but sets the image owed aside rather than put it on the canvas a refresh early.
+test('an image begun between two ticks while a frame holds its submit sends that frame first and sets the image owed aside: it goes on the canvas at its own slot, never at once', async () => {
+  const { rt, tick, takes, received } = await holding()
+  sendHeldAside(rt)
+  assert.ok(!holdsImage(rt), 'the held frame sent')
+  assert.deepEqual(received, ['held'], 'its work alone, nothing on the canvas')
+  assert.equal(takes.length, 0)
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'the image owed still waits for its slot')
+  assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at its slot, refresh 2')
+  assert.equal(tick(3, true).length, 1, 'the held frame’s image at its slot, refresh 3')
 })
 
 test('a capture of the image while a frame holds its submit reads that frame’s image, never the last one read', async () => {
