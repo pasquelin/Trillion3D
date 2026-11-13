@@ -36,8 +36,10 @@ export const SP_ASIDE = 1 << 20
  * (`ceil(amount · 15)`, so that only none is none) and the occlusion's frames in the four above — the occlusion keeps a count of its own, which
  * the fast update does not cut (`SP_TEMPORAL`). A count is coded `round(frames / min(longest, 15) · 15)` (`spFramesCode`: the code 15 is the
  * longest, whatever it is). `spFramesOf` writes them; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read them, the frames against
- * the longest history, which the parameters hold. The eight bits above are the deviation of the amount of the pixel's occlusion
- * neighbourhood this image, `round(deviation · 255)` (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken). The bit above them says the pixel's words are set aside
+ * the longest history, which the parameters hold. The eight bits above are the deviation of the amount of the pixel's occlusion,
+ * `deviation · 255` rounded (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken): its neighbourhood's this image
+ * for a pixel the clamp holds no history of, else the one its history has held — the root of the mean of its neighbourhood's squared
+ * deviations over the images its occlusion holds (`SP_TEMPORAL`). The bit above them says the pixel's words are set aside
  * (`SP_ASIDE`, `spAside`): the words the lighting reads there are not the history's, which are kept aside for the next image — the one
  * predicate the temporal pass writes and the young history's filter, the copy of its words over the history and the next image's copy back
  * all read; no count reads it. The eight bits above it are the mean of that amount, `round(mean · 255)`, one at least (`spHoodMeanOf`,
@@ -171,12 +173,13 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  }
  return out;
 }
-/** What the last image kept at the point's history, weighed: its light's frames, its fast update, then its occlusion's frames; none where it has none. */
-fn spHistoryKept(h:SpHistory)->vec3f{
+/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the
+ *  deviation of its occlusion (\`spDeviationHeld\`); none where it has none. */
+fn spHistoryKept(h:SpHistory)->vec4f{
  var codes=h.codes;
- var kept=vec3f(0.0);
+ var kept=vec4f(0.0);
  for(var i=0u;i<4u;i++){
-  if(h.weights[i]>0.0){kept+=h.weights[i]*vec3f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]));}
+  if(h.weights[i]>0.0){kept+=h.weights[i]*vec4f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]),spDeviationHeld(codes[i]));}
  }
  return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
 }
