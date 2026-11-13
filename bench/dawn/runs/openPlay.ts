@@ -19,6 +19,7 @@ import { applyVariant, baselineOf, readVariants, type Variant } from './variants
 import { qualityLevels, type PlayQuality } from './benchQuality.ts'
 import { GHOST_STEP_MS } from './ghostOptions.ts'
 import { applyOverride } from './worldOverride.ts'
+import { fixedStep, standWorld } from '../capture/stand.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -89,14 +90,20 @@ export async function openPlay(options: BenchOptions) {
   // The device is the engine's own, asked when its session opens: frames run until it submits.
   const deadline = performance.now() + options.timeoutS * 500
   const held = {}
+  // A deterministic play's world stands from its first frame: the frames its session takes to
+  // open, as many as the machine's speed gives, live none of its time (#1598). They are counted.
+  if (fixedStep()) standWorld(world, true)
+  let opening = 0
   while (!gpu.held.device) {
     if (performance.now() > deadline || sessionFailure(world, held))
       throw new Error(
         `BENCH_DEVICE: the engine submitted nothing to a GPU device\n${worldFailure(world)}`,
       )
     browser.frame(clock.time)
+    opening++
     await new Promise((done) => setTimeout(done, 1))
   }
+  console.error(`[bench] ${opening} frames before the engine's first submit`)
   const device = gpu.held.device
   device.addEventListener('uncapturederror', (event) => {
     errors.push(String((event as GPUUncapturedErrorEvent).error.message).slice(0, 400))

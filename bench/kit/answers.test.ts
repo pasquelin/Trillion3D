@@ -65,6 +65,29 @@ test('a read still in flight past the bound refuses the frame by name', async ()
   assert.equal(readsInFlight(), 0)
 })
 
+test("a deterministic play's frame waits for a worker busy past 50 ms, and ends by name on one busy past its bound (#1598)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'answers-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  // A worker that works `data` ms on each message before it answers, as a cell's decode does.
+  const module = join(dir, 'busy.mjs')
+  writeFileSync(
+    module,
+    'self.onmessage = ({ data }) => { const end = performance.now() + data; while (performance.now() < end); postMessage(data) }\n',
+  )
+  const worker = new NodeWorker(pathToFileURL(module))
+  t.after(() => worker.terminate())
+  let heard = 0
+  worker.addEventListener('message', () => heard++)
+  worker.postMessage(0) // the thread is up, its module loaded
+  while (!heard) await sleep(5)
+  worker.postMessage(120)
+  await settleAnswers(5_000, true)
+  assert.equal(heard, 2, 'the answer landed before the frame')
+  worker.postMessage(400)
+  await assert.rejects(settleAnswers(150, true), { message: /^BENCH_WORKERS: / })
+  while (heard < 3) await sleep(5)
+})
+
 test('a worker thread counts its reads on the counter of the thread that started it', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'answers-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

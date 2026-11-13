@@ -24,7 +24,8 @@ type Ask = (this: unknown, ...args: unknown[]) => Promise<unknown>
  * same answer, a rejection it leaves unheard still unheard. Returns the count.
  */
 export function countDeviceAnswers(g: Record<string, { prototype: object } | undefined>) {
-  let owed = 0
+  let owed = 0,
+    asked = 0
   for (const [name, method] of ASKS) {
     const proto = g[name]?.prototype as Record<string, Ask> | undefined
     const ask = proto?.[method]
@@ -32,6 +33,7 @@ export function countDeviceAnswers(g: Record<string, { prototype: object } | und
     proto[method] = function (this: unknown, ...args: unknown[]) {
       const answer = ask.apply(this, args)
       owed++
+      asked++
       return answer.then(
         (value) => {
           owed--
@@ -44,7 +46,8 @@ export function countDeviceAnswers(g: Record<string, { prototype: object } | und
       )
     }
   }
-  return { owed: () => owed }
+  /** `asked`: the asks ever made, which tell a round of waits that asked nothing more. */
+  return { owed: () => owed, asked: () => asked }
 }
 
 /** Waits until the device owes no answer, `mostMs` at most, past which the play ends by name. */
