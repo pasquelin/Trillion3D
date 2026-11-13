@@ -66,6 +66,22 @@ test('an image begun between two ticks while a frame holds its submit sends that
   assert.equal(tick(3, true).length, 1, 'the held frame’s image at its slot, refresh 3')
 })
 
+// Two in a row, a frame drawn and held between them: the second image set aside goes into the
+// texture the first went on the canvas from, which the canvas's record names as the canvas's own.
+test('a second image set aside in a row goes on the canvas at its own slot, never taken for the one the canvas shows', async () => {
+  const { rt, tick, takes } = await holding()
+  sendHeldAside(rt)
+  assert.equal(tick(2, false).length, 1, 'the first image set aside on the canvas at refresh 2')
+  renderWebgpuPages(rt, awayCamera())
+  assert.ok(holdsImage(rt), 'the frame drawn at refresh 2 holds its submit')
+  takes.length = 0
+  sendHeldAside(rt)
+  assert.ok(!holdsImage(rt), 'the held frame sent')
+  assert.equal(takes.length, 0, 'nothing on the canvas')
+  assert.equal(tick(3, true).length, 1, 'the second image set aside on the canvas at refresh 3')
+  assert.equal(tick(4, true).length, 1, 'the frame drawn at refresh 2 on the canvas at refresh 4')
+})
+
 test('a capture of the image while a frame holds its submit reads that frame’s image, never the last one read', async () => {
   const { rt } = await holding()
   // The image read last, as a flush leaves it: of the revision the held frame has not moved yet.
