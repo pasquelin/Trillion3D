@@ -99,7 +99,8 @@ function refusalMoved(rt: WebgpuPagesCore, pages: readonly PageRec[]) {
 /** The bootstrap cover: the pages read before the first cut. One it cannot read or load leaves the
  *  cover (`leaveRootCover`), is given up for good (`residency.refuse`) — never streamed again, and
  *  no root waits for it in the cut —, and its geometry is said by name (`onContentRefused`): the
- *  session draws the rest. */
+ *  session draws the rest. One the pool found no place for stays in the cover, missing
+ *  (`lackCover`). */
 export function createBootstrapFor(
   rt: WebgpuPagesCore,
   hasBytes: (rec: PageRec) => boolean,
@@ -125,6 +126,8 @@ export function createBootstrapFor(
       const more = pages.length > 1 ? ` and ${pages.length - 1} more` : ''
       context.onContentRefused?.(`the geometry of root page ${pages[0].url}${more}`, `${cause}`)
     },
+    // No place for them at open is no failure: they stay in the cover, loaded as room comes.
+    lack: (pages) => sets.lackCover(pages),
     engineDiagnostic: diag.engineDiagnostic,
     traceDiagnostic: diag.traceDiagnostic,
     diagnosticFailure: diag.diagnosticFailure,
