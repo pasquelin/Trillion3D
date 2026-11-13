@@ -233,6 +233,8 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
       'tile',
       'traceScene',
       'traceScreen',
+      // The young history's filter keeps the direction of the open sky as the occlusion does: the bent normal at ultra, none at high.
+      'young',
     ].sort(),
     'a level that changes the samples, the rays and the occlusion',
   )
