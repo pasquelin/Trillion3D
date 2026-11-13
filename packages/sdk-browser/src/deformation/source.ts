@@ -26,6 +26,10 @@ export function deformedOf(
     waves = capacity?.waves ?? mesh.waves?.waveModel.count ?? 0,
     soft = measured?.softVertices ?? 0
   if (!joints && !targets && !waves && !soft) return null
-  const reach = { joints: measured?.joints ?? [], targets: measured?.targets ?? [] }
+  const reach = {
+    joints: measured?.joints ?? [],
+    targets: measured?.targets ?? [],
+    still: measured?.still,
+  }
   return { world, mesh, shape: { joints, targets, waves, soft }, reach }
 }

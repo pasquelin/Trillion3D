@@ -10,10 +10,10 @@ import { served } from '../streaming/served.ts'
 import { decodeGeometryPage } from '../codec/geometryPage.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
-/** A sheet of `side`² vertices at coordinates on no grid, each moved by a joint of its own at full
- *  weight — a joint's rest ball is its vertex alone, so a vertex drawn off it shows — and lifted by
- *  one morph target, a millimetre a rank. */
-function skin(side: number) {
+/** A sheet of `side`² vertices at coordinates on no grid, each moved by a joint of its own at
+ *  `weight(v)`, full by default — a joint's rest ball is its vertex alone, so a vertex drawn off it
+ *  shows — and lifted by one morph target, a millimetre a rank. */
+function skin(side: number, weight: (v: number) => number = () => 1) {
   const positions: number[] = [],
     joints: number[] = [],
     weights: number[] = [],
@@ -24,7 +24,7 @@ function skin(side: number) {
       const v = z * side + x
       positions.push(x * 0.1234567, x * z * 0.0123457, z * 0.0987654)
       joints.push(v, 0, 0, 0)
-      weights.push(1, 0, 0, 0)
+      weights.push(weight(v), 0, 0, 0)
       lift.push(0, 0, v * 0.001)
       if (x + 1 < side && z + 1 < side)
         index.push(v, v + 1, v + side, v + 1, v + side + 1, v + side)
@@ -73,4 +73,37 @@ test('a run-time cut of a skin bounds every decoded vertex by the balls of its j
   const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, false), drawn)
   served.release(urls)
   assert.deepEqual(primitive.deformation, cut.deformation)
+})
+
+/** The run-time cut of the triangles `g` draws. */
+const cutOf = (g: Geometry) =>
+  cutDrawnTriangles(drawnTriangles(g, 'triangles')!, true, false, false)
+
+// A skin cut at run time says the box of its vertices no joint moves (`still`), as the compiler
+// says it of a compiled one: the blend leaves them where they lie, and each lies in the box where
+// its page decodes it. A skin whose every vertex has a weight says none — `[]`, never nothing,
+// which reads as a record older than the box (`posedSkinBox`).
+test('a run-time cut of a skin says the box of its vertices no joint moves', async () => {
+  const weighed = await cutOf(skin(8).g)
+  assert.deepEqual(weighed.deformation!.still, [])
+  const cut = await cutOf(skin(8, (v) => (v < 8 ? 0 : 1)).g)
+  const box = cut.deformation!.still!
+  assert.equal(box.length, 6)
+  let still = 0,
+    outside = 0
+  for (const page of cut.pages) {
+    const decoded = decodeGeometryPage(new Uint8Array(page.geometry))
+    const { position, skinWeight } = decoded.attributes
+    const width = decoded.skinInfluences!
+    for (let v = 0; v < decoded.vertexCount; v++) {
+      let weighs = false
+      for (let k = v * width; k < (v + 1) * width; k++) weighs ||= skinWeight[k] !== 0
+      if (weighs) continue
+      still++
+      const p = [0, 1, 2].map((a) => position[v * 3 + a])
+      if (!p.every((x, a) => box[a] <= x && x <= box[a + 3])) outside++
+    }
+  }
+  assert.ok(still > 0, 'a vertex of no weight')
+  assert.equal(outside, 0)
 })

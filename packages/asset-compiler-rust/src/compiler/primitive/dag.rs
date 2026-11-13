@@ -7,7 +7,7 @@ use crate::*;
 use paged::{page_dag, Collider, Paged};
 use read::{read_dag, Read};
 use trillion3d_page_codec::bits::grid::PageGrid;
-use trillion3d_page_codec::cut::reach::drawn_balls;
+use trillion3d_page_codec::cut::reach::{drawn_balls, Balls};
 use trillion3d_page_codec::encode::deformation::Deformation;
 mod paged;
 mod read;
@@ -39,9 +39,9 @@ pub(crate) struct DagResult {
     /// The tree its coarse cut is traced through (`ray_tracing`), none when the cut holds no
     /// triangle.
     pub ray_tracing: Option<PrimitiveTree>,
-    /// Each joint's ball over the vertices its pages decode (the codec's `drawn_balls`), which
-    /// its reach publishes; none without a skin.
-    pub joint_balls: Vec<[f64; 4]>,
+    /// Each joint's ball over the vertices its pages decode and the box of those no joint moves
+    /// (the codec's `drawn_balls`), which its reach publishes; none without a skin.
+    pub balls: Balls,
 }
 /// What a primitive's DAG is built under.
 pub(crate) struct DagInputs<'a> {
@@ -88,11 +88,11 @@ impl DagResult {
     /// What the stages of a primitive's DAG leave, with the roots it keeps for the assemblies that
     /// place it (`cover`), the group that replaces each instance's root (`parents`) and the stage
     /// milliseconds (`timings`), the tree of its cut (`ray_tracing`) and its joints' balls
-    /// (`joint_balls`).
+    /// (`balls`).
     fn of(
         (read, paged): (Read, Paged),
         (cover, parents): (Option<RootCover>, Vec<Option<Parent>>),
-        (ray_tracing, joint_balls): (Option<PrimitiveTree>, Vec<[f64; 4]>),
+        (ray_tracing, balls): (Option<PrimitiveTree>, Balls),
         timings: Value,
     ) -> Self {
         Self {
@@ -110,7 +110,7 @@ impl DagResult {
             cover,
             parents,
             ray_tracing,
-            joint_balls,
+            balls,
         }
     }
 }

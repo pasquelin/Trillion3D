@@ -77,6 +77,18 @@ const drawnTargets = (drawn: DrawnTriangles): PageTarget[] =>
 /** A group link of the answer, null for none (`NONE`). */
 const link = (word: number) => (word === NONE ? null : word)
 
+/** How far a cut's deformation moves it, as the compiler measures a primitive's (`runtime::Reach`):
+ *  each joint's ball over what its pages decode, four doubles, each morph target's radius, then the
+ *  box of the vertices no joint moves (`still`), six doubles or none where every vertex has a
+ *  weight, which a cut of a skin always says; none for a cut that does not deform. */
+function readReach(head: Uint32Array, doubles: (count: number) => Float64Array) {
+  const joints = Array.from(doubles(head[HEADER.BALLS] * 4)),
+    targets = Array.from(doubles(head[HEADER.TARGETS])),
+    still = Array.from(doubles(head[HEADER.STILL]))
+  if (!joints.length && !targets.length) return undefined
+  return { joints, targets, ...(joints.length ? { still } : {}) }
+}
+
 /** The pages, groups and culling hierarchy of the cut `answer` holds (`geometry-rust/src/wasm.rs`),
  *  each page's index and geometry bytes views on `answer`, beside their digests, and the reach of
  *  its deformation. */
@@ -113,11 +125,7 @@ async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
   const parents = head[HEADER.PARENTS]
     ? doubles(head[HEADER.PARENTS] * CUT_PARENT_FLOATS).slice()
     : undefined
-  // How far its deformation moves it, as the compiler measures a primitive's: each joint's ball
-  // over what its pages decode, four doubles, then each morph target's radius.
-  const joints = Array.from(doubles(head[HEADER.BALLS] * 4)),
-    targets = Array.from(doubles(head[HEADER.TARGETS]))
-  const deformation = joints.length || targets.length ? { joints, targets } : undefined
+  const deformation = readReach(head, doubles)
   const vertices = head[HEADER.COVER_VERTICES]
   const roots = vertices
     ? readRoots(doubles(CUT_COVER_FLOATS), words, floats, [vertices, head[HEADER.COVER_CORNERS]])

@@ -9,7 +9,8 @@
 //! a root's. A surface drawn in its source order — blended, or lines and sprites, whose quads have
 //! no area — keeps it, in runs, and has no coarser level: a level reorders what it reduces. So has
 //! a deformed one, whose skin and morph targets follow its source vertices; its cut says how far
-//! they move it (`Reach`), measured over what its pages decode as the compiler measures it.
+//! they move it and which vertices they leave where they lie (`Reach`), measured over what its
+//! pages decode as the compiler measures it.
 //!
 //! A static surface's cut keeps the triangles its roots draw (`RootCover`): what an assembly of its
 //! placements climbs from (`assembly.rs`).
@@ -24,7 +25,7 @@ use trillion3d_page_codec::balls::points_ball;
 use trillion3d_page_codec::bits::grid::{Extent, PageGrid, Precision};
 use trillion3d_page_codec::clusters::{cluster, Caps, Clustered};
 use trillion3d_page_codec::culling::{build_culling_bvh, CullingNode, CullingPart};
-use trillion3d_page_codec::cut::reach::{drawn_balls, target_radius};
+use trillion3d_page_codec::cut::reach::{drawn_balls, target_radius, Balls};
 use trillion3d_page_codec::encode::deformation::Deformation;
 use trillion3d_page_codec::encode::{encode_deformed, Attribute, Encoded};
 
@@ -59,11 +60,11 @@ pub struct Cut {
 
 /// How far a cut's deformation moves its vertices, measured as the compiler measures a primitive's
 /// (`trillion3d_page_codec::cut::reach`): each joint's ball over the vertices its pages decode
-/// (`drawn_balls`), `[x, y, z, radius]`, and each morph target's largest displacement
-/// (`target_radius`); none of either for a static surface.
+/// and the box of those no joint moves (`drawn_balls`), and each morph target's largest
+/// displacement (`target_radius`); none of either for a static surface.
 #[derive(Default)]
 pub struct Reach {
-    pub joints: Vec<[f64; 4]>,
+    pub balls: Balls,
     pub targets: Vec<f64>,
 }
 
@@ -222,21 +223,22 @@ impl Written<'_> {
     }
 
     /// How far the deformation of `clusters` written on `grid` moves them: each joint's ball over
-    /// the vertices they name where the pages decode them (`drawn_balls`, the positions decoded
-    /// only for a skin), and each target's largest displacement (`target_radius`).
+    /// the vertices they name where the pages decode them and the box of those no joint moves
+    /// (`drawn_balls`, the positions decoded only for a skin), and each target's largest
+    /// displacement (`target_radius`).
     fn reach(&self, clusters: &[DagCluster], grid: PageGrid) -> Reach {
         let (deformation, origin) = self.deformed;
-        let joints = match deformation.skin {
+        let balls = match deformation.skin {
             Some(_) => {
                 let named = clusters.iter().map(|cluster| &cluster.indices[..]);
                 drawn_balls(deformation, named, &grid.decoded(self.positions), origin)
             }
-            None => Vec::new(),
+            None => Balls::default(),
         };
         let targets = (deformation.targets.iter())
             .map(|target| target_radius(&target.position))
             .collect();
-        Reach { joints, targets }
+        Reach { balls, targets }
     }
 }
 

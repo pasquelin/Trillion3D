@@ -139,6 +139,10 @@ export interface StreamCatalogue {
   deformation?: {
     joints: number[]
     targets: number[]
+    /** Of a skin, the box `lo.xyz, hi.xyz` of the vertices no joint moves — the blend leaves a
+     *  vertex whose weights total zero where it lies, in no joint's ball —, `[]` for none; absent
+     *  on a record older than it, whose skin's posed box is then not known (`posedSkinBox`). */
+    still?: number[]
     softVertices?: number
     /** The soft body kind its node declares, when a soft body draws it (`drawnTwoSided`). */
     softKind?: SoftBodyType
