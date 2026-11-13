@@ -28,15 +28,21 @@ pub(crate) fn wrist(tag: &str) -> (Value, Vec<u8>) {
             {"name": "Bone1"}],
         "materials": [], "images": [], "accessors": [], "bufferViews": []});
     let mut bin = Vec::new();
-    let positions = [0., 0., 0., 1., 0., 0., 0., 0., 1., 1., 0., 1., 0., 0., 2., 1., 0., 2.];
+    let positions = [
+        0., 0., 0., 1., 0., 0., 0., 0., 1., 1., 0., 1., 0., 0., 2., 1., 0., 2.,
+    ];
     let position = push(&mut gltf, &mut bin, &positions, "VEC3", 6);
     gltf["accessors"][position]["min"] = json!([0.0, 0.0, 0.0]);
     gltf["accessors"][position]["max"] = json!([1.0, 0.0, 2.0]);
-    let four = INFLUENCES.iter().flat_map(|v| v.iter().copied().chain([(0.0, 0.0); 2]));
+    let four = INFLUENCES
+        .iter()
+        .flat_map(|v| v.iter().copied().chain([(0.0, 0.0); 2]));
     let (joints, weights): (Vec<f32>, Vec<f32>) = four.unzip();
     let joints = push(&mut gltf, &mut bin, &joints, "VEC4", 6);
     let weights = push(&mut gltf, &mut bin, &weights, "VEC4", 6);
-    let identity: Vec<f32> = (0..32).map(|k| f32::from(u8::from(k % 16 % 5 == 0))).collect();
+    let identity: Vec<f32> = (0..32)
+        .map(|k| f32::from(u8::from(k % 16 % 5 == 0)))
+        .collect();
     let binds = push(&mut gltf, &mut bin, &identity, "MAT4", 2);
     let offset = bin.len();
     bin.extend(INDICES.iter().flat_map(|i| i.to_le_bytes()));
@@ -44,8 +50,10 @@ pub(crate) fn wrist(tag: &str) -> (Value, Vec<u8>) {
     views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": INDICES.len() * 4}));
     let view = views.len() - 1;
     let accessors = gltf["accessors"].as_array_mut().expect("accessors");
-    accessors.push(json!({"bufferView": view, "componentType": 5125, "type": "SCALAR",
-        "count": INDICES.len()}));
+    accessors.push(
+        json!({"bufferView": view, "componentType": 5125, "type": "SCALAR",
+        "count": INDICES.len()}),
+    );
     let indices = accessors.len() - 1;
     let attributes = json!({"POSITION": position, "JOINTS_0": joints, "WEIGHTS_0": weights});
     let primitive = json!({"attributes": attributes, "indices": indices});
@@ -87,7 +95,10 @@ fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_
         let joints = decoded.attribute(12).expect("joints");
         let weights = decoded.attribute(13).expect("weights");
         for (joint, weight) in joints.iter().zip(weights) {
-            assert!(*weight == 0.0 || *joint < 2.0, "joint {joint} weighs {weight}");
+            assert!(
+                *weight == 0.0 || *joint < 2.0,
+                "joint {joint} weighs {weight}"
+            );
             weighed += usize::from(*weight != 0.0);
         }
     }

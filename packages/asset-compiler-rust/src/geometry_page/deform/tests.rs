@@ -146,7 +146,10 @@ fn a_skin_publishes_its_still_box_and_a_morph_none() {
         still,
     };
     let lo = 0.1f32;
-    let still = reach(&deformation(), &box_of(Some([lo, 0.0, -2.0, 1.0, 0.5, 3.0])));
+    let still = reach(
+        &deformation(),
+        &box_of(Some([lo, 0.0, -2.0, 1.0, 0.5, 3.0])),
+    );
     let bounds = still["still"].as_array().expect("a box");
     assert_eq!(bounds.len(), 6);
     assert_eq!(bounds[0].as_f64().map(|x| x as f32), Some(lo));
