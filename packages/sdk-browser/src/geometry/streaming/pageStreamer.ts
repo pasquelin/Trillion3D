@@ -10,6 +10,11 @@ import { asIndices } from './indexView.ts'
 import { manifestEntryBytes, manifestTableBytes } from './manifestTables.ts'
 import { createReadWatch } from './readWatch.ts'
 import { lazyDiagnostic } from '../../diagnostic/events/engineDiagnostic.ts'
+
+/** Why a page request is refused once its streamer is let go or cancels it: made once, as this module
+ *  loads, so a reason kept with a refused request holds no frame of the call that let it go
+ *  (`../../../../sdk-core/src/runtime/abandoned.ts`). */
+const PAGE_REQUEST_CANCELLED = new DOMException('Page request cancelled', 'AbortError')
 /** A ranged page of no bytes is no page: no read would bring it, and the queue's merge of ranges
  *  end to end would stand still on it (`queueRanges.ts`). */
 const listed = (page: StreamPage) => !(page.range && page.bytes === 0)
@@ -78,7 +83,7 @@ function createContext(
     engineBytes: 0,
   }
   const emit = lazyDiagnostic(onDiagnostic)
-  const abortError = () => new DOMException('Page request cancelled', 'AbortError')
+  const abortError = () => PAGE_REQUEST_CANCELLED
   return {
     ...{ base, catalog, store, jobs, queue, pinned, failures, abort, limit },
     ...{ maxTransferBytes, onEvict, onDiagnostic, state, emit, abortError },
