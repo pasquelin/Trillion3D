@@ -165,9 +165,34 @@ test('near a moving object the occlusion keeps its own count: the fast update cu
   assert.ok(Math.abs(unclamped.occlusion - 0.7) < 3e-3, `occlusion ${unclamped.occlusion}`)
   assert.equal(unclamped.occlusionFrames, unclamped.frames)
   // A pixel with no history takes this image's whole and counts none, either way.
-  const fresh = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] })
+  const fresh = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: moving.hood })
   assert.ok(Math.abs(fresh.occlusion - 0.9) < 3e-3, `occlusion ${fresh.occlusion}`)
   assert.deepEqual([fresh.frames, fresh.occlusionFrames], [0, 0])
+})
+
+test('a pixel with no history keeps the mean and the deviation of its occlusion’s neighbourhood, which the young history’s filter holds its neighbours to from its first image', () => {
+  const hood = [
+    [0, 1, 0, 0.6],
+    [0.2, 0.2, 0.2, 0.2],
+  ]
+  const uncovered = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood })
+  assert.deepEqual([uncovered.occlusionFrames, uncovered.aside], [0, true], 'young, set aside')
+  assert.ok(Math.abs(uncovered.hoodMean - 0.6) < 1e-6, `the mean ${uncovered.hoodMean}, not its own sample`)
+  assert.ok(Math.abs(uncovered.deviation - 0.2) < 1e-6, `the deviation ${uncovered.deviation}`)
+  // A settled pixel the clamp holds keeps them too, as it kept the deviation.
+  const settled = temporalPixel({
+    fresh: [1, 1, 1, 0.01],
+    occlusion: [0, 1, 0, 0.6],
+    hood,
+    kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.6], counts: [LONGEST, 0, LONGEST] },
+  })
+  assert.ok(Math.abs(settled.hoodMean - 0.6) < 1e-6, `settled: the mean ${settled.hoodMean}`)
+  // Where nothing reads them — no young history's words, no history the clamp holds — no neighbourhood is taken.
+  const plain = temporalPixel(
+    { fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] },
+    SCREEN_PROBE_FLAGS.temporal | SCREEN_PROBE_FLAGS.occlusion | SCREEN_PROBE_FLAGS.occlusionTemporal,
+  )
+  assert.deepEqual([plain.hoodMean, plain.deviation], [0, 0])
 })
 
 test('where the integration applied the occlusion to the light already, the temporal pass keeps none of it: no cell picked, no neighbourhood, its history occlusion the whole amount', () => {
@@ -182,5 +207,9 @@ test('where the integration applied the occlusion to the light already, the temp
     /var occlusion=select\(vec4f\(0\.0,0\.0,1\.0,1\.0\),spOcclusionTexel\(pick\.cell\),occluded\);/,
   )
   assert.match(code, /let clamps=occluded&&spFlag\(SP_FLAG_OCCLUSION_TEMPORAL\)&&sp\.occlusion\.w>0\.0;/)
-  assert.match(code, /if\(clamps\)\{\n   let hood=spOcclusionHood\(pick,local,s\);/)
+  assert.match(
+    code,
+    /let hooded=\(clamps&&kept\.held>0\.0\)\|\|\(occluded&&spFlag\(SP_FLAG_YOUNG_HISTORY\)&&occlusionFrames<spYoungSettled\(\)\);/,
+  )
+  assert.match(code, /if\(hooded\)\{hood=spOcclusionHood\(pick,local,s\);\}/)
 })

@@ -37,11 +37,12 @@ export const SP_ASIDE = 1 << 20
  * the fast update does not cut (`SP_TEMPORAL`). A count is coded `round(frames / min(longest, 15) · 15)` (`spFramesCode`: the code 15 is the
  * longest, whatever it is). `spFramesOf` writes them; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read them, the frames against
  * the longest history, which the parameters hold. The eight bits above are the deviation of the amount of the pixel's occlusion
- * neighbourhood this image, `round(deviation · 255)` (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken), which the
- * young history's filter holds its neighbours' occlusion to (`youngWgsl.ts`). The bit above them says the pixel's words are set aside
+ * neighbourhood this image, `round(deviation · 255)` (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken). The bit above them says the pixel's words are set aside
  * (`SP_ASIDE`, `spAside`): the words the lighting reads there are not the history's, which are kept aside for the next image — the one
  * predicate the temporal pass writes and the young history's filter, the copy of its words over the history and the next image's copy back
- * all read; no count reads it. The pixel's device depth is another texture (`spHistoryDepth`).
+ * all read; no count reads it. The eight bits above it are the mean of that amount, `round(mean · 255)`, one at least (`spHoodMeanOf`,
+ * `spHoodMeanHeld`; zero where no neighbourhood was taken): the mean and the deviation are what the young history's filter holds its
+ * neighbours' occlusion to (`youngWgsl.ts`). The pixel's device depth is another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -70,6 +71,8 @@ fn spDeviationOf(deviation:f32)->u32{return u32(round(saturate(deviation)*255.0)
 fn spDeviationHeld(code:u32)->f32{return f32((code>>12u)&255u)/255.0;}
 const SP_ASIDE:u32=${SP_ASIDE}u;
 fn spAside(code:u32)->bool{return (code&SP_ASIDE)!=0u;}
+fn spHoodMeanOf(mean:f32)->u32{return u32(max(round(saturate(mean)*255.0),1.0))<<21u;}
+fn spHoodMeanHeld(code:u32)->f32{return f32((code>>21u)&255u)/255.0;}
 `,
 )
 

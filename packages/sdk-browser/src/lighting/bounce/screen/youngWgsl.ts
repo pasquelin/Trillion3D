@@ -144,10 +144,11 @@ const SP_YOUNG_OWN = `fn spYoungOwn(own:SpHeld,frames:f32,occlusionFrames:f32,li
 /** What a neighbour adds to a pixel's sums. */
 const SP_YOUNG_TAP = `/** What the neighbour \`tap\`, \`reach\` pixels away, adds to the sums of the pixel of point \`P\`, normal \`N\` and kind \`foliage\` at the depth
  *  \`depth\`: its light where it lies within the light's footprint \`light\` and its material leaves some, its occlusion where it lies within the
- *  occlusion's \`shade\` (its amount against the pixel's own \`mine\`, over the \`deviation\` of the pixel's occlusion neighbourhood, from the
- *  second frame of the occlusion's history on), each by its plane, its normal against the footprint's half angle, the square of how young the
- *  footprint is and its own history's samples; a neighbour on no lit surface, that holds nothing or of the other kind adds nothing. */
-fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:SpYoungFootprint,shade:SpYoungFootprint,mine:vec4f,deviation:f32,occlusionFrames:f32)->SpYoungSums{
+ *  occlusion's \`shade\` (its amount against the \`hood\` the pixel's own occlusion neighbourhood held this image, its mean in \`x\`, its
+ *  deviation in \`y\`: 2^(−(difference / deviation)²), from the first image; none where the mean is zero, no neighbourhood held), each by its
+ *  plane, its normal against the footprint's half angle, the square of how young the footprint is and its own history's samples; a neighbour
+ *  on no lit surface, that holds nothing or of the other kind adds nothing. */
+fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:SpYoungFootprint,shade:SpYoungFootprint,hood:vec2f)->SpYoungSums{
  var sums=SpYoungSums(vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0,vec4f(0.0),0.0);
  let theirs=spHeldAt(tap);
  if(theirs.shading.x==0u||theirs.word.w==0u||spShadingFoliage(theirs.shading.x)!=foliage){return sums;}
@@ -165,7 +166,8 @@ fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:S
  }
  if(reach<=shade.radius&&shade.young>0.0){
   let o=spBentUnpack(theirs.word.w);
-  let stop=mix(1.0,exp2(-abs(o.w-mine.w)/deviation),saturate(occlusionFrames-1.0));
+  let apart=(o.w-hood.x)/hood.y;
+  let stop=select(1.0,exp2(-apart*apart),hood.x>0.0);
   let w=edgeWeight(SP_PLANE_SCALE,away,1.0-saturate(angle/shade.halfAngle))*shade.young*shade.young*stop*(spOcclusionFramesHeld(theirs.shading.y)+1.0);
   sums.sky=w*vec4f(o.xyz*o.w,o.w);
   sums.shade=w;
@@ -189,7 +191,10 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  var material=vec3f(1.0);
  if(light.young>0.0){material=spMaterialOf(at);}
  var sums=spYoungOwn(own,frames,occlusionFrames,light,shade,material);
- let deviation=max(spDeviationHeld(own.shading.y),SP_YOUNG_LEAST);
+ // The occlusion its neighbours must agree with: the mean and the deviation of the amount of the pixel's own neighbourhood this image (a
+ // step of the word at least), nine samples where its history may hold one; a mean of zero where none was taken — a pixel that holds
+ // nothing, which takes its neighbours whole.
+ let hood=vec2f(spHoodMeanHeld(own.shading.y),max(spDeviationHeld(own.shading.y),SP_YOUNG_LEAST));
  // The disc turned by the pixel's blue noise this image: the neighbours read differ from pixel to pixel and from image to image.
  let seed=vec2u(blueNoiseVec2(vec2u(at),sp.frames.x)*65535.0);
  let size=vec2i(sp.size.xy);
@@ -197,7 +202,7 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
   let offset=wide.radius*reflectionReuseTap(k,wide.taps,seed);
   let tap=vec2i(floor(vec2f(at)+offset+vec2f(0.5)));
   if(any(tap<vec2i(0))||any(tap>=size)||all(tap==at)){continue;}
-  sums=spYoungAdd(sums,spYoungTap(tap,length(offset),P,N,foliage,depth,light,shade,mine,deviation,occlusionFrames));
+  sums=spYoungAdd(sums,spYoungTap(tap,length(offset),P,N,foliage,depth,light,shade,hood));
  }
  var word=own.word;
  let dither=blueNoiseScalar(vec2u(at),sp.frames.x);
@@ -294,8 +299,11 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  * turned by the pixel's blue noise this image, as many as the shorter history asks, each weighed by its plane — 2^(−5000 · (its distance to
  * the pixel's plane over the depth)²), the occlusion texels' own test (`SP_PLANE_SCALE`) —, by its normal — (1 − angle / half angle)² —, by
  * its kind (the pixels with backface diffuse light apart), by the square of how young the footprint is and by the samples its own history
- * holds (its frames plus one, as the pixel's own weigh); its occlusion's amount from the second frame of the pixel's occlusion history on by
- * how far it lies from the pixel's own over the deviation of the pixel's occlusion neighbourhood (`spDeviationHeld`). The material's
+ * holds (its frames plus one, as the pixel's own weigh); its occlusion's amount, from the first image, by how far it lies from the mean of
+ * the pixel's own occlusion neighbourhood this image over that neighbourhood's deviation, 2^(−(difference / deviation)²) (`spHoodMeanHeld`,
+ * `spDeviationHeld`, which the temporal pass keeps wherever the occlusion is young): a settled neighbour weighs its eleven images, and one
+ * whose occlusion the pixel's does not share — the open sky of the road round a car, for a pixel the wheel just uncovered in its contact
+ * shadow — would set the pixel's occlusion in place of its own, lighter, for every image the count takes to grow. The material's
  * occlusion, which the integration put the irradiance under, is taken out of each sample before and the pixel's put back after
  * (`spMaterialOf`), so that no texture's detail is shared; the light is averaged tonemapped by how young it is (`spYoungTonemap`); the open sky's direction, with
  * the bent normal, is the weighed sum's, unit. A rough specular is the pixel's lobe's: it is kept, but where the pixel holds nothing.

@@ -10,13 +10,15 @@ import { youngCopyShader, youngShader } from './screen/youngWgsl.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
 
 /** A pixel of the field: its light, its occlusion's amount (the open sky straight up), its counts (the light's, the occlusion's), the
- *  deviation of its occlusion's neighbourhood, its depth (its point stands at that height), its normal and kind; `none` for a pixel that
- *  holds nothing; `aside` whether its words are set aside, as the temporal pass sets them unless named (a count under eight frames). */
+ *  mean of its occlusion's neighbourhood this image (`hood`, its own amount unless named) and its deviation, its depth (its point stands at
+ *  that height), its normal and kind; `none` for a pixel that holds nothing; `aside` whether its words are set aside, as the temporal pass
+ *  sets them unless named (a count under eight frames). */
 export type Pixel = {
   light: number
   occlusion: number
   frames: number
   occlusionFrames?: number
+  hood?: number
   deviation?: number
   z?: number
   N?: number[]
@@ -40,6 +42,8 @@ export const words = shaderRun<{
   spOcclusionFramesHeld: (code: number) => number
   spDeviationHeld: (code: number) => number
   spAside: (code: number) => boolean
+  spHoodMeanOf: (mean: number) => number
+  spHoodMeanHeld: (code: number) => number
 }>(
   wgslModule(packLight, unpackLight, SP_BENT_WGSL, spHistory(9, 10, 8)),
   [
@@ -55,6 +59,8 @@ export const words = shaderRun<{
     'spOcclusionFramesHeld',
     'spDeviationHeld',
     'spAside',
+    'spHoodMeanOf',
+    'spHoodMeanHeld',
   ],
   { sp: { counts: [LONGEST, 0, 0, 0] } },
 )
@@ -76,6 +82,8 @@ export const written = (p: Pixel) => ({
     words.spShadingPack(p.N ?? [0, 1, 0], p.foliage ?? false),
     (words.spFramesOf(p.frames, 0, p.occlusionFrames ?? p.frames) |
       words.spDeviationOf(p.deviation ?? 0) |
+      // A pixel that holds nothing keeps no neighbourhood: the temporal pass writes its counts none.
+      (p.none ? 0 : words.spHoodMeanOf(p.hood ?? p.occlusion)) |
       ((p.aside ?? asideOf(p.frames, p.occlusionFrames ?? p.frames)) ? SP_ASIDE : 0)) >>>
       0,
   ],
