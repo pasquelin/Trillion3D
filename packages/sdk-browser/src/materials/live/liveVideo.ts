@@ -1,17 +1,14 @@
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { nextFrame } from '../../frame/scheduling.ts'
 
 /** What a live video texture needs of its element: a frame clock, or its play state. */
-type VideoClock = Pick<HTMLVideoElement, 'paused' | 'ended' | 'addEventListener'> &
-  Partial<Pick<HTMLVideoElement, 'removeEventListener'>> & {
-    requestVideoFrameCallback?: HTMLVideoElement['requestVideoFrameCallback']
-  }
+type VideoClock = Pick<HTMLVideoElement, 'paused' | 'ended' | 'addEventListener'> & {
+  requestVideoFrameCallback?: HTMLVideoElement['requestVideoFrameCallback']
+}
 
-/** The textures showing one element, held weakly, and the one loop and the two listeners that move them. */
-type Follow = { textures: WeakRef<Texture>[]; stop(): void }
-
-/** The follow of each element shown: one however many textures show it. */
-const follows = new WeakMap<VideoClock, Follow>()
+/** The textures showing each element followed, held weakly: one follow however many show it. */
+const follows = new WeakMap<VideoClock, WeakRef<Texture>[]>()
 
 /**
  * Makes a video texture LIVE: each new frame the video presents moves the texture's
@@ -28,8 +25,8 @@ export function followVideoFrames(
   frameWait: (callback: () => void) => unknown = (callback) => void nextFrame().then(callback),
 ) {
   const held = new WeakRef(texture),
-    follow = follows.get(video)
-  if (follow) return void follow.textures.push(held)
+    textures = follows.get(video)
+  if (textures) return void textures.push(held)
   startFollow(video, held, frameWait)
 }
 
@@ -39,28 +36,22 @@ function startFollow(
   frameWait: (callback: () => void) => unknown,
 ) {
   let waiting = false
-  const follow: Follow = {
-    textures: [first],
-    stop() {
-      follows.delete(video)
-      video.removeEventListener?.('play', watch)
-      video.removeEventListener?.('loadeddata', loaded)
-    },
-  }
+  const textures = [first],
+    listening = new AbortController()
   /** Moves every texture still held, those let go dropped in place; false once none is, the
-   *  follow stopped. */
+   *  follow stopped and its listeners taken off. */
   const move = () => {
-    const { textures } = follow
     let kept = 0
-    for (const texture of textures) {
-      const live = texture.deref()
+    for (let i = 0; i < textures.length; i++) {
+      const live = textures[i].deref()
       if (!live) continue
       live.needsUpdate = true
-      textures[kept++] = texture
+      textures[kept++] = textures[i]
     }
     if (kept !== textures.length) textures.length = kept
     if (kept) return true
-    follow.stop()
+    follows.delete(video)
+    listening.abort(ABANDONED)
     return false
   }
   const frame = () => {
@@ -77,10 +68,10 @@ function startFollow(
       frameWait(frame)
     }
   }
+  follows.set(video, textures)
+  const { signal } = listening
+  video.addEventListener('play', watch, { signal })
   // Its first frame, which a video not played shows with no frame clock.
-  const loaded = () => void move()
-  follows.set(video, follow)
-  video.addEventListener('play', watch)
-  video.addEventListener('loadeddata', loaded)
+  video.addEventListener('loadeddata', () => void move(), { signal })
   watch()
 }

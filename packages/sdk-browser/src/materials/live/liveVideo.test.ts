@@ -15,11 +15,12 @@ function video(options: { clock: boolean; paused: boolean }) {
   const element = {
     paused: options.paused,
     ended: false,
-    addEventListener: (type: string, listener: () => void) =>
-      void (type === 'play' ? plays : loads).push(listener),
-    removeEventListener: (type: string, listener: () => void) => {
+    addEventListener: (type: string, listener: () => void, options?: { signal?: AbortSignal }) => {
       const listeners = type === 'play' ? plays : loads
-      listeners.splice(listeners.indexOf(listener), 1)
+      listeners.push(listener)
+      options?.signal?.addEventListener('abort', () =>
+        listeners.splice(listeners.indexOf(listener), 1),
+      )
     },
     requestVideoFrameCallback: options.clock
       ? (callback: () => void) => frames.push(callback)
