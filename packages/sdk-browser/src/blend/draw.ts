@@ -255,7 +255,7 @@ export function drawBlendPass(
   )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
-  encoded += drawLayerMotion(rt, device, encoder, pipelines, views.responsive, target)
+  encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
   if (target.apart) {
     encoded += layReducedFeedback(rt, device, encoder)
     selectReduced(encoder, rt, false)
@@ -430,12 +430,13 @@ function drawResponsive(
 }
 
 /**
- * The layers' motion pass (`layerMotion.ts`), the translucent layers drawn again from far to near into
- * the target of their motion, cleared to none drawn (`NO_LAYER_MOTION`): each layer covering a pixel
- * writes the motion it drew there (`fsBlendMoved`, `fsTransmitMoved`, `layerMotionOf`), the nearest
- * covering last, as the responsiveness pass tests the depth. Drawn only on an image the velocity stage
- * finds not still where the layers are drawn at the image's size (`layerMotionPass`): none else — no
- * pass, no target bound, no byte written. Its every pipeline found, the temporal pass follows it this
+ * The layers' motion pass (`layerMotion.ts`), the translucent layers of the draw's colour `view` drawn
+ * again from far to near into the target of their motion, cleared to none drawn (`NO_LAYER_MOTION`):
+ * each layer covering a pixel writes the motion it drew there (`fsBlendMoved`, `fsTransmitMoved`,
+ * `layerMotionOf`), the nearest covering last, as the responsiveness pass tests the depth. Drawn only on
+ * an image the velocity stage finds not still where the layers are drawn at the image's size
+ * (`layerMotionPass`), and where the view keeps a layer: none else — no pass, no target bound, no byte
+ * written, the target not told drawn. Its every pipeline found, the temporal pass follows it this
  * image (`markLayerMotionDrawn`); one still compiling leaves it unfollowed. Returns the draws encoded.
  */
 function drawLayerMotion(
@@ -447,7 +448,8 @@ function drawLayerMotion(
   target: LayersTarget,
 ) {
   const moved = pipelines.moved
-  if (!moved || target.apart) return 0
+  // A view that keeps no layer draws nothing: the image follows no layer's motion.
+  if (!moved || target.apart || view < 0) return 0
   const motion = layerMotionPass(rt, device)
   if (!motion) return 0
   blendDepth.view = target.depth
