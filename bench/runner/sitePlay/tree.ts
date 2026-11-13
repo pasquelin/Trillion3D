@@ -49,7 +49,7 @@ export interface EngineIdentity {
 }
 
 /** What `git` says in `root`, `null` where it cannot. */
-function said(root: string, ...args: string[]) {
+export function gitSays(root: string, ...args: string[]) {
   try {
     return git(root, ...args)
   } catch {
@@ -60,8 +60,8 @@ function said(root: string, ...args: string[]) {
 /** The engine the site's own runtime was built from: its `.engine` checkout, as git says it. */
 function siteEngine(site: string): EngineIdentity {
   const root = join(site, '.engine')
-  const commit = said(root, 'rev-parse', 'HEAD')
-  const subject = commit && said(root, 'log', '-1', '--format=%s')
+  const commit = gitSays(root, 'rev-parse', 'HEAD')
+  const subject = commit && gitSays(root, 'log', '-1', '--format=%s')
   return { kind: 'site', root, commit, subject, dirty: [] }
 }
 
@@ -71,7 +71,7 @@ function siteEngine(site: string): EngineIdentity {
 function commitEngine(ref: string, into: string): EngineRoot {
   const commit = git(REPOSITORY_ROOT, 'rev-parse', '--verify', `${ref}^{commit}`)
   const tar = `${into}.tar`
-  const notices = said(REPOSITORY_ROOT, 'cat-file', '-e', `${commit}:THIRD_PARTY_NOTICES.md`)
+  const notices = gitSays(REPOSITORY_ROOT, 'cat-file', '-e', `${commit}:THIRD_PARTY_NOTICES.md`)
   const parts = ['packages', 'bench/kit', ...(notices === null ? [] : ['THIRD_PARTY_NOTICES.md'])]
   git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
   mkdirSync(into, { recursive: true })
