@@ -25,24 +25,29 @@ export const TAA_BINDINGS = {
   validityResurrected: 15,
   jacobian: 16,
   boundary: 17,
-  // The storage textures it writes: the history's colour and validity, and the half-size image.
+  // The storage textures it writes: the history's colour and validity, the half-size image, and,
+  // after the display layers' outputs (`layers.ts`), the image a diagnostic view shows.
   historyOut: 18,
   validityOut: 19,
   halfOut: 20,
+  viewOut: 23,
 } as const
 
 /** What a history update is made for: whether it resolves the display layers too (`filtered`),
- *  whether it writes the half-size image beside the colour (`half`), and the formats of the colour
- *  and the validity it stores to. */
+ *  whether it writes the half-size image beside the colour (`half`), whether it stores a diagnostic
+ *  view to the view's own target (`viewed`, none said none), and the formats of the colour and the
+ *  validity it stores to. */
 export interface UpdateShape {
   readonly filtered: boolean
   readonly half: boolean
+  readonly viewed?: boolean
   readonly color: GPUTextureFormat
   readonly validity: GPUTextureFormat
 }
 
 /** The history update's bind group layout, seen by the compute stage: one entry per binding above.
- *  A `filtered` one binds the layers'; one that writes the half-size image binds it. */
+ *  A `filtered` one binds the layers'; one that writes the half-size image binds it; a `viewed`
+ *  one, the view's target. */
 export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
   const entries: GPUBindGroupLayoutEntry[] = [
     // The scene colour the reprojection wrote, in the history's colour format
@@ -78,6 +83,8 @@ export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
       ...layer.layerEntries(shape.filtered),
       // The half-size image in the history's colour format (`halfImageBytes`).
       ...(shape.half ? [computeStorageTextureEntry(TAA_BINDINGS.halfOut, shape.color)] : []),
+      // The view's image at the history's size, in its colour format (`historyTargets.ts`).
+      ...(shape.viewed ? [computeStorageTextureEntry(TAA_BINDINGS.viewOut, shape.color)] : []),
     ],
   })
 }
@@ -212,10 +219,12 @@ export const packedStorageWgsl = (...formats: GPUTextureFormat[]) =>
   formats.some((format) => NEEDS_TIER1.has(format)) ? [TEXTURE_FORMATS_TIER1_WGSL] : []
 
 /** The history update's bindings (`resolveWgsl.ts`): the storage textures it writes in the
- *  formats of `shape`, the half-size image's where it writes one. */
-export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'half'>) =>
+ *  formats of `shape`, the half-size image's where it writes one, the view's where `viewed`. */
+export const bindingsWgsl = (
+  shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed'>,
+) =>
   wgslBlock(
-    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half})`,
+    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''})`,
     [TAA_VIEW_WGSL, ...packedStorageWgsl(shape.color, shape.validity)],
     `
 @group(0) @binding(${TAA_BINDINGS.sceneColor}) var<storage,read> sceneColor:array<u32>;
@@ -236,6 +245,11 @@ export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'ha
       shape.half
         ? `
 @group(0) @binding(${TAA_BINDINGS.halfOut}) var halfOut:texture_storage_2d<${shape.color},write>;`
+        : ''
+    }${
+      shape.viewed
+        ? `
+@group(0) @binding(${TAA_BINDINGS.viewOut}) var viewOut:texture_storage_2d<${shape.color},write>;`
         : ''
     }`,
   )
