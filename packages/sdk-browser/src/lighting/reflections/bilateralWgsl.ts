@@ -22,35 +22,41 @@ import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { REFLECTION_PROBES_LEFT_WGSL, reflectionEnvironmentLobesWgsl } from './weight.ts'
 import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
+import { HIT_LIGHT_WGSL } from './hitLighting/constants.ts'
 
 /**
  * THE YOUNG HISTORY'S LAW of a last filter, the reflections' (\`bilateralTop\`) and the traced translucency's
  * (\`translucency/denoiseWgsl.ts\`), on the engine's one law of a young history's filter (\`youngHistory.ts\`):
- * - \`reflectionYoungShare\`: how young a history of \`frames\` images of a lobe of roughness \`rough\` is, against the images its law
- *   holds (\`reflectionMaxFrames\`, at least the setting's disocclusion frames): one at none, falling as it fills, none once it holds
- *   them (\`youngShare\`) — none where the setting is zero or the law holds a single image;
+ * - \`reflectionYoungShare\`: how young a history of \`frames\` images is against \`law\`, the images the accumulation lets it hold
+ *   (\`reflectionHistoryLaw\` of the roughness its lobe is traced with, the one the accumulation reads; at least the setting's
+ *   disocclusion frames): one at none, falling as it fills, none once it holds them (\`youngShare\`) — none where the setting is zero
+ *   or the law holds a single image. A \`noisy\` pixel keeps it; a quiet one only where its neighbours, weighed by the share's square
+ *   over the young taps, weigh at least as much as the noise its own mean still carries, one over √(images + 1) of its samples':
+ *   taps · share² · √(frames + 1) ≥ 1 — a settled history the clamp shortened by an image or two (10.6 of 12: 4 · 0.117² · 3.4 = 0.19)
+ *   is no young one, its filter would move it by a few hundredths at the price of its taps;
  * - \`reflectionFilterRadius\`: the radius in pixels, the lobe's term \`lobe\` or, while the history is young, the young reach
- *   \`radius / √(frames + 1)\` (\`youngRadius\`, \`radius\` the setting's) if wider, held to the setting's; none for a true mirror (a
- *   roughness of zero), whose one ray is its reflection: the trace's answer is the mirror's image, no lobe to sample, no noise to spread,
- *   and a filter would only soften it;
+ *   \`radius / √(frames + 1)\` (\`youngRadius\`, \`radius\` the setting's) if wider, held to the setting's; none where the pixel's
+ *   answer is \`exact\` — a true mirror's one ray whose light carries no noise of its own: the trace's answer is then the mirror's image,
+ *   no lobe to sample, no noise to spread, and a filter would only soften it;
  * - \`reflectionFilterTaps\`: the neighbours read, the setting's, and while young twice as many over the images held plus one, never
  *   fewer than the setting's (\`youngTaps\`).
  */
 export const REFLECTION_YOUNG_FILTER_WGSL = wgslBlock(
   'REFLECTION_YOUNG_FILTER_WGSL',
   [reflectionBindingsWgsl(REFLECTION_GROUP), REFLECTION_TEXEL_WGSL, youngShare, youngRadius, youngTaps],
-  `fn reflectionYoungShare(frames:f32,rough:f32)->f32{
- let law=reflectionMaxFrames(reflectionView.denoise.x,rough);
- if(!(u32(law)>1u&&reflectionView.spread.w>0.0)){return 0.0;}
- return youngShare(frames,max(reflectionView.spread.w,law));
-}
-fn reflectionFilterRadius(lobe:f32,rough:f32,share:f32,frames:f32)->f32{
- if(!(rough>0.0)){return 0.0;}
- return min(max(lobe,select(0.0,youngRadius(reflectionView.spread.y,frames),share>0.0)),reflectionView.spread.y);
-}
-fn reflectionFilterTaps(share:f32,frames:f32)->u32{
+  `fn reflectionFilterTaps(share:f32,frames:f32)->u32{
  let least=reflectionView.taps.y;
  return select(least,youngTaps(f32(2u*least),f32(least),frames),share>0.0);
+}
+fn reflectionYoungShare(frames:f32,law:f32,noisy:bool)->f32{
+ if(!(u32(law)>1u&&reflectionView.spread.w>0.0)){return 0.0;}
+ let share=youngShare(frames,max(reflectionView.spread.w,law));
+ let weighs=f32(reflectionFilterTaps(share,frames))*share*share*sqrt(frames+1.0)>=1.0;
+ return select(0.0,share,noisy||weighs);
+}
+fn reflectionFilterRadius(lobe:f32,exact:bool,share:f32,frames:f32)->f32{
+ if(exact){return 0.0;}
+ return min(max(lobe,select(0.0,youngRadius(reflectionView.spread.y,frames),share>0.0)),reflectionView.spread.y);
 }`,
 )
 
@@ -148,14 +154,17 @@ const BILATERAL_ENTRIES = [
  *
  * A pixel with a history (`bilateralIn`, this image's accumulation, a texel a pixel) reads its own, and
  * where it is young or still noisy, the spatial filter, on the young history's law (`REFLECTION_YOUNG_FILTER_WGSL`): its share young,
- * one at no image, falling as its history fills, none once it holds the images its law holds (`reflectionYoungShare`); its spread, the
+ * one at no image, falling as its history fills, none once it holds the images the accumulation's law holds for the roughness its lobe
+ * is traced with (`reflectionHistoryLaw`), a quiet pixel's only while its neighbours outweigh its own mean's noise
+ * (`reflectionYoungShare`); its spread, the
  * standard deviation of its luminance the history's second moment gives (`historyMoment`). It filters where the spread passes half its
  * luminance (at least 0.1) — a converged pixel whose rays still meet the sky one image and a building the next — or while young, over
  * a radius of a pixel or more (`bilateralRadius`): the footprint on the screen of the lobe it traces, the hit's distance times the
  * tangent of the lobe's half angle over the size of a pixel where the reflection seems to lie (`bilateralFootprint`), or, while young,
  * the filter's radius over √(images + 1) if wider, held to the filter's radius — so a young pixel is never shown raw, the reach
  * narrowing as its history fills and gone once it holds its images, a settled pixel whose lobe spans under a pixel keeps its own —,
- * none for a true mirror (a roughness of zero), whose one ray is its reflection; the filter's taps, twice as many over the images plus
+ * none for a true mirror (a roughness of zero) whose hit's light carries no noise of the image (`bilateralHitNoisy`), its one ray its
+ * reflection; the filter's taps, twice as many over the images plus
  * one while young, never fewer than the setting's (`reflectionFilterTaps`), inside the view (a neighbour is the pixel plus the tap's
  * offset and a half, cut to a whole number toward zero). Each neighbour is weighed by its edge (`edgeWeight`): 2 to the minus the depth
  * weight scale times the square of its distance from the pixel's plane over the pixel's depth, times the square of one minus the angle
@@ -189,6 +198,7 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
     fastAtan,
     slabPerspective,
     REFLECTION_YOUNG_FILTER_WGSL,
+    HIT_LIGHT_WGSL,
     weightedTonemap,
     weightedUntonemap,
     edgeWeight,
@@ -218,25 +228,30 @@ fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32)->f32{
  let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
  return hit*spread/(reflectionView.slab.x*select(1.0,depth+hit,perspective));
 }
+/** Whether the hit lighting draws a share of its light from the image's noise (\`HIT_LIGHT_WGSL\`): it runs, and casts its shadow rays to
+ *  points of the sources the noise draws (soft shadows, \`rtSample\`) or sends its paths on past a first bounce along normals the noise
+ *  draws. A true mirror's one ray then carries per-image noise: its answer is not exact. */
+fn bilateralHitNoisy()->bool{return hitLightOn()&&(hitLightShadowMode()==2u||hitLightBounces()>1u);}
 /** The radius in pixels of the filter of the pixel \`own\` at \`coord\`, \`depth\` its linear depth, its history \`frames\` images long and
  *  \`share\` young (\`reflectionYoungShare\`): its lobe's footprint (\`bilateralFootprint\`) by the one rule of a last filter's radius
- *  (\`reflectionFilterRadius\`); a mirror's footprint is not read, its radius none. */
+ *  (\`reflectionFilterRadius\`); a mirror's footprint is not read, its radius none where its hit's light carries no noise
+ *  (\`bilateralHitNoisy\`), the young reach while young where it does. */
 fn bilateralRadius(coord:vec2i,own:ReflectingPixel,depth:f32,share:f32,frames:f32)->f32{
  var lobe=0.0;
  if(own.top>0.0){lobe=bilateralFootprint(coord,own,depth);}
- return reflectionFilterRadius(lobe,own.top,share,frames);
+ return reflectionFilterRadius(lobe,!(own.top>0.0)&&!bilateralHitNoisy(),share,frames);
 }
 /** What the lobe the pixel \`own\` at \`coord\` of the surface \`layer\` traces reflects of its history
  *  \`held\`, and, while that is young or noisy, of its neighbours' (the spatial filter). */
 fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
- // How young the history is against the images its law holds: one at none, nothing once it holds them.
  let frames=historyCount(held);
- let share=reflectionYoungShare(frames,own.top);
- let young=share>0.0;
  let mine=reflectionDenoised(texelRadiance(held.xy));
  let lum=luminance(mine);
  let deviation=sqrt(max(historyMoment(held)-lum*lum,0.0));
  let noisy=deviation/max(lum,0.1)>0.5;
+ // How young the history is against the images the accumulation lets it hold: one at none, nothing once it holds them.
+ let share=reflectionYoungShare(frames,reflectionHistoryLaw(own.top,all(reflectionBlock()==vec2u(1u))),noisy);
+ let young=share>0.0;
  // A converged, quiet pixel keeps its own before any more is read; a pixel whose radius stays under a pixel keeps it too.
  if(!(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young))){return texelRadiance(held.xy);}
  let depth=surfaceLinearDepth(own.P);

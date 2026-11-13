@@ -6,6 +6,19 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_BILATERAL_WGSL, REFLECTION_YOUNG_FILTER_WGSL } from './bilateralWgsl.ts'
+import { HIT_LIGHT, hitLightWord } from './hitLighting/constants.ts'
+
+/** The hit lighting's mode, its shadow mode and bounces set by each test. */
+const MODE = {
+  shadowMode: 0,
+  direct: true,
+  skylight: false,
+  forceOpaque: false,
+  captures: false,
+  translucencyMode: 0,
+  bounces: 1,
+  refractions: 0,
+}
 
 /** A perspective and an orthographic projection whose pixel is a millimetre wide, at a unit depth for the first. */
 const PERSPECTIVE = [0.001, 0, 0, 1]
@@ -16,11 +29,12 @@ const hitsRead: number[] = []
 /** The radius of the pixel (32, 16), 10 m deep, whose lobe has the roughness `rough` and whose ray met the scene `hit` metres on,
  *  its history of `frames` images, young (half way to the images its law holds) where `young`, under the projection `slab`, the
  *  setting's radius 8. */
-const radius = (rough: number, hit: number, young: boolean, slab = PERSPECTIVE, frames = 3) =>
+const radius = (rough: number, hit: number, young: boolean, slab = PERSPECTIVE, frames = 3, lit = [0, 0]) =>
   shaderRun<{
     bilateralRadius: (coord: number[], own: object, depth: number, share: number, frames: number) => number
   }>(wgslModule(REFLECTION_BILATERAL_WGSL), ['bilateralRadius'], {
-    reflectionView: { slab, spread: [8, 8, 0, 2] },
+    // The hit lighting's switches and mode word (`translucent.zw`): none by default.
+    reflectionView: { slab, spread: [8, 8, 0, 2], translucent: [0, 0, ...lit] },
     temporalIn: {},
     textureLoad: () => [0, 0],
     freshHit: () => (hitsRead.push(hit), hit),
@@ -51,28 +65,39 @@ test('a young history is filtered over the setting’s radius over √(images + 
   assert.equal(hitsRead.length, 0)
 })
 
+test('a true mirror whose hit’s light draws on the image’s noise — soft shadows, paths past a bounce — is filtered while young as any lobe; lit hard and once, it keeps its one ray', () => {
+  const on = HIT_LIGHT.on
+  const soft = hitLightWord({ ...MODE, shadowMode: 2 })
+  const paths = hitLightWord({ ...MODE, shadowMode: 1, bounces: 2 })
+  const hard = hitLightWord({ ...MODE, shadowMode: 1, bounces: 1 })
+  near(radius(0, 20, true, PERSPECTIVE, 3, [on, soft]), 4, 'soft shadows: 8 / √4')
+  near(radius(0, 20, true, PERSPECTIVE, 3, [on, paths]), 4, 'paths')
+  near(radius(0, 20, true, PERSPECTIVE, 3, [on, hard]), 0, 'hard shadows, one bounce')
+  near(radius(0, 20, true, PERSPECTIVE, 3, [0, soft]), 0, 'the hit lighting off')
+  near(radius(0, 20, false, PERSPECTIVE, 3, [on, soft]), 0, 'settled')
+})
+
 test('one law of a last filter’s young history, the reflections’ and the traced translucency’s: its share young against the images its law holds, its radius and its taps by its images', () => {
   const law = shaderRun<{
-    reflectionYoungShare: (frames: number, rough: number) => number
-    reflectionFilterRadius: (lobe: number, rough: number, share: number, frames: number) => number
+    reflectionYoungShare: (frames: number, law: number, noisy: boolean) => number
+    reflectionFilterRadius: (lobe: number, exact: boolean, share: number, frames: number) => number
     reflectionFilterTaps: (share: number, frames: number) => number
   }>(
     wgslModule(REFLECTION_YOUNG_FILTER_WGSL),
     ['reflectionYoungShare', 'reflectionFilterRadius', 'reflectionFilterTaps'],
     { reflectionView: { spread: [8, 8, 0, 2], denoise: [12, 1, 0.03, 10], taps: [5, 4, 1024, 0] } },
   )
-  // A near mirror of 0.02 holds six images (the short law): young at one minus its images over six, none from six on.
+  // A law of six images, a noisy history: young at one minus its images over six, none from six on.
   for (const frames of [0, 1, 2, 3, 4, 5])
-    near(law.reflectionYoungShare(frames, 0.02), 1 - frames / 6, `${frames}`)
-  assert.equal(law.reflectionYoungShare(6, 0.02), 0)
-  assert.equal(law.reflectionYoungShare(11, 0.5), 1 - 11 / 12, 'a rough lobe, twelve')
-  // A true mirror's law holds two images: young until it holds them.
-  near(law.reflectionYoungShare(1, 0), 0.5, 'a true mirror')
-  // The radius: the lobe's term, the young reach if wider while young, the setting's at most, none for a true mirror.
-  assert.equal(law.reflectionFilterRadius(0.3, 0.01, 0, 12), 0.3, 'its lobe’s, settled')
-  near(law.reflectionFilterRadius(0.3, 0.01, 0.5, 3), 4, 'young, three images: 8 / √4')
-  assert.equal(law.reflectionFilterRadius(20, 0.3, 0.5, 0), 8, 'the setting’s at most')
-  assert.equal(law.reflectionFilterRadius(20, 0, 1, 0), 0, 'a true mirror')
+    near(law.reflectionYoungShare(frames, 6, true), 1 - frames / 6, `${frames}`)
+  assert.equal(law.reflectionYoungShare(6, 6, true), 0)
+  assert.equal(law.reflectionYoungShare(11, 12, true), 1 - 11 / 12, 'twelve')
+  near(law.reflectionYoungShare(1, 2, true), 0.5, 'a true mirror’s two')
+  // The radius: the lobe's term, the young reach if wider while young, the setting's at most, none for an exact answer.
+  assert.equal(law.reflectionFilterRadius(0.3, false, 0, 12), 0.3, 'its lobe’s, settled')
+  near(law.reflectionFilterRadius(0.3, false, 0.5, 3), 4, 'young, three images: 8 / √4')
+  assert.equal(law.reflectionFilterRadius(20, false, 0.5, 0), 8, 'the setting’s at most')
+  assert.equal(law.reflectionFilterRadius(20, true, 1, 0), 0, 'an exact answer')
   // The taps: the setting's four, eight at no image, ⌈8 / 1.5⌉ = 6 at half an image, four from one on.
   const taps = [
     [0, 0],
