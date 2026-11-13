@@ -64,14 +64,16 @@ test('every module state a function writes an object to is reported by name and 
 
 // A table a module state holds is filled as the state is: one read from a table by its key
 // (`map.get(key)!.add`), one a module object holds (`state.byKey.set`); a value of a type
-// parameter, `this` too, can name an object; never a weak table's value — it lives by its key —,
-// nor what a record copies by a spread or a call it is handed makes.
+// parameter, `this` too, can name an object; never a weak table's value — it lives by its key —, a
+// table `frameRecord` empties at every close, nor what a record copies by a spread or a call it is
+// handed makes.
 const nested = `import { frameRecord } from './frame/frameRecord.ts'
 const sets = new Map<string, Set<object>>() // held record
 const state = { byKey: new Map<string, object>() } // held record
 const generic = new Set<unknown>() // held table
 const lives = new Set<Live>() // held table
 const weakSets = new WeakMap<object, Set<object>>()
+const passes = frameRecord(new Map<string, object>())
 const copied = { view: undefined as object | undefined } // held record
 const handed = { view: undefined as object | undefined } // held record
 const make = (from: object) => ({ ...from })
@@ -86,6 +88,7 @@ export function frame<T>(made: object, value: T) {
   state.byKey.set('a', made)
   generic.add(value)
   weakSets.get(made)!.add(made)
+  passes.set('a', made)
   copied.view = made
   handed.view = made
 }
