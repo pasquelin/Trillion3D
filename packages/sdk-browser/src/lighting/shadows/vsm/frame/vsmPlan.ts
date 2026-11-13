@@ -65,7 +65,7 @@ import {
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
 import { chainReady, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
-import { vsmProjectionPipeline } from '../projection/projectionPipelines.ts'
+import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../projection/maskFormat.ts'
 import {
   readShadowSetting,
@@ -79,6 +79,9 @@ import { lightDrawViewOf, type LightDrawView } from '../../../lightDrawRange.ts'
 import { castDiffStages, followRoots, prepareCastDiff } from '../../casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { prepareCasterDecode } from '../../casters/casterFeed.ts'
+import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
+import { compiledOrSwapped } from '../../../deferred/compileLedger.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
 /** The view the local lights' shadow gate reads (`vsmLocalShadowGate`), rewritten by each call. */
@@ -241,13 +244,11 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
     ...(vsmThrottled(vsmMapSettings(rt).shadows)
       ? throttledPipelines(rt, device, layout).map((stage) => stage.prepare())
       : []),
-    vsmProjectionPipeline(
+    ...vsmProjectionStages(
       device,
       layout,
       onePassMaskFormat(readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')),
-    )
-      .prepare()
-      .then(() => undefined),
+    ).map((stage) => stage.prepare()),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
           ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
@@ -360,6 +361,8 @@ function framePipelines(
     // layer, where the project traces their shadow, and the ones that mark the water's surface, drawn
     // ahead of the lights where the scene has water.
     ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water))),
+    // The classic maps' marking of the pages their fixed resolutions take (`viewMarking` 'dense').
+    ...(layout.classic ? [marking.dense()] : []),
     ...Object.values(vsmPageManagementPipes(device, layout, vsmCountersOn(device))).map(
       ({ pipe }) => pipe,
     ),
@@ -406,11 +409,15 @@ interface CompiledFor {
 const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
 
 /** The families of the raster the frame draws, every pipeline of its passes over `layout` compiled
- *  (the two-sided tiers' always, the voxel tiers' where the session holds voxel bricks), or none
- *  while one compiles, the missing ones asked at once (`chainReady`): the marking, the page
- *  management, the raster and the stale write what the next read and advance the cache, so the frame
- *  plans nothing while one compiles. Compiled pipelines stay so: nothing is looked up again for the
- *  same graphs and settings. */
+ *  (the two-sided tiers' always, the voxel tiers' where the session holds voxel bricks) and the
+ *  pipelines the frame binds after the plan (`setStages`: the projection's, a classic set's atlas),
+ *  or none while one compiles, the missing ones swapped in at once (`compiledOrSwapped`): the
+ *  marking, the page management, the raster and the stale write what the next read and advance the
+ *  cache, so the frame plans nothing while one compiles. Before the session's first image the frames
+ *  wait for them; after it — a setting that makes the set again, `shadowVirtualEnable` among them —
+ *  none is held: the images go on without the set's shadows, every view drawn, and the landing draws
+ *  them again (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay
+ *  so: nothing is looked up again for the same graphs and settings. */
 function framePipelinesCompiled(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -439,10 +446,37 @@ function framePipelinesCompiled(
     known.tiers.twoSided = now.tiers.twoSided
     return known.tiers
   }
-  if (!chainReady(...framePipelines(rt, device, layout, pageLayout, now.tiers.voxels)))
-    return undefined
+  const stages = [
+    ...framePipelines(rt, device, layout, pageLayout, now.tiers.voxels),
+    ...setStages(rt, device, layout, pageLayout, now.tiers.voxels),
+  ]
+  let ready = true
+  for (const stage of stages)
+    ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
+  if (!ready) return undefined
   compiledFor.set(layout, now)
   return now.tiers
+}
+
+/** The pipelines a frame over `layout` binds after its plan, swapped in with its passes' at once
+ *  (`framePipelinesCompiled`), so that none is asked of the frame that binds it: the projection's
+ *  over the image's pixels (`vsmProjectionStages`) and, for classic maps, the atlas's
+ *  (`atlasStages`) — its one-sided and two-sided tiers, its layers (the static one where the pages
+ *  are kept), its sort over one page of layers, the first frame's atlas. */
+function setStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  voxels: boolean,
+) {
+  const most = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
+  const projection = vsmProjectionStages(device, layout, onePassMaskFormat(most))
+  if (!layout.classic) return projection
+  const layers = layout.cacheEnabled ? 2 : 1
+  const tiers = atlasTiers(vsmRenderTiersDrawn({ twoSided: true, voxels }))
+  const atlas = { layers, buckets: layers, tiers }
+  return [...projection, ...atlasStages(device, layout, pageLayout, rt.vis.rasters, atlas)]
 }
 
 /** The shadow views' descent's kernels (`vsmDescentPipes`). */
