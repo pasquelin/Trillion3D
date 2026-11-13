@@ -82,10 +82,57 @@ function functionsOf(text: string) {
   return found
 }
 
+/** The index of the brace that closes the block opening at `open` in `text`. */
+function blockEnd(text: string, open: number) {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return i
+  }
+  return text.length
+}
+
+/** Whether the brace closing at `close` closes an `if` or an `else` block — never a loop's, a
+ *  `switch`'s or a `case`'s, whose work goes on after it: the text between the statement before its
+ *  opening brace and that brace. */
+function closesBranch(text: string, close: number) {
+  let depth = 0,
+    open = close
+  for (; open >= 0; open--) {
+    if (text[open] === '}') depth++
+    else if (text[open] === '{' && --depth === 0) break
+  }
+  const before = text.slice(0, open)
+  const boundary = Math.max(
+    before.lastIndexOf(';'),
+    before.lastIndexOf('{'),
+    before.lastIndexOf('}'),
+  )
+  return /^(?:(?:else\s+)?if\b[\s\S]*|else)$/.test(before.slice(boundary + 1).trim())
+}
+
+/** Whether `text` from `from` to `to` holds nothing but braces closing `if` and `else` blocks, the
+ *  other branch of each skipped whole: a call just before it is the last statement its function runs
+ *  on its path. */
+function closesBranchesOnly(text: string, from: number, to: number) {
+  for (let i = from; ; ) {
+    while (i < to && /\s/.test(text[i])) i++
+    if (i >= to) return true
+    if (/^else\b/.test(text.slice(i, i + 5))) {
+      const open = text.indexOf('{', i)
+      if (open < 0 || open >= to) return false
+      i = blockEnd(text, open) + 1
+      continue
+    }
+    if (text[i] !== '}' || !closesBranch(text, i)) return false
+    i++
+  }
+}
+
 /**
  * Whether a cut in function `name` ends its kernel's work for the threads that reach it: `name` is
- * an entry, or every call of it is the last statement of its caller's body, a function that does
- * so in turn. A helper whose caller goes on after the call — stores, sums, another slice — ends no
+ * an entry, or every call of it is the last statement its caller runs on its path — followed by
+ * nothing but the braces of `if` and `else` blocks —, a function that does so in turn. A helper whose caller goes on after the call — stores, sums, another slice — ends no
  * kernel: its variant would return to work the cut does not stop, and the dissection's steps, each
  * a cut less the one before, would book that work to the wrong one or twice.
  */
@@ -111,7 +158,9 @@ export function endsKernel(code: string, name: string, seen = new Set<string>())
         else if (text[end] === ')') depth--
         else if (text[end] === ';' && depth === 0) break
       }
-      return !text.slice(end + 1, caller[1].close).trim() && endsKernel(code, caller[0], seen)
+      return (
+        closesBranchesOnly(text, end + 1, caller[1].close) && endsKernel(code, caller[0], seen)
+      )
     })
   )
 }
