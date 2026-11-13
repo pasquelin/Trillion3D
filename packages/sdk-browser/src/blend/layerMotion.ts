@@ -182,9 +182,10 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
     cam = run.gate.cam
   if (!taaWanted(gpu) || !state?.hasHistory || !velocity?.measured) return undefined
   if (velocity.still) {
-    // Nothing moved: the worlds kept are this image's too.
+    // Nothing moved: worlds kept as the history's image's are this image's too; worlds an image that
+    // moved and drew no pass left behind stay behind.
     const held = heldLayerMotion.get(gpu)
-    if (held) held.worldsAt = run.frame
+    if (held && held.worldsAt === state.seen) held.worldsAt = run.frame
     return undefined
   }
   const made = layerMotionOf(rt, device)
