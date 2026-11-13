@@ -101,7 +101,8 @@ const memoryOf = (
 
 /**
  * What `call` gives each lane of the tile when the lanes run the functions `names` of `program`
- * together, as a workgroup does: a lane's read after a barrier sees what every lane wrote before it.
+ * together, as a workgroup does: a lane's read after a barrier sees what every lane wrote before it,
+ * and a uniform load (`workgroupUniformLoad`) waits for the workgroup as a barrier does.
  * A run in JavaScript cannot wait at a barrier, so the tile is run again for each one: a run knows
  * the memory after each barrier up to the last one known, keeps what the lanes write after that one
  * (the memory after the next) and stops each lane at the next; the run in which no lane reaches a
@@ -136,6 +137,7 @@ export function inLockstep<F, T>(
         const run = operatorsOf<F>(network, x, row, program, names, {
           ...scope,
           workgroupBarrier: barrier,
+          workgroupUniformLoad: (pointer: { get(): Texel }) => (barrier(), pointer.get()),
         })
         found.push(call(run, x, row))
       } catch (stop) {
