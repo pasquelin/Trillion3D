@@ -342,7 +342,18 @@ history, the young history's filter's words laid over it where the temporal pass
   (`ultra`, `cinematic`); specular occlusion = share of reflection cone covered by open-sky cone.
   Thin double-sided sheet pixels: amount mixed toward 1 by `screenProbeOcclusionFoliageStrength`
   (level row default, 0.7; `balanced` preset writes 1) before blending with history.
-- Pixel probes did not read: zero alpha, lighting reads world probes.
+- Pixel no probe stands for (none on its plane, none by the gentler plane: a small surface the tile's
+  probe and its adaptive samples all missed, or one the adaptive probes' room ran out for), no
+  setting (`spPickProbes`): its light is estimated from the probes nearest its plane, the gentler
+  plane's weights however little they weigh, else the probes on a lit surface round it by their
+  place alone. The integration writes it with a noise of -1. The temporal pass takes it whole where
+  the pixel holds no history and leans on it as on no reading where it holds one (four times the
+  count; no change cut, no box, no hold). Before, it read nothing: with no history it was written
+  black, and a car's rear face a few dozen pixels wide went black and speckled on the images its
+  probe was missed, grey on the others. Cost: none where a probe stands for the pixel (a select per
+  pixel for the place weights).
+- Pixel no probe round it on a lit surface stands for: zero alpha; the lighting gives it none while
+  the probes gather light, the sky light's irradiance where they gather none.
 
 ## Reflection rays
 
