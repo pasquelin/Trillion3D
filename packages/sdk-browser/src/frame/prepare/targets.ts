@@ -32,6 +32,8 @@ import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { displayApart, type FrameSize } from '../backend/state/renderScale.ts'
 import { makeResponsive, programsResponsive } from './responsiveTarget.ts'
+import { programsMoved } from '../../blend/layerMotionHeld.ts'
+import { makeLayerMotionTarget } from '../../blend/layerMotion.ts'
 import {
   drawsLateTranslucency,
   drawsTranslucency,
@@ -200,6 +202,8 @@ function makeRenderTargets(
     closures: viewClosureMax(rt),
   })
   if (programsResponsive(rt)) makeResponsive(rt, device, width, height)
+  // The layers' motion target, where the plan counted it (`frameTargetAllocation`).
+  if (programsMoved(rt, width, height)) makeLayerMotionTarget(rt, device, width, height)
 }
 
 /** The display's texture and the views of the display, depth and HDR targets. */

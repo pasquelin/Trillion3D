@@ -151,8 +151,14 @@ function targetOf(rt: WebgpuPagesRuntime, made: LayerMotion) {
   const { gpu } = rt,
     [width, height] = gpu.allocatedSize
   if (made.texture && made.width === width && made.height === height) return made.targetView!
+  // Made after the frame's targets, whose plan did not hold it: counted as it is made.
   releaseLayerMotionTarget(rt, made)
   gpu.targetBytes += width * height * LAYER_MOTION_BYTES
+  return createTarget(made, width, height)
+}
+
+/** The target of `width`×`height` made into `made`. */
+function createTarget(made: LayerMotion, width: number, height: number) {
   made.texture = made.device.createTexture({
     label: 'Trillion3D layers motion',
     size: { width, height },
@@ -163,6 +169,20 @@ function targetOf(rt: WebgpuPagesRuntime, made: LayerMotion) {
   made.width = width
   made.height = height
   return made.targetView
+}
+
+/** Makes the target with the frame's targets of the render size `width`×`height`, whose plan counted
+ *  it (`programsMoved`, `frameTargetAllocation`): its bytes are theirs, as the responsiveness target's
+ *  made with them are (`buildTargets`). */
+export function makeLayerMotionTarget(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  width: number,
+  height: number,
+) {
+  const made = layerMotionOf(rt, device)
+  made.texture?.destroy()
+  createTarget(made, width, height)
 }
 
 /** The items' table holding `count` matrices, made larger where it holds fewer, and the group naming it. */
