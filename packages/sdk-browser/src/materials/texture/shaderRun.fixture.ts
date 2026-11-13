@@ -7,6 +7,7 @@ import { structMakers, structZero } from './shaderRunStructs.fixture.ts'
 import { Translator } from './shaderRunTranslator.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 import { programTypes } from './shaderRunTypes.fixture.ts'
+import { gatherOver } from './shaderRunGather.fixture.ts'
 import { type WgslSource, wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 const NAMED =
@@ -31,7 +32,13 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
     const zero = structZero(source),
       makers = structMakers(source),
       types = programTypes(source)
-    const all: Record<string, unknown> = { ...builtins, ...makers, $zero: zero, ...scope }
+    const all: Record<string, unknown> = {
+      ...builtins,
+      ...makers,
+      $zero: zero,
+      textureGather: gatherOver(scope),
+      ...scope,
+    }
     const text = reachedFunctions(source, names, all).replace(/bitcast<(\w+)>/g, 'bitcast_$1')
     const js = [...text.matchAll(/(?:@\w+(?:\([^)]*\))?\s*)*fn \w+\(/g)]
       .map((header, i, all) =>
@@ -68,10 +75,12 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
     }
     compiled.set(key, held)
   }
+  // The same names in the same order as the compile's: `textureGather` on this scope's reads.
   const all: Record<string, unknown> = {
     ...builtins,
     ...held.makers,
     $zero: held.zero,
+    textureGather: gatherOver(scope),
     ...scope,
   }
   return held.run(...Object.values(all)) as T
