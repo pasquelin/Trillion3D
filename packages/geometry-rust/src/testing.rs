@@ -5,6 +5,8 @@ pub mod random;
 use crate::dag::{
     build_dag, DagAttributes, DagBuild, DagCluster, DagGroup, DagStrategy, GroupTally,
 };
+use trillion3d_math::vector::vec3::point;
+use trillion3d_math::vector::vecn::{length, sub};
 
 /// Two triangles per quad of an `nx × ny` grid, corners named by `vertex(x, y)`: the one
 /// quad split every grid fixture of the crate shares.
@@ -71,6 +73,34 @@ pub fn build_of(
     .expect("dag");
     let drawn = grown.map_or_else(|| positions.to_vec(), |grown| grown.positions);
     (dag, groups, tallies, drawn)
+}
+
+/// How many times a vertex of the pages `pages` (their bytes), at the position its page decodes it
+/// to, lies outside the ball `balls` give a joint that moves it — a weight that is not zero, as the
+/// GPU's blend reads it —, or a joint they give no ball: what every reach of a skin is held to.
+pub fn outside_balls<'p>(pages: impl IntoIterator<Item = &'p [u8]>, balls: &[[f64; 4]]) -> usize {
+    let mut count = 0;
+    for bytes in pages {
+        let page = trillion3d_page_codec::decode(bytes, 1 << 24).expect("decode");
+        let positions = page.attribute(0).expect("positions");
+        let joints = page.attribute(12).expect("joints");
+        let weights = page.attribute(13).expect("weights");
+        let influences = joints.len() / page.vertex_count;
+        for v in 0..page.vertex_count {
+            let p = point(positions, v as u32);
+            for k in v * influences..(v + 1) * influences {
+                let held = balls.get(joints[k] as usize).is_some_and(|b| holds(b, p));
+                count += usize::from(weights[k] != 0.0 && !held);
+            }
+        }
+    }
+    count
+}
+
+/// Whether ball `b` holds point `p`: its distance to the centre measured as `point_sphere`
+/// measures a radius.
+fn holds(b: &[f64; 4], p: [f64; 3]) -> bool {
+    length(sub(p, [b[0], b[1], b[2]])) <= b[3]
 }
 
 impl DagCluster {

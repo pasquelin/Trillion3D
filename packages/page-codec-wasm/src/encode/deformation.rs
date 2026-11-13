@@ -78,7 +78,7 @@ pub fn join(cells: Vec<Cell>, fields: &[Vec<u32>]) -> (Vec<Cell>, Vec<&[u32]>) {
 /// The source vertex whose joints, weights and displacements primitive vertex `v` takes, over a
 /// deformation of `source` vertices: itself, or, for a rank past the source's — a vertex the build
 /// laid again or a solved reduction placed —, its `origin`. The one rule a page is written by
-/// (`page_deformation`) and a joint's ball is measured by (`cut::reach::joint_balls`).
+/// (`page_deformation`) and a joint's ball is measured by (`cut::reach::drawn_balls`).
 pub fn deformed_as(v: u32, source: usize, origin: &[u32]) -> u32 {
     match (v as usize).checked_sub(source) {
         Some(placed) if source > 0 => origin[placed],

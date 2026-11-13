@@ -5,5 +5,5 @@ pub(crate) mod reach;
 mod soft;
 #[cfg(test)]
 pub(crate) mod tests;
-pub use reach::{drawn_balls, reach};
+pub use reach::reach;
 pub use soft::declare_soft;

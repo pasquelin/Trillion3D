@@ -78,7 +78,8 @@ const drawnTargets = (drawn: DrawnTriangles): PageTarget[] =>
 const link = (word: number) => (word === NONE ? null : word)
 
 /** The pages, groups and culling hierarchy of the cut `answer` holds (`geometry-rust/src/wasm.rs`),
- *  each page's index and geometry bytes views on `answer`, beside their digests. */
+ *  each page's index and geometry bytes views on `answer`, beside their digests, and the reach of
+ *  its deformation. */
 async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
   const head = new Uint32Array(answer, 0, CUT_HEADER_WORDS)
   if (head[HEADER.VERSION] !== CUT_VERSION) throw new Error('RUNTIME_CUT_VERSION')
@@ -112,6 +113,11 @@ async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
   const parents = head[HEADER.PARENTS]
     ? doubles(head[HEADER.PARENTS] * CUT_PARENT_FLOATS).slice()
     : undefined
+  // How far its deformation moves it, as the compiler measures a primitive's: each joint's ball
+  // over what its pages decode, four doubles, then each morph target's radius.
+  const joints = Array.from(doubles(head[HEADER.BALLS] * 4)),
+    targets = Array.from(doubles(head[HEADER.TARGETS]))
+  const deformation = joints.length || targets.length ? { joints, targets } : undefined
   const vertices = head[HEADER.COVER_VERTICES]
   const roots = vertices
     ? readRoots(doubles(CUT_COVER_FLOATS), words, floats, [vertices, head[HEADER.COVER_CORNERS]])
@@ -123,6 +129,7 @@ async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
     groups,
     culling: { stride: CULLING_STRIDE, count: nodes, nodes: Array.from(culling) },
     ...(parents && { parents }),
+    ...(deformation && { deformation }),
     ...(roots && { roots }),
   }
 }
@@ -207,7 +214,7 @@ function readGroups(
   })
 }
 
-/** The roots a level cut keeps (`geometry-rust/src/wasm.rs`, section 11), copied out of the
+/** The roots a level cut keeps (`geometry-rust/src/wasm.rs`, section 12), copied out of the
  *  answer: their error and ball (`head`), then the columns `words` and `floats` read next. */
 function readRoots(
   head: Float64Array,

@@ -1,13 +1,13 @@
 use super::climb::{Assembly, Role};
 use crate::dag::assembly::{Parent, RootCover};
 use crate::dag::DagStrategy;
-use crate::geometry_page::deform::drawn_balls;
 use crate::hlod::chain::SourceCover;
 use crate::ray_tracing::{primitive_tree, PrimitiveTree, Traced};
 use crate::*;
 use paged::{page_dag, Collider, Paged};
 use read::{read_dag, Read};
 use trillion3d_page_codec::bits::grid::PageGrid;
+use trillion3d_page_codec::cut::reach::drawn_balls;
 use trillion3d_page_codec::encode::deformation::Deformation;
 mod paged;
 mod read;
@@ -39,8 +39,8 @@ pub(crate) struct DagResult {
     /// The tree its coarse cut is traced through (`ray_tracing`), none when the cut holds no
     /// triangle.
     pub ray_tracing: Option<PrimitiveTree>,
-    /// Each joint's ball over the vertices its pages decode (`geometry_page::deform::drawn_balls`),
-    /// which its reach publishes; none without a skin.
+    /// Each joint's ball over the vertices its pages decode (the codec's `drawn_balls`), which
+    /// its reach publishes; none without a skin.
     pub joint_balls: Vec<[f64; 4]>,
 }
 /// What a primitive's DAG is built under.
@@ -174,7 +174,8 @@ pub(crate) fn build_dag_primitive(
         encode_packed,
     )?;
     let origin = (built.grown.as_ref()).map_or(&[][..], |grown| grown.origin.as_slice());
-    let balls = drawn_balls(inputs.deformation, &built.clusters, &decoded, origin);
+    let named = built.clusters.iter().map(|cluster| &cluster.indices[..]);
+    let balls = drawn_balls(inputs.deformation, named, &decoded, origin);
     laps.lap("reportMs");
     Ok(DagResult::of(
         (read, paged),

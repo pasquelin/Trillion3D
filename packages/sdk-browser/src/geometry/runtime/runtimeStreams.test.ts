@@ -5,7 +5,6 @@ import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { packDrawn, unpackDrawn } from './runtimePack.ts'
-import { runtimeDeformation } from './runtimeDeformation.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { createSessionDeformation } from '../../deformation/session.ts'
 import { recordLayout } from '../../deformation/layout.ts'
@@ -40,7 +39,6 @@ test('runtime worker preserves skin and morph streams after flat and point permu
       assert.equal(packed.deformation!.joints![v * 4], source)
       assert.equal(packed.deformation!.targets[0].positions[v * 3 + 2], source + 1)
     }
-    assert.equal(runtimeDeformation(packed)!.targets[0], 3)
   }
 })
 
@@ -54,9 +52,9 @@ test('page-authored placement uploads its own morph weights and resets history o
     rows = createPlacementRows(1)
   rows.sources = owners
   rows.sourceModels = new Set([a, b])
-  const measured = runtimeDeformation(drawnTriangles(a.geometry, 'triangles')!)!
-  // This row exercises morph only; its mirrored host intentionally has no source properties.
-  measured.joints = []
+  // This row exercises morph only, one target whose largest displacement is 3: its mirrored host
+  // intentionally has no source properties.
+  const measured = { joints: [], targets: [3] }
   const root = {
     pages: [{ drawSource: { node: mirror } }],
     world: a.matrixWorld,

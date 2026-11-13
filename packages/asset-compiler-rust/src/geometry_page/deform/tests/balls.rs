@@ -10,8 +10,7 @@ use crate::dag::{InputRules, SkinnedWeld};
 use crate::support::perf::JobPhases;
 use crate::tests::fixtures::grid_indices;
 use std::sync::Mutex;
-use trillion3d_math::vector::vec3::point;
-use trillion3d_math::vector::vecn::{length, sub};
+use trillion3d_geometry::testing::outside_balls;
 use trillion3d_page_codec::bits::grid::{PageGrid, Precision};
 use trillion3d_page_codec::cut::reach::joint_balls;
 use trillion3d_page_codec::encode::deformation::Deformation;
@@ -120,27 +119,10 @@ fn build(
     }
 }
 
-/// How many times a vertex of `pages`, at the position its page decodes it to, lies outside the
-/// ball `balls` give a joint that moves it — a weight that is not zero, as the GPU's blend reads
-/// it —, or a joint they give no ball.
+/// How many times a vertex of `pages` lies outside the ball `balls` give a joint that moves it
+/// (`outside_balls`).
 fn outside(pages: &[Vec<u8>], balls: &[[f64; 4]]) -> usize {
-    let mut count = 0;
-    for bytes in pages {
-        let page = trillion3d_page_codec::decode(bytes, 1 << 24).expect("decode");
-        let positions = page.attribute(0).expect("positions");
-        let joints = page.attribute(12).expect("joints");
-        let weights = page.attribute(13).expect("weights");
-        let influences = joints.len() / page.vertex_count;
-        for v in 0..page.vertex_count {
-            let p = point(positions, v as u32);
-            for k in v * influences..(v + 1) * influences {
-                let ball = balls.get(joints[k] as usize);
-                let held = ball.is_some_and(|b| length(sub(p, [b[0], b[1], b[2]])) <= b[3]);
-                count += usize::from(weights[k] != 0.0 && !held);
-            }
-        }
-    }
-    count
+    outside_balls(pages.iter().map(|page| &page[..]), balls)
 }
 
 /// The balls the compiler gave before it measured what the pages decode: over the source's rest
