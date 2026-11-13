@@ -28,7 +28,8 @@ pub fn drawn_balls(
     let vertices = (0..named.len() as u32).filter(|&v| named[v as usize]);
     let source = d.vertices();
     let row = |v: u32| deformed_as(v, source, origin) as usize;
-    joint_balls(decoded, vertices, row, (&joints[..], &weights[..], d.influences))
+    let rows = (&joints[..], &weights[..], d.influences);
+    joint_balls(decoded, vertices, row, rows)
 }
 
 /// What the runtime inflates a deformed cluster's bounds by: for each joint the ball of the
