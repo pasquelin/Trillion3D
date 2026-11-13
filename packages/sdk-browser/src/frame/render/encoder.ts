@@ -27,6 +27,8 @@ import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { answered, askAnswer } from '../loop/cadenceTally.ts'
+import { accountOf, deviceTook } from '../loop/deviceAccount.ts'
+import { frameStart } from '../scheduling.ts'
 import { imageWaits } from '../loop/imageShown.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
@@ -464,14 +466,17 @@ function dropUnsent(
   ])
 }
 
-/** The main view's image is in flight until the device has run it: the loop paces itself on that
- *  count, one a frame — the views drawn beside it follow it in the queue. While the frame's time is
- *  read, the device's answer is timed from this submit and joined to its frame's row, the frame
- *  of the round under way (`../loop/cadenceTally.ts`); the one callback the answer runs either way. */
+/** The main view's image is in flight until the device has answered it run: the loop's account of
+ *  the device takes it with its frame's tick and whether the device still ran an image before it
+ *  (`../loop/deviceAccount.ts`), and reads that count at each tick — the views drawn beside it
+ *  follow it in the queue. While the frame's time is read, the device's answer is timed from this
+ *  submit and joined to its frame's row, the frame of the round under way
+ *  (`../loop/cadenceTally.ts`); the one callback the answer runs either way. */
 function countInFlight(rt: WebgpuPagesCore, device: GPUDevice) {
   const { run } = rt,
     slot = askAnswer(rt),
     { round } = rt.timing
+  deviceTook(accountOf(run), frameStart(), run.gpuFramesInFlight > 0)
   run.gpuFramesInFlight++
   // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
   run.submittedDone = device.queue.onSubmittedWorkDone()
