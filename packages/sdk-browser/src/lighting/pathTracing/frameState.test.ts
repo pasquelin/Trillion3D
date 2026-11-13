@@ -12,6 +12,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { NO_SCENE_MASKS } from '../rays/sceneTrace/sceneMaskPrograms.ts'
 import { pathTracingAccumulating, releasePathTracing, stateOn } from './frameState.ts'
 import { followRun, type SettledImage } from './frameRun.ts'
+import { noteTraceRefusal } from './ownRays.ts'
 import { advanced } from './restart.ts'
 
 const device = {} as GPUDevice
@@ -29,6 +30,7 @@ function twoViews(traceable = true) {
     layout: { selectionRoots: [] },
     lights: { store: { epoch: 1 } },
     run: { gate: { revisions: { scene: 1 } } },
+    diag: { engineDiagnostic: () => {} },
   } as unknown as WebgpuPagesRuntime
   const keys = { main: {}, side: {} }
   return { rt, draw: (view: keyof typeof keys) => void (gpu.viewKey = keys[view]) }
@@ -87,5 +89,23 @@ test('a scene with no acceleration structure, read or to come, asks no image for
   assert.equal(pathTracingAccumulating(rt), false, 'nothing to trace')
   const traceable = twoViews()
   traceable.draw('main')
-  assert.equal(pathTracingAccumulating(traceable.rt), true, 'its file to come: its first image owed')
+  const owed = 'its file to come: its first image owed'
+  assert.equal(pathTracingAccumulating(traceable.rt), true, owed)
+})
+
+// A refusal changes nothing a view shows and wakes nothing (the compile ledger's one rule): the view is lit as without the tracer. Kept
+// drawing for it, a view whose run had begun drew every image for good once the device refused the trace or the resources — its
+// samples never gathered, its `accumulating` left as the last image traced it.
+test('a path tracer the device refuses, its own trace or its resources, asks no image; made again, its samples are asked', () => {
+  const { rt, draw } = twoViews()
+  draw('main')
+  const state = image(rt, cameraAt(0), [32, 32])
+  assert.equal(pathTracingAccumulating(rt), true, 'samples left')
+  state.refused = { key: 'resources', room: 0 }
+  assert.equal(pathTracingAccumulating(rt), false, 'its resources refused')
+  state.refused = undefined
+  noteTraceRefusal(rt, "a buffer would bind past the device's storage limit")
+  assert.equal(pathTracingAccumulating(rt), false, 'its trace refused')
+  noteTraceRefusal(rt, undefined)
+  assert.equal(pathTracingAccumulating(rt), true, 'the trace made again: its samples asked')
 })

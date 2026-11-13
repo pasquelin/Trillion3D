@@ -69,15 +69,26 @@ export function pathTracingRays(
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
   const { sceneTrace, why } = imageSceneTrace(own.sceneTrace, rt, device, file, own.maskHold, eye)
   own.sceneTrace = sceneTrace
+  noteTraceRefusal(rt, why)
+  if (!sceneTrace) return undefined
+  sceneTrace.cullPlacements(encoder, cut.views, rt.vis.fadesCopies)
+  return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
+}
+
+/** @internal Why the device refused the tracer's own trace at this image (`why`), none where it made one: said once, again only once a
+ *  trace was made since, and kept while it holds (`pathTracingRefused`). */
+export function noteTraceRefusal(rt: WebgpuPagesRuntime, why: string | undefined) {
+  const own = ownOf(rt)
   if (why !== own.said && why)
     rt.diag.engineDiagnostic('path-tracing-refused', 'The path tracer’s scene trace is refused', {
       why,
     })
   own.said = why
-  if (!sceneTrace) return undefined
-  sceneTrace.cullPlacements(encoder, cut.views, rt.vis.fadesCopies)
-  return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
 }
+
+/** Whether the device refused the tracer's own trace at the last image that asked it (`noteTraceRefusal`): a refusal changes
+ *  nothing a view shows — lit as without the tracer — and nothing wakes for it; the next image drawn for anything else asks again. */
+export const pathTracingRefused = (rt: WebgpuPagesRuntime) => owned.get(rt)?.said !== undefined
 
 /** Gives back the path tracer's own scene trace and its hold: the view is no more path traced. */
 export function releasePathTracingRays(rt: WebgpuPagesRuntime) {
