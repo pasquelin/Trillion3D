@@ -40,7 +40,7 @@ const written = new WeakSet<GPUBuffer>()
 /** The sessions that asked the table: each asks once. */
 const askedBy = new WeakSet<object>()
 
-/** The table asked for the session `asker`, once: its image drawn again when the table lands, a
+/** @internal The table asked for the session `asker`, once: its image drawn again when the table lands, a
  *  still one included, whichever session's read brings it; a read that fails is said once, the
  *  session drawing without it, and a later session asks it again. */
 export function askSkinTable(
