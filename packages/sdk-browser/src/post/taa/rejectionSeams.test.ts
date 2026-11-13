@@ -68,13 +68,19 @@ test('the rejection a tile writes stands from the untiled one only within the ch
     const reach = flicker ? REACH.on : REACH.off
     const run = { program: PROGRAM, field: movingField, size, flicker }
     const untiled = untiledBlends(run, margin)
+    // The field moves: the measure has something to tell apart.
+    assert.ok(
+      untiled.some((blend, at) => compared(at) && blend < 1),
+      `flicker ${flicker}: some rejection`,
+    )
+    const most: Record<string, number> = {}
     for (const [name, networkAt] of [
       ['held at the edge', undefined],
       ['wrapped', WRAPPED],
     ] as const) {
       const { blends, inTile } = tiledBlends({ ...run, networkAt })
-      let count = 0,
-        most = 0
+      let count = 0
+      most[name] = 0
       blends.forEach((blend, at) => {
         if (!compared(at)) return
         const off = Math.abs(blend - untiled[at])
@@ -82,12 +88,17 @@ test('the rejection a tile writes stands from the untiled one only within the ch
         if (inTile[at] >= reach)
           assert.equal(blend, untiled[at], `${name}, texel ${at}, ${inTile[at]} in`)
         if (off > 0) count++
-        most = Math.max(most, off)
+        most[name] = Math.max(most[name], off)
       })
       t.diagnostic(
-        `flicker ${flicker ? 'on' : 'off'}, ${name}: ${count} texels of ${total} differ, by ${most} at most`,
+        `flicker ${flicker ? 'on' : 'off'}, ${name}: ${count} texels of ${total} differ, by ${most[name]} at most`,
       )
       if (name === 'wrapped') assert.ok(count > 0, `flicker ${flicker}: the seams show wrapped`)
     }
+    // The edge held cuts a texel's neighbourhood at the seam; wrapped, it took another place's.
+    assert.ok(
+      most['held at the edge'] <= most.wrapped,
+      `flicker ${flicker}: held ${most['held at the edge']}, wrapped ${most.wrapped}`,
+    )
   }
 })
