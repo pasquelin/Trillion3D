@@ -26,6 +26,8 @@ function cutOut(stripes: number) {
 test('a graph that joins makes the modules again over the programs worn alone, one edited away left out', async () => {
   const armedRt = armed(),
     { rt } = armedRt
+  // The rebuild is said (`material-graph-rasters-late`).
+  Object.assign(rt.diag, { engineDiagnostic() {} })
   const scene = census([5])
   const gone = cutOut(2),
     fresh = cutOut(3)
@@ -60,6 +62,8 @@ test('a graph that joins makes the modules again over the programs worn alone, o
 test('a rebuild another graph asks keeps the programs of a join on its way', async () => {
   const armedRt = armed(),
     { rt } = armedRt
+  // The rebuild is said (`material-graph-rasters-late`).
+  Object.assign(rt.diag, { engineDiagnostic() {} })
   const scene = census([5])
   const coming = cutOut(4),
     fresh = cutOut(5)
