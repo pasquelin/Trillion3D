@@ -261,6 +261,7 @@ function resolvingGroups(
         ...field,
         ...last.out,
         tiles: resolve,
+        temporalIn: resolved,
         bilateralIn: history[p],
       }),
     ),
