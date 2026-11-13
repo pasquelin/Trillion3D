@@ -12,6 +12,8 @@ import { hardwareWorkLayout } from '../raster/bindings.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { log } from '../../diagnostic/events/log.ts'
+import { deviceLost } from '../../gpu/core/deviceOwners.ts'
+import { sessionReleased } from '../../gpu/core/sessionHandle.ts'
 
 /** A slot's face modes, in its bins' order (`CULL_BINS`): a mirrored placement draws in the bin
  *  of the side it shows (`visBin`), so no clockwise pipeline is made. */
@@ -83,16 +85,20 @@ export const twinOf = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer = 
  * pipeline is the device's, which every session drawing the same module shares: another session's
  * twin is never one it reads nor one it resets, and a compile that lands after a new preparation
  * lands in the one that asked it; and none outlives the session, where a table of the module's held
- * the last session to build it, and its world, as long as the device. A preparation shows the twin
- * its last one made of the same pipeline until its own lands — swapped, never a hole —, and counts
- * those that landed (`landed`): the slot walk is keyed on both (`drawVis`).
+ * the last session to build it, and its world, as long as the device. A session that drew voxels
+ * by a face mode has the twin of its next preparation made ahead, before its pipelines swap in, so
+ * its rows never blink out; the others land after their first ask, counted (`landed`): the slot
+ * walk is keyed on the twins and that count (`drawVis`).
  */
 export type VoxelTwins = { readonly of: Map<GPURenderPipeline, VoxelTwin>; landed: number }
-/** A voxel twin: its recipe until it is asked, the pipeline drawn meanwhile and once it landed. */
-type VoxelTwin = { recipe?: () => Promise<GPURenderPipeline>; made?: GPURenderPipeline }
+/** A voxel twin of a face mode (`cull`): its recipe until it is asked, the pipeline once landed. */
+type VoxelTwin = {
+  readonly cull: string
+  recipe?: () => Promise<GPURenderPipeline>
+  made?: GPURenderPipeline
+}
 /** `pipeline`'s voxel twin of the session of `voxels`, its compile started the first time it asks
- *  it: the twin shown till then, or none. A compile refused is said, the slot keeping what it
- *  showed. */
+ *  it: none until it lands. */
 export function askVoxelTwin(voxels: VoxelTwins | undefined, pipeline: GPURenderPipeline) {
   const twin = voxels?.of.get(pipeline)
   const recipe = twin?.recipe
@@ -103,11 +109,25 @@ export function askVoxelTwin(voxels: VoxelTwins | undefined, pipeline: GPURender
       twin.made = voxel
       voxels!.landed++
     },
-    (error: unknown) =>
-      log.warn('Visibility voxel twin refused: its voxel rows keep what they drew', error),
+    () => undefined,
   )
-  return twin.made
+  return undefined
 }
+/** Whether the session's twins `shown` drew voxels by the face mode `cull`. */
+const drewVoxels = (shown: VoxelTwins | undefined, cull: string) =>
+  !!shown && [...shown.of.values()].some((twin) => twin.cull === cull && twin.made)
+/** `build`'s voxel twin over `primitive`, its module made at the first: a compile the device
+ *  refuses is said, and the slot stays undrawn — not one a lost device or a closed session cut. */
+const voxelRecipe =
+  (build: VisBuild, module: () => GPUShaderModule, primitive: GPUPrimitiveState) => async () => {
+    try {
+      return await voxelPipeline(build, module(), primitive)
+    } catch (error) {
+      if (!deviceLost(build.device) && !sessionReleased(build.device))
+        log.warn('Visibility voxel twin refused: its voxel rows stay undrawn', error)
+      throw error
+    }
+  }
 
 /** The kinds with an own-depth twin: the opaque one where a surface of the module moves its depth,
  *  both where none does. */
@@ -203,11 +223,16 @@ async function visPipeline(
   build.ownDepth.forEach((kind, i) => (held[BIN_KINDS + kind] = ownDepth[i]))
   twins.set(pipeline, held)
   const voxelModule = cullMode === 'none' ? undefined : build.voxelModule
-  if (voxelModule)
-    voxels.of.set(pipeline, {
-      recipe: () => voxelPipeline(build, voxelModule(), primitive),
-      made: shown?.of.get(pipeline)?.made,
-    })
+  if (voxelModule) {
+    const cull = `${cullMode} ${frontFace}`
+    const twin: VoxelTwin = { cull, recipe: voxelRecipe(build, voxelModule, primitive) }
+    voxels.of.set(pipeline, twin)
+    // Drawn by the session's last preparation: made ahead, before the swap.
+    if (drewVoxels(shown, cull)) {
+      twin.recipe = undefined
+      twin.made = await voxelRecipe(build, voxelModule, primitive)().catch(() => undefined)
+    }
+  }
   return pipeline
 }
 
@@ -216,7 +241,8 @@ async function visPipeline(
  *  (`page.depthBias`), never a pipeline's. `clipping`, the way `visModule` cuts at a view's plane
  *  (the voxel slots' module cuts the same way, and moves a brick by the offsets `wpo` holds);
  *  `depthMoves`, whether a surface of `visModule` moves its depth (`maskMovesDepth`); `shown`, the
- *  voxel twins the session's last preparation made, drawn until those of this one land. */
+ *  voxel twins of the session's last preparation: a face mode they drew voxels by has its twin
+ *  made ahead. */
 export function createWebgpuVisibilityRasterPipelines(
   device: GPUDevice,
   visModule: GPUShaderModule,
