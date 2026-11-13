@@ -1,7 +1,9 @@
-//! How far a deformed primitive can move, as the compiler measures it
-//! (`asset-compiler-rust/src/geometry_page/deform/reach.rs`): the rest-pose ball of the vertices
-//! each joint moves, and each morph target's largest displacement. The runtime inflates a deformed
-//! cluster's bounds by them, so culling never drops a visible deformed cluster.
+//! How far a deformed primitive can move, the one measure of both cuts — the compiler's
+//! (`asset-compiler-rust/src/geometry_page/deform/reach.rs`) and the run-time cut's
+//! (`geometry-rust/src/runtime.rs`): the rest-pose ball of the vertices each joint moves, as the
+//! pages decode them (`drawn_balls`), and each morph target's largest displacement. The runtime
+//! inflates a deformed cluster's bounds by them, so culling never drops a visible deformed cluster.
+use crate::encode::deformation::{deformed_as, Deformation};
 use crate::min_ball::point_sphere;
 use trillion3d_math::geometry::sphere::farthest;
 
@@ -45,6 +47,33 @@ pub fn joint_balls(
             false => point_sphere(positions, vertices),
         })
         .collect()
+}
+
+/// Each joint's ball over what a primitive's pages decode, the vertices the GPU skins: every
+/// vertex a cluster of any level names (`clusters`, each its corners), at the position its pages
+/// decode it to (`decoded`, `PageGrid::decoded`), moved by the joints and weights its page gives
+/// it — its own row of `d`, or its `origin`'s for a vertex past the source's (`deformed_as`, as
+/// `page_deformation` writes it). So every vertex a joint moves lies in its ball whatever the
+/// grid's cell, the skinned weld or a coarser level's solve did to it (`joint_balls`). None for a
+/// primitive with no skin, or for a soft body's, whose joints are its simulation's vertices.
+pub fn drawn_balls<'c>(
+    d: &Deformation,
+    clusters: impl IntoIterator<Item = &'c [u32]>,
+    decoded: &[f32],
+    origin: &[u32],
+) -> Vec<[f64; 4]> {
+    let Some((joints, weights)) = d.skin.as_ref().filter(|_| d.soft_source.is_none()) else {
+        return Vec::new();
+    };
+    let mut named = vec![false; decoded.len() / 3];
+    for &v in clusters.into_iter().flatten() {
+        named[v as usize] = true;
+    }
+    let vertices = (0..named.len() as u32).filter(|&v| named[v as usize]);
+    let source = d.vertices();
+    let row = |v: u32| deformed_as(v, source, origin) as usize;
+    let rows = (&joints[..], &weights[..], d.influences);
+    joint_balls(decoded, vertices, row, rows)
 }
 
 /// The joints up to the highest one an influence of `joints` and `weights` moves (`weighs`): as

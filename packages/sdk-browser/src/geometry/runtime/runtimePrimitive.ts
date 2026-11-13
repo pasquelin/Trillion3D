@@ -1,5 +1,3 @@
-import { unpackDrawn } from './runtimePack.ts'
-import { runtimeDeformation } from './runtimeDeformation.ts'
 import type {
   CullingHierarchy,
   Page,
@@ -110,15 +108,15 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
  * (`cutStore.ts`) — and holds them in memory (`served.ts`). The pages then enter the session like
  * a compiled model's: read by the streamer at their address, held in the same pools under the
  * same budgets, evicted by the same rules; only their bytes come from memory, never the network.
+ * A deformed one's reach is its cut's, measured over what its pages decode (`PageCutPayload`).
  */
 export async function cutRuntimePrimitive(
   packed: ArrayBuffer,
   kind: DrawnShape,
 ): Promise<RuntimePrimitive> {
-  const deformation = runtimeDeformation(unpackDrawn(packed).drawn)
   const cut = await cutPagesOffThread('cut', packed)
   const result = servePrimitive(cut, kind)
-  if (deformation) result.primitive.deformation = deformation
+  if (cut.deformation) result.primitive.deformation = cut.deformation
   return { ...result, ...(cut.roots && { roots: cut.roots }) }
 }
 

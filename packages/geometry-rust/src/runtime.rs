@@ -8,7 +8,8 @@
 //! (no streaming page joins two), its group's ball and replacement error its LOD band, its own ball
 //! a root's. A surface drawn in its source order — blended, or lines and sprites, whose quads have
 //! no area — keeps it, in runs, and has no coarser level: a level reorders what it reduces. So has
-//! a deformed one, whose skin and morph targets follow its source vertices.
+//! a deformed one, whose skin and morph targets follow its source vertices; its cut says how far
+//! they move it (`Reach`), measured over what its pages decode as the compiler measures it.
 //!
 //! A static surface's cut keeps the triangles its roots draw (`RootCover`): what an assembly of its
 //! placements climbs from (`assembly.rs`).
@@ -20,9 +21,10 @@ use crate::dag::{
 };
 use crate::Result;
 use trillion3d_page_codec::balls::points_ball;
-use trillion3d_page_codec::bits::grid::{Extent, Precision};
+use trillion3d_page_codec::bits::grid::{Extent, PageGrid, Precision};
 use trillion3d_page_codec::clusters::{cluster, Caps, Clustered};
 use trillion3d_page_codec::culling::{build_culling_bvh, CullingNode, CullingPart};
+use trillion3d_page_codec::cut::reach::{drawn_balls, target_radius};
 use trillion3d_page_codec::encode::deformation::Deformation;
 use trillion3d_page_codec::encode::{encode_deformed, Attribute, Encoded};
 
@@ -45,13 +47,24 @@ pub struct CutPage {
     pub start: u32,
 }
 
-/// The cut: its pages, the groups that replace them, the culling hierarchy over them, and the
-/// triangles its roots draw, for a cut with coarser levels.
+/// The cut: its pages, the groups that replace them, the culling hierarchy over them, the
+/// triangles its roots draw, for a cut with coarser levels, and how far its deformation moves it.
 pub struct Cut {
     pub pages: Vec<CutPage>,
     pub groups: Vec<DagGroup>,
     pub culling: Vec<CullingNode>,
     pub cover: Option<RootCover>,
+    pub reach: Reach,
+}
+
+/// How far a cut's deformation moves its vertices, measured as the compiler measures a primitive's
+/// (`trillion3d_page_codec::cut::reach`): each joint's ball over the vertices its pages decode
+/// (`drawn_balls`), `[x, y, z, radius]`, and each morph target's largest displacement
+/// (`target_radius`); none of either for a static surface.
+#[derive(Default)]
+pub struct Reach {
+    pub joints: Vec<[f64; 4]>,
+    pub targets: Vec<f64>,
 }
 
 mod assembly;
@@ -128,9 +141,10 @@ fn paged(
         carried: &carried,
         deformed: (deformation, origin),
     };
-    let pages = written.pages(built.clusters, &extents, starts)?;
+    let (pages, reach) = written.pages(built.clusters, &extents, starts)?;
     Ok(Cut {
         cover,
+        reach,
         ..finish(pages, built.groups)
     })
 }
@@ -161,8 +175,11 @@ fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
     };
     let extents = page_extents(drawn.positions, &clusters);
     let starts = starts.iter().map(|&start| start as u32).collect();
-    let pages = written.pages(clusters, &extents, starts)?;
-    Ok(finish(pages, Vec::new()))
+    let (pages, reach) = written.pages(clusters, &extents, starts)?;
+    Ok(Cut {
+        reach,
+        ..finish(pages, Vec::new())
+    })
 }
 
 /// What every page of a cut is written over: the positions its clusters index, the attributes they
@@ -176,15 +193,16 @@ struct Written<'a> {
 impl Written<'_> {
     /// The page of each of `clusters`, written as the compiler writes it (`encode_deformed`) on the
     /// grid their `extents` call for (`page_grid`), each first corner in the order it draws in from
-    /// `starts`.
+    /// `starts`; and the reach of their deformation (`reach`).
     fn pages(
         &self,
         clusters: Vec<DagCluster>,
         extents: &[Extent],
         starts: Vec<u32>,
-    ) -> Result<Vec<CutPage>> {
+    ) -> Result<(Vec<CutPage>, Reach)> {
         let grid = page_grid(Precision::default(), extents)?;
-        (clusters.into_iter().zip(starts))
+        let reach = self.reach(&clusters, grid);
+        let pages = (clusters.into_iter().zip(starts))
             .map(|(cluster, start)| {
                 let page = encode_deformed(
                     &cluster.indices,
@@ -199,7 +217,26 @@ impl Written<'_> {
                     start,
                 })
             })
-            .collect()
+            .collect::<Result<_>>()?;
+        Ok((pages, reach))
+    }
+
+    /// How far the deformation of `clusters` written on `grid` moves them: each joint's ball over
+    /// the vertices they name where the pages decode them (`drawn_balls`, the positions decoded
+    /// only for a skin), and each target's largest displacement (`target_radius`).
+    fn reach(&self, clusters: &[DagCluster], grid: PageGrid) -> Reach {
+        let (deformation, origin) = self.deformed;
+        let joints = match deformation.skin {
+            Some(_) => {
+                let named = clusters.iter().map(|cluster| &cluster.indices[..]);
+                drawn_balls(deformation, named, &grid.decoded(self.positions), origin)
+            }
+            None => Vec::new(),
+        };
+        let targets = (deformation.targets.iter())
+            .map(|target| target_radius(&target.position))
+            .collect();
+        Reach { joints, targets }
     }
 }
 
@@ -232,6 +269,7 @@ fn finish(pages: Vec<CutPage>, groups: Vec<DagGroup>) -> Cut {
         groups,
         culling,
         cover: None,
+        reach: Reach::default(),
     }
 }
 
