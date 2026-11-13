@@ -132,7 +132,7 @@ test('the law: two images the same side past three noises, one past six, ramps o
   assert.equal(changed(1, [1.2, 0.05], 0.8).twice, 0, 'four noises either side: no change two images hold')
   assert.equal(changed(1, [1, 0.05], 0.8).cut, 0, 'four noises one image alone: none')
   near(changed(1, [1, 0.05], 0.6).once, 0.5, 'eight noises one image alone: half')
-  near(changed(1, [0.7, 0.05], 0.7).scale, 1, 'the light now at the last image’s luminance', 1e-6)
+  near(changed(1, [0.6, 0.05], 0.7).scale, 0.6 / 0.7, 'this image’s light at the last image’s luminance', 1e-6)
   const held = changed(1, [0.5, 0.05], 0.5, true, false)
   assert.deepEqual([held.cut, held.twice, held.once], [0, 0, 0], 'no fast update allowed: nothing taken nor cut')
   assert.equal(held.memory[0], 0.5, 'its memory written all the same')
