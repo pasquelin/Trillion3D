@@ -197,6 +197,7 @@ export function createResidencyFor(
     streamingSlots: parts.streamingSlots,
     getCache: () => gpu.cache,
     getFrame: () => run.frame,
+    standing: context.worldImageClock === true,
     isLost: () => run.lost,
     updatePins: () => pinUpdater(gpu.cache, run.shown, run.frame, (key) => dropPage(rt, key, true)),
     parentsOf,
