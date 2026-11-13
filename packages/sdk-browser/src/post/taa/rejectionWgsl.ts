@@ -12,6 +12,7 @@ import {
 } from './rejectionNetworkWgsl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { safeRcp } from '../../../../math/src/wgsl/reals.ts'
 import { TAA_VIEW_WGSL, packedStorageWgsl } from './bindingsWgsl.ts'
@@ -261,6 +262,19 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
  return vec3f(f32(textureLoad(marks,c,0).b)/255.0,select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
 }`
 
+/** What the rejection does where the layers over a texel drew a motion apart from the one its
+ *  history follows (`followedVector`, `astray`), by the share of its light they add (`share`):
+ *  - `layeredInput`: the input as the layers' blur composes it (`held`) moved toward the image
+ *    composed under them (`composed`) by that share, held below `most` — their light read sharp by
+ *    it, so a history that vector brings wrong under them is rejected;
+ *  - `layeredLift`: the clamp's lift no further than the share's complement — the history held to the
+ *    image's box by that share, never kept whole there.
+ *  A share of none gives the input and the lift as they are, bit for bit. */
+const layeredText = ({ F, V3, S, cast }: RejectionTypes) => `fn layeredInput(held:${V3},composed:vec3f,share:${F},most:f32)->${V3}{
+ return ${cast(V3, `min(mix(${cast('vec3f', 'held')},composed,${cast('f32', 'share')}),vec3f(${S ? `min(most,${wgslF32(HALF_MAX)})` : 'most'}))`)};
+}
+fn layeredLift(lift:${F},share:${F})->${F}{return select(lift,min(lift,1.0-share),share>0.0);}`
+
 /** The head of an entry `name` over the shading rejection's tiles: the lane's place in the tile and
  *  the image's scale. A wave program fixes the size of its subgroups where the adapter runs others
  *  (`Wave.pinned`) and takes its column from its place in the subgroup (`subgroup_invocation_id`),
@@ -285,7 +299,7 @@ const entryHeadText = (
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
  var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
- var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;
+ var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var apart:array<bool,${rows}>;
  var relax:array<${F},${rows}>;`
 
 /** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
@@ -306,7 +320,10 @@ const loadText = (rows: LaneRows, reduced: boolean) => {
   if(STEP==1){lay=${layersRead(reduced, 'c').text};}else{lay=${layersAt(reduced, 'quadCentre(c)').text};}
   layers[r]=lay;opaque[r]=beforeLayers(raw,lay);composed[r]=min(raw,vec3f(most));
   closest[r]=quadClosest(c);
-  back[r]=historyPlace(c,closest[r]);
+  // The vector its closest texel's history follows (\`followedVector\`), and whether the layers over
+  // it drew a motion apart from it.
+  let followed=followedVector(closest[r]);
+  back[r]=historyPlace(c,followed.vector);apart[r]=followed.astray;
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
@@ -343,7 +360,11 @@ const historiesText = (
 ) => ` // The histories, the rejection's input and both in the measurement space.
  let resurrecting=RESURRECTION&&view.resurrection.x!=0.0;
  var guide:array<vec4f,${rows}>;var other:array<vec4f,${rows}>;var blurIn:Px;
+ // The share of the colour the layers add where they drew a motion apart from the one the history
+ // follows: their light read sharp by it, and the clamp lifted no further than its complement.
+ var astray:array<${F},${rows}>;
  for(var r=0;r<${rows};r++){
+  if(apart[r]&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],layers[r])')};}
   guide[r]=guideAt(back[r]);
   if(resurrecting){other[r]=resurrectedGuideAt(pixel[r],closest[r]);}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
@@ -352,7 +373,8 @@ const historiesText = (
  var input:array<${V3},${rows}>;var exposedInput:PxW3;var exposedHistory:PxW3;
  for(var r=0;r<${rows};r++){
   let sharp=${cast(V3, 'select(opaque[r],vec3f(0.0),isAnimated(word[r]))')};
-  input[r]=min(sharp*blurred[r].a+blurred[r].rgb,${V3}(${bounded('most')}));
+  let held=min(sharp*blurred[r].a+blurred[r].rgb,${V3}(${bounded('most')}));
+  input[r]=select(held,layeredInput(held,composed[r],astray[r],most),astray[r]>0.0);
   exposedInput[r]=${cast(V3, `linearToMeasure(${cast('vec3f', 'input[r]')}*scale)`)};
   exposedHistory[r]=${cast(V3, 'guide[r].rgb*guide[r].rgb')};
  }
@@ -452,7 +474,7 @@ const outputsText = (
   let rejectedShare=max(${cast(F, 'view.rates.y')},1.0-blend[r]);
   let taken=max(rejectedShare,total);
   textureStore(guideOut,g,vec4f(keptGuide(${cast('vec3f', 'input[r]')}*scale,guide[r].rgb,${cast('f32', 'taken')},g),edge));
-  let lift=select(min(clampBlend[r],min(${cast(F, 'edge')},historyEdge[r])),0.0,reset);
+  let lift=layeredLift(select(min(clampBlend[r],min(${cast(F, 'edge')},historyEdge[r])),0.0,reset),astray[r]);
   let raise=select(clampBlend[r],0.0,reset);
   let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
   var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lift-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raise`)});
@@ -551,6 +573,7 @@ export const rejectShadingShader = (
     [
       rejectionBindingsText(guideFormat),
       rejectionHelpersText(),
+      layeredText(rejectionTypes(p)),
       entryText(rows, rejectionTypes(p), wave, reduced),
     ].join('\n'),
     [

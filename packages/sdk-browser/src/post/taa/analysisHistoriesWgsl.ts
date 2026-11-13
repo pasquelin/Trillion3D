@@ -15,9 +15,9 @@ import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
  * `resurrectGuide`, the flicker history `prevFlicker` and the bilinear `historySampler`; the
  * histories' textures are the grid's allocated size (`view.shadingGrid`), each image's grid its
  * render grid over the step.
- * - `historyPlace`: the quad's grid texel's centre (`screenOfQuad`) moved back along the vector the
- *   history of its closest texel `closest` follows (`quadClosest`, `followedVector`) — the one the
- *   reprojection writes for the history update —, in the last image's grid, as texture coordinates
+ * - `historyPlace`: the quad's grid texel's centre (`screenOfQuad`) moved back along `vector`, the one
+ *   the history of its closest texel follows (`quadClosest`, `followedVector`, the vector the
+ *   reprojection writes for the history update), in the last image's grid, as texture coordinates
  *   of the histories.
  * - `guideAt`: the shading history there, read by the five-tap Catmull-Rom (`catmullRomTaps`), each
  *   tap held half a texel inside the last image's grid, its light brought to this image's
@@ -45,7 +45,7 @@ export const ANALYSIS_HISTORIES_WGSL = wgslBlock(
   ],
   `
 fn exposedShading(g:vec3f)->vec3f{return exposedShadingBy(g,view.preExposure.x);}
-fn historyPlace(q:vec2i,closest:vec2i)->vec2f{return ndcToPixel(screenOfQuad(q)-followedVector(closest).vector,view.prevRender.xy/f32(STEP))*view.shadingGrid.zw;}
+fn historyPlace(q:vec2i,vector:vec2f)->vec2f{return ndcToPixel(screenOfQuad(q)-vector,view.prevRender.xy/f32(STEP))*view.shadingGrid.zw;}
 fn guideAt(uv:vec2f)->vec4f{
  let lo=0.5*view.shadingGrid.zw;let hi=(ceil(view.prevRender.xy/f32(STEP))-0.5)*view.shadingGrid.zw;
  var taps=catmullRomTaps(uv,view.shadingGrid.xy,view.shadingGrid.zw);
