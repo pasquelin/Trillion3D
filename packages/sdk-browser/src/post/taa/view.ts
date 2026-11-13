@@ -365,11 +365,15 @@ export function writeTaaView(
 }
 
 /** The layers' word (`TaaView.layers`), on an image that is not still (`TaaLayerTerms.still`): their
- *  own motion where they drew it, the refraction where a refracting layer's distortion was drawn. On
- *  a still image every vector is none, the one the layers would give too: both words are 0, and every
- *  pass reads the dilated vector at the pixel alone. */
+ *  own motion where they drew it, the refraction where a refracting layer's distortion was drawn,
+ *  and that surfaces may move apart. On a still image every vector is none, the one the layers
+ *  would give too: the three words are 0, and every pass reads the dilated vector at the pixel
+ *  alone. */
 function writeLayers(terms: TaaLayerTerms | undefined) {
   const moving = !!terms && !terms.still
   packed[T.layers] = moving && terms.motion ? 1 : 0
   packed[T.layers + 1] = moving && terms.refracted ? 1 : 0
+  // Whether surfaces may move apart this image: the history update's box then leaves out the
+  // samples of another surface than the one a pixel follows (`otherSurface`, `resolveWgsl.ts`).
+  packed[T.layers + 2] = moving ? 1 : 0
 }

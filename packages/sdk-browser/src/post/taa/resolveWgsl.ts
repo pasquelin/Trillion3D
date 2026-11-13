@@ -33,6 +33,14 @@ import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
  * The five are placed each where it lies, one after the other, as the reference's kernel does:
  * every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would run all
  * nine on a wave whose lanes skip different ones.
+ *
+ * A sample of another surface than the one the pixel follows (`otherSurface`) boxes as the kernel's
+ * centre, as far as it is another: on a moving edge the box holds the pixel's own surface alone,
+ * so the light history of a background a dark mover covers no longer passes it on the mover's
+ * border, and the dark history of a mover no longer passes on the background (#1598). Its weight in
+ * the kernel's colour is kept: the edge's anti-aliasing lies in the image and in the pixels of the
+ * far surface's texels, whose box still spans the two. Where nothing moves apart, every sample is
+ * the pixel's surface and the box is the five's, bit for bit.
  */
 const kernelText = (filtered: boolean, p: Precision) => {
   const { F, V2, V4, S } = p
@@ -45,19 +53,25 @@ const kernelText = (filtered: boolean, p: Precision) => {
     'select(vec2i(-side.x,0),side,cornerX)',
     'select(vec2i(0,-side.y),side,cornerY)',
   ]
+  // The centre is the pixel's own sample, boxed as it is; it stands in for the others' of another
+  // surface.
+  const other = (slot: number) =>
+    slot === 0 ? `${F}(0.0)` : `${F}(otherSurface(at,followed,surfacesApart))`
+  const boxed = (slot: number) => (slot === 0 ? 'sample' : 'mix(sample,centre,other)')
   const tap = (d: string, slot: number) => `  {
   let d=${d};
   let at=clampTexel(k+d);
   let sample=${V4}(min(sceneColorAt(at),vec4f(inputMost)));
   let offset=${V2}(d)-ko;
   let weight=${slot === 4 ? `select(${F}(1.0),${F}(0.0),cornerX&&cornerY)*` : ''}taaWindow${S}(dot(offset,offset)*footprint)*toneWeight${S}(sample.rgb);
-  sum+=sample*weight;total+=weight;lo=min(lo,sample);hi=max(hi,sample);
-${layerText(filtered, 'tap', V4)} }
+  let other=${other(slot)};let boxed=${boxed(slot)};${slot === 0 ? 'centre=sample;' : ''}
+  sum+=sample*weight;total+=weight;lo=min(lo,boxed);hi=max(hi,boxed);
+${layerText(filtered, 'tap', V4)}${slot === 0 ? layerText(filtered, 'centre', V4) : ''} }
 `
-  return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});
+  return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});var centre=${V4}(0.0);
 ${layerText(filtered, 'vars', V4)} let side=select(vec2i(1),vec2i(-1),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
  let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
- let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;
+ let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;let surfacesApart=view.layers.z!=0.0;
 ${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
 ${layerText(filtered, 'scaled', V4)}`
 }
@@ -165,10 +179,30 @@ interface UpdateText {
   readonly viewed: boolean
 }
 
+/**
+ * How far render texel `c` shows another surface than the one a pixel follows, `followed` its
+ * vector, on an image where surfaces may move apart (`apart`, `TaaView.layers.z`), 0 else, nothing
+ * read. A texel that took a neighbour's motion — a far surface beside a nearer one, the dilation
+ * giving it the nearer's — says by its reprojection edge how far its own motion lay from it
+ * (`reprojectionEdge`, 1 where it took none): its colour is the far surface's. Then it shows the
+ * pixel's surface where its vector is not the pixel's — the pixel follows the far surface too —,
+ * another where it is: the pixel follows the nearer. Its vector is read only there; a texel that
+ * took no other's motion is the pixel's surface, as the five samples' box always took it.
+ */
+const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool)->f32{
+ if(!apart){return 0.0;}
+ let far=1.0-reprojectionEdge(textureLoad(reprojected,c,0).r);
+ if(far<=0.0){return 0.0;}
+ let delta=abs(pixelVelocity(decodeVector(textureLoad(vectors,c,0).r)-followed));
+ let differs=1.0-saturate(1.1-dot(delta,vec2f(1.1)));
+ return abs(far-differs);
+}
+`
+
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
 const updateHeadText = ({ p, wave, half }: UpdateText) => {
   const { F } = p
-  return `${LANE_PIXEL}${rejectionShownText(p)}${updateEntry(wave, half)}
+  return `${LANE_PIXEL}${rejectionShownText(p)}${OTHER_SURFACE}${updateEntry(wave, half)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
  let hp=vec2i(wg.xy)*vec2i(${updateTileOf(wave).join(',')})+lanePixel(lane);
  let pixel=vec2f(hp)+vec2f(0.5);
@@ -210,6 +244,8 @@ const updateAnalysisText = ({ p }: UpdateText) => {
  let ownBits=u32(round(f32(rejected.a)*255.0));var bits=ownBits;
  let word=textureLoad(reprojected,dilatedAt,0).r;
  var vector=decodeVector(textureLoad(vectors,dilatedAt,0).r);
+ // The vector of the surface the pixel follows, which the kernel's box tells the others' from.
+ let followed=vector;
  var upscale=${F}(1.0);
  if(field){
   let dilated=${V4}(analysisAt(dilatedAt));
@@ -406,7 +442,9 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  *
  * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
  * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
- * the kernel's five colour loads. On the grid of 2 × 2 the rejection is three reads of one
+ * the kernel's five colour loads — on an image where surfaces may move apart, the reprojection
+ * words of its four other texels and the vector of each far one (`otherSurface`). On the grid of
+ * 2 × 2 the rejection is three reads of one
  * footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear tap, a gather of the
  * four's bits —, 16 bytes the tap fetches, on every image; twice with the field.
  */
