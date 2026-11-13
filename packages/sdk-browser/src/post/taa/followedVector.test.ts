@@ -209,6 +209,13 @@ test('the motion view shows how far the vector the history follows moves a pixel
     ).analysisView(FIRST_ANALYSIS_VIEW + 3, [7, 7], 0, 0, 0, 0, 0, 0)[0]
   assert.equal(+motion([1, 0, 0, 0]).toFixed(6), 0.5, "the cabin's 8 pixels of 16")
   assert.ok(motion([0, 0, 0, 0]) < 0.01, 'where nothing moves, the still background')
+  // On a grid of 2×2 the view's texel is a quad: the vector is its closest render texel's, the one
+  // the rejection brings the quad's histories along (`quadClosest`).
+  assert.ok(
+    wgslSource(rejectShadingShader('rgba8unorm')).includes(
+      'saturate(length(pixelVelocity(followedVector(quadClosest(c)).vector))',
+    ),
+  )
 })
 
 test('the vector followed reads the translucency as its program reads it everywhere: at the texel itself, or through the size the layers were drawn at', () => {
