@@ -79,6 +79,8 @@ export interface TransmitPipelines {
   readonly dualModulate?: RankedPipelines
   readonly coverage: RankedPipelines
   readonly responsive: RankedPipelines
+  /** The layers' motion pass's (`drawLayerMotion`). */
+  readonly moved?: RankedPipelines
   /** The alpha holdout's accumulation (`holdout.ts`). */
   readonly holdout: RankedPipelines
   readonly distortion: RankedPipelines
@@ -292,6 +294,9 @@ export interface BlendModePipelines extends RankedPipelines {
   readonly skyFace: RankedPipelines
   /** The responsiveness pass's, the layers' marks in their own target (`drawResponsive`). */
   readonly responsive: RankedPipelines
+  /** The layers' motion pass's, the motion each layer drew in its own target (`drawLayerMotion`):
+   *  compiled at its first image. */
+  readonly moved?: RankedPipelines
   /** The stage that collects the layers the pixels sort (`./oit/oitPipelines.ts`), none in a program made without it. */
   readonly oit?: OitPipelines
   /** The alpha holdout's, what each layer leaves of the background visible, in a target of its own

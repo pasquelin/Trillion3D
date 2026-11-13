@@ -16,6 +16,7 @@ import {
   stageDescriptors,
   type BlendModePipelines,
   type FilteredProgram,
+  type RankedPipelines,
   type TransmitPipelines,
 } from './stagePipelines.ts'
 import {
@@ -46,6 +47,8 @@ import {
 import { feedbackConstants } from '../materials/virtual/requestWgsl.ts'
 import { blendTargets } from './blendTargets.ts'
 import { RESPONSIVE_TARGET } from './responsive.ts'
+import { LAYER_MOTION_TARGET, layerMotionLayout } from './layerMotionWgsl.ts'
+import { madeOnce } from '../gpu/core/madeOnce.ts'
 import { HOLDOUT_TARGET } from './holdout.ts'
 import { blendModeConstant } from '../materials/surface/materialBlending.ts'
 import { createFrontStages, prepareFrontStage } from './frontStage.ts'
@@ -481,6 +484,24 @@ function responsivePipelines(
   )
 }
 
+/** The layers' motion pass of the blends: one target, its own group, no light, no feedback, the three
+ *  culls, made at its first image. */
+const movedPipelines = (device: GPUDevice, module: GPUShaderModule, layout: GPUBindGroupLayout) =>
+  madeOnce(() =>
+    cullPipelines(
+      device,
+      module,
+      layout,
+      {
+        module,
+        entryPoint: 'fsBlendMoved',
+        constants: feedbackConstants(false),
+        targets: [LAYER_MOTION_TARGET],
+      },
+      [layerMotionLayout(device)],
+    ),
+  )
+
 /** The alpha holdout's accumulation: one target, no light, no feedback, a mode's three culls compiled
  *  once the holdout is reached (`reach.ts`), the mode a constant of the pipeline; the variants it is asked by are the modes' in the forward lighting. */
 function holdoutPipelines(device: GPUDevice, module: GPUShaderModule, layout: GPUBindGroupLayout) {
@@ -533,6 +554,17 @@ const responsiveOf = (
   ofLayerKind(transmission && ((rank) => transmission.responsive.at(rank)), (rank) =>
     blends[cullOf(rank)].get(),
   )
+
+/** The layers' motion pipeline of a rank: the transmissive stages' where it transmits. */
+const movedOf = (
+  transmission: TransmitPipelines | undefined,
+  blends: ReturnType<typeof movedPipelines>,
+): RankedPipelines => {
+  const transmitted = transmission?.moved
+  return ofLayerKind(transmitted && ((rank) => transmitted.at(rank)), (rank) =>
+    blends()[cullOf(rank)].get(),
+  )
+}
 
 /** The holdout pipeline of a rank: the transmissive stages' where it transmits. */
 const holdoutOf = (
@@ -633,6 +665,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
   const filtered = filteredProgram(setup, key, module, label)
   const set = blendModeSet(setup, module, filtered, selected)
   const responsiveBlends = responsivePipelines(device, module, layout)
+  const movedBlends = movedPipelines(device, module, layout)
   const holdoutBlends = holdoutPipelines(device, module, layout)
   const transmission = transmissionOf(setup, module, filtered, key)
   const dualPasses = transmission?.dual
@@ -674,6 +707,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),
     skyFace: createSkyFacePipelines(device, module, layout, selected, feedback),
     responsive: responsiveOf(transmission, responsiveBlends),
+    moved: movedOf(transmission, movedBlends),
     holdout: holdoutOf(transmission, holdoutBlends),
     oit: setup.oit
       ? createOitPipelines(device, module, layout, feedback, foldsDepth(setup.objectShadowRead))
