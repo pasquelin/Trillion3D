@@ -153,9 +153,11 @@ test("a cabin moving 8 pixels an image over a still background is followed where
   const through = thin.followedVector([7, 7])
   close(through.vector, thin.decodeVector(thin.encodeVector([0, 0])), "the background's")
   assert.deepEqual([through.layered, through.astray], [false, true])
-  // Beside the cabin no layer drew a motion: the background's, nothing astray.
+  // Beside the cabin no layer drew a motion: the background's, the light the layers add there (a
+  // particle's, which draws none, or none at all) told astray, which the rejection weighs by its share.
   const beside = held.followedVector([8, 7])
-  assert.deepEqual([beside.layered, beside.astray], [false, false])
+  close(beside.vector, held.decodeVector(held.encodeVector([0, 0])), "the background's")
+  assert.deepEqual([beside.layered, beside.astray], [false, true])
 })
 
 test("a layer moving with the scene behind it is neither followed apart nor astray", () => {
