@@ -76,6 +76,11 @@ test('a curved mirror’s read holds the images that keep it within half a pixel
   const door = read(camera, image, [30, 0], c)
   near(door.images, 1 + 0.5 / e, 'the door', 1e-6)
   assert.ok(door.images > 2 && door.images < 2.6, `${door.images}`)
+  // A gentle panel, g = 1 at 70°: the tangential end, 1 / cos 70°, the farther.
+  const gentle = (g: number) => ((deviceOf(g)[0]! - deviceOf(1)[0]!) * SIZE[0]!) / 2
+  const far = Math.max(Math.abs(gentle(c)), Math.abs(gentle(1 / c)))
+  assert.ok(Math.abs(gentle(1 / c)) > Math.abs(gentle(c)))
+  near(read(camera, image, [1, 0], c).images, 1 + 0.5 / far, 'the gentle panel', 1e-6)
   // A chrome ball of 0.3 m (g = 2 · 30 / 0.3) at 60°: its image near its centre, the error a tenth of a pixel, 5 images and more.
   const ball = read(camera, image, [200, 200], 0.5)
   assert.ok(ball.images > 5, `${ball.images}`)
