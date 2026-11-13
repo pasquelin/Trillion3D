@@ -51,14 +51,7 @@ test('the screen probes default to their ultra level with every pass on, and a l
     ],
     [0.05, 0.0001, 0.01, 0.03, 0.005],
   )
-  assert.deepEqual(
-    [
-      settings.fastUpdateInverseFraction,
-      values.screenProbeMaxFastUpdate,
-      values.screenProbeFastUpdateClamp,
-    ],
-    [10, 0.9, false],
-  )
+  assert.deepEqual([settings.fastUpdateInverseFraction, values.screenProbeMaxFastUpdate], [10, 0.9])
   assert.deepEqual(
     [
       settings.importanceLighting,

@@ -173,10 +173,10 @@ ${
  workgroupBarrier();
  let modes=atomicLoad(&tileModes);
  if(modes==0u){
-  // The temporal pass reads a lit pixel's own cell alone, never one of a tile with no lit pixel,
-  // but where the fast update's clamp reads the cells around it or the integration is downsampled:
-  // only there are the cells of an empty tile read, and cleared.
-  if(inside&&(spFlag(SP_FLAG_FAST_UPDATE_CLAMP)||SP_INTEGRATE_DOWNSAMPLE>1u)){
+  // The temporal pass reads the cells round a lit pixel where the light moves or regrows from it (the
+  // light held to its fresh range), and where the integration is downsampled: the cells of an empty
+  // tile may be read, and are cleared.
+  if(inside){
    textureStore(lightOut,vec2i(cell),vec4f(0.0));
    textureStore(roughOut,vec2i(cell),vec4u(0u));
    textureStore(backOut,vec2i(cell),vec4u(0u));

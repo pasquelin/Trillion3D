@@ -72,7 +72,6 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(settings.occlusion, F.occlusion) |
     flagIf(values.screenProbeSceneTraces, F.sceneTraces) |
     flagIf(image.history && image.velocity, F.velocity) |
-    flagIf(values.screenProbeFastUpdateClamp, F.fastUpdateClamp) |
     flagIf(values.screenProbeDisocclusionMaxFrames > 0, F.disocclusion) |
     flagIf(values.screenProbeOcclusionTemporal, F.occlusionTemporal) |
     flagIf(image.fullResDepth, F.fullResDepth) |

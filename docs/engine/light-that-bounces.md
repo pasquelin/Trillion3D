@@ -179,6 +179,17 @@ history, the young history's filter's words laid over it where the temporal pass
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
   above zero: a moved occluder is followed by the clamp, not by a cut history).
+- The light held near what moves, no setting. Where the fast update runs, and after it while the
+  light's count regrows from its cut (one bit of the frames word, `SP_REGROWS`, until the count is
+  the longest again), the light's and rough specular's history is held to the 3 × 3 of the fresh
+  integration. The count is cut by how far that moved it: none within half the range's width, all
+  from a whole width.
+  - The reference's clamp is off by default and holds only the images the probes see the motion.
+    The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
+    after n images.
+  - A pixel no moving light reaches holds the longest count and is written bit for bit as before.
+  - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
+    sky tiles only), since the hold may read them.
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of

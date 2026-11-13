@@ -27,6 +27,10 @@ fn spBentUnpack(word:u32)->vec4f{
 /** The bit of a pixel's frames word that sets its words aside (`spAside`), above its counts and its deviation. */
 export const SP_ASIDE = 1 << 20
 
+/** The bit of a pixel's frames word that says its light's count regrows from a cut of the fast update (`SP_TEMPORAL`), above the mean of
+ *  its occlusion's neighbourhood. */
+export const SP_REGROWS = 1 << 29
+
 /**
  * The surface a pixel keeps beside its light (`SCREEN_PROBE_FORMATS.shading`), read by the temporal pass and the probes' reads
  * of the last image, in two words. The first is a normal and the pixel's kind in the 10-10-10-2 bits of a normalised texel: the normal as
@@ -42,7 +46,9 @@ export const SP_ASIDE = 1 << 20
  * predicate the temporal pass writes and the young history's filter, the copy of its words over the history and the next image's copy back
  * all read; no count reads it. The eight bits above it are the mean of that amount, `round(mean · 255)`, one at least (`spHoodMeanOf`,
  * `spHoodMeanHeld`; zero where no neighbourhood was taken): the mean and the deviation are what the young history's filter holds its
- * neighbours' occlusion to (`youngWgsl.ts`). The pixel's device depth is another texture (`spHistoryDepth`).
+ * neighbours' occlusion to (`youngWgsl.ts`). The bit above them says the light's count regrows from a cut of the fast update (`SP_REGROWS`,
+ * `spRegrowsHeld`): its history is held to the fresh light round it till it is whole again (`SP_TEMPORAL`). The pixel's device depth is
+ * another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -73,6 +79,8 @@ const SP_ASIDE:u32=${SP_ASIDE}u;
 fn spAside(code:u32)->bool{return (code&SP_ASIDE)!=0u;}
 fn spHoodMeanOf(mean:f32)->u32{return u32(max(round(saturate(mean)*255.0),1.0))<<21u;}
 fn spHoodMeanHeld(code:u32)->f32{return f32((code>>21u)&255u)/255.0;}
+const SP_REGROWS:u32=${SP_REGROWS}u;
+fn spRegrowsHeld(code:u32)->f32{return select(0.0,1.0,(code&SP_REGROWS)!=0u);}
 `,
 )
 
@@ -171,12 +179,13 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  }
  return out;
 }
-/** What the last image kept at the point's history, weighed: its light's frames, its fast update, then its occlusion's frames; none where it has none. */
-fn spHistoryKept(h:SpHistory)->vec3f{
+/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the share
+ *  of it whose light's count regrows (\`spRegrowsHeld\`); none where it has none. */
+fn spHistoryKept(h:SpHistory)->vec4f{
  var codes=h.codes;
- var kept=vec3f(0.0);
+ var kept=vec4f(0.0);
  for(var i=0u;i<4u;i++){
-  if(h.weights[i]>0.0){kept+=h.weights[i]*vec3f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]));}
+  if(h.weights[i]>0.0){kept+=h.weights[i]*vec4f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]),spRegrowsHeld(codes[i]));}
  }
  return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
 }

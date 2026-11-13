@@ -80,11 +80,6 @@ test('the screen probes flags leave out what an image has not: no history, no ve
     screenProbeFlags(screenProbeSettings(options), IMAGE_READS) & F.sceneTraces
   assert.equal(scene({}), F.sceneTraces, 'on by default')
   assert.equal(scene({ screenProbeSceneTraces: false }), 0)
-  assert.equal(
-    screenProbeFlags(screenProbeSettings({ screenProbeFastUpdateClamp: true }), IMAGE_READS) &
-      F.fastUpdateClamp,
-    F.fastUpdateClamp,
-  )
   // The occlusion weighs the rough specular at the integration only where asked: off by default.
   const integration = (options: Parameters<typeof screenProbeSettings>[0]) =>
     screenProbeFlags(screenProbeSettings(options), IMAGE_READS) & F.occlusionInIntegration

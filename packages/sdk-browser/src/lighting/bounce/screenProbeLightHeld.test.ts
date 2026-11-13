@@ -1,0 +1,92 @@
+// The light held near what moves (`temporalWgsl.ts`, `spLightHeld`): where the fast update runs and while the light's count regrows from
+// its cut, the history is held to the fresh light round the pixel and its count cut by how far that moved it, so the darkness a passing car
+// left on the road goes as the fresh light leaves it; a pixel no moving light reaches is never held.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { temporalShader } from './screen/temporalWgsl.ts'
+import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
+
+/** The occlusion of the road, settled and still: none of these tests moves it. */
+const ROAD = {
+  occlusion: [0, 1, 0, 0.6],
+  hood: [
+    [0, 1, 0, 0.6],
+    [0.05, 0.05, 0.05, 0.05],
+  ],
+}
+
+/** An image of the road pixel: the fresh light `light`, a share `moving` of it moving, the fresh light round it 0.05 under it to its left
+ *  and 0.05 over it to its right, and the history `kept` (its light, its counts, whether it regrows) the last image wrote. */
+const imageOf = (light: number, moving: number, kept: Kept) =>
+  temporalPixel({
+    ...ROAD,
+    fresh: [light, light, light, moving],
+    around: (t) => {
+      const near = light + (t[0]! < 10 ? -0.05 : 0.05)
+      return [near, near, near, moving]
+    },
+    kept: {
+      light: [kept.light, kept.light, kept.light],
+      occlusion: [0, 1, 0, 0.6],
+      counts: [kept.frames, kept.fast, LONGEST],
+      regrows: kept.regrows,
+    },
+  })
+type Kept = { light: number; frames: number; fast: number; regrows: boolean }
+const keptOf = (pixel: ReturnType<typeof imageOf>): Kept => ({
+  light: pixel.light[0]!,
+  frames: pixel.frames,
+  fast: pixel.fastHeld,
+  regrows: pixel.regrows,
+})
+
+test('a car passing: the darkness its rays caught on the road goes as the fresh light round the pixel leaves it, not at a young history’s share', () => {
+  // The open road settled at 1. Three images under the car (its rays on it: half the light moves, the fast update at its most): 0.5. Then
+  // the car drives away and its rays leave it (no light moves), while the light it blocked comes back over five images: 0.4 to 1.
+  let kept: Kept = { light: 1, frames: LONGEST, fast: 0, regrows: false }
+  const images = [
+    ...[0.5, 0.5, 0.5].map((light) => [light, 0.5]),
+    ...[0.4, 0.55, 0.7, 0.85, 1].map((light) => [light, 0.004]),
+  ]
+  const shown: number[] = []
+  for (const [light, moving] of images) {
+    const pixel = imageOf(light!, moving!, kept)
+    shown.push(pixel.light[0]!)
+    kept = keptOf(pixel)
+  }
+  assert.ok(Math.abs(shown[0]! - 0.5) < 0.02, `the car's first image: its light, the open road let go (${shown})`)
+  // Held to the images the rays saw the motion (the reference's clamp), the history kept the car's 0.43 at a young share and showed
+  // 0.66 here; held as its count regrows and cut, it shows the fresh light, within a step of its word.
+  assert.ok(Math.abs(shown[7]! - 1) < 0.02, `the car gone: the open road again (${shown})`)
+  // The road at rest from then on: the history regrows to the longest and is held no more.
+  for (let image = 0; image < 14; image++) kept = keptOf(imageOf(1, 0.004, kept))
+  assert.equal(kept.frames, LONGEST, 'the count whole')
+  assert.equal(kept.regrows, false, 'held no more')
+})
+
+test('a still pixel no moving light reaches is never held: a history far from the fresh light round it blends at an eleventh, its count whole', () => {
+  const pixel = imageOf(1, 0.004, { light: 0.5, frames: LONGEST, fast: 0, regrows: false })
+  assert.ok(Math.abs(pixel.light[0]! - (0.5 + 0.5 / 11)) < 0.01, `its eleventh: ${pixel.light}`)
+  assert.equal(pixel.frames, LONGEST)
+  assert.equal(pixel.regrows, false)
+  assert.equal(pixel.stores.size, 3, 'the history’s words, the shading and the depth: no store more')
+})
+
+test('the hold’s law: the history held to the fresh range, its images cut by how far it lay outside, none within half the range’s width, all from a whole one', () => {
+  const { spLightHeld } = shaderRun<{
+    spLightHeld: (light: number[], rough: number[], range: number[][]) => { light: number[]; cut: number }
+  }>(temporalShader(1, [4, 2], true, 1), ['spLightHeld'], {})
+  const range = [
+    [0.4, 0.4, 0.4],
+    [0.6, 0.6, 0.6],
+    [0, 0, 0],
+    [0, 0, 0],
+  ]
+  const held = (light: number) => spLightHeld([light, light, light], [0, 0, 0], range)
+  assert.deepEqual([held(0.5).light[0], held(0.5).cut], [0.5, 0], 'inside: as it is')
+  assert.ok(Math.abs(held(0.65).light[0]! - 0.6) < 1e-6 && held(0.65).cut === 0, 'a quarter of a width out: held, no image cut')
+  assert.ok(Math.abs(held(0.75).cut - 0.5) < 1e-6, 'three quarters out: half its images')
+  assert.equal(held(0.85).cut, 1, 'a width and a quarter out: all of them')
+  assert.equal(held(0.15).cut, 1, 'under the range alike')
+})
