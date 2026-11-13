@@ -235,8 +235,9 @@ a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHi
 from the hit holds `reflectionMaxFramesAccumulated` images; at full resolution one read from the
 surface, and a true mirror's (roughness 0) whichever, two, widening to it with top-layer roughness
 over 0.05 (`temporalMostImages`): the temporal anti-aliasing refuses a reflection that moves unlike its
-surface, so a near mirror's noise is averaged here or nowhere. A reflected object's own motion is
-unknown: its history is read where a still one's would lie, held to the neighbourhood by the clamp.
+surface, so in motion a near mirror's noise is averaged here or nowhere. A reflected object's
+motion is unknown: its history is read where a still one's would lie, held to the neighbourhood by
+the clamp.
 Last filter (`bilateralRadius`) runs on a noisy pixel or a young one (fewer images than
 `reflectionBilateralDisocclusionFrames`), over its lobe's footprint on screen: hit distance × 3 r²
 over a pixel at depth plus hit distance, held to `reflectionBilateralRadius`, a pixel at least while

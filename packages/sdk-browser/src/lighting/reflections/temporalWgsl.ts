@@ -210,7 +210,8 @@ fn temporalHitPoint(P:vec3f,V:vec3f,hit:f32)->vec3f{return P-V*hit;}
  *  setting's by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\` (\`reflectionMaxFrames\`) for a history read from the surface, which a
  *  mirror's reflection moves unlike, and for a true mirror's (a roughness of zero) whatever it is read from, whose reflection a history
  *  resampled at every image of a moving view would soften. A near mirror's history read from its hit, where that one matches, holds the
- *  setting's images: the temporal anti-aliasing refuses a reflection that moves unlike its surface, so nothing after averages its noise. */
+ *  setting's images: the temporal anti-aliasing refuses a reflection that moves unlike its surface, so in motion nothing after averages
+ *  its noise. */
 fn temporalMostImages(rough:f32,fromHit:bool)->f32{
  let most=reflectionView.denoise.x;
  if(any(reflectionBlock()!=vec2u(1u))||(fromHit&&rough>0.0)){return most;}
