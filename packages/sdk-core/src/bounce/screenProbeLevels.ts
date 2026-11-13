@@ -16,10 +16,10 @@ export const DEFAULT_SCREEN_PROBE_LEVEL: CastingLevel = 'ultra'
 /** The levels that cast screen probes: `'off'` lights nothing. */
 export type CastingLevel = Exclude<ScreenProbeLevel, 'off'>
 
-/** What each quality level below the top writes of the level, the reference's own scalability levels (`BaseScalability.ini` `GlobalIlluminationQuality@0` to `@Cine`): the lowest
- *  lights nothing (the bounce is off, as its first row has no diffuse global illumination), the second is the medium one — the irradiance field gathers the opaque surfaces' light
- *  (`r.FinalGatherMethod=0`) over the high level's probes for the cache, with the short-range occlusion at its row's one slice and full reduction, foliage strength 1 (`ShortRangeAO.*`),
- *  and the smaller surface cache (a smaller atlas at half the cards' density and resolution, the reference's `GlobalIlluminationQuality@1`) — the third is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the level of its own name, the reference's fifth row. */
+/** What each quality preset below the top writes of the level, from the lowest of the global illumination's quality rows to its cinematic one: the lowest
+ *  lights nothing (the bounce is off: that row gathers no diffuse global illumination), the second is the medium one — the irradiance field gathers the opaque surfaces' light
+ *  (`finalGatherMethod: 'irradianceField'`) over the high level's probes for the cache, with the short-range occlusion at one slice and full reduction, foliage strength 1,
+ *  and the smaller surface cache (a smaller atlas at half the cards' density and resolution) — the third is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the level of its own name, the fifth row. */
 export const SCREEN_PROBE_PRESET_LEVELS = {
   smooth: { screenProbes: 'off', bounce: false },
   balanced: {

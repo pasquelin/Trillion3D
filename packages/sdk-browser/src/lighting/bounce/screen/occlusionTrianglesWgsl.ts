@@ -100,7 +100,7 @@ ${
 }`
 
 /** The program of the pass over the occlusion's `shape`, `samples` of a probe's tile, casting `rays` rays a pixel that cut the surfaces by the graph masks `programs`; with `overflow`, over the overflow tiles of a closure past
- *  the first (`LumenShortRangeAOHardwareRayTracing.cpp:175-290`, the dispatch over the closure tiles), the closure's region of the closure tiles' list bound at `OCCLUSION_TRIANGLES_OVERFLOW_BINDING`. */
+ *  the first (dispatched over the closure tiles, not the view), the closure's region of the closure tiles' list bound at `OCCLUSION_TRIANGLES_OVERFLOW_BINDING`. */
 export const occlusionTrianglesProgram = (
   shape: OcclusionShape,
   samples: readonly [number, number],

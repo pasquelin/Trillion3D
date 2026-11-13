@@ -412,7 +412,8 @@ const SP_OCCLUSION = (shape: OcclusionShape, overflow: boolean) =>
   )
 
 /** The occlusion's program over the level's `shape` and `samples` of a tile; with `overflow`, over the overflow tiles of a closure past the first
- *  (`LumenScreenSpaceBentNormal.cpp:455-545`, `FScreenSpaceShortRangeAOCS::FOverflow`), the closure's region of the closure tiles' list bound at `OCCLUSION_OVERFLOW_BINDING`. */
+ *  alone (a workgroup a tile of the closure's region of the closure tiles' list, bound at `OCCLUSION_OVERFLOW_BINDING`, its first threads the
+ *  texels of the tile's pixels), not over the whole view. */
 export const occlusionShader = (
   shape: OcclusionShape,
   samples: readonly [number, number],

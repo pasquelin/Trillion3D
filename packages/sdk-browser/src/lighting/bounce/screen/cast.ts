@@ -64,8 +64,8 @@ export const screenProbesCast = (rt: WebgpuPagesRuntime) =>
   bounceLitImage(rt) && indirectSourceOf(rt) === 'probes'
 
 /**
- * Whether the bounce lights this image while the screen probes are switched off (`screenProbes` `'off'`): the reference's indirect light is then black, never the sky light's
- * irradiance (`ScreenProbeGather.cpp:2194-2201`, `r.ScreenProbeGather 0`: black diffuse and rough specular, handed to a diffuse global illumination that has taken the place of the
+ * Whether the bounce lights this image while the screen probes are switched off (`screenProbes` `'off'`): the indirect light is then black, never the sky light's
+ * irradiance (black diffuse and rough specular, handed to a diffuse global illumination that has taken the place of the
  * sky light's). A view with no bounce keeps the sky light, as one with no global illumination does.
  */
 export const screenProbesCut = (rt: WebgpuPagesRuntime) =>

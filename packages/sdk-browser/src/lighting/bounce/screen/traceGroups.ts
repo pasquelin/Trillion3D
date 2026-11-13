@@ -267,7 +267,7 @@ export function filterGroups(g: GroupParts, kernels: CastKernels) {
 /** The short-range occlusion pass's group. */
 function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, common, surface } = g
-  // A closure past the first has its occlusion searched over its overflow tiles (`LumenScreenSpaceBentNormal.cpp:455-545`): none where its region of the closure tiles is not there yet.
+  // A closure past the first has its occlusion searched over its overflow tiles alone: none where its region of the closure tiles is not there yet.
   const flowing = g.closure !== undefined
   const kernel = flowing ? kernels.cast.occlusionOverflow : kernels.occlusion
   if (!kernel || (flowing && !g.overflow)) return undefined
