@@ -57,7 +57,12 @@ import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from './store.ts'
 import { screenProbeStoreOf } from './settingsOf.ts'
 import { SCREEN_CLOSURES_GATHERED, type ScreenProbeGeometry } from './screenProbeLayout.ts'
-import { ensureScreenProbeView, imageGeometry, type ScreenProbeView } from './view.ts'
+import {
+  admitYoungWords,
+  ensureScreenProbeView,
+  imageGeometry,
+  type ScreenProbeView,
+} from './view.ts'
 import { screenProbeVectors } from './vectorSource.ts'
 import { closureTilesOf } from '../../../visibility/closureTiles/closureTiles.ts'
 
@@ -283,7 +288,7 @@ interface PlacedProbes {
  *  the radiance cache where it is on, and the thickness and depth settings. */
 function writeImageParameters(
   rt: WebgpuPagesRuntime,
-  state: Pick<ScreenProbeView, 'write' | 'previousInverse'>,
+  state: Pick<ScreenProbeView, 'write' | 'previousInverse'> & Partial<Pick<ScreenProbeView, 'young'>>,
   geometry: ScreenProbeGeometry,
   settings: ScreenProbeSettings,
   reflection: Needed['reflection'],
@@ -323,6 +328,7 @@ function writeImageParameters(
     hitLight,
     exposure: preExposureOf(rt).exposure,
     historyView: rt.run.diagnostic === 'screen-probe-history-frames',
+    youngHistory: !!state.young,
   })
 }
 
@@ -480,6 +486,10 @@ function placeProbes(
   // The rays marched through the field read the surface cache at their hits: it is made for the images to come.
   if (settings.values.screenProbeSceneTraces) demandSurfaceCache(rt)
   const vectors = screenProbeVectors(rt)
+  // The young history's words, admitted on their own: refused, the probes are drawn as before it.
+  admitYoungWords(state, device, (why) =>
+    rt.diag.engineDiagnostic('young-history-refused', why, { kind: 'warning' }),
+  )
   const groups = groupsOf(state, device, kernels, settings)
   const { held } = reflection.lit
   const geometry = imageGeometry(state, rt.gpu.targetSize, settings)

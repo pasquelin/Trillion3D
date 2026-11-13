@@ -1,5 +1,5 @@
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { ledgerAdmitted } from '../../../gpu/core/deviceLedger.ts'
+import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { LitListResources } from '../../reflections/hitLighting/listPasses.ts'
@@ -10,10 +10,12 @@ import { createScreenProbeParams } from './params.ts'
 import {
   createScreenProbeResources,
   screenProbeBytes,
+  youngWordsBytes,
   type ScreenProbeResources,
 } from './resources.ts'
 import {
   atlasFits,
+  SCREEN_PROBE_FORMATS as F,
   geometryOfTile,
   screenProbeGeometry,
   type ScreenProbeGeometry,
@@ -61,7 +63,11 @@ export interface ScreenProbeView {
   shortRangeGiClosures: GPUTextureView | undefined
   /** The hit lighting's lists and radiance (`hitLitStage.ts`), made on the first image that lights the rays' hits where they stand and sized for every ray of the view; none before, and none while the option is off or refused. */
   hitLit?: LitListResources
-  /** Bytes the resources hold, the hit lighting's included. */
+  /** The young history's filtered words, admitted on their own after the probes (`admitYoungWords`): none while the budget refuses them —
+   *  the probes are then drawn as before the young history —, and whether that refusal was said. */
+  young?: HeldAllocation
+  youngSaid?: boolean
+  /** Bytes the resources hold, the hit lighting's and the young history's included. */
   readonly bytes: number
   /** Gives the resources back, destroyed once the image that names them is submitted (`retire`). */
   dispose(): void
@@ -137,10 +143,11 @@ function makeView(
     shortRangeGi: undefined,
     shortRangeGiClosures: undefined,
     get bytes() {
-      return base + (view.hitLit?.bytes ?? 0)
+      return base + (view.hitLit?.bytes ?? 0) + (view.young?.bytes ?? 0)
     },
     dispose() {
       retire(device, allocator)
+      view.young?.dispose()
       if (view.ranks) retire(device, view.ranks)
       view.hitLit?.dispose()
     },
@@ -183,4 +190,34 @@ export function ensureScreenProbeView(
     make: () => makeView(device, size, settings, capacity, closures),
   })
   return { view: value, why }
+}
+
+/**
+ * THE YOUNG HISTORY'S FILTERED WORDS of `view` (16 bytes a pixel of the targets), admitted on their own after the probes (`ledgerAdmitted`):
+ * held once granted, laid in place of the stand-in the resources hold, every closure's, the groups made again over them. Refused, the probes
+ * are drawn as before the young history — the temporal pass sets no pixel aside (`ScreenProbeImage.youngHistory`) — the refusal said once
+ * (`say`), and they are asked again at the next image: granted later, they come in with no cut of the history. Answers whether they are held.
+ */
+export function admitYoungWords(view: ScreenProbeView, device: GPUDevice, say: (why: string) => void) {
+  if (view.young) return true
+  const { width, height } = view.resources.geometry
+  const { value, why } = ledgerAdmitted(device, {
+    asked: youngWordsBytes(view.resources.geometry),
+    what: "the screen probes' young history",
+    make: () => {
+      const allocator = gpuAllocator(device, 'Trillion3D screen probes young history')
+      return { allocator, words: allocator.texture('young words', [width, height], F.history) }
+    },
+  })
+  if (!value) {
+    if (!view.youngSaid) say(`${why}: the screen probes are drawn without their young history's filter`)
+    view.youngSaid = true
+    return false
+  }
+  const { allocator, words } = value
+  view.young = { bytes: allocator.bytes(), dispose: () => retire(device, allocator) }
+  view.resources.youngWords = words
+  for (const set of view.resources.closures?.sets ?? []) set.youngWords = words
+  view.groups = undefined
+  return true
 }

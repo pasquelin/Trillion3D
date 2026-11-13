@@ -339,9 +339,9 @@ test('an occlusion kept in no history counts no image: with its temporal filter 
       },
       flags,
     )
-  const kept = pixelOf(F.temporal | F.occlusion | F.occlusionTemporal)
+  const kept = pixelOf(F.temporal | F.occlusion | F.occlusionTemporal | F.youngHistory)
   assert.deepEqual([kept.occlusionFrames, kept.aside], [LONGEST, false], 'kept in time: settled')
-  const raw = pixelOf(F.temporal | F.occlusion)
+  const raw = pixelOf(F.temporal | F.occlusion | F.youngHistory)
   assert.deepEqual(
     [raw.frames, raw.occlusionFrames, raw.aside],
     [LONGEST, 0, true],
@@ -495,7 +495,7 @@ test('while the view of the history’s frames is drawn, the temporal pass sets 
       hood: [[0, 1, 0, 0.6], [0.2, 0.2, 0.2, 0.2]],
       kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
     },
-    F.temporal | F.occlusion | F.occlusionTemporal | F.historyView,
+    F.temporal | F.occlusion | F.occlusionTemporal | F.youngHistory | F.historyView,
   )
   assert.ok(settled.aside)
   assert.equal(settled.youngTiles.count, 1, 'its tile listed')
@@ -601,4 +601,17 @@ test('a tap that lands left of the image’s first column is off the image, not 
     tap: (k) => (k === 0 ? [-20.96 / 32, 0] : [-1.5, 0]),
   })
   near(seen.light, 1, 'no neighbour: its own light', 0.01)
+})
+
+test('where the young history’s words are not held, the temporal pass sets no pixel aside and lists no tile: the image of before it', () => {
+  const young = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] }, F.temporal | F.occlusion | F.occlusionTemporal)
+  assert.equal(young.frames, 0, 'a young pixel')
+  assert.equal(young.aside, false)
+  assert.equal(young.youngTiles.count, 0)
+  assert.ok(young.youngMarks.every((mark) => mark === 0))
+  const viewed = temporalPixel(
+    { fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] },
+    F.temporal | F.occlusion | F.occlusionTemporal | F.historyView,
+  )
+  assert.equal(viewed.aside, false, 'nor under the view of the history’s frames')
 })
