@@ -211,7 +211,7 @@ const SCENE_POSES = sceneHitVelocityAt(TRACE_SCENE_POSES.worlds, TRACE_SCENE_POS
 
 /**
  * THE SCENE STAGE'S ANSWER TO A PROBE'S RAY the screen did not answer: the march through the global distance field from where the screen
- * lost the ray (two biases back; the screen's end, `missed`) to the reach of the probe's cell (`spLocalReach`: as far as the
+ * lost the ray (two biases back; the screen's end, `missed`) to the reach of the probe's cell (`spLocalReachBiased` at its `spCacheDither`: as far as the
  * radiance cache is asked to be traced before it is read, the scene's limit where it covers none) — the surface cache's light at a hit,
  * the sky light that leaks onto it weighed at the distance of the hit from where the march began —, then, for a ray the march left (the cache's eight probes gathered for it alone, none for a ray that hit), the light the radiance cache holds along it and its distance as the
  * end (`spFarOf`: the environment's light and the furthest a ray looks where the cache covers none; a ray the cache's probes met no surface along keeps the furthest a ray looks too). The sky light that leaks onto what the ray found joins its light (`spSkyLeak`,
@@ -226,9 +226,10 @@ const sceneRay = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean)
       ? [spMarchWgsl(light, filterableMip), SCENE_POSES, rayFogWgsl(TRACE_SCENE_FOG)]
       : [spMarchWgsl(light, filterableMip), SCENE_POSES],
     `struct SpScene{radiance:vec3f,word:u32,}
-/** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, those on the side it leaves by kept, then what lies past the near scene. */
-fn spFarRay(probe:SpProbe,d:vec3f,side:f32)->SpFar{
- if(spFlag(SP_FLAG_CACHE)){spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),0.0);}
+/** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, in the level the probe's number
+ *  \`dither\` draws (\`spCacheDither\`), those on the side it leaves by kept, then what lies past the near scene. */
+fn spFarRay(probe:SpProbe,d:vec3f,side:f32,dither:f32)->SpFar{
+ if(spFlag(SP_FLAG_CACHE)){spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),dither);}
  return spFarOf(probe.P,d,side);
 }
 /** The light of a ray of \`probe\` along \`d\` that reached \`end\` metres, whether it \`hit\` a surface: the \`radiance\` it found, the sky light that leaks onto it and, where the stage lays it, the height fog over the whole. */
@@ -243,15 +244,15 @@ fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{
  let speed=length(stHitVelocity(march.instance,march.point-view.display.yzw,sp.eyeXY,sp.eyeZ));
  return spHitMoving(probe,speed);
 }
-fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32)->SpScene{
- let reach=spLocalReach(probe.P);
+fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)->SpScene{
+ let reach=spLocalReachBiased(probe.P,0u,dither);
  var march=SpMarch(vec3f(0.0),false,0.0,vec3f(0.0),0xffffffffu);
  if(spFlag(SP_FLAG_SCENE_TRACES)){march=spMarch(probe,d,max(sp.motion.w,missed-2.0*sp.scene.x),reach,coord,side);}
  var radiance=march.lighting;
  var end=march.distance;
  var stored=reach;
  if(!march.hit){
-  let far=spFarRay(probe,d,side);
+  let far=spFarRay(probe,d,side,dither);
   radiance+=far.radiance;
   end=far.distance;
   stored=far.stored;
@@ -289,7 +290,8 @@ fn traceScene(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) g
  // A hit of the meshes' fields answered the ray already.
  if((textureLoad(hitIo,texel).r&SP_MESH_HIT)!=0u){return;}
  let t=ray.at%SP_TRACE;
- let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,spIndexOf(ray.atlas)),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(spIndexOf(ray.atlas),t),spRayCone(ray.atlas,t));
+ let index=spIndexOf(ray.atlas);
+ let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(index,t),spRayCone(ray.atlas,t),spCacheDither(index));
  textureStore(radianceOut,texel,vec4u(spTraceLight(scene.radiance,texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(scene.word,0u,0u,0u));
 }
@@ -300,8 +302,9 @@ fn traceFar(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) gro
  let texel=vec2i(ray.at);
  if(textureLoad(hitIo,texel).r!=SP_FAR_PENDING){return;}
  let t=ray.at%SP_TRACE;
- let direction=spRayDirection(ray.atlas,t,spIndexOf(ray.atlas));
- let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t));
+ let index=spIndexOf(ray.atlas);
+ let direction=spRayDirection(ray.atlas,t,index);
+ let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t),spCacheDither(index));
  textureStore(radianceOut,texel,vec4u(spTraceLight(spRayLit(far.radiance,ray.probe,direction,far.distance,false),texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(spHitWord(far.stored,false),0u,0u,0u));
 }`,
