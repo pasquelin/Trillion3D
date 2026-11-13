@@ -59,11 +59,7 @@ test('the section says what the run was held to, its numbers, frames, windows, s
     /\| 11 \| 0\.0500 \| 0\.1000 \| 0\.2000 \| 0\.2000 \|/,
     'a frame: mean, p95, worst, in mask',
   )
-  assert.match(
-    text,
-    /\| mean \| 0\.2000 \| 0\.1000 \| — \|/,
-    'a window’s error, offset by offset',
-  )
+  assert.match(text, /\| mean \| 0\.2000 \| 0\.1000 \| — \|/, 'a window’s error, offset by offset')
   assert.match(text, /\| end \| 64 \| 0\.0100 \| 0\.0010 \| 0\.0000 \|/)
   assert.match(text, /- kept\/forwardRun-1-frame11-live\.png/)
   assert.match(

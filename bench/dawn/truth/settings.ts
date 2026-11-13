@@ -120,4 +120,3 @@ export function referenceEnvironment(env: NodeJS.ProcessEnv, settings: Reference
   if (preset) env.BENCH_QUALITY = preset
   if (maxima) env.BENCH_WORLD = JSON.stringify(withMaxima(env.BENCH_WORLD, maxima))
 }
-

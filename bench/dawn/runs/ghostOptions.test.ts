@@ -60,7 +60,12 @@ test('a ghost reference is one play at the display’s scale, its settings the g
     [judged.truth, judged.ghost, judged.ghostFrom, judged.scale],
     [false, 'judged', 'out', 'page'],
   )
-  assert.equal(benchOptions([...args, '--ghost-aa']).repeat, 2, 'two live plays at least')
+  assert.equal(
+    benchOptions([...args, '--ghost-aa', '--repeat', '1']).repeat,
+    2,
+    'two live plays at least',
+  )
+  assert.equal(benchOptions([...args, '--ghost-aa']).repeat, 3, 'the bench’s own count otherwise')
   assert.equal(benchOptions([...args, '--ghost-aa', '--repeat', '3']).repeat, 3)
   assert.equal(benchOptions([page, '--truth', '--dirty']).reference, TRUTH_SETTINGS)
 })
@@ -87,8 +92,10 @@ test('a ghost run draws the references its plans ask, none of a still view; anot
 test('a ghost run drawn or judged in silence is refused by name', (t) => {
   atQuality(t, 'fine')
   const scenario = scenarioFile(t)
-  const run = (...more: string[]) => () =>
-    benchOptions([page, '--scenario', scenario, '--dirty', ...more])
+  const run =
+    (...more: string[]) =>
+    () =>
+      benchOptions([page, '--scenario', scenario, '--dirty', ...more])
   for (const beside of [
     ['--ghost-from', 'out'],
     ['--truth'],
@@ -100,7 +107,10 @@ test('a ghost run drawn or judged in silence is refused by name', (t) => {
   ])
     assert.throws(run('--ghost', ...beside), /^Error: BENCH_GHOST: --ghost plays alone, not with/)
   assert.throws(run('--ghost-windows', '20'), /^Error: BENCH_GHOST: --ghost-windows go with/)
-  assert.throws(run('--ghost', '--ghost-tighten'), /--ghost-tighten lowers the thresholds a run held/)
+  assert.throws(
+    run('--ghost', '--ghost-tighten'),
+    /--ghost-tighten lowers the thresholds a run held/,
+  )
   assert.doesNotThrow(run('--ghost-from', 'out', '--ghost-tighten'))
   assert.throws(
     run('--ghost', '--ghost-windows', '35'),
