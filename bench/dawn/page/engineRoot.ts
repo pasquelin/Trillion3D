@@ -17,7 +17,7 @@ import {
 import { join, resolve } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
-import { benchAlive } from '../runs/lock.ts'
+import { processAlive } from '../../../scripts/native/machine-lock.ts'
 
 /** What the engine and the pages it runs are read from. */
 export type EngineRoot = { root: string; commit: string; subject: string; dirty: string[] }
@@ -125,13 +125,15 @@ const BENCH_PARTS = ['bench/dawn/laws']
 const SCENE_MODELS = join('tests', 'fixtures', 'scenes')
 
 /**
- * Removes the exports under `dir` (`EXPORTS`), folders and archives, of runs whose process is no
- * live bench (`alive`, `benchAlive`): a run killed outright — SIGKILL, as a bound kills its group —
- * runs no exit handler and leaves its export, which the next run sweeps. A folder is named by its
- * run's pid (`<pid>-<ref>`); a recursive removal takes the scenes' link away without following it.
- * Returns the names removed.
+ * Removes the exports under `dir` (`EXPORTS`), folders and archives, of runs whose process is gone
+ * (`alive`, `processAlive`): a run killed outright — SIGKILL, as a bound kills its group — runs no
+ * exit handler and leaves its export, which the next run sweeps. A live process keeps its folder
+ * whatever its command line says — a run started from a wrapper, or from `bench/dawn` itself —; a
+ * pid another process took since keeps a dead folder a while, which costs disk alone. A folder is
+ * named by its run's pid (`<pid>-<ref>`); a recursive removal takes the scenes' link away without
+ * following it. Returns the names removed.
  */
-export function sweepExports(dir = EXPORTS, alive: (pid: number) => boolean = benchAlive) {
+export function sweepExports(dir = EXPORTS, alive: (pid: number) => boolean = processAlive) {
   if (!existsSync(dir)) return []
   const swept: string[] = []
   for (const name of readdirSync(dir)) {
