@@ -4,9 +4,10 @@
  * mask wholly 0 or wholly 1 (a lane of a packed texel: 0 or 15), and the passes' probes chain: a pixel is left alone
  * by every pass only when the mask is uniform within the sum of their probes' reaches (2 + 4 + .. + 2^n pixels for
  * n passes, 6 for the default 2). Three dispatches find the others:
- *   1. `vsmDenoiseTiles`: a group a tile reads its pixels (every layer of a suns' array) and writes two words, the
+ *   1. `vsmDenoiseTiles`: a thread a tile reads its pixels (every layer of a suns' array) and writes two words, the
  *      bit of each layer (or lane) that holds a value above 0 (`nz`) and the bit of each that holds a value below 1
- *      (`nl`);
+ *      (`nl`) — its own OR of its pixels' bits, with no atomic nor barrier, where a group a tile ORed its 64 threads'
+ *      into two words of its memory, each word met by every thread of the group in turn;
  *   2. `vsmDenoiseMark`: a thread a tile ORs the words of the tiles within `dn.phase.w` tiles of it (the reach, rounded
  *      up to whole tiles) and marks the tile when some layer has both bits (a value above 0 and one below 1 in the
  *      reach: a penumbra, or a hard edge between 0 and 1): it sets the tile's flag and appends it to the list;
@@ -43,7 +44,6 @@ const DENOISE_MARK_WGSL = wgslBlock(
 @group(0) @binding(${TILE_BINDING.list}) var<storage,read_write> dnList:array<u32>;
 @group(0) @binding(${TILE_BINDING.args}) var<storage,read_write> dnArgs:array<u32>;
 @group(0) @binding(${TILE_BINDING.counter}) var<storage,read_write> dnCounter:atomic<u32>;
-fn dnTilesY()->i32{return (dn.rect.w-dn.rect.y+DN_TILE-1)/DN_TILE;}
 /** Whether the tile t is to be filtered: some layer (lane) holds a value above 0 and a value below 1 within d tiles of it. */
 fn dnWindowMarked(t:vec2i,d:i32)->bool{
  let last=vec2i(dnTilesX()-1,dnTilesY()-1);
@@ -85,8 +85,6 @@ fn vsmDenoiseArgs(){
 const statsKernel = (kind: Exclude<DenoiseKind, 'penumbra'>) => {
   const head = /* wgsl */ `
 @group(0) @binding(${TILE_BINDING.stats}) var<storage,read_write> dnStats:array<vec2u>;
-var<workgroup> wgNz:atomic<u32>;
-var<workgroup> wgNl:atomic<u32>;
 `
   const bits =
     kind === 'sun'
@@ -128,18 +126,26 @@ fn dnBits(p:vec2i)->vec2u{
  return vec2u(nz,nl);
 }`
   return /* wgsl */ `${head}${bits}
+/** The stats of the tile t: the bits of its pixels inside the rect, ORed. */
+fn dnTileBits(t:vec2i)->vec2u{
+ let first=dn.rect.xy+t*DN_TILE;
+ var nz=0u;var nl=0u;
+ for(var j=0;j<DN_TILE;j++){
+  for(var i=0;i<DN_TILE;i++){
+   let p=first+vec2i(i,j);
+   if(dnInRect(p)){
+    let b=dnBits(p);
+    nz=nz|b.x;nl=nl|b.y;
+   }
+  }
+ }
+ return vec2u(nz,nl);
+}
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
-fn vsmDenoiseTiles(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid:vec3u){
- let p=dn.rect.xy+vec2i(wid.xy)*DN_TILE+vec2i(lid.xy);
- if(dnInRect(p)){
-  let b=dnBits(p);
-  atomicOr(&wgNz,b.x);
-  atomicOr(&wgNl,b.y);
- }
- workgroupBarrier();
- if(lid.x==0u&&lid.y==0u){
-  dnStats[wid.y*u32(dnTilesX())+wid.x]=vec2u(atomicLoad(&wgNz),atomicLoad(&wgNl));
- }
+fn vsmDenoiseTiles(@builtin(global_invocation_id) gid:vec3u){
+ let t=vec2i(gid.xy);
+ if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
+ dnStats[u32(t.y*dnTilesX()+t.x)]=dnTileBits(t);
 }
 `
 }
