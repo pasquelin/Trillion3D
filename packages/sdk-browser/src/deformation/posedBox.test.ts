@@ -96,12 +96,24 @@ test('every vertex a palette skins lies in the box of its joints’ posed balls,
   }
 })
 
-test('a palette with a joint no ball names, or one that is not finite, bounds nothing', () => {
+test('a palette with no ball, or one that is not finite, bounds nothing', () => {
   const out = new Float32Array(6).fill(7)
   const palette = new Float32Array(2 * PALETTE_FLOATS)
-  assert.equal(posedBallBox(palette, 0, 2, new Float32Array(4), out), false, 'a ball short')
-  assert.equal(posedBallBox(palette, 0, 0, new Float32Array(0), out), false, 'no joint')
+  assert.equal(posedBallBox(palette, 0, 2, new Float32Array(0), out), false, 'no ball')
+  assert.equal(posedBallBox(palette, 0, 0, new Float32Array(8), out), false, 'no joint')
   palette[3] = Infinity
   assert.equal(posedBallBox(palette, 0, 2, new Float32Array(8), out), false, 'not finite')
   assert.deepEqual([...out], [7, 7, 7, 7, 7, 7], 'untouched')
+})
+
+test('joints past the highest one that weighs a vertex move none: the box is the balls’ alone', () => {
+  const palette = new Float32Array(2 * PALETTE_FLOATS)
+  // Joint 0 the identity; joint 1, past the balls, carries everything far away.
+  palette.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], 0)
+  palette.set([1, 0, 0, 1e6, 0, 1, 0, 1e6, 0, 0, 1, 1e6], PALETTE_FLOATS)
+  const out = new Float32Array(6)
+  assert.ok(posedBallBox(palette, 0, 2, new Float32Array([0, 0, 0, 1]), out))
+  // Joint 0's unit ball, its radius by the identity's Frobenius norm, √3: nothing of joint 1.
+  const rounded = [...out].map((value) => Math.round(value * 1000))
+  assert.deepEqual(rounded, [-1732, -1732, -1732, 1732, 1732, 1732])
 })
