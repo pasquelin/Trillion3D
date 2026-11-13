@@ -55,14 +55,16 @@ export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
   if (n < 4) return
   let top = 0,
-    low = n - 1,
+    low = 0,
     every = 0
   for (let j = 1; j < n; j++) {
     if (gpuOf(costs, j) > gpuOf(costs, top)) top = j
+    if (gpuOf(costs, j) < gpuOf(costs, low)) low = j
     every = Math.max(every, timeOf(costs, j) - timeOf(costs, j - 1))
   }
-  // The cheapest, the newest of equals — never the costliest, the oldest of equals.
-  for (let j = n - 2; j >= 0; j--) if (gpuOf(costs, j) < gpuOf(costs, low)) low = j
+  // The costliest and the cheapest each the oldest of equals (`LOW_TRIM`); where all are equal,
+  // the cheapest the newest, never the costliest.
+  if (low === top) low = n - 1
   if (n < LOW_TRIM) low = -1
   // GPU times from the newest left in: costs equal but those left out sum to none — read as they
   // are, their sums would cancel to a rounding whose residual, clamped at 0, leaves a slope of that
