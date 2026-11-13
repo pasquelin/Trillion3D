@@ -22,7 +22,7 @@ export const GHOST_OPTIONS = {
 
 /** What a ghost run does: draws the reference, is held to one, or holds two live plays to each
  *  other; `null` for a run that is no ghost run. */
-export type GhostMode = 'reference' | 'judged' | 'aa' | null
+type GhostMode = 'reference' | 'judged' | 'aa' | null
 
 /** The command line's values, as a ghost run reads them. */
 type Values = Record<string, string | boolean | string[] | undefined>

@@ -17,9 +17,9 @@
 export type ShotPlan = { windows?: readonly number[]; every?: number }
 
 /** The frames of a window starting at `k` that come before it: the one whose surfaces it uncovers. */
-export const WINDOW_BEFORE = 1
+const WINDOW_BEFORE = 1
 /** The frames of a window from its start: the start and the eight after it. */
-export const WINDOW_FRAMES = 9
+const WINDOW_FRAMES = 9
 
 /** The frames of the window starting at `k`: `k - 1` to `k + 8`. */
 export const windowFrames = (k: number) =>
@@ -65,7 +65,7 @@ export const depthShots = ({ windows = [] }: ShotPlan) =>
 type Planned = { name: string; frames: number; stand?: boolean; shots?: ShotPlan }
 
 /** What a run gives over the plans it plays: windows, a step; either left out keeps the plan's. */
-export type PlanOverride = { windows?: readonly number[]; every?: number }
+type PlanOverride = { windows?: readonly number[]; every?: number }
 
 /**
  * `segments` with `override` over the plan of each one that moves (a still view keeps its own: it
