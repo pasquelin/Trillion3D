@@ -275,7 +275,8 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   }
  }
  // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- textureStore(rttHistoryOut,pixel,vec4f(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),count));
+ // Turned back under the most a path brings back (\`rtt.limits.y\`), the traced translucency's ceiling, never past it.
+ textureStore(rttHistoryOut,pixel,vec4f(reflectionLinearUnder(max(makeFinite3(lighting),vec3f(0.0)),rtt.limits.y),count));
  textureStore(rttPastOut,pixel,vec4f(reflectionLinearOfDevice(frontZ),max(makeFinite(moment),0.0),0.0,0.0));
 }`
 
@@ -339,7 +340,7 @@ fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    sum+=w*rttTonemap(theirs,disocclusion);
    total+=w;
   }
-  result=reflectionLinear(rttUntonemap(sum/total,disocclusion));
+  result=reflectionLinearUnder(rttUntonemap(sum/total,disocclusion),rtt.limits.y);
  }
  textureStore(rttFinalRadiance,pixel,vec4f(result,0.0));
 }`
