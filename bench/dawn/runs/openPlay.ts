@@ -53,14 +53,14 @@ export async function openPlay(options: BenchOptions) {
   // (`../capture/stand.ts`): two plays draw one image at each frame. So are those of a run drawn
   // in a view (`--view`), whose sides are held to each other image by image; `options.ts` refuses
   // one with a path drawn at a rate of its own.
-  if (options.ghost !== null || options.view !== null) {
-    // A live ghost play may live several display intervals a frame (`--step-ms`, `readStride`).
-    const step = GHOST_STEP_MS * options.ghostStride
-    process.env.BENCH_FIXED_STEP_MS = String(step)
+  // A live ghost play may live several display intervals a frame (`--step-ms`, `readStride`); the
+  // sides of `--ab-images` are put on it by their parent (`playSide`).
+  if (options.ghost !== null || options.view !== null)
+    process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS * options.ghostStride)
+  if (fixedStep())
     console.error(
-      `[bench] deterministic mode: the world lives ${step.toFixed(2)} ms a frame (fixedTimeStep), standing while the bench's clock stands; every answer of the device lands before the next frame`,
+      `[bench] deterministic mode: the world lives ${Number(process.env.BENCH_FIXED_STEP_MS).toFixed(2)} ms a frame (fixedTimeStep), standing while the bench's clock stands; every answer of the device lands before the next frame`,
     )
-  }
   const opened = performance.now()
   const ran = await runPage(options.file, options.engine.root, page.scripts)
   const [world] = ran.worlds
