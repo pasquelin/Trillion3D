@@ -17,6 +17,7 @@ import type { VisMaterial } from '../../visibility/materialType.ts'
 import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * THE PLACEMENTS THE SURFACE CACHE FOLLOWS, kept level with the cut's roots: a root whose mesh keeps
@@ -213,14 +214,14 @@ function opaqueOrMasked(roots: readonly CardRoot[], hardware: boolean) {
 const NO_WORLD: ArrayLike<number> = []
 
 /** What `tell` tells the cache, written again for each placement told: the cache keeps none of it. */
-const TOLD = {
+const TOLD = frameRecord({
   world: NO_WORLD,
   cards: undefined as unknown as MeshCards,
   shareId: -1,
   emissive: false,
   opaqueOrMasked: true,
   lightingChannels: DEFAULT_LIGHTING_CHANNELS_MASK,
-}
+})
 
 /** Tells the cache the placement `entry` stands as its roots have it now: what its shown primitives wear, under
  *  `hardware` tracing. The placements the cache holds changed where it comes, or where the cache follows it now and
