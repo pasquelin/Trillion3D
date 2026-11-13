@@ -147,9 +147,9 @@ test('a constant input brings the shading history from eight steps away to the t
   reachesTheInput(false)
 })
 
-// A session that freezes its temporal sequences holds the noise clock at zero: drawn by it, a texel
-// met one draw at every image and its history stopped short of the input, up to the share's inverse
-// in steps, partly rejected for good. The draw index runs on all the same (`guideDrawOf`).
+// A session that freezes its temporal sequences holds the noise clock at zero; the draw index runs on
+// (`guideDrawOf`), so a texel meets a new draw at each image. One draw at every image would leave the
+// history short of the input, by up to the share's inverse in steps.
 test('with the temporal sequences frozen, the shading history from eight steps away still reaches the two grid points around a constant input and stays there', () => {
   reachesTheInput(true)
 })

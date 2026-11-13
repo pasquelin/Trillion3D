@@ -232,8 +232,7 @@ test('the shading history draws by the noise clock’s index word for word, and 
   const NOISE = TAA_VIEW.at.jitter + 2,
     DRAW = TAA_VIEW.at.draws
   const drawOf = (u: Float32Array) => new Uint32Array(u.buffer, u.byteOffset, u.length)[DRAW]
-  // Not frozen, the index is the noise clock's, which the history drew by before it had a word of
-  // its own (`view.jitter.z`): the same draws, image after image.
+  // Not frozen, the index is the noise clock's word for word (`view.jitter.z`), image after image.
   const noises: number[] = []
   for (let i = 0; i < 12; i++) {
     const u = frame(false)!

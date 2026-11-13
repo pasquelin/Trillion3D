@@ -507,8 +507,12 @@ const waveDirectives = ({ pinned }: Wave) =>
  * (`pixel`, `rejectionWgsl.ts`): a value `n` operators deep is exact only `n` texels in from the
  * edge, and nearer it is the value of a neighbourhood cut at the edge — never one of the tile's
  * other side, 26 texels away. The texels the workgroup only reads (`REJECT_SHADING_OVERSCAN`) take
- * the first three texels of that cut; the chain reads six deep, ten with the flicker measure, so the
- * written texels nearest the edge hold some of it (`rejectionSeams.test.ts` counts it).
+ * the first three texels of that cut, not all of it: the chain reads six deep, ten with the flicker
+ * measure, so the written texels three to five in from the edge (three to nine) read a neighbourhood
+ * cut at it — 276 of the 676 a workgroup writes (532 with the flicker measure). How far that moves
+ * their rejection against the same rejection run untiled, `rejectionSeams.test.ts` prints; a margin
+ * of the chain's reach would make them exact at 69 % more workgroups (four to seven times as many
+ * with the flicker measure).
  * - `minMax3x3`, `min3x3`, `max3x3`; `boxAndPlus3x3`, the box and the one over the texel and its
  *   four nearest, from one share;
  * - `weightedSum3x3` — the column weights `w` (above, own, below), then the row's `h` —, `blur3x3`,
