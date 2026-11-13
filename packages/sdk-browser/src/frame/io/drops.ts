@@ -1,4 +1,5 @@
 import { disposeWaterTargets } from '../../blend/water/waterTargets.ts'
+import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { WebgpuRunState } from '../backend/state/run.ts'
 import { disposeEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -72,7 +73,8 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   vis.visPipelineBack = undefined
   vis.visPipelineNone = undefined
   vis.visPipelineFront = undefined
-  vis.voxelTwins = undefined
+  if (vis.raster) releasePipelines(vis.raster)
+  vis.raster = undefined
   vis.drawLayerSlots = 1
   // Their bundles hold the pipelines and groups that go.
   for (const bundles of vis.visBundles) bundles.clear()

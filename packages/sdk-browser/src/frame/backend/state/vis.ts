@@ -29,7 +29,7 @@ import type { PresentClasses } from '../../../gpu/core/presentClasses.ts'
 import type { ShadeBins } from '../../../materials/classes/shadeBins.ts'
 import type { VoxelSteps } from '../../../visibility/passes/voxelSteps.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
-import type { VoxelTwins } from '../../../visibility/passes/pipelines.ts'
+import type { VisRaster } from '../../../visibility/passes/pipelines.ts'
 import type { ClosureState } from '../../prepare/closures.ts'
 import type { ShadeCensus } from '../../../visibility/passes/shadeCensus.ts'
 import { NO_RASTERS, type GraphRasters } from '../../../materials/graph/graphRasters.ts'
@@ -54,8 +54,8 @@ export interface WebgpuVisState {
   visPipelineBack: GPURenderPipeline | undefined
   visPipelineNone: GPURenderPipeline | undefined
   visPipelineFront: GPURenderPipeline | undefined
-  /** The voxel twins of those pipelines, the session's own (`VoxelTwins`). */
-  voxelTwins: VoxelTwins | undefined
+  /** What owns those pipelines and holds their twins, the session's own (`VisRaster`). */
+  raster: VisRaster | undefined
   /** The resolve's pipeline of each class (`../../../visibility/passes/shadePipelines.ts`): the scene's
    *  classes at preparation, and any class a material changed into since, asked before the image
    *  that draws it. */
@@ -257,7 +257,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     visPipelineBack: undefined,
     visPipelineNone: undefined,
     visPipelineFront: undefined,
-    voxelTwins: undefined,
+    raster: undefined,
     shadeClasses: undefined,
     shadeCensus: undefined,
     ...classState(),

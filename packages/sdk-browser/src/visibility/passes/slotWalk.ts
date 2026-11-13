@@ -8,7 +8,7 @@ import {
   type BinKind,
 } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { askVoxelTwin } from './pipelines.ts'
+import { voxelTwinComing, voxelTwinOf } from './pipelines.ts'
 import { visGroupFor } from './visGroup.ts'
 import type { RenderCommands } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
@@ -103,13 +103,14 @@ export function walkSlots(
       const s = start + bin,
         pipeline = visSlotPipeline(rt, s)
       if (!pipeline) continue
-      // A voxel slot draws with the session's twin once it, asked now, landed: never its boxes as
-      // triangles (`null`: no voxel slot).
-      const voxel =
-        pipelineOf && binKind(bin) === BIN_KIND.VOXEL
-          ? askVoxelTwin(vis.voxelTwins, pipeline)
-          : null
-      if (voxel === undefined) continue
+      // A voxel slot draws with the session's twin once it, asked now, landed — never its boxes as
+      // triangles —, the walk walked again till then.
+      const voxelSlot = !!pipelineOf && binKind(bin) === BIN_KIND.VOXEL
+      const voxel = voxelSlot ? voxelTwinOf(vis.raster, pipeline) : undefined
+      if (voxelSlot && !voxel) {
+        if (voxelTwinComing(vis.raster, pipeline)) walk.complete = false
+        continue
+      }
       const group = visGroupFor(rt, device, s)
       if (!group) {
         walk.complete = false
