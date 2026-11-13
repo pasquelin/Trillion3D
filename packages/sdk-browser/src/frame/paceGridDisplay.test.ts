@@ -63,6 +63,11 @@ const CHANGES: Change[] = [
   ...ticksAt(120, [5, 14]),
 ]
 
+/** The row of `change` at `cost` ms behind `lead` ms, as the table prints it and `PACE_TRACE` names
+ *  it (`paceGridTrace.fixture.ts`). */
+const headOf = (change: Change, cost: number, lead: number) =>
+  `${change.name}, ${change.hz} Hz ${cost} ms lead ${lead}`
+
 /** `change` played at a cost of `cost` ms behind a lead of `lead` ms, judged from `FOLLOW_MS`
  *  after it. */
 async function changeRow(change: Change, cost: number, lead: number) {
@@ -88,9 +93,8 @@ async function changeRow(change: Change, cost: number, lead: number) {
     ).length
   if (stale > 0) breaks.push(`f ${stale} frames on a refresh the display no longer has`)
   if (failures.length) breaks.push(`engine said ${failures.join(' ')}`)
-  const head = `${change.name}, ${change.hz} Hz ${cost} ms lead ${lead}`
   return row(
-    head,
+    headOf(change, cost, lead),
     `from ${FOLLOW_MS} ms after it ${shows(j)}; ${floors(change.rate, cost)}`,
     breaks,
     underC(j, change.rate, cost),
@@ -104,10 +108,7 @@ for (const change of CHANGES)
       change.costs.flatMap((cost) =>
         LEADS.map(
           (lead) =>
-            [
-              `${change.name} ${cost} ms lead ${lead}`,
-              () => changeRow(change, cost, lead),
-            ] as const,
+            [headOf(change, cost, lead), () => changeRow(change, cost, lead)] as const,
         ),
       ),
   )
