@@ -371,13 +371,9 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       'level',
       IRRADIANCE_FORMAT_CHOICES,
     ),
-    /** The frames a pixel's history holds at most in motion, from 1 (scaled by
-     *  screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new
-     *  image enters at one over one plus the frames held. At rest (the camera and the pixel's surface
-     *  still, no light moving in its probes' rays, the fresh light round it holding its history) the
-     *  history counts on up to 127 images more, so a still pixel averages its last 137 images at the
-     *  default; a light that changes there cuts those images at once. Takes a whole number of at
-     *  least 1. @defaultValue 10 */
+    /** The frames a pixel's history holds at most, from 1 (scaled by screenProbeUpdateSpeed, and a
+     *  count past 15 is kept in four bits as a share of it): each new image enters at one over one
+     *  plus the frames held. Takes a whole number of at least 1. @defaultValue 10 */
     screenProbeMaxFramesAccumulated: count(
       'screenProbeMaxFramesAccumulated',
       SCREEN_PROBE_CONSTANTS.maxFramesAccumulated,

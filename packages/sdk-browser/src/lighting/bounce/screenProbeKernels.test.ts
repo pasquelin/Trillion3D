@@ -105,14 +105,13 @@ test('every kernel reads the blue noise where the probes need a random number â€
     temporal: [
       'blueNoiseScalar(id.xy,sp.frames.z)',
       'blueNoiseScalar(id.xy,sp.frames.x)',
-      // The history's words rounded either way by that blue noise (the shared-exponent word takes it as its rounding).
-      'packSharedLight(max(makeFinite3(light),vec3f(0.0)),dither)',
+      'ditherLight(',
     ],
     // The young history's filter turns its disc by the pixel's blue noise and rounds its words as the temporal pass does.
     young: [
       'blueNoiseVec2(vec2u(at),sp.frames.x)',
       'blueNoiseScalar(vec2u(at),sp.frames.x)',
-      'packSharedLight(max(makeFinite3(spYoungUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither)',
+      'ditherLight(',
     ],
   }
   for (const [name, { code }] of Object.entries(sources)) {
