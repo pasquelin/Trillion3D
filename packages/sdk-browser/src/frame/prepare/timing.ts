@@ -119,6 +119,8 @@ function feedScale(rt: WebgpuPagesRuntime, sample: GpuTimingSample) {
     edgeMsOf(sample),
     vsmMsOf(sample),
   )
+  // The device's own time before an image queued behind the one before it (`untimedMs`).
+  if (typeof sample.untimedMs === 'number') scale.untimed(sample.untimedMs)
 }
 
 /** Whether a sampled image times each step apart (`gpuTimingDetail`). */

@@ -337,10 +337,15 @@ the device; `pace`, the frame pace's interval; `cap`, the page's frame cap; `mea
 the refresh is measured), the frames that held their submit for its slot (`heldSubmits`) and the mean
 time held (`heldSubmitMs`), the time from a main image's submit to the device's work-done answer
 (`answerMs`) and that answer less the image's GPU time for the images sampled that began on an idle
-device (`answerLateMs`, how late it came at most), and the `pace` at the window's last frame — its
-`spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`, its `lateShare`, whether its images
-go at their slot (`slotted`) and are the only ones drawn (`alone`), the `reading` it sized on (the
-GPU's `gpuMean` and high `gpu`, the CPU's, the mean `work`) and its `refusal` of one refresh fewer:
+device (`answerLateMs`, how late it came at most), the device's own time between two images beyond
+their timed passes, read where the second was queued behind the first (`untimedMs`, ms: presents,
+the queue's writes and copies, work no timer saw — never the answer's way back), and the `pace` at
+the window's last frame — its `spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`,
+its `lateShare`, whether its images go at their slot (`slotted`) and are the only ones drawn
+(`alone`), the `reading` it sized on (the GPU's `gpuMean` and high `gpu`, the CPU's, the mean
+`work`, and `untimed`, ms, the median of the last 31 `untimedMs` read, five at least, `null`
+unread: a whole spacing's give is weighed on it where it passes an image's present) and its
+`refusal` of one refresh fewer:
 the `rule` of its own law that refuses it, at the latest `delay` that could show it (`mean`, `script`,
 `serial` — one frame's CPU then GPU read high, in series —, `chained` — the GPU of `frames` frames read
 high in a row —, `late` and `kept` where the law holds it and the pace keeps its schedule), `needMs`

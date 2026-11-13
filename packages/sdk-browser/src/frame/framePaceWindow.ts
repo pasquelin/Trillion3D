@@ -96,7 +96,9 @@ export function firstSince(costs: Ring, from: number) {
 }
 
 /** What the pace reads of its costs (`measure`), ms: the mean work, the GPU and CPU times' means,
- *  and both read high; when the GPU times of the mean and of the high were filed. */
+ *  and both read high; when the GPU times of the mean and of the high were filed; and the device's
+ *  own time an image takes beyond its timed work, as the gaps between chained images read it
+ *  (`keepUntimed`), NaN unread. */
 export type Reading = {
   work: number
   gpuMean: number
@@ -105,6 +107,7 @@ export type Reading = {
   cpu: number
   gpuAt: number
   gpuHighAt: number
+  untimed: number
 }
 
 /** What `robust` reads of a column: its mean and its high, and when they were filed. */
@@ -198,8 +201,47 @@ export function shift(reading: Reading, by: number, out: Reading) {
   out.cpu = reading.cpu
   out.gpuAt = reading.gpuAt
   out.gpuHighAt = reading.gpuHighAt
+  out.untimed = reading.untimed
   return out
 }
+
+/** The gaps the pace keeps (`keepUntimed`): the last read, the median of the last `UNTIMED_KEPT`
+ *  once `UNTIMED_LEAST` are — a typical image's, which a gap misread moves not (a submit slower to
+ *  reach the device than the one before, a frame begun on a device idle a moment, a burst of
+ *  uploads): the give a whole spacing is weighed on is a frame's on average, its spread the room's
+ *  (`framePaceLaw.ts` `wholeHolds`); and kept whatever their age, a device's own, never gone
+ *  because the schedule it refused chains no image any more. */
+const UNTIMED_KEPT = 31,
+  UNTIMED_LEAST = 5
+
+/** The device's own time between two chained images, ms, the last `UNTIMED_KEPT` in turn, and
+ *  where their median is read: typed arrays, nothing made a gap. */
+export const createUntimed = () => ({
+  values: new Float64Array(UNTIMED_KEPT),
+  sorted: new Float64Array(UNTIMED_KEPT),
+  count: 0,
+  next: 0,
+})
+export type Untimed = ReturnType<typeof createUntimed>
+
+/** Gap `ms` kept (`Untimed`): the median of those kept, NaN under `UNTIMED_LEAST`. */
+export function keepUntimed(kept: Untimed, ms: number) {
+  kept.values[kept.next] = ms
+  kept.next = (kept.next + 1) % UNTIMED_KEPT
+  kept.count = Math.min(kept.count + 1, UNTIMED_KEPT)
+  const n = kept.count,
+    { values, sorted } = kept
+  if (n < UNTIMED_LEAST) return Number.NaN
+  for (let i = 0; i < n; i++) {
+    let j = i
+    for (; j > 0 && sorted[j - 1] > values[i]; j--) sorted[j] = sorted[j - 1]
+    sorted[j] = values[i]
+  }
+  return n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+}
+
+/** No gap kept. */
+export const clearUntimed = (kept: Untimed) => void (kept.count = kept.next = 0)
 
 /** The costs to come, `reading` raised by its noise, `by` ms, into `out` (`shift`): the mean and the
  *  work a run of frames sums, always; the high a single frame reaches, only where the costs rise

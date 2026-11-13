@@ -81,6 +81,7 @@ const everyRefresh = (): TimeWindow['cadence'] => ({
   heldSubmitMs: null,
   answerMs: stat(9.9, 0.005),
   answerLateMs: stat(0.4, 0.105),
+  untimedMs: null,
   pace: {
     spacing: 1,
     spacingLow: 1,
@@ -89,7 +90,7 @@ const everyRefresh = (): TimeWindow['cadence'] => ({
     lateShare: 0,
     slotted: true,
     alone: true,
-    reading: { gpuMean: 9.5, gpu: 9.8, cpuMean: 1.5, cpu: 1.7, work: 9.5 },
+    reading: { gpuMean: 9.5, gpu: 9.8, cpuMean: 1.5, cpu: 1.7, work: 9.5, untimed: null },
     refusal: null,
   },
 })

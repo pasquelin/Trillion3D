@@ -21,6 +21,7 @@ const reading = (gpuMean: number, gpu: number, cpuMean: number, cpu: number): Re
   cpu,
   gpuAt: 0,
   gpuHighAt: 0,
+  untimed: Number.NaN,
 })
 
 test('the ragdoll page paced at three refreshes: its GPU read high refuses two, never CPU + GPU', () => {

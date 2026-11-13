@@ -1,10 +1,13 @@
 import { PAUSE_MS } from './refreshClock.ts'
 import {
   clearRing,
+  clearUntimed,
   createRing,
+  createUntimed,
   errorOf,
   firstLate,
   firstSince,
+  keepUntimed,
   measure,
   push,
   raise,
@@ -28,6 +31,18 @@ import {
   stay,
   type Schedule,
 } from './framePaceLaw.ts'
+
+/** A reading of nothing yet (`Reading`), one for each the pace keeps. */
+const unread = (): Reading => ({
+  work: 0,
+  gpuMean: 0,
+  gpu: 0,
+  cpuMean: 0,
+  cpu: 0,
+  gpuAt: 0,
+  gpuHighAt: 0,
+  untimed: Number.NaN,
+})
 
 /** The share of the window's frames shown late past which the pace slows (`FRAME_DROP_THRESHOLD`). */
 const LATE_SHARE = 0.1
@@ -110,9 +125,12 @@ export function createFramePace() {
     /** The window's drawn frames, 1 a late one; the window's frame costs. */
     frames: createRing(),
     costs: createRing(),
-    /** The costs as `measure` last read them, ms; the rise they read (`trendOf`); the reading
-     *  carried by it to the last frame begun before the next cost is known (`carry`). */
-    reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
+    /** The device's own time between two chained images, the last read (`paceUntimed`). */
+    untimed: createUntimed(),
+    /** The costs as `measure` last read them, ms, and those gaps' median (`untimed`); the rise
+     *  they read (`trendOf`); the reading carried by it to the last frame begun before the next
+     *  cost is known (`carry`). */
+    reading: unread(),
     trend: { slope: 0, falls: false, every: 0 } as Trend,
     /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
      *  waits for them to read neither for the sample time (`turned`). */
@@ -120,10 +138,10 @@ export function createFramePace() {
     /** Whether the schedule in force, with no margin, no longer holds the reading raised by the
      *  margin and its noise (`repace`): every image's cost is then timed (`timesEvery`). */
     dense: false,
-    coming: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
+    coming: unread(),
     /** The reading moved by its noise, either way (`turned`), then the costs to come raised by it
      *  (`within`). */
-    moved: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
+    moved: unread(),
     /** The schedule a reading holds (`choose`), and the least one holds at a delay (`stay`), filled
      *  in place. */
     fit: { spacing: 1, late: false } as Schedule,
@@ -179,6 +197,8 @@ export function resetPace(p: FramePace) {
   p.onDevice = p.wasOnDevice = -1
   clearRing(p.frames)
   clearRing(p.costs)
+  clearUntimed(p.untimed)
+  p.reading.untimed = Number.NaN
 }
 
 /** Whether the loop's images go on the canvas at their slot and whether the main view's is the only
@@ -200,6 +220,13 @@ export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number
   if (!Number.isFinite(now)) return
   push(p.costs, now, Math.max(gpuMs, cpuMs), gpuMs, cpuMs)
   slide(p.costs, now)
+}
+
+/** The device's own time between two chained images, `ms` (the GPU timer's `untimedMs`): what a
+ *  whole spacing's give is weighed on once enough are read (`framePaceWindow.ts` `keepUntimed`,
+ *  `framePaceLaw.ts` `wholeHolds`). */
+export function paceUntimed(p: FramePace, ms: number) {
+  if (ms >= 0) p.reading.untimed = keepUntimed(p.untimed, ms)
 }
 
 /** A display frame the browser began at `now`, the loop drawing it or not (`interactiveFrame.ts`):

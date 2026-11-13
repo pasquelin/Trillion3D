@@ -80,17 +80,30 @@ function emitImage(state: TimingState, mapped: ArrayBuffer, image: TimedRead) {
     state.slots.read(frame),
     state.grid(),
   )
-  // The work between the images is told to the session's timeline, its gaps no image's.
+  // The work between the images is told to the session's timeline, its gaps no image's. A gap
+  // before an image queued behind the one before is the device's own work beyond the timed spans
+  // (`untimedMs`, `Timeline.chained`), as the timeline reads it then.
   let idleBetweenMs: number | null = null,
-    idleSpans = 0
+    idleSpans = 0,
+    untimedMs: number | null = null
   if (state.between) state.timeline.between(spans)
   else {
-    idleBetweenMs = state.timeline.read(frame, span, round)
+    idleBetweenMs = state.timeline.read(frame, span, round, image.submittedAt)
     idleSpans = state.timeline.spans
+    if (state.timeline.chained) untimedMs = idleBetweenMs
   }
   state.tally.invalidSamples += sample.pairs.invalid
   state.tally.unwrittenPairs += sample.pairs.unwritten
-  state.emit({ ...image.metadata, frame, round, readerOnly, ...sample, idleBetweenMs, idleSpans })
+  state.emit({
+    ...image.metadata,
+    frame,
+    round,
+    readerOnly,
+    ...sample,
+    idleBetweenMs,
+    idleSpans,
+    untimedMs,
+  })
   state.tally.completedSamples++
   settle(state, round)
 }

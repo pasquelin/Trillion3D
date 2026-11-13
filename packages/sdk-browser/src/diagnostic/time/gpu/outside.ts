@@ -265,6 +265,7 @@ function resolveRound(timer: OutsideTimer) {
     entries: [],
     used: 0,
     metadata: NO_METADATA,
+    submittedAt: Number.NaN,
   }
   const read = resources.readbacks.take(tag, resources.capacity * 8)
   if (!read) return false

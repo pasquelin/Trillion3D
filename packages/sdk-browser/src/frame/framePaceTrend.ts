@@ -154,5 +154,6 @@ export function carry(costs: Ring, reading: Reading, trend: Trend, lag: number, 
   out.cpu = reading.cpu
   out.gpuAt = reading.gpuAt
   out.gpuHighAt = reading.gpuHighAt
+  out.untimed = reading.untimed
   return out
 }

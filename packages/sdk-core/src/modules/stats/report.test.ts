@@ -124,6 +124,7 @@ test('the refreshes skipped are counted per image drawn, those given no tick in,
     heldSubmitMs: null,
     answerMs: null,
     answerLateMs: null,
+    untimedMs: null,
     pace: null,
   }
   const counted = { ...window, time: { ...window.time!, cadence } }

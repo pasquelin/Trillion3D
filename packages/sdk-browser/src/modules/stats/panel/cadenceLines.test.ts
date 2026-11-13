@@ -63,6 +63,7 @@ const ragdoll = (): TimeWindow => ({
     heldSubmitMs: null,
     answerMs: stat(15.8, 0.005),
     answerLateMs: stat(0.6, 0.105),
+    untimedMs: null,
     pace: {
       spacing: 3,
       spacingLow: 2,
@@ -71,7 +72,7 @@ const ragdoll = (): TimeWindow => ({
       lateShare: 0,
       slotted: true,
       alone: true,
-      reading: { gpuMean: 14.9, gpu: 19.6, cpuMean: 2.4, cpu: 3, work: 14.9 },
+      reading: { gpuMean: 14.9, gpu: 19.6, cpuMean: 2.4, cpu: 3, work: 14.9, untimed: null },
       refusal: { rule: 'chained', refreshes: 2, delay: 3, frames: 1, needMs: 20.6, haveMs: 19.07 },
     },
   },

@@ -275,6 +275,12 @@ export interface TimeWindow {
      *  before them above 0: nothing of the device's ran ahead of them), so the submit's own way to
      *  the device is in it; `null` without such an image. */
     readonly answerLateMs: TimeStat | null
+    /** The device's own time between two main images beyond their timed passes, ms — their
+     *  presents, the queue's writes and copies, work no timer saw —: the gap from an image's last
+     *  timestamp to the next one's first, where the next was queued behind it (its submit came
+     *  sooner after the image's than that image ran), so the gap is no wait for the CPU; `null`
+     *  with no such pair sampled. Never the answer's way back. */
+    readonly untimedMs: TimeStat | null
     /** The frame pace at the window's last frame; `null` with none filed. */
     readonly pace: {
       /** The refreshes between two frames' begins on average at the last frame, and the least and
@@ -292,14 +298,17 @@ export interface TimeWindow {
       readonly slotted: boolean
       readonly alone: boolean
       /** What it sized its schedule on, ms: the GPU's mean and high, the main thread's mean and
-       *  high — a high the highest but one of its window —, and the frames' mean work (the larger
-       *  of the two a frame). */
+       *  high — a high the highest but one of its window —, the frames' mean work (the larger of
+       *  the two a frame), and `untimed`, the median of the last 31 `untimedMs` read (five at
+       *  least), which a whole spacing's give is weighed on where it passes an image's present
+       *  (0.25 ms); `null` unread, the present alone weighed. */
       readonly reading: {
         readonly gpuMean: number
         readonly gpu: number
         readonly cpuMean: number
         readonly cpu: number
         readonly work: number
+        readonly untimed: number | null
       }
       /** Why it shows no schedule of one refresh fewer an image (`refreshes`), at the latest
        *  delay that could show it (`delay`), read on `reading` by the pace's own law: `mean`, the
