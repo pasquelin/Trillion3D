@@ -9,7 +9,7 @@ import { renderWebgpuPages } from './render.ts'
 import { shownDisplay } from '../io/displayRead.ts'
 import { settlePose } from '../../materials/virtual/converge.ts'
 import { barrierAnswer } from './barrierAnswer.ts'
-import { releaseHeld } from '../loop/slot.ts'
+import { sendHeldAside } from '../loop/slot.ts'
 import { waitOutCaptures } from '../io/captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
@@ -188,8 +188,10 @@ async function settleFlushed(
 export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?: boolean } = {}) {
   const { run, gpu, capture } = rt,
     gpuDevice = gpu.device
-  // A frame holding its submit for its last image's slot is sent: the wait is for its work too.
-  releaseHeld(rt)
+  // A frame holding its submit for its last image's slot is sent: the wait is for its work too —
+  // not for that image, set aside for its own slot (`../loop/slot.ts` `sendHeldAside`), put on the
+  // canvas there or by a redraw of the flush drawn (`releaseAside`), never at once, a refresh early.
+  sendHeldAside(rt)
   // The held-image witness is NOT removed by default: a host that drains every image would then
   // never have a held image. Every drain that actually changes the image announces it itself — a
   // texture that arrives and a page that enters or leaves residency increment the resource
