@@ -215,6 +215,23 @@ history, the young history's filter's words laid over it where the temporal pass
   - A pixel no moving light reached for 7 images is written bit for bit as before.
   - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
     sky tiles only), since the hold may read them.
+- Near what moves, no setting (`spPreBlur`): where the fast update runs, for the images the light is
+  held after it, or where the short memory sees a change, the fresh light (with its rough specular
+  and back) is pre-blurred: the pixel and eight neighbours on a spiral over half a probe tile, turned
+  by the pixel's noise, each weighed by the occlusion's edge weight (distance to the pixel's plane
+  over the depth, normal angle; same kind, lit, read). The history accumulates the pre-blurred light
+  and is held to its box: its mean ± 2 deviations of the mean (the channel's deviation over the root
+  of the effective count; a sixteenth of the light at least), its images cut by how far it lay
+  outside (none within half a half-width past the edge, all from a whole one). This replaces the
+  fast update's cut to one image and the hold there; they remain the floor where the pre-blur holds
+  less than the weight of the pixel and one neighbour.
+  - Kept at a half (the fast update at its most), the history showed the wheels' earlier places
+    under a moving body: three wheels. Given way wholly (`screenProbeMaxFastUpdate` 1), the raw short
+    history showed blotches a probe tile wide behind the car.
+  - The occlusion near a mover, its count cut under an image by its 3 × 3 box, shows the box's mean
+    rather than this image's few rays.
+  - Cost: per pixel near a mover, eight neighbours' surface (normals, flags, depth) and integrated
+    texel, about 50 operations each. Nothing else reads them.
 - The light's short memory, no setting, a cut beside the fast update's for a change no mover
   explains (`spLightChanged`; one `r32uint` a pixel and a turn, `SCREEN_PROBE_FORMATS.short`): the
   luminance the integration left the pixel the image before and the noise it read with, two half

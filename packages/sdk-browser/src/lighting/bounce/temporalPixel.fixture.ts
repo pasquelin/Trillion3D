@@ -18,11 +18,13 @@ export const LONGEST = 10
  *  mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts (the light's frames, the fast
  *  update, the occlusion's frames), the images its light is still held for after the fast update and its light's short memory (`short`: the
  *  luminance the last image read and its noise; unless named, its own light's luminance with a noise of 1) —, none for a pixel with no
- *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `clamp` the scale of the deviation the
- *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `pre` the pre-blur near what moves
+ *  (its light, its deviation, the weight it holds: none unless named, so that the fast update's law holds); `clamp` the scale of the
+ *  deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
   noise?: number
+  pre?: { light: number[]; deviation?: number[]; support?: number }
   occlusion: number[]
   hood: number[][]
   kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number; short?: number[] }
@@ -82,6 +84,7 @@ export function temporalPixel(
   const youngMarks = new Array<number>(64).fill(0)
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
+  let preBlurred = false
   const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
     temporalShader(1, [4, 2], true, 1),
     ['temporal'],
@@ -122,6 +125,19 @@ export function temporalPixel(
         back: [0, 0, 0],
         noise: pixel.noise ?? 1,
       }),
+      // The pre-blur: what the pixel names, none else; whether the pass took it is kept.
+      spPreBlur: () => {
+        preBlurred = true
+        const pre = pixel.pre
+        return {
+          light: pre?.light ?? [0, 0, 0],
+          rough: [0, 0, 0],
+          back: [0, 0, 0],
+          deviation: pre?.deviation ?? [0, 0, 0],
+          roughDeviation: [0, 0, 0],
+          support: pre ? (pre.support ?? 9) : 0,
+        }
+      },
       textureLoad: () => [0, 0, 0, 0],
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
@@ -148,6 +164,8 @@ export function temporalPixel(
     /** The fast update's amount it holds for the next image, and the images its light is still held for after it. */
     fastHeld: words.spFastHeld(shading[1]),
     hold: shading[1]! >>> SP_HOLD_SHIFT,
+    /** Whether the pass pre-blurred the pixel's fresh light (near what moves). */
+    preBlurred,
     /** The light's short memory it leaves the next image: the luminance it read and the noise. */
     memory: [half(memory & 0xffff), half(memory >>> 16)],
   }
