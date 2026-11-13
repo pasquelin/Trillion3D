@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { blendGroupLayouts, blendLayoutsFor } from './groupLayouts.ts'
+import { blendLayoutsFor } from './groupLayouts.ts'
+import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import { blendGroupsOf } from './identity.ts'
 import { oitProgramsWanted } from './oit/oitResources.ts'
 import { sharedBlendGroup } from './draw.ts'
@@ -20,7 +21,7 @@ test('a sixteen-texture device that sorts through the object shadow’s fold bin
   installGpuGlobals()
   const { device } = fakeDevice(SIXTEEN)
   assert.equal(oitProgramsWanted(true, device, true), true, 'it sorts through the fold')
-  assert.equal(blendGroupLayouts(device).pictures, false, 'no seventeenth texture: filtered apart')
+  assert.equal(grantsRectPictures(device), false, 'no seventeenth texture: filtered apart')
   const own = blendLayoutsFor(device, true, true)
   const rt = {
     gpu: {},
