@@ -25,6 +25,9 @@ interface World {
   wall?: (x: number, y: number) => number
   suns?: Sun[]
   copy?: boolean
+  /** The program run, the shipped one unless given; and what each read of a normal is told. */
+  program?: string
+  normalRead?: () => void
 }
 
 /** The penumbra's program over `world`: the suns' shares in their layers, their occluders' distances past them. */
@@ -34,6 +37,8 @@ function penumbraOf({
   wall = () => 10,
   suns = [[0, 0, 1, 0.1]],
   copy = false,
+  program = vsmPenumbraWgsl(),
+  normalRead = () => {},
 }: World) {
   const layers = suns.length
   const dn = {
@@ -48,12 +53,12 @@ function penumbraOf({
     suns: [...suns, [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].slice(0, 4),
   }
   const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
-    vsmPenumbraWgsl(),
+    program,
     ['pnSoften'],
     {
       dn,
       dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-      dnNormals: { load: () => [0, 0, 1, 0] },
+      dnNormals: { load: () => (normalRead(), [0, 0, 1, 0]) },
       dnSrc: {
         load: ([x, y]: number[], layer: number) => [
           layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
@@ -146,4 +151,31 @@ test('a lit pixel near no shadowed one, and a share the projection never shadowe
   // A shadow laid after the projection, with no occluder's distance: kept as it was laid.
   const laid = penumbraOf({ distance: () => -1 }).row(10, 22)
   assert.deepEqual(laid, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+})
+
+/** Every share of sun 0 the program `program` gives over `world`, row by row, and the normals it read. */
+const imageOf = (world: World, program: string) => {
+  let normals = 0
+  const { run } = penumbraOf({ ...world, program, normalRead: () => normals++ })
+  const shares: number[] = []
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) shares.push(run.pnSoften([x, y], 0)[0]!)
+  return { shares, normals }
+}
+
+// An oblique light's disk: the taps a row above or below stand past it across the light (a step of the wall is a whole
+// one across it there, 0.71 along the row). Such a tap's surface and share are not read, and every share is the one the
+// filter that reads them gives (the shipped text with the skip taken out): its weight was 0.
+test('a tap past the disk is not read, every share bit for bit the one of a filter that reads it', () => {
+  const skip = 'if(rim<=0.0){continue;}'
+  const shipped = vsmPenumbraWgsl()
+  assert.ok(shipped.includes(skip))
+  const world: World = { suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] }
+  const own = imageOf(world, shipped)
+  const reading = imageOf(world, shipped.replace(skip, ''))
+  assert.deepEqual(own.shares, reading.shares)
+  assert.ok(
+    own.normals < reading.normals,
+    `${own.normals} normals read, ${reading.normals} reading all`,
+  )
 })
