@@ -37,6 +37,7 @@ import type { SourceAsked, SourcePages } from '../engineSceneUpdates.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
+import { wornWhileJoining } from '../../frame/prepare/lateGraphs.ts'
 import {
   catalogueRefusal,
   growCatalogue,
@@ -98,7 +99,14 @@ export async function joinCatalogued(
   overtaken?: () => boolean,
 ) {
   // The object enters the scene once the pipelines of its classes are compiled, the image's and the cards' (`classGate.ts`): none of the tables knows it before.
-  await objectClassesCompiled(rt, into.allPages)
+  // Its programs stay in the modules a rebuild makes meanwhile (`wornWhileJoining`): no await
+  // comes between their release and the catalogue taking its records.
+  const worn = wornWhileJoining(rt, into.allPages)
+  try {
+    await objectClassesCompiled(rt, into.allPages)
+  } finally {
+    worn()
+  }
   if (closed(rt)) return CLOSED
   // The last wait before the catalogue takes its pages: from here on, it lands.
   if (overtaken?.()) return LET_GO
