@@ -117,3 +117,42 @@ test('a write the baseline names passes, one it does not fails, and a name nothi
   const { unnamed, stale } = heldVerdict(writes, { 'a.ts:one': 'device-wide', 'a.ts:gone': 'old' })
   assert.deepEqual([unnamed.map((write) => write.key), stale], [['a.ts:two'], ['a.ts:gone']])
 })
+
+// What a factory called at a module's top keeps in its own scope lives as long as the page: the
+// closures it returns writing an object there are reported under the module state the call made —
+// never what they keep weakly, by a weak table or by a `frameRecord` it makes, nor numbers.
+const made = `import { frameRecord } from './frame/frameRecord.ts'
+function remembering() {
+  let last: object | undefined
+  return (seen: object) => {
+    last = seen
+    return last
+  }
+}
+function counting() {
+  let count = 0
+  return () => ++count
+}
+function weakly() {
+  const seen = new WeakMap<object, object>()
+  const refs: WeakRef<object>[] = []
+  return (seen2: object) => {
+    seen.set(seen2, seen2)
+    refs.push(new WeakRef(seen2))
+  }
+}
+function recorded() {
+  const pass = frameRecord({ view: undefined as object | undefined })
+  return (view: object) => {
+    pass.view = view
+  }
+}
+export const remember = remembering() // held binding
+export const count = counting()
+export const weak = weakly()
+export const record = recorded()
+`
+
+test('a factory a module calls keeps its writes as the module state it made', () => {
+  assert.deepEqual(reported(made), marked(made))
+})
