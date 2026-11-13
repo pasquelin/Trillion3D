@@ -7,7 +7,7 @@ import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { LAYER_MOTION_TARGET } from './layerMotionWgsl.ts'
 import { startedRanked } from './stagePipelines.ts'
-import { heldLayerMotion } from './layerMotionHeld.ts'
+import { dropLayerMotion, heldLayerMotion } from './layerMotionHeld.ts'
 
 /** The motion's three culls as a program makes them (`startedRanked`), on the stand-in device. */
 const compiledOn = (device: GPUDevice) => {
@@ -118,6 +118,18 @@ test('the temporal pass turned off gives the motion target back at the next draw
   assert.equal(rt.gpu.targetBytes, 16 * 16 * 4, 'made at the targets size, counted')
   Object.assign(rt.gpu, { temporalLevel: 'off' })
   image()
+  assert.equal(heldLayerMotion.get(rt.gpu)?.texture, undefined, 'given back')
+  assert.equal(rt.gpu.targetBytes, 0, 'its bytes too')
+})
+
+test('at a size the budget refused a plan holding the motion target, none is made nor kept, and the temporal pass follows no layer', () => {
+  const { image, rt } = layerMotionScene([layerAt(0)])
+  image()
+  assert.equal(rt.gpu.targetBytes, 16 * 16 * 4, 'made')
+  assert.equal(dropLayerMotion(rt, 16, 16), true, 'the plan held it')
+  const dropped = image()
+  assert.deepEqual(dropped.motionPasses, [], 'no pass')
+  assert.equal(dropped.followed, false, "the layers' word 0: the scene's vector alone")
   assert.equal(heldLayerMotion.get(rt.gpu)?.texture, undefined, 'given back')
   assert.equal(rt.gpu.targetBytes, 0, 'its bytes too')
 })

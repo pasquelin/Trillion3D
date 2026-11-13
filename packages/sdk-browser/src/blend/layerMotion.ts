@@ -4,7 +4,12 @@ import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { ITEM_DEFORM_WORD, ITEM_WPO_WORD } from './items.ts'
-import { heldLayerMotion, releaseLayerMotionTarget, type LayerMotion } from './layerMotionHeld.ts'
+import {
+  heldLayerMotion,
+  programsMoved,
+  releaseLayerMotionTarget,
+  type LayerMotion,
+} from './layerMotionHeld.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
 import {
   LAYER_MOTION_BINDINGS,
@@ -201,6 +206,9 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
     if (held && held.worldsAt === state.seen) held.worldsAt = run.frame
     return undefined
   }
+  // The frame's targets count none here — the budget refused the plan holding it at this size
+  // (`dropLayerMotion`) —: no target made, the image follows no layer's motion.
+  if (!programsMoved(rt)) return undefined
   const made = layerMotionOf(rt, device)
   // Drawn once an image: a second ask neither clears the target nor writes the table again.
   if (made.worldsAt === run.frame) return undefined
