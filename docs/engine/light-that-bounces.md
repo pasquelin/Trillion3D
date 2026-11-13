@@ -188,12 +188,13 @@ history, the young history's filter's words laid over it where the temporal pass
   cut history). How far the clamp moved the history cuts the occlusion's count past a dead zone of
   the box's deviation and a step of the word, which a still view's noise stays under. Where a mover
   stands over or beside the pixel (the fast update at its most: a tenth of its probes' rays on
-  moving surfaces) a history the box moved is taken to the box's mean instead, all of it once moved
-  half the box's spread, and counts the 4 images the mean of nine texels is worth.
+  moving surfaces) past the step alone: the history goes at once, and the young history's filter
+  smooths that image's few rays over the pixel's surface (16 taps over a probe tile at no image).
   - With the whole zone the darkness a wheel left on the still road under a moving body, up to twice
     the deviation off, was held at the box's edge with all its images: a wheel-shaped patch behind
     each wheel until the car had passed.
-  - Cut to no image there, the occlusion showed one image's few rays: a speckled halo round every car.
+  - Taken to the box's mean instead and counted as its 4 images, it stayed a wedge behind each
+    contact for six images, sharp where the 3 × 3 straddled the contact's edge.
   - Taken wherever any motion was seen, the step alone cut a still view's micro-clamps wherever a far
     mover reached a few of the probes' rays: 0.513 % → 0.597 % flicker at the still view.
 - The light's short memory, no setting (`spLightChanged`, one `r32uint` a pixel and a turn,
