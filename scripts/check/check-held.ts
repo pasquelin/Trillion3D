@@ -73,7 +73,7 @@ function skipCasts(node: ts.Expression): ts.Expression {
 }
 
 /** The type of `node`'s value past `undefined`, and its name: `Map`, `WeakMap`, a class's. */
-function valueType(checker: ts.TypeChecker, node: ts.Expression) {
+function valueType(checker: ts.TypeChecker, node: ts.Node) {
   const type = checker.getNonNullableType(checker.getTypeAtLocation(node))
   return { type, name: type.getSymbol()?.getName() }
 }
