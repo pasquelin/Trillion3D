@@ -1,9 +1,9 @@
 // A capture is the instant it is asked at (#1598): it draws frames of the view alone — the
-// reference's hold and samples, a view drawn aside —, never a frame of the world. Between two frames
-// of a play it steps no clock, no clip, no physics and runs none of the world's frame hooks, so the
-// frames after it are those a play without it draws: the same scripted world played twice through
-// the world's own frame — its step ahead of the draw, its hooks after it — reaches the same poses at
-// every frame after the capture, and the capture moves none of them.
+// reference's hold and samples, a view drawn aside —, never a frame of the world. Between two
+// frames of a play it steps no clock, no clip, no physics and runs none of the world's frame hooks,
+// so the frames after it are those a play without it draws: the same scripted world played twice
+// through the world's own frame — its step ahead of the draw, its hooks after it — reaches the
+// same poses at every frame after the capture, and the capture moves none of them.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
@@ -61,10 +61,10 @@ function posesOf(scene: Object3D) {
 
 /**
  * The physics of a world as its session steps it (`physics/session/sessionFrame.ts`), its worker a
- * stand-in that answers at once: each frame's seconds owed in fixed steps by the session's own clock
- * (`createStepClock`), the body drawn at the clock's drawn time — where the frame before left it,
- * between the two states about it —, then the steps owed asked of the worker, which slides the body
- * by its speed, slowed a step at a time. `shove` gives it a speed from its next step on.
+ * stand-in that answers at once: each frame's seconds owed in fixed steps by the session's own
+ * clock (`createStepClock`), the body drawn at the clock's drawn time — where the frame before left
+ * it, between the two states about it —, then the steps owed asked of the worker, which slides the
+ * body by its speed, slowed a step at a time. `shove` gives it a speed from its next step on.
  */
 function slidingPhysics(body: Object3D) {
   const clock = createStepClock(PHYSICS_STEP)
