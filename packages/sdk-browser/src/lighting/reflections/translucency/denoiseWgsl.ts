@@ -16,6 +16,7 @@ import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { STILL_PAST_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_DISC_WGSL } from '../resolveWgsl.ts'
+import { REFLECTION_FILTER_RADIUS_WGSL } from '../bilateralWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import {
   REFLECTION_GROUP,
@@ -263,7 +264,8 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
    let held=select(fromHit.count,fromSurface.count,alpha>0.5);
-   // A full-resolution mirror leans on the temporal anti-aliasing for the rest of its noise.
+   // The reflections' short law (temporalMostImages): the transparents' front surface has no vector, so the motion of what is seen
+   // through it is never known, and a near mirror's history at full resolution keeps two images lerped up by its roughness.
    var most=reflectionView.denoise.x;
    if(block==1u){most=reflectionMaxFrames(most,rough);}
    count=accumulationCount(held*trust,1.0,most);
@@ -303,13 +305,16 @@ fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(u32(reflectionMaxFrames(reflectionView.denoise.x,rough))>1u&&reflectionView.spread.w>0.0){
   disocclusion=1.0-saturate(held.a/reflectionView.spread.w);
  }
- let radius=reflectionView.spread.y*saturate(rough*8.0);
+ let young=disocclusion>0.01;
+ // The one rule of a last filter's radius (reflectionFilterRadius) over the transmitted lobe's term, the setting's radius times
+ // saturate(8 r): a transmitted lobe spreads by the indices of refraction of both faces, not by the reflected lobe's 3 r².
+ let radius=reflectionFilterRadius(reflectionView.spread.y*saturate(rough*8.0),rough,young);
  let mine=reflectionDenoised(held.rgb);
  let lum=luminance(mine);
  let deviation=sqrt(max(past.y-lum*lum,0.0));
  let noisy=deviation/max(lum,0.1)>0.5;
  var result=held.rgb;
- if(reflectionDone(REFLECTION_BILATERAL)&&(noisy||disocclusion>0.01)&&radius>1.0){
+ if(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young)&&radius>=1.0){
   let taps=u32(mix(f32(reflectionView.taps.y),f32(2u*reflectionView.taps.y),disocclusion)+0.5);
   // The lobe's half angle, a normal weighs nothing past it: widened four times as the disocclusion grows.
   let halfAngle=clamp((fastAtan(3.0*rough*rough)+0.01)*mix(1.0,4.0,disocclusion),0.01,0.5*PI);
@@ -377,6 +382,14 @@ export const tracedTranslucencyDenoiseProgram = (entry: keyof typeof RTT_PASS_EN
       ? SHARED
       : entry === RTT_TEMPORAL_ENTRY
         ? [...SHARED, ...TEMPORAL_BLOCKS]
-        : [...SHARED, ...TEMPORAL_BLOCKS, REFLECTION_DISC_WGSL, PI, fastAcos, fastAtan]
+        : [
+            ...SHARED,
+            ...TEMPORAL_BLOCKS,
+            REFLECTION_DISC_WGSL,
+            REFLECTION_FILTER_RADIUS_WGSL,
+            PI,
+            fastAcos,
+            fastAtan,
+          ]
   return wgslProgram(`${RTT_PARAMS_DECLARATION}\n${text}`, blocks)
 }
