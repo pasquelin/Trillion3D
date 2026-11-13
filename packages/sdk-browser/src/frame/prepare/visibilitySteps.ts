@@ -85,6 +85,7 @@ export async function prepareRasterPipelines(
     visPipelineBack: vis.visPipelineBack,
     visPipelineNone: vis.visPipelineNone,
     visPipelineFront: vis.visPipelineFront,
+    voxelRecipes: vis.voxelRecipes,
   } = rasterPipelines)
 }
 

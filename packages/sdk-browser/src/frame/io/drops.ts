@@ -72,6 +72,7 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   vis.visPipelineBack = undefined
   vis.visPipelineNone = undefined
   vis.visPipelineFront = undefined
+  vis.voxelRecipes = undefined
   vis.drawLayerSlots = 1
   // Their bundles hold the pipelines and groups that go.
   for (const bundles of vis.visBundles) bundles.clear()
