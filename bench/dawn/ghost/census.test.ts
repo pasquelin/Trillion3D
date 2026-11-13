@@ -84,7 +84,15 @@ test('what the world could not draw is read beside a session refused at its open
   assert.deepEqual(newRefusals(['a: x'], ['a: x', 'b: y']), ['b: y'])
   assert.doesNotThrow(() => refuseNewRefusals('the references', ['a: x'], ['a: x']))
   assert.throws(() => refuseNewRefusals('the references', ['a: x'], ['a: x', 'b: y']), {
-    message: 'BENCH_WORLD_REFUSED: the references: the world could not draw 1 things its anchor drew: b: y',
+    message: "BENCH_WORLD_REFUSED: the references: the world could not draw one thing the anchor's world drew: b: y",
   })
-  assert.throws(() => refuseNewRefusals('the view x', [], ['b: y']), /it was asked: b: y$/)
+  // An anchor that refused nothing is still an anchor: what its world drew is what is held.
+  assert.throws(
+    () => refuseNewRefusals('the references', [], ['b: y', 'c: z']),
+    /could not draw 2 things the anchor's world drew: b: y; c: z$/,
+  )
+  assert.throws(
+    () => refuseNewRefusals('the view x', null, ['b: y']),
+    /^Error: BENCH_WORLD_REFUSED: the view x: the world could not draw one thing the page asked for: b: y$/,
+  )
 })
