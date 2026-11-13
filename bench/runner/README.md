@@ -44,6 +44,10 @@ site play shares) into `.mesure/engine/<pid>-<commit>/`, which every play of the
 one writes, removed when the run ends, a failure or a signal included; the report, the A/B and the
 ghost references' folder name that commit and its subject, and `--dirty` is refused with it. The
 same holds for each side of `--ab`, for `--dissect` and for `--ghost`, `--ghost-from`, `--ghost-aa`.
+A run reads its scenario once and writes it beside its report, every play reading that file; each
+side of an A/B plays a bench scene from its own tree (a commit's export), and a page's bytes are
+checked unchanged around every play (`BENCH_INPUT_MOVED`, `bench/dawn/runs/runInputs.ts`); the
+report says the page, its commit and digest, and the scenario's source (`What the plays read`).
 What the export does not hold is read from the checkout: `node_modules` by walking up from
 `.mesure/`; a bench scene's models and their caches (`tests/fixtures/scenes`, built by `pnpm run
 compile:caches`, never in git) through a link, so a scene plays the checkout's caches; the bench's

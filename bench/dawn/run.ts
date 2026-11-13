@@ -32,7 +32,9 @@ import { measureOutput } from '../core/paths.ts'
 import { playChild } from './runs/playChild.ts'
 import { withEngine } from './runs/childArgs.ts'
 import { takeBenchLock } from './runs/lock.ts'
-import { abImages, abTest } from './report/ab.ts'
+import { abTest } from './report/ab.ts'
+import { abImages } from './report/abSides.ts'
+import { frozenScenario, sidePage, withScenario } from './runs/runInputs.ts'
 import { abPlay, abSwitchRun } from './runs/abPlay.ts'
 import { dissect } from './passes/dissect.ts'
 import { buildInsights } from './report/insights.ts'
@@ -104,21 +106,30 @@ const out = measureOutput('bench-gpu')
 mkdirSync(out, { recursive: true })
 const variant = options.profileName === 'desktop' ? '' : `-${options.profileName}`
 const stem = join(out, `${stamp()}-${options.name}-${options.scenario.name}${variant}`)
-// Every play reads the engine the run resolved: a commit is exported once, by the run.
-const args = withEngine(
-  process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'),
-  options.engine.root,
+// Every play reads the engine the run resolved — a commit is exported once, by the run —, the
+// scenario the run wrote once, and its page, checked unchanged around every play (`runInputs.ts`).
+const scenario = frozenScenario(options.scenario, options.scenarioArg, stem)
+const page = sidePage(options.pageArg, options.engine)
+const inputs = [page.line, scenario.line]
+for (const line of inputs) console.error(`[bench] ${line}`)
+const args = withScenario(
+  withEngine(process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'), options.engine.root),
+  scenario.file,
 )
 /** Plays play `k` with `argv` in a process of its own (`runs/playChild.ts`, its file removed once
  *  read: a play that failed leaves no half run behind); its numbers. */
-const playOne = (k: number, argv: string[]) =>
-  playChild(
+const playOne = async (k: number, argv: string[]) => {
+  page.check()
+  const played = await playChild(
     argv,
     {},
     `${stem}-play${k + 1}.json`,
     `BENCH_PLAY: play ${k + 1} of ${label}`,
     options.timeoutS,
   )
+  page.check()
+  return played
+}
 const { plays, replayed } = await repeatPlays(
   args,
   { repeat: options.repeat, profiled: options.cpuProfile },
@@ -147,8 +158,14 @@ const ghost =
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
 // One JSON and one Markdown a run: the plays' own files were its intermediates.
-writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, ghost, insights }, null, 1))
-const text = reportText({ ...merged, ghost }, insights)
+writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, ghost, insights, inputs }, null, 1))
+const text = [
+  reportText({ ...merged, ghost }, insights),
+  '## What the plays read',
+  '',
+  ...inputs.map((line) => `- ${line}`),
+  '',
+].join('\n')
 writeFileSync(`${stem}.md`, text)
 console.log(text)
 console.log(`report: ${stem}.md`)
