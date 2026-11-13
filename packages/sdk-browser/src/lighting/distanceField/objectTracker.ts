@@ -37,9 +37,11 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
  * Each change names the region of the world it changed, for the global field to composite again
  * (`takeModified`): the box of the placement added or removed; of one that moved, the box that
  * holds both its places if they are near, else both; of one that began or stopped moving, its box
- * in both kinds of cache. A world or a box that is not exactly the one the record last took names
- * its regions, however small the change; a root written again unchanged names none. A placement
- * larger than the radius the scene allows, or with a scale under 0.0001, is left out.
+ * in both kinds of cache; of one whose instance changed — its rank among the roots, which the field's
+ * object grid names it by (`instanceOf`) —, its box. A world or a box that is not exactly the one the
+ * record last took names its regions, however small the change; a root written again unchanged names
+ * none. A placement larger than the radius the scene allows, or with a scale under 0.0001, is left
+ * out.
  */
 
 /** The field a root cut at run time has, none while it is being built or where it gets none (`runtime/runtimeFields.ts`). */
@@ -184,7 +186,7 @@ function fillSource(source: Source, entry: TrackedObject, drawScale: number, ins
   source.world = root.world.elements
   source.field = entry.field
   source.asset = entry.asset
-  source.instance = root.standsFor ?? entry.rank
+  source.instance = entry.instance
   source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark)
   source.drawDistance = root.drawDistance
   source.drawScale = drawScale
