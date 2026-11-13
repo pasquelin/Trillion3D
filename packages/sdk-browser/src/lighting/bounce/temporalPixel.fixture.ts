@@ -13,15 +13,17 @@ import { temporalShader } from './screen/temporalWgsl.ts'
 export const LONGEST = 10
 
 /** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
- *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
- *  (the light's frames, the fast update, the occlusion's frames) —, none for a pixel with no history; `clamp` the scale of the deviation the
- *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts
+ *  (the light's frames, the fast update, the occlusion's frames) and the deviation of its occlusion (none unless named) —, none for a pixel
+ *  with no history; `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless
+ *  named); `noise` the pixel's blue noise this image (a half unless named). */
 export type TemporalPixel = {
   fresh: number[]
   occlusion: number[]
   hood: number[][]
-  kept?: { light: number[]; occlusion: number[]; counts: number[] }
+  kept?: { light: number[]; occlusion: number[]; counts: number[]; deviation?: number }
   clamp?: number
+  noise?: number
 }
 
 /** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold, the mean
@@ -94,8 +96,8 @@ export function temporalPixel(
         occlusion: kept?.occlusion ?? [0, 0, 0, 0],
         held: kept ? 1 : 0,
       }),
-      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
-      blueNoiseScalar: () => 0.5,
+      spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.deviation ?? 0],
+      blueNoiseScalar: () => pixel.noise ?? 0.5,
       textureLoad: (texture: object) => (texture === lightIn ? pixel.fresh : [0, 0, 0, 0]),
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
