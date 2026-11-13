@@ -95,7 +95,7 @@ const inputs: {
 }
 
 /** What `inputs` holds of the lights outside an image: its own stand-ins, none of a session's store. */
-const NO_LIGHTS = (({ packed, kindOf, simple }) => ({ packed, kindOf, simple }))(inputs.lights)
+const NO_LIGHTS = { ...inputs.lights }
 
 /** The image the translucency volume's own samples are drawn for (`sampleCells`), set while `withVolume` runs. */
 const sampling: { rt?: WebgpuPagesRuntime; cam?: EngineCamera } = {}
