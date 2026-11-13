@@ -49,8 +49,10 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   reads the last image's history inside the last image's drawn size alone
  *   (`ReflectionView.radiance.xy`, its bilinear footprint held within it, so no texel past it bleeds
  *   in), texels without a history left out; none kept, none. A point within `REFLECTION_STILL_READ` of a texel's centre
- *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four. A near mirror's hit's history is
- *   read through the temporal resolve's Catmull-Rom, twelve texels (`temporalSharpRead`). No history either where there is none to
+ *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four. A near mirror's hit whose motion
+ *   is known — still, or moving on the screen, its motion mirrored across the mirror's plane (`temporalHitMotion`) — has its history
+ *   read where its image stood, through the temporal resolve's Catmull-Rom, twelve texels (`temporalSharpRead`); any other hit's,
+ *   where a still hit's image would stand. No history either where there is none to
  *   read (`reflectionView.traced`): an image whose screen is not traced, or whose history the settings turn off.
  * - CLAMP: each history, in YCoCg, held within the centre ± the window's extent, the neighbourhood's
  *   alone; the surface's taken whole, unless the hit's lies nearer the centre — then 0.8 of the
@@ -61,9 +63,10 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   carried for the next image as it is, by the same share of the two histories.
  * - BLEND: the count of the history chosen (the surface's past 0.5 of it) times that
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
- *   resolution, for a history read from the surface or bilinearly and for a true mirror's, two lerped to the setting's by the top
- *   layer's roughness over `REFLECTION_MIRROR_ROUGHNESS` (`reflectionMaxFrames`), for a near mirror's hit's history read sharp,
- *   `REFLECTION_SHARP_IMAGES` times as many past the first —; the resolved value taken at one over that count.
+ *   resolution, for a history read from the surface, from a hit whose motion is not known or bilinearly, and for a true mirror's,
+ *   two lerped to the setting's by the top layer's roughness over `REFLECTION_MIRROR_ROUGHNESS` (`reflectionMaxFrames`); for a near
+ *   mirror's known hit's history read sharp, `REFLECTION_SHARP_IMAGES` times as many past the first —; the resolved value taken at
+ *   one over that count.
  *   What is stored is made finite and held above zero.
  *
  * A RECONSTRUCTED SAMPLE is a pixel that is not its 2 × 2 block's jitter pixel
@@ -138,6 +141,11 @@ fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
  let m=sum/n;
  return TemporalWindow(m,reflectionView.denoise.y*sqrt(max(square/n-m*m,vec3f(0.0))));
 }
+/** The words the velocity stage drew at the pixel \`coord\` (\`temporalVectors\`), held within its texture. */
+fn temporalVectorsAt(coord:vec2i)->vec4u{
+ let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
+ return textureLoad(temporalVectors,clamp(coord,vec2i(0),last),0);
+}
 /** How far, in device position, the surface of the pixel \`coord\` moves by itself beyond the camera's
  *  motion, from the vector the velocity stage drew (\`temporalVectors\`): where the camera alone puts the
  *  surface's point in the last image (\`stillPast\` of \`camera\`, the point's clip position through the last
@@ -149,8 +157,7 @@ fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
  *  which has no vector. */
 fn temporalOwnMotion(coord:vec2i,camera:vec4f)->vec2f{
  if(REFLECTION_LAYER!=0u){return vec2f(0.0);}
- let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
- let word=textureLoad(temporalVectors,clamp(coord,vec2i(0),last),0).r;
+ let word=temporalVectorsAt(coord).r;
  let still=stillPast(camera);
  return still-surfacePast(word,pixelToNdc(vec2f(coord)+vec2f(0.5),vec2f(reflectionViewport())),still);
 }
@@ -160,8 +167,7 @@ fn temporalOwnMotion(coord:vec2i,camera:vec4f)->vec2f{
  *  the transparents' front surface. */
 fn temporalOwnDepth(coord:vec2i,nowZ:f32,cameraZ:f32)->f32{
  if(REFLECTION_LAYER!=0u){return 0.0;}
- let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
- let words=textureLoad(temporalVectors,clamp(coord,vec2i(0),last),0);
+ let words=temporalVectorsAt(coord);
  if(!hasOwnMotion(words.r)){return 0.0;}
  return depthStepOf(words.g)-(nowZ-cameraZ);
 }
@@ -259,18 +265,58 @@ fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32,s
  *  Not at the depth plus the hit's distance: that point lies further by the hit's distance times 1 / cos θ − 1, θ the pixel's angle off
  *  the view's axis, and a moving eye would read its history beside the reflection's. */
 fn temporalHitPoint(P:vec3f,V:vec3f,hit:f32)->vec3f{return P-V*hit;}
+/** What the accumulation knows of the motion of a near mirror's hit since the last image: whether it knows it (\`known\`), and how far
+ *  the hit's image (\`temporalHitPoint\`) moved by the hit's own motion (\`shift\`, in the world). */
+struct TemporalHitMotion{known:bool,shift:vec3f,}
+/** The motion of the hit of the pixel \`coord\`, its point \`P\` seen from \`V\`, its lobe's normal \`N\`, its ray met \`hit\` metres on
+ *  along the mirror direction:
+ *  - unknown on a mirror that moves by itself (its vector says so: its reflection moves by the mirror's motion mirrored, which the
+ *    surface's own motion follows only roughly) and on the transparents' front surface, which has no vector;
+ *  - still for a ray that met nothing within the longest ray a texel holds (\`REFLECTION_DISTANCE_MAX\`, within a half's step there):
+ *    the environment, which no object moves;
+ *  - unknown where the hit is not on this image's screen — behind the eye, past its edge — or lies behind something there, the depth
+ *    seen at its pixel not its own within the history's distance threshold: no vector tells its motion;
+ *  - still where its pixel's vector says it moves by the camera alone;
+ *  - followed where it says it moves by itself: its own motion — the vector less the camera's and its depth step less the camera's, as
+ *    \`temporalOwnMotion\` and \`temporalOwnDepth\` take a pixel's — taken back to the world through this image's view (the hit less it
+ *    is where the hit stood, to the first order of the two views' difference), mirrored across the mirror's plane. */
+fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMotion{
+ let unknown=TemporalHitMotion(false,vec3f(0.0));
+ let still=TemporalHitMotion(true,vec3f(0.0));
+ if(REFLECTION_LAYER!=0u||hasOwnMotion(temporalVectorsAt(coord).r)){return unknown;}
+ if(hit>=REFLECTION_DISTANCE_MAX-0.5){return still;}
+ let H=P+reflect(-V,N)*hit;
+ let clip=reflectionView.viewProj*vec4f(H,1.0);
+ if(clip.w<=0.0){return unknown;}
+ let size=vec2f(reflectionViewport());
+ let ndc=clip.xy/clip.w;
+ let S=ndcToPixel(ndc,size);
+ if(any(S<vec2f(0.0))||any(S>=size)){return unknown;}
+ let depth=reflectionLinearDepth(clip);
+ if(abs(reflectionLinearOfDevice(surfaceDepthAt(0u,vec2i(S)))-depth)>=depth*reflectionView.denoise.z){return unknown;}
+ let words=temporalVectorsAt(vec2i(S));
+ if(!hasOwnMotion(words.r)){return still;}
+ let camera=reflectionView.radianceViewProj*vec4f(H,1.0);
+ if(camera.w<=0.0){return unknown;}
+ let nowZ=clip.z/clip.w;
+ let past=stillPast(camera);
+ let moved=vec3f(past-surfacePast(words.r,ndc,past),depthStepOf(words.g)-(nowZ-camera.z/camera.w));
+ let own=H-worldAt(ndcToPixel(ndc-moved.xy,size),nowZ-moved.z);
+ return TemporalHitMotion(true,own-2.0*dot(own,N)*N);
+}
 /** Whether a lobe of roughness \`rough\` as the material gives it is a near mirror's, traced at full resolution: rougher than a true mirror,
  *  smoother than \`REFLECTION_MIRROR_ROUGHNESS\`, where the history read from the surface holds fewer images than the setting's. */
 fn temporalNearMirror(rough:f32)->bool{
  return all(reflectionBlock()==vec2u(1u))&&rough>0.0&&rough<REFLECTION_MIRROR_ROUGHNESS;
 }
 /** The images a pixel's history holds at most, \`rough\` the roughness of the lobe it traces as the material gives it, \`sharp\` whether
- *  the history it carries is the one read from its hit, read without softening (\`TemporalHistory.sharp\`): the setting's. At full
- *  resolution the short law, two lerped up to the setting's by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\`
- *  (\`reflectionMaxFrames\`), for a history read from the surface, which a mirror's reflection moves unlike, one read bilinearly, and a
- *  true mirror's (a roughness of zero) whatever it is read from. A near mirror's hit's history read sharp holds its images past the first
- *  times \`REFLECTION_SHARP_IMAGES\`, up to the setting's: as sharp in steady motion as the short law read bilinearly, and longer — the
- *  temporal anti-aliasing refuses a reflection that moves unlike its surface, so in motion nothing after averages its noise. */
+ *  the history it carries is the one read from its hit, a hit whose motion is known (\`temporalHitMotion\`), read without softening
+ *  (\`TemporalHistory.sharp\`): the setting's. At full resolution the short law, two lerped up to the setting's by the roughness over
+ *  \`REFLECTION_MIRROR_ROUGHNESS\` (\`reflectionMaxFrames\`), for a history read from the surface, which a mirror's reflection moves
+ *  unlike, from a hit whose motion is not known, or bilinearly, and for a true mirror's (a roughness of zero) whatever it is read from.
+ *  A near mirror's sharp history holds its images past the first times \`REFLECTION_SHARP_IMAGES\`, up to the setting's: as sharp in
+ *  steady motion as the short law read bilinearly, and longer — the temporal anti-aliasing refuses a reflection that moves unlike its
+ *  surface, so in motion nothing after averages its noise. */
 fn temporalMostImages(rough:f32,sharp:bool)->f32{
  let most=reflectionView.denoise.x;
  if(any(reflectionBlock()!=vec2u(1u))){return most;}
@@ -297,15 +343,22 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   let now=reflectionView.viewProj*vec4f(P,1.0);
   let own=select(vec3f(0.0),vec3f(temporalOwnMotion(coord,camera),temporalOwnDepth(coord,now.z/now.w,camera.z/camera.w)),camera.w>0.0&&now.w>0.0);
   var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
-  // A near mirror's hit's history is read through the Catmull-Rom: the longer law it may then hold softens no more than the short one.
-  let sharp=temporalNearMirror(top.w);
+  // Whether the motion of a near mirror's hit is known: still, or followed on the screen.
+  var known=false;
   // The dominant-direction factor of the lobe it traces, r its roughness: s·(√s + r), s = 1 − r
   // (Lagarde & de Rousiers 2014).
   let s=saturate(1.0-top.w);
   if(s*(sqrt(s)+top.w)>0.5){
    let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
-   let seen=reflectionView.radianceViewProj*vec4f(temporalHitPoint(P,V,hit),1.0);
-   fromHit=temporalHistory(seen,own,false,top.xyz,V,noise,sharp);
+   var image=temporalHitPoint(P,V,hit);
+   // A near mirror's hit whose motion is known is read where its image stood, through the Catmull-Rom: the longer law it may then hold
+   // neither trails nor softens past the short one. Any other where a still hit's image would stand, bilinearly, under the short law.
+   if(temporalNearMirror(top.w)){
+    let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
+    known=motion.known;
+    image-=motion.shift;
+   }
+   fromHit=temporalHistory(reflectionView.radianceViewProj*vec4f(image,1.0),own,false,top.xyz,V,noise,known);
   }
   let fromSurface=temporalHistory(camera,own,true,top.xyz,V,noise,false);
   if(fromSurface.valid||fromHit.valid){
@@ -328,7 +381,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries.
    let surfaceChosen=alpha>0.5;
    let held=select(fromHit.count,fromSurface.count,surfaceChosen);
-   count=accumulationCount(held*trust,1.0,temporalMostImages(top.w,fromHit.sharp&&!surfaceChosen));
+   count=accumulationCount(held*trust,1.0,temporalMostImages(top.w,known&&fromHit.sharp&&!surfaceChosen));
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    let kept=fromYcocg(clamped);
    moment=mix(heldMoment,moment,fresh);
