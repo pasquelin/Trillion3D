@@ -7,6 +7,8 @@ import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 // type check or unit test.
 
 export const sourcePattern = /\.[cm]?ts$/
+/** A source a page runs: the engine's, what `check:held` reads. */
+const ENGINE_SOURCE = /^packages\/(sdk-browser|sdk-core)\/src\/.*\.ts$/
 export const formatPattern = /\.(?:[cm]?ts|json)$/
 
 const markdown = /\.md$/
@@ -37,6 +39,7 @@ export type ChangedStep =
   | 'compile:caches'
   | 'check:lines'
   | 'check:cohesion'
+  | 'check:held'
   | 'format'
   | 'lint'
   | 'types'
@@ -74,6 +77,9 @@ export function changedSteps(
   // branch changes, so a change elsewhere in the tree is never held to it.
   if (sources) steps.push('check:cohesion')
   if (code) steps.push('types')
+  // What an engine module keeps between two calls outlives every session that wrote it: a change to
+  // an engine source is read for the objects its functions write there (`check-held.ts`).
+  if (existing.some((file) => ENGINE_SOURCE.test(file))) steps.push('check:held')
   if (sources || existing.some((file) => file.endsWith('.rs'))) steps.push('duplicates')
   // A deleted source can leave an export only its tests used: any code change, deletions included.
   if (code) steps.push('check:unused')

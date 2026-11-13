@@ -61,6 +61,7 @@ export const VALIDATE_GROUPS = {
     'check:structure',
     'check:tools-types',
     'check:joined',
+    'check:held',
     'check:material-reads',
   ],
   native: ['lint:native', 'check:shared-rules', 'build:native', 'compile:caches', 'test:native'],
