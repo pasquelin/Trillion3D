@@ -153,11 +153,29 @@ test("a cabin moving 8 pixels an image over a still background is followed where
   const through = thin.followedVector([7, 7])
   close(through.vector, thin.decodeVector(thin.encodeVector([0, 0])), "the background's")
   assert.deepEqual([through.layered, through.astray], [false, true])
-  // Beside the cabin no layer drew a motion: the background's, the light the layers add there (a
-  // particle's, which draws none, or none at all) told astray, which the rejection weighs by its share.
+  // Beside the cabin no layer drew a motion (a particle's light, which draws none): the background's,
+  // nothing more.
   const beside = held.followedVector([8, 7])
   close(beside.vector, held.decodeVector(held.encodeVector([0, 0])), "the background's")
-  assert.deepEqual([beside.layered, beside.astray], [false, true])
+  assert.deepEqual([beside.layered, beside.astray], [false, false])
+})
+
+test('where no layer drew a motion, a layer adding light there, the history keeps what it keeps on a still image, whether the layers motion is followed or not', () => {
+  // A particle's light holding the pixel over a moving background: the same outcome with the layers'
+  // word on (a moving image) or off (a still one, or one that drew no motion).
+  const smoke = {
+    vectorAt: () => device([3, 0]),
+    layersAt: () => [0.64, 0.64, 0.64, 1],
+    composedAt: () => [0.68, 0.68, 0.68],
+  }
+  const moving = followedIn({ layers: [1, 0, 0, 0], ...smoke }).followedVector([7, 7])
+  const still = followedIn({ layers: [0, 0, 0, 0], ...smoke }).followedVector([7, 7])
+  close(moving.vector, still.vector, 'the same vector')
+  assert.deepEqual(
+    [moving.seen, moving.layered, moving.astray],
+    [still.seen, still.layered, still.astray],
+  )
+  assert.equal(moving.astray, false, 'never read sharp nor its clamp held')
 })
 
 test("a layer moving with the scene behind it is neither followed apart nor astray", () => {
