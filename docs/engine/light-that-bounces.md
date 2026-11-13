@@ -174,6 +174,12 @@ reflection light; light at back of a thin double-sided transmitting sheet; open-
 short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
 history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
 
+- A still view reads a pixel's history texel for texel: the change of sub-pixel jitter taken out,
+  within 1/256 of a pixel of a texel's centre (`spReproject`, a still read). Where that texel kept
+  another surface — an edge the jitter moves the pixel across, a window's frame one image and its
+  glass the next, a facade's corner against the sky —, the history is read where the last image drew
+  the point: the texels round it that kept the pixel's surface, bilinearly. Such a pixel lost its
+  history at every image and showed one image's noise, the swarm of a still view's edges.
 - Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
   engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it

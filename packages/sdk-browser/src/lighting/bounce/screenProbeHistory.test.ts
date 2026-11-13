@@ -38,7 +38,7 @@ function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0
       N: number[],
       foliage: boolean,
       noise: number,
-    ) => { texel: number[]; weights: number[]; codes: number[] }
+    ) => { texel: number[]; weights: number[]; codes: number[]; still: boolean }
     spShadingPack: (N: number[], foliage: boolean) => number
   }>(wgslModule(spCommon([4, 2]), spHistory(9, 10, 8)), ['spReproject', 'spShadingPack'], {
     sp: {
@@ -149,6 +149,20 @@ test('a still pixel reads its own texel of the last image whatever the jitter of
     probeFilterShader(8, [4, 2]),
     /spMotionOf\(vec2i\(pixel\),probe\.P,stillPast\(clip\)\)/,
   )
+})
+
+test('a still pixel whose own texel kept another surface (an edge the change of jitter moved it off) reads where the last image saw its point', () => {
+  const jitter: [number, number, number, number] = [1 / 128, -1 / 256, -1 / 128, 3 / 256]
+  const { set, put, reproject } = historyOf(0, jitter)
+  const P = [1 / 64 - jitter[0], -1 / 64 - jitter[1], 0]
+  // Its own texel kept the facade behind the edge, five times as far; the three the last image drew the point between, its own surface.
+  set([1, 1, 1, 5])
+  const edge = reproject([0, 0, 1], 0.5, false, P)
+  assert.deepEqual([edge.texel, edge.weights, edge.still], [[31, 31], [0.25, 0.25, 0.25, 0], true])
+  // Its own texel on its surface: that texel alone, as before.
+  put([32, 32], 1)
+  const own = reproject([0, 0, 1], 0.5, false, P)
+  assert.deepEqual([own.texel, own.weights, own.still], [[32, 32], [1, 0, 0, 0], true])
 })
 
 test("a history texel whose surface faced another way than the pixel's is another surface's, whatever its depth and whatever the settings: a moving object leaves no streak of light on the ground under it", () => {
