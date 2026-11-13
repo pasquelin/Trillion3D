@@ -115,10 +115,10 @@ test('"Refreshes skipped" counts the refreshes that drew no image per image, and
   panel.stop()
 })
 
-test("the download holds the loop's counts and the pace as the engine read them, schema 2", async (t) => {
+test("the download holds the loop's counts and the pace as the engine read them, schema 3", async (t) => {
   const { panel } = await ragdollPanel(t)
   const saved = JSON.parse(JSON.stringify(panel.instruments!.report))
-  assert.equal(saved.schema, 'trillion3d-stats/2')
+  assert.equal(saved.schema, 'trillion3d-stats/3')
   const { cadence, frame } = saved.time.at(-1)
   assert.deepEqual(cadence, ragdoll().cadence, 'every count, the pace and its refusal')
   assert.equal(frame.bound, 'pace')
