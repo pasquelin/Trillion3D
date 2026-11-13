@@ -1,0 +1,177 @@
+// THE LOOP'S OWN ACCOUNT OF THE DEVICE (`interactiveFrame.ts`), beside the device's answers
+// (`../render/encoder.ts` `countInFlight`, `gpuFramesInFlight`): when each main image the device
+// took ends — from its frame's tick, the script the pace reads high, then the GPU time it reads
+// high, begun once the device ran the image before it by its mean —, and how long past that end the
+// answers are seen still to come. The device answers an image some time after its work ends,
+// through the browser's process and the page's main thread: 4.7 ms at the median on the wall page,
+// 20 ms past its 95th percentile (`TimeWindow.cadence.answerLateMs`). An image the account has
+// ended is on its way, no longer on the device, while its answer is no later than answers come
+// (`lateness`); one awaited past that is what a device behind the account looks like, and every
+// image awaited is on it then. Where the pace spaces no image on its reading, an image's end is not
+// known: it is on the device till its answer, as the answers alone say. No clock is read and no
+// answer timed: ticks, the pace's reading and the count of answers at each tick. State in fields
+// and typed arrays: a tick makes no object.
+import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
+import { cpuClockResolutionMs } from '../../diagnostic/time/stopwatch.ts'
+import type { Reading } from '../framePaceWindow.ts'
+
+/** The main images the account keeps, in the order the device took them: the loop's two on the
+ *  device and as many on their way (`saturated`), a held one and explicit renders. */
+const KEPT = 8
+/** The answers whose lateness the account keeps — two seconds of images at 60 a second —, and the
+ *  rank of the one it reads as their lateness, the fourth latest: an answer late one time in
+ *  thirty-two sets it; the three or so a device behind makes late, the late image and those begun
+ *  behind it before it is seen, do not. */
+const ANSWERS = 128,
+  RANK = 4
+
+export function createDeviceAccount() {
+  return {
+    /** Each kept image: the tick its frame began at (`frameStart`), whether the device still ran an
+     *  image before it as it took it (1), when it ends by the account — Infinity where its cost is
+     *  not known —, whether it began on a device the account had run out (1), and the last tick its
+     *  answer was seen still to come at, NaN before one. */
+    begun: new Float64Array(KEPT),
+    queued: new Uint8Array(KEPT),
+    ends: new Float64Array(KEPT),
+    idle: new Uint8Array(KEPT),
+    seen: new Float64Array(KEPT),
+    /** The images the device took, those the account placed (`place`), those it read answered. */
+    took: 0,
+    placed: 0,
+    answered: 0,
+    /** When the device has run the images placed, by their mean GPU time, ms. */
+    free: -Infinity,
+    /** How long past its end the answer of each of the last `ANSWERS` images begun on an idle
+     *  device was last seen still to come, ms, the `filed`-th next; and the answers' lateness, the
+     *  `RANK`-th longest, −Infinity under `RANK`. */
+    lags: new Float64Array(ANSWERS),
+    filed: 0,
+    lateness: -Infinity,
+    /** At the last tick read: the images whose answers are awaited, and of them those the device
+     *  runs by the account (`readDevice`). */
+    awaited: 0,
+    running: 0,
+  }
+}
+
+export type DeviceAccount = ReturnType<typeof createDeviceAccount>
+
+/** The account of `run`'s device, made at its first image. */
+export const accountOf = (run: { deviceAccount?: DeviceAccount }) =>
+  (run.deviceAccount ??= createDeviceAccount())
+
+/** A main image the device took now (`../render/encoder.ts` `countInFlight`), its frame begun at
+ *  the tick `at`, the device still running an image before it or not (`queued`): placed at the
+ *  next tick the loop reads, by the pace as it then stands — as at the submit, no frame begun
+ *  between. */
+export function deviceTook(a: DeviceAccount, at: number, queued: boolean) {
+  const slot = a.took % KEPT
+  a.begun[slot] = at
+  a.queued[slot] = queued ? 1 : 0
+  a.seen[slot] = Number.NaN
+  a.took++
+}
+
+/** What the account reads of the pace's reading (`../framePace.ts` `reading`): the script and the
+ *  GPU time read high, the GPU time's mean. */
+type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean'>
+
+/** The images taken since the last read placed, in turn: each begins once its script read high has
+ *  run from its tick and, where the device still ran an image before it, once the device ran that
+ *  one by its mean; it ends its GPU time read high on. Where the pace spaces no image on its
+ *  reading (`spaced`), none is known: Infinity, for it and every image queued behind it. An image
+ *  past those kept is not placed: the device's run of them is not known. */
+function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
+  const known = spaced && costs.gpuMean > 0
+  if (a.took - a.placed > KEPT) {
+    a.placed = a.took - KEPT
+    a.free = Infinity
+  }
+  for (; a.placed < a.took; a.placed++) {
+    const slot = a.placed % KEPT,
+      ready = a.begun[slot] + costs.cpu,
+      begins = a.queued[slot] ? Math.max(ready, a.free) : ready
+    a.idle[slot] = begins === ready ? 1 : 0
+    a.ends[slot] = known ? begins + costs.gpu : Infinity
+    a.free = known ? begins + costs.gpuMean : Infinity
+  }
+}
+
+/** The `RANK` longest lags read, longest first, filled in place (`latenessOf`). */
+const longest = new Float64Array(RANK)
+
+/** The `RANK`-th longest of the first `count` of `lags`: −Infinity under `RANK`. */
+function latenessOf(lags: Float64Array, count: number) {
+  if (count < RANK) return -Infinity
+  longest.fill(-Infinity)
+  for (let i = 0; i < count; i++) {
+    let lag = lags[i]
+    for (let j = 0; j < RANK; j++)
+      if (lag > longest[j]) {
+        const shorter = longest[j]
+        longest[j] = lag
+        lag = shorter
+      }
+  }
+  return longest[RANK - 1]
+}
+
+/** The answer of the image kept at `slot` come: how long past its end it was last seen still to
+ *  come, filed where the image began on a device the account had run out — the answer's own
+ *  lateness, no queue in it — and was seen awaited at a tick; the answers' lateness read again. */
+function fileLag(a: DeviceAccount, slot: number) {
+  const lag = a.seen[slot] - a.ends[slot]
+  if (!a.idle[slot] || !Number.isFinite(lag)) return
+  a.lags[a.filed % ANSWERS] = lag
+  a.filed++
+  a.lateness = latenessOf(a.lags, Math.min(a.filed, ANSWERS))
+}
+
+/**
+ * THE DEVICE AT THE TICK `at`, `awaited` of its main images' answers still to come
+ * (`gpuFramesInFlight`), the device answering in the order it took them: the images taken since
+ * placed (`place`), on the pace's `costs` where it spaces its images (`spaced`); the answers come
+ * since filed (`fileLag`); the images awaited seen at `at`; and the images on the device
+ * (`running`) — every one awaited where the oldest is awaited past its end by more than the
+ * answers' lateness and the clock's step (the device behind the account), or where the account does
+ * not hold them all (an answer counted that it never took, more than it keeps); else those whose
+ * end is still to come.
+ */
+export function readDevice(
+  a: DeviceAccount,
+  awaited: number,
+  at: number,
+  spaced: boolean,
+  costs: Costs,
+) {
+  place(a, spaced, costs)
+  const first = a.took - awaited
+  for (; a.answered < first; a.answered++)
+    if (a.took - a.answered <= KEPT) fileLag(a, a.answered % KEPT)
+  a.awaited = awaited
+  if (awaited > KEPT || first < a.answered) {
+    a.running = awaited
+    return
+  }
+  let running = 0
+  for (let k = first; k < a.took; k++) {
+    const slot = k % KEPT
+    a.seen[slot] = at
+    if (a.ends[slot] > at) running++
+  }
+  const behind = awaited > 0 && at - a.ends[first % KEPT] > a.lateness + cpuClockResolutionMs()
+  a.running = behind ? awaited : running
+}
+
+/**
+ * Whether the device runs `DAG_READBACK_SLOTS` of the loop's images by its account (`readDevice`),
+ * or the answers of twice as many are awaited: the CPU of one image hides behind the GPU of the one
+ * before, a further one would only queue; an image the account has ended is no longer on the
+ * device while its answer is on its way, and as many answers again may be — past them the device's
+ * queue is bounded whatever the account says. The display's own pacing is no bound: a GPU slower
+ * than the refresh would otherwise pile frames up on the device, and every readback behind them.
+ * Admission, not cadence.
+ */
+export const saturated = ({ running, awaited }: DeviceAccount) =>
+  running >= DAG_READBACK_SLOTS || awaited >= 2 * DAG_READBACK_SLOTS

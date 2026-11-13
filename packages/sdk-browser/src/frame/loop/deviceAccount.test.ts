@@ -1,0 +1,108 @@
+// The loop's own account of the device (`deviceAccount.ts`): when each image ends by the pace's
+// costs, how late the device's answers come past that end, and the images the device runs at a tick
+// — those whose end is to come, or every one awaited where the oldest is awaited past its end by
+// more than answers come.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  createDeviceAccount,
+  deviceTook,
+  readDevice,
+  saturated,
+  type DeviceAccount,
+} from './deviceAccount.ts'
+
+/** A refresh of 120 Hz, ms. */
+const P = 1000 / 120
+/** The pace's costs: 1.7 ms of script read high, 16.1 ms of GPU on average and 16.3 high — an image
+ *  ends 18 ms after its frame's tick on an idle device. */
+const COSTS = { cpu: 1.7, gpu: 16.3, gpuMean: 16.1 }
+
+/** An image begun at tick `k` on an idle device, its answer come by tick `k + answered`: the
+ *  account read at each tick from `k + 1` on, the images it says the device runs at each. */
+function image(a: DeviceAccount, k: number, answered: number, costs = COSTS, spaced = true) {
+  deviceTook(a, k * P, false)
+  const running: number[] = []
+  for (let t = k + 1; t <= k + answered; t++) {
+    readDevice(a, t < k + answered ? 1 : 0, t * P, spaced, costs)
+    running.push(a.running)
+  }
+  return running
+}
+
+/** Four images whose answers were last seen still to come 7 ms past their ends (the tick three
+ *  refreshes on, 25 ms after the tick, the end 18 ms after it): the answers' lateness, 7 ms. */
+function sevenLate() {
+  const a = createDeviceAccount()
+  for (let i = 0; i < 4; i++)
+    assert.deepEqual(image(a, 4 * i, 4), [1, 1, 1, 0], 'under four answers, the answers alone')
+  assert.ok(Math.abs(a.lateness - 7) < 1e-9, `the answers' lateness ${a.lateness}`)
+  return a
+}
+
+test('an image is on the device till its end by the account, on its way while its answer is no later than answers come, and on the device again past that: the device behind the account', () => {
+  const a = sevenLate()
+  assert.deepEqual(image(a, 16, 4), [1, 1, 0, 0], 'awaited 7 ms past its end: on its way')
+  assert.deepEqual(image(a, 20, 5), [1, 1, 0, 1, 0], 'awaited 15.3 ms past it: on the device')
+})
+
+test("an answer awaited past the answers' lateness by less than the clock's step is on its way", () => {
+  const a = sevenLate()
+  // Its script read 3 µs shorter: awaited 7.003 ms past its end, within the clock's step (5 µs on
+  // an isolated page, 100 µs else).
+  assert.deepEqual(image(a, 16, 4, { ...COSTS, cpu: 1.697 }), [1, 1, 0, 0])
+})
+
+test("the answers' lateness is the fourth latest of the last 128: three answers late as a device behind makes them move nothing, a fourth does, and they leave", () => {
+  const a = sevenLate()
+  // Answers last seen awaited five refreshes on: 41.7 − 18 = 23.7 ms past their ends.
+  for (let i = 0; i < 3; i++) image(a, 16 + 6 * i, 6)
+  assert.ok(Math.abs(a.lateness - 7) < 1e-9, 'three late answers move nothing')
+  image(a, 34, 6)
+  assert.ok(Math.abs(a.lateness - (5 * P - 18)) < 1e-9, 'a fourth does')
+  for (let i = 0; i < 128; i++) image(a, 40 + 4 * i, 4)
+  assert.ok(Math.abs(a.lateness - 7) < 1e-9, 'gone once 128 answers came after them')
+})
+
+test('an image whose cost the pace spaces nothing on is on the device till its answer, as the answers say', () => {
+  const a = sevenLate()
+  assert.deepEqual(image(a, 16, 4, COSTS, false), [1, 1, 1, 0], 'the pace at every refresh')
+  assert.deepEqual(image(a, 20, 4, { ...COSTS, gpuMean: 0 }), [1, 1, 1, 0], 'no GPU time read')
+})
+
+test('an image taken while the one before is awaited begins once the device ran that one by its mean, and its answer files no lateness: the queue is in it', () => {
+  const a = sevenLate()
+  for (let base = 20; base < 60; base += 10) {
+    // A at `base`, B a refresh later while A is awaited: B begins 17.8 ms after `base`, ends 34.1.
+    deviceTook(a, base * P, false)
+    readDevice(a, 1, (base + 1) * P, true, COSTS)
+    deviceTook(a, (base + 1) * P, true)
+    for (let t = base + 2; t <= base + 3; t++) readDevice(a, 2, t * P, true, COSTS)
+    readDevice(a, 1, (base + 4) * P, true, COSTS)
+    assert.equal(a.running, 1, 'B runs at 33.3 ms: it ends at 34.1, not at 26.3')
+    // B's answer last seen awaited 24.2 ms past its end, as a device behind would make it.
+    for (let t = base + 5; t <= base + 7; t++) readDevice(a, 1, t * P, true, COSTS)
+    readDevice(a, 0, (base + 8) * P, true, COSTS)
+  }
+  assert.ok(Math.abs(a.lateness - 7) < 1e-9, `the answers' lateness ${a.lateness}`)
+})
+
+test('images the account never took, or more than it keeps, are on the device till their answers', () => {
+  const a = createDeviceAccount()
+  readDevice(a, 2, 0, true, COSTS)
+  assert.equal(a.running, 2, 'a count raised by no image the device took')
+  const many = sevenLate()
+  for (let i = 0; i < 9; i++) deviceTook(many, (20 + i) * P, true)
+  readDevice(many, 9, 30 * P, true, COSTS)
+  assert.equal(many.running, 9, 'nine awaited, eight kept')
+})
+
+test('the device is saturated with two images on it by the account, or four answers awaited', () => {
+  const at = (running: number, awaited: number) =>
+    saturated({ ...createDeviceAccount(), running, awaited })
+  assert.deepEqual(
+    [at(1, 1), at(2, 2), at(1, 3), at(0, 4)],
+    [false, true, false, true],
+    'one on it, two, one with two on their way, none with four on their way',
+  )
+})
