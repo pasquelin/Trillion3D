@@ -257,6 +257,25 @@ frame's rejection there. The views 4 to 9 (`taa-flicker` to `taa-material-histor
 analysis on the render texels (the step 1) and restart the history: they never show what the grid
 of 2 × 2 decides for the page's own image.
 
+## What the update's views show
+
+(`resolveWgsl.ts`, `viewText`.) In place of the colour, at the history pixel:
+
+- `taa-input`: the image received at the render texel the pixel falls in.
+- `taa-rejection`: the share of its history the pixel keeps, by cause (`rejectionShown`).
+  - Red: against the shading's change, the analysis's low frequency rejection.
+  - Green: against the reprojection's magnification. Where the level reprojects by the field, a
+    history the jacobian stretches over more pixels holds fewer samples each, so it keeps the
+    inverse of the stretch (`reprojectionUpscale`): the ground near the camera of a fast forward
+    run, by the sample-density law alone.
+  - Blue: the share the blend applies, the least of the two.
+  - White is the history kept, black off screen; a pixel only the shading rejects is green, one
+    only magnified red.
+- `taa-validity`: the validity written. The colour history holds the view's own grey, so its next
+  images blend against that grey. Where the speed clamp binds, the contrast that lifts it
+  (`stable`) compares the grey with the image, and the view shows more validity than the beauty
+  holds there.
+
 ## The reprojection field
 
 (`reprojectionFieldWgsl.ts`, `nearestVelocityWgsl.ts`.) Each texel's vector is its closest

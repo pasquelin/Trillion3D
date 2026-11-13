@@ -64,12 +64,12 @@ ${layerText(filtered, 'scaled', V4)}`
 
 /** A diagnostic view's output in place of the colour (`view.params.w`): the image received at the
  *  render texel `at` the display pixel falls in, held below the largest small float as the kernel
- *  holds its samples (1); the rejection the blend applies, white the history kept (2); the validity
- *  written (3); from `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold, raw
- *  (`rejectionWgsl.ts`). */
+ *  holds its samples (1); the rejections the blend applies, apart (2, `rejectionShown`); the
+ *  validity written (3); from `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold,
+ *  raw (`rejectionWgsl.ts`). */
 const viewText = ({ V3, V4 }: Precision) => ` let shown=u32(view.params.w);
  if(shown==1u){color=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
- else if(shown==2u){color=${V4}(${V3}(1.0-minRejection),1.0);}
+ else if(shown==2u){color=${V4}(rejectionShown(lowFrequency,upscale,offScreen),1.0);}
  else if(shown==3u){color=${V4}(${V3}(validity),1.0);}
  else if(shown>=${FIRST_ANALYSIS_VIEW}u){color=${V4}(${V3}(rejected.rgb),1.0);}
 `
@@ -83,6 +83,19 @@ const viewText = ({ V3, V4 }: Precision) => ` let shown=u32(view.params.w);
  */
 const LANE_PIXEL = `fn lanePixel(t:u32)->vec2i{
  return vec2i(i32((t&1u)|((t>>1u)&6u)),i32(((t>>1u)&1u)|((t>>3u)&6u)));
+}
+`
+
+/** What the rejection view (2, `taa-rejection`) shows of the two factors that take a pixel's
+ *  history away, raw: red the share the shading rejection keeps (`kept`, the analysis's low
+ *  frequency rejection), green the share the reprojection's magnification keeps (`magnified`, the
+ *  inverse of the field's stretch: a history stretched over more pixels holds fewer samples each),
+ *  blue the share the blend applies, the least of the two; black off screen. A pixel only the
+ *  shading rejects is green, one only magnified red. */
+const rejectionShownText = ({ F, V3 }: Precision) =>
+  `fn rejectionShown(kept:${F},magnified:${F},offScreen:bool)->${V3}{
+ let shading=select(kept,${F}(0.0),offScreen);let magnification=select(magnified,${F}(0.0),offScreen);
+ return ${V3}(shading,magnification,min(shading,magnification));
 }
 `
 
@@ -143,7 +156,7 @@ interface UpdateText {
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
 const updateHeadText = ({ p, wave, half }: UpdateText) => {
   const { F } = p
-  return `${LANE_PIXEL}${updateEntry(wave, half)}
+  return `${LANE_PIXEL}${rejectionShownText(p)}${updateEntry(wave, half)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
  let hp=vec2i(wg.xy)*vec2i(${updateTileOf(wave).join(',')})+lanePixel(lane);
  let pixel=vec2f(hp)+vec2f(0.5);
@@ -350,8 +363,9 @@ ${half ? halfText(wave, p) : ''}}`
  *
  * A diagnostic view of the pass (`view.params.w`, `taa` of `LIT_VIEWS`,
  * `../../visibility/shader/shadeMode.ts`) outputs, in place of the colour, the image it receives at
- * the render texel the history pixel falls in (1), the rejection the blend applies — the history's
- * share, `1 − minRejection`, as grey (2) —, the validity written (3), or an analysis view, the
+ * the render texel the history pixel falls in (1), the rejections the blend applies apart — the
+ * shading's in red, the magnification's in green, the share applied, `1 − minRejection`, their
+ * least, in blue (2, `rejectionShown`) —, the validity written (3), or an analysis view, the
  * factors that can take a texel's history away, and the responsiveness each pixel carries (4 to 9,
  * `FIRST_ANALYSIS_VIEW`); the analysis — and up to 2 the weights — are those of the beauty image.
  * The colour history then holds that output, dropped when the view changes, and the view's next
