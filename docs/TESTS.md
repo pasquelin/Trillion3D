@@ -158,7 +158,9 @@ live image against the reference of the same instant, 0 identical to 1, its mean
 and worst pixel; `window.mean.k` is the error inside what a frame uncovered, k frames later — 0
 at every k is an image with no memory of what moved, a slow fall from `+0` is a ghost —;
 `still.over3` the share of a still view's pixels that flicker past 3 levels of 255. A number is
-read beside its spread over the plays and the A/A floor (0 px expected): a difference inside them
+read beside its spread over the plays and the A/A floor — each capture of a play past the first held
+to the first play's, the mean and 95th percentile of its image error, their mean and their largest
+over the captures with the worst capture named (0 expected) —: a difference inside them
 is none. Its pure parts (shot plans, options, digests, the report's block) have unit tests beside
 them; nothing of it runs in `test:gpu`.
 
