@@ -51,8 +51,9 @@ const worldsOf = (device: GPUDevice, count: number) =>
  * An instanced mesh of `capacity` slots on `field`, a group that turns when told, seated on rows
  * whose placements the cut reads in the reverse order — rank `capacity − 1 − row` —, and,
  * `moving`, moving to a second seat whose rows follow it hidden — ranks `capacity + row` — till it
- * is handed over there; over a fake device's worlds' table and the poses the last drawn frame
- * drew:
+ * is handed over there — `stale`, their worlds as they were when their roots joined till then, as
+ * under a parent the session composes, which follows them once linked alone —; over a fake
+ * device's worlds' table and the poses the last drawn frame drew:
  * - `show(locals, count)` writes the locals to the first slots and draws `count` of them, as a
  *   page writes `instanceMatrix.array` then `count`;
  * - `frame(drawn, grown)` runs a frame as the engine does: the world's write, which tells the
@@ -62,12 +63,13 @@ const worldsOf = (device: GPUDevice, count: number) =>
  *   kept poses as the frame opens (`keep`); drawn, the frame's poses sent to the worlds' table and
  *   the newcomers posed (`posed`) — held, none of that;
  * - `pack()` packs the cut a later `frame(…, true)` swaps in: the worlds as they stand now;
- * - `handOver()` seats the mesh on the rows it moved to, as the world hands a mesh over
- *   (`../contents.ts`, `handMovesOver`: its row written, `writeSeat`);
+ * - `handOver(lent)` seats the mesh on the rows it moved to, as the world hands a mesh over
+ *   (`../contents.ts`, `handMovesOver`: its row written, `writeSeat`), the session lending the
+ *   follow of the rows it left (`Handed`) — or, not `lent`, none;
  * - `poseAt(slot)` is the pose the rows it is drawn from hold of a slot now, `previousAt(slot)` the
  *   kept pose of its placement.
  */
-export function lookout(capacity: number, moving = false) {
+export function lookout(capacity: number, moving = false, stale = false) {
   installGpuGlobals()
   const gpu = fakeDevice()
   const field = object.group()
@@ -96,11 +98,13 @@ export function lookout(capacity: number, moving = false) {
         sent.set(on.batch.rows!.matrices.subarray(row * 16, row * 16 + 16), rankOf(on, row) * 16)
     return sent
   }
-  const send = () => worlds.write('Matrix', 0, count, byRank().buffer, 0)
+  /** The worlds a frame sends: every placement's, those of the rows it moves to left `stale`. */
+  const send = (all = !stale || seat === second) =>
+    worlds.write('Matrix', 0, all ? count : capacity, byRank().buffer, 0)
   const poses = createWorldPoses({ movesOf: (each) => (each === mesh ? moves : []) })
   poses.writeSeat(mesh, seat, true)
   if (moving) poses.writeHidden(mesh, second)
-  send()
+  send(true)
   let packed = Float32Array.from(sent)
   let previous = createPreviousPoses(gpu.device, worlds, count)
   const rt = {
@@ -113,9 +117,14 @@ export function lookout(capacity: number, moving = false) {
   } as unknown as WebgpuPagesRuntime
   /** The row pairs each frame's write told, as `[to, from]`. */
   const told: number[][] = []
-  const follow = (on: PlacementRows, pairs: ArrayLike<number>, n: number) => {
+  const follow = (
+    on: PlacementRows,
+    pairs: ArrayLike<number>,
+    n: number,
+    from?: PlacementRows,
+  ) => {
     for (let i = 0; i < n; i++) told.push([pairs[2 * i], pairs[2 * i + 1]])
-    followWebgpuPlacements(rt, on, pairs, n)
+    followWebgpuPlacements(rt, on, pairs, n, from)
   }
   /** A cut packed at `packed` replaces the running one (`runtimeFace.ts`, `keepPosesOf`). */
   const swap = () => {
@@ -152,11 +161,12 @@ export function lookout(capacity: number, moving = false) {
     pack() {
       packed = Float32Array.from(byRank())
     },
-    handOver() {
+    handOver(lent = true) {
+      const from = seat
       seat = second
       moves = []
       seats.set(mesh, seat)
-      poses.writeSeat(mesh, seat, true)
+      poses.writeSeat(mesh, seat, true, lent ? { from, follow } : undefined)
     },
     poseAt: (slot: number) =>
       asPose(seat.batch.rows!.matrices.subarray(slot * 16, slot * 16 + 16)),

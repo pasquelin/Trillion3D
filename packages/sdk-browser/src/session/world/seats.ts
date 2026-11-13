@@ -186,7 +186,7 @@ function dropMoves(state: BatchState, mesh: Mesh, from = 0, handedOff = false) {
 }
 
 /** `mesh` is drawn from the `at`th seat it moved to from now on: the seat it leaves, and those it
- *  moved to before, parked. */
+ *  moved to before, parked. Returns the seat it leaves, which the last drawn frame drew it from. */
 function moveTo(state: BatchState, mesh: Mesh, at: number) {
   const moves = state.next.get(mesh)!
   const passed = moves.splice(0, at + 1)
@@ -196,6 +196,7 @@ function moveTo(state: BatchState, mesh: Mesh, at: number) {
   const left = leave(state, mesh, true)
   state.seats.set(mesh, seat)
   if (left) park(state, mesh, left)
+  return left
 }
 
 /**
@@ -284,14 +285,15 @@ export function seatArrival(
 
 /**
  * Each mesh moving is handed over to the newest seat it moved to that draws (`draws`), `seated`
- * told: it is drawn from it from now on, the seat it leaves and those it moved to before parked in
- * the same write — no frame draws it nowhere, nor twice. A seat whose batch the session refused
- * never draws: the mesh draws as it did, the refusal said by name, until the next opening opens on
- * it (`handAllOver`). True while a seat still waits on its pages: a frame moves it on.
+ * told with the seat it leaves: it is drawn from it from now on, the seat it leaves and those it
+ * moved to before parked in the same write — no frame draws it nowhere, nor twice. A seat whose
+ * batch the session refused never draws: the mesh draws as it did, the refusal said by name, until
+ * the next opening opens on it (`handAllOver`). True while a seat still waits on its pages: a
+ * frame moves it on.
  */
 export function handOver(
   state: BatchState,
-  seated: (mesh: Mesh) => void,
+  seated: (mesh: Mesh, left?: Seat) => void,
   resident: PlacementGrowth['sourceResident'],
   dt: number,
   asked?: EngineSceneUpdates['sourceAsked'],
@@ -300,10 +302,7 @@ export function handOver(
   for (const [mesh, moves] of state.next) {
     let at = moves.length - 1
     while (at >= 0 && !draws(state, moves[at], resident, dt, asked)) at--
-    if (at >= 0) {
-      moveTo(state, mesh, at)
-      seated(mesh)
-    }
+    if (at >= 0) seated(mesh, moveTo(state, mesh, at))
     for (const seat of moves) waiting ||= waitsOnPages(state, seat)
   }
   return waiting

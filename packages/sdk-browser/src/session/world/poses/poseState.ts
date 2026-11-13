@@ -38,9 +38,19 @@ export const NONE: readonly never[] = []
 /** A batch's runs of rows written, `[first, last]` pairs in `pairs` (`Engine.updatePlacementRuns`). */
 export type RowRunsSend = (rows: PlacementRows, pairs: ArrayLike<number>, runs: number) => void
 
-/** Rows `moves[2i]` of `rows` hold the instance row `moves[2i + 1]` held at the last write, -1 one
- *  new to its slot, `count` pairs (`Engine.followPlacements`, `poseSlots.ts`). */
-export type RowFollowSend = (rows: PlacementRows, moves: ArrayLike<number>, count: number) => void
+/** Rows `moves[2i]` of `rows` hold the instance row `moves[2i + 1]` of `from` — `rows` by default
+ *  — held at the last write, -1 one new to its slot, `count` pairs (`Engine.followPlacements`,
+ *  `poseSlots.ts`). */
+export type RowFollowSend = (
+  rows: PlacementRows,
+  moves: ArrayLike<number>,
+  count: number,
+  from?: PlacementRows,
+) => void
+
+/** A mesh handed over to its seat from the seat `from` (`../seats.ts`, `handOver`): every slot of
+ *  it is told to `follow` at the row it lay at there, which the last drawn frame drew it from. */
+export type Handed = { from: Seat; follow: RowFollowSend }
 
 /** A write's moves told at the next frame's write (`PoseState.heldMoves`): `[to, from]` pairs of
  *  `holder`'s slots (`poseSlots.ts`), in the rows of the seat it holds then — an instanced mesh's
