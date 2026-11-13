@@ -268,6 +268,13 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
 - Front pass draws only where a feature reads what it writes: `reflectionFrontLayer`, depth
   pyramid's transparents fold (`hizFoldTransparents`) or shadow pages translucent surfaces mark
   (`shadowTranslucentQuality` 1, `markingFrontLayer`).
+- Front layer lit by the sampled lighting (`sampledLightsFrontLayer`) writes five targets, 40 colour
+  bytes a sample. A device holding fewer (WebGPU's default 32) draws it in two passes over the same
+  runs: covering depth, flags, normal and lobes first, depth written; then base colour alone, depth
+  tested equal, one module, clip position `@invariant`. Same image, one more pass over the
+  transparents; said once a session on the diagnostic channel (`front-layer-split`, a warning with
+  `bytes` and `limit`). Chosen once when the device's programs are made; a device holding 40 keeps
+  one pass.
 
 Screen's answer to a ray = last lit image at the texel hit lands in, one level-0 point
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
