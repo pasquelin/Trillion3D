@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HIDDEN_RELEASE_MS, pageShown, watchPageLeave } from './pageLeave.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A page whose visibility and leaving the test drives, its globals given back after `t`. */
 function fakePage(t: { after(fn: () => void): void }) {
@@ -75,6 +76,27 @@ test('a hidden page opens no session until it is shown', async (t) => {
   page.show('visible')
   await opening
   assert.equal(shown, true)
+})
+
+test('a world disposed while its hidden page waits is let go then, not once the page is shown', async (t) => {
+  const page = fakePage(t)
+  page.show('hidden')
+  const ending = new AbortController()
+  const world = (() => {
+    const disposed = { name: 'a world disposed while hidden' }
+    const waited = { refused: undefined as unknown }
+    pageShown(ending.signal).then(
+      () => assert.fail(disposed.name),
+      (error) => void (waited.refused = error),
+    )
+    return { waited, held: new WeakRef(disposed) }
+  })()
+  const reason = new DOMException('disposed', 'AbortError')
+  ending.abort(reason)
+  await new Promise(setImmediate)
+  assert.equal(world.waited.refused, reason, 'refused at once, with the reason')
+  assert.ok(await collectUntil(() => !world.held.deref()), 'nothing of it waits on the page')
+  page.show('visible')
 })
 
 test('without a page, nothing is watched and nothing waits', async () => {

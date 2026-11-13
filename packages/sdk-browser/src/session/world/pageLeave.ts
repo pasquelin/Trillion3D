@@ -14,17 +14,25 @@ export const pageHidden = () => globalThis.document?.visibilityState === 'hidden
 
 /** Settles once the page is shown — at once where it is, or where there is no page: a hidden page
  *  opens no session, so a tab opened in the background, or one hidden a while, holds no GPU
- *  memory until it is looked at. */
-export function pageShown(): Promise<void> {
+ *  memory until it is looked at. Refused with `until`'s reason once it aborts, its listener taken
+ *  off: a world disposed while it waits is let go then, not once the page is shown. */
+export function pageShown(until?: AbortSignal): Promise<void> {
   const doc = globalThis.document
   if (!pageHidden()) return Promise.resolve()
-  return new Promise((done) => {
+  if (until?.aborted) return Promise.reject(until.reason)
+  return new Promise((done, fail) => {
+    const stop = () => {
+      doc.removeEventListener('visibilitychange', seen)
+      until?.removeEventListener('abort', given)
+    }
     const seen = () => {
       if (pageHidden()) return
-      doc.removeEventListener('visibilitychange', seen)
+      stop()
       done()
     }
+    const given = () => (stop(), fail(until!.reason))
     doc.addEventListener('visibilitychange', seen)
+    until?.addEventListener('abort', given, { once: true })
   })
 }
 
