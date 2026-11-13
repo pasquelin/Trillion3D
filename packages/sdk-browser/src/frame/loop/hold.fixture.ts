@@ -14,6 +14,7 @@ import { createImageClock } from '../../diagnostic/time/imageClock.ts'
 import { createCadence } from '../../diagnostic/time/gpu/cadence.ts'
 import type { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuEffects } from '../../post/effects/webgpuEffects.ts'
 import { createKindSettings } from '../../post/effects/kindSettings.ts'
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
@@ -73,8 +74,9 @@ export function settledRt() {
     main = { scale, overrides: NO_OVERRIDES, role: VIEW_ROLE.main, index: 0 }
   const rt = {
     run,
-    // The project switch of the local fog volumes, on (the programs the session makes hold their code).
-    setup: { localFog: true },
+    // The project switch of the local fog volumes, on (the programs the session makes hold their
+    // code); no record: the surfaces a graph rebuild reads are the census's (`followGraphRasters`).
+    setup: { localFog: true, allPages: [] as PageRec[] },
     views: { main, active: main, persistent: [] },
     // No root: the frame entry asks no roots' pass (`askFramePipelines`).
     layout: {
