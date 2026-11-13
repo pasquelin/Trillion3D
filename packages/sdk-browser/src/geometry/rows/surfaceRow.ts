@@ -226,12 +226,15 @@ export function surfaceRow(mat: VisMaterial, layers: MaterialLayers, into = empt
 /**
  * What a page row says of its material: its flags word — its surface's bits, its geometry's, and
  * `FLAG_SAMPLED` where one of its maps, by its atlas slot, takes its filter rule, read off the
- * atlases' headers now —, and its resolve class.
+ * atlases' headers now —, and its resolve class. A graph's class is made at its first ask
+ * (`graphClassKey`): a reader of the flags alone, or of the features a class is made over, asks
+ * none (`graphClasses` false), its `classKey` the features — no class made that no row wears.
  */
 export function rowFlags(
   s: SurfaceRow,
   geo: GeometryBlock | undefined,
   textures: MaterialLayers['textures'],
+  graphClasses = true,
 ) {
   if (geo?.voxel) return voxelRowFlags(s)
   let flags = s.bits
@@ -260,7 +263,8 @@ export function rowFlags(
     )
   const features = materialClassKey(flags, s, s.readsExtraUv && !!geo?.hasExtraUv)
   // A graph's program is its own class, over the features its rows are worn on.
-  const classKey = (s.graph?.kind === 'resolve' && graphClassKey(s.graph, features)) || features
+  const classKey =
+    (graphClasses && s.graph?.kind === 'resolve' && graphClassKey(s.graph, features)) || features
   // Where the row reads its geometry is not a material feature: it never splits a resolve class.
   if (geo?.quantized) flags |= FLAG_CLUSTER_PAGE
   if (geo?.dynamic) flags |= FLAG_DYNAMIC
