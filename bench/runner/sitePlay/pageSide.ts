@@ -94,6 +94,19 @@ export function keepWindows(pollMs: number) {
   }, pollMs)
 }
 
+/** Closes the panel's Details window by its own close button, as a viewer does; says whether one
+ *  was open. */
+export function closeDetails() {
+  const closes: HTMLElement[] = []
+  const read = (root: Document | ShadowRoot) => {
+    for (const one of root.querySelectorAll<HTMLElement>('button.t3x-close')) closes.push(one)
+    for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
+  }
+  read(document)
+  for (const close of closes) close.click()
+  return closes.length > 0
+}
+
 /**
  * Begins a path: the panel's windows cleared by its own reset (the button marked ↺), the windows
  * kept forgotten, the start marked, the series of pictures started when asked, then the page's
@@ -102,7 +115,18 @@ export function keepWindows(pollMs: number) {
 export function beginPath({ label, series }: { label: string | null; series: PageSeries | null }) {
   const page = globalThis as Globals
   const state = page.__sitePlay!
-  const buttons = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
+  // The panel and the page's controls live under an open shadow root of the page: every root is
+  // read, the document's first.
+  const everywhere = <T extends Element>(selector: string) => {
+    const found: T[] = []
+    const read = (root: Document | ShadowRoot) => {
+      for (const one of root.querySelectorAll<T>(selector)) found.push(one)
+      for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
+    }
+    read(document)
+    return found
+  }
+  const buttons = (selector: string) => everywhere<HTMLElement>(selector)
   const reset = buttons('button.t3s-ctl').find((b) => b.textContent?.trim().startsWith('↺'))
   if (!reset) return 'the stats panel shows no reset button'
   const controls = buttons('[data-rows] > button')
@@ -174,7 +198,18 @@ export async function picturesTaken() {
  * `null` without a list.
  */
 export function panelViews(mode: string | null) {
-  const lists = [...document.querySelectorAll<HTMLSelectElement>('select.t3s-sel')]
+  // The panel and the page's controls live under an open shadow root of the page: every root is
+  // read, the document's first.
+  const everywhere = <T extends Element>(selector: string) => {
+    const found: T[] = []
+    const read = (root: Document | ShadowRoot) => {
+      for (const one of root.querySelectorAll<T>(selector)) found.push(one)
+      for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
+    }
+    read(document)
+    return found
+  }
+  const lists = everywhere<HTMLSelectElement>('select.t3s-sel')
   const list = lists.find((select) => [...select.options].some((o) => o.value === 'beauty'))
   if (!list) return null
   list.focus()

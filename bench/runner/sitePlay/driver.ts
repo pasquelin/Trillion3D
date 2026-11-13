@@ -176,6 +176,8 @@ export async function playPage(
     const load = async () => {
       await page.goto(url, { waitUntil: 'load' })
       await ready(page, stopper)
+      // The window `?workbench` opened is closed as a viewer closes it, and the panel read again.
+      if (!options.details && (await page.evaluate(inPage.closeDetails))) await ready(page, stopper)
       await page.evaluate(inPage.keepWindows, WINDOW_POLL_MS)
     }
     try {
