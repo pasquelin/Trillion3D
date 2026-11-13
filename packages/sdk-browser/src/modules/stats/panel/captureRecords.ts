@@ -63,6 +63,12 @@ export async function openReaders(world: StatsSource) {
     book,
     /** The image `metrics` describe is kept: its rows are filed. */
     want: (metrics: FrameMetrics) => void book.wanted.add(metrics.image!),
+    /** The image `image` names is let go: its rows are filed no more, those filed dropped. */
+    forget: (image: number) => {
+      book.wanted.delete(image)
+      book.time.delete(image)
+      book.why.delete(image)
+    },
     /** Reads every row landed, each GPU sample in flight waited for (`TimeHandle.flush`). */
     flushed: async () => (await time?.flush(), read()),
     close() {
