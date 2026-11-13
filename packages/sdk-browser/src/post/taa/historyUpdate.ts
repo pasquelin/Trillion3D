@@ -75,8 +75,9 @@ function dispatchUpdate(
   )
 }
 
-/** The group of the update `update` over the frames of `slices` and the layers' history read
- *  (`layersRead`), kept in `groups` by them; a `viewed` update's names the view's target. */
+/** The group of the update `update` over the frames of `slices` and, where the image resolves
+ *  layers, the layers' history read (`layersRead`), kept in `groups` by them — without layers both
+ *  histories' groups name the same: one group; a `viewed` update's names the view's target. */
 function updateGroup(
   device: GPUDevice,
   parts: HistoryUpdateParts,
@@ -89,8 +90,9 @@ function updateGroup(
 ) {
   const { history, filterHistory, analysis, sampler, uniform } = parts
   const frames = history.frames.length
+  const rank = inputs.filter ? layersRead : 0
   const key =
-    (((slices.previous * frames + slices.resurrection) * frames + slices.current) << 1) | layersRead
+    (((slices.previous * frames + slices.resurrection) * frames + slices.current) << 1) | rank
   let group = groups.get(key)
   if (!group) {
     const frame = history.frames[slices.current]
@@ -133,7 +135,7 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   const pass = { label: TAA_UPDATE_HISTORY_PASS }
   /** The update's groups, for each identity the inputs were seen with — the lit image is one of two
    *  HDR targets that take turns, references traded (`lighting/reflections/litImage.ts`) —, by the frames read
-   *  and written and the layers' history read. */
+   *  and written and, where the image resolves layers, the layers' history read. */
   const held: Map<number, GPUBindGroup>[] = []
   /** What the groups name: the layout, then each of `INPUTS` (`bindIdentity.ts`); two held, the HDR
    *  targets' turns. */
