@@ -28,6 +28,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   lightsChanged: true,
   picturesChanged: false,
   disposed: false,
+  ending: new AbortController(),
   closed: 'the scene has not been read yet',
   asked: false,
   settingsRead: false,
@@ -42,6 +43,8 @@ export type WorldRuntimeState = {
   /** Only a picture the lights hold was written: handed again alone, the lights as they were. */
   picturesChanged: boolean
   disposed: boolean
+  /** Aborted as the world is disposed: what waits for it gives up then (`pageShown`). */
+  ending: AbortController
   /** Why no session is open: the first-frame watch says it on the console. */
   closed: string
   /** An opening was asked once: a frame the page asks opens the first alone (`runtime.ts`). */
@@ -126,7 +129,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     // hidden a while (`pageLeave.ts`), holds no GPU memory until it is shown; the reopen is measured
     // from then. The device is read after, so one lost meanwhile is waited for.
     if (pageHidden()) {
-      await pageShown()
+      await pageShown(state.ending.signal)
       parts.track.shown()
     }
     // The session's code is the `session` family, fetched here, at the open the world already awaits.
