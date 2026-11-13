@@ -219,11 +219,11 @@ function refresh(
   }
   if (mat.ditherOpacityMask === true) p.dithers = true
   if (mat.side === 'double') p.twoSided = true
-  let ahead = readAhead(mat, layers)
+  let ahead = readAhead(p.ahead, mat, layers)
   if (!checked && writeMayHold(p, entry, seen, ahead, first)) {
     if (recordWaits(p, entry, layers)) {
       hold(p, entry)
-      if (first) wear(p, seen, mat, readAhead(mat, layers), false, true)
+      if (first) wear(p, seen, mat, readAhead(p.ahead, mat, layers), false, true)
       seen.version = mat.version
       seen.epoch = entry.epoch = p.epoch
       return
@@ -231,7 +231,7 @@ function refresh(
     // A write that moves the rows back to classes they can draw ends the hold of every wearer.
     if (isHeld(p, entry)) return endHold(p, entry, layers)
     // The wearers were read ahead since: `mat` read again.
-    ahead = readAhead(mat, layers)
+    ahead = readAhead(p.ahead, mat, layers)
   }
   const changed = writeEntry(p, mat, entry, layers)
   wear(p, seen, mat, ahead, changed, first)
@@ -247,7 +247,7 @@ function wear(
   p: MaterialRecords,
   seen: SurfaceSeen,
   mat: MaterialSurface,
-  ahead: Readonly<Ahead>,
+  ahead: Ahead,
   changed: boolean,
   first: boolean,
 ) {

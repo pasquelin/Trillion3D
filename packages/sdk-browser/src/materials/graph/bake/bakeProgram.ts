@@ -143,7 +143,7 @@ ${head(`${entry}_mask`, 'f32')}
 function nodeOfSlot(graph: MaterialGraph, slot: CompiledGraph['slots']['textures'][number]) {
   if (slot.name !== undefined)
     return graph.nodes.find((n) => TEXTURE_KINDS.has(n.kind) && n.props.name === slot.name)?.id
-  for (const [node, texture] of graph.textures) if (texture === slot.texture) return node
+  for (const [node, texture] of graph.textures) if (texture === slot.texture?.deref()) return node
   return undefined
 }
 

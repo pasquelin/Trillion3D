@@ -95,7 +95,7 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     }
     const seen = p.seen.get(mat)
     if (seen?.version === undefined) continue
-    const ahead = readAhead(mat, layers)
+    const ahead = readAhead(p.ahead, mat, layers)
     if (!classMayMove(seen, ahead)) continue
     waits ??= entry.waits = { keys: [], displaced: [] }
     classes.added(mat, seen.row, ahead.row, waits)

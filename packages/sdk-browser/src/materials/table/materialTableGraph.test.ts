@@ -9,6 +9,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { isProgram, programOf } from '../graph/surfaceProgram.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 test('a surface that wears a graph has its values written beside its record, in places it owns', () => {
   const tex = new WorldTexture()
@@ -95,4 +96,20 @@ test('a surface whose graph wires an offset writes its values and a header, with
   )
   // The image’s clocks and camera are the graph frame’s, written once an image, never a table’s.
   assert.equal(typeof (table as { tick?: unknown }).tick, 'undefined')
+})
+
+test('a surface written twice leaves its graph held by nothing past its table', async () => {
+  const graph = (() => {
+    const made = material.graph('surface')
+    made.output('baseColor', made.vectorParameter('tint', [1, 1, 1, 1]) as never)
+    const table = createMaterialTable()
+    const l = layers()
+    const surface = { ...lit(), graph: made, version: 1 }
+    table.surface(surface, l)
+    // Written again, it hands its former row, which names its program, to the row read ahead.
+    surface.version = 2
+    table.surface(surface, l)
+    return new WeakRef(made)
+  })()
+  assert.ok(await collectUntil(() => !graph.deref()), 'its graph let go with its table')
 })
