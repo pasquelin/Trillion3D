@@ -94,6 +94,7 @@ import type {
   TracedShadowBuffers,
 } from './resources.ts'
 import { TILE_DEPTH_RANGE_BINDINGS, TILE_DEPTH_RANGE_ENTRY } from './tileDepthRangeWgsl.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE DISPATCHES OF AN IMAGE'S LIGHTING, each with the bind group of its program over what the image holds (`Encoding`): the
@@ -235,7 +236,7 @@ function fromLightTiles(
 }
 
 /** The names of the scene trace's resources: the kernel copies them as it is asked, so one list serves every group. */
-const sceneNames: unknown[] = []
+const sceneNames: unknown[] = frameRecord([])
 
 /** The bind group of the scene trace's resources, in the group `where` of `kernel`. */
 function sceneGroup(
