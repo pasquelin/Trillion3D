@@ -1,7 +1,8 @@
 // One path played in the loaded page (`driver.ts`): the panel's windows cleared, the page's control
 // pressed or the view turned, the path read for its length, the window holding its end awaited;
-// then its numbers (`numbers.ts`), the panel's JSON as its button saves it, and its pictures when
-// asked (the panel's own series, sent to the play's server and unpacked beside the report).
+// then its numbers (`numbers.ts`), the panel's JSON as its button saves it, the quality the world
+// drew at as the path began and ended (`quality.ts`), and its pictures when asked (the panel's own
+// series, sent to the play's server and unpacked beside the report).
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,6 +11,7 @@ import { pathNumbers, type KeptWindow } from './numbers.ts'
 import { TURN_SECONDS, type PathStep, type PicturesAsked } from './options.ts'
 import { controlLabel, EDGE_PX, turnStrokes } from './pageFacts.ts'
 import * as inPage from './pageSide.ts'
+import { qualitySaid } from './quality.ts'
 
 /** How long the window holding a path's end may take to land, and how often it is looked for:
  *  the panel reads its windows once a second, an image waits for its GPU samples. */
@@ -118,8 +120,9 @@ async function unpack(context: PathContext, stem: string) {
  * a `press` pressed by its label in the page's words, a `turn`'s drag in its first second, the
  * pictures' series started with it when asked; read for the step's seconds, or while the view
  * moves; then its numbers over the images drawn from its start to its end, the seconds read, the
- * panel's report written as `<stem>.json`, and whether the window of its end landed (if not, its
- * last images are missing).
+ * panel's report written as `<stem>.json`, the quality the report said as the path began and as it
+ * ended (`PassQuality`: passes are compared only at one level), and whether the window of its end
+ * landed (if not, its last images are missing).
  */
 export async function playPath(context: PathContext, step: PathStep, at: PathAt) {
   const { page, wait } = context
@@ -131,6 +134,8 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
     definition: at.pictures.definition,
     name: `${stem}.zip`,
   }
+  // Read before the path's clock starts: a pass whose levels change while it plays is refused.
+  const begin = qualitySaid(await page.evaluate(inPage.qualityNow))
   const began = performance.now()
   const refused = await page.evaluate(inPage.beginPath, { label, series })
   if (refused) throw new Error(`SITE_PLAY_PATH: ${step.name}: ${refused}`)
@@ -145,7 +150,8 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
   const pictures = series && (await unpack(context, stem))
   const read = await page.evaluate(inPage.pathRead)
   const report = join(context.files, `${stem}.json`)
-  writeFileSync(report, await page.evaluate(inPage.reportText))
+  const text = await page.evaluate(inPage.reportText)
+  writeFileSync(report, text)
   const span = { fromAtMs: read.t0 - read.startMs, toAtMs: read.t1 - read.startMs }
   return {
     ...at,
@@ -155,6 +161,7 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
     numbers: pathNumbers(read.windows as unknown as KeptWindow[], span),
     report,
     landed,
+    quality: { begin, end: qualitySaid(JSON.parse(text)) },
   }
 }
 

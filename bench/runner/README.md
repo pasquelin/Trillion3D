@@ -58,7 +58,9 @@ running clock, a counted and printed number of frames the same at every play, re
 1200 (`bench/dawn/page/pageScript.ts`). `BENCH_QUALITY` pins the preset over the page's (a preset's name, or `auto`: the
 hardware benchmark in Node); `BENCH_QUALITY_GROUPS='{"shadows":"fine",…}'` sets the levels a browser
 ran some groups at over it, as a page sets one (`bench/dawn/runs/benchQuality.ts`), which no
-benchmark changes; a play prints every group's level it ran at (`[bench] quality: … levels`).
+benchmark changes; a play prints every group's level it ran at (`[bench] quality: … levels`). The
+site play prints both for the levels a page ran at in Chrome, a line to paste ("Site pages in
+Chrome", the report's levels).
 **One scene carries the whole bench**: its own scene
 `an-open-world-of-every-cost` (`bench/kit/scenes/`), played by the scenario `world`: an open world of
 textured blocks, a dense pebble bed under a low sun, transmissive glass, the engine's water with
@@ -562,7 +564,16 @@ The mission's pages (`<main>` the main checkout; `--engine .worktrees/<branch>` 
 **The report**, `.mesure/out/site-play/<stamp>-<page>.md` and `.json`, beside the folder
 `<stamp>-<page>/`: the panel's JSON per path and pass (`pass<k>-<path>.json`, what its JSON button
 saves), `stopped.json`, the pictures. The Markdown gives the setup (engine and its commit, site,
-Chrome, display, machine), then per path a row per pass:
+Chrome, display, machine), then **the levels** the play ran at: what the panel's report says its
+world draws at (`quality`, schema `trillion3d-stats/3`: the preset, `auto` or `custom` included,
+what the hardware benchmark found, each group's level, the resolution asked, the last image's size
+and render scale), read as each path begins and as it ends, the reads set by set; under each set,
+the Node bench's line that draws its levels, to paste before `node bench/dawn/run.ts …` — the level
+most groups are at as `BENCH_QUALITY` (the coarsest among equals), the other groups over it in
+`BENCH_QUALITY_GROUPS`, each group then at the browser's level whatever the benchmark finds in Node
+(the bench's resolution stays its own: `--scale`, `--display`). The play prints these lines last
+on its console; its JSON (`trillion3d-site-play/2`) holds each read's `quality` as it began and
+ended, and the sets (`levels`, each with its `bench` line). Then per path a row per pass:
 
 - `images read`: the images of the path, in the seconds read. A path's images are those drawn from
   its press to its end on the world's clock (`TimeImage.atMs`); the world's start on the page's clock
@@ -580,6 +591,12 @@ Chrome, display, machine), then per path a row per pass:
 - `median (spread)`: each figure's median over the passes and their spread, the lowest to the
   highest over the median. **REPLAY** flags a path whose interval median or 95th percentile spreads
   past 5 %: play it again before reading it;
+- the levels of each set of passes (groups and resolution asked: another preset or benchmark that
+  gives the same levels is one reading). Passes at different levels, or a pass whose levels changed
+  while it played, are **REFUSED** by name (`SITE_PLAY_LEVELS`): no median, no spread, no replay
+  flag — a level's change is never read as noise; the JSON's `across` is then `null`. An engine
+  whose report holds no quality (`trillion3d-stats/2`) is compared as before, said **LEVELS
+  UNREAD**;
 - the fields beyond: every field of the panel's images and windows the play does not read by name
   (the pace's state, as the engine adds it), summarised per pass where it stands, by its path: a
   number's median, 95th percentile and sum over the pass's images or windows, a word's counts.

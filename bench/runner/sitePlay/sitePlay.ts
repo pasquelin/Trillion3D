@@ -5,7 +5,8 @@
 //        [--engine site|<checkout>|<commit>] [--passes 3] [--warm 10] [--lock <file>] …
 // One page load, one tab, the bench's GPU lock and `--lock` held throughout; refused on battery or
 // with the GPU driver holding far more than it uses. Writes `.mesure/out/site-play/<stamp>-<page>`
-// `.json` and `.md`, beside them a folder of the panel's JSON per path and the pictures asked.
+// `.json` and `.md`, beside them a folder of the panel's JSON per path and the pictures asked;
+// prints last the Node bench's line of each set of levels the play ran at (`quality.ts`), to paste.
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
@@ -17,6 +18,7 @@ import { playPage } from './driver.ts'
 import { machineRefusals, readMachine } from './machine.ts'
 import { readSitePlayOptions } from './options.ts'
 import { pageCamera } from './pageFacts.ts'
+import { playLevels } from './quality.ts'
 import { writeReport } from './report.ts'
 import { servePages } from './server.ts'
 import { gitSays } from '../../dawn/page/engineRoot.ts'
@@ -97,6 +99,9 @@ async function main() {
         }
         console.log(writeReport(join(options.out, name), setup, result))
         console.log(`report: ${join(options.out, name)}.md`)
+        // Last, the Node bench's line of each set of levels the play ran at, ready to paste.
+        for (const { reads, bench } of playLevels(result.reads))
+          console.log(`levels of ${reads.join(', ')}:\n${bench ?? '(unread or changed: no line)'}`)
         process.exitCode = result.stopped ? 1 : 0
       } finally {
         await server.close()
