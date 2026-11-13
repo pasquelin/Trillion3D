@@ -213,5 +213,6 @@ ${wgslConsts({
   SP_SAMPLES: samples[0] * samples[1],
   SP_TILE_JITTERS: SCREEN_PROBE_CONSTANTS.tileJitters,
 })}
-const SP_MIN_WEIGHT:f32=${SCREEN_PROBE_CONSTANTS.minInterpolationWeight};`,
+const SP_MIN_WEIGHT:f32=${SCREEN_PROBE_CONSTANTS.minInterpolationWeight};
+const SP_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.pixelPlaneWeightScale}.0;`,
   )

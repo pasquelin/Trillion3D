@@ -5,16 +5,19 @@ import { makeFinite3 } from '../../../../../math/src/wgsl/integer.ts'
 import { downsampleBase } from '../../../../../math/src/wgsl/sampling.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
+import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_BENT_WGSL, spHistory } from './historyWgsl.ts'
 import { spOcclusionRead } from './occlusionReadWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
+import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
+import { spYoungTiles } from './youngWgsl.ts'
 
-/** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's history (what
- *  the lighting reads) and shading and depth (their normals and frames, their depths), the ones written, the surfaces' vectors and the blue noise. */
+/** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's history and shading
+ *  and depth (their normals and frames, their depths), the ones written, the surfaces' vectors and the blue noise, the words the lighting
+ *  reads (`display`, the history's as they are, which the young history's filter writes over) and the young tiles' list and marks. */
 const PIXEL_BINDINGS = {
   params: [0, 'uniform'],
   normals: [1, 'float'],
@@ -31,6 +34,9 @@ const PIXEL_BINDINGS = {
   giNew: [16, { store: F.shortRangeGi, access: 'read-only' }],
   giHistory: [17, { store: F.shortRangeGi, access: 'read-only' }],
   giOut: [18, { store: F.shortRangeGi }],
+  display: [19, { store: F.history }],
+  youngTiles: [20, 'buffer'],
+  youngMarks: [21, 'buffer'],
 } as const
 
 /** The temporal pass's bindings: the pixels', and what the integration of the probes left of each pixel — its light
@@ -52,7 +58,7 @@ const B = TEMPORAL_BINDINGS.at
 export const temporalEntries = (bentNormal: boolean, integrate: number, gi = false) =>
   TEMPORAL_BINDINGS.entries
     .filter((entry) => entry.binding !== B.offsets || integrate > 1)
-    .filter((entry) => gi || entry.binding < B.giNew)
+    .filter((entry) => gi || ![B.giNew, B.giHistory, B.giOut].includes(entry.binding))
     .map((entry) =>
       entry.binding === B.occlusion && bentNormal
         ? computeTextureEntry(B.occlusion, 'uint')
@@ -215,12 +221,28 @@ const SP_SHARE = wgslBlock(
 }`,
 )
 
+/** The young tiles the temporal pass lists (`spMarkYoung`): the tile of a pixel whose frames word `code` holds a young history, light's or
+ *  occlusion's, is marked, and appended to the list by the first of its pixels to mark it (`spYoungTiles`). */
+const SP_MARK_YOUNG = wgslBlock(
+  'SP_MARK_YOUNG',
+  [
+    spYoungTiles(B.youngMarks),
+    listWgsl({ name: 'youngTiles', group: 0, binding: B.youngTiles, entry: 'u32', append: true }),
+  ],
+  `fn spMarkYoung(pixel:vec2u,code:u32){
+ if(min(spFramesHeld(code),spOcclusionFramesHeld(code))>=spYoungSettled()){return;}
+ let tile=pixel/vec2u(SP_GROUP);
+ if(atomicOr(&youngMarks[spYoungMark(tile)],1u)==0u){youngTiles.entries[youngTilesAppend(1u,1u)]=tile.x|(tile.y<<16u);}
+}`,
+)
+
 /** The temporal kernel's pixel: its fresh light and occlusion, its reprojected history and how fast its light moves. */
 const spTemporalPixel = (
   gi: boolean,
 ) => `@group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${F.history},write>;
 @group(0) @binding(${B.shadingOut}) var shadingOut:texture_storage_2d<${F.shading},write>;
 @group(0) @binding(${B.keptDepthOut}) var keptDepthOut:texture_storage_2d<${F.keptDepth},write>;
+@group(0) @binding(${B.display}) var displayOut:texture_storage_2d<${F.history},write>;
 @compute @workgroup_size(SP_GROUP,SP_GROUP)
 fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
  if(any(id.xy>=sp.size.xy)){return;}
@@ -230,6 +252,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // A pixel that is no lit surface keeps no light, but the depth it showed.
  if(!s.lit){
   textureStore(historyOut,at,vec4u(0u));
+  textureStore(displayOut,at,vec4u(0u));
   ${gi ? 'textureStore(giOut,at,vec4f(0.0));\n  ' : ''}textureStore(shadingOut,at,vec4u(0u));
   textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
   return;
@@ -286,7 +309,9 @@ const spTemporalFresh = (gi: boolean) => [spTemporalPixel(gi), spTemporalOwn].jo
 /** The temporal kernel from the blend: the history held, mixed with the fresh light and written. */
 const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   gi ? ' var gathered=select(vec3f(0.0),textureLoad(giNew,pick.cell).rgb,occluded);\n' : ''
-} if(kept.held>0.0){
+} // The deviation of the amount of the occlusion's neighbourhood, where it is taken: the young history's filter holds its neighbours' to it.
+ var deviation=0.0;
+ if(kept.held>0.0){
   var history=kept.light;
   var historyRough=kept.rough;
   var historyOcclusion=${bentNormal ? 'kept.occlusion' : 'vec4f(0.0,0.0,1.0,kept.occlusion.w)'};
@@ -299,6 +324,7 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    let hood=spOcclusionHood(pick,local);
    let spread=hood[1]*sp.occlusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
+   deviation=hood[1].w;
   }
   let share=spShareOf(frames,longest,trusted);
   light=mix(history,light,share);
@@ -321,9 +347,14 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   packLight(ditherLight(max(makeFinite3(back),vec3f(0.0)),dither)),
   spBentPack(direction*clamp(occlusion.w,1.0/255.0,1.0)));
  // @cut pack keep: if(f32(word.x^word.y^word.z^word.w)+select(0.0,1.0,noHistory)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
- textureStore(historyOut,at,select(word,vec4u(0u),noHistory));
-${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0));\n' : ''} textureStore(shadingOut,at,vec4u(spShadingPack(s.N,s.foliage),select(spFramesOf(frames,amount,occlusionFrames),0u,noHistory),0u,0u));
+ let written=select(word,vec4u(0u),noHistory);
+ textureStore(historyOut,at,written);
+ // What the lighting reads: the same words, which the young history's filter writes over where the history is young.
+ textureStore(displayOut,at,written);
+ let code=select(spFramesOf(frames,amount,occlusionFrames)|spDeviationOf(deviation),0u,noHistory);
+${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0));\n' : ''} textureStore(shadingOut,at,vec4u(spShadingPack(s.N,s.foliage),code,0u,0u));
  textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
+ spMarkYoung(id.xy,code);
 }`
 
 /**
@@ -348,7 +379,10 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * update and the frames its occlusion holds, and the device depth it showed (whatever its surface) are kept for the next image, its light, rough specular, back and occlusion in the
  * words the lighting reads (the occlusion's direction, with the bent normal, the unit direction of the blend; else the surface's own
  * normal). Where the integration applied the occlusion to the light already (`screenProbeShortRangeAOApplyDuringIntegration`) the history keeps no
- * occlusion: its amount is one. A pixel on no lit surface keeps no light.
+ * occlusion: its amount is one. A pixel on no lit surface keeps no light. The words are written twice: as the history the next image reads,
+ * and as what the lighting reads (`displayOut`), which the young history's filter writes over where the history is young (`youngWgsl.ts`); the
+ * tiles holding such a pixel are listed for it (`spMarkYoung`), and the deviation of the occlusion's neighbourhood is kept beside the frames
+ * (`spDeviationOf`).
  */
 const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
   wgslBlock(
@@ -363,6 +397,7 @@ const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
       ditherLight,
       makeFinite3,
       SP_SHARE,
+      SP_MARK_YOUNG,
     ],
     [spTemporalFresh(gi), spTemporalBlend(bentNormal, gi)].join('\n'),
   )
@@ -378,7 +413,7 @@ export const temporalShader = (
 ) =>
   wgslProgram(
     `${spParams(B.params)}
-${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: downsample, SP_GROUP: 8 })}`,
+${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: downsample, SP_GROUP: PIXEL_TILE_SIDE })}`,
     [
       spCommon(samples),
       spSurface(B.normals, B.flags),

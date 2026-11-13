@@ -216,4 +216,12 @@ export const SCREEN_PROBE_CONSTANTS = {
   maxFramesAccumulated: 10,
   /** The most a pixel's frames are coded by in the history's frames byte: four bits. */
   maxFramesCoded: 15,
+  /** The scale of the plane test a pixel's neighbour of this image passes, in the exponent (`exp2(scale · (distance / depth)²)`): the
+   *  occlusion texel a pixel reads and the neighbours of a young history. */
+  pixelPlaneWeightScale: -5000,
+  /** The frames from which a pixel's history is settled (held to the longest history where that is shorter): under them the young history's
+   *  filter reads its neighbours, at them the lighting reads the history as the temporal pass wrote it. */
+  youngFrames: 8,
+  /** The most neighbours the young history's filter reads for a pixel: those of a history of no frame. */
+  youngTaps: 16,
 } as const
