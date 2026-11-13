@@ -51,7 +51,7 @@ export interface ScreenProbeView {
   previousInverse: Float64Array
   /** The geometry of the image drawn in the targets, at the tile they were made with: remade where the drawn size moved. */
   image?: ScreenProbeGeometry
-  /** What the lighting reads this image: the history's words the temporal pass wrote, filtered where the history is young (`ScreenProbeResources.display`); none where the image cast no probe. */
+  /** What the lighting reads this image: the history the temporal pass wrote, the young history's filtered words laid over it where it set them aside; none where the image cast no probe. */
   indirect: GPUTextureView | undefined
   /** The same words of every closure, one layer each (the first closure's in layer 0), where the view holds several: what the lighting reads of a closure past the first; none for one. */
   indirectClosures: GPUTextureView | undefined

@@ -1,18 +1,20 @@
 // The screen probes' young history's filter (`youngWgsl.ts`, run in JavaScript by `shaderRun`) on a field of pixels the test writes, and the
-// temporal pass's part of it: the words the lighting reads, the footprint's law, its stops, the material's occlusion kept apart, a settled
-// pixel passed through bit for bit, and the tiles listed once.
+// temporal pass's part of it: the words the lighting reads, the footprint's law, its stops, the material's occlusion kept apart, the bit that
+// sets a pixel's words aside and the one predicate every pass reads of it, the copies over the history and back, a settled pixel that pays
+// nothing, and the tiles listed once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { resetYoungTiles } from './screen/encode.ts'
-import { SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
-import { youngShader } from './screen/youngWgsl.ts'
+import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
+import { youngCopyShader, youngShader } from './screen/youngWgsl.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
 /** A pixel of the field: its light, its occlusion's amount (the open sky straight up), its counts (the light's, the occlusion's), the
- *  deviation of its occlusion's neighbourhood, its depth (its point stands at that height), its normal and kind; `none` for a pixel that holds nothing. */
+ *  deviation of its occlusion's neighbourhood, its depth (its point stands at that height), its normal and kind; `none` for a pixel that
+ *  holds nothing; `aside` whether its words are set aside, as the temporal pass sets them unless named (a count under eight frames). */
 type Pixel = {
   light: number
   occlusion: number
@@ -24,6 +26,7 @@ type Pixel = {
   foliage?: boolean
   rough?: number
   none?: boolean
+  aside?: boolean
 }
 
 const words = shaderRun<{
@@ -34,11 +37,32 @@ const words = shaderRun<{
   spShadingPack: (N: number[], foliage: boolean) => number
   spFramesOf: (frames: number, fast: number, occlusion: number) => number
   spDeviationOf: (deviation: number) => number
+  spFramesHeld: (code: number) => number
+  spFastHeld: (code: number) => number
+  spOcclusionFramesHeld: (code: number) => number
+  spDeviationHeld: (code: number) => number
+  spAside: (code: number) => boolean
 }>(
   wgslModule(packLight, unpackLight, SP_BENT_WGSL, spHistory(9, 10, 8)),
-  ['packLight', 'unpackLight', 'spBentPack', 'spBentUnpack', 'spShadingPack', 'spFramesOf', 'spDeviationOf'],
+  [
+    'packLight',
+    'unpackLight',
+    'spBentPack',
+    'spBentUnpack',
+    'spShadingPack',
+    'spFramesOf',
+    'spDeviationOf',
+    'spFramesHeld',
+    'spFastHeld',
+    'spOcclusionFramesHeld',
+    'spDeviationHeld',
+    'spAside',
+  ],
   { sp: { counts: [LONGEST, 0, 0, 0] } },
 )
+
+/** Whether the temporal pass sets the words of a pixel of `frames` and `occlusionFrames` aside: one of them under eight frames. */
+const asideOf = (frames: number, occlusionFrames: number) => Math.min(frames, occlusionFrames) < 8
 
 /** The words and shading the temporal pass writes of `p`. */
 const written = (p: Pixel) => ({
@@ -52,7 +76,10 @@ const written = (p: Pixel) => ({
       ],
   shading: [
     words.spShadingPack(p.N ?? [0, 1, 0], p.foliage ?? false),
-    (words.spFramesOf(p.frames, 0, p.occlusionFrames ?? p.frames) | words.spDeviationOf(p.deviation ?? 0)) >>> 0,
+    (words.spFramesOf(p.frames, 0, p.occlusionFrames ?? p.frames) |
+      words.spDeviationOf(p.deviation ?? 0) |
+      ((p.aside ?? asideOf(p.frames, p.occlusionFrames ?? p.frames)) ? SP_ASIDE : 0)) >>>
+      0,
   ],
   z: p.z ?? 0,
 })
@@ -60,30 +87,68 @@ const written = (p: Pixel) => ({
 /** The pixel the tests filter: the fifth of the tile (2, 2) of a 64 by 64 image. */
 const AT = [20, 20]
 
-/** The young history's filter run over a field whose pixel `AT` is `own` and every other `other` (or `otherAt` of the texel), the
- *  material's occlusion `material` of a texel (none unless named): the words it stores at the pixel, none where it keeps the temporal pass's,
- *  and the young tiles' marks it leaves. */
-function filterField(own: Pixel, other: Pixel | ((t: number[]) => Pixel), material?: (t: number[]) => number[]) {
-  const wordsIn = {},
-    shadingIn = {},
-    depthIn = {},
-    displayOut = {}
+/** A texture of a run: what it holds at a texel — `base` of the texel where nothing was stored there — and the texels stored. */
+function texture(base: (t: number[]) => number[] = () => [0, 0, 0, 0]) {
+  const texels = new Map<string, number[]>()
+  const key = (t: number[]) => `${t[0]},${t[1]}`
+  return {
+    texels,
+    load: (t: number[]) => texels.get(key(t)) ?? base(t),
+    store: (t: number[], value: number[]) => void texels.set(key(t), value),
+    at: (t: number[]) => texels.get(key(t)),
+  }
+}
+type Texture = ReturnType<typeof texture>
+
+/** The loads and stores of a run, on the textures it names. */
+const texels = {
+  textureLoad: (texture: Texture, t: number[]) => texture.load(t),
+  textureStore: (texture: Texture, t: number[], value: number[]) => texture.store(t, value),
+}
+
+/** What the temporal pass wrote of a field whose pixel `AT` is `own` and every other `other` (or `other` of the texel): the history of this
+ *  turn, the shading and the depths. */
+function fieldOf(own: Pixel, other: Pixel | ((t: number[]) => Pixel)) {
   const at = (t: number[]) =>
     written(t[0] === AT[0] && t[1] === AT[1] ? own : typeof other === 'function' ? other(t) : other)
-  let stored: number[] | undefined
+  return {
+    words: texture((t) => at(t).word),
+    shading: texture((t) => [...at(t).shading, 0, 0]),
+    depth: texture((t) => [at(t).z, 0, 0, 0]),
+  }
+}
+
+/** The young history's filter over the tile (2, 2) of `field`, listed and marked — its first pixel, which clears the mark, and `AT`, or
+ *  every pixel of it where `whole` —, the material's occlusion `material` of a texel (none unless named): the filtered words it writes
+ *  (`filtered`), the history's words it sets aside (`aside`, the history's other turn) and the young tiles' marks it leaves. */
+function filterOf(
+  field: ReturnType<typeof fieldOf>,
+  {
+    material,
+    filtered = texture(),
+    aside = texture(),
+    whole = false,
+  }: {
+    material?: (t: number[]) => number[]
+    filtered?: Texture
+    aside?: Texture
+    whole?: boolean
+  } = {},
+) {
   const youngMarks = new Array<number>(64).fill(0)
   youngMarks[2 * 8 + 2] = 1
   const { youngFilter } = shaderRun<{
     youngFilter: (wg: number[], groups: number[], local: number[]) => void
-  }>(youngShader([4, 2], true), ['youngFilter'], {
+  }>(youngShader(true), ['youngFilter'], {
     sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0], mode: [0, 0, 0, 0], frames: [0, 0, 0, 0], foliage: [0.7, 1, 0, 1] },
     view: { preExposure: [1, 0, 0, 0] },
     youngTiles: { x: 1, y: 1, one: 1, count: 1, entries: [2 | (2 << 16)] },
     youngMarks,
-    wordsIn,
-    shadingIn,
-    depthIn,
-    displayOut,
+    wordsIn: field.words,
+    shadingIn: field.shading,
+    depthIn: field.depth,
+    filteredOut: filtered,
+    asideOut: aside,
     // The point a pixel shows stands at the height of its depth: the field is the plane y = 0 but where a pixel's depth lifts it.
     worldAt: (p: number[], z: number) => [p[0] * 0.01, z, p[1] * 0.01],
     spDepthOf: () => 10,
@@ -95,26 +160,51 @@ function filterField(own: Pixel, other: Pixel | ((t: number[]) => Pixel), materi
       0.9 * Math.cos((2 * Math.PI * k) / taps),
       0.9 * Math.sin((2 * Math.PI * k) / taps),
     ],
-    textureLoad: (texture: object, t: number[]) => {
-      const pixel = at(t)
-      if (texture === wordsIn) return pixel.word
-      if (texture === shadingIn) return [...pixel.shading, 0, 0]
-      return [pixel.z, 0, 0, 0]
-    },
-    textureStore: (_texture: object, t: number[], value: number[]) => {
-      if (t[0] === AT[0] && t[1] === AT[1]) stored = value
-    },
+    ...texels,
   })
-  // The tile's first pixel, which clears its mark, then the pixel.
-  youngFilter([0, 0, 0], [1, 1, 1], [0, 0, 0])
-  youngFilter([0, 0, 0], [1, 1, 1], [AT[0] - 16, AT[1] - 16, 0])
+  const locals = whole
+    ? Array.from({ length: 64 }, (_, k) => [k % 8, Math.floor(k / 8), 0])
+    : [
+        [0, 0, 0],
+        [AT[0] - 16, AT[1] - 16, 0],
+      ]
+  for (const local of locals) youngFilter([0, 0, 0], [1, 1, 1], local)
+  return { filtered, aside, youngMarks }
+}
+
+/** The young history's filter run over a field whose pixel `AT` is `own` and every other `other` (or `other` of the texel), the material's
+ *  occlusion `material` of a texel (none unless named): the words it stores at the pixel (`stored`, none where it leaves the temporal pass's),
+ *  the history's words it sets aside there, and the young tiles' marks it leaves. */
+function filterField(own: Pixel, other: Pixel | ((t: number[]) => Pixel), material?: (t: number[]) => number[]) {
+  const { filtered, aside, youngMarks } = filterOf(fieldOf(own, other), { material })
+  const stored = filtered.at(AT)
   return {
     stored,
+    setAside: aside.at(AT),
     youngMarks,
     light: stored && words.unpackLight(stored[0])[0],
     occlusion: stored && words.spBentUnpack(stored[3])[3],
     rough: stored && words.unpackLight(stored[1])[0],
   }
+}
+
+/** The copy of the words set aside (`youngCopy`) of `source` into `target` where `shading` says, over the listed tiles `tiles` of textures
+ *  of `size`: every workgroup the list's dispatch runs, and one past its count. */
+function copyOver(shading: Texture, source: Texture, target: Texture, tiles: number[][], size = [64, 64]) {
+  const { youngCopy } = shaderRun<{
+    youngCopy: (wg: number[], groups: number[], local: number[]) => void
+  }>(youngCopyShader(), ['youngCopy'], {
+    sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0] },
+    youngTiles: { x: tiles.length, y: 1, one: 1, count: tiles.length, entries: tiles.map(([x, y]) => x | (y << 16)) },
+    shadingIn: shading,
+    copyIn: source,
+    copyOut: target,
+    textureDimensions: () => size,
+    ...texels,
+  })
+  for (let wg = 0; wg <= tiles.length; wg++)
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++) youngCopy([wg, 0, 0], [tiles.length + 1, 1, 1], [x, y, 0])
 }
 
 const near = (a: number | undefined, b: number, what: string, within = 3e-3) =>
@@ -132,6 +222,7 @@ test('a pixel with no frame amid sixteen neighbours on its plane shows their lig
   near(seen.occlusion, (0.9 + 16 * 0.5) / 17, 'occlusion: its one sample among sixteen')
   assert.ok(Math.abs(seen.occlusion! - 0.5) <= 0.05, `0.5 within 0.05: ${seen.occlusion}`)
   near(seen.light, mean(1, 0.5, 1, 16), 'light, tonemapped', 0.02)
+  assert.deepEqual(seen.setAside, written({ light: 1, occlusion: 0.9, frames: 0 }).word, 'its history’s words set aside as written')
   assert.equal(seen.youngMarks[2 * 8 + 2], 0, 'the tile’s mark is cleared for the next image')
 })
 
@@ -150,18 +241,101 @@ test('a neighbour off the pixel’s plane, of another kind or facing away gives 
   }
 })
 
-test('a pixel whose light and occlusion are settled is passed through bit for bit: the filter stores nothing and the temporal pass wrote the history’s words', () => {
+test('a settled pixel pays nothing: the temporal pass stores its three textures alone, sets no word aside and lists no tile, and the filter stores nothing', () => {
   const seen = filterField({ light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 10 }, { light: 0.5, occlusion: 0.5, frames: 0 })
   assert.equal(seen.stored, undefined, 'nothing stored over the temporal pass’s words')
+  assert.equal(seen.setAside, undefined, 'nor set aside')
   const settled = temporalPixel({
     fresh: [1, 1, 1, 0.01],
     occlusion: [0, 1, 0, 0.6],
     hood: [[0, 1, 0, 0.6], [0.2, 0.2, 0.2, 0.2]],
     kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
   })
-  assert.deepEqual(settled.display, settled.word, 'the words the lighting reads are the history’s')
+  assert.equal(settled.aside, false, 'its words are the history’s, which the lighting reads')
+  assert.equal(settled.stores.size, 3, 'the history’s words, the shading and the depth: no store more')
   assert.equal(settled.youngTiles.count, 0, 'and its tile is not listed')
   assert.ok(settled.youngMarks.every((mark) => mark === 0))
+})
+
+test('the temporal pass sets a pixel’s words aside where its light’s or its occlusion’s frames are under eight, never where both are settled', () => {
+  const pixelOf = (counts: number[]) =>
+    temporalPixel({
+      fresh: [1, 1, 1, 0.01],
+      occlusion: [0, 1, 0, 0.6],
+      hood: [[0, 1, 0, 0.6], [0.2, 0.2, 0.2, 0.2]],
+      kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts },
+    })
+  const pixels = [
+    [LONGEST, 0, LONGEST],
+    [LONGEST, 0, 2],
+    [2, 0, LONGEST],
+    [6, 0, 6],
+    [7, 0, 9],
+  ].map(pixelOf)
+  for (const pixel of pixels)
+    assert.equal(
+      pixel.aside,
+      asideOf(pixel.frames, pixel.occlusionFrames),
+      `${pixel.frames} and ${pixel.occlusionFrames} frames`,
+    )
+  assert.deepEqual(
+    pixels.map((pixel) => pixel.aside),
+    [false, true, true, true, false],
+    'settled, the occlusion young, the light young, both young, eight frames and ten',
+  )
+})
+
+test('the bit is read by `spAside` alone: every count of the word and its deviation read the same with it up', () => {
+  const code = (words.spFramesOf(3, 0.5, 6) | words.spDeviationOf(0.2)) >>> 0
+  const up = (code | SP_ASIDE) >>> 0
+  assert.ok(words.spAside(up) && !words.spAside(code))
+  for (const read of ['spFramesHeld', 'spFastHeld', 'spOcclusionFramesHeld', 'spDeviationHeld'] as const)
+    assert.equal(words[read](up), words[read](code), read)
+})
+
+test('the filter follows the bit, never the counts: a young pixel whose bit is down is left as the temporal pass wrote it, a settled one whose bit is up gives its own words', () => {
+  const other = { light: 0.5, occlusion: 0.5, frames: 0 }
+  const down = filterField({ light: 1, occlusion: 0.9, frames: 0, aside: false }, other)
+  assert.equal(down.stored, undefined, 'no filtered word')
+  assert.equal(down.setAside, undefined, 'and nothing set aside')
+  const own = { light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 10, aside: true }
+  const up = filterField(own, other)
+  assert.deepEqual(up.setAside, written(own).word)
+  assert.deepEqual(up.stored, written(own).word, 'settled counts: its filtered words are its own, bit for bit')
+})
+
+test('the copy lays the words of the pixels set aside alone, over the listed tiles alone, within the texture', () => {
+  // Set aside: two pixels of the listed tile (2, 2), one of the tile (3, 2) not listed, two of the listed tile (7, 7) and one past the
+  // texture's edge at 62 in it.
+  const aside = ['20,20', '23,21', '24,20', '57,57', '61,61', '62,62']
+  const shading = texture((t) => [0, aside.includes(`${t[0]},${t[1]}`) ? SP_ASIDE | 3 : 3, 0, 0])
+  const source = texture((t) => [t[0], t[1], 7, 9])
+  const target = texture()
+  copyOver(shading, source, target, [[2, 2], [7, 7]], [62, 62])
+  assert.deepEqual([...target.texels.keys()].sort(), ['20,20', '23,21', '57,57', '61,61'])
+  for (const [key, value] of target.texels) assert.deepEqual(value, [...key.split(',').map(Number), 7, 9], key)
+})
+
+test('the lighting reads the filtered words where the bit is up and the history’s elsewhere; the next image’s temporal pass reads the history as it was written', () => {
+  // The pixel set aside amid young neighbours, set aside too, and one settled beside it; the filter run over the whole tile.
+  const own = { light: 1, occlusion: 0.9, frames: 0 }
+  const settled = { light: 0.25, occlusion: 0.75, frames: 8, occlusionFrames: 10 }
+  const beside = [AT[0] + 1, AT[1]]
+  const other = (t: number[]) => (t[0] === beside[0] && t[1] === beside[1] ? settled : { light: 0.5, occlusion: 0.5, frames: 0 })
+  const field = fieldOf(own, other)
+  const before = (t: number[]) => written(t[0] === AT[0] && t[1] === AT[1] ? own : other(t)).word
+  // The history's other turn, which this image's temporal pass read: what the last image kept.
+  const last = texture(() => [1, 2, 3, 4])
+  const youngWords = texture()
+  filterOf(field, { filtered: youngWords, aside: last, whole: true })
+  copyOver(field.shading, youngWords, field.words, [[2, 2]])
+  assert.deepEqual(field.words.load(AT), youngWords.at(AT), 'the filtered words at the pixel set aside')
+  assert.notDeepEqual(field.words.load(AT), before(AT))
+  assert.deepEqual(field.words.load(beside), before(beside), 'the history’s at the settled pixel')
+  // The next image: its turn's texture holds the words set aside, laid back over the history its temporal pass reads.
+  copyOver(field.shading, last, field.words, [[2, 2]])
+  for (let y = 16; y < 24; y++)
+    for (let x = 16; x < 24; x++) assert.deepEqual(field.words.load([x, y]), before([x, y]), `${x}, ${y}`)
 })
 
 test('near a moving object the light is filtered and the settled occlusion kept bit for bit', () => {
@@ -201,7 +375,7 @@ test('the material’s occlusion is taken out of every sample and the pixel’s 
 test('the footprint’s law: the probe tile over √(frames + 1), sixteen taps over frames + 1 from four, a half angle from a radian, faded out at eight frames', () => {
   const { spYoungFootprint } = shaderRun<{
     spYoungFootprint: (frames: number) => { radius: number; taps: number; halfAngle: number; young: number }
-  }>(youngShader([4, 2], true), ['spYoungFootprint'], { sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0] } })
+  }>(youngShader(true), ['spYoungFootprint'], { sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0] } })
   const law = [0, 1, 3, 7, 8, 10].map((n) => spYoungFootprint(n))
   assert.deepEqual(law.map((f) => f.taps), [16, 8, 4, 4, 4, 4])
   law.forEach((f, i) => near(f.radius, 16 / Math.sqrt([0, 1, 3, 7, 8, 10][i] + 1), `radius ${i}`, 1e-6))
@@ -210,16 +384,17 @@ test('the footprint’s law: the probe tile over √(frames + 1), sixteen taps o
   assert.deepEqual(law.map((f) => f.young), [1, 7 / 8, 5 / 8, 1 / 8, 0, 0])
   // A history held to fewer frames than eight is settled at its longest.
   const short = shaderRun<{ spYoungFootprint: (frames: number) => { young: number } }>(
-    youngShader([4, 2], true),
+    youngShader(true),
     ['spYoungFootprint'],
     { sp: { size: [64, 64, 16, 0], counts: [4, 0, 0, 0] } },
   )
   assert.equal(short.spYoungFootprint(4).young, 0)
 })
 
-test('the temporal pass writes a young pixel’s words for the lighting as they are and lists its tile once, the first to mark it', () => {
+test('the temporal pass sets a young pixel’s words aside, stores no more than a settled one, and lists its tile once, the first to mark it', () => {
   const young = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] })
-  assert.deepEqual(young.display, young.word)
+  assert.ok(young.aside)
+  assert.equal(young.stores.size, 3, 'the history’s words, the shading and the depth')
   assert.deepEqual(young.youngTiles.entries, [1 | (1 << 16)], 'the tile (1, 1) of the pixel (10, 10)')
   assert.equal(young.youngTiles.count, 1)
   assert.deepEqual([young.youngTiles.x, young.youngTiles.y], [1, 1], 'one workgroup to dispatch')
