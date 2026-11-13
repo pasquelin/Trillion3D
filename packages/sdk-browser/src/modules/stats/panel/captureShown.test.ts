@@ -7,6 +7,8 @@
 // task's texture holds, blank where the task took none, as the browser's does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { capture } from './capture.ts'
+import { pictureOf } from './captureZip.ts'
 import { drawnWorld, pictureStandIns, settle, videoStandIns } from './capture.fixture.ts'
 import { record } from './record.ts'
 import { series } from './series.ts'
@@ -123,6 +125,30 @@ test('a snap whose image never goes on the canvas within its wait takes the next
   draw(9, 300)
   const { record: kept } = await snapping
   assert.equal(kept.image, 9)
+})
+
+test('a capture taking its last image again keeps of those before it only the one that may still go on the canvas', async (t) => {
+  pictureStandIns(t)
+  const { world, draw, present, nextTask } = drawnWorld()
+  const running = capture(world, () => 'last', (_, canvas) => pictureOf(canvas, 720))
+  await settle()
+  // None goes on the canvas before the next is drawn: each taken again.
+  for (const image of [7, 8, 9]) {
+    nextTask()
+    draw(image, image, true)
+  }
+  // The loop owes one image at most beside the one it draws: 7 never goes there.
+  nextTask()
+  present(9)
+  const { taken, records } = await running
+  assert.deepEqual(
+    taken.map((one) => [one.metrics.image, one.shown]),
+    [
+      [8, false],
+      [9, true],
+    ],
+  )
+  assert.equal(records.length, 2)
 })
 
 test(
