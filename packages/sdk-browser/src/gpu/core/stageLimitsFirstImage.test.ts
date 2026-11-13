@@ -109,14 +109,16 @@ for (const world of [PLAIN_VARIANT, { ...PLAIN_VARIANT, objectShadow: true }] as
     assert.ok(!holdsMotion(layouts.slice(0, built), motion), 'the build makes no motion pipeline')
     assert.ok(holdsMotion(layouts.slice(built), motion), 'the images make the motion pipelines')
     withinDefaults(layouts, 'the blend programs at their first images')
-    // The fragment stage's storage buffers are the blend group's eight (`blendLayoutEntries`): no
-    // group a stage binds past it adds one.
-    let fragmentStorage = 0
+    // Each stage's storage buffers are the blend group's eight (`blendLayoutEntries`): no group a stage
+    // binds past it adds one — the layers' motion pass's vertex stage reads the cut's poses as two
+    // record tables (`layerMotionLayout`), sampled textures `withinDefaults` counts with the others.
+    const storage = { Fragment: 0, Vertex: 0 }
     for (const layout of layouts)
       for (const { limit, kind, count } of stageBindingCounts(layout))
-        if (limit === 'maxStorageBuffersPerShaderStage' && kind.endsWith('Fragment'))
-          fragmentStorage = Math.max(fragmentStorage, count)
-    assert.equal(fragmentStorage, 8)
+        for (const stage of ['Fragment', 'Vertex'] as const)
+          if (limit === 'maxStorageBuffersPerShaderStage' && kind.endsWith(stage))
+            storage[stage] = Math.max(storage[stage], count)
+    assert.deepEqual(storage, { Fragment: 8, Vertex: 8 })
   })
 
 test("the front stages that cut the water's surface fit WebGPU's default limits at every output", async () => {
