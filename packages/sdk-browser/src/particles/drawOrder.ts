@@ -5,13 +5,14 @@
 // `gpu/poolSort.ts`).
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { translucencyPassBit } from '../blend/translucencyPasses.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 type Vec = ArrayLike<number>
 
 /** Each listed pool's key, and the lists a merge writes into, kept from image to image. */
 const keys: number[] = [],
   spareKeys: number[] = [],
-  spare: ParticlePool[] = []
+  spare: ParticlePool[] = frameRecord([])
 
 /** Whether `pool` draws: it has particles alive — paused or not —, in one of the set of passes
  *  `passes` (`translucencyPassBit`) where one is given. */
