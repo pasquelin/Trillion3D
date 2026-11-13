@@ -2,7 +2,36 @@
 // level and the two phases; sides drawn at two phases end by name (#1598).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { abPairs, pairRows, pixelsApart, refuseAbPhases } from './abPairs.ts'
+import {
+  abPairs,
+  pairRows,
+  pixelsApart,
+  refuseAbCensus,
+  refuseAbPhases,
+  sideCensus,
+} from './abPairs.ts'
+
+test('each side’s census is said by segment; sides that drew two scenes end by name', () => {
+  const drew = (clusters: number) => ({
+    segments: [
+      { name: 'walk', census: { objects: 40, clusters } },
+      { name: 'still', census: { objects: 40, clusters: 9000 } },
+    ],
+  })
+  const same = sideCensus(drew(9000), drew(9500))
+  assert.deepEqual(same.lines.slice(0, 3), [
+    '## What each side drew',
+    '',
+    '- walk: A objects 40, clusters 9000; B objects 40, clusters 9500',
+  ])
+  assert.deepEqual(same.moved, [])
+  assert.doesNotThrow(() => refuseAbCensus(same.moved))
+  const half = sideCensus(drew(9000), drew(4000))
+  assert.deepEqual(half.moved, ['walk: clusters 9000→4000'])
+  assert.throws(() => refuseAbCensus(half.moved), {
+    message: 'BENCH_AB_CENSUS: the two sides drew two scenes in 1 segments:\nwalk: clusters 9000→4000',
+  })
+})
 
 /** A 2×2 image whose red channel is `reds`, alpha whole. */
 const image = (reds: number[]) => ({
