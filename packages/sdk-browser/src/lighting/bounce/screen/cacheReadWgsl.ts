@@ -78,9 +78,9 @@ fn spCacheKeepFacing(P:vec3f,N:vec3f){
 
 const cacheGatherWgsl = (scope: CacheGatherScope) =>
   scope === 'workgroup'
-    ? `/** The probes round \`P\` the workgroup reads, found by its lanes: a lane the corner of its rank. */
-fn spCacheGather(P:vec3f,lane:u32){
- let cover=cacheCoverage(P,0.0);
+    ? `/** The probes round \`P\` the workgroup reads, found by its lanes: a lane the corner of its rank, in the level drawn by \`random\` (\`cacheCoverage\`). */
+fn spCacheGather(P:vec3f,lane:u32,random:f32){
+ let cover=cacheCoverage(P,random);
  if(lane==0u){
   spCacheHeld(cover,P);
  }

@@ -4,7 +4,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { bitAt } from '../../../../../math/src/wgsl/integer.ts'
 import { fourRooksJitter, interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
-import { BOUNCE_CELLS_WGSL, BOUNCE_GRID_STRUCTS_WGSL } from '../gridWgsl.ts'
+import { BOUNCE_CELLS_WGSL, BOUNCE_GRID_STRUCTS_WGSL, CACHE_DITHER_MOST } from '../gridWgsl.ts'
 import { MARK_IMAGE_BINDINGS as I, MARK_PROBES_BINDINGS as P, POOL_PARAMS } from './poolLayout.ts'
 
 /** Threads along a side of a workgroup of the mark pass over the image. */
@@ -94,7 +94,8 @@ export const markImageGroups = (size: readonly number[], mark: number, interpola
  * THE MARK PASS OVER THE SCREEN PROBES the last image cast: a thread a probe of the atlas of their records (`source.z` along a row, `source.w`
  * rows), those that stand on a lit surface — the uniform ones, the first `source.x`, and the adaptive ones placed, at most `source.y` of
  * the count the placement kept — marking the point they stand on (`markPoint`), as the screen probes mark the cells of the radiance
- * cache they read.
+ * cache they read: in the finest level that holds it and, where that level's edge fades, in the one past it too (drawn at
+ * `CACHE_DITHER_MOST`), which the probes' rays read by the share their number (`spCacheDither`) gives it.
  */
 export const MARK_PROBES_SHADER = wgslProgram(
   `@group(0) @binding(${P.grid}) var<uniform> bounce:BounceGrid;
@@ -109,7 +110,9 @@ fn markProbes(@builtin(global_invocation_id) id:vec3u){
  let record=textureLoad(probeInfo,vec2i(id.xy),0);
  // A probe on no lit surface has a signed depth below zero.
  if(record.w<=0.0){return;}
+ // Where two levels share the answer the probe's rays read either, by the number they draw it with (\`spCacheDither\`): both are marked.
  markPoint(record.xyz);
+ markPointBiased(record.xyz,${CACHE_DITHER_MOST},0u);
 }`,
   [markPoint(P.marks)],
 )

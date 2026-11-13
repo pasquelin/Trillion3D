@@ -139,7 +139,7 @@ fn traceMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) 
  let bias=sp.scene.x;
  let start=probe.P+(normal+d)*bias;
  let begin=max(sp.motion.w,missed-2.0*bias);
- let reach=min(spLocalReach(probe.P),farthest);
+ let reach=min(spLocalReachBiased(probe.P,0u,spCacheDither(index)),farthest);
  if(begin>=reach){return;}
  let pixel=probePixels[index];
  let traced=MsdfRay(start*100.0,d,begin*100.0,reach*100.0,true,0.0,true,vec2f(spRayNoiseTexel(index,t)));

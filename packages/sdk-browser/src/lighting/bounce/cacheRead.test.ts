@@ -108,7 +108,7 @@ function cacheScene(
           : (t as typeof finalMap).load(at, a ?? b ?? 0),
     }
     const kit = shaderRun<{
-      spCacheGather: (P: number[], lane: number) => void
+      spCacheGather: (P: number[], lane: number, random: number) => void
       spCacheGatherOwn: (P: number[]) => void
       spCacheGatherOwnBiased: (P: number[], bias: number, random: number) => void
       spCacheGatherFacing: (P: number[], N: number[], random: number) => void
@@ -140,7 +140,7 @@ function cacheScene(
       globals,
     )
     const P = [0.3, 0.4, 0.2]
-    if (scope === 'workgroup') for (let lane = 0; lane < 8; lane++) kit.spCacheGather(P, lane)
+    if (scope === 'workgroup') for (let lane = 0; lane < 8; lane++) kit.spCacheGather(P, lane, 0)
     else if (facing) kit.spCacheGatherFacing(P, facing, 0)
     else if (bias) kit.spCacheGatherOwnBiased(P, bias, 0)
     else kit.spCacheGatherOwn(P)
