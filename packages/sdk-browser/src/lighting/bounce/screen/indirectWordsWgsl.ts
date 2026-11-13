@@ -6,7 +6,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { packSharedLight } from '../../../gpu/core/smallFloatWgsl.ts'
+import { packLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
 
 /** Where the writer of the lighting's words binds what it reads and writes, in group 0. */
@@ -87,7 +87,7 @@ fn indirectWords(@builtin(global_invocation_id) id:vec3u){
  if(total<=1e-6){textureStore(wordsOut,at,vec4u(0u));return;}
  let inverse=1.0/total;
 ${bent ? ' let word=textureLoad(open,min(id.xy/vec2u(max(source.w,1u)),textureDimensions(open)-vec2u(1)),0).r;\n let bent=select(spBentPack(N),word,word!=0u);' : ' let bent=spBentPack(N*max(openness*inverse,1.0/255.0));'}
- textureStore(wordsOut,at,vec4u(packSharedLight(irradiance*inverse*PI*bitcast<f32>(source.z),0.5),packSharedLight(specular*inverse*bitcast<f32>(source.z),0.5),0u,bent));
+ textureStore(wordsOut,at,vec4u(packLight(irradiance*inverse*PI*bitcast<f32>(source.z)),packLight(specular*inverse*bitcast<f32>(source.z)),0u,bent));
 }`,
-    [packSharedLight, makeFinite3, PI, SP_BENT_WGSL],
+    [packLight, makeFinite3, PI, SP_BENT_WGSL],
   )

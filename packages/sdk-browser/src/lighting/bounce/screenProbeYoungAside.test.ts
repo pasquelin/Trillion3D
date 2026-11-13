@@ -215,7 +215,7 @@ test('the view of the history’s frames gives the lighting a pixel’s counts i
     const occlusion = words.spBentUnpack(word[3])
     near(occlusion[3], 1, 'all open: the lighting reads its light')
     near(occlusion[1], 1, 'along its normal')
-    return words.unpackSharedLight(word[0]).map((c) => c * exposure)
+    return words.unpackLight(word[0]).map((c) => c * exposure)
   }
   // Two images of light, the longest of occlusion: red a fifth, green full, blue where the filter stands in; eight: none.
   const cases: [string, number, number[]][] = [

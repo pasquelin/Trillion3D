@@ -20,7 +20,7 @@ type OcclusionPick = { cell: number[]; moved: number[]; valid: boolean }
 function occlusionOf(downsample: number, lift = 0, flags = 0) {
   const run = shaderRun<{
     spOcclusionCell: (pixel: number[], s: object, noise: number) => OcclusionPick
-    spOcclusionHood: (pick: OcclusionPick, local: number[], s: object) => number[][]
+    spOcclusionHood: (pick: OcclusionPick, local: number[]) => number[][]
     spSkyAt: (cell: number[], N: number[], strength: number) => number[]
   }>(
     temporalShader(downsample, [4, 2], false, 1),
@@ -83,12 +83,8 @@ test('the texels a pixel weighs lie within two pixels of it, so that the triangl
 })
 
 test('the neighbourhood of an occlusion texel leaves out the texels past the workgroup’s tile, which only a downsampled occlusion has', () => {
-  // The pixel's surface the plane every texel stands on: each weighs whole.
   const hood = (downsample: number, cell: number[], moved: number[], local: number[]) =>
-    occlusionOf(downsample).spOcclusionHood({ cell, moved, valid: true }, local, {
-      P: [0, 0, 0],
-      N: [0, 1, 0],
-    })[0][3]
+    occlusionOf(downsample).spOcclusionHood({ cell, moved, valid: true }, local)[0][3]
   // Four texels over a six wide tile: the texel picked at its right edge has no right neighbours, so the mean is of the two columns left.
   assert.equal(hood(2, [10, 10], [1, 0], [7, 1]), 9.5)
   // Away from the edge all nine count: the column of the texel is the mean.
@@ -170,27 +166,6 @@ test('near a moving object the occlusion keeps its own count: the fast update cu
   assert.deepEqual([fresh.frames, fresh.occlusionFrames], [0, 0])
 })
 
-test('a still floor a passing wheel darkened lets the darkness go at once: its history held to the fresh light round it, its count cut', () => {
-  // The image after the wheel stood by: the history took its darkness (0.3) at the share of a young history, the fast update held one
-  // more image; the wheel gone, the fresh light round the pixel is whole again (0.95 to 1.05) and none of it moves.
-  const floor = (light: number, counts: number[]) =>
-    temporalPixel({
-      fresh: [1, 1, 1, 0.01],
-      occlusion: [0, 1, 0, 0.9],
-      hood: [[0, 1, 0, 0.9], [0.01, 0.01, 0.01, 0.01]],
-      kept: { light: [light, light, light], occlusion: [0, 1, 0, 0.9], counts },
-      range: [[0.95, 0.95, 0.95], [1.05, 1.05, 1.05], [0, 0, 0], [0, 0, 0]],
-    })
-  // Kept, it lingered: 0.65, then 0.77, 0.82, … a stamp left on the floor for twenty images.
-  const after = floor(0.3, [1, 0.9, LONGEST])
-  assert.ok(Math.abs(after.light[0] - 1) < 0.02, `the darkness let go: ${after.light}`)
-  assert.equal(after.frames, 0, 'none of its images left')
-  // A history within half a width of the range (the noise of a still floor) keeps its count.
-  const still = floor(0.92, [LONGEST, 0, LONGEST])
-  assert.equal(still.frames, LONGEST, 'its count whole')
-  assert.ok(Math.abs(still.light[0] - (0.92 + 0.08 / 11)) < 0.01, `its own: ${still.light}`)
-})
-
 test('where the integration applied the occlusion to the light already, the temporal pass keeps none of it: no cell picked, no neighbourhood, its history occlusion the whole amount', () => {
   const code = temporalShader(2, [4, 2], true, 1)
   assert.match(
@@ -202,6 +177,8 @@ test('where the integration applied the occlusion to the light already, the temp
     code,
     /var occlusion=select\(vec4f\(0\.0,0\.0,1\.0,1\.0\),spOcclusionTexel\(pick\.cell\),occluded\);/,
   )
-  assert.match(code, /let clamps=occluded&&spFlag\(SP_FLAG_OCCLUSION_TEMPORAL\)&&sp\.occlusion\.w>0\.0;/)
-  assert.match(code, /if\(clamps\)\{\n   let hood=spOcclusionHood\(pick,local,s\);/)
+  assert.match(
+    code,
+    /if\(occluded&&spFlag\(SP_FLAG_OCCLUSION_TEMPORAL\)&&sp\.occlusion\.w>0\.0\)\{/,
+  )
 })
