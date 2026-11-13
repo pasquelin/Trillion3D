@@ -504,9 +504,13 @@ The target, 4 bytes a pixel at the targets' size, is a member of the frame's tar
 layers that draw a motion (`programsMoved`), funded with them before the pools, made with them
 (`buildTargets`) — a set built beside those in place makes its own —, traded and given back with
 them. A need that comes or goes — the temporal pass turned, the first layer, the programs' sorting —
-asks the set again (`targetsFit`), the set in place drawn in meanwhile; no frame makes, frees or counts it. A plan of a size the budget
-refuses for memory is asked again without it (`dropLayerMotion`), and the images drawn at that size
-follow no layer's motion. It is bound wherever the set holds it, read by an image whose pass drew it
+asks the set again (`targetsFit`), the set in place drawn in meanwhile; no frame makes, frees or
+counts it. A plan the budget refuses for the target's bytes — the room it holds takes the plan
+without it (`motionCoversRefusal`) — is asked again at that size without it (`dropLayerMotion`), the
+temporal history and the display shown kept, until the scale's memory wait is out
+(`memoryRefused`, doubled at each refusal), when the plan counts it again; the images drawn
+meanwhile follow no layer's motion. A larger deficit, or the device's own refusal, is the plan's own:
+the scale steps down or waits. It is bound wherever the set holds it, read by an image whose pass drew it
 (`TaaView.layers`), so the analysis's groups stay from a moving image to a still one; the layers
 drawn smaller keep it unwritten. Cost on a moving image: each
 layer's vertices and fragments drawn once more, the target cleared and each covered pixel writing 4
