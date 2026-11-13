@@ -65,7 +65,8 @@ test('every item retired, a new light key holds no frame and widens no scope, it
 test('every item retired, a frame entry asks no sorted translucency buffer, no frame waiting on the device; one drawn, it asks them', async () => {
   const { device } = fakeDevice()
   for (const pipeline of oitCombinePipelines(device)) await pipeline.prepare()
-  const gpu = { translucency: { extent: [64, 32] } }
+  // The view's buffers are held under its key (`viewKey`).
+  const gpu = { translucency: { extent: [64, 32] }, viewKey: {} }
   const rt = {
     context: {},
     run: { gate: { resourcesChanged: () => undefined } },
