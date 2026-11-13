@@ -74,8 +74,7 @@ export function temporalPixel(
   const historyOut = {},
     shadingOut = {},
     keptDepthOut = {},
-    shortOut = {},
-    lightIn = {}
+    shortOut = {}
   // The marks of the 8 × 8 tiles of the image, and their list.
   const youngMarks = new Array<number>(64).fill(0)
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
@@ -98,9 +97,6 @@ export function temporalPixel(
       shortOut,
       youngMarks,
       youngTiles,
-      lightIn,
-      roughIn: {},
-      backIn: {},
       spSurfaceAt: () => ({ lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
       spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
       spOcclusionTexel: () => pixel.occlusion,
@@ -116,7 +112,8 @@ export function temporalPixel(
       }),
       spHistoryKept: () => kept?.counts ?? [0, 0, 0],
       blueNoiseScalar: () => 0.5,
-      textureLoad: (texture: object) => (texture !== lightIn ? [0, 0, 0, 0] : pixel.fresh),
+      spFreshOf: () => ({ light: pixel.fresh, rough: [0, 0, 0], back: [0, 0, 0] }),
+      textureLoad: () => [0, 0, 0, 0],
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
     },

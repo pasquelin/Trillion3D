@@ -77,9 +77,7 @@ const pair = () => [{}, {}]
 
 /** The resources one closure set holds. */
 const own = () => ({
-  light: {},
-  rough: {},
-  back: {},
+  integrated: {},
   occlusion: {},
   offsets: {},
   shortRangeGi: {},
@@ -121,9 +119,7 @@ test('a group set is made again when an input comes back after another, never th
     counts: {},
     pixels: {},
     normal: {},
-    light: {},
-    rough: {},
-    back: {},
+    integrated: {},
     occlusion: {},
     info: pair(),
     history: pair(),
