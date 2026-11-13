@@ -25,9 +25,9 @@ const dir = (t: TestContext) => {
   t.after(() => rmSync(at, { recursive: true, force: true }))
   return at
 }
-const census = { objects: 12, clusters: 9000 }
-const seen = (image: string, drawn = census) =>
-  ['p-f0', 'p-f1', 'p-f2', 'p-f3'].map((shot) => ({ shot, image, census: drawn }))
+const census = { nodes: 12, refused: 0, clusters: 9000 }
+const seen = (image: string, drawn = census, refusals: string[] = []) =>
+  ['p-f0', 'p-f1', 'p-f2', 'p-f3'].map((shot) => ({ shot, image, census: drawn, refusals }))
 const run = (file: string, setsThresholds = false, live = false) => ({
   file,
   page: 'p',
@@ -54,13 +54,38 @@ test('references that look otherwise, or drew another census, end the run by nam
   assert.equal(half.findings.length, 3)
   assert.match(half.findings[0], /^p-f0: 50\.0 % of the cells moved past 8 levels, the worst \(0, 0\) by 70; the mean -29\.2 %/)
   assert.ok(existsSync(join(at, 'anchor-p-f0.png')), 'the picture beside the run')
-  const drawn = holdToAnchor(anchor, seen('ref', { objects: 12, clusters: 4000 }), { decode })
+  const fewer = { nodes: 12, refused: 0, clusters: 4000 }
+  const drawn = holdToAnchor(anchor, seen('ref', fewer), { decode })
   assert.match(drawn.findings[0], /the census moved: clusters 9000→4000$/)
   assert.deepEqual(
-    holdToAnchor(anchor, seen('ref', { objects: 12, clusters: 4000 }), { decode, census: false }).findings,
+    holdToAnchor(anchor, seen('ref', fewer), { decode, live: true }).findings,
     [],
-    'an A/A’s live images are held by their look alone',
+    'an A/A’s live images, at their own scale, are held by the words no scale moves',
   )
+  const gone = holdToAnchor(anchor, seen('ref', { nodes: 11, refused: 0, clusters: 4000 }), {
+    decode,
+    live: true,
+  })
+  assert.match(gone.findings[0], /the census moved: nodes 12→11$/, 'by those words too')
+})
+
+test("a world that could not draw what the anchor's drew ends the run by name before its look is read", (t) => {
+  const file = join(dir(t), 'p-walk.anchor.json')
+  const small = ['small box: cut failed']
+  // No anchor: anything the world could not draw.
+  assert.throws(() => holdRunToAnchor(run(file), seen('ref', census, small), '', decode), {
+    message: 'BENCH_WORLD_REFUSED: the references: the world could not draw 1 things it was asked: small box: cut failed',
+  })
+  writeAnchor(file, makeAnchor(run(file), seen('ref'), decode))
+  for (const live of [false, true])
+    assert.throws(
+      () => holdRunToAnchor(run(file, false, live), seen('ref', { ...census, refused: 1 }, small), '', decode),
+      /^Error: BENCH_WORLD_REFUSED: .*its anchor drew: small box: cut failed$/,
+    )
+  // An anchor written while the world refused it lets the runs refuse it too, and says so.
+  const lines = rewriteAnchor(run(file), seen('ref', { ...census, refused: 1 }, small), '', decode)
+  assert.equal(lines.at(-1), 'anchor: WRITTEN WHILE THE WORLD COULD NOT DRAW 1 things, which the runs held to it may refuse too: small box: cut failed')
+  assert.match(holdRunToAnchor(run(file), seen('ref', { ...census, refused: 1 }, small), '', decode), /hold to/)
 })
 
 test('a run holds its images to the anchor, says a path with none, and writes it with the thresholds alone', (t) => {
@@ -89,7 +114,10 @@ test('a change of look is anchored again only when asked, the moves said', (t) =
     'anchor: against the one of e6f4a9e896, 3 of 3 instants moved',
   ])
   assert.match(lines[2], /^anchor: moved p-f0: 50\.0 % of the cells/)
-  assert.equal(lines.at(-1), `anchor: p-f3 census ${JSON.stringify(census)}`)
+  assert.deepEqual(lines.slice(-2), [
+    `anchor: p-f3 census ${JSON.stringify(census)}`,
+    'anchor: the world refused nothing',
+  ])
   assert.deepEqual(holdToAnchor(readAnchor(file)!, seen('half'), { decode }).findings, [], 'the new look')
   assert.equal(readAnchorAsk(undefined, 'judged'), false)
   assert.equal(readAnchorAsk('write', 'judged'), true)

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { firstDiffering } from '../capture/phase.ts'
-import { censusMoves, censusText, type Census } from '../ghost/census.ts'
+import { censusMoves, censusText, newRefusals, type Census } from '../ghost/census.ts'
 
 /** A capture as the pairs read it (`Capture`). */
 type Shot = { shot: string; path: string; phase?: string }
@@ -66,7 +66,7 @@ export const pairRows = (pairs: ReturnType<typeof abPairs>) =>
   ])
 
 /** A play as the census check reads it: its segments and what each drew at its end. */
-type Drawn = { segments: readonly { name: string; census?: Census }[] }
+type Drawn = { segments: readonly { name: string; census?: Census; refusals?: string[] }[] }
 
 /**
  * What each side drew, segment by segment (`../ghost/census.ts`): the lines a report says — a frame
@@ -75,14 +75,32 @@ type Drawn = { segments: readonly { name: string; census?: Census }[] }
  */
 export function sideCensus(a: Drawn, b: Drawn) {
   const lines = ['## What each side drew', '']
-  const moved: string[] = []
+  const moved: string[] = [],
+    refused: string[] = []
   for (const segment of a.segments) {
     const other = b.segments.find(({ name }) => name === segment.name)
     const words = segment.census && other?.census ? censusMoves(segment.census, other.census) : []
     lines.push(`- ${segment.name}: A ${censusText(segment.census)}; B ${censusText(other?.census)}`)
+    // What either side could not draw: no A/B has an anchor to excuse it, and two sides that both
+    // miss a mesh compare alike a scene that is not the page's.
+    for (const [side, said] of [
+      ['A', newRefusals([], segment.refusals ?? [])],
+      ['B', newRefusals([], other?.refusals ?? [])],
+    ] as const)
+      if (said.length) {
+        lines.push(`  - ${side} could not draw: ${said.join('; ')}`)
+        refused.push(`${segment.name}: ${side} could not draw ${said.join('; ')}`)
+      }
     if (words.length) moved.push(`${segment.name}: ${words.join(', ')}`)
   }
-  return { lines: [...lines, ''], moved }
+  return { lines: [...lines, ''], moved, refused }
+}
+
+/** Refuses by name sides one of which could not draw what the other drew (`BENCH_WORLD_REFUSED`),
+ *  their report written first. */
+export function refuseSideRefusals(refused: readonly string[]) {
+  if (refused.length)
+    throw new Error(`BENCH_WORLD_REFUSED: ${refused.slice(0, 4).join('\n')}`)
 }
 
 /** Refuses by name sides that drew two scenes (`BENCH_AB_CENSUS`), their report written first. */

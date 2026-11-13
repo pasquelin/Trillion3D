@@ -14,10 +14,13 @@ import { truthRefusals, truthSection } from '../truth/truthText.ts'
 import { ghostSection } from './ghostText.ts'
 import type { GhostBlock } from './ghostRun.ts'
 
-/** A segment's census as its table cell: objects · clusters · triangles, `—` where none was read. */
+/** A segment's census as its table cell: nodes · clusters · triangles · refused, `—` where none was
+ *  read. */
 const drawnScene = (census: Record<string, number> | undefined) =>
   census
-    ? [census.objects, census.clusters, census.triangles].map((n) => n ?? '—').join(' · ')
+    ? [census.nodes, census.clusters, census.triangles, census.refused]
+        .map((n) => n ?? '—')
+        .join(' · ')
     : '—'
 
 export const ms = (value: number | null | undefined, digits = 2) =>
@@ -138,7 +141,7 @@ export function reportText(
         'drew',
         'held empty (answer)',
         'programs asked',
-        'scene drawn (objects · clusters · triangles)',
+        'scene drawn (nodes · clusters · triangles · could not draw)',
       ],
       report.segments.map((s) => [
         (s.measured ? s.name : `${s.name} (unmeasured)`) + (heldEmpty(s) ? ' HELD EMPTY' : ''),
