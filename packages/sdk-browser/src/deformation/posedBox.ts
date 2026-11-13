@@ -21,8 +21,9 @@ const f32Down = (value: number) => -f32Up(-value)
 
 /**
  * The box of joints `0..joints` of the palette at `at` of `palette` over their rest balls `reach`,
- * written as `lo.xyz, hi.xyz` at `out[o..o+6]`. Returns false, `out` untouched, where it bounds
- * nothing: no joint, a ball missing for a joint, a palette or a ball that is not finite.
+ * written as `lo.xyz, hi.xyz` at `out[o..o+6]`. The balls stop at the highest joint that weighs a
+ * vertex (`joint_balls`): a joint past them moves none, as `paletteReach` reads them. Returns false,
+ * `out` untouched, where it bounds nothing: no ball, a palette or a ball that is not finite.
  */
 export function posedBallBox(
   palette: ArrayLike<number>,
@@ -32,7 +33,8 @@ export function posedBallBox(
   out: Float32Array,
   o = 0,
 ) {
-  if (joints <= 0 || reach.length < joints * 4) return false
+  const balls = Math.min(joints, Math.floor(reach.length / 4))
+  if (!(balls > 0)) return false
   let lx = Infinity,
     ly = Infinity,
     lz = Infinity,
@@ -40,7 +42,7 @@ export function posedBallBox(
     hy = -Infinity,
     hz = -Infinity,
     most = 0
-  for (let j = 0; j < joints; j++) {
+  for (let j = 0; j < balls; j++) {
     const m = at + j * PALETTE_FLOATS,
       q = j * 4
     const cx = reach[q],
