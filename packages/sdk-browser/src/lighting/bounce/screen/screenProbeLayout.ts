@@ -70,11 +70,11 @@ export const SCREEN_PROBE_FORMATS = {
    *  was written, and the noise its light shows from image to image (the mean of how far each image's lay from the history, over the
    *  history), two half floats in a word (`pack2x16float`); none where the pixel held nothing. */
   short: 'r32uint',
-  /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each, four words (`spIntegratedWords`): the light's red and
-   *  green, then its blue and the share of it that moves (an eight-bit number), as half floats (`pack2x16float`), then the rough specular light and the light
-   *  at the back, each an 11-11-10 word (`packLight`). One texel, one of the temporal pass's sixteen sampled textures where they were three: the light's
-   *  short memory and, where the integration is downsampled, the offsets read as a sampled texture take the two left, the stage's storage textures held to
-   *  WebGPU's four. */
+  /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each, four words: the light as an 11-11-10 word (`packLight`,
+   *  which it is already, `spStored`), the share of it that moves (an eight-bit number) and the relative deviation of the four probes it read (`noise`) as
+   *  two half floats (`pack2x16float`), then the rough specular light and the light at the back, each an 11-11-10 word. One texel, one of the temporal
+   *  pass's sixteen sampled textures where they were three: the light's short memory and, where the integration is downsampled, the offsets read as a
+   *  sampled texture take the two left, the stage's storage textures held to WebGPU's four. */
   integrated: 'rgba32uint',
   /** Where a pixel reads the integration's texels where it runs at a reduction (`screenProbeIntegrateDownsampleFactor`), a word a pixel: the stochastic offset in the
    *  four texels round the pixel (`x` in bit 0, `y` in bit 1) and, in bit 2, whether the four could stand for the pixel at all (`stochasticWgsl.ts`). */
