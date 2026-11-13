@@ -20,7 +20,8 @@ const OVERSCAN = REJECT_SHADING_OVERSCAN
  *  a subgroup of the tile's width (`wave`), through the subgroup, with the rejection of the last
  *  image's history as its entry makes it — the input and the history held to each other, then
  *  measured — a function of its own, the entry's text (`heldMeasured`); and the same after the flicker
- *  measure, whose error widens the clamp where the level rejects by it (`flickerHeldMeasured`). */
+ *  measure, whose error widens the clamp where the level rejects by it, with that error
+ *  (`flickerHeldMeasured`). */
 export const measureProgramOf = (format: GPUTextureFormat, half = false, wave?: Wave) => {
   const program = wgslSource(rejectShadingShader(format, half, wave))
   const hold =
@@ -34,11 +35,12 @@ fn heldMeasured(exposedInput:PxW3,exposedHistory:PxW3,cellError:${of(F)},relax:$
 ${hold}
  return measured;
 }
-fn flickerHeldMeasured(pixel:${of('vec2i')},word:${of('u32')},opaque:${of('vec3f')},layers:${of('vec4f')},back:${of('vec2f')},writes:${of('bool')},relax:${of(F)},exposedInput:PxW3,exposedHistory:PxW3)->Measured{
+struct HeldFlicker{blend:${of(F)},error:${of(F)}}
+fn flickerHeldMeasured(pixel:${of('vec2i')},word:${of('u32')},opaque:${of('vec3f')},layers:${of('vec4f')},back:${of('vec2f')},writes:${of('bool')},relax:${of(F)},exposedInput:PxW3,exposedHistory:PxW3)->HeldFlicker{
  let flick=measureFlicker(pixel,pixel,writes,word,opaque,opaque,layers,back,relax,false,1.0);
  let cellError=flick.error;let relaxing=false;
 ${hold}
- return measured;
+ return HeldFlicker(measured.blend,cellError);
 }`
 }
 
@@ -68,6 +70,11 @@ const MOVED = 5
 /** The side, in texels, of the blocks whose flicker history says they flickered or not. */
 const FLICKER_BLOCK = 8
 
+/** Whether the texel at (`x`, `y`) of the moving field lies in a block whose flicker history says it
+ *  flickered: a third of the blocks. */
+export const flickeredAt = (x: number, y: number) =>
+  hashOf(Math.floor(x / FLICKER_BLOCK), Math.floor(y / FLICKER_BLOCK), 6) < 1 / 3
+
 /** A moving field: a perceptual level a channel — a slow wave over blocks of four texels of hashed
  *  levels —, the history the same field `MOVED` texels to the left (the image moved right), and the
  *  flicker history of a surface that flickered over a third of the blocks of `FLICKER_BLOCK` — small
@@ -88,15 +95,14 @@ export const movingField = (x: number, y: number): FieldTexel => {
     history: before.map((g) => g * g),
     opaque: now.map((g) => (0.17 * g) / (1 - g)),
     luma: Math.sqrt(mean(now)),
-    past:
-      hashOf(Math.floor(x / FLICKER_BLOCK), Math.floor(y / FLICKER_BLOCK), 6) < 1 / 3
-        ? [
-            Math.sqrt(mean(before)),
-            ((1 + 0.04 * (hashOf(x, y, 7) - 0.5)) * 127) / 255,
-            0.1 * hashOf(x, y, 8),
-            0.3 * hashOf(x, y, 9),
-          ]
-        : [Math.sqrt(mean(before)), 127 / 255, 0, 0],
+    past: flickeredAt(x, y)
+      ? [
+          Math.sqrt(mean(before)),
+          ((1 + 0.04 * (hashOf(x, y, 7) - 0.5)) * 127) / 255,
+          0.1 * hashOf(x, y, 8),
+          0.3 * hashOf(x, y, 9),
+        ]
+      : [Math.sqrt(mean(before)), 127 / 255, 0, 0],
   }
 }
 
@@ -138,8 +144,11 @@ type Measures = {
     relax: number[],
     input: number[][],
     history: number[][],
-  ) => { blend: number[] }
+  ) => Lane
 }
+
+/** A lane's rows' blends and the flicker error the rejection was handed (zero, the measure off). */
+type Lane = { blend: number[]; error: number[] }
 
 /** How a run is made: the program (`measureProgramOf`), the field and its side, whether the flicker
  *  measure runs, and the network's place of a cell where it is not the program's. */
@@ -158,10 +167,11 @@ const squareLanes = (side: number) =>
     row: Math.floor(lane / side) * ROWS,
   }))
 
-/** The blend of each texel of the square of `side` texels a side at `origin` in the field, its lanes
- *  run together, the network's place of a cell `networkAt` where given (else the run's, else the
- *  program's); a texel's load held in the field, as the screen's (`pixel`, `rejectionWgsl.ts`). */
-function squareBlends(
+/** The blend and the flicker error handed to the rejection of each texel of the square of `side`
+ *  texels a side at `origin` in the field, row by row, its lanes run together, the network's place of
+ *  a cell `networkAt` where given (else the run's, else the program's); a texel's load held in the
+ *  field, as the screen's (`pixel`, `rejectionWgsl.ts`). */
+function squareMeasures(
   run: FieldRun,
   origin: readonly [number, number],
   side: number,
@@ -170,7 +180,7 @@ function squareBlends(
   const { program, field, size, flicker } = run
   const held = (v: number) => Math.min(Math.max(v, 0), size - 1)
   const scope = scopeOf(field, flicker, networkAt ?? run.networkAt)
-  const columns = inLockstep<Measures, number[]>(
+  const columns = inLockstep<Measures, Lane>(
     program,
     [flicker ? 'flickerHeldMeasured' : 'heldMeasured'],
     scope,
@@ -194,23 +204,25 @@ function squareBlends(
             none,
             input,
             history,
-          ).blend
-        : measures.heldMeasured(input, history, none, none, false).blend
+          )
+        : { blend: measures.heldMeasured(input, history, none, none, false).blend, error: none }
     },
     squareLanes(side),
   )
-  const blends = Array<number>(side * side)
+  const blend = Array<number>(side * side),
+    error = Array<number>(side * side)
   squareLanes(side).forEach(({ x, row }, lane) =>
-    columns[lane].forEach((blend, r) => {
-      blends[(row + r) * side + x] = blend
+    columns[lane].blend.forEach((b, r) => {
+      blend[(row + r) * side + x] = b
+      error[(row + r) * side + x] = columns[lane].error[r]
     }),
   )
-  return blends
+  return { blend, error }
 }
 
 /** The blend of each texel of the tile at `origin` in the field, row by row: one workgroup's. */
 export const tileBlends = (run: FieldRun, origin: readonly [number, number]) =>
-  squareBlends(run, origin, TILE)
+  squareMeasures(run, origin, TILE).blend
 
 /** The blend of each texel of the field as the workgroups write it, and the place of each texel in
  *  the tile that wrote it (its distance to that tile's nearest edge). */
@@ -237,17 +249,20 @@ export function tiledBlends(run: FieldRun) {
   return { blends, inTile }
 }
 
-/** The blend of each texel of the field run untiled: one square of lanes `margin` texels wider than
- *  the field each side, its network the square's own memory, which no written texel's reach leaves. */
-export function untiledBlends(run: FieldRun, margin: number) {
+/** The blend of each texel of the field run untiled, and the flicker error it was handed: one square
+ *  of lanes `margin` texels wider than the field each side, its network the square's own memory,
+ *  which no written texel's reach leaves. */
+export function untiledMeasures(run: FieldRun, margin: number) {
   const side = run.size + 2 * margin
-  const square = squareBlends(run, [-margin, -margin], side, (x, y, s) => {
+  const square = squareMeasures(run, [-margin, -margin], side, (x, y, s) => {
     const held = (v: number) => Math.min(Math.max(v, 0), side - 1)
     return s * side * side + held(y) * side + held(x)
   })
-  return Array.from({ length: run.size * run.size }, (_, at) => {
-    const x = at % run.size,
-      y = Math.floor(at / run.size)
-    return square[(y + margin) * side + x + margin]
-  })
+  const inField = (of: number[]) =>
+    Array.from({ length: run.size * run.size }, (_, at) => {
+      const x = at % run.size,
+        y = Math.floor(at / run.size)
+      return of[(y + margin) * side + x + margin]
+    })
+  return { blends: inField(square.blend), errors: inField(square.error) }
 }
