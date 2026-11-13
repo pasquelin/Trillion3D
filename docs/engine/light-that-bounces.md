@@ -257,17 +257,27 @@ Screen's answer to a ray = last lit image at the texel hit lands in, one level-0
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
 Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
 factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
-a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). History read
-from the hit holds `reflectionMaxFramesAccumulated` images; at full resolution one read from the
-surface, and a true mirror's (roughness 0) whichever, two, widening to it with top-layer roughness
-over 0.05 (`temporalMostImages`): the temporal anti-aliasing refuses a reflection that moves unlike its
-surface, so in motion a near mirror's noise is averaged here or nowhere. A reflected object's
-motion is unknown: its history is read where a still one's would lie, held to the neighbourhood by
-the clamp.
+a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). A point
+within 1/256 of a pixel of a texel's centre (a still view) reads that texel alone, one load, not four.
+History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
+to it with top-layer roughness over 0.05 (`reflectionMaxFrames`), for a history read from the surface,
+which a mirror's reflection moves unlike, and for a true mirror's (roughness 0) whichever. A near
+mirror's (0 < r < 0.05) hit earns more only where its motion is known (`temporalHitMotion`): still (its
+pixel's vector moves by the camera alone, or its ray met nothing) or followed (the screen shows it
+moving: its motion, back to the world through this image's view, mirrored across the mirror's plane,
+its history read where its image stood). Off the screen, behind something, on a mirror that moves by
+itself or on the front layer, which has no vector, it keeps the short law. A known hit's history is
+read through the temporal resolve's five-tap Catmull-Rom (`catmullRomTaps`), twelve texels loaded
+(`temporalSharpRead`), and holds 1 + 2.52 (n − 1) images for the short law's n, the setting's at most
+(`temporalMostImages`): as sharp in steady motion as the short law read bilinearly. The temporal
+anti-aliasing refuses a reflection that moves unlike its surface, so in motion a near mirror's noise
+is averaged here or nowhere.
 Last filter (`bilateralRadius`) runs on a noisy pixel or a young one (fewer images than
 `reflectionBilateralDisocclusionFrames`), over its lobe's footprint on screen: hit distance × 3 r²
-over a pixel at depth plus hit distance, held to `reflectionBilateralRadius`, a pixel at least while
-young, none for a true mirror; a settled pixel whose footprint is under a pixel keeps its own. Rays,
+over a pixel at depth plus hit distance, by the one rule of a filter's radius
+(`reflectionFilterRadius`): held to `reflectionBilateralRadius`, a pixel at least while young, none for
+a true mirror; a settled pixel whose footprint is under a pixel keeps its own. The traced
+translucency's filter takes the same rule over its own lobe's term (the radius times saturate(8 r)). Rays,
 resolve and filter read top-layer roughness pulled toward a mirror under `reflectionSmoothBias` (0.1,
 a declared deviation: the reference has none; 0 turns it off), the accumulation as the material gives
 it. A pixel whose lobe casts no ray
