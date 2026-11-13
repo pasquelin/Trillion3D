@@ -1,4 +1,5 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
+import { drawnFor, postedTask } from '../scheduling.ts'
 
 /**
  * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
@@ -20,16 +21,29 @@ const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
  * stops the loop (`error`).
  *
  * One rule paces the ticks themselves: a tick `skip` leaves out — the device still running the
- * images it may hold in flight, or the host's frame cap (`../cadence.ts`) — is no frame: nothing is drawn or asked, and the next tick is asked in
- * its place. Without `skip`, every tick draws.
+ * images it may hold in flight, or the host's frame cap (`../cadence.ts`) — is no frame: nothing is
+ * drawn or asked, and the next tick is asked in its place. Without `skip`, every tick draws.
+ *
+ * A frame whose image goes on the canvas at a later tick's slot (`later`, `../loop/slot.ts`) is
+ * drawn in a task of its own right after the browser's rendering update that follows the tick
+ * (`postedTask`), at its tick's time (`drawnFor`): the canvas's current texture is handed to the
+ * display in that update, so the image the tick put on it is handed before the frame's script
+ * runs, never once that script ends — past the next vsync for a script longer than the rest of the
+ * refresh, the image then shown a refresh late and the one after it never seen. A frame whose image
+ * goes on the canvas with it is drawn in its tick, that image handed in its update. A tick whose
+ * frame is still owed draws it first: no frame is drawn over another's tick.
  */
 export function createExplorerFrameScheduler(inputs: {
   request: (callback: FrameRequestCallback) => number
   cancel: (id: number) => void
-  render: () => void
+  /** Draws the loop's frame, `afterUpdate` where it is drawn after the tick's rendering update. */
+  render: (afterUpdate: boolean) => void
   pending: () => Promise<unknown>
   error: (error: unknown) => void
   skip?: () => boolean
+  /** Whether the frame of the tick that began puts no image on the canvas itself, its image going
+   *  there at a later tick's slot: drawn after the rendering update. */
+  later?: () => boolean
 }) {
   let frame: number | undefined,
     disposed = false,
@@ -37,6 +51,8 @@ export function createExplorerFrameScheduler(inputs: {
     inFlight = 0,
     /** Where the feedbacks are consumed, in the order they were asked. */
     consumed: Promise<void> = Promise.resolve()
+  /** The tick whose frame is drawn after its rendering update, ms; NaN while none is owed. */
+  const owed = new Float64Array([Number.NaN])
   const schedule = () => {
     if (disposed || frame !== undefined) return
     frame = inputs.request(draw)
@@ -53,14 +69,38 @@ export function createExplorerFrameScheduler(inputs: {
     answer.catch(() => {})
     consumed = consumed.then(() => answer.then(() => void inFlight--, fail))
   }
-  function draw() {
+  /** A frame drawn, its feedback asked where a slot is free. */
+  const drawFrame = (afterUpdate: boolean) => {
+    inputs.render(afterUpdate)
+    if (inFlight < FRAMES_IN_FLIGHT) ask()
+  }
+  const drawAfterUpdate = () => drawFrame(true)
+  /** The frame owed after its tick's rendering update drawn, at its tick's time; none, none. */
+  function drawOwed() {
+    const at = owed[0]
+    if (at !== at) return
+    owed[0] = Number.NaN
+    drawnFor(at, drawAfterUpdate)
+  }
+  const afterUpdate = postedTask(() => {
+    if (disposed) return
+    try {
+      drawOwed()
+    } catch (error) {
+      fail(error)
+    }
+  })
+  function draw(time: number) {
     frame = undefined
     if (disposed) return
     try {
+      drawOwed()
       // A tick left out draws nothing; the next one is asked all the same.
       if (!inputs.skip?.()) {
-        inputs.render()
-        if (inFlight < FRAMES_IN_FLIGHT) ask()
+        if (inputs.later?.()) {
+          owed[0] = time
+          afterUpdate.post()
+        } else drawFrame(false)
       }
       schedule()
     } catch (error) {
@@ -71,6 +111,7 @@ export function createExplorerFrameScheduler(inputs: {
     disposed = true
     if (frame !== undefined) inputs.cancel(frame)
     frame = undefined
+    afterUpdate.close()
   }
   return {
     /** Asks a frame now, where none is asked yet: the loop's first, or one after the host changed
