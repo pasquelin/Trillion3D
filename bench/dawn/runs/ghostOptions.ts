@@ -30,8 +30,20 @@ type Values = Record<string, string | boolean | string[] | undefined>
 
 const MODES = { ghost: 'reference', 'ghost-from': 'judged', 'ghost-aa': 'aa' } as const
 
-/** What a ghost run is never played with: a truth, an A/B, a dissect, a profile, no capture. */
-const ALONE = ['truth', 'truth-from', 'ab', 'ab-switch', 'dissect', 'cpu-profile', 'no-capture']
+/** What a ghost run is never played with: a truth, an A/B, a dissect, a profile, no capture; a view
+ *  other than the image its references are of; settings written over the page's, which its
+ *  references never had (#1598). */
+const ALONE = [
+  'truth',
+  'truth-from',
+  'ab',
+  'ab-switch',
+  'dissect',
+  'cpu-profile',
+  'no-capture',
+  'view',
+  'world',
+]
 
 /** The flags named in `values` among `names`, as written. */
 const asked = (values: Values, names: readonly string[]) =>
