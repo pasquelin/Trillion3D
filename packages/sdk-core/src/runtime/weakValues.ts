@@ -10,9 +10,10 @@ export function weakValues<K, V extends object>() {
   const gone = new FinalizationRegistry<K>((key) => {
     if (!values.get(key)?.deref()) values.delete(key)
   })
-  /** The entry of `key` taken out, its value no longer watched. */
+  /** The entry of `key` taken out, its value no longer watched for it: each entry's own reference
+   *  is its token, so a value another key names is still watched for that one. */
   const drop = (key: K) => {
-    const before = values.get(key)?.deref()
+    const before = values.get(key)
     if (before) gone.unregister(before)
     return values.delete(key)
   }
@@ -20,8 +21,9 @@ export function weakValues<K, V extends object>() {
     /** `value` named by `key`, whatever it named before. */
     set(key: K, value: V) {
       drop(key)
-      values.set(key, new WeakRef(value))
-      gone.register(value, key, value)
+      const held = new WeakRef(value)
+      values.set(key, held)
+      gone.register(value, key, held)
     },
     /** The value `key` names, while anything holds it. */
     get: (key: K) => values.get(key)?.deref(),
