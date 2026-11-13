@@ -593,3 +593,12 @@ test('a pixel that holds its own keeps its rough specular word as written: it is
   const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 })
   assert.equal(seen.stored![1], written(own).word[1])
 })
+
+test('a tap that lands left of the image’s first column is off the image, not folded onto it', () => {
+  // A probe tile of 32: one tap 20.96 pixels left of the pixel (20, 20), at −0.46 once rounded to its texel; the others far off the image.
+  const seen = filterField({ light: 1, occlusion: 0.9, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0 }, undefined, {
+    tile: 32,
+    tap: (k) => (k === 0 ? [-20.96 / 32, 0] : [-1.5, 0]),
+  })
+  near(seen.light, 1, 'no neighbour: its own light', 0.01)
+})
