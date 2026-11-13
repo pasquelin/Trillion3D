@@ -1,52 +1,111 @@
-// The layers' motion decided on the CPU (`layerMotion.ts`): each item's matrix taking its point in the
-// world now to where it stood when the last image drew it (`writeLayerMotions`), zeros where its motion
-// is not the matrix's to tell, and the span of items whose matrix changed — the one written to the queue.
+// The motion a layer drew (`layerMotionWgsl.ts`), run in JavaScript from the shipped text: the vertex
+// stage takes its point to where it stood in the last image by its placement's two poses — the cut's
+// worlds and the poses the last drawn frame drew, the record the velocity stage reads (`layerBefore`,
+// `placementMotionAtEye`) — and the fragment gives the step between that and this image, in render
+// pixels, `y` down (`layerMotionOf`); none where the poses cannot tell it or the last eye did not see it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeLayerMotions, type ChangedSpan } from './layerMotion.ts'
+import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
+import { builtins } from '../materials/texture/shaderRunBuiltins.fixture.ts'
+import { doubleWords, poseTexel } from '../geometry/dag/worlds/worldPoses.fixture.ts'
+import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
+import { LAYER_MOTION_WGSL } from './layerMotionWgsl.ts'
+import { NO_PLACEMENT } from './items.ts'
+import { NO_LAYER_MOTION } from './responsive.ts'
 
-/** A column-major translation. */
-const translation = (x: number, y: number, z: number) =>
-  Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
-/** `m` (sixteen numbers from `at`, column-major) times the column `v`. */
-const times = (m: ArrayLike<number>, v: number[], at = 0) =>
-  [0, 1, 2, 3].map((r) => v.reduce((sum, value, c) => sum + m[at + c * 4 + r]! * value, 0))
-const close = (actual: number[], expected: number[], what: string) =>
-  assert.deepEqual(
-    actual.map((v) => +v.toFixed(5)),
-    expected.map((v) => +v.toFixed(5)),
-    what,
+type Run = {
+  layerBefore: (placement: number, view: number[]) => number[]
+  layerMotionOf: (view: number[], before: number[]) => number[]
+}
+
+/** A column-major pose: turned by `angle` about y, then moved to `t`. */
+const pose = (angle: number, t: number[]) => {
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, t[0], t[1], t[2], 1]
+}
+/** `m` (column-major) times the column `v`. */
+const times = (m: ArrayLike<number>, v: number[]) =>
+  [0, 1, 2, 3].map((r) => v.reduce((sum, value, c) => sum + m[c * 4 + r]! * value, 0))
+/** A camera at `eye` looking down −z, its perspective of 90° on a square image. */
+const viewProjection = (eye: number[]) => [
+  ...[1, 0, 0, 0],
+  ...[0, 1, 0, 0],
+  ...[0, 0, -1.0002, -1],
+  ...[-eye[0], -eye[1], 1.0002 * eye[2] - 0.20002, eye[2]],
+]
+const RENDER = [64, 64, 1 / 64, 1 / 64]
+/** The motion in render pixels, `y` down, of a point at `now` this image and `then` the last. */
+const pixels = (vpNow: number[], vpThen: number[], now: number[], then: number[]) => {
+  const a = times(vpNow, now),
+    b = times(vpThen, then)
+  return [0, 1].map((k) => (a[k] / a[3] - b[k] / b[3]) * (k ? -0.5 : 0.5) * RENDER[k])
+}
+
+/** The text run over the pose of placement 0 now and in the last drawn frame, this image's eye and
+ *  view-projection and the last's, both anchored at the eye as the pass writes them. */
+function runAt(now: number[], then: number[], eye: number[], vpNow: number[], vpThen: number[]) {
+  const anchor = eye.map(Math.fround),
+    anchored = (vp: number[]) => builtins.mat4x4f(...matrixAtRenderOrigin(new Float64Array(16), vp, anchor))
+  return shaderRun<Run>(LAYER_MOTION_WGSL, ['layerBefore', 'layerMotionOf'], {
+    layerMotionView: {
+      now: anchored(vpNow),
+      before: anchored(vpThen),
+      render: RENDER,
+      eye: [...anchor, 0],
+      exactEye: [
+        [...doubleWords(eye[0]), ...doubleWords(eye[1])],
+        [...doubleWords(eye[2]), 0, 0],
+      ],
+    },
+    worlds: { pose: now },
+    previous: { pose: then },
+    textureLoad: (table: unknown, at: number[]) => poseTexel(table, at[0]),
+  })
+}
+
+const near = (actual: number[], expected: number[], what: string) =>
+  assert.ok(
+    actual.every((v, k) => Math.abs(v - expected[k]) < 2e-3),
+    `${what}: ${actual} against ${expected}`,
   )
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
-test("each item's matrix takes its point now to where it stood in the last image, zeros where it cannot tell, and only the items it changed are told", () => {
-  const car = { matrix: { elements: translation(1, 0, 4) } },
-    shop = { matrix: { elements: translation(-2, 0, 6) } },
-    flag = { matrix: { elements: translation(0, 1, 5) } }
-  const items = [car, shop, flag]
-  const drawn = new WeakMap<object, Float64Array>()
-  const out = new Float32Array(16 * items.length)
-  const span: ChangedSpan = { first: 0, past: 0 }
-  const unknown = (i: number) => i === 2 // the flag waves by an offset
-  // The first image: nothing drawn before, every matrix zeros as the table holds them: none told.
-  writeLayerMotions(out, items, drawn, unknown, span)
-  assert.ok(out.every((v) => v === 0), 'nothing drawn before')
-  assert.ok(span.first >= span.past, 'nothing changed')
-  // The car moves 2.5 along x; the shop stands; the flag still cannot tell.
-  car.matrix.elements = translation(3.5, 0, 4)
-  writeLayerMotions(out, items, drawn, unknown, span)
+test("a layer's motion is its placement's, read from the poses the last drawn frame drew, anchored at the eye far from the origin", () => {
+  const eye = [1234.5, 2.25, -3000.125],
+    eyeThen = [1234.25, 2.25, -3000.375]
+  const vpNow = viewProjection(eye),
+    vpThen = viewProjection(eyeThen)
   const local = [0.5, 0.25, -0.5, 1]
-  const nowCar = times(car.matrix.elements, local),
-    thenCar = times(translation(1, 0, 4), local)
-  close(times(out, nowCar, 0), thenCar, "the car's point where it stood")
-  close([...out.subarray(16, 32)], IDENTITY, 'the shop stood: the identity')
-  assert.ok(out.subarray(32, 48).every((v) => v === 0), 'the flag: zeros')
-  assert.deepEqual([span.first, span.past], [0, 2], 'the car and the shop told')
-  // The next image, the car standing where it now stands: the identity, the car alone told.
-  writeLayerMotions(out, items, drawn, unknown, span)
-  close([...out.subarray(0, 16)], IDENTITY, 'the car kept where it was drawn')
-  assert.deepEqual([span.first, span.past], [0, 1])
-  // Then every layer stands, the camera alone moving: nothing told.
-  writeLayerMotions(out, items, drawn, unknown, span)
-  assert.ok(span.first >= span.past, 'a camera that moves over layers that stand writes none')
+  const now = pose(0.3, [1236, 2, -3006]),
+    then = pose(0.25, [1235.5, 2, -3006.25])
+  const run = runAt(now, then, eye, vpNow, vpThen)
+  const at = times(now, local)
+  const before = run.layerBefore(0, at.slice(0, 3))
+  near(
+    run.layerMotionOf(at.slice(0, 3), before),
+    pixels(vpNow, vpThen, at, times(then, local)),
+    'the car moved and turned, the camera with it',
+  )
+  // The same placement standing: the camera's motion alone, exactly the identity's step.
+  const still = runAt(now, now, eye, vpNow, vpThen)
+  near(
+    still.layerMotionOf(at.slice(0, 3), still.layerBefore(0, at.slice(0, 3))),
+    pixels(vpNow, vpThen, at, at),
+    'the shop window stood',
+  )
+})
+
+test('a layer the poses cannot tell, or a point the last eye saw behind it, draws no motion', () => {
+  const eye = [0, 0, 0],
+    vp = viewProjection(eye)
+  const run = runAt(pose(0, [0, 0, -5]), pose(0, [0, 0, -5]), eye, vp, vp)
+  // Deformed, moved by an offset, or of no placement of the cut: the vertex hands down none.
+  const none = run.layerBefore(NO_PLACEMENT, [0, 0, -5])
+  assert.deepEqual(none, [0, 0, 0, 0])
+  assert.deepEqual(run.layerMotionOf([0, 0, -5], none), [NO_LAYER_MOTION, NO_LAYER_MOTION])
+  // A placement that came from behind the camera: the last image saw it behind its eye.
+  const behind = runAt(pose(0, [0, 0, -5]), pose(0, [0, 0, 5]), eye, vp, vp)
+  const then = behind.layerBefore(0, [0, 0, -5])
+  assert.ok(then[3] <= 0, `behind the last eye: w ${then[3]}`)
+  assert.deepEqual(behind.layerMotionOf([0, 0, -5], then), [NO_LAYER_MOTION, NO_LAYER_MOTION])
 })

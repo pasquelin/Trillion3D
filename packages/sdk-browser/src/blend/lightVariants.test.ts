@@ -239,16 +239,19 @@ test('a fragment of the clouds’ shade takes the shade its vertices gave it, fr
   const entries = [
     ...read.matchAll(/@fragment fn \w+\(in:VSOut\b[^{]*\{(\s*cloudShadeVertex=in\.extras1\.x;)?/g),
   ]
-  // The layers' motion entries (`fsBlendMoved`, `fsTransmitMoved`) share the responsiveness ones' prologue.
-  assert.equal(
-    entries.length,
-    13,
-    'the lit, covered, responsive, motion, holdout and transmissive ones',
-  )
+  assert.equal(entries.length, 11, 'the lit, covered, responsive, holdout and transmissive ones')
   assert.ok(
     entries.every(([, take]) => take),
     'each entry takes the shade first',
   )
+  // The layers' motion entries take their pass's interpolants (`VSMoved`), which hold no extra: no
+  // light is read for a coverage, no shade taken.
+  const moved = [...read.matchAll(/@fragment fn (\w+)\(in:VSMoved\b[^{]*\{([^\n]*)/g)]
+  assert.deepEqual(
+    moved.map(([, name]) => name),
+    ['fsBlendMoved', 'fsTransmitMoved'],
+  )
+  assert.ok(moved.every(([, , body]) => !body.includes('cloudShadeVertex')))
   // The barycentrics are read as they were: no function between them and the stage.
   assert.equal(plain.match(/\bin\.bary\b/g)!.length, read.match(/\bin\.bary\b/g)!.length)
   assert.ok(!read.includes('blendBary'))

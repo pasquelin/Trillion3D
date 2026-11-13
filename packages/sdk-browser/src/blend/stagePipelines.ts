@@ -327,7 +327,8 @@ export const reflectedGroups = (device: GPUDevice, mask?: GPUBindGroupLayout) =>
  *  translucent depth state — tested near or equal, no bias, the distortion's and the front layer
  *  pass's alike —, so the depth the front stage stores is the one a forward fragment's position
  *  carries, which the front test compares within `FRONT_DEPTH_THRESHOLD` units
- *  (`frontDepthMatches`). */
+ *  (`frontDepthMatches`). The vertex stage is the module's `vertex` entry: every pass's `vs`, the
+ *  layers' motion pass's own (`vsMoved`). */
 export function stageDescriptors(
   device: GPUDevice,
   module: GPUShaderModule,
@@ -340,12 +341,13 @@ export function stageDescriptors(
     depthCompare: DEPTH_COMPARE_OR_EQUAL,
   },
   label?: string,
+  vertex = 'vs',
 ): GPURenderPipelineDescriptor[] {
   const pipelineLayout = pipelineLayoutOf(device, [layout, ...groups], label)
   return CULL_MODES.map((cullMode) => ({
     ...(label ? { label } : {}),
     layout: pipelineLayout,
-    vertex: { module, entryPoint: 'vs' },
+    vertex: { module, entryPoint: vertex },
     fragment,
     primitive: { topology: 'triangle-list', cullMode, frontFace: 'ccw' },
     depthStencil: { ...depth, depthWriteEnabled: depthWrite },
@@ -353,7 +355,7 @@ export function stageDescriptors(
 }
 
 /** `stageDescriptors` of a stage that draws no depth, each cull made a pipeline, its layout and
- *  pipelines named `label` where given. */
+ *  pipelines named `label` where given, its vertex stage the module's `vertex` entry. */
 export const cullPipelines = (
   device: GPUDevice,
   module: GPUShaderModule,
@@ -361,8 +363,9 @@ export const cullPipelines = (
   fragment: GPUFragmentState,
   groups: readonly GPUBindGroupLayout[],
   label?: string,
+  vertex?: string,
 ) =>
-  stageDescriptors(device, module, layout, fragment, false, groups, undefined, label).map(
+  stageDescriptors(device, module, layout, fragment, false, groups, undefined, label, vertex).map(
     (descriptor) => preparedPipeline(device, descriptor),
   )
 

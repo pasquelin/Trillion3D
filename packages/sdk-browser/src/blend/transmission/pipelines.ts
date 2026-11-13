@@ -11,7 +11,7 @@ import { chromaRank, cullOf, refractsRank, transmitsRank } from '../plan/planCul
 import { displayMaskLayout } from '../display/displayFilter.ts'
 import { layerOnlyTargets, marksTargets, overTargets } from '../blendTargets.ts'
 import { RESPONSIVE_TARGET } from '../responsive.ts'
-import { LAYER_MOTION_TARGET, layerMotionLayout } from '../layerMotionWgsl.ts'
+import { LAYER_MOTION_TARGET, LAYER_MOTION_VERTEX, layerMotionLayout } from '../layerMotionWgsl.ts'
 
 /** The name of the transmissive stages' layers' motion pipelines and of their layout. */
 const TRANSMIT_LAYER_MOTION_LABEL = 'Trillion3D transmissive layers motion'
@@ -82,6 +82,7 @@ function transmitStages(
       own?: GPUBindGroupLayout[]
       route?: boolean
       label?: string
+      vertex?: string
     } = {},
     constants = feedbackConstants(feedback),
   ): Culls => {
@@ -101,6 +102,7 @@ function transmitStages(
       },
       groups.own ?? reflectedGroups(device, groups.mask),
       groups.label,
+      groups.vertex,
     )
   }
   // The fallback by display layers (`+filtered`).
@@ -130,11 +132,12 @@ function transmitStages(
     coverageOf: lazy(() => culls('fsTransmitCoverage', marksTargets(), { own: [] })),
     // The responsiveness pass: its one target, no light, no feedback.
     responsiveOf: lazy(() => culls('fsTransmitResponsive', [RESPONSIVE_TARGET], { own: [] })),
-    // The layers' motion pass: its one target, its own group, no light, no feedback.
+    // The layers' motion pass: its own vertex stage, its one target, its own group, no light, no feedback.
     movedOf: lazy(() =>
       culls('fsTransmitMoved', [LAYER_MOTION_TARGET], {
         own: [layerMotionLayout(device)],
         label: TRANSMIT_LAYER_MOTION_LABEL,
+        vertex: LAYER_MOTION_VERTEX,
       }),
     ),
     // The alpha holdout's accumulation: its one target, no light, no feedback, made at its first image.

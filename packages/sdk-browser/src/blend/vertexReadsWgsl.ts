@@ -11,7 +11,7 @@ import { LIGHTING_CHANNEL_COUNT } from '../../../sdk-core/src/contracts/lighting
 import { LIGHTING_CHANNELS_WGSL } from '../lighting/lightingChannelsWgsl.ts'
 import { materialTableWgsl } from '../materials/table/materialWgsl.ts'
 import { RESPONSIVE_BITS, RESPONSIVE_MARK_WGSL } from '../visibility/types.ts'
-import { clippedStructText, type Clipping } from '../gpu/core/clipDistances.ts'
+import { clippedStructText, memberName, type Clipping } from '../gpu/core/clipDistances.ts'
 import { SURFACE_MAP_FIELDS } from '../visibility/materialType.ts'
 import { MATERIAL_FLAG } from '../materials/table/materialLayout.ts'
 
@@ -63,11 +63,8 @@ fn clusterIdentity(entry:u32)->u32{return clusterSpans[arrayLength(&clusterSpans
  *  the diagnostic views' cluster word (in any other view, the bits of the item's opacity clip), `material` the rank of the item's surface record with the
  *  cull mode a doubtful triangle leaves to the fragment stage above it (`facing.ts`). */
 export const WORDS = { tri: 'words.x', diagId: 'words.y', material: 'words.z' } as const
-/** The fourth word of `words`, in the programs that sort their layers per pixel (`ordered`): the primitive's place in the paint order. */
+/** The fourth word of `words`, present in the programs that sort their layers per pixel (`ordered`): the primitive's place in the paint order. */
 export const ORDER_WORD = 'words.w'
-/** The same word in every other program: the rank of the item the vertex belongs to, which the layers'
- *  motion stage reads its item's motion at (`layerMotionOf`). */
-export const ITEM_WORD = 'words.w'
 
 /** Where `tri` carries, above the triangle's rank in its cluster (`VIS_TRIANGLE_BITS`), a lobed
  *  program's UV channels word (`channelsOf`): read from the record by the vertex stage, which reads
@@ -120,6 +117,10 @@ export const BLEND_RESPONSIVE_WGSL = wgslBlock(
 }`,
 )
 
+/** The location every program's output takes past its thirteen: the first extra's, or the layers'
+ *  motion pass's position before (`vsMovedWgsl`). */
+const FIRST_EXTRA = 13
+
 /** The members of the stage's output, its UV and ids lanes those of the layout, the barycentric
  *  weights with a fourth lane where the stage hands over what a copy carries (`copies`,
  *  `copyLane.ts`), then the program's extras (`vertexExtras.ts`), one location each past the thirteen
@@ -139,13 +140,13 @@ const vsOutMembers = (
   '@location(4) tangent:vec4f',
   '@location(5) bitangent:vec4f',
   `@location(6) bary:${copies ? 'vec4f' : 'vec3f'}`,
-  '@location(7) @interpolate(flat) words:vec4u',
+  `@location(7) @interpolate(flat) words:${ordered ? 'vec4u' : 'vec3u'}`,
   `@location(8) @interpolate(flat) ids:${ids}`,
   '@location(9) @interpolate(flat) maps:vec4u',
   '@location(10) @interpolate(flat) alphaAo:vec4f',
   '@location(11) @interpolate(flat) pbr:vec4f',
   '@location(12) @interpolate(flat) emissive:vec4f',
-  ...extras.map((name, i) => `@location(${13 + i}) ${name}:vec4f`),
+  ...extras.map((name, i) => `@location(${FIRST_EXTRA + i}) ${name}:vec4f`),
 ]
 
 /** The stage's output, its UV and ids lanes those of the layout (`LAYOUTS`,
@@ -168,8 +169,34 @@ export const vsOutWgsl = (
 // as-is: the six maps, their factors and the flags, constant over the call, therefore FLAT.
 // \`words\` holds three of them (\`WORDS\`): the triangle's rank, the diagnostic word and the rank of
 // the item's surface record, which a transmissive fragment reads its volume from (\`materialAt\`);
-// above that rank, the cull mode a doubtful triangle leaves to the fragment stage (facing.ts); in its
-// fourth the item's rank (\`ITEM_WORD\`), or the paint order where the layers are sorted per pixel.
+// above that rank, the cull mode a doubtful triangle leaves to the fragment stage (facing.ts).
 // \`alphaAo\` carries, after the alpha test and the occlusion strength, a dashed line's dash and gap.
 struct VSOut{${vsOutMembers(uv, ids, extras, ordered, copies).join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSOut', vsOutMembers(uv, ids, extras, ordered, copies))}` : ''}`,
   )
+
+/**
+ * The interpolants of the layers' motion pass (`vsMoved`, `fs<kind>Moved`, `layerMotionWgsl.ts`): the
+ * stage's output (`vsOutWgsl`) but its extras — the fog's, the clouds', the object's shadow's and the
+ * water body's lanes, which no layer's coverage reads —, then the position its point had in the last
+ * image's clip space (`before`, `layerBefore`) in the first extra's location: fourteen locations, and
+ * the front-face flag, where a program of two extras holds sixteen with it, so the pass adds none. The
+ * vertex stage hands them over of its output (`vsMovedOf`); the fragment builds its stage's input of
+ * them (`vsOutOfMoved`, every extra none) and runs the stage's own prologue on it. A program that sorts
+ * its layers per pixel draws no motion: none of it there.
+ */
+export const vsMovedWgsl = (uv: string, ids: string, clipping?: Clipping, copies = false) => {
+  const kept = vsOutMembers(uv, ids, [], false, copies).map(memberName),
+    members = [
+      ...vsOutMembers(uv, ids, [], false, copies),
+      `@location(${FIRST_EXTRA}) before:vec4f`,
+    ]
+  const copy = (to: string, from: string) =>
+    kept.map((name) => `${to}.${name}=${from}.${name};`).join('')
+  return wgslBlock(
+    `vsMovedWgsl(${uv}, ${ids}${clipping === 'distance' ? ', distance' : ''}${copies ? ', copies' : ''})`,
+    [],
+    `struct VSMoved{${members.join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSMoved', members)}` : ''}
+fn vsMovedOf(o:VSOut,before:vec4f)->VSMoved{var m:VSMoved;${copy('m', 'o')}m.before=before;return m;}
+fn vsOutOfMoved(m:VSMoved)->VSOut{var o:VSOut;${copy('o', 'm')}return o;}`,
+  )
+}

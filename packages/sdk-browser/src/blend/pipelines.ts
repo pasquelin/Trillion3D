@@ -48,7 +48,7 @@ import {
 import { feedbackConstants } from '../materials/virtual/requestWgsl.ts'
 import { blendTargets } from './blendTargets.ts'
 import { RESPONSIVE_TARGET } from './responsive.ts'
-import { LAYER_MOTION_TARGET, layerMotionLayout } from './layerMotionWgsl.ts'
+import { LAYER_MOTION_TARGET, LAYER_MOTION_VERTEX, layerMotionLayout } from './layerMotionWgsl.ts'
 import { BLEND_LAYER_MOTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { madeOnce } from '../gpu/core/madeOnce.ts'
 import { HOLDOUT_TARGET } from './holdout.ts'
@@ -487,8 +487,8 @@ function responsivePipelines(
   )
 }
 
-/** The layers' motion pass of the blends: one target, its own group, no light, no feedback, the three
- *  culls, made at its first image. */
+/** The layers' motion pass of the blends: its own vertex stage (`vsMoved`), one target, its own group,
+ *  no light, no feedback, the three culls, made at its first image. */
 const movedPipelines = (device: GPUDevice, module: GPUShaderModule, layout: GPUBindGroupLayout) =>
   madeOnce(() =>
     cullPipelines(
@@ -503,6 +503,7 @@ const movedPipelines = (device: GPUDevice, module: GPUShaderModule, layout: GPUB
       },
       [layerMotionLayout(device)],
       BLEND_LAYER_MOTION_PASS,
+      LAYER_MOTION_VERTEX,
     ),
   )
 

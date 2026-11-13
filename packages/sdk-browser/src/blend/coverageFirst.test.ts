@@ -32,8 +32,8 @@ test('the blend and transmissive stages take every derivative before their cover
     .map(([, name]) => name)
     .filter((name) => DERIVATIVE.test(functionsOf(STAGES, [name])))
   // The layers' motion stages share the responsiveness stages' head (`layerHead`): the derivatives
-  // and the gradients, then the coverage's return; after it, the motion read from the item's matrix
-  // takes none.
+  // and the gradients, then the coverage's return; after it, the motion of the point the vertex stage
+  // handed down (`layerMotionOf`) takes none.
   assert.deepEqual(taking, [
     'blendGrads',
     'blendFragment',

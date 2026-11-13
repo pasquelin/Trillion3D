@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { COLOUR_ONLY, layerAt, layerMotionScene } from './layerMotionDraw.fixture.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
-import { LAYER_MOTION_TARGET } from './layerMotionWgsl.ts'
+import { LAYER_MOTION_TARGET, LAYER_MOTION_VERTEX } from './layerMotionWgsl.ts'
 import { startedRanked } from './stagePipelines.ts'
 
 /** The motion's three culls as a program makes them (`startedRanked`), on the stand-in device. */
@@ -14,7 +14,7 @@ const compiledOn = (device: GPUDevice) => {
   const culls = [0, 1, 2].map(() =>
     preparedPipeline(device, {
       layout: 'auto',
-      vertex: { module, entryPoint: 'vs' },
+      vertex: { module, entryPoint: LAYER_MOTION_VERTEX },
       fragment: { module, entryPoint: 'fsBlendMoved', targets: [LAYER_MOTION_TARGET] },
     }),
   )
@@ -34,7 +34,7 @@ test('a draw whose colour view keeps no layer draws no motion, and the temporal 
   const { image } = layerMotionScene([layerAt(-1), layerAt(1)])
   const none = image({ colour: -1, responsive: 0 })
   assert.deepEqual(none.motionPasses, [], 'no pass')
-  assert.equal(none.table, undefined, 'no table written')
+  assert.deepEqual(none.written, [], 'no view written')
   assert.equal(none.followed, false, 'the target not told drawn')
 })
 
@@ -56,49 +56,37 @@ test('a still image under the temporal pass starts the motion pipelines, so the 
   assert.equal(image().followed, true, 'the first moving image follows the layers')
 })
 
-/** The last image's view-projection the fixture's temporal pass keeps: the identity. */
+/** The view-projections the fixture's camera and temporal pass hold: the identity. */
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-
-test("a still image keeps the items' worlds known where they are the history's image's, and leaves them unknown where a moving image drew no pass", () => {
-  // Drawn, still, drawn: the layer stood, its matrix the last view-projection alone.
-  const kept = layerMotionScene([layerAt(0)])
-  kept.image()
-  kept.image(COLOUR_ONLY, true)
-  assert.deepEqual([...kept.image().table!.subarray(0, 16)], IDENTITY, 'known across the still image')
-  // Drawn; the layer moves on an image that draws no pass (no layer in its colour view); still; drawn:
-  // the worlds kept are the first image's, two images behind — every motion unknown, zeros.
-  const behind = layerMotionScene([layerAt(0)])
-  behind.image()
-  behind.items[0].matrix.makeTranslation(2, 0, -5)
-  behind.image({ colour: -1, responsive: -1 })
-  behind.image(COLOUR_ONLY, true)
-  const table = behind.image().table!
-  assert.ok(
-    table.subarray(0, 16).every((v) => v === 0),
-    `told from a world two images old: ${[...table.subarray(0, 16)]}`,
-  )
-})
 
 test('a draw whose translucency the temporal pass does not read draws no motion', () => {
   const { image } = layerMotionScene([layerAt(0)])
   const other = image(COLOUR_ONLY, false, false)
   assert.deepEqual(other.motionPasses, [])
-  assert.equal(other.tables, 0)
+  assert.deepEqual(other.written, [])
   assert.equal(other.followed, false)
 })
 
-test('a camera moving over layers that stand writes no matrix: the view alone, the last view-projection in it once, at the grid the image draws at', () => {
-  const { image } = layerMotionScene([layerAt(-1), layerAt(1)])
-  image() // nothing kept before: zeros, as the table holds them
-  const known = image()
-  assert.equal(known.tables, 1, 'the layers known: their matrices told once')
+// Each layer's motion is its placement's, from the cut's poses the vertex stage reads (`layerBefore`):
+// the CPU writes the view alone, once an image that draws the pass, whatever the layers — none on a
+// still image —, and the image after a still one follows the layers as any other.
+test("the view alone is written, once an image that draws the pass, nothing per item: both view-projections anchored at the eye, the grid the image draws at, the eye", () => {
+  const { image, rt } = layerMotionScene([layerAt(-1), layerAt(1)])
+  const camera = rt.run.gate.cam as { eye: number[]; viewProjection: Float64Array }
+  camera.eye = [2, 0, 0]
   const moving = image()
-  assert.equal(moving.tables, 0, 'no matrix written')
-  assert.deepEqual([...moving.table!.subarray(0, 32)], [...IDENTITY, ...IDENTITY], 'both stood')
-  // The view: this image's view-projection, the last image's, then the grid the image draws at — not
-  // the larger one the targets are allocated at.
-  assert.deepEqual([...moving.view!.subarray(16, 32)], IDENTITY, "the last image's view-projection")
-  assert.deepEqual([...moving.view!.subarray(32, 36)], [8, 8, 0.125, 0.125])
+  assert.deepEqual(moving.written, [192], 'one write of the view, no table')
+  const view = moving.view!
+  // The identity anchored at the eye: its translation column the eye.
+  const anchored = [...IDENTITY.slice(0, 12), 2, 0, 0, 1]
+  assert.deepEqual([...view.subarray(0, 16)], anchored, "this image's view-projection")
+  assert.deepEqual([...view.subarray(16, 32)], anchored, "the last image's")
+  // The grid the image draws at — not the larger one the targets are allocated at —, then the eye.
+  assert.deepEqual([...view.subarray(32, 36)], [8, 8, 0.125, 0.125])
+  assert.deepEqual([...view.subarray(36, 39)], [2, 0, 0])
+  const still = image(COLOUR_ONLY, true)
+  assert.deepEqual([still.motionPasses, still.written], [[], []], 'a still image: no pass, no byte')
+  assert.equal(image().followed, true, 'the image after a still one follows the layers')
 })
 
 // The target is a member of the frame's target set (`gpu.layerMotion`), made, traded and given back

@@ -2,7 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
-import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import {
+  installGpuGlobals,
+  layerMotionDraws,
+  transparentDraws,
+} from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
@@ -104,7 +108,7 @@ test('clustered transparency reads the opaque geometry instead of copying it', a
 test('clustered transparency switches LOD with resident coverage and retains both faces', async () => {
   installGpuGlobals()
   const fixture = coarseQuadScene(),
-    { device } = fakeDevice(BACKEND)
+    { device, draws } = fakeDevice(BACKEND)
   fixture.material.transparent = true
   G.sided(fixture.material, G.DOUBLE_SIDE)
   fixture.material.twoSidedPasses = true
@@ -142,11 +146,19 @@ test('clustered transparency switches LOD with resident coverage and retains bot
     // image after that: drawn and drained until the pose settles.
     await settledImage(backend)
     assert.equal(backend.metrics().transparentSubmittedTriangles, 2)
+    // The settled pose drawn once more, its draws counted: the colour's, and the layers' motion pass's
+    // where the image moves — the runs once more, through its own vertex stage —, the count both.
+    draws.length = 0
+    backend.render(camera())
+    const colour = transparentDraws(draws).filter((draw) => draw.indirect),
+      motion = layerMotionDraws(draws)
     assert.equal(
-      backend.metrics().transparentDrawCalls,
+      colour.length,
       1,
       'one indirect draw for both faces, however many clusters the compaction kept',
     )
+    assert.ok(motion.length <= 1, 'the motion pass, where it draws, one draw for both faces too')
+    assert.equal(backend.metrics().transparentDrawCalls, colour.length + motion.length)
   } finally {
     await backend.dispose()
     fixture.geometry.dispose()
@@ -187,6 +199,13 @@ test('a transparent switched to double-sided still expands all its instances', a
     assert.equal(blend.length, 1, 'both faces are encoded, in one draw')
     const instances = blend.reduce((total, draw) => total + (draw.instanceCount ?? 0), 0)
     assert.ok(instances > 0, 'both faces expand instances')
+    // The mesh moved: the layers' motion pass draws both faces once more, in one draw of its own.
+    const motion = layerMotionDraws(draws)
+    assert.deepEqual(
+      motion.map((draw) => draw.instanceCount),
+      [blend[0].instanceCount],
+      "the motion pass's one draw, the colour's instances",
+    )
     const etale = buffers.findLast(
       (buffer) => buffer.label === 'Trillion3D blend expanded instances',
     )

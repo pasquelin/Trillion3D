@@ -80,7 +80,7 @@ test('the vertex stage writes the lane where a graph reads it, none elsewhere; t
   assert.match(copies, /@location\(6\) bary:vec4f/)
   // Its items read through the copies' record (32 words); a module whose graphs read none, through
   // the record of 28 words it ever read.
-  assert.match(copies, /random:f32,wpoCentre:vec3f,opacityClip:f32,fade:u32,\}/)
+  assert.match(copies, /wpoCentre:vec3f,opacityClip:f32,random:f32,fade:u32,\}/)
   // A module whose graphs read none: the three weights, no fourth lane, no word of the copy read,
   // the items through the record of 28 words. The page record's padding names its own `random`
   // and `fade` (`PageInfo`), which every module declares: the item record alone is looked at.

@@ -108,7 +108,8 @@ function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boo
  * while it animates and none while it rests. Roots joining the session later take records behind
  * the others' (`append`), at the rank the cut gives them, the tracks of the banks they name before
  * theirs: a root's rank names its own record through `entryOf`, the word its rows carry through
- * `rowWord`, a transparent item's world through `wordOfWorld`. A root playing a bank's tracks
+ * `rowWord`, a transparent item's world through `wordOfWorld`, and that item's root's rank through
+ * `rankOfWorld`. A root playing a bank's tracks
  * alone — no source of its rows moving it (`createRowsAnimate`) — takes no record of its own.
  */
 export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] = []) {
@@ -178,6 +179,10 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
       const rank = byWorld.get(world)
       return rank === undefined ? 0 : wordOf(rank)
     },
+    /** The rank of the root placed by `world` — its placement's in the cut's worlds and in the poses the
+     *  last drawn frame drew (`../geometry/dag/previousPoses.ts`) —, `none` where no root is: a
+     *  transparent item's, which the layers' motion takes its step at (`../blend/layerMotionWgsl.ts`). */
+    rankOfWorld: (world: object, none: number) => byWorld.get(world) ?? none,
   }
 }
 
