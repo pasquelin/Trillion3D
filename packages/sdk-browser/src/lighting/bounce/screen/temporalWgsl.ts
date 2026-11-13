@@ -278,12 +278,14 @@ fn spLightHeld(light:vec3f,rough:vec3f,range:array<vec3f,4>)->SpLightHeld{
  return SpLightHeld(clamp(light,range[0],range[1]),clamp(rough,range[2],range[3]),saturate(2.0*max(outside.x,max(outside.y,outside.z))-1.0));
 }`
 
-/** THE PRE-BLUR of the fresh light near what moves (`spPreBlur`): the light, rough specular and back the integration left the pixel
- *  (`own`, weighing one) and the texels of eight pixels round it on a spiral over half a probe tile turned by the pixel's noise of the image
- *  (`turn`), each pixel weighed by how far it lies on the pixel's surface `s` (the occlusion's neighbourhood's edge weight: its distance to
- *  the pixel's plane over the depth, its normal's angle; another kind, no lit surface, a weight under `SP_OCCLUSION_MIN_WEIGHT` or no reading
- *  give nothing): their weighed means, the deviation of the light's and of the rough specular's means (each channel's deviation over the
- *  root of the samples' effective count), and the weight they hold (`support`). One image's draw of a probe or its probes' noise is a
+/** THE PRE-BLUR of the fresh light and occlusion near what moves (`spPreBlur`): the light, rough specular and back the integration left
+ *  the pixel (`own`, weighing one) and its occlusion (`ownOcclusion`, where `occluded`), and those of eight pixels round it on a spiral over
+ *  a quarter of a probe tile turned by the pixel's noise of the image (`turn`; their occlusion texel the pixel's cell's), each pixel weighed
+ *  by how far it lies on the pixel's surface `s` (the occlusion's neighbourhood's edge weight: its distance to the pixel's plane over the
+ *  depth, its normal's angle; another kind, no lit surface, a weight under `SP_OCCLUSION_MIN_WEIGHT` or no reading give nothing): their
+ *  weighed means, the deviation of each mean (each channel's deviation over the root of the samples' effective count), and the weight they
+ *  hold (`support`). Over half a tile the disc reached the live wheel's darkness from its earlier place, widened the box and kept a soft
+ *  lobe of it. One image's draw of a probe or its probes' noise is a
  *  ninth of itself there: the temporal pass shows it where the history is cut near a mover and holds the history to its box, where the
  *  raw short history showed as blotches a probe tile wide and the history kept at a half showed the wheels' earlier places. */
 const SP_PRE_BLUR = (integrate: number) => `const SP_PRE_TAPS:u32=8u;
@@ -292,17 +294,21 @@ const SP_PRE_BLUR = (integrate: number) => `const SP_PRE_TAPS:u32=8u;
 const SP_PRE_SUPPORT:f32=2.0;
 const SP_PRE_BOX:f32=2.0;
 const SP_PRE_FLOOR:f32=0.0625;
-struct SpPreBlurred{light:vec3f,rough:vec3f,back:vec3f,deviation:vec3f,roughDeviation:vec3f,support:f32,}
-fn spPreBlur(at:vec2i,s:SpSurface,own:SpFresh,turn:f32)->SpPreBlurred{
+/** The least deviation of the pre-blurred occlusion, of its amount and its direction's components. */
+const SP_PRE_OCCLUSION_FLOOR:f32=0.03125;
+struct SpPreBlurred{light:vec3f,rough:vec3f,back:vec3f,deviation:vec3f,roughDeviation:vec3f,occlusion:vec4f,occlusionDeviation:vec4f,support:f32,}
+fn spPreBlur(at:vec2i,s:SpSurface,own:SpFresh,ownOcclusion:vec4f,occluded:bool,turn:f32)->SpPreBlurred{
  var light=own.light.rgb;
  var light2=light*light;
  var rough=own.rough;
  var rough2=rough*rough;
  var back=own.back;
+ var occlusion=ownOcclusion;
+ var occlusion2=ownOcclusion*ownOcclusion;
  var sum=1.0;
  var squares=1.0;
  let depth=spDepthOf(s.P);
- let radius=0.5*f32(sp.size.z);
+ let radius=0.25*f32(sp.size.z);
  for(var k=0u;k<SP_PRE_TAPS;k++){
   let a=6.2831853*(f32(k)*0.618034+turn);
   let q=clamp(at+vec2i(round(vec2f(cos(a),sin(a))*radius*sqrt((f32(k)+0.5)/f32(SP_PRE_TAPS)))),vec2i(0),vec2i(sp.size.xy)-vec2i(1));
@@ -318,13 +324,19 @@ fn spPreBlur(at:vec2i,s:SpSurface,own:SpFresh,turn:f32)->SpPreBlurred{
   rough+=w*read.rough;
   rough2+=w*read.rough*read.rough;
   back+=w*read.back;
+  if(occluded){
+   let o=spOcclusionTexel(q/vec2i(i32(SP_OCCLUSION_DOWNSAMPLE)));
+   occlusion+=w*o;
+   occlusion2+=w*o*o;
+  }
   sum+=w;
   squares+=w*w;
  }
  let mean=light/sum;
  let meanRough=rough/sum;
+ let meanOcclusion=occlusion/sum;
  let samples=squares/(sum*sum);
- return SpPreBlurred(mean,meanRough,back/sum,sqrt(max(light2/sum-mean*mean,vec3f(0.0))*samples),sqrt(max(rough2/sum-meanRough*meanRough,vec3f(0.0))*samples),sum);
+ return SpPreBlurred(mean,meanRough,back/sum,sqrt(max(light2/sum-mean*mean,vec3f(0.0))*samples),sqrt(max(rough2/sum-meanRough*meanRough,vec3f(0.0))*samples),meanOcclusion,sqrt(max(occlusion2/sum-meanOcclusion*meanOcclusion,vec4f(0.0))*samples),sum);
 }`
 
 /** What the integration left of a pixel at its texel \`texel\` (\`spFreshOf\`), the four words of its one texel (\`SCREEN_PROBE_FORMATS.integrated\`):
@@ -433,7 +445,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // The light's change against its short memory (\`spLightChanged\`), a cut beside the fast update's, and the memory this image leaves.
  let freshLuminance=luminance(freshLight.rgb);
  var changed=SpChanged(0.0,1.0,0.0,0.0,vec2f(min(freshLuminance,SP_SHORT_MOST),max(integrated.noise,SP_NOISE_LEAST)));
- var pre=SpPreBlurred(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0);
+ var pre=SpPreBlurred(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec4f(0.0),vec4f(0.0),0.0);
  if(kept.held>0.0){
   let before=spHistoryKept(h);
   fast=saturate(abs(freshLight.a)*sp.motion.y);
@@ -445,7 +457,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   // NEAR WHAT MOVES — the fast update running, the images the light is held after it, or a change of the light past its noise — the
   // fresh light is pre-blurred (\`spPreBlur\`) and the history held to its box in the blend: the fast update's cut gives way to that, and
   // is the floor only where the pre-blur found no neighbour on the pixel's surface.
-  if((fast>0.0||holds>=1.0||changed.cut>0.0)&&freshLight.a>0.0&&fresh.valid){pre=spPreBlur(at,s,integrated,dither);}
+  if((fast>0.0||holds>=1.0||changed.cut>0.0)&&freshLight.a>0.0&&fresh.valid){pre=spPreBlur(at,s,integrated,select(vec4f(0.0,0.0,1.0,1.0),spOcclusionTexel(pick.cell),occluded),occluded,dither);}
   frames=min(before.x+1.0,longest);
   if(pre.support<SP_PRE_SUPPORT){frames=min(frames,(1.0-fast)*longest);}
   // The change's cut where it cuts further.
@@ -524,7 +536,17 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    // An occlusion that counts as the light (no clamp of its own) gives way with it.
    occlusionFrames=select(min(occlusionFrames,frames),occlusionFrames,clamps);
   }
-  if(clamps){
+  if(clamps&&blurred){
+   // Near what moves the occlusion's fresh sample is its pre-blur, and its history is held to the pre-blur's box (twice the deviation of
+   // its mean, a thirty-second at least, each of the four numbers apart), its images cut by how far its amount lay outside, as the light's:
+   // round a wheel's contact the 3 × 3 box's mean, or this image's few rays where it cut the history whole, showed as a dark speckle.
+   occlusion=pre.occlusion;
+   let reach=SP_PRE_BOX*max(pre.occlusionDeviation,vec4f(SP_PRE_OCCLUSION_FLOOR))+vec4f(1e-6);
+   let boxed=clamp(historyOcclusion,pre.occlusion-reach,pre.occlusion+reach);
+   let outside=abs(historyOcclusion.w-boxed.w)/reach.w;
+   historyOcclusion=boxed;
+   occlusionFrames=min(occlusionFrames,max(occlusionFrames*(1.0-saturate(2.0*outside-1.0)),(1.0-sp.motion.z)*longest));
+  }else if(clamps){
    let spread=hood[1]*sp.occlusion.w;
    let unclamped=historyOcclusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
@@ -539,9 +561,6 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    let stirred=sp.motion.z>0.0&&fast>=sp.motion.z;
    let dead=select(spread.w,0.0,stirred)+1.0/255.0;
    occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
-   // A history the box cut there under an image shows the box's mean, nine texels of this image on the pixel's surface, not this image's
-   // few rays alone.
-   if(stirred&&occlusionFrames<1.0){occlusion=hood[0];}
   }
   let share=spShareOf(frames,longest,trusted);
   light=mix(history,light,share);
@@ -598,8 +617,8 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * last image's luminance, where this image alone lies past six to this image's light, and the frames are cut as far where that cuts
  * more than the fast update. Removing the fast update's cut for it left the wheels' contacts behind the car at 'high', where the draw of
  * one probe makes the noise large and the darkness of a contact lay within it. NEAR WHAT MOVES — the fast update running, the images the
- * light is held after it, or that change — the fresh light is pre-blurred (`spPreBlur`: the pixel and eight neighbours on its surface over
- * half a probe tile), the history accumulates the pre-blurred light and is held to its box (its mean plus or minus twice its deviation, a
+ * light is held after it, or that change — the fresh light and occlusion are pre-blurred (`spPreBlur`: the pixel and eight neighbours on
+ * its surface over a quarter of a probe tile), the history accumulates the pre-blurred light and is held to its box (its mean plus or minus twice its deviation, a
  * sixteenth of the light at least), its images cut by how far it lay outside, in place of the fast update's cut and of the hold: kept at a
  * half, the history showed the wheels' earlier places under a moving body; given way wholly, the raw short history showed blotches a
  * probe tile wide behind it. The fast update's cut and the hold are the floor where the pre-blur finds no neighbour on the pixel's
@@ -608,8 +627,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
  * followed, not ghosted. How far the clamp moved it cuts its count, past a dead zone of the box's spread and a step of the word that a
  * still view's noise stays under; where a mover stands over or beside the pixel (the fast update at its most) past the step alone, so
- * that the darkness a wheel leaves on the still road under a moving body goes at the first image it is gone, showing the box's mean
- * (nine texels of this image on the pixel's surface) under its first image. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
+ * that the darkness a wheel leaves on the still road under a moving body goes at the first image it is gone; where the pre-blur holds
+ * (near what moves, as the light's) the occlusion's fresh sample is its pre-blur and its history is held to that box instead, its count cut
+ * by how far it lay outside. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
  * never cut by the fast update (`spShareOf` of each count, the same rule where the new sample is no reading): near a moving object the light's
  * history is cut to an image or two, its occlusion's is not; an occlusion kept in no history (`screenProbeOcclusionTemporal` off) counts as the
  * light does, so that a still view's raw search is shown as before and the young history's filter takes it where the light is cut. The pixel's normal with its kind, the frames its light now holds with the amount of fast

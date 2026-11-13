@@ -1,6 +1,7 @@
-// Near what moves (`temporalWgsl.ts`, `spPreBlur`): the fresh light pre-blurred over the pixel's surface, the history accumulating it and
-// held to its box, in place of the fast update's cut to an image and of the hold — no earlier wheel kept at a half under the body, no raw
-// short history in blotches behind it; the occlusion cut there shows its neighbourhood's mean. Far from any mover nothing changes.
+// Near what moves (`temporalWgsl.ts`, `spPreBlur`): the fresh light and occlusion pre-blurred over the pixel's surface (a quarter of a
+// probe tile), the history accumulating them and held to their box, in place of the fast update's cut to an image, of the hold and of the
+// occlusion's 3 × 3 clamp — no earlier wheel kept at a half under the body, no raw short history in blotches behind it, no speckle at the
+// wheel's contact. Far from any mover nothing changes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -66,38 +67,63 @@ test('far from any mover nothing is pre-blurred, and where the pre-blur holds no
   assert.ok(Math.abs(alone.light[0]! - 0.55) < 0.01, `a half of the raw light: ${alone.light}`)
 })
 
-test('near a mover an occlusion the box cut under an image shows the box’s mean, not this image’s few rays', () => {
-  // The wheel's contact 0.35 kept; this image's search at the pixel 0.2 (its few rays); the box 0.6 ± 0.15. Cut whole, it showed 0.2.
-  const pixel = temporalPixel({
+/** A road pixel under a moving body whose occlusion history held `held` and this image's search at it reads 0.2 (its few rays), the 3 × 3
+ *  box 0.45 ± 0.15 (straddling the contact's edge), with the pre-blurred occlusion `pre` ± 0.02 (six of weight) or none. */
+const contact = (held: number, pre?: number) =>
+  temporalPixel({
     fresh: [1, 1, 1, 0.5],
     occlusion: [0, 1, 0, 0.2],
     hood: [
-      [0, 1, 0, 0.6],
+      [0, 1, 0, 0.45],
       [0.15, 0.15, 0.15, 0.15],
     ],
-    kept: { light: [1, 1, 1], occlusion: [0, 1, 0, 0.35], counts: [1, 0.9, LONGEST] },
+    kept: { light: [1, 1, 1], occlusion: [0, 1, 0, held], counts: [1, 0.9, LONGEST] },
+    ...(pre !== undefined && {
+      pre: { light: grey(1), occlusion: [0, 1, 0, pre], occlusionDeviation: [0.02, 0.02, 0.02, 0.02], support: 6 },
+    }),
   })
-  assert.equal(pixel.occlusionFrames, 0, 'its images cut')
-  assert.ok(Math.abs(pixel.occlusion - 0.6) < 3e-3, `the box's mean: ${pixel.occlusion}`)
+
+test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth, following the wheel, not the 3 × 3 box’s nor the raw rays', () => {
+  // The contact's darkness 0.35 kept where the wheel was; the pre-blurred road 0.6. In the 3 × 3 box (0.3 to 0.6) the history stayed at
+  // 0.35 with its images, this image's 0.2 an eleventh: the dark speckle round the contact.
+  const left = contact(0.35, 0.6)
+  assert.ok(Math.abs(left.occlusion - 0.6) < 0.04, `the road's occlusion now: ${left.occlusion}`)
+  assert.ok(left.occlusionFrames < 1, `its images cut by how far it lay outside: ${left.occlusionFrames}`)
+  const agreed = contact(0.6, 0.61)
+  assert.equal(agreed.occlusionFrames, LONGEST, 'a history the box holds keeps its images')
+  assert.ok(Math.abs(agreed.occlusion - (0.6 + 0.01 / 11)) < 3e-3, `an eleventh of the pre-blur: ${agreed.occlusion}`)
+  // Where no pre-blur holds, the 3 × 3 clamp's law: the floor.
+  const floor = contact(0.35)
+  assert.ok(Math.abs(floor.occlusion - (0.35 + (0.2 - 0.35) / 11)) < 3e-3, `the 3 × 3 box's law: ${floor.occlusion}`)
 })
 
-/** The pre-blur alone, at the pixel (32, 32) of a 64 × 64 image of probe tile 16, turned by a quarter: the pixel reads 0.5 and every
- *  neighbour `light` where it is read, its surface on the pixel's plane or `lift` above it. */
-const preBlur = (lift: number, light: number, read = 1) => {
+/** The pre-blur alone, at the pixel (32, 32) of a 64 × 64 image of probe tile 16, turned by a quarter: the pixel reads 0.5 of light and
+ *  of occlusion, every neighbour `light` where it is read and 0.8 of occlusion, its surface on the pixel's plane or `lift` above it — and
+ *  `lift` too past `reach` pixels from the pixel. */
+const preBlur = (lift: number, light: number, read = 1, reach = Infinity, far = lift) => {
   const { spPreBlur } = shaderRun<{
-    spPreBlur: (at: number[], s: object, own: object, turn: number) => {
+    spPreBlur: (at: number[], s: object, own: object, ownOcclusion: number[], occluded: boolean, turn: number) => {
       light: number[]
       deviation: number[]
+      occlusion: number[]
+      occlusionDeviation: number[]
       support: number
     }
   }>(temporalShader(1, [4, 2], true, 1), ['spPreBlur'], {
     sp: { size: [64, 64, 16, 0] },
     spDepthOf: () => 10,
-    spSurfaceAt: () => ({ lit: true, P: [0, lift, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
+    spSurfaceAt: (q: number[]) => ({
+      lit: true,
+      P: [0, Math.hypot(q[0]! - 32, q[1]! - 32) > reach ? far : lift, 0],
+      N: [0, 1, 0],
+      z: 0.5,
+      foliage: false,
+    }),
     spFreshOf: () => ({ light: [light, light, light, read], rough: [0, 0, 0], back: [0, 0, 0], noise: 0 }),
+    spOcclusionTexel: () => [0, 1, 0, 0.8],
   })
   const own = { light: [0.5, 0.5, 0.5, 1], rough: [0, 0, 0], back: [0, 0, 0], noise: 0 }
-  return spPreBlur([32, 32], { lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }, own, 0.25)
+  return spPreBlur([32, 32], { lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }, own, [0, 1, 0, 0.5], true, 0.25)
 }
 
 test('the pre-blur: the pixel and its eight neighbours on its surface, their mean and its deviation over their count', () => {
@@ -110,4 +136,19 @@ test('the pre-blur: the pixel and its eight neighbours on its surface, their mea
   const off = preBlur(5, 1)
   assert.deepEqual([off.support, off.light[0], off.deviation[0]], [1, 0.5, 0], 'half a depth off the plane: none, the pixel alone')
   assert.equal(preBlur(0, 1, 0).support, 1, 'a neighbour that read no probe gives nothing')
+})
+
+test('the pre-blur reaches a quarter of a probe tile, never further: past it the live wheel’s darkness widened the box of its earlier place', () => {
+  // Every pixel past 4.5 pixels of the pixel stands off its plane: at a quarter of a tile of 16 (four pixels) all eight neighbours weigh;
+  // over half a tile five of them lay past it.
+  assert.equal(preBlur(0, 1, 1, 4.5, 5).support, 9)
+})
+
+test('the pre-blur of the occlusion: the pixel’s and its neighbours’ by the same weights, the deviation of their mean', () => {
+  const plane = preBlur(0, 1)
+  const mean = (0.5 + 8 * 0.8) / 9
+  assert.ok(Math.abs(plane.occlusion[3]! - mean) < 1e-9, `${plane.occlusion}`)
+  const deviation = Math.sqrt(((0.25 + 8 * 0.64) / 9 - mean * mean) / 9)
+  assert.ok(Math.abs(plane.occlusionDeviation[3]! - deviation) < 1e-9, `${plane.occlusionDeviation}, not ${deviation}`)
+  assert.equal(preBlur(5, 1).occlusion[3], 0.5, 'off the plane: the pixel’s own')
 })
