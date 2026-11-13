@@ -37,11 +37,15 @@ test('a view of one closure holds the single-closure resources; of several, the 
   assert.deepEqual(layersOf('history 0'), [3])
   assert.deepEqual(layersOf('history 1'), [3])
   assert.deepEqual(layersOf('short-range global illumination history 0'), [3])
-  // The rest are textures of the closure's own, of the single-closure kind: the young history's filtered words among them, which its copy
-  // lays over the closure's layer of the history.
-  assert.deepEqual(layersOf('young words'), [1])
-  assert.deepEqual(layersOf('young words closure 2'), [1])
+  // The young history's filtered words are one texture for every closure: each closure's filter writes them and its copy reads them before
+  // the next closure's filter runs.
+  assert.deepEqual(
+    many.textures.filter((t) => t.label?.startsWith('three young words')).map((t) => t.label),
+    ['three young words'],
+  )
+  assert.ok(three.closures!.sets.every((set) => set.youngWords === three.youngWords))
   assert.equal(plain.textures.filter((t) => t.label === 'one young words').length, 1)
+  // The rest are textures of the closure's own, of the single-closure kind.
   assert.deepEqual(layersOf('occlusion closure 1'), [1])
   assert.deepEqual(layersOf('occlusion closure 2'), [1])
   assert.deepEqual(layersOf('history shading 0 closure 2'), [1])
