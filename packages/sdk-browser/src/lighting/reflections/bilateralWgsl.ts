@@ -13,6 +13,20 @@ import { REFLECTION_RESOLVE_WGSL, REFLECTION_REUSE_WGSL } from './resolveWgsl.ts
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { REFLECTION_PROBES_LEFT_WGSL, reflectionEnvironmentLobesWgsl } from './weight.ts'
+import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
+
+/** The radius in pixels of a last filter (`reflectionFilterRadius`), the one rule of the reflections' (`bilateralRadius`) and the traced
+ *  translucency's (`translucency/denoiseWgsl.ts`): the lobe's term `lobe`, a pixel at least while the pixel's history is young (`young`) —
+ *  a new pixel is never shown raw —, held to the setting's radius; none for a true mirror (a roughness `rough` of zero), whose image is as
+ *  sharp as what it shows. */
+export const REFLECTION_FILTER_RADIUS_WGSL = wgslBlock(
+  'REFLECTION_FILTER_RADIUS_WGSL',
+  [reflectionBindingsWgsl(REFLECTION_GROUP)],
+  `fn reflectionFilterRadius(lobe:f32,rough:f32,young:bool)->f32{
+ if(!(rough>0.0)){return 0.0;}
+ return min(max(lobe,select(0.0,1.0,young)),reflectionView.spread.y);
+}`,
+)
 
 /** What the pixel `own` at `coord` of the surface `layer` reflects (`BilateralSeen`, its value `seen`):
  *  over a resolve tile, the ray it traces from its history where it holds one, with the environment through its lobes
@@ -148,6 +162,7 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
     fastAcos,
     fastAtan,
     slabPerspective,
+    REFLECTION_FILTER_RADIUS_WGSL,
     // The resolved pixels and the history, as the resolve and the accumulation declare them.
     REFLECTION_RESOLVE_WGSL,
     REFLECTION_TEMPORAL_WGSL,
@@ -180,11 +195,12 @@ fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32)->f32{
  return hit*spread/(reflectionView.slab.x*select(1.0,depth+hit,perspective));
 }
 /** The radius in pixels of the filter of the pixel \`own\` at \`coord\`, \`depth\` its linear depth, \`young\` whether its history is still
- *  shorter than the disocclusion frames: its lobe's footprint (\`bilateralFootprint\`), a pixel at least while young, held to the setting's
- *  radius; none for a true mirror (a roughness of zero), whose reflection is as sharp as what it mirrors. */
+ *  shorter than the disocclusion frames: its lobe's footprint (\`bilateralFootprint\`) by the one rule of a last filter's radius
+ *  (\`reflectionFilterRadius\`); a mirror's footprint is not read, its radius none. */
 fn bilateralRadius(coord:vec2i,own:ReflectingPixel,depth:f32,young:bool)->f32{
- if(!(own.top>0.0)){return 0.0;}
- return min(max(bilateralFootprint(coord,own,depth),select(0.0,1.0,young)),reflectionView.spread.y);
+ var lobe=0.0;
+ if(own.top>0.0){lobe=bilateralFootprint(coord,own,depth);}
+ return reflectionFilterRadius(lobe,own.top,young);
 }
 /** What the lobe the pixel \`own\` at \`coord\` of the surface \`layer\` traces reflects of its history
  *  \`held\`, and, while that is short or noisy, of its neighbours' (the spatial filter). */

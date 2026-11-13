@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
+import { REFLECTION_BILATERAL_WGSL, REFLECTION_FILTER_RADIUS_WGSL } from './bilateralWgsl.ts'
 
 /** A perspective and an orthographic projection whose pixel is a millimetre wide, at a unit depth for the first. */
 const PERSPECTIVE = [0.001, 0, 0, 1]
@@ -38,4 +38,16 @@ test('a young history is filtered over a pixel at least, a true mirror over none
   near(radius(0.05, 10, true), 3.75, 'a footprint past a pixel')
   near(radius(0, 20, true), 0, 'a young mirror')
   near(radius(0, 20, false), 0, 'a settled mirror')
+})
+
+test('one rule of a last filter’s radius, the reflections’ and the traced translucency’s: a lobe’s term, a pixel at least while young, the setting’s at most, none for a true mirror', () => {
+  const { reflectionFilterRadius } = shaderRun<{
+    reflectionFilterRadius: (lobe: number, rough: number, young: boolean) => number
+  }>(wgslModule(REFLECTION_FILTER_RADIUS_WGSL), ['reflectionFilterRadius'], {
+    reflectionView: { spread: [8, 8, 0, 2] },
+  })
+  assert.equal(reflectionFilterRadius(0.3, 0.01, false), 0.3, 'its lobe’s, settled')
+  assert.equal(reflectionFilterRadius(0.3, 0.01, true), 1, 'a pixel, young')
+  assert.equal(reflectionFilterRadius(20, 0.3, true), 8, 'the setting’s at most')
+  assert.equal(reflectionFilterRadius(20, 0, true), 0, 'a true mirror')
 })
