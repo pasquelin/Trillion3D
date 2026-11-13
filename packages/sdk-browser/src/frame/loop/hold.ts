@@ -204,6 +204,12 @@ const drawsForced = (rt: WebgpuPagesRuntime) => isAsked(rt.timing.forced)
 /** The reason of an image a measurement forces (`run.drawnBecause`). */
 const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
 
+/** Whether the view's last frame showed the image its hold holds: held still — an image of the view's number (`frameHeld`), none held
+ *  empty —, or drawn again only because a measurement forces the session's draws (`drawsForced`), as a reference's stand does. */
+export const heldImage = (
+  run: Pick<WebgpuPagesRuntime['run'], 'frameHeld' | 'heldEmpty' | 'drawnBecause'>,
+) => (run.frameHeld && !run.heldEmpty) || run.drawnBecause === FORCED
+
 /** Stores the frame that has just been fully encoded and submitted: it alone allows a hold. The
  *  witness does not see a settle frame: two identical ordinary frames remain two consecutive frames
  *  in its eyes. An image a measurement forces (`drawsForced`, this frame's `drawnBecause`) is kept
