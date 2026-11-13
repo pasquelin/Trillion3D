@@ -27,6 +27,7 @@ import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { answered, askAnswer } from '../loop/cadenceTally.ts'
+import { imageWaits } from '../loop/imageShown.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 
@@ -274,10 +275,11 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
  *  (`surfaceLighting.ts` `composeImage`): the image of the tick the loop drew it at (`presentFrom`,
  *  read once) where the pace spaces the frames, and one shown — no capture, no image withheld or
  *  composed off-screen —, its due tick then noted (`presentDue`) — half a refresh before that tick,
- *  for the timestamps' jitter. A shown image that goes with its frame — an explicit render between
- *  two ticks, an unpaced loop — is the newest on the canvas: the one still waiting for its slot is
- *  dropped, never put on after it. */
-export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) {
+ *  for the timestamps' jitter —, and its number told to what reads its canvas (`imageWaits`). A
+ *  shown image that goes with its frame — an explicit render between two ticks, an unpaced loop —
+ *  is the newest on the canvas: the one still waiting for its slot is dropped, never put on after
+ *  it. */
+export function waitsForSlot({ run, views, capture, context, gpu, timing }: WebgpuPagesCore) {
   if (views.active !== views.main) return false
   const from = run.presentFrom,
     { presentsAfter: after, refreshMs: period } = views.main.scale
@@ -287,6 +289,7 @@ export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) 
   if (!shown) return false
   const paced = Number.isFinite(from) && after > 0 && period !== null
   run.presentDue = paced ? from + (after - 0.5) * period : NaN
+  if (paced) imageWaits(gpu.presenter?.canvas, timing.mainImage)
   return paced
 }
 

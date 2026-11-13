@@ -30,6 +30,15 @@ because the canvas cannot serve them (§ 21.2 and § 21.4 of the WebGPU specific
 - So a GPU copy of what a frame presented, asked after the frame as a capture is, has no source on the
   canvas, and the canvas read as an external image (`copyExternalImageToTexture`, "other Web APIs")
   converts its colour as the implementation does, not bit for bit.
+- A read of the canvas itself — a bitmap made of it, the canvas drawn into another — copies what its
+  texture of the task holds, the one a submit wrote since the task took it; a task that took none
+  reads a blank picture in the browser measured. A paced image goes on the canvas at its slot, a
+  tick or more after its frame (`frame/loop/slot.ts`): its frame's task holds no texture of it —
+  none, or the image before it, put there first at that tick. So the loop tells a reader of the
+  canvas the number of the image it holds for its slot, in that image's frame, and of each one it
+  puts there, right after that submit, in that task (`frame/loop/imageShown.ts`); the stats panel's
+  snap, series and record read each image then, one put on the canvas with its frame in its frame's
+  task (`modules/stats/panel/capture.ts`).
 - A view placed at a rectangle redraws its part each frame for the same reason (the buffer is
   replaced at each new texture).
 - Adding `COPY_SRC` to the canvas's `usage` (§ 21.4, the default is `RENDER_ATTACHMENT` alone) changes

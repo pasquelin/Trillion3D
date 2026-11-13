@@ -9,6 +9,7 @@ import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
 import { flightSent } from '../framePace.ts'
 import { presentHeld } from './present.ts'
+import { imageShown } from './imageShown.ts'
 import { CADENCE } from './cadenceTally.ts'
 import { timeRead } from '../../diagnostic/time/filing.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
@@ -18,6 +19,9 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 export type OwedImage = {
   /** When the image goes on the canvas, ms on the frames' clock (`presentDue`); NaN, none owed. */
   due: number
+  /** Its number in the world (`ImageClock`), told to what reads the canvas as it goes there
+   *  (`imageShown`): a frame drawn since numbers its own. */
+  image: number
   /** What it was composed into: the canvas alone (`canvasOnly`) or the display colour. */
   kept: CanvasOnly | undefined
   display: GPUTexture | undefined
@@ -50,6 +54,7 @@ export const holdsImage = ({ run }: WebgpuPagesRuntime) => run.owed?.part !== un
 const owedOf = (run: WebgpuPagesRuntime['run']) =>
   (run.owed ??= {
     due: NaN,
+    image: -1,
     kept: undefined,
     display: undefined,
     part: undefined,
@@ -73,7 +78,8 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
  * refresh later (`../framePace.ts` `late`). A tick the loop leaves out (`skips`) puts the image
  * owed on the canvas once due (`presentDue`), the frame held behind it then sent; a tick it draws
  * dates its own (`presentFrom`) where the images go at their `slot`, not under a view placed over
- * the canvas.
+ * the canvas. Each image put on the canvas at its slot is told with its number — the last frame's,
+ * the tick's own not begun — right after its submit, in this task (`imageShown`).
  */
 export function presentAtSlot(
   rt: WebgpuPagesRuntime,
@@ -89,9 +95,11 @@ export function presentAtSlot(
     if (!skips && run.presentDue > at && slot && alone) {
       const owing = owedOf(run)
       owing.due = run.presentDue
+      owing.image = rt.timing.mainImage
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
-    } else if (gpu.device && !run.lost) presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
+    } else if (gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt)))
+      imageShown(gpu.presenter?.canvas, rt.timing.mainImage)
     run.presentDue = NaN
   }
   if (!skips) run.presentFrom = slot ? at : NaN
@@ -104,11 +112,11 @@ export function presentAtSlot(
 function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { gpu, run } = rt
   if (run.lost || !gpu.device) return dropOwed(rt)
-  const { kept, display, part, selection, then } = owed
+  const { kept, display, part, selection, then, image } = owed
   owed.due = NaN
   owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   try {
-    presentOwed(rt, kept, display, part !== undefined)
+    presentOwed(rt, kept, display, image, part !== undefined)
   } finally {
     if (part) {
       heldFor(rt, owed)
@@ -130,11 +138,13 @@ function heldFor({ views }: WebgpuPagesRuntime, owed: OwedImage) {
 
 /** The owed image put on the canvas from what it was composed into (`kept`, `display`), the frame
  *  drawn since composing its own: the canvas holds the owed image, not that one, which a frame
- *  held since composed — into the same display colour where the owed one was copied from it. */
+ *  held since composed — into the same display colour where the owed one was copied from it. Put
+ *  there, it is told with its own number (`image`, `imageShown`). */
 function presentOwed(
   rt: WebgpuPagesRuntime,
   kept: CanvasOnly | undefined,
   display: GPUTexture | undefined,
+  image: number,
   heldSince: boolean,
 ) {
   const { gpu } = rt,
@@ -143,7 +153,8 @@ function presentOwed(
   gpu.canvasOnly = kept
   gpu.composedDisplay = display
   try {
-    presentHeld(rt, gpu.device!, frameTargetsAwaited(rt))
+    if (presentHeld(rt, gpu.device!, frameTargetsAwaited(rt)))
+      imageShown(gpu.presenter?.canvas, image)
   } finally {
     gpu.canvasOnly = canvasOnly
     gpu.composedDisplay = composedDisplay
