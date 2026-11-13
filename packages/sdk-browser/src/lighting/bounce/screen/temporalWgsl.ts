@@ -232,7 +232,9 @@ const SP_MARK_YOUNG = wgslBlock(
   `fn spMarkYoung(pixel:vec2u,code:u32){
  if(min(spFramesHeld(code),spOcclusionFramesHeld(code))>=spYoungSettled()){return;}
  let tile=pixel/vec2u(SP_GROUP);
- if(atomicOr(&youngMarks[spYoungMark(tile)],1u)==0u){youngTiles.entries[youngTilesAppend(1u,1u)]=tile.x|(tile.y<<16u);}
+ if(atomicOr(&youngMarks[spYoungMark(tile)],1u)!=0u){return;}
+ let slot=youngTilesAppend(1u,1u);
+ youngTiles.entries[slot]=tile.x|(tile.y<<16u);
 }`,
 )
 
