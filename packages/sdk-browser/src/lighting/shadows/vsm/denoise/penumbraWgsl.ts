@@ -124,12 +124,20 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  let plane=dnPlaneOffset(z,n,p);
  let at=pnPoint(p,z);
  let l=normalize(vec3f(dot(dn.row0.xyz,sun.xyz),dot(dn.row1.xyz,sun.xyz),dot(dn.row2.xyz,sun.xyz)));
- // The blocker search: the shadowed pixels of the plane whose penumbra reaches this one, their distances averaged.
+ // The blocker search: the shadowed pixels of the plane whose penumbra reaches this one, their distances averaged. The
+ // pixel's own tap, which the spiral's first taps round to, is weighed once: a tap of the pixel adds what its first did.
  var distances=0.0;
  var found=0.0;
+ var ownAdds=false;
+ var ownWeight=-1.0;
+ var ownDistance=0.0;
  for(var i=0u;i<=PN_SEARCH;i++){
   var q=p;
   if(i>0u){q=dnClampTo(p+pnSpiral(i-1u,PN_SEARCH,dn.phase.x,true));}
+  if(i>0u&&all(q==p)){
+   if(ownAdds){distances+=ownWeight*ownDistance;found+=ownWeight;}
+   continue;
+  }
   if(pnShare(q)>=1.0){continue;}
   let d=pnDistance(q);
   let qDepth=pnDepth(q);
@@ -139,6 +147,8 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
   let g=pnGeometry(plane,z,n,q,zq);
   distances+=g*d;
   found+=g;
+  // Its weight and distance kept, the sums taken as each tap takes them: the same product added, whatever the fusion.
+  if(i==0u){ownAdds=true;ownWeight=g;ownDistance=d;}
  }
  if(!(found>0.0)){return c;}
  // The penumbra's half width across the light, and the pixels it spans on the receiver's plane at most.
@@ -151,6 +161,14 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  var total=1.0;
  for(var i=0u;i<PN_TAPS;i++){
   let q=dnClampTo(p+pnSpiral(i,PN_TAPS,reach,false));
+  // A tap of the pixel itself — the disk's first taps where its half width is a pixel or two —: on its own point, its
+  // rim's weight 1, its surface's the search's own (weighed once, here where the search found it lit).
+  if(all(q==p)){
+   if(ownWeight<0.0){ownWeight=pnGeometry(plane,z,n,p,z);}
+   sum+=c.r*ownWeight;
+   total+=ownWeight;
+   continue;
+  }
   let qDepth=pnDepth(q);
   if(qDepth<=0.0){continue;}
   let zq=dnViewZ(qDepth);
