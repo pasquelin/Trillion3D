@@ -2,6 +2,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { pageDeviceLost } from '../../api/capability/capabilities.ts'
 import { later } from '../../frame/scheduling.ts'
 import { holdWorldDevice } from './device.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 
 /** What a world draws with: the device granted (`gpuDevice`, `undefined` while another is asked),
  *  the first grant (`ready`) and the one asked last (`pending`), a session opened on it (`opened`),
@@ -82,9 +83,9 @@ export function shareWorldDevice(
  * page asks for another and creates its worlds on it. `now` stands for the machine's clock.
  *
  * The page's device outlives its worlds — an editor makes preview worlds on its own long-lived
- * device —, and its `lost` holds each world's reaction until it settles: disposed, a world lets go
- * of the one thing that reaction reaches of it, its `regranted`, so nothing of its runtime or
- * scene stays reachable from the device.
+ * device —: one listener the device keeps hears its loss for every world on it (`pageHearers`), and
+ * a world disposed takes its hearer off, so nothing of it, its runtime or its scene stays
+ * reachable from the device.
  */
 export function pageWorldDevice(
   device: GPUDevice,
@@ -94,9 +95,10 @@ export function pageWorldDevice(
   let gpuDevice: GPUDevice | undefined = device,
     pending = Promise.resolve(),
     told: ((lostAt: number) => void) | undefined = regranted
-  const ready = pending
-  void device.lost.then((info) => {
-    if (!told) return
+  const ready = pending,
+    hearers = pageHearers(device)
+  const hear = (info: GPUDeviceLostInfo) => {
+    hearers.delete(hear)
     const at = now()
     gpuDevice = undefined
     pending = Promise.reject(pageDeviceLost(info.message))
@@ -104,7 +106,8 @@ export function pageWorldDevice(
     pending.catch(() => {})
     // After the sessions' own hearing of the loss, as the engine's device tells them.
     later(() => told?.(at), 0)
-  })
+  }
+  hearers.add(hear)
   return {
     ready,
     get pending() {
@@ -116,9 +119,19 @@ export function pageWorldDevice(
     opened() {},
     dispose() {
       told = undefined
+      hearers.delete(hear)
     },
   }
 }
+
+/** The worlds drawing on each page device, heard lost by one listener the device keeps. */
+const pageHearers = oncePerDevice((device: GPUDevice) => {
+  const hearers = new Set<(info: GPUDeviceLostInfo) => void>()
+  void device.lost.then((info) => {
+    for (const hear of [...hearers]) hear(info)
+  })
+  return hearers
+})
 
 /** The device of a world: the page's (`pageWorldDevice`), else the engine's one
  *  (`shareWorldDevice`). */
