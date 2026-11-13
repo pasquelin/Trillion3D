@@ -15,6 +15,8 @@ import { namesOverride, readOverride } from '../runs/worldOverride.ts'
 import { benchEngine, engineName } from '../page/engineRoot.ts'
 import { instrumentLines } from '../page/instrumentReads.ts'
 import { ms } from './reportText.ts'
+import { abPairs, pairRows, refuseAbPhases } from './abPairs.ts'
+import { GHOST_STEP_MS } from '../runs/ghostOptions.ts'
 
 /** The sides of an A/B named `sides`, the run's files under `stem`: each side's engine, override and
  *  page, the scenario every play reads, and the lines the report says them in. A side is a
@@ -81,7 +83,8 @@ export async function playSide(
       ...childArgs(process.argv.slice(2)),
       ...(images ? [] : ['--no-capture']),
     ],
-    {},
+    // Images are held to each other: both sides play on the deterministic mode (#1598).
+    images ? { BENCH_FIXED_STEP_MS: String(GHOST_STEP_MS) } : {},
     report,
     `BENCH_AB: a play of ${root}`,
     options.timeoutS,
@@ -112,6 +115,9 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
     // The images are named after the report: `play-<segment>.png` in the side's folder, the same on both.
     plays.set(side, await playSide(options, sides, k, join(dir, side, 'play.json'), true))
   }
+  // Each image held to the other side's of its name: the pixels apart and the two phases.
+  const captures = (side: string) => plays.get(side)!.segments.flatMap((s) => s.captures ?? [])
+  const pairs = abPairs(captures('a'), captures('b'))
   const rows = plays.get('a')!.segments.map((segment) => {
     const other = plays.get('b')!.segments.find((s) => s.name === segment.name)
     return [
@@ -129,9 +135,16 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
     '',
     table(['segment', 'A ms', 'B ms'], rows),
     '',
+    'Both sides on the deterministic mode, their sequences restarted at the scenario’s start: a pair',
+    'drawn at one phase differs by what the sides change.',
+    '',
+    table(['image', 'pixels apart', '> 3 levels', 'worst', 'A phase', 'B phase'], pairRows(pairs)),
+    '',
     `Images: ${dir}/a and ${dir}/b. Compare: node .mesure/chef/abImages.ts ${dir}/a ${dir}/b`,
     '',
   ].join('\n')
   writeFileSync(`${dir}/ab-images.md`, text)
+  // Sides drawn at two phases end by name, their numbers written first.
+  refuseAbPhases(pairs)
   return { dir, text }
 }
