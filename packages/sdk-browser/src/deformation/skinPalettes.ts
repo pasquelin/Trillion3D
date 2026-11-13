@@ -8,7 +8,7 @@ import { keepNumbers } from '../../../math/src/vector/vector.ts'
 import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
 import type { Deformed } from './frame.ts'
 import { keepPrevious } from './layout.ts'
-import { joinBox, posedBallBox } from './posedBox.ts'
+import { joinBox, posedSkinBox } from './posedBox.ts'
 
 /** The world a placement's palette is made in: that of its bones. */
 const frameOf = (entry: Deformed) => entry.mesh.frame ?? entry.world.elements
@@ -28,11 +28,12 @@ type Held = {
   whole: boolean
   /** Else the input whose change was enough: a bone, the placement's world (-1) or none (-2). */
   last: number
-  /** The box of the vertices under the palette last written (`posedBallBox`), `lo.xyz, hi.xyz`,
+  /** The box of the vertices under the palette last written (`posedSkinBox`), `lo.xyz, hi.xyz`,
    *  then its join with the one before it: where the skin lies this frame and the last. */
   posed: Float32Array
-  /** Whether the first box bounds the palette last written: none written yet, or a ball missing or
-   *  not finite, and it bounds nothing. */
+  /** Whether the first box bounds the palette last written: none written yet, a ball missing or
+   *  not finite, or a record older than the box of its vertices of no weight, and it bounds
+   *  nothing. */
   bounded: boolean
   /** Whether the join bounds that palette and the one before it. */
   joined: boolean
@@ -206,7 +207,7 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
       own.reach = paletteReach(kept, at, entry.shape.joints, entry.reach.joints)
       holdPose(
         own,
-        !overran && posedBallBox(kept, at, entry.shape.joints, entry.reach.joints, fresh),
+        !overran && posedSkinBox(kept, at, entry.shape.joints, entry.reach, fresh),
         cold,
       )
       if (cold) keepPrevious(kept, at, floats)

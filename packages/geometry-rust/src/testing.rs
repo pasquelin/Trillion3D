@@ -6,6 +6,7 @@ use crate::dag::{
     build_dag, DagAttributes, DagBuild, DagCluster, DagGroup, DagStrategy, GroupTally,
 };
 use trillion3d_math::vector::vec3::point;
+use trillion3d_page_codec::cut::reach::Balls;
 use trillion3d_math::vector::vecn::{length, sub};
 
 /// Two triangles per quad of an `nx × ny` grid, corners named by `vertex(x, y)`: the one
@@ -76,9 +77,11 @@ pub fn build_of(
 }
 
 /// How many times a vertex of the pages `pages` (their bytes), at the position its page decodes it
-/// to, lies outside the ball `balls` give a joint that moves it — a weight that is not zero, as the
-/// GPU's blend reads it —, or a joint they give no ball: what every reach of a skin is held to.
-pub fn outside_balls<'p>(pages: impl IntoIterator<Item = &'p [u8]>, balls: &[[f64; 4]]) -> usize {
+/// to, lies outside where `balls` say the GPU's blend may put it: the ball of a joint that moves it
+/// — a weight that is not zero, as the blend reads it —, a joint they give no ball, or, for a
+/// vertex whose weights a GPU may flush to a total of zero — none of them normal —, the box of
+/// those the blend leaves where they lie (`still`): what every reach of a skin is held to.
+pub fn outside_balls<'p>(pages: impl IntoIterator<Item = &'p [u8]>, balls: &Balls) -> usize {
     let mut count = 0;
     for bytes in pages {
         let page = trillion3d_page_codec::decode(bytes, 1 << 24).expect("decode");
@@ -88,10 +91,14 @@ pub fn outside_balls<'p>(pages: impl IntoIterator<Item = &'p [u8]>, balls: &[[f6
         let influences = joints.len() / page.vertex_count;
         for v in 0..page.vertex_count {
             let p = point(positions, v as u32);
-            for k in v * influences..(v + 1) * influences {
-                let held = balls.get(joints[k] as usize).is_some_and(|b| holds(b, p));
+            let own = v * influences..(v + 1) * influences;
+            for k in own.clone() {
+                let ball = balls.joints.get(joints[k] as usize);
+                let held = ball.is_some_and(|b| holds(b, p));
                 count += usize::from(weights[k] != 0.0 && !held);
             }
+            let still = !weights[own].iter().any(|w| w.is_normal());
+            count += usize::from(still && !balls.still.is_some_and(|b| boxed(&b, p)));
         }
     }
     count
@@ -101,6 +108,11 @@ pub fn outside_balls<'p>(pages: impl IntoIterator<Item = &'p [u8]>, balls: &[[f6
 /// measures a radius.
 fn holds(b: &[f64; 4], p: [f64; 3]) -> bool {
     length(sub(p, [b[0], b[1], b[2]])) <= b[3]
+}
+
+/// Whether box `b`, `lo.xyz, hi.xyz`, holds point `p`.
+fn boxed(b: &[f32; 6], p: [f64; 3]) -> bool {
+    (0..3).all(|k| f64::from(b[k]) <= p[k] && p[k] <= f64::from(b[k + 3]))
 }
 
 impl DagCluster {

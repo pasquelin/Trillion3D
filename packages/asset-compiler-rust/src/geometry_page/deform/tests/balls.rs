@@ -1,7 +1,8 @@
 //! A skinned primitive's joints' balls hold every vertex its pages decode, as the GPU skins it:
 //! each vertex of every page, at the position it decodes to, lies in the ball of every joint that
 //! moves it (`drawn_balls`) — one a coarser level's solve placed, one a coarse grid moved, one the
-//! skinned weld kept —, where the balls of the source's rest positions miss some.
+//! skinned weld kept —, where the balls of the source's rest positions miss some; and one the blend
+//! leaves where it lies, in the box of such vertices.
 use crate::compiler::pages::record::encode_page;
 use crate::compiler::primitive::climb::Assembly;
 use crate::compiler::primitive::dag::{build_dag_primitive, DagInputs};
@@ -12,7 +13,7 @@ use crate::tests::fixtures::grid_indices;
 use std::sync::Mutex;
 use trillion3d_geometry::testing::outside_balls;
 use trillion3d_page_codec::bits::grid::{PageGrid, Precision};
-use trillion3d_page_codec::cut::reach::joint_balls;
+use trillion3d_page_codec::cut::reach::{joint_balls, Balls};
 use trillion3d_page_codec::encode::deformation::Deformation;
 use trillion3d_page_codec::encode::Attribute;
 
@@ -52,12 +53,21 @@ fn one_joint_each(vertices: usize, joint: impl Fn(usize) -> u32) -> Deformation 
     }
 }
 
+/// `d`, vertex `v` weighing its first joint `weight(v)` where that names a weight.
+fn reweighed(mut d: Deformation, weight: impl Fn(usize) -> Option<f32>) -> Deformation {
+    let (_, weights) = d.skin.as_mut().expect("a skin");
+    for (v, row) in weights.chunks_mut(4).enumerate() {
+        row[0] = weight(v).unwrap_or(row[0]);
+    }
+    d
+}
+
 /// What the build of a skinned primitive gives: its pages' bytes, each page's level, and its
 /// joints' balls.
 struct Paged {
     pages: Vec<Vec<u8>>,
     levels: Vec<u64>,
-    balls: Vec<[f64; 4]>,
+    balls: Balls,
 }
 
 /// How a fixture is built: its coarser levels or its finest alone, its grid's position precision,
@@ -115,19 +125,19 @@ fn build(
     Paged {
         pages: pages.into_inner().expect("pages"),
         levels,
-        balls: built.joint_balls,
+        balls: built.balls,
     }
 }
 
-/// How many times a vertex of `pages` lies outside the ball `balls` give a joint that moves it
-/// (`outside_balls`).
-fn outside(pages: &[Vec<u8>], balls: &[[f64; 4]]) -> usize {
+/// How many times a vertex of `pages` lies outside where `balls` say the blend may put it: the
+/// ball of a joint that moves it, the box of those it leaves where they lie (`outside_balls`).
+fn outside(pages: &[Vec<u8>], balls: &Balls) -> usize {
     outside_balls(pages.iter().map(|page| &page[..]), balls)
 }
 
 /// The balls the compiler gave before it measured what the pages decode: over the source's rest
 /// positions, each vertex by its own row.
-fn source_balls(positions: &[f32], d: &Deformation) -> Vec<[f64; 4]> {
+fn source_balls(positions: &[f32], d: &Deformation) -> Balls {
     let (joints, weights) = d.skin.as_ref().expect("a skin");
     let vertices = 0..(positions.len() / 3) as u32;
     let rows = (&joints[..], &weights[..], d.influences);
@@ -157,7 +167,7 @@ fn a_solved_vertex_of_a_coarser_level_lies_in_the_balls_of_its_joints() {
     assert!(missed > 0, "a placed vertex off its source's ball");
     assert_eq!(outside(&paged.pages, &paged.balls), 0);
     let serial = build("serial", mesh, &deformation, how(1));
-    let (one, eight) = (bits(&serial.balls), bits(&paged.balls));
+    let (one, eight) = (bits(&serial.balls.joints), bits(&paged.balls.joints));
     assert_eq!(one, eight, "one thread and eight");
 }
 
@@ -217,7 +227,32 @@ fn a_welded_corner_draws_its_vertex_in_the_balls_of_its_joints() {
     assert_eq!(outside(&paged.pages, &paged.balls), 0);
     let source = source_balls(&positions, &deformation);
     for z in 0..SIDE {
-        assert!(source[seam(z)][3] > 0.0, "the source holds the copy");
-        assert_eq!(paged.balls[seam(z)][3], 0.0, "the drawn vertex alone");
+        assert!(source.joints[seam(z)][3] > 0.0, "the source holds the copy");
+        assert_eq!(paged.balls.joints[seam(z)][3], 0.0, "the drawn vertex alone");
     }
+}
+
+// Behaviour: the blend leaves a vertex whose weights total zero where it lies, and a GPU may leave
+// one whose weights are subnormal, flushed to zero: the bowl's first row weighs nothing, its last
+// a subnormal weight. On a grid of 4 cm cells, those vertices lie in no joint's ball, and each lies
+// where its page decodes it in the box of such vertices; the rows face each other, so a box of
+// either alone misses the other.
+#[test]
+fn a_vertex_no_weight_surely_moves_lies_in_the_still_box_where_it_decodes() {
+    let (positions, triangles) = bowl();
+    let row = |v: usize| match v / SIDE {
+        0 => Some(0.0),
+        z if z == SIDE - 1 => Some(f32::MIN_POSITIVE / 2.0),
+        _ => None,
+    };
+    let deformation = reweighed(one_joint_each(SIDE * SIDE, |v| v as u32), row);
+    let mesh = (&positions[..], &triangles[..]);
+    let how = (false, COARSE, InputRules::default(), 8);
+    let paged = build("still", mesh, &deformation, how);
+    let joints = Balls {
+        joints: paged.balls.joints.clone(),
+        still: None,
+    };
+    assert!(outside(&paged.pages, &joints) > 0, "a vertex in no ball");
+    assert_eq!(outside(&paged.pages, &paged.balls), 0);
 }
