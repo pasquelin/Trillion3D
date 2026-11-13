@@ -4,8 +4,9 @@ import { clockMoves, clocksReadBy } from './clocks.ts'
 import { graphClassOf } from './surfaceClasses.ts'
 import { wpoOf } from './wpoProgram.ts'
 
-/** The clocks the offsets of the classes among `keys` read (`timeReadOf`), 0 for none: a class whose
- *  offset reads a clock moves its vertices with it; one whose colour alone reads it moves none. */
+/** @internal The clocks the offsets of the classes among `keys` read (`timeReadOf`), 0 for none: a
+ *  class whose offset reads a clock moves its vertices with it; one whose colour alone reads it
+ *  moves none. */
 export const offsetClocksOf = (keys: readonly number[]) =>
   clocksReadBy(keys, (key) => {
     const program = graphClassOf(key)?.program
