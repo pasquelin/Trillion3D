@@ -553,6 +553,7 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  let depth=spDepthOf(s.P);
  let picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
  if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u);}
+ // @cut picked -> SpIntegrated(vec4f(picked.weights.xyz,f32(picked.atlas[0].x+picked.atlas[1].y+picked.atlas[2].x+picked.atlas[3].y)),0u,0u) keep: ;
  var places=picked.atlas;
  var moving=0.0;
  for(var corner=0u;corner<4u;corner++){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
@@ -560,10 +561,12 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  // With the bent normal the diffuse light is read at the normal turned toward it by as much as the occlusion shuts the sky: the surface's own where it shuts none.
  let lit=${at.bentNormal ? 'normalize(mix(sky.xyz,s.N,ao))' : 's.N'};
  let diffuse=spDiffuse(picked,pixel,s,ao,lit,mode);
+ // @cut diffuse -> SpIntegrated(vec4f(diffuse,moving),0u,0u) keep: ;
  let e=blueNoiseScalar(cell,sp.size.w%8u);
  var out=SpIntegrated(vec4f(spStored(diffuse,e),spStoredMoving(max(moving,0.004))),0u,0u);
  if(mode==SP_TILE_SIMPLE){out.rough=spPacked(diffuse*INVERSE_PI,e);}
  else{out.rough=spPacked(spRoughSpecular(pixel,s,picked,diffuse,vec4f(sky.xyz,ao),s.hair&&mode>=SP_TILE_COMPLETE),e);}
+ // @cut rough -> out keep: ;
  if(withBack){out.back=spPacked(spPickedIrradiance(picked,-s.N,1.0),e);}
  return out;
 }`
