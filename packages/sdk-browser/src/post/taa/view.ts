@@ -31,7 +31,8 @@ const T = TAA_VIEW.at,
  *  whether they drew their own motion this image (`motion`, `TaaInputs.layerMotion`), whether the
  *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`), and
  *  whether the image shows what the last one did (`still`, the velocity stage's verdict
- *  `Velocity.still`: the camera, the placements, the deformations and the resources as they were). */
+ *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
+ *  the resources as they were). */
 export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
