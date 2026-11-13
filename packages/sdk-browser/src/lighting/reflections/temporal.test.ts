@@ -177,7 +177,7 @@ test('a history holds what it read as its second moment and what it stores is fi
   )
 })
 
-test('the images a history holds are the setting’s, down to two for a mirror, over the mirror’s roughness', () => {
+test('the images a history holds are the setting’s, down to two for a mirror, over the mirror’s roughness, never past the setting', () => {
   const { reflectionMaxFrames } = shaderRun<{
     reflectionMaxFrames: (f: number, r: number) => number
   }>(wgslModule(REFLECTION_TEXEL_WGSL), ['reflectionMaxFrames'], {})
@@ -186,6 +186,8 @@ test('the images a history holds are the setting’s, down to two for a mirror, 
   // The roughness at the mirror's bar, read as the shader reads it (both in f32): the whole history.
   assert.equal(reflectionMaxFrames(12, Math.fround(0.05)), 12)
   assert.equal(reflectionMaxFrames(12, 0.5), 12)
+  // Never more than the setting: one image for a mirror where the setting holds one.
+  assert.equal(reflectionMaxFrames(1, 0), 1)
 })
 
 test('a dynamic pixel’s depth is carried by its own step: the step the velocity stage drew less the depth the camera alone takes off it', () => {
