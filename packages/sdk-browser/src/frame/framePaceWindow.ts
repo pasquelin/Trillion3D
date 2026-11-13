@@ -113,22 +113,34 @@ export type Reading = {
 /** What `robust` reads of a column: its mean and its high, and when they were filed. */
 type Robust = { mean: number; high: number; at: number; highAt: number }
 
-/** `column` of the costs from the `k`-th oldest on, as one cost cannot move it: its mean and its
- *  highest but one, the costliest left out where three or more are read — a spike, a page landing,
- *  a collection pause moves no schedule; a cost two frames show does —, and when they were filed,
- *  the mean's on average. Written into `read`. */
+/** The costs read from which the cheapest is left out too, the costliest with it (`robust`,
+ *  `errorOf`, `framePaceTrend.ts` `trendOf`): three kept between them at the least. */
+export const LOW_TRIM = 5
+
+/** `column` of the costs from the `k`-th oldest on, as one cost cannot move it either way: its mean
+ *  and its highest but one, the costliest left out where three or more are read and the cheapest
+ *  too where `LOW_TRIM` are — a spike, a page landing, a collection pause, a frame that drew less
+ *  moves no schedule; a cost two frames show does —, and when they were filed, the mean's on
+ *  average. The cheapest is the newest of equals, the costliest the oldest: never the same cost.
+ *  Written into `read`. */
 function robust(costs: Ring, k: number, column: number, read: Robust) {
   let sum = 0,
     at = 0,
     first = -Infinity,
     second = -Infinity,
     firstAt = 0,
-    secondAt = 0
+    secondAt = 0,
+    low = Infinity,
+    lowAt = 0
   for (let j = k; j < costs.count; j++) {
     const i = slot(costs, j),
       value = costs.values[i * COLUMNS + column]
     sum += value
     at += costs.at[i]
+    if (value <= low) {
+      low = value
+      lowAt = costs.at[i]
+    }
     if (value > first) {
       second = first
       secondAt = firstAt
@@ -140,10 +152,12 @@ function robust(costs: Ring, k: number, column: number, read: Robust) {
     }
   }
   const n = costs.count - k,
-    trim = n >= 3
-  read.mean = trim ? (sum - first) / (n - 1) : sum / n
+    trim = n >= 3 ? 1 : 0,
+    floor = n >= LOW_TRIM ? 1 : 0,
+    kept = n - trim - floor
+  read.mean = (sum - trim * first - floor * low) / kept
   read.high = trim ? second : first
-  read.at = trim ? (at - firstAt) / (n - 1) : at / n
+  read.at = (at - trim * firstAt - floor * lowAt) / kept
   read.highAt = trim ? secondAt : firstAt
 }
 
@@ -171,23 +185,32 @@ export function measure(costs: Ring, k: number, reading: Reading) {
 export const SURE = 3
 
 /** The standard error of the GPU times' mean the pace reads (`measure`), ms: their spread over the
- *  root of their count, the costliest left out as `robust` leaves it; 0 under four costs. The noise
- *  of the reading: two readings this far apart may be the same cost. */
+ *  root of their count, the costliest and the cheapest left out as `robust` leaves them; 0 under
+ *  four costs. The noise of the reading: two readings this far apart may be the same cost. One
+ *  cheaper frame among costs that hold adds none: 40 ms once among 43 at 60 Hz read 0.2 ms, which
+ *  raised the costs to come past the held schedule they held. */
 export function errorOf(costs: Ring) {
   const n = costs.count
   if (n < 4) return 0
   let sum = 0,
     squares = 0,
-    top = 0
+    top = 0,
+    low = Infinity
   for (let j = 0; j < n; j++) {
     const gpu = costs.values[slot(costs, j) * COLUMNS + GPU]
     sum += gpu
     squares += gpu * gpu
     top = Math.max(top, gpu)
+    low = Math.min(low, gpu)
   }
-  const m = n - 1
+  let m = n - 1
   sum -= top
   squares -= top * top
+  if (n >= LOW_TRIM) {
+    m--
+    sum -= low
+    squares -= low * low
+  }
   return Math.sqrt(Math.max(0, squares - (sum * sum) / m) / (m - 1) / m)
 }
 
