@@ -1,9 +1,10 @@
 // `fetch` for the engine's own files in Node: its WebAssembly and workers sit beside its modules as
 // `file:` addresses, which Node's `fetch` refuses, and a page asks relative ones, which it cannot
-// read. Every other address goes to the real `fetch`. Each file read — this thread's or a worker's —
-// is counted while it is in flight, on one counter the bench's threads share (`readCounter`): a
-// frame then begins once the files the frames before it asked have landed (`answers.ts`), whatever
-// this machine's disk takes, so the same frame sees the same files on every play.
+// read. Every other address goes to the real `fetch`. Each file read — this thread's or a
+// worker's — is counted while it is in flight, on one counter the bench's threads share
+// (`readCounter`): a frame then begins once the files the frames before it asked have landed
+// (`answers.ts`), whatever this machine's disk takes, so the same frame sees the same files on
+// every play.
 import { open, readFile } from 'node:fs/promises'
 
 /** Slots of the read counter: the reads in flight, and the reads ever begun. */
@@ -17,7 +18,8 @@ let reads = new Int32Array(new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMEN
  *  names. */
 const reading = new Map<string, number>()
 
-/** The buffer of this thread's read counter, handed to a worker thread it starts (`countReadsOn`). */
+/** The buffer of this thread's read counter, handed to a worker thread it starts
+ *  (`countReadsOn`). */
 export const readCounter = () => reads.buffer as SharedArrayBuffer
 
 /** Counts this thread's reads on `buffer`, the counter of the thread that started it
@@ -33,7 +35,8 @@ export const readsBegun = () => Atomics.load(reads, BEGUN)
 /** The files this thread is reading now. */
 export const filesReading = () => [...reading.keys()]
 
-/** `read()` of the file at `href`, counted in flight from its start to its end, landed or failed. */
+/** `read()` of the file at `href`, counted in flight from its start to its end, landed or
+ *  failed. */
 export async function countedRead<T>(href: string, read: () => Promise<T>) {
   Atomics.add(reads, BEGUN, 1)
   Atomics.add(reads, IN_FLIGHT, 1)

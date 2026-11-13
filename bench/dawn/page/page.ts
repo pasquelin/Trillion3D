@@ -7,6 +7,7 @@ import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { measureOutput } from '../../core/paths.ts'
+import { startScript, untilStands } from './pageScript.ts'
 
 /** Where a held-out validation page lies: outside the repository, never tuned against. */
 const VALIDATION_DIR = process.env.TRILLION3D_VALIDATION_DIR ?? ''
@@ -121,7 +122,9 @@ export function pageModules(root: string, engine: string, file: string): Record<
 }
 
 /** Writes the page's scripts as one module whose runtime imports name the checkout's sources, and
- *  imports it: the page runs. Resolves to the worlds it made. */
+ *  imports it: the page runs. Resolves, once its script ended or stands waiting on what its frames
+ *  alone bring (`untilStands`), to the worlds it made and the script, which `finishScript` ends;
+ *  throws what the script threw before. */
 export async function runPage(file: string, root: string, scripts: readonly string[]) {
   const out = measureOutput('bench-gpu', 'pages')
   mkdirSync(out, { recursive: true })
@@ -141,6 +144,9 @@ export async function runPage(file: string, root: string, scripts: readonly stri
     )
   const module = join(out, `${basename(file, '.html')}-${process.pid}.mjs`)
   writeFileSync(module, code)
-  await import(pathToFileURL(module).href)
-  return ((globalThis as { benchWorlds?: World[] }).benchWorlds ?? []) as World[]
+  const script = startScript(() => import(pathToFileURL(module).href))
+  await untilStands(script)
+  if (script.state === 'failed') throw script.error
+  const worlds = ((globalThis as { benchWorlds?: World[] }).benchWorlds ?? []) as World[]
+  return { worlds, script }
 }
