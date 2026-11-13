@@ -12,9 +12,10 @@
  * (`residency`): per HLOD cell and instance, its actor's roots not resident and its actor's rows
  * not placed or not resident (`missing`) and, for an HLOD 0 cell, its placements not resident
  * (`unready`) — a row, linked whose root cover is not, or waiting for its root —; per file, the
- * same of its own placements. A placement is counted again once a residency at most: its pages
- * moving together count it once. What moved marks its cell — its parent too, for an actor's roots
- * and rows, whose load counts them — to be switched again (`Marks`).
+ * same of its own placements. A root given up for good stands as a resident one (`rootStands`):
+ * its bytes never come, so the cell loads the rest. A placement is counted again once a residency
+ * at most: its pages moving together count it once. What moved marks its cell — its parent too,
+ * for an actor's roots and rows, whose load counts them — to be switched again (`Marks`).
  */
 import type { PageResidency, ResidencyChanges } from '../../../gpu/core/selection.ts'
 import type { PackedDag } from '../types.ts'
@@ -111,17 +112,23 @@ function createTables(
   }
 }
 
-/** Whether every root of placement `w`'s cover is resident in the rows last received: a
+/** Whether root page `page` stands in `rows`: resident, or given up for good (`refused`) — its
+ *  bytes never come, so no cell waits for it and the cell loads the rest, as the cut's readiness
+ *  lets the rest of its group draw (`../../cut/readiness.ts`, `stands`). */
+const rootStands = (rows: PageResidency, page: number) =>
+  rows.flag(page) !== 0 || (rows.refused?.(page) ?? 0) !== 0
+
+/** Whether every root of placement `w`'s cover stands in the rows last received (`rootStands`): a
  *  primitive without its group structure is all roots. */
 function coverResident(t: Tables, w: number) {
   const { rows } = t
   if (!rows) return false
   const { structure, pageBase: base, pageCount: count } = t.packed.cutLinks[w]
   if (structure) {
-    for (const root of structure.roots) if (!rows.flag(base + root)) return false
+    for (const root of structure.roots) if (!rootStands(rows, base + root)) return false
     return true
   }
-  for (let page = base; page < base + count; page++) if (!rows.flag(page)) return false
+  for (let page = base; page < base + count; page++) if (!rootStands(rows, page)) return false
   return true
 }
 
@@ -160,7 +167,7 @@ function recount(t: Tables, w: number) {
   if (g >= 0) t.files.count(g, 0, 0, now ? -1 : 1)
 }
 
-/** Packed page `page`'s flag moved, or may have. */
+/** Packed page `page`'s flags moved — resident, or given up for good —, or may have. */
 function pageMoved(t: Tables, page: number) {
   const w = rootOfPacked(t.packed.pageIndex, page)
   if (w < 0) return
@@ -168,7 +175,7 @@ function pageMoved(t: Tables, page: number) {
   if (k < 0) return void recount(t, w)
   const rank = page - t.packed.cutLinks[w].pageBase
   if (!t.isRoot[rank]) return
-  const now = t.rows!.flag(page) ? 1 : 0,
+  const now = rootStands(t.rows!, page) ? 1 : 0,
     seen = k * t.ranks + rank
   if (t.rootResident[seen] === now) return
   t.rootResident[seen] = now
