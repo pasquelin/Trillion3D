@@ -94,6 +94,9 @@ const inputs: {
   sampleCells: undefined,
 }
 
+/** What `inputs` holds of the lights outside an image: its own stand-ins, none of a session's store. */
+const NO_LIGHTS = (({ packed, kindOf, simple }) => ({ packed, kindOf, simple }))(inputs.lights)
+
 /** The image the translucency volume's own samples are drawn for (`sampleCells`), set while `withVolume` runs. */
 const sampling: { rt?: WebgpuPagesRuntime; cam?: EngineCamera } = {}
 const sampleCells: NonNullable<TranslucencyInputs['sampleCells']> = (pass, cascades, dim) =>
@@ -199,6 +202,7 @@ function withVolume<T>(
       inputs.sampleCells =
         undefined
     sampling.rt = sampling.cam = undefined
+    Object.assign(inputs.lights, NO_LIGHTS)
   }
 }
 
