@@ -10,6 +10,7 @@ import type { RecordTexture } from '../../../gpu/core/recordTexture.ts'
 import type { PlacementBoxesTracker } from '../placement/placementBoxes.ts'
 import type { LinkFollower } from '../worlds/worldFollow.ts'
 import type { PageResidency } from '../../../gpu/core/selection.ts'
+import type { ChangedRuns } from '../../residency/ranges.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import {
   DRAW_FAR_WORD,
@@ -45,6 +46,9 @@ export type DagRun = ReturnType<typeof createDagDispatch> & {
   links: LinkFollower | undefined
   /** The placements a send moved, each once, increasing (`posesMoved`). */
   moves: Int32Array
+  /** The placements unlinked since the last cut, their host poses not written yet
+   *  (`runtimeWorlds.ts`, `rewritePlacement`). */
+  unlinked: ChangedRuns
 }
 
 /** What a session writes of its roots on the GPU before every cut on the tables (`syncTables`):

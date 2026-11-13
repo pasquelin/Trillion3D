@@ -57,9 +57,10 @@ const createFollows = (count: number): Follows => ({
  * `epoch`), else the named one itself — read for the whole batch before any of it is written, so a
  * swap names each by the other's —; a newcomer's source is none, and so is one named after a
  * newcomer. Each is noted to copy: a follow as the next frame opens, a newcomer once a drawn frame
- * posed it.
+ * posed it. `weak`, each only where none was named since that frame: an arrival the session's
+ * follows, named first, say more of (`createPoseFollows`, `follow`).
  */
-function noteFollows(f: Follows, pairs: Int32Array, n: number, count: number) {
+function noteFollows(f: Follows, pairs: Int32Array, n: number, count: number, weak: boolean) {
   const resolved = (f.scratch = resized(f.scratch, n))
   for (let i = 0; i < n; i++) {
     const from = pairs[2 * i + 1]
@@ -68,7 +69,7 @@ function noteFollows(f: Follows, pairs: Int32Array, n: number, count: number) {
   }
   for (let i = 0; i < n; i++) {
     const to = pairs[2 * i]
-    if (to < 0 || to >= count) continue
+    if (to < 0 || to >= count || (weak && f.stamp[to] === f.epoch)) continue
     f.source[to] = resolved[i]
     f.stamp[to] = f.epoch
     if (resolved[i] === NEWCOMER) f.fresh.mark(to)
@@ -189,9 +190,23 @@ export function createPoseFollows(
   let follows: Follows | undefined
   return {
     /** Placements `pairs[2i]` hold the instance placement `pairs[2i + 1]` held, `n` pairs
-     *  (`noteFollows`). */
-    follow: (pairs: Int32Array, n: number) => {
-      if (n > 0) noteFollows((follows ??= createFollows(count)), pairs, n, count)
+     *  (`noteFollows`); `weak`, placements shown again, their row parked till now — a pose no
+     *  drawn frame showed, another's for a row another placement takes
+     *  (`../../placement/webgpuPlacements.ts`, `arrives`) —: newcomers, unless the session named
+     *  their source since the last drawn frame. */
+    follow: (pairs: Int32Array, n: number, weak = false) => {
+      if (n > 0) noteFollows((follows ??= createFollows(count)), pairs, n, count, weak)
+    },
+    /** Placements `[first, end)`, made since the last drawn frame — a growth's, at the poses it
+     *  packed or appended, frames old on a slow device —, arrive (`follow`, `weak`): each takes
+     *  its own pose as the first frame that draws it posed it, unless the session named its source
+     *  since the last drawn frame. */
+    arrive(first: number, end: number) {
+      const n = Math.min(end, count) - first
+      if (n <= 0) return
+      const pairs = new Int32Array(n * 2).fill(NEWCOMER)
+      for (let i = 0; i < n; i++) pairs[2 * i] = first + i
+      noteFollows((follows ??= createFollows(count)), pairs, n, count, true)
     },
     /** A frame was drawn: the follows named before it are a drawn frame's from now on. */
     drawn() {
