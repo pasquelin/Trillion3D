@@ -2,7 +2,7 @@ import { createExplorerFrameScheduler } from '../frame/schedule/frameScheduler.t
 import type { MeasuredWorldOptions } from './options.ts'
 import type { createExplorerApi } from '../api/api.ts'
 import type { SessionRuntime } from '../frame/schedule/sessionRuntime.ts'
-import { sayFatal, type ExplorerEmitters } from './session.ts'
+import type { ExplorerEmitters } from './session.ts'
 import { canvasFollower, interactiveResize, type ResizeWiring } from './interactiveResize.ts'
 
 type Explorer = ReturnType<typeof createExplorerApi>
@@ -14,16 +14,29 @@ type LoopWiring = Omit<ResizeWiring, 'scheduler'>
  *  the loop draws nothing until the last one asks the view back. */
 type Captures = { count: number }
 
-/** The loop stops for good: said on the console too, or the canvas would freeze without a word,
- *  and reported to the page as an uncaught error is, so its own error watcher can name it. */
-function reportFailure(view: Window, events: ExplorerEmitters, error: unknown) {
-  console.error('[trillion3d] Automatic rendering stopped', error)
-  view.reportError?.(error)
-  sayFatal(events, 'INTERACTIVE_RENDER_FAILED', String(error), {
-    phase: 'interactive-render-failed',
-    message: 'Automatic rendering stopped',
-    context: { error: String(error) },
-  })
+/** What a failed frame says — on the console, to the page as an uncaught error is, so its own
+ *  watcher can name it, and as a failure the view survived (`degraded`) —, once while the same
+ *  failure repeats: a frame that fails at every tick says it once. The loop goes on. */
+function frameFailures(view: Window, events: ExplorerEmitters) {
+  let last: string | undefined
+  return (error: unknown) => {
+    const said = String(error)
+    if (said === last) return
+    last = said
+    console.error('[trillion3d] A frame failed; the next one draws again', error)
+    view.reportError?.(error)
+    events.emit({
+      eventVersion: 1,
+      type: 'degraded',
+      audience: 'diagnostic',
+      recovered: true,
+      code: 'INTERACTIVE_FRAME_FAILED',
+      detail: said,
+    })
+    events.diagnose('interactive-frame-failed', 'A frame failed; the loop goes on', {
+      error: said,
+    })
+  }
 }
 
 /** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
@@ -99,7 +112,7 @@ export function startInteractiveExplorer(
 ) {
   const { canvas, options, ownedControls } = runtime
   const view = canvas.ownerDocument.defaultView!
-  const fail = (error: unknown) => reportFailure(view, events, error)
+  const fail = frameFailures(view, events)
   const captures: Captures = { count: 0 }
   const loop: LoopWiring = { original, runtime, explorer, view, fail }
   const scheduler = loopScheduler(loop, captures, follow)

@@ -66,17 +66,37 @@ test('a slow asynchronous wait does not prevent the next frames from drawing', a
   assert.equal(run.frames.size, 0)
 })
 
-test('disposal cancels a queued frame and rendering errors stop the scheduler', async () => {
+test('a failed feedback is said and the loop goes on; disposal cancels a queued frame', async () => {
   const run = fixture(async () => {
     throw Error('device lost')
   })
   run.invalidate()
   await run.frame()
   assert.match(String(run.errors[0]), /device lost/)
-  run.invalidate()
-  assert.equal(run.frames.size, 0)
+  assert.equal(run.frames.size, 1, 'the next frame is asked all the same')
+  await run.frame()
+  assert.equal(run.renders, 2, 'and drawn')
   const queued = fixture()
   queued.invalidate()
   queued.dispose()
   assert.equal(queued.frames.size, 0)
+})
+
+test('a frame that throws is said and the next one draws again', async () => {
+  const frames = frameQueue()
+  const errors: unknown[] = []
+  let renders = 0
+  createExplorerFrameScheduler({
+    request: frames.request,
+    cancel: frames.cancel,
+    render: () => {
+      if (++renders === 1) throw new Error('Scene node node-351 was destroyed')
+    },
+    pending: async () => undefined,
+    error: (error) => void errors.push(error),
+  }).invalidate()
+  assert.ok(frames.run())
+  assert.match(String(errors[0]), /was destroyed/)
+  assert.ok(frames.run(), 'a frame asked after the failed one')
+  assert.deepEqual([renders, errors.length], [2, 1], 'drawn again, nothing more said')
 })

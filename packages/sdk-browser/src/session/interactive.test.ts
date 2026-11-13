@@ -68,7 +68,7 @@ function start(
   return { canvas, invalidate }
 }
 
-test('a frame that throws after the first stops the loop and says so on the console and to the page', (t) => {
+test('a frame that throws is said once on the console and to the page, and the loop goes on', (t) => {
   const logged = t.mock.method(console, 'error', () => {})
   const frames = frameQueue(),
     reported: unknown[] = []
@@ -85,11 +85,14 @@ test('a frame that throws after the first stops the loop and says so on the cons
   start(explorer, { ...queued(frames), reportError }, { config: { pixelRatio: 1, onFrame() {} } })
   assert.ok(frames.run())
   assert.equal(drawn, 2)
-  assert.equal(frames.size, 0, 'no frame after it')
-  assert.equal(logged.mock.callCount(), 1)
-  assert.match(String(logged.mock.calls[0].arguments[0]), /Automatic rendering stopped/)
+  assert.equal(frames.size, 1, 'a frame after it')
+  assert.ok(frames.run())
+  assert.equal(drawn, 3, 'drawn again')
+  assert.equal(logged.mock.callCount(), 1, 'the same failure said once')
+  assert.match(String(logged.mock.calls[0].arguments[0]), /A frame failed/)
   assert.match(String(logged.mock.calls[0].arguments[1]), /WEBGPU_LOST/)
   assert.match(String(reported), /WEBGPU_LOST/)
+  assert.equal(reported.length, 1)
 })
 
 test('the first image is drawn at start even for a host with no frame hook', async () => {
