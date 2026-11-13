@@ -10,6 +10,7 @@ import { layersApart } from '../../blend/translucency.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { noiseFrame } from './noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The world's effect chain on the GPU, made at the first ask that needs it — prepare's
  *  (`askEffectChain`), else an image's — once its code arrived (`../../session/host/families.ts`);
@@ -25,7 +26,7 @@ export function webgpuEffects(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The passes of the chain that draw, rewritten by each ask: a frame allocates none. */
-const asking: EffectPass[] = []
+const asking: EffectPass[] = frameRecord([])
 
 /**
  * At prepare and each frame's entry, where the image shows the chain (`effectsShown`): the chain made
@@ -43,7 +44,7 @@ export function askEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice, held: 
 
 /** What the passes on the lit and on the resolved image read of the frame, rewritten by each image: an
  *  image allocates none. */
-export const resolveFrame = {} as ResolveFrame
+export const resolveFrame = frameRecord({} as ResolveFrame)
 /** The camera those passes read, and what they know of the temporal pass, rewritten by each image. */
 const resolveCamera = {
   projection: [] as ArrayLike<number>,

@@ -8,10 +8,11 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { SkyLightFog } from './skyLightFog.ts'
 import { writeViewClipPlaneAtEye } from './viewClip.ts'
 import { fogHoldout } from '../prepare/alphaHoldout.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The view block this image writes, and what it takes of the camera and the fog, rewritten in place. */
 const viewBlock = new Float32Array(FOG_VIEW_FLOATS)
-const look = { perspective: true, eyeHeight: 0 } as FogViewLook
+const look = frameRecord({ perspective: true, eyeHeight: 0 } as FogViewLook)
 
 /** The view block last written into each light buffer: an image whose block is the same writes
  *  nothing, and a buffer not in it holds zeros, as it was made. */
