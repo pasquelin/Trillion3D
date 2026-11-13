@@ -6,7 +6,7 @@ import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { edgeWeight } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { downsampleBase } from '../../../../../math/src/wgsl/sampling.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
-import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
+import { packSharedLight, unpackLight, unpackSharedLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
@@ -143,7 +143,7 @@ const SP_TEMPORAL_HOODS = (bentNormal: boolean) =>
  */
 const SP_KEPT = wgslBlock(
   'SP_KEPT',
-  [unpackLight, SP_BENT_WGSL],
+  [unpackSharedLight, SP_BENT_WGSL],
   `@group(0) @binding(${B.history}) var historyIn:texture_2d<u32>;
 struct SpKept{light:vec3f,rough:vec3f,back:vec3f,occlusion:vec4f,held:f32,}
 fn spKeptOf(h:SpHistory)->SpKept{
@@ -156,9 +156,9 @@ fn spKeptOf(h:SpHistory)->SpKept{
   if(h.weights[i]>0.0){
    let word=textureLoad(historyIn,h.texel+vec2i(i32(i&1u),i32(i>>1u)),0);
    if(word.w!=0u){
-    light+=unpackLight(word.x)*h.weights[i];
-    rough+=unpackLight(word.y)*h.weights[i];
-    back+=unpackLight(word.z)*h.weights[i];
+    light+=unpackSharedLight(word.x)*h.weights[i];
+    rough+=unpackSharedLight(word.y)*h.weights[i];
+    back+=unpackSharedLight(word.z)*h.weights[i];
     occlusion+=spBentUnpack(word.w)*h.weights[i];
     held+=h.weights[i];
    }
@@ -212,7 +212,7 @@ fn spFreshAt(at:vec2i)->SpFreshAt{return SpFreshAt(at,true);}`
 const spFresh = (integrate: number) =>
   wgslBlock(
     `spFresh(${integrate})`,
-    [spFreshAt(integrate)],
+    [spFreshAt(integrate), unpackLight],
     `@group(0) @binding(${B.light}) var lightIn:texture_2d<f32>;
 @group(0) @binding(${B.rough}) var roughIn:texture_2d<u32>;
 @group(0) @binding(${B.back}) var backIn:texture_2d<u32>;
@@ -365,9 +365,9 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
  let direction=${bentNormal ? 'select(s.N,normalize(occlusion.xyz),dot(occlusion.xyz,occlusion.xyz)>1e-8)' : 's.N'};
  let noHistory=!reading&&kept.held<=0.0;
  let word=vec4u(
-  packLight(ditherLight(max(makeFinite3(light),vec3f(0.0)),dither)),
-  packLight(ditherLight(max(makeFinite3(rough),vec3f(0.0)),dither)),
-  packLight(ditherLight(max(makeFinite3(back),vec3f(0.0)),dither)),
+  packSharedLight(max(makeFinite3(light),vec3f(0.0)),dither),
+  packSharedLight(max(makeFinite3(rough),vec3f(0.0)),dither),
+  packSharedLight(max(makeFinite3(back),vec3f(0.0)),dither),
   spBentPack(direction*clamp(occlusion.w,1.0/255.0,1.0)));
  // @cut pack keep: if(f32(word.x^word.y^word.z^word.w)+select(0.0,1.0,noHistory)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  textureStore(historyOut,at,select(word,vec4u(0u),noHistory));
@@ -398,8 +398,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * history is cut to an image or two, its occlusion's is not; an occlusion kept in no history (`screenProbeOcclusionTemporal` off) counts as the
  * light does, so that a still view's raw search is shown as before and the young history's filter takes it where the light is cut. The pixel's normal with its kind, the frames its light now holds with the amount of fast
  * update and the frames its occlusion holds, and the device depth it showed (whatever its surface) are kept for the next image, its light, rough specular, back and occlusion in the
- * words the lighting reads (the occlusion's direction, with the bent normal, the unit direction of the blend; else the surface's own
- * normal). Where the integration applied the occlusion to the light already (`screenProbeShortRangeAOApplyDuringIntegration`) the history keeps no
+ * words the lighting reads (the light, the rough specular and the back each in the shared-exponent word, `packSharedLight`, nine bits a
+ * channel, rounded either way by the image's blue noise: a history blended into itself image after image keeps its mean; the occlusion's
+ * direction, with the bent normal, the unit direction of the blend; else the surface's own normal). Where the integration applied the occlusion to the light already (`screenProbeShortRangeAOApplyDuringIntegration`) the history keeps no
  * occlusion: its amount is one. A pixel on no lit surface keeps no light. Where the history is young the frames word sets the pixel's
  * words aside (`spAsideOf`, `SP_ASIDE`) and its tile is listed (`spMarkYoung`) for the young history's filter (`youngWgsl.ts`), which
  * alone writes over them; the deviation of the occlusion's neighbourhood is kept beside the frames (`spDeviationOf`).
@@ -413,8 +414,7 @@ const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
       SP_TEMPORAL_HOODS(bentNormal),
       SP_KEPT,
       SP_BENT_WGSL,
-      packLight,
-      ditherLight,
+      packSharedLight,
       makeFinite3,
       SP_SHARE,
       SP_MARK_YOUNG,

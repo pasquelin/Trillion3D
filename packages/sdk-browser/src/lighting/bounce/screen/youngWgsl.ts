@@ -12,7 +12,7 @@ import {
   youngTaps,
 } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { SCREEN_PROBE_CONSTANTS as C } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
-import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
+import { packSharedLight, unpackSharedLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { SURFACE_EMISSIVE_AO_WGSL } from '../../../materials/surface/surfaceEmission.ts'
@@ -129,8 +129,8 @@ const SP_YOUNG_OWN = `fn spYoungOwn(own:SpHeld,frames:f32,occlusionFrames:f32,li
  var sums=SpYoungSums(vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0,vec4f(0.0),0.0);
  if(own.word.w==0u){return sums;}
  if(light.young>0.0&&all(material>=vec3f(SP_YOUNG_LEAST))){
-  sums.light=(frames+1.0)*spYoungTonemap(unpackLight(own.word.x)/material,light.young);
-  sums.back=(frames+1.0)*spYoungTonemap(unpackLight(own.word.z),light.young);
+  sums.light=(frames+1.0)*spYoungTonemap(unpackSharedLight(own.word.x)/material,light.young);
+  sums.back=(frames+1.0)*spYoungTonemap(unpackSharedLight(own.word.z),light.young);
   sums.lit=frames+1.0;
  }
  if(shade.young>0.0){
@@ -157,9 +157,9 @@ fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:S
   let material=spMaterialOf(tap);
   if(all(material>=vec3f(SP_YOUNG_LEAST))){
    let w=edgeWeight(SP_PLANE_SCALE,away,1.0-saturate(angle/light.halfAngle))*light.young*light.young*(spFramesHeld(theirs.shading.y)+1.0);
-   sums.light=w*spYoungTonemap(unpackLight(theirs.word.x)/material,light.young);
-   sums.back=w*spYoungTonemap(unpackLight(theirs.word.z),light.young);
-   sums.rough=w*spYoungTonemap(unpackLight(theirs.word.y),light.young);
+   sums.light=w*spYoungTonemap(unpackSharedLight(theirs.word.x)/material,light.young);
+   sums.back=w*spYoungTonemap(unpackSharedLight(theirs.word.z),light.young);
+   sums.rough=w*spYoungTonemap(unpackSharedLight(theirs.word.y),light.young);
    sums.lit=w;
   }
  }
@@ -202,10 +202,10 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  var word=own.word;
  let dither=blueNoiseScalar(vec2u(at),sp.frames.x);
  if(light.young>0.0&&sums.lit>0.0){
-  word.x=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.light/sums.lit,light.young)*material),vec3f(0.0)),dither));
-  word.z=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither));
+  word.x=packSharedLight(max(makeFinite3(spYoungUntonemap(sums.light/sums.lit,light.young)*material),vec3f(0.0)),dither);
+  word.z=packSharedLight(max(makeFinite3(spYoungUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither);
   // A pixel that holds nothing takes its neighbours' rough specular too; one that holds its own keeps it, which is its lobe's.
-  if(!held){word.y=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither));}
+  if(!held){word.y=packSharedLight(max(makeFinite3(spYoungUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither);}
  }
  if(shade.young>0.0&&sums.shade>0.0){
   let sky=sums.sky/sums.shade;
@@ -218,12 +218,12 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  *  shading `shading` whose light holds `frames` and occlusion `occlusionFrames` (`spHistoryFramesWord`) — its light the frames its light holds
  *  over the longest in red, its occlusion's in green, one in blue where the young history's filter stands in for its history (a count under
  *  `spYoungSettled`), all under the lighting's exposure, which the view of the bounced light multiplies back (`bounceIrradiance`; held to
- *  what the small floats hold); its occlusion all open, along its normal, so that the view reads its light. */
+ *  what the shared-exponent word holds); its occlusion all open, along its normal, so that the view reads its light. */
 const SP_HISTORY_FRAMES = `fn spHistoryFramesWord(shading:vec2u,frames:f32,occlusionFrames:f32)->vec4u{
  let longest=f32(sp.counts.x);
  let young=select(0.0,1.0,min(frames,occlusionFrames)<spYoungSettled());
  let counts=vec3f(frames/longest,occlusionFrames/longest,young)/max(view.lightParams.w,1e-6);
- return vec4u(packLight(counts),0u,0u,spBentPack(normalize(spShadingNormal(shading.x))));
+ return vec4u(packSharedLight(counts,0.5),0u,0u,spBentPack(normalize(spShadingNormal(shading.x))));
 }`
 
 /** The direction of the open sky the filtered occlusion keeps: with the bent normal, the direction of the weighed sum of the neighbours'
@@ -311,9 +311,8 @@ const SP_YOUNG = (bentNormal: boolean) =>
       REFLECTION_DISC_WGSL,
       SP_BENT_WGSL,
       fastAcos,
-      packLight,
-      unpackLight,
-      ditherLight,
+      packSharedLight,
+      unpackSharedLight,
       makeFinite3,
       listWgsl({ name: 'youngTiles', group: 0, binding: B.tiles, entry: 'u32', append: false }),
       SP_LISTED_TILE,
