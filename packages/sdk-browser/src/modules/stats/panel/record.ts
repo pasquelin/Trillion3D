@@ -166,15 +166,16 @@ export async function record(
     },
     { ...run, ended: () => (void video?.done(), run.ended?.()) },
   )
-  if (!video || !picture) throw noPicture('the record', NOT_SHOWN)
+  // The images copied: those that went on the canvas while it ran (`KeptImage.shown`).
+  const first = captured.taken.findIndex((one) => one.shown)
+  if (first < 0 || !video || !picture) throw noPicture('the record', NOT_SHOWN)
   const { size, png } = picture,
     encoded = await video.done()
-  const file = videoFile(encoded.blob.type),
-    first = captured.taken.findIndex(({ made }) => made !== null)
+  const file = videoFile(encoded.blob.type)
   const made = {
     file,
     type: encoded.blob.type,
-    frames: captured.taken.filter((one) => one.made !== null).length,
+    frames: captured.taken.filter((one) => one.shown).length,
     stamp: 'top-left',
     copiedWhenShown: true,
     error: encoded.error,
