@@ -11,16 +11,18 @@ import {
 } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
+import type { Wave } from './waveOps.ts'
 
 const ROWS = LANE_ROWS_GUARANTEED
 const OVERSCAN = REJECT_SHADING_OVERSCAN
 
-/** The program of `format`'s guide in 32 or 16 bits (`half`), with the rejection of the last image's
- *  history as its entry makes it — the input and the history held to each other, then measured — a
- *  function of its own, the entry's text (`heldMeasured`); and the same after the flicker measure,
- *  whose error widens the clamp where the level rejects by it (`flickerHeldMeasured`). */
-export const measureProgramOf = (format: GPUTextureFormat, half = false) => {
-  const program = wgslSource(rejectShadingShader(format, half))
+/** The program of `format`'s guide in 32 or 16 bits (`half`), its network in workgroup memory or, on
+ *  a subgroup of the tile's width (`wave`), through the subgroup, with the rejection of the last
+ *  image's history as its entry makes it — the input and the history held to each other, then
+ *  measured — a function of its own, the entry's text (`heldMeasured`); and the same after the flicker
+ *  measure, whose error widens the clamp where the level rejects by it (`flickerHeldMeasured`). */
+export const measureProgramOf = (format: GPUTextureFormat, half = false, wave?: Wave) => {
+  const program = wgslSource(rejectShadingShader(format, half, wave))
   const hold =
     /let boxes=minMaxPairW3\(exposedInput,exposedHistory\);[\s\S]*?let measured=measureRejection\([^;]*\);/
       .exec(program)![0]

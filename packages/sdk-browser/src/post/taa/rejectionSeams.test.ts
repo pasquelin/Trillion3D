@@ -21,6 +21,8 @@ import {
  *  `blur`, `minMax`, the median and the maximum, `max3x3` twice), then the median and the maximum. */
 const REACH = { off: 6, on: 10 }
 const PROGRAM = measureProgramOf('rgb10a2unorm')
+/** The same through a subgroup of the tile's width: what a device of 32-lane subgroups runs. */
+const WAVE_PROGRAM = measureProgramOf('rgb10a2unorm', false, { lanes: TILE, pinned: false })
 /** The network's place of a cell as it was: past the tile's edge, the tile's other side. */
 const WRAPPED = (x: number, y: number, s: number) =>
   s * TILE * TILE + (y & (TILE - 1)) * TILE + (x & (TILE - 1))
@@ -100,5 +102,27 @@ test('the rejection a tile writes stands from the untiled one only within the ch
       most['held at the edge'] <= most.wrapped,
       `flicker ${flicker}: held ${most['held at the edge']}, wrapped ${most.wrapped}`,
     )
+  }
+})
+
+// The wave network takes a column across from the neighbouring lane by a shuffle and the rows above
+// and below its subgroup from workgroup memory, past the tile's edge its own (`rejectionNetworkWgsl.ts`):
+// run by the lanes in lockstep, a shuffle meeting the lanes of its row, it gives the workgroup memory's
+// rejection at every texel of the tile, the ones only read too.
+test('the subgroup network, the one a device of 32-lane subgroups runs, gives the workgroup memory’s rejection bit for bit, its tile’s edge held the same, the flicker measure off and on', () => {
+  // An inner tile of the field: every texel it loads is the field's own.
+  const origin = [
+    REJECT_SHADING_STRIDE - REJECT_SHADING_OVERSCAN,
+    REJECT_SHADING_STRIDE - REJECT_SHADING_OVERSCAN,
+  ] as const
+  for (const flicker of [false, true]) {
+    const run = (program: string) =>
+      tileBlends({ program, field: movingField, size: 4 * TILE, flicker }, origin)
+    const memory = run(PROGRAM)
+    assert.ok(
+      memory.some((blend) => blend < 1),
+      `flicker ${flicker}: the field moves, some rejection`,
+    )
+    assert.deepEqual(run(WAVE_PROGRAM), memory, `flicker ${flicker}`)
   }
 })
