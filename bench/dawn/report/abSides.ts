@@ -15,7 +15,14 @@ import { namesOverride, readOverride } from '../runs/worldOverride.ts'
 import { benchEngine, engineName } from '../page/engineRoot.ts'
 import { instrumentLines } from '../page/instrumentReads.ts'
 import { ms } from './reportText.ts'
-import { abPairs, pairRows, refuseAbCensus, refuseAbPhases, sideCensus } from './abPairs.ts'
+import {
+  abPairs,
+  pairRows,
+  refuseAbCensus,
+  refuseAbPhases,
+  refuseSideRefusals,
+  sideCensus,
+} from './abPairs.ts'
 import { GHOST_STEP_MS } from '../runs/ghostOptions.ts'
 
 /** The sides of an A/B named `sides`, the run's files under `stem`: each side's engine, override and
@@ -148,6 +155,7 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
   ].join('\n')
   writeFileSync(`${dir}/ab-images.md`, text)
   // Sides that drew two scenes or at two phases end by name, their numbers written first.
+  refuseSideRefusals(drawn.refused)
   refuseAbCensus(drawn.moved)
   refuseAbPhases(pairs)
   return { dir, text }

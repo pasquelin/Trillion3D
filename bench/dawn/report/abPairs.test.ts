@@ -8,6 +8,7 @@ import {
   pixelsApart,
   refuseAbCensus,
   refuseAbPhases,
+  refuseSideRefusals,
   sideCensus,
 } from './abPairs.ts'
 
@@ -31,6 +32,16 @@ test('each side’s census is said by segment; sides that drew two scenes end by
   assert.throws(() => refuseAbCensus(half.moved), {
     message: 'BENCH_AB_CENSUS: the two sides drew two scenes in 1 segments:\nwalk: clusters 9000→4000',
   })
+  // What a side could not draw is said, and ends the run by name: no A/B has an anchor to excuse it.
+  const refusing = drew(9000)
+  refusing.segments[0] = { ...refusing.segments[0], refusals: ['small box: cut failed'] } as never
+  const refused = sideCensus(drew(9000), refusing)
+  assert.equal(refused.lines[3], '  - B could not draw: small box: cut failed')
+  assert.deepEqual(refused.refused, ['walk: B could not draw small box: cut failed'])
+  assert.throws(() => refuseSideRefusals(refused.refused), {
+    message: 'BENCH_WORLD_REFUSED: walk: B could not draw small box: cut failed',
+  })
+  assert.doesNotThrow(() => refuseSideRefusals(same.refused))
 })
 
 /** A 2×2 image whose red channel is `reds`, alpha whole. */
