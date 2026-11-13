@@ -6,6 +6,7 @@ import { builtins } from './shaderRunBuiltins.fixture.ts'
 import { structMakers, structZero } from './shaderRunStructs.fixture.ts'
 import { Translator } from './shaderRunTranslator.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
+import { programTypes } from './shaderRunTypes.fixture.ts'
 import { type WgslSource, wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 const NAMED =
@@ -28,12 +29,13 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
   let held = compiled.get(key)
   if (!held) {
     const zero = structZero(source),
-      makers = structMakers(source)
+      makers = structMakers(source),
+      types = programTypes(source)
     const all: Record<string, unknown> = { ...builtins, ...makers, $zero: zero, ...scope }
     const text = reachedFunctions(source, names, all).replace(/bitcast<(\w+)>/g, 'bitcast_$1')
     const js = [...text.matchAll(/(?:@\w+(?:\([^)]*\))?\s*)*fn \w+\(/g)]
       .map((header, i, all) =>
-        new Translator(tokens(text.slice(header.index, all[i + 1]?.index))).functionText(),
+        new Translator(tokens(text.slice(header.index, all[i + 1]?.index)), types).functionText(),
       )
       .join('\n')
     // A private variable with an initial value is a variable the functions may write, its own. A
@@ -56,7 +58,7 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
       .filter(([, , name]) => taken.has(name))
       .map(
         ([, kind, name, value]) =>
-          `${kind === 'var<private>' ? 'let' : 'const'} ${name}=${new Translator(tokens(value)).expression()};`,
+          `${kind === 'var<private>' ? 'let' : 'const'} ${name}=${new Translator(tokens(value), types).expression().js};`,
       )
     const body = `${constants.join('')}${js};return {${names}};`
     held = {

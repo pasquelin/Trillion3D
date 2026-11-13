@@ -10,13 +10,36 @@ const product = (a: number, b: number) => {
   return Number(BigInt.asUintN(32, BigInt(a) * BigInt(b)))
 }
 
-/** Each operator's result on two scalars, `u32` operators wrapped to 32 bits. */
+/** WGSL's integer quotient of `a` by `b`, both read as `u32` (`>>>0`) or `i32` (`|0`) by `as`:
+ *  truncated toward zero; `a` where `b` is zero, and where an `i32`'s least is divided by −1. */
+const quotient = (as: (x: number) => number) => (a: number, b: number) => {
+  const x = as(a),
+    y = as(b)
+  return y === 0 || (x === -(2 ** 31) && y === -1) ? x : as(Math.trunc(x / y))
+}
+/** WGSL's integer remainder of `a` by `b`, read as `quotient` reads them: of the dividend's sign;
+ *  zero where `b` is zero, and where an `i32`'s least is divided by −1. */
+const remainder = (as: (x: number) => number) => (a: number, b: number) => {
+  const x = as(a),
+    y = as(b)
+  return y === 0 || (x === -(2 ** 31) && y === -1) ? 0 : as(x % y)
+}
+const asU32 = (x: number) => x >>> 0
+const asI32 = (x: number) => x | 0
+
+/** Each operator's result on two scalars, `u32` operators wrapped to 32 bits; a division and a
+ *  remainder of integers (`shaderRunTranslator.fixture.ts` tells them by their operands' types) by
+ *  their own: `/u` and `%u` of `u32`, `/i` and `%i` of `i32`. */
 export const SCALAR: Record<string, (a: number, b: number) => number | boolean> = {
   '+': (a, b) => a + b,
   '-': (a, b) => a - b,
   '*': product,
   '/': (a, b) => a / b,
   '%': (a, b) => a % b,
+  '/u': quotient(asU32),
+  '/i': quotient(asI32),
+  '%u': remainder(asU32),
+  '%i': remainder(asI32),
   '<': (a, b) => a < b,
   '>': (a, b) => a > b,
   '<=': (a, b) => a <= b,

@@ -72,7 +72,7 @@ export function zeroOf(type: readonly string[]): string {
 
 /** Each structure a WGSL text declares: their names, and a structure's members' names and types'
  *  tokens in order, their attributes (`@align(16)`) left out, its body read when first asked. */
-function structMembers(source: string) {
+export function structMembers(source: string) {
   const bodies = declaredIn(source, /struct (\w+)\s*\{([^}]*)\}/g)
   const read = new Map<string, { key: string; type: string[] }[]>()
   const membersOf = (body: string) => {
