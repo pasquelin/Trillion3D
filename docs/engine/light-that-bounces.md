@@ -271,27 +271,41 @@ Screen's answer to a ray = last lit image at the texel hit lands in, one level-0
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
 Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
 factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
-a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). A point
-within 1/256 of a pixel of a texel's centre (a still view) reads that texel alone, one load, not four.
-History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
-to it with top-layer roughness over 0.05 (`reflectionMaxFrames`), for a history read from the surface,
-which a mirror's reflection moves unlike, and for a true mirror's (roughness 0) whichever. A near
-mirror's (0 < r < 0.05) hit earns more only where its motion is known (`temporalHitMotion`): still (its
-pixel's vector moves by the camera alone, or its ray met nothing) or followed (the screen shows it
-moving: its motion, back to the world through this image's view, mirrored across the mirror's plane,
-its history read where its image stood). Off the screen, behind something, on a mirror that moves by
-itself or on the front layer, which has no vector, it keeps the short law. A known hit's history is
-read through the temporal resolve's five-tap Catmull-Rom (`catmullRomTaps`), twelve texels loaded
-(`temporalSharpRead`), and holds 1 + 2.52 (n − 1) images for the short law's n, the setting's at most
-(`temporalMostImages`): as sharp in steady motion as the short law read bilinearly. The temporal
-anti-aliasing refuses a reflection that moves unlike its surface, so in motion a near mirror's noise
-is averaged here or nowhere.
-Last filter (`bilateralRadius`) runs on a noisy pixel or a young one (fewer images than
-`reflectionBilateralDisocclusionFrames`), over its lobe's footprint on screen: hit distance × 3 r²
-over a pixel at depth plus hit distance, by the one rule of a filter's radius
-(`reflectionFilterRadius`): held to `reflectionBilateralRadius`, a pixel at least while young, none for
-a true mirror; a settled pixel whose footprint is under a pixel keeps its own. The traced
-translucency's filter takes the same rule over its own lobe's term (the radius times saturate(8 r)). Rays,
+a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). Each texel a
+read weighs is kept where it holds the surface the read expects: the pixel's own at its depth, or, for
+the hit's history, its mirror — the depth at which the last eye (third column of the last
+view-projection's inverse, `ReflectionView.radianceInverse`) saw the mirror's plane where the image lies
+(`temporalMirrorDepth`); an occluder's or another surface's texel there is refused, and a pixel left
+with no history is young. Where the surface keeps no history the hit's is taken alone, never weighed
+against that one's black. A point within 1/256 of a pixel of a texel's centre (a still view) reads that
+texel alone, one load, not four; any other its four, bilinearly. History holds
+`reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening to it with
+top-layer roughness over 0.05 (`reflectionMaxFrames`). A near mirror's (0 < r < 0.05) hit whose motion
+is known (`temporalHitMotion`: still — its pixel's vector moves by the camera alone, or its ray met
+nothing — or followed — the screen shows it moving: where it stood is its pixel's past by `screenPast`,
+taken back to the world through the last view's inverse, mirrored across the mirror's plane, its
+history read where its image stood) holds the setting's images read at rest alone (`temporalMostImages`):
+a still view's one texel softens nothing. In motion every history is resampled and keeps the short law:
+a sharper kernel keeps more noise at every frequency it keeps more content at (twelve images through a
+five-tap Catmull-Rom keep 32 % more noise power at 0.3 of Nyquist than the short law's ten read
+bilinearly, roughness 0.04), so no longer law read through it is as near the 64-sample reference as the
+short one for every share of noise. A mirror's hit's history (r < 0.05) holds no more than 1 + 0.5 / e
+images, e the pixels an image misplaces where a flat mirror's image stood: the image's motion against its
+mirror times the share a curved mirror misses (`temporalCurvedShare`: the curvature its neighbours'
+normals measure, power g = 2 · curvature · hit, the hit shown hit / (1 + g) behind the mirror; ripples of
+a normal map count) — a car door's or a rippled lake's reflection never trails more than half a pixel.
+The decode turns a value back under the rays' ceiling (`reflectionLinearUnder`: at or past the ceiling's
+place in the denoiser's space, the ceiling's luminance), never divided by the space's pole.
+Last filter (`bilateralTop`) runs on a noisy pixel or a young one on the engine's one law of a young
+history (`youngHistory.ts`, `REFLECTION_YOUNG_FILTER_WGSL`, both surfaces and the traced translucency):
+share young 1 − images / the images its law holds (at least `reflectionBilateralDisocclusionFrames`),
+radius the lobe's footprint on screen (hit distance × 3 r² over a pixel at depth plus hit distance) or,
+while young, `reflectionBilateralRadius` / √(images + 1) where wider, held to `reflectionBilateralRadius`,
+none for a true mirror (its one ray is its reflection); taps twice the setting's over images + 1 while
+young, never fewer; a quiet pixel's neighbours weighed by the share's square, fading out as its history
+fills; edge weight and tonemap of the law. A settled pixel whose footprint is under a pixel keeps its
+own. The traced translucency's filter takes the same law over its own lobe's term (the radius times
+saturate(8 r)). Rays,
 resolve and filter read top-layer roughness pulled toward a mirror under `reflectionSmoothBias` (0.1,
 a declared deviation: the reference has none; 0 turns it off), the accumulation as the material gives
 it. A pixel whose lobe casts no ray
