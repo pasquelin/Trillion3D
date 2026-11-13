@@ -15,7 +15,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TILE_REQUEST_WGSL } from './requestWgsl.ts'
 import { SHADE_REQUEST_WGSL } from '../../visibility/shader/request.ts'
 import { blendRequestWgsl } from '../../blend/requestWgsl.ts'
-import { convergeBound, drainsAgain, texturesConverged } from './convergeRules.ts'
+import { convergeBound, convergedBefore, drainsAgain, texturesConverged } from './convergeRules.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 // A pixel named ONE map, blend level and tap, picked by its position. A sliver of a
@@ -85,6 +85,24 @@ test('a convergence always has room for a quiet round after a tile served on its
       }
     assert.ok(closed > last, `${phases} phases: a quiet round closes`)
   }
+})
+
+// A barrier drew its quiet round at a pose it had converged and the view held since: its images
+// voided the view's final image, which the next frame drew again, and a reference's hold — a
+// barrier between its frames — drew that image, then the round, for ever (#1598). A barrier finds
+// its pose converged when nothing was drawn or served since the image after its last convergence.
+test('a barrier finds converged the pose its view converged and holds since, and no other', () => {
+  const was = { frame: 40, served: 7, phases: 8 },
+    held = { final: true, anchor: 40 }
+  assert.equal(convergedBefore(was, held, 7, 8), true, 'held on the final image after it')
+  assert.equal(convergedBefore(was, held, 7, 1), true, 'a wait for pages asks fewer phases')
+  assert.equal(convergedBefore(undefined, held, 7, 1), false, 'never converged: all to hear')
+  const voided = { final: false, anchor: 40 },
+    later = { final: true, anchor: 43 }
+  assert.equal(convergedBefore(was, voided, 7, 8), false, 'an image drawn since voided it')
+  assert.equal(convergedBefore(was, later, 7, 8), false, 'its final image came after others')
+  assert.equal(convergedBefore(was, held, 8, 8), false, 'a tile served since, on any seat')
+  assert.equal(convergedBefore(was, held, 7, 16), false, 'a capture asks phases not heard')
 })
 
 // Casters that land after the drain's last image changed nothing a shadow map saw. The
