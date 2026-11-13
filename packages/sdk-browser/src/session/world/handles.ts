@@ -54,7 +54,7 @@ export function worldDiagnostic(
   return {
     /** What the page holds: the view mode and the HLOD cell shown, read and written; the sessions
      *  opened and why the last one failed, read only. */
-    handle: joined(diagnosticHandle(state), hlodCellHandle(state)),
+    handle: joined(diagnosticHandle(state), hlodCellHandle(state), refusedHandle(notices)),
     notices,
     /** Why each image was drawn or held, the world's one record: every session the world opens
      *  and the world's own steps write it (`../../diagnostic/why/record.ts`). */
@@ -92,6 +92,15 @@ export function worldDiagnostic(
     },
   }
 }
+
+/** `world.diagnostic.refused`: what the world could not take — a mesh whose cut failed, a model, a
+ *  picture —, each `what` and `reason` as its notice said it on `content-refused`, in order, read
+ *  only: the census a page or a bench reads of what the world does not draw. */
+const refusedHandle = (notices: WorldNotices) => ({
+  get refused(): readonly { what: string; reason: string }[] {
+    return notices.refused.slice()
+  },
+})
 
 /** Says on `notices` what the engine says of the graphs the world draws — a refusal, or that one
  *  compiles again (`../../materials/graph/graphSaid.ts`) —, the world keyed by its notices, which

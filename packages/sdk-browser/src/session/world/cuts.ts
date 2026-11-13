@@ -23,7 +23,11 @@ import { served } from '../../geometry/streaming/served.ts'
 import { longTaskSlots } from '../../geometry/work/host.ts'
 import { createBuildRoom } from './buildRoom.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { noticeMissingVertices, noticeUnknownJoints } from '../../diagnostic/world/worldNotices.ts'
+import {
+  noticeCutFailed,
+  noticeMissingVertices,
+  noticeUnknownJoints,
+} from '../../diagnostic/world/worldNotices.ts'
 
 /**
  * A geometry resource: triangles cut into pages once, whatever number of geometry objects carry
@@ -396,9 +400,11 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
     drawn,
   ).then(
     (runtime) => newResource({ key, drawn, doubleSided }, told(runtime)),
-    // A failed cut leaves no trace: the next mesh with this content tries again.
-    () => {
+    // A failed cut is said by the mesh's name (`noticeCutFailed`) and kept by the table under no
+    // key: the next mesh with this content tries again.
+    (error: unknown) => {
       if (byKey.get(key) === cut) byKey.delete(key)
+      if (notices) noticeCutFailed(notices, mesh, error)
       return null
     },
   )
