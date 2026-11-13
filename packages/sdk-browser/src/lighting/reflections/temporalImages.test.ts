@@ -1,9 +1,8 @@
 // The images a reflection's history holds at most (`temporalMostImages`, through `temporalPixel`, run in JavaScript by `shaderRun`), its
-// histories read as the shipped text reads them (`temporalHistory`, no stand-in): a near mirror's history read at rest from a hit whose
-// motion is known, a still view's one texel, holds the setting's images; one read in motion, from its surface, from a hit whose motion is
-// not known, and a true mirror's, the short law, two lerped up to the setting's by the roughness over the mirror's; a block of pixels a
-// ray and a rough lobe, the setting's. A hit's history is read where it holds this mirror alone, and is never weighed against a
-// surface's history that holds none.
+// histories read as the shipped text reads them (`temporalHistory`, no stand-in): a history read at rest, a still view's one texel, holds
+// the setting's images and 127 more; one read in motion, and a true mirror's, the short law, two lerped up to the setting's by the
+// roughness over the mirror's; a block of pixels a ray and a rough lobe, the setting's. A hit's history is read where it holds this
+// mirror alone, and is never weighed against a surface's history that holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -59,6 +58,9 @@ interface Run {
   high?: number
   /** The device depth the mirror moved by itself since the last image (`temporalOwnDepth`, none by default). */
   ownDepth?: number
+  /** Every history texel's second moment of luminance and its images (none and eleven by default). */
+  moment?: number
+  images?: number
 }
 const unit = (a: number[]) => a.map((v) => v / Math.hypot(...a))
 
@@ -69,12 +71,13 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
   const { moved = false, known = true, shift = [0, 0, 0], loads = [] } = run
   const { missing = () => false, occluded = () => false, straight = false, bias = 0 } = run
   const { nearer = 0.5, still = false, reads = [], facing = 1, turn = 0, high = 0.6, ownDepth = 0 } = run
+  const { moment = 0, images = 11 } = run
   const HISTORY = {}
   const texel = ([x]: number[]): Texel => [
     x! <= 18 ? hit : surface,
     missing(x!) ? 0 : 1,
-    0,
-    11,
+    moment,
+    images,
     occluded(x!) ? MIRROR * nearer : MIRROR,
   ]
   const N = [Math.sqrt(1 - facing * facing), 0, facing]
@@ -133,7 +136,7 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
 const counted = (rough: number, hit: number, surface: number, run: Run = {}) =>
   stored(rough, hit, surface, run).count
 
-test('a near mirror’s hit’s history read at rest holds the setting’s images; in motion, from its surface, and a true mirror’s, the short law', () => {
+test('a near mirror’s history read at rest holds the setting’s images and more, from its hit or its surface; in motion, and a true mirror’s, the short law', () => {
   // Roughness 0.02 and 0.01, the hit's history at the neighbourhood's centre, a still view's one texel: the setting's twelve, its
   // eleven images and this one.
   assert.equal(counted(0.02, 0.5, 0.9), 12)
@@ -143,8 +146,8 @@ test('a near mirror’s hit’s history read at rest holds the setting’s image
   near(counted(0.01, 0.5, 0.9, { moved: true }), 4, 'in motion, roughness 0.01')
   for (const moved of [false, true]) {
     // The surface's history at the centre: 0.8 of it and a fifth of the hit's, 0.58, held to 0.52 by the extent, trusted at
-    // 0.75 · (1 − 0.06 / 0.1) + 0.25 = 0.55: 11 · 0.55 + 1 = 7.05 images, held to 6.
-    near(counted(0.02, 0.9, 0.5, { moved }), 6, 'read from its surface')
+    // 0.75 · (1 − 0.06 / 0.1) + 0.25 = 0.55: 11 · 0.55 + 1 = 7.05 images, at rest; in motion held to 6.
+    near(counted(0.02, 0.9, 0.5, { moved }), moved ? 6 : 7.05, 'read from its surface')
     // A true mirror: two, though its hit's history matches.
     assert.equal(counted(0, 0.5, 0.9, { moved }), 2)
   }
@@ -152,10 +155,10 @@ test('a near mirror’s hit’s history read at rest holds the setting’s image
   assert.equal(counted(0.05, 0.5, 0.9, { moved: true, known: false }), 12)
 })
 
-test('a near mirror’s hit whose motion is not known — off the screen, behind something, on a moving mirror — keeps the short law, at rest as in motion, read where a still hit’s image would stand', () => {
+test('a near mirror’s hit whose motion is not known — off the screen, behind something — is read where a still hit’s image would stand: at rest the setting’s images, its one texel softening nothing; in motion the short law', () => {
   for (const moved of [false, true]) {
     const loads: number[][] = []
-    near(counted(0.02, 0.5, 0.9, { moved, known: false, loads }), 6, 'the short law')
+    near(counted(0.02, 0.5, 0.9, { moved, known: false, loads }), moved ? 6 : 12, 'the law')
     // Its hit read first, where its image stands: texel 16 alone at rest (a still view's texel, yet not known), its four in motion.
     assert.deepEqual(loads[0], [16, 10])
     assert.equal(loads.length, moved ? 8 : 2, `${loads}`)
@@ -207,7 +210,7 @@ test('a hit’s history is read where it holds this mirror: an uncovered pixel w
   near(alone.light[0]!, 0.6 + (0.5 - 0.6) / 3.75, 'its light')
 })
 
-test('a block of pixels a ray and a lobe past the mirror’s roughness hold the setting’s images, whichever history they carry', () => {
+test('a block of pixels a ray and a lobe past the mirror’s roughness hold the setting’s images in motion, 127 more at rest; a true mirror’s, the setting’s', () => {
   const most = (rough: number, still: boolean, block: number[]) =>
     shaderRun<{ temporalMostImages: (rough: number, still: boolean) => number }>(
       wgslModule(REFLECTION_TEMPORAL_WGSL),
@@ -215,10 +218,24 @@ test('a block of pixels a ray and a lobe past the mirror’s roughness hold the 
       { reflectionView: { denoise: [12, 1, 0.03, 10] }, reflectionBlock: () => block },
     ).temporalMostImages(rough, still)
   for (const still of [false, true]) {
-    assert.equal(most(0, still, [2, 2]), 12, 'a block of 2 × 2 pixels')
-    assert.equal(most(0.02, still, [2, 1]), 12, 'the checkerboard')
-    assert.equal(most(0.4, still, [1, 1]), 12, 'a rough lobe')
+    const rest = still ? 127 : 0
+    assert.equal(most(0, still, [2, 2]), 12, 'a block of 2 × 2 pixels, a true mirror')
+    assert.equal(most(0.02, still, [2, 1]), 12 + rest, 'the checkerboard')
+    assert.equal(most(0.4, still, [1, 1]), 12 + rest, 'a rough lobe')
   }
+})
+
+test('at rest a history counts on past the setting’s and is held no nearer the centre than three of its own deviations; in motion the window’s extent alone holds it', () => {
+  // A rough lobe whose histories both hold 0.75 over 138 images, their luminance scattering by 0.1 (a moment of 0.75² + 0.1²): three
+  // deviations, 0.3, round the centre 0.5 — it is not held, trusted whole: 139 images, the new image at 1/139.
+  const scattered = { moment: 0.75 ** 2 + 0.1 ** 2, images: 138 }
+  const rest = stored(0.2, 0.75, 0.75, scattered)
+  near(rest.count, 139, 'its images')
+  near(rest.light[0]!, 0.75 + (0.5 - 0.75) / 139, 'its own')
+  // In motion: held to 0.6 by the extent, trusted at a quarter, 138 · 0.25 + 1 images, the setting's twelve at most.
+  const moving = stored(0.2, 0.75, 0.75, { ...scattered, moved: true })
+  near(moving.count, 12, 'the setting’s')
+  near(moving.light[0]!, 0.6 - 0.1 / 12, 'held')
 })
 
 test('a still image reads no neighbour of a mirror: its curvature and its plane are read in motion alone, the four neighbours once each', () => {
