@@ -58,8 +58,9 @@ const VSM_PCF_UMBRA:u32=2u;
 const EDGE_TEST_TEXT = /* wgsl */ `
 const VSM_PCF_EDGE_ROUNDING:f32=${wgslF32(VSM_PCF_EDGE_ROUNDING)};
 /** The occluder's depth of the last window the edge test answered in umbra: the mean of its tiles' farthest depths from
- *  the light, every one over the receiver's plane — the side of the occluder nearest the receiver. */
-var<private> vsmPcfUmbraDepth:f32;
+ *  the light, every one over the receiver's plane — the side of the occluder nearest the receiver. Its initial value is
+ *  written: a private variable the shader runner reads is one with a value (\`shaderRun.fixture.ts\`). */
+var<private> vsmPcfUmbraDepth:f32=0.0;
 /** The edge test of the window \`vsmPcfWindow\` reads through \`ray\` on map \`h\` (its texels' place \`position\`, \`size\` texels a
  *  side, the plane's lift \`halfClimb\`), from the bounds of the 4×4 tiles its texels lie in (\`vsmEdgeWord\`): \`VSM_PCF_LIT\`
  *  where the nearest depth of each tile lies under the plane's least over the tile's texels of the window, so that every texel
