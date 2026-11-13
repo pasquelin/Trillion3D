@@ -40,8 +40,9 @@ const MOVABLE_PASS: GPUComputePassDescriptor = {
  * the update regions turned into page tiles and culling cells, the placements culled to the cells,
  * the pages allocated, the free pages returned, the pages composited, their coverage written and flagged
  * (while a ray is marched through the field) and their object grid composited (while a pass reads it),
- * and, for the last cache, the coarse mip propagated. When the plan says the field begins again, the
- * page tables are filled with no page and the free list made first.
+ * and, for the last cache, the coarse mip propagated, over the box of it each clipmap's plan names
+ * (`ClipmapPlan.mipBox`), or whole. When the plan says the field begins again, the page tables are
+ * filled with no page and the free list made first.
  */
 
 /** What an update is encoded from. */
@@ -231,7 +232,14 @@ function encodeComposition(
   }
 }
 
-/** The coarse mip of the clipmaps: five propagations, the first from the pages. */
+/** The first voxel of the coarse mip `plan` propagates along axis `k`, and how many: its box
+ *  (`ClipmapPlan.mipBox`), or the whole mip of `size` voxels along. */
+const mipFirst = (plan: ClipmapPlan, k: number) => plan.mipBox?.[k] ?? 0
+const mipSpan = (plan: ClipmapPlan, k: number, size: number) =>
+  plan.mipBox ? plan.mipBox[3 + k] - plan.mipBox[k] : size
+
+/** The coarse mip of the clipmaps: five propagations, the first from the pages, over the box each
+ *  plan names, or the whole mip. */
 function encodeMips(
   pass: GPUComputePassEncoder,
   ctx: UpdateContext,
@@ -251,7 +259,11 @@ function encodeMips(
     for (let readPages = 0; readPages < 2; readPages++) {
       mipInts[at.clipmap] = plan.index
       mipInts[at.offsetZ] = plan.index * size
-      for (let k = 0; k < 3; k++) mipWords[at.scroll + k] = plan.scroll[k] / (2 * plan.extent)
+      for (let k = 0; k < 3; k++) {
+        mipWords[at.scroll + k] = plan.scroll[k] / (2 * plan.extent)
+        mipInts[at.first + k] = mipFirst(plan, k)
+        mipInts[at.size + k] = mipSpan(plan, k, size)
+      }
       mipInts[at.readPages] = readPages
       ctx.device.queue.writeBuffer(
         res.mipBlocks,
@@ -265,7 +277,7 @@ function encodeMips(
       pass.setBindGroup(0, step % 2 === 0 ? groups.mip.intoMip : groups.mip.intoTemp, [
         (plan.index * 2 + (step === 0 ? 1 : 0)) * MIP_BLOCK_BYTES,
       ])
-      dispatchCubes(pass, size, size, size)
+      dispatchCubes(pass, mipSpan(plan, 0, size), mipSpan(plan, 1, size), mipSpan(plan, 2, size))
     }
   }
 }

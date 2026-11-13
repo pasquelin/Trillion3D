@@ -2,6 +2,7 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL } from './atlasFetchWgsl.ts'
+import { VEC3U } from './layout.ts'
 
 /**
  * THE COARSE MIP OF A CLIPMAP, and the fill of the page tables.
@@ -19,9 +20,16 @@ import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL } from './atlasFetchWgsl.ts'
  * and a volume beside it so the last one lands in the mip. A value is stored as a float, not rounded to the pages' byte.
  * An update with no real solution is not taken. The pages are read from the atlas as a texture through
  * a sampler (`textured`) or as a buffer of bytes (`atlasFetchWgsl.ts`).
+ *
+ * A propagation covers the box of `size` voxels from `first`: the whole mip, or the part of it the
+ * pages an update changed reach (`regionBounds.ts`, `mipBoxOf`). A voxel at its edge reads, past it,
+ * what the last propagation there left — its mip, or the volume beside it, of a later step than this
+ * one's —: a distance its later steps only lowered toward the surface's, so the box's voxels end no
+ * farther from it than a whole propagation leaves them.
  */
 
-/** The block of one propagation: the mip's size, where its volume starts, the scroll, the scale. */
+/** The block of one propagation: the mip's size, where its volume starts, the scroll, the scale, the
+ *  box it covers. */
 export const MIP_BLOCK = fieldLayout('DfMip', [
   ['resolution', 'u32'],
   ['clipmap', 'u32'],
@@ -33,6 +41,10 @@ export const MIP_BLOCK = fieldLayout('DfMip', [
   ['scale', 'f32'],
   ['bias', 'f32'],
   ['padA', 'f32'],
+  ['first', VEC3U],
+  ['padB', 'u32'],
+  ['size', VEC3U],
+  ['padC', 'u32'],
 ] as const)
 
 /** The bytes a block is given: a dynamic offset's alignment. */
@@ -83,8 +95,8 @@ fn eikonal3(x:f32,y:f32,z:f32)->f32{
  return select((sum+sqrt(max(root,0.0)))/3.0,3.4e38,root<0.0);
 }
 @compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.propagate}(@builtin(global_invocation_id) id:vec3u){
- if(!all(id<vec3u(mip.resolution))){return;}
- let c=vec3i(id);
+ if(!all(id<mip.size)){return;}
+ let c=vec3i(id+mip.first);
  var centre=previousDistance(c,vec3i(0));
  let v=vec3f(
   min(previousDistance(c,vec3i(-1,0,0)),previousDistance(c,vec3i(1,0,0))),
