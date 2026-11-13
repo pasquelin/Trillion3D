@@ -74,6 +74,8 @@ import { shadowEpoch } from '../../../../frame/backend/state/shadowEpoch.ts'
 import { shadowsUnsettled } from '../../../../frame/backend/state/lights.ts'
 import { lightGridCulled } from '../../../tiles/cullView.ts'
 import { ensureMask, type VsmPerLightMask } from './vsmMask.ts'
+import { vsmSunOccluders } from './vsmLightMaps.ts'
+import { sunPenumbraOf } from './sunPenumbra.ts'
 import { vsmProjectionReserve } from '../projection/projectionStore.ts'
 import { shadowsBatched, shadowsOnePass } from './vsmGates.ts'
 import { projectsOnePass, type OnePassVariant } from './vsmAskProjection.ts'
@@ -548,6 +550,8 @@ interface ProjectionImage {
   forced: boolean
   /** The denoise's filter passes, the suns' and the local lights' (`denoiseIterationsOf`). */
   iterations: MaskDenoise['iterations']
+  /** The penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`); none otherwise. */
+  penumbra: MaskDenoise['penumbra']
   mask: ReturnType<typeof ensureMask>
   source: VsmProjectionSource
   /** The words of the light grid's view part, and the shadowed lights' grid the marking pruned, where it has one. */
@@ -619,16 +623,19 @@ const denoisePasses = (
   iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
 ) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
 
-/** The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the reference), its
- *  frame begun, its resources let go where neither kind has passes. */
+/** The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the reference), and
+ *  the penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`), its frame begun, its resources let go where
+ *  nothing runs. */
 function denoiseIterationsOf({ rt, device }: VsmFrame, image: ProjectionImage) {
   const on = readShadowSetting(rt, 'shadowDenoise')
   image.iterations = {
     suns: denoisePasses(rt, on, 'shadowRayCountDirectional', 'shadowDenoiseIterationsDirectional'),
     locals: denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations'),
   }
+  const { context, suns } = image
+  image.penumbra = sunPenumbraOf(context.lights, suns, vsmSunOccluders(rt), !!context.classic)
   beginDenoiseFrame(device)
-  if (!image.iterations.suns && !image.iterations.locals) releaseDenoise(device)
+  if (!image.iterations.suns && !image.iterations.locals && !image.penumbra) releaseDenoise(device)
 }
 
 /** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */
@@ -645,6 +652,7 @@ function fillProjectionInputs(
   const [width, height] = rt.gpu.allocatedSize
   image.mask = ensureMask(device, vsm, width, height, {
     suns,
+    occluders: vsmSunOccluders(rt),
     onePass: image.onePass,
     localLights: image.maxLights,
     perLightLayers: Math.min(context.lights.length - suns, PER_LIGHT_MASK_LAYERS),
@@ -656,7 +664,7 @@ function fillProjectionInputs(
   image.gridWords = rt.lights.tiles?.worldStart ?? 0
   image.grid = image.gridWords ? vsmProjectionReserve(device, vsm.res).lightGrid : undefined
   image.denoise =
-    iterations.suns || iterations.locals
+    iterations.suns || iterations.locals || image.penumbra
       ? {
           view: {
             view: context.camera.view,
@@ -667,6 +675,7 @@ function fillProjectionInputs(
             normals: source.normalRough,
           },
           iterations,
+          penumbra: image.penumbra,
         }
       : undefined
 }
@@ -701,6 +710,7 @@ function projectionStanding(frame: VsmFrame, image: ProjectionImage) {
   writeProjectionHold(frame, context, source, image.onePass, image.maxLights, image.gridWords)
   vsm.projectionHold.inputs.denoise = iterations.locals
   vsm.projectionHold.inputs.denoiseDirectional = iterations.suns
+  vsm.projectionHold.inputs.penumbra = image.penumbra ? 1 : 0
   // What the pass writes and the light grid of a new buffer run it again.
   const masks = mask.locals ?? mask.perLight?.texture
   const held = vsm.projectionHold.held(mask.suns, masks, source.tileLights, image.grid)
@@ -775,16 +785,23 @@ function denoiseMasks(
 ) {
   const { denoise, mask, context, source } = image
   if (!denoise) return
-  denoiseProjected(device, steps, denoise.view, denoise.iterations, {
-    suns: mask.suns,
-    sunsView: mask.sunsView,
-    sunCount: image.suns,
-    // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
-    // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
-    locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
-    localsView: mask.localsView,
-    localFormat: mask.localFormat,
-  })
+  denoiseProjected(
+    device,
+    steps,
+    denoise.view,
+    denoise.iterations,
+    {
+      suns: mask.suns,
+      sunsView: mask.sunsView,
+      sunCount: image.suns,
+      // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
+      // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
+      locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
+      localsView: mask.localsView,
+      localFormat: mask.localFormat,
+    },
+    denoise.penumbra,
+  )
 }
 
 /** Projection of the opaque surfaces: one pass, every light of the frame's context, four a layer

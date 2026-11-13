@@ -85,6 +85,18 @@ filter (5x5 taps, `shadowDenoiseIterations` passes over the local lights' masks,
 receiver's plane (depth with the normal), the normal, the shadow value. Pixels whose 3x3 neighbourhood is wholly
 0 or wholly 1 are skipped. Pass `vsm.denoise`. Measured on orbit-around-a-clockwork at max: 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms. It is on by default because the grain is a visible defect; a penumbra tile list will bring the cost down. `false` (or 0 passes) leaves the masks as written.
 
+## The penumbra of a sun of no ray
+
+Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's default), their filtered read draws an
+edge as hard as a pixel; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
+every shadow laid before the denoise, whatever `shadowDenoise` says (`vsm/denoise/penumbraWgsl.ts`, the pass
+`vsm.denoise` on the tiles of `vsm.denoise.tiles`): its half width across the light the mean occluder distance of the
+shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
+pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
+layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
+pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
+depths and normals, about 1300 operations; two scratch layers a sun.
+
 ## The prefiltered distant shadow
 
 With `shadowPrefilteredDistant` (false) each

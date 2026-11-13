@@ -41,7 +41,7 @@ import {
   vsmCountersOn,
   type EngineVsm,
 } from './engineVsm.ts'
-import { mapSlotsFor, wholeTableRows } from './vsmLightMaps.ts'
+import { mapSlotsFor, vsmSunOccluders, wholeTableRows } from './vsmLightMaps.ts'
 import { VSM_OVERFLOW_MAP_SLOTS } from '../constants.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
 import { vsmCastPipes } from '../invalidation/castStale.ts'
@@ -264,6 +264,8 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
             : []),
         ])
       : []),
+    // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
+    ...(vsmSunOccluders(rt) ? prepareDenoise(device, ['penumbra']) : []),
     prepareCastDiff(device),
     prepareCasterDecode(device),
   ].filter((compile): compile is Promise<void> => compile !== undefined)
