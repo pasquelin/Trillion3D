@@ -182,8 +182,10 @@ fn temporalKeeps(t:vec4u,surface:bool,depth:f32,threshold:f32)->bool{
 /** The hit's history read sharp at \`at\` (pixels of the last image less a half: a texel's centre at its index): the temporal resolve's
  *  five-tap Catmull-Rom (\`catmullRomTaps\`, taken in pixels), each tap's bilinear footprint loaded texel by texel — a history texel holds
  *  words, which no sampler filters —, twelve texels, the cross's outer taps falling on their texels' centres, each held within the last
- *  image's drawn size. Its negative lobes may sum a channel below zero: the centre tap's alone then, as the resolve takes it; the moment and
- *  the count floored at zero. None where a texel it weighs holds no history: the caller reads its four bilinearly. */
+ *  image's drawn size. Its negative lobes may sum a channel below zero, which no light holds: that channel is floored at zero, the
+ *  others kept — nothing a texel could hold is cut, and the read stays the Catmull-Rom's (its ceiling is the decode's, which turns
+ *  any value past the rays' brightest back at it, \`reflectionLinear\`); the moment and the count floored at zero. None where a texel it
+ *  weighs holds no history: the caller reads its four bilinearly. */
 fn temporalSharpRead(at:vec2f)->TemporalHistory{
  let none=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
  let last=vec2i(reflectionView.radiance.xy)-vec2i(1);
@@ -191,7 +193,6 @@ fn temporalSharpRead(at:vec2f)->TemporalHistory{
  var sum=vec3f(0.0);
  var moment=0.0;
  var count=0.0;
- var centre=vec3f(0.0);
  for(var k=0;k<5;k++){
   let p=taps.uv[k]-vec2f(0.5);
   let corner=floor(p);
@@ -207,10 +208,9 @@ fn temporalSharpRead(at:vec2f)->TemporalHistory{
    sum+=weight*c;
    moment+=weight*historyMoment(t);
    count+=weight*historyCount(t);
-   if(k==2){centre+=w*c;}
   }
  }
- return TemporalHistory(select(sum,centre,any(sum<vec3f(0.0))),max(moment,0.0),max(count,0.0),true,true);
+ return TemporalHistory(max(sum,vec3f(0.0)),max(moment,0.0),max(count,0.0),true,true);
 }
 /** The history of the point the last image saw at \`clip\` (its position through the last
  *  view-projection), carried by the surface's own motion \`own\` (\`temporalOwnMotion\`, its device depth \`temporalOwnDepth\` in \`z\`:
