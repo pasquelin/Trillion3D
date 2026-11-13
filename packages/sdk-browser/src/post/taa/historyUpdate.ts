@@ -8,7 +8,7 @@ import type { createTaaAnalysis } from './analysis.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
 import type { FrameSlices } from './historyFrames.ts'
 import { isUpscaled } from './historyShape.ts'
-import type { createTaaHistoryTargets } from './historyTargets.ts'
+import type { createTaaHistoryTargets, HistoryFrame } from './historyTargets.ts'
 import type { HistoryResolve } from './historyResolve.ts'
 import { INPUTS, taaGroupEntries, type TaaInputs } from './inputs.ts'
 import type { createTaaFilterHistory } from './layers.ts'
@@ -30,12 +30,15 @@ export interface HistoryUpdateParts {
 }
 
 /** The update program an image runs, and what it writes: whether the history is larger than the
- *  display (`upscaled`) and whether the update writes the half-size image (`wrote`). */
+ *  display (`upscaled`) and whether the update writes the half-size image (`wrote`). Where a
+ *  diagnostic view is shown (`viewed`), the update that stores it to the view's own target once it
+ *  is compiled and the device binds it (`Update.viewed`); the beauty's else. */
 function chooseUpdate(
   { resolves, history, filterHistory }: HistoryUpdateParts,
   inputs: TaaInputs,
   half: boolean,
   execution: TaaExecution,
+  viewed: boolean,
 ) {
   const { shape } = history
   const upscaled = !!shape && isUpscaled(shape)
@@ -44,11 +47,11 @@ function chooseUpdate(
   const writing = half && !upscaled
   // Until the layered update is compiled, the image resolves no layer: composition reads the raw ones.
   const layered = inputs.filter
-    ? resolves.of(true, writing && resolves.fits(true, true), execution)
+    ? resolves.of(true, writing && resolves.fits(true, true), execution, viewed)
     : undefined
   if (!layered) inputs.filter = undefined
   const wrote = writing && resolves.fits(!!layered, true)
-  const update = layered ?? resolves.of(false, wrote, execution)!
+  const update = layered ?? resolves.of(false, wrote, execution, viewed)!
   filterHistory.follow(inputs.filter, history.width, history.height)
   return { update, upscaled, wrote }
 }
@@ -73,7 +76,7 @@ function dispatchUpdate(
 }
 
 /** The group of the update `update` over the frames of `slices` and the layers' history read
- *  (`layersRead`), kept in `groups` by them. */
+ *  (`layersRead`), kept in `groups` by them; a `viewed` update's names the view's target. */
 function updateGroup(
   device: GPUDevice,
   parts: HistoryUpdateParts,
@@ -106,6 +109,7 @@ function updateGroup(
         historyOut: frame.color,
         validityOut: frame.validity,
         ...(wrote && { halfOut: history.half! }),
+        ...(update.viewed && { viewOut: history.view() }),
       }),
     )
     group = device.createBindGroup({ layout: update.layout, entries })
@@ -138,12 +142,15 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   let layersRead = 0
   /** The image the composition reads where the history needs no resolve: rewritten at each image. */
   const image = {} as AccumulatedImage
+  /** The frame the resolve brings down where a view is stored apart: the view's target in place of
+   *  the colour, rewritten at each image. */
+  const shown = {} as HistoryFrame
   return {
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
-     *  the display (`half`, `execution` as `encode`): the chain, run whole or not at all. As
-     *  `encode`, drops the layers `inputs` carries while their program is not compiled. */
-    stages(inputs: TaaInputs, half: boolean, execution: TaaExecution) {
-      const { update, upscaled } = chooseUpdate(parts, inputs, half, execution)
+     *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.
+     *  As `encode`, drops the layers `inputs` carries while their program is not compiled. */
+    stages(inputs: TaaInputs, half: boolean, execution: TaaExecution, viewed = false) {
+      const { update, upscaled } = chooseUpdate(parts, inputs, half, execution, viewed)
       return upscaled ? [update.stage, ...resolve.stages(!!inputs.filter, half)] : [update.stage]
     },
     /** Asks the programs a history of the display's size (`half`) or a larger one runs. */
@@ -157,7 +164,9 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
      * `slices.previous` and `slices.resurrection`, as `execution` runs it, then, where the history is
      * larger than the display, its resolve. Both write the half-size image when `half`, if the
      * device binds it. Returns the image the composition reads: the frame's colour or the resolved
-     * one, and the display layers.
+     * one, and the display layers. Where a diagnostic view is shown (`viewed`) and its update runs
+     * (`chooseUpdate`), the view's own target in place of the frame's colour, the frame written as
+     * the beauty writes it.
      */
     encode(
       steps: ComputeRun,
@@ -165,8 +174,9 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
       slices: FrameSlices,
       half: boolean,
       execution: TaaExecution,
+      viewed = false,
     ): AccumulatedImage {
-      const { update, upscaled, wrote } = chooseUpdate(parts, inputs, half, execution)
+      const { update, upscaled, wrote } = chooseUpdate(parts, inputs, half, execution, viewed)
       const { next } = identity
       next[0] = update.layout
       for (let i = 0; i < INPUTS.length; i++) next[1 + i] = inputs[INPUTS[i]]
@@ -174,7 +184,12 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
         groups = (held[identity.slot] ??= new Map())
       if (moved) groups.clear()
       const group = updateGroup(device, parts, groups, inputs, slices, update, wrote, layersRead)
-      const frame = history.frames[slices.current]
+      let frame = history.frames[slices.current]
+      if (update.viewed) {
+        shown.color = history.view()
+        shown.validity = frame.validity
+        frame = shown
+      }
       const write = 1 - layersRead,
         filter = inputs.filter && filterHistory.target(write)
       dispatchUpdate(steps, pass, update, group, history)

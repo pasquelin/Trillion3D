@@ -10,7 +10,7 @@ import {
 } from './historyShape.ts'
 import { analysisBytes } from './analysisTargets.ts'
 import type { AnalysisStep } from './levels.ts'
-import { outputBytes } from './historyResolve.ts'
+import { outputBytes, resolveTarget } from './historyResolve.ts'
 import { halfSize } from '../filters/levelSizes.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
@@ -65,10 +65,15 @@ function makeHistoryFrames(device: GPUDevice, textures: GPUTexture[], shape: His
 
 /** The temporal pass's history frames (`historyFrames.ts`) at the history's size, each a colour and
  *  its validity, and the half-size image of the display's the update or the resolve writes beside
- *  the colour: none until `allocate`. */
+ *  the colour: none until `allocate`. The image a diagnostic view shows (`view`) is made beside
+ *  them by the first image that shows one, and given back with them. */
 export function createTaaHistoryTargets(device: GPUDevice) {
   const textures: GPUTexture[] = []
-  // Its size and bytes data fields written by the two calls that move them, never an accessor: one
+  /** The view's target, none until an image shows a view; its bytes, those the frame counted. */
+  let shown: GPUTextureView | undefined
+  let shownBytes = 0,
+    counted = 0
+  // Its size and bytes data fields written by the calls that move them, never an accessor: one
   // would make the targets a dictionary.
   const targets = {
     /** What the frames were made as, none before `allocate`. */
@@ -81,7 +86,7 @@ export function createTaaHistoryTargets(device: GPUDevice) {
     /** The history's size, 0 × 0 before `allocate`. */
     width: 0,
     height: 0,
-    /** Bytes of the targets as allocated. */
+    /** Bytes of the targets as allocated, the view's among them once made. */
     bytes: 0,
     drop() {
       // This image's commands may still name them: retired, destroyed after the frame's submit.
@@ -90,8 +95,27 @@ export function createTaaHistoryTargets(device: GPUDevice) {
       targets.frames.length = 0
       targets.half = undefined
       targets.shape = undefined
-      targets.width = targets.height = targets.bytes = 0
+      shown = undefined
+      targets.width = targets.height = targets.bytes = shownBytes = counted = 0
     },
+    /** The image a diagnostic view shows (`viewOut`, `resolveWgsl.ts`), in place of the colour the
+     *  composition or the resolve reads: at the history's size in its colour format, made as the
+     *  resolve makes its output (`resolveTarget`) by the first image that shows a view, its bytes
+     *  counted with the frames' (`bytes`, `uncounted`), given back with them (`drop`). */
+    view(): GPUTextureView {
+      const { shape } = targets
+      if (!shape) throw new Error('TAA_TARGETS_MISSING')
+      if (!shown) {
+        const { width, height } = shape,
+          format = shape.formats.color
+        shown = resolveTarget(device, textures, 'Trillion3D TAA view', format, width, height)
+        shownBytes = outputBytes(width, height, format)
+        targets.bytes += shownBytes
+      }
+      return shown
+    },
+    /** The bytes the view's target made since last asked: what the frame's target bytes add. */
+    uncounted: () => -counted + (counted = shownBytes),
     /** Makes the frames of `shape`, the former ones dropped (`drop`). */
     allocate(shape: HistoryShape) {
       targets.drop()
