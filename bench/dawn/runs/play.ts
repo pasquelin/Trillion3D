@@ -19,6 +19,7 @@ import { depthShots, shotFrames } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
+import { phaseOf } from '../capture/phase.ts'
 import { takeViews } from '../capture/views.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
@@ -87,8 +88,11 @@ export async function playScenario(options: BenchOptions, stem: string) {
       if (!captured || !current) return null
       const shot = shotName(segment.name, frame)
       const { width, height } = current
-      // The world the image is of, read before the capture: a reference takes no step of it.
+      // The world the image is of, and the phase it is drawn at, read before the capture: a
+      // reference takes no step of it.
       const poses = posesDigest(world)
+      const phase = phaseOf(world)
+      if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
             segment: segment.name,
@@ -101,7 +105,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
           })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
-      taken.push({ shot, path: capture.path, frame, poses })
+      taken.push({ shot, path: capture.path, frame, poses, phase })
       // The same instant in the other views asked, the clock standing (`takeViews`).
       if (options.views.length && !options.truth)
         await takeViews(rig, clock, options.views, `${stem}-${shotName(label, frame)}`, (file) =>

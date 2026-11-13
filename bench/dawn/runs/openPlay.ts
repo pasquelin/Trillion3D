@@ -20,6 +20,7 @@ import { qualityLevels, type PlayQuality } from './benchQuality.ts'
 import { GHOST_STEP_MS } from './ghostOptions.ts'
 import { applyOverride } from './worldOverride.ts'
 import { fixedStep, standWorld } from '../capture/stand.ts'
+import { phaseOf } from '../capture/phase.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -140,7 +141,11 @@ export async function openPlay(options: BenchOptions) {
     clock.frozen = true
     await settleLoading(rig, clock, options.timeoutS * 500)
   }
+  // A deterministic play's sequences restart here, as its view's first image finds them, and every
+  // history then ages the same `warm` frames on every play, whatever its loading took (#1598).
+  if (fixedStep()) world.diagnostic.restartSequences()
   await runFrames(rig, clock, options.warm)
+  if (fixedStep()) console.error(`[bench] phase at the scenario's start: ${phaseOf(world)}`)
   const machine = await machineFor(
     gpu,
     device,
