@@ -41,32 +41,48 @@ const TILE_COUNTERS = [
   'textureTilesResident',
 ] as const
 
+/** A tile counter as an image's metrics hold it: a number, or `null` where they hold none — a
+ *  world streaming no texture —, never read as a value. */
+const counterOf = (metrics: Record<string, unknown>, key: string) => {
+  const value = metrics[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Whether a counter moved from one image to the next: both read, and not alike. */
+const movedFrom = (was: number | null, now: number | null) =>
+  was !== null && now !== null && was !== now
+
 /**
  * Watches the texture tiles while a capture runs: a view that never holds for its textures
  * (`texturesPending`) says here what kept them moving — tiles served, evicted or refused image
- * after image, or left pending. `read` gives the counters' first and last values and the images
- * that served, evicted or refused a tile; `off` stops the watch.
+ * after image, or left pending. `read` gives the counters' first and last values — `null` for one
+ * the metrics hold none of, named `missing` —, and the images that served, evicted or refused a
+ * tile, or left one pending, counted where the counter was read on both; `off` stops the watch.
  */
-function watchTiles(world: World) {
-  type Counts = Record<(typeof TILE_COUNTERS)[number], number>
+export function watchTiles(world: Pick<World, 'onFrame'>) {
+  type Counts = Record<(typeof TILE_COUNTERS)[number], number | null>
   let first: Counts | null = null
   let last: Counts | null = null
   const moved = { served: 0, evicted: 0, refused: 0, pending: 0 }
   const off = world.onFrame(({ metrics }) => {
     const read = metrics as unknown as Record<string, unknown>
     const now = Object.fromEntries(
-      TILE_COUNTERS.map((key) => [key, Number(read[key] ?? Number.NaN)]),
+      TILE_COUNTERS.map((key) => [key, counterOf(read, key)]),
     ) as Counts
     if (last) {
-      if (now.textureTilesServed !== last.textureTilesServed) moved.served++
-      if (now.textureTilesEvicted !== last.textureTilesEvicted) moved.evicted++
-      if (now.textureTilesRefused !== last.textureTilesRefused) moved.refused++
+      if (movedFrom(last.textureTilesServed, now.textureTilesServed)) moved.served++
+      if (movedFrom(last.textureTilesEvicted, now.textureTilesEvicted)) moved.evicted++
+      if (movedFrom(last.textureTilesRefused, now.textureTilesRefused)) moved.refused++
     }
-    if (now.textureTilesPending > 0) moved.pending++
+    if ((now.textureTilesPending ?? 0) > 0) moved.pending++
     first ??= now
     last = now
   })
-  return { off, read: () => JSON.stringify({ first, last, imagesThat: moved }) }
+  const missing = () => TILE_COUNTERS.filter((key) => !last || last[key] === null)
+  return {
+    off,
+    read: () => JSON.stringify({ first, last, missing: missing(), imagesThat: moved }),
+  }
 }
 
 /** The refusals that are the camera's own: a view that does not hold, samples past their bound,
