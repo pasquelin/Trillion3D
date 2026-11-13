@@ -95,6 +95,28 @@ test('a frame that throws is said once on the console and to the page, and the l
   assert.equal(reported.length, 1)
 })
 
+test('a failure whose words change at every frame is said once a second, never at the display pace', (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const frames = frameQueue()
+  let drawn = 0
+  const explorer = {
+    render() {
+      if (++drawn > 1) throw new Error(`Scene node node-${drawn} was destroyed`)
+      return {}
+    },
+    resize() {},
+  }
+  start(explorer, queued(frames), { config: { pixelRatio: 1, onFrame() {} } })
+  for (let frame = 0; frame < 5; frame++, now += 16) assert.ok(frames.run())
+  assert.equal(logged.mock.callCount(), 1, 'five failures in a second, one said')
+  now += 1000
+  assert.ok(frames.run())
+  assert.equal(logged.mock.callCount(), 2, 'the next one, a second after')
+  assert.equal(drawn, 7, 'every frame drawn')
+})
+
 test('the first image is drawn at start even for a host with no frame hook', async () => {
   let frames = 0
   start(

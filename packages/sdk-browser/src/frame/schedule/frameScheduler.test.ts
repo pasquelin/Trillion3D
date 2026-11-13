@@ -100,3 +100,24 @@ test('a frame that throws is said and the next one draws again', async () => {
   assert.ok(frames.run(), 'a frame asked after the failed one')
   assert.deepEqual([renders, errors.length], [2, 1], 'drawn again, nothing more said')
 })
+
+test('a failure said that throws leaves the feedbacks after it consumed, and asked again', async () => {
+  const frames = frameQueue()
+  let asked = 0
+  createExplorerFrameScheduler({
+    request: frames.request,
+    cancel: frames.cancel,
+    render() {},
+    pending: async () => {
+      if (++asked === 1) throw Error('device lost')
+    },
+    error() {
+      throw Error('a watcher that throws')
+    },
+  }).invalidate()
+  for (let tick = 0; tick < 6; tick++) {
+    assert.ok(frames.run())
+    await new Promise(setImmediate)
+  }
+  assert.equal(asked, 6, 'every frame asks its feedback')
+})
