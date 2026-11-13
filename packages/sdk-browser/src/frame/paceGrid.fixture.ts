@@ -176,7 +176,7 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Sca
     if (previous) Object.defineProperty(globalThis, 'document', previous)
     else Reflect.deleteProperty(globalThis, 'document')
   }
-  showAll(s.shots, shown.vsyncs)
+  showAll(s.shots, shown.vsyncs, shown.shows)
   // The device's answers the run's submits left (`countInFlight`) land on its own runtime.
   await new Promise((done) => setImmediate(done))
   return { shots: s.shots, vsyncs: shown.vsyncs, failures: s.failures }
