@@ -1,4 +1,5 @@
 import { createReadbackRing, ReadbackRefused } from '../../../gpu/core/readbackRing.ts'
+import { reportUncaught } from '../../events/thrown.ts'
 import { failedSample, summarizeTimestamps, timingEntries } from './sample.ts'
 import { READBACKS, type TimedRead } from './encoder.ts'
 import { readbacksOf, setLast, settle, type TimingState } from './timingState.ts'
@@ -56,11 +57,7 @@ export function timingReadbacks(state: TimingState, bytes: number) {
         // failure's own path surfaced apart, once, as an error of the page.
         const done = read()
           .catch((error) => failed(state, image, error))
-          .catch((error) =>
-            queueMicrotask(() => {
-              throw error
-            }),
-          )
+          .catch((error) => reportUncaught("A timed image's failed read failed again", error))
         state.reading = state.reading.then(() => done)
       },
     },

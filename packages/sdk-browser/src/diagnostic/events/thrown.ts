@@ -1,12 +1,20 @@
 import { log } from './log.ts'
 
+/** A window an error is reported to: the canvas's, or the global scope's. */
+export type Reporter = { reportError?(error: unknown): void }
+
 /**
- * What a page's handler threw from inside the engine's own work, which goes on whole: `said` on
- * the console, and the error reported as an uncaught error is (`reportError`), so the page's own
- * error watcher hears it — never thrown on, which would stop the work or, in a host with no page,
- * its process.
+ * THE ENGINE'S ONE WAY TO SAY AN ERROR IT GOES ON PAST — a page's handler that threw inside the
+ * engine's own work, a frame that failed, work held back that failed —: `said` on the console, and
+ * the error reported to the page as an uncaught error is (`reportError` of `view`: the canvas's
+ * window where the engine knows it, else the global scope), so the page's own error watcher hears
+ * it. Never thrown on, which would stop the work, or, in a host with no page, its process.
  */
-export function reportHandlerThrown(said: string, error: unknown) {
+export function reportUncaught(
+  said: string,
+  error: unknown,
+  view: Reporter | null | undefined = globalThis,
+) {
   log.error(said, error)
-  globalThis.reportError?.(error)
+  view?.reportError?.(error)
 }

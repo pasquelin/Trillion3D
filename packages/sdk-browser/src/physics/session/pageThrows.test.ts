@@ -5,7 +5,8 @@
 // results, the worker's buffer, every other joint and the frame all go on. Realism: a `leave`
 // handler reads the name of the crate it touched, taken out of the scene in the tick that brings
 // the world to rest.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
+import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
 import assert from 'node:assert/strict'
 import { ASLEEP_BIT, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
@@ -33,15 +34,6 @@ const idsOf = (world: World, meshes: Mesh[]) =>
 
 /** The platform's `reportError` — Node has none — replaced for `t`'s life by a list of what it is
  *  handed; the engine's console line muted and counted (`said`). */
-function reportsIn(t: TestContext) {
-  const scope = globalThis as { reportError?: (error: unknown) => void }
-  const saved = scope.reportError,
-    reported: unknown[] = []
-  scope.reportError = (error) => void reported.push(error)
-  t.after(() => void (scope.reportError = saved))
-  const said = t.mock.method(console, 'error', () => {})
-  return { reported, said: () => said.mock.callCount() }
-}
 
 test('a leave handler that reads the name of a side gone throws in the tick that brings the world to rest: reported once, the body’s next handler and the tick’s later records told, and the world rests — a still view asks no frame', async (t) => {
   const report = reportsIn(t)

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerFrameScheduler } from './frameScheduler.ts'
 import { frameQueue } from './frameQueue.fixture.ts'
+import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
 
 function fixture(pending: () => Promise<unknown> = async () => undefined) {
   const frames = frameQueue()
@@ -102,10 +103,7 @@ test('a frame that throws is said and the next one draws again', async () => {
 })
 
 test('a watcher that throws is reported as an uncaught error is, and the loop goes on drawing and asking', async (t) => {
-  const logged = t.mock.method(console, 'error', () => {})
-  const thrown: unknown[] = []
-  globalThis.reportError = (error) => void thrown.push(error)
-  t.after(() => void delete (globalThis as { reportError?: unknown }).reportError)
+  const report = reportsIn(t)
   const frames = frameQueue()
   let asked = 0,
     renders = 0
@@ -128,10 +126,6 @@ test('a watcher that throws is reported as an uncaught error is, and the loop go
   }
   assert.equal(asked, 5, 'every frame drawn asks its feedback')
   assert.equal(renders, 6, 'the frame after a failed one draws')
-  assert.equal(
-    thrown.length,
-    2,
-    "the watcher's throw on the frame and on the feedback, each its own",
-  )
-  assert.match(String(logged.mock.calls[0].arguments[0]), /watcher threw; the loop goes on/)
+  assert.equal(report.reported.length, 2, "the watcher's throw on the frame and the feedback")
+  assert.match(report.lines()[0], /watcher threw; the loop goes on/)
 })
