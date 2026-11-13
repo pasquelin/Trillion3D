@@ -3,10 +3,13 @@
 // cut (with and without the clip plane) and the sun's casters' candidates read a cluster's
 // residency at its share's cluster record (`recordWgsl.ts`); the scene trace's culling and the
 // placement tree's leaves are develop's texts. The copies' variants, which cull a copy at its whole
-// copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`).
+// copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`). The cut's text is
+// pinned without the bench's cut lines (`selectionCuts.test.ts`), comments the program does not read:
+// the rest of it is develop's, byte for byte.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { textsDigest } from '../../../gpu/core/textsDigest.fixture.ts'
+import { withoutCutLines } from '../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
 import { dagSelectionShader } from './shader.ts'
 import { dagBindEntries } from './bindings.ts'
 import { vsmRenderCandidatesWgsl } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
@@ -17,7 +20,7 @@ import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLe
 test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
   // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`).
   assert.equal(
-    textsDigest([dagSelectionShader(false), dagSelectionShader(true)]),
+    textsDigest([dagSelectionShader(false), dagSelectionShader(true)].map(withoutCutLines)),
     '887a46a8cd526bebaaad35e1616160a03173726f29399d3152900df4acda0a93',
     'the camera’s cut',
   )

@@ -2,7 +2,13 @@ import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { MARK_WORD, PAGE_BASE_WORD, ROOT_WORD } from '../frameTable.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { beginLine, CAMERA_DESCENT, floorTest, type DescentShape } from './descentShape.ts'
+import {
+  beginLine,
+  CAMERA_DESCENT,
+  cameraCut,
+  floorTest,
+  type DescentShape,
+} from './descentShape.ts'
 import { DAG_ASKING_WGSL } from './askingWgsl.ts'
 
 /**
@@ -88,7 +94,7 @@ fn levelStep(src:u32,s:u32){
   atomicStore(&work[queueStartWord(dst)],queueAfter(src));
  }
  if(s>=queueHeld(src)){return;}
- let at=queueEntry(src,s);
+${cameraCut(shape, 'levels')} let at=queueEntry(src,s);
  let entry=flagAt(at);
  if(entry==NO_INDEX){return;}
  let w=${shape.asking ? 'readAsking(flagAt(at+1u))' : 'flagAt(at+1u)'};${shape.views ? '\n descentView=flagAt(at+2u);' : ''}

@@ -2,7 +2,13 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { LEVEL_QUEUES } from './levelWgsl.ts'
-import { beginLine, CAMERA_DESCENT, postWords, type DescentShape } from './descentShape.ts'
+import {
+  beginLine,
+  CAMERA_DESCENT,
+  cameraCut,
+  postWords,
+  type DescentShape,
+} from './descentShape.ts'
 
 /** The camera cut's post pass splits its visible clusters in two (`splitVisible`), the main pass's
  *  and its own. */
@@ -24,6 +30,7 @@ fn postClusterStep(s:u32){
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagPostClusters(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lid:u32){
  let s=flatIndex(id,n,WORKGROUP_THREADS);
+ // @cut post-clusters
  if(s<min(atomicLoad(&work[postClusterCounter()]),cutView.candCap)){postClusterStep(s);}
  flushTally(lid);
 }
@@ -69,7 +76,7 @@ ${shape.views ? '' : SPLIT_VISIBLE} resetGrid(candGroups());
 fn dagPostNodes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let s=flatIndex(id,n,WORKGROUP_THREADS);
  if(s>=min(atomicLoad(&work[postNodeCounter()]),queueEntries())){return;}
- let at=postNodeBase()+${postWords(shape)}u*s;
+${cameraCut(shape, 'post-nodes')} let at=postNodeBase()+${postWords(shape)}u*s;
  let first=flagAt(at);let w=flagAt(at+1u);var mask=flagAt(at+2u);${shape.views ? '\n descentView=flagAt(at+3u);\n if(!heldHere(descentView)){return;}' : ''}
  while(mask!=0u){let b=firstTrailingBit(mask);mask&=mask-1u;postItem(first+b,w);}
 }
