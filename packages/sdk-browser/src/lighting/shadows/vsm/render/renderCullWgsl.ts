@@ -375,7 +375,8 @@ fn vsmRenderCullViews(cand:VsmRenderCandidate,k:u32,firstView:u32,viewCount:u32,
  let layerBit=select(1u,2u,staticLayer);
  // A map none of whose views has a page to draw in the caster's layer is left out, but for a caster that
  // changed its cache state: it redraws the stale pages of both layers.
- if((mapLayers&layerBit)==0u&&!transitioned){return;}`
+ if((mapLayers&layerBit)==0u&&!transitioned){return;}
+ // @cut layer keep: if(cand.c.x+cand.l.y+cand.a0.x+cand.a1.y+cand.a2.z+cand.inst.w+center.z+shiftedToClip[3].x+f32(cand.flags^cand.viewBits^layerBit^mapId)<-1e30){records[0]=vec4u(k);}`
 
 /** The bit of the record's word that says the window's pages were matched by the primary request mark
  *  too (`vsmRecordMarkPrimary`): a caster in the inner band of a prefiltered level; none otherwise. */
@@ -388,6 +389,7 @@ const cullViewFrustumText = (prefiltered: boolean) => /* wgsl */ `
  let fit=select(vsmCandFit(cand),vec3f(1.0),placementAllowed);
  let cull=vsmCasterBoxInView(center,cand.a0*fit.x,cand.a1*fit.y,cand.a2*fit.z,shiftedToClip,viewToClip,isOrtho,nearClip);
  if(!cull.inMapView||!vsmCasterInDepthRange(layer,cull,pd)){return;}${markMaskOf(prefiltered).cull}
+ // @cut frustum keep: if(cull.clipLow.x+cull.clipHigh.y+fit.z+f32(markMask)<-1e30){records[0]=vec4u(k);}
  // The pages it draws are invalidated as it draws them where it deforms, or where its offset is evaluated
  // now — within the distance of the main view — and its object lets it invalidate.
  let eyeCentre=cand.c.xyz+cand.l+cand.inst.xyz;
@@ -424,7 +426,8 @@ const cullViewFrustumText = (prefiltered: boolean) => /* wgsl */ `
  // One radius for the object, the map's full resolution whatever the mip drawn (the instance cull's).
  // The nearest depth of the object's ball: the base triangles' fallback is judged by the object, as an instance is (1 in an orthographic view).
  let surfaceDepth=select(max((shiftedToClip*vec4f(objectCentre,1.0)).w-cand.inst.w,0.0),1.0,isOrtho);
- let fineObject=vsmIsFineCaster(staticLayer,vsmClipRadius(isOrtho,cand.inst.w,objectCentre,viewToClip)*f32(VSM_LEVEL0_TEXELS));`
+ let fineObject=vsmIsFineCaster(staticLayer,vsmClipRadius(isOrtho,cand.inst.w,objectCentre,viewToClip)*f32(VSM_LEVEL0_TEXELS));
+ // @cut object keep: if(objectCull.clipLow.x+objectCull.clipHigh.y+surfaceDepth+lens.focal+select(0.0,1.0,fineObject||tessellated)+f32(word^tier)<-1e30){records[0]=vec4u(k);}`
 
 /** The head of the view loop: the second cull's level of detail and the stale pixels of each mip. */
 const cullMipLoopHeadText = `
@@ -451,8 +454,10 @@ const cullViewTestText = (
 ) => `  // The object first, by the pages it overlaps (the fine ones alone for a fine object), then the cluster.
   // Before the level of detail: a mip with no page to draw asks none.
   let objectRect=vsmStalePixels(objectCull,h,mipLevel,staticLayer,transitioned);
+  // @cut rects keep: if(f32(pixels.x+pixels.w+objectRect.y+objectRect.z+levelTexels)+focal<-1e30){records[0]=vec4u(k);}
   if(!vsmTouchesMappedPixels(h,mipLevel,objectRect,markMask,fineObject,useCover)){continue;}
   if(!vsmTouchesMappedPixels(h,mipLevel,pixels,markMask,false,useCover)){continue;}
+  // @cut pages keep: if(f32(pixels.y+objectRect.x)<-1e30){records[0]=vec4u(k);}
   if(!scaled){
    ownScale=vsmRenderEdgeScale(center+cand.own.xyz,cand.own.w,shiftedToClip,viewToClip,lens);
    rasterScale=ownScale;
@@ -470,6 +475,7 @@ const cullViewTestText = (
    lod=vsmRenderLodAt(cand,ownScale,parentScale,focal);
   }
   if(!second&&lod==VSM_RENDER_LOD_NOT_DRAWN){continue;}
+  // @cut lod keep: if(ownScale+rasterScale+parentScale+f32(lod)<-1e30){records[0]=vec4u(k);}
   // A cluster drawn behind marks the pages it is drawn into, to be invalidated when the finer level is resident.
   let lodBehind=vsm.lodDeltaInvalidates!=0u&&lod==VSM_RENDER_LOD_BEHIND;
   if(kind==VSM_RENDER_CULL_FIRST&&vsmPrevViewHolds(pd,mipLevel)){
@@ -484,11 +490,13 @@ const cullViewTestText = (
    }
   }
   if(kind>=VSM_RENDER_CULL_SECOND&&vsmHiddenNow(h,mipLevel,cull,levelTexels,pixels,${markMaskOf(prefiltered).hidden},staticLayer)){continue;}
+  // @cut hidden keep: if(f32(lod)+select(0.0,1.0,lodBehind)<-1e30){records[0]=vec4u(k);}
   // The hardware raster's tier, or the software raster's bin of the caster's layer and its window.
   // A displaced surface whose displacement is gone from this view is drawn as its base triangles, whole: not as patches (the choice is the instance's, one or the other).
   let fallback=tessellated&&vsmRenderFallsBack(cand,focal,surfaceDepth);
   let software=vsmRenderSoftware(cand,rasterScale,focal,cull,tessellated&&!fallback);
   let bin=select(tier,VSM_RENDER_SOFTWARE_BIN+select(0u,1u,staticLayer),software);
+  // @cut bin keep: if(f32(bin)+select(0.0,1.0,fallback)+rasterScale<-1e30){records[0]=vec4u(k);}
   vsmRenderEmit(cand.row,select(word,word&~(1u<<23u),fallback)|(mipLevel<<16u)|select(0u,1u<<30u,lodBehind),bin,h,mipLevel,vec4u(pixels)>>vec4u(VSM_LOG2_PAGE),markMask,select(VSM_RENDER_WINDOW_PAGES,VSM_RENDER_WINDOW_PAGES_SOFTWARE,software));
  }
 }`
