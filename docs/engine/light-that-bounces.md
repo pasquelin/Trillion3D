@@ -179,15 +179,19 @@ history, the young history's filter's words laid over it where the temporal pass
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
   above zero: a moved occluder is followed by the clamp, not by a cut history).
-- The light held near what moves, no setting. Where the fast update runs, and after it while the
-  light's count regrows from its cut (one bit of the frames word, `SP_REGROWS`, until the count is
-  the longest again), the light's and rough specular's history is held to the 3 × 3 of the fresh
-  integration. The count is cut by how far that moved it: none within half the range's width, all
-  from a whole width.
+- The light held after what moved, no setting. For the 7 images after the fast update last ran
+  (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
+  word count them down whatever the hold does), the light's and rough specular's history is held to
+  the 3 × 3 of the fresh integration. The count is cut by how far that moved it: none within half
+  the range's width, all from a whole width.
   - The reference's clamp is off by default and holds only the images the probes see the motion.
     The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
     after n images.
-  - A pixel no moving light reaches holds the longest count and is written bit for bit as before.
+  - While the fast update runs, its own law holds the history. Held then, a pixel near the car took
+    one image's noise.
+  - Held until its count was whole, a pixel that a still view's noise kept cutting stayed held for
+    good: 0.564 % → 0.649 % flicker at a still view, on the distant towers.
+  - A pixel no moving light reached for 7 images is written bit for bit as before.
   - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
     sky tiles only), since the hold may read them.
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
