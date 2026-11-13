@@ -41,13 +41,26 @@ centres, widened by a rounding of 2⁻²⁰ of their terms' size that no order o
 crosses (`trace/edgeRounding.test.ts`). Where the nearest depth of every tile lies under the
 least, every tap would compare lit: the share is 1, no tap read. Where the farthest of every tile
 lies over the greatest, every tap would compare blocked: the weights are summed as the taps sum
-them, no tap read — but for a subsurface receiver, which reads the occluder's distance only the
-taps give. Any other window reads its taps, as does one with a page that
+them, no tap read, the occluder at the mean of the tiles' farthest depths from the light — but for
+a subsurface receiver, which reads the occluder's distance the taps give. Any other window reads its taps, as does one with a page that
 is not mapped at its own level or mip (none, or a coarser one in its place, whose texels, depths
 and lift are others). A blended surface's trace takes the same test for its suns, on the same bounds where the
 device grants its fragment stage one storage buffer past those it binds (`blend/groupLayouts.ts:
 grantsShadowEdges`, the bounds at `BLEND_SHADOW_EDGES_BINDING`): the bounds are the pool's, a tile
 of a page's texels each, so they answer the window of a fragment in front of the opaque depth as
 they answer an opaque pixel's; elsewhere, and in the views of the maps, every tap is read. Whenever
-the test answers, its answer is the taps', to the bit (`trace/edgeTest.test.ts`,
+the test answers, its share is the taps', to the bit (`trace/edgeTest.test.ts`,
 `tests/gpu/lighting/shadow-edge.gpu.ts`, `tests/gpu/vsm/blend-edge.gpu.ts`).
+
+The window is a fifth to a tenth of a pixel wide, so a sun of no ray draws an edge as hard as a
+pixel at every distance from its occluder; the sun's disk (its `angularRadius`) softens it in
+proportion to that distance, hard at the contact. The projection keeps each sun's occluder distance
+past its layer of the mask (`projection/projectionEntryWgsl.ts`, `frame/vsmMask.ts` `occluders`), and
+before the lighting reads the mask a pass draws that penumbra in the screen
+(`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says): for each
+pixel near an edge, a search over a spiral out to a tile's width averages the distances of the
+shadowed pixels of its plane whose penumbra reaches it, the penumbra's half width across the light is
+that mean times the tangent of the sun's angular radius, and the share is the mean over that disk
+across the light, read on the receiver's plane alone. A disk under half a pixel leaves the edge as
+the filter drew it; nothing in it is random. Without it the jittered pixels read an edge finer than
+they are, which crawls along every shadow and breaks a wire's or a branch's thin shadow into dots.
