@@ -3,8 +3,8 @@
 //   node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
 //     [--switch trillion3dXOld=1]… [--scale 0.5|page] [--profile desktop|mobile]
 //     [--display 4112x2294@2] [--features-off subgroups,shader-f16] [--cpu-profile] [--warm 120]
-//     [--engine <checkout, e.g. .worktrees/831-serve>] [--dirty] [--recalibrate] [--dissect <pass label> [--dissect-segment <name>]]
-//     [--ab <checkout A> <checkout B> [--rounds 6] [--least 0.05] | --ab-images]
+//     [--engine <checkout | commit>] [--dirty] [--recalibrate] [--dissect <pass label> [--dissect-segment <name>]]
+//     [--ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05] | --ab-images]
 //     [--ab <setting>[=<A>,<B>] [--ab-rounds 2]]
 //     [--truth [--truth-dir <dir>] | --truth-from <dir>]
 //     [--ghost [--truth-dir <dir>] | --ghost-from <dir> [--ghost-tighten] | --ghost-aa]
@@ -22,10 +22,15 @@
 // TRILLION3D_VALIDATION_DIR set; a scenario file may name its page. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
 // `--ab <setting>` flips one setting of the world inside one play, A B B A (`runs/abPlay.ts`).
+// `--engine` (and each side of `--ab`): an existing directory is a checkout, read as it is on disk;
+// anything else a commit of this repository, its engine and the bench's kit exported out of git
+// under `.mesure/engine/` for the run alone, which no one writes while it plays, removed when the
+// run ends (`page/engineRoot.ts` `benchEngine`); the report names that commit.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../core/paths.ts'
 import { playChild } from './runs/playChild.ts'
+import { withEngine } from './runs/childArgs.ts'
 import { takeBenchLock } from './runs/lock.ts'
 import { abImages, abTest } from './report/ab.ts'
 import { abPlay, abSwitchRun } from './runs/abPlay.ts'
@@ -99,7 +104,11 @@ const out = measureOutput('bench-gpu')
 mkdirSync(out, { recursive: true })
 const variant = options.profileName === 'desktop' ? '' : `-${options.profileName}`
 const stem = join(out, `${stamp()}-${options.name}-${options.scenario.name}${variant}`)
-const args = process.argv.slice(2).filter((arg) => arg !== '--cpu-profile')
+// Every play reads the engine the run resolved: a commit is exported once, by the run.
+const args = withEngine(
+  process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'),
+  options.engine.root,
+)
 /** Plays play `k` with `argv` in a process of its own (`runs/playChild.ts`, its file removed once
  *  read: a play that failed leaves no half run behind); its numbers. */
 const playOne = (k: number, argv: string[]) =>
