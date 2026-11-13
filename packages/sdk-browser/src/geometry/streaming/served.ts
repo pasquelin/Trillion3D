@@ -6,6 +6,8 @@ import { createServedTurns } from './servedTurns.ts'
 const SCHEME = 'held:'
 const held = new Map<string, Uint8Array>()
 let serial = 0
+/** The addresses served for an owner, let go once it is collected (`releaseWith`). */
+const owned = new FinalizationRegistry<readonly string[]>((urls) => served.release(urls))
 /** One clock for every read served on this thread, whichever session asks (`createServedTurns`). */
 const turn = createServedTurns(createFrameBudget(MAIN_THREAD_FRAME_MS))
 
@@ -32,6 +34,11 @@ export const served = {
   /** The addresses `page` gave, let go: none serves its bytes again. */
   release(urls: readonly string[]) {
     for (const url of urls) held.delete(url)
+  },
+  /** The addresses `page` gave, let go once `owner` is collected: bytes that serve what an object
+   *  names — a manifest's voxel levels — for as long as it lives, and no longer. */
+  releaseWith(owner: object, urls: readonly string[]) {
+    if (urls.length) owned.register(owner, urls)
   },
   /** Whether `url` is an address served from memory, released or not. */
   holds: (url: string) => url.startsWith(SCHEME),
