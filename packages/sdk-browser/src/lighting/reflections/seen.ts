@@ -31,10 +31,15 @@ fn reflectionSeenAnswer(P:vec3f,H:vec2f,along:f32,cell:vec2f,plane:vec3f,coord:v
  let noise=reflectionEdgeNoise(coord);
  // A hit near the border of this image or of the last is the screen's to answer by chance: its vignette against the pixel's noise.
  if(reflectionHitVignette(H,past.pixel)<noise){return seen;}
- // A hit on what the last image did not show at that place (hidden, or moved) is not the screen's, but for the far trace's.
- if(tested&&!reflectionPastAgrees(past,noise,reflectionView.historyThickness)){return seen;}
- // The last lit image at the texel the hit lands in: one point of its level 0, as the denoiser averages it.
- seen.color=reflectionClampRay(reflectionLitAt(reflectionPastTexel(past)));
+ // A hit on what the last image did not show at that place nor a pixel beside it (hidden, or moved) is not the screen's, but for the far trace's.
+ var texel=reflectionPastTexel(past);
+ if(tested){
+  let shown=reflectionPastShown(past,noise,reflectionView.historyThickness);
+  if(!shown.shown){return seen;}
+  texel=shown.texel;
+ }
+ // The last lit image at the texel that showed the hit's surface: one point of its level 0, as the denoiser averages it.
+ seen.color=reflectionClampRay(reflectionLitAt(texel));
  seen.hit=true;
  seen.distance=distance(worldAt(H,along),P);
  return seen;
@@ -120,7 +125,8 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceA
  * itself by its own vector), read as one point of its level 0 (the denoiser averages the rays). It is a hit, or a miss that
  * goes to the next stage: a miss where the hit's vignette (`reflectionHitVignette`: the smaller of this image's and the one the light is
  * read from at the hit) is under the noise of the pixel `coord` (`reflectionEdgeNoise`), or — `tested`, the march's hits, not the far trace's — the depth the last image
- * kept at that place is not the depth the hit is expected at there (`reflectionPastAgrees`): a hit near
+ * kept at that place, nor at a pixel beside it, is not the depth the hit is expected at there (`reflectionPastShown`, whose texel the
+ * light is read at: the jitter of the two images moves a small surface's edge by a pixel): a hit near
  * the border is answered by the screen only by chance, one on what the last image did not show there not at all,
  * the scene stage taking the rest. A hit has no fade of its own, neither by its depth in the slab nor by the side its plane
  * faces: either gate turns on and off between neighbouring pixels at a thin surface, whose plane and slab depth jump from
