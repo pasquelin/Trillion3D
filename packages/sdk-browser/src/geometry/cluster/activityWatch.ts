@@ -8,11 +8,10 @@ import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
  */
 const HTTP_ACTIVITY_TIMEOUT_MS = 30_000
 
-/** What a request's watch follows: the answers and chunks landed, whether it is over, how its
- *  body fails once one is watched, and its end. */
+/** What a request's watch follows: the answers and chunks landed, how its body fails once one is
+ *  watched, and its end. */
 type Watch = {
   landed: number
-  over: boolean
   failBody: (reason: unknown) => void
   end(): void
 }
@@ -32,13 +31,13 @@ const failsNothing = () => {}
 export function watchActivity(caller: AbortSignal | undefined) {
   const stop = new AbortController()
   const leave = followSignal(stop, caller)
-  // Its end takes its wait's listener off: the platform holds a wait until it runs out, and the
-  // listener would hold the watch, its body and its request as long.
+  // Its end takes its wait's listener off, so no wait is heard once it is over: the platform holds
+  // a wait until it runs out, and the listener would hold the watch, its body and its request as
+  // long.
   const ended = new AbortController()
   const watch: Watch = {
-    ...{ landed: 0, over: false, failBody: failsNothing },
+    ...{ landed: 0, failBody: failsNothing },
     end() {
-      watch.over = true
       watch.failBody = failsNothing
       leave()
       ended.abort(ABANDONED)
@@ -47,7 +46,6 @@ export function watchActivity(caller: AbortSignal | undefined) {
   const wait = () => {
     const seen = watch.landed
     const quiet = () => {
-      if (watch.over) return
       if (watch.landed !== seen) return wait()
       const reason = new DOMException(
         `No byte came for ${HTTP_ACTIVITY_TIMEOUT_MS / 1000} s`,
