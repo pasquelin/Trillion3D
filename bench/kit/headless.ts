@@ -68,8 +68,11 @@ export function opening(
     world.controls?.update()
     world.invalidate()
   }
+  // A drawn frame owes the glide its step, and asks for the frame that takes it.
   const unhookDrawn = world.onFrame(({ delta }) => {
-    if (gliding) owed = step ?? Math.min(delta, 0.05)
+    if (!gliding) return
+    owed = step ?? Math.min(delta, 0.05)
+    world.invalidate()
   })
   const unhookAhead = world.beforeFrame(({ realDelta }) => {
     if (!gliding || owed === null || realDelta === 0) return

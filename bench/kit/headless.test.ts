@@ -48,7 +48,7 @@ test('the opening poses at once, then ahead of each frame by its step, and ends 
   for (let i = 0; i < 10; i++) w.frame()
   assert.equal(glide.gliding, false, 'landed')
   assert.equal(posed.at(-1)! >= 0.1, true)
-  assert.deepEqual(w.count()[0], posed.length, 'a frame asked each time')
+  assert.equal(w.count()[1], posed.length, 'the controls updated at each pose')
   const before = posed.length
   w.frame()
   assert.equal(posed.length, before, 'no pose after it landed')
@@ -58,15 +58,17 @@ test('the opening poses at once, then ahead of each frame by its step, and ends 
   assert.equal(w.hooks(), 0, 'both hooks gone')
 })
 
-test('between two frames the world holds the pose the last frame drew', () => {
+test('between two frames the world holds the pose the last frame drew, and asks for the next', () => {
   const w = world(),
     posed: number[] = []
   opening(w, (time) => void posed.push(time), 1 / 60)
   w.frame()
   w.ahead()
   assert.deepEqual(posed, [0, 1 / 60], 'the second frame’s pose placed ahead of it')
+  const asked = w.count()[0]
   w.drawn()
   assert.deepEqual(posed, [0, 1 / 60], 'drawn, nothing moves before the next frame')
+  assert.equal(w.count()[0], asked + 1, 'the next frame asked for, which moves it on')
 })
 
 test('a frame of no time — the clock standing — moves the glide on by nothing', () => {
