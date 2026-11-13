@@ -6,13 +6,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
-import { benchEngine, commitEngine, engineRoot, exportCommit } from './engineRoot.ts'
+import { benchEngine, commitEngine, engineRoot, exportCommit, sweepExports } from './engineRoot.ts'
 
 /** The commit the tests export, read once: other sessions may commit in this checkout meanwhile. */
 const HEAD = git(REPOSITORY_ROOT, 'rev-parse', 'HEAD')
@@ -107,4 +107,19 @@ test('--dirty is refused with a commit, a word naming neither refused by name, a
   const own = benchEngine(REPOSITORY_ROOT, { ...clean, dirtyOk: true })
   assert.equal(own.root, REPOSITORY_ROOT)
   assert.match(own.commit, /^[0-9a-f]{40}$/)
+})
+
+test('the exports of runs that are gone are swept, folders and archives; a live run’s are kept', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'engine-sweep-'))
+  try {
+    for (const name of ['111-HEAD-2', '222-c0ffee', 'notes'])
+      mkdirSync(join(dir, name, 'packages'), { recursive: true })
+    writeFileSync(join(dir, '111-HEAD-2.tar'), 'half an archive')
+    const swept = sweepExports(dir, (pid) => pid === 222)
+    assert.deepEqual(swept.sort(), ['111-HEAD-2', '111-HEAD-2.tar'])
+    assert.deepEqual(readdirSync(dir).sort(), ['222-c0ffee', 'notes'])
+    assert.deepEqual(sweepExports(join(dir, 'none')), [], 'no folder, nothing to sweep')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

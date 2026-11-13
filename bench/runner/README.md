@@ -40,8 +40,11 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
 no directory: a hash, a branch, `HEAD~2`) measures a commit of this repository while sessions write
 in the checkout: its packages, the bench's kit and the scale laws' world are exported out of git
 (`git archive`, no checkout made, `bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the
-site play shares) into `.mesure/engine/<pid>-<commit>/`, which every play of the run reads and no
-one writes, removed when the run ends, a failure or a signal included; the report, the A/B and the
+site play shares) into `.mesure/engine/<pid>-<ref>/` (the ref as named, `HEAD~2` as `HEAD-2`),
+which every play of the run reads and no one writes, removed when the run ends, a failure or a
+catchable signal included; a run killed outright (SIGKILL, as a bound kills its group) leaves it,
+and the next run with a commit sweeps every export whose process is no live bench
+(`sweepExports`); the report, the A/B and the
 ghost references' folder name that commit and its subject, and `--dirty` is refused with it. The
 same holds for each side of `--ab`, for `--dissect` and for `--ghost`, `--ghost-from`, `--ghost-aa`.
 A run reads its scenario once and writes it beside its report, every play reading that file; each
