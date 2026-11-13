@@ -3,8 +3,6 @@ import type { BlendGpuItem } from './state.ts'
 import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
-import { frameSizeOf } from '../frame/backend/state/renderScale.ts'
-import { fundFrameTargets } from '../frame/prepare/targetFunding.ts'
 import { ITEM_DEFORM_WORD, ITEM_WPO_WORD } from './items.ts'
 import { heldLayerMotion, releaseLayerMotionTarget, type LayerMotion } from './layerMotionHeld.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
@@ -35,10 +33,11 @@ import {
  * world each item stands at is kept for the next image, as the history's image's where that image drew
  * the pass or was still (`LayerMotion.worldsAt`), every motion unknown else.
  *
- * The target (`LAYER_MOTION_FORMAT`, four bytes a pixel at the targets' size) is counted in the frame's
- * targets (`gpu.targetBytes`) and funded as it is made (`fundFrameTargets`): one the budget refuses is
- * not made, and the image follows the scene's motion alone; it is freed with the frame's targets
- * (`disposeLayerMotion`) and once no layer is drawn or the temporal pass is off (`retireLayerMotion`).
+ * The target (`LAYER_MOTION_FORMAT`, four bytes a pixel at the targets' size) is one of the frame's
+ * targets: their plan counts it where the temporal pass runs over layers that draw a motion
+ * (`programsMoved`, `frameTargetAllocation`), funded with them before the pools, and `gpu.targetBytes`
+ * as it is made; it is freed with the frame's targets (`disposeLayerMotion`) and once no layer is drawn,
+ * the temporal pass is off or the layers are drawn smaller (`retireLayerMotion`).
  */
 /** The view uniform's words: this image's view-projection without jitter, the last image's, then the
  *  render grid. */
@@ -131,7 +130,6 @@ function layerMotionOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       targetView: undefined,
       width: 0,
       height: 0,
-      refused: undefined,
       drawnWorld: new WeakMap(),
       worldsAt: -1,
       drawnAt: -1,
@@ -141,27 +139,15 @@ function layerMotionOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return made
 }
 
-/** The scratch size the target is funded at. */
-const funded = {} as Parameters<typeof frameSizeOf>[1]
-
-/** The target at the targets' size, made and funded where it is not (`fundFrameTargets`): none where
- *  the budget refuses it at this size. */
+/** The target at the targets' size, made where it is not: its bytes are the frame's targets', funded
+ *  with them before the pools (`programsMoved`, `frameTargetAllocation`), and counted in
+ *  `gpu.targetBytes` as it is made, as the responsiveness target's are. */
 function targetOf(rt: WebgpuPagesRuntime, made: LayerMotion) {
   const { gpu } = rt,
     [width, height] = gpu.allocatedSize
-  if (made.texture && made.width === width && made.height === height) return made.targetView
+  if (made.texture && made.width === width && made.height === height) return made.targetView!
   releaseLayerMotionTarget(rt, made)
-  const key = `${width}x${height}`
-  if (made.refused === key) return undefined
-  const bytes = width * height * LAYER_MOTION_BYTES
-  gpu.targetBytes += bytes
-  try {
-    void fundFrameTargets(rt, frameSizeOf(rt, funded), 0, true)
-  } catch {
-    gpu.targetBytes -= bytes
-    made.refused = key
-    return undefined
-  }
+  gpu.targetBytes += width * height * LAYER_MOTION_BYTES
   made.texture = made.device.createTexture({
     label: 'Trillion3D layers motion',
     size: { width, height },
@@ -219,7 +205,6 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Drawn once an image: a second ask neither clears the target nor writes the table again.
   if (made.worldsAt === run.frame) return undefined
   const target = targetOf(rt, made)
-  if (!target) return undefined
   const items = blendState.blendGpu
   const { packed } = tableOf(made, items.length)
   // The worlds kept are the history's image's where it drew the pass or was still; else no motion is told.
