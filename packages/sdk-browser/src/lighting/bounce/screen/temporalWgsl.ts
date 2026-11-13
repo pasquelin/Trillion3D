@@ -351,15 +351,16 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   var history=kept.light;
   var historyRough=kept.rough;
   var historyOcclusion=${bentNormal ? 'kept.occlusion' : 'vec4f(0.0,0.0,1.0,kept.occlusion.w)'};
-  // The light's history held to the fresh light round the pixel by the fast update's clamp, or a reading's count cut as far as it lies
-  // outside it — the occlusion's too where it counts as the light does (no clamp of its own) —, and the images past the longest with it.
+  // The light's history held to the fresh light round the pixel by the fast update's clamp, or the images a reading's history holds cut as
+  // far as it lies outside it, those past the longest first — the occlusion's frames too where they count as the light's (no clamp of their own).
   if(trusted||clamped){
    let held=spLightHeld(history,historyRough,spLightRange(fresh.texel,freshLight.rgb,freshRough),clamped);
    history=held.light;
    historyRough=held.rough;
-   frames=min(frames,longest*(1.0-held.cut));
+   let images=(frames+still)*(1.0-held.cut);
+   frames=min(frames,images);
+   still=max(images-frames,0.0);
    occlusionFrames=select(min(occlusionFrames,frames),occlusionFrames,clamps);
-   still*=1.0-held.cut;
   }
   if(clamps){
    let hood=spOcclusionHood(pick,local,s);
@@ -426,7 +427,7 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * history counts on past the longest, an image more each image up to `stillImages` more (`spStillOf`), the light, the rough specular, the
  * back and the occlusion each taking the new image at one over all it then holds: a still pixel's light is the mean of its last 137
  * images, which an image moves by its own scatter over 138 — where ten images left a tenth of the scatter an image, and the 11-11-10
- * word's rounding a percent. A hold that moves the light (`spLightHeld`) takes as many of those images as of the frames, a motion of the
+ * word's rounding a percent. The light's hold (`spLightHeld`) takes its share of all the images, those past the longest first; a motion of the
  * camera or of the surface, a light that moves, any frame cut by the fast update or the occlusion's clamp, all of them: what changed
  * is let go at once, and in motion the history is the longest, as it was. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
