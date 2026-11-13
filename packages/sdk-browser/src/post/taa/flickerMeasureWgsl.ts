@@ -124,12 +124,15 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
   }
   flickered[r]=select(${F}(1.0),${F}(0.0),g*pg>0.0||within||view.params.x!=0.0);
   gradient[r]=g;prevGradient[r]=pg;
-  swing[r]=${V2}(min(abs(pg),abs(g))*flickered[r],flickered[r]);
+  // A moving texel's change is its motion's, no flicker: it neither counts nor spreads one (#1598).
+  swing[r]=${V2}(min(abs(pg),abs(g))*flickered[r],flickered[r])*still[r];
  }
  let spreadSwing=max3x3W2(max3x3W2(swing));
  var out:Flicker;
  for(var r=0;r<${rows};r++){
-  var newGradient=prevGradient[r]*${wgslF32(FLICKER_GHOSTING - 1)}*(flickered[r]-1.0)+gradient[r];
+  // Nor does it keep the gradient: the surface uncovered after it would read its change against the
+  // mover's, as a flicker.
+  var newGradient=(prevGradient[r]*${wgslF32(FLICKER_GHOSTING - 1)}*(flickered[r]-1.0)+gradient[r])*still[r];
   var total=prev[r].z*${wgslF32(1 - FLICKER_GHOSTING)}*still[r]+spreadSwing[r].x;
   var count=prev[r].w*${wgslF32(FLICKER_COUNT_MAX * (1 - FLICKER_GHOSTING))}*still[r]+spreadSwing[r].y;
   if(isRestarted(word[r])){newGradient=0.0;total=0.0;count=0.0;}
@@ -160,10 +163,12 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
  * its median then its maximum and minimum —; the history update replayed on it and its gradient,
  * less the luma's modification, against a ghosting update (`FLICKER_GHOSTING`); a flicker where the
  * gradient and the accumulated one have opposite signs past their rounding — or in a thin geometry
- * region, any gradient —, never across a cut; its swing and its count spread by their 3×3 maxima
- * twice, added to the history's faded totals (none where the texel moves or is disoccluded); the
- * error, the mean swing plus the count's rounding, faded in over the flicker period, kept to still
- * texels less the luma's modification.
+ * region, any gradient —, never across a cut; its swing and its count, none where the texel moves,
+ * spread by their 3×3 maxima twice, added to the history's faded totals (none where the texel moves
+ * or is disoccluded); the gradient kept as far as the texel is still, so the surface a mover leaves
+ * reads its change against none of the mover's (#1598); the error, the mean swing plus the count's
+ * rounding, faded in over the flicker period, kept to still texels less the luma's modification.
+ * Where every texel is still, the measure is the reference's, bit for bit.
  * It takes the lanes' texels as the rejection loaded them (`pixel` the texel read, `place` the one
  * written, `writes` whether this workgroup writes it, the reprojection `word`, the scene colour
  * `opaque` before the translucency's layers and `composed` after, the `layers`), the thin geometry's
