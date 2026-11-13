@@ -19,7 +19,7 @@ import { readSitePlayOptions } from './options.ts'
 import { pageCamera } from './pageFacts.ts'
 import { writeReport } from './report.ts'
 import { servePages } from './server.ts'
-import { pageSource, pageTree, pageWords } from './tree.ts'
+import { gitSays, pageSource, pageTree, pageWords } from './tree.ts'
 
 /** The site's checkout when `--site` is not given: `TRILLION3D_SITE`, else `Trillion3D-Site`
  *  beside the main checkout of this repository (a worktree's included). */
@@ -27,15 +27,6 @@ function defaultSite() {
   if (process.env.TRILLION3D_SITE) return process.env.TRILLION3D_SITE
   const common = git(REPOSITORY_ROOT, 'rev-parse', '--git-common-dir')
   return join(dirname(dirname(realpathSync(resolve(REPOSITORY_ROOT, common)))), 'Trillion3D-Site')
-}
-
-/** What `git` says in `root`, `null` where it cannot. */
-function said(root: string, ...args: string[]) {
-  try {
-    return git(root, ...args)
-  } catch {
-    return null
-  }
 }
 
 /** Holds the lock file at `path` for the play (`machine-lock.ts`: a holder whose process died is
@@ -97,7 +88,7 @@ async function main() {
         const setup = {
           options,
           engine: tree.engine,
-          site: { dir: options.site, commit: said(options.site, 'rev-parse', 'HEAD') },
+          site: { dir: options.site, commit: gitSays(options.site, 'rev-parse', 'HEAD') },
           machine,
           turnHeights,
           startedAt: started.toISOString(),
