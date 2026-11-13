@@ -97,7 +97,7 @@ export const OBJECT_GRID_SHADER = wgslProgram(
 @group(1) @binding(5) var parentTable:texture_3d<u32>;
 @compute @workgroup_size(4,4,4) fn ${OBJECT_GRID_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=(local.z*4u+local.y)*4u+local.x;
- let pageGrid=unpackTile(tiles[clip.tiles.y+group.x+group.y*n.x]);
+ let pageGrid=takeTile(tiles[clips[0].tiles.y+group.x+group.y*n.x]);
  let place=gdfGridCellOffset(local);
  let tableCoord=pageTableCoord(pageGrid);
  let page=unpackGdfPage(textureLoad(ownTable,tableCoord,0).x);

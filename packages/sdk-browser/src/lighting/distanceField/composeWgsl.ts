@@ -64,7 +64,7 @@ ${atlas.shared}
 @compute @workgroup_size(4,4,4) fn ${COMPOSE_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=(local.z*4u+local.y)*4u+local.x;
  let flat=group.x+group.y*n.x;
- let pageGrid=unpackTile(tiles[clip.tiles.y+flat/GDF_PAGE_GROUPS]);
+ let pageGrid=takeTile(tiles[clips[0].tiles.y+flat/GDF_PAGE_GROUPS]);
  let part=flat%GDF_PAGE_GROUPS;
  let offset=vec3u(part%2u,(part/2u)%2u,part/4u);
  let texel=offset*4u+local;

@@ -65,7 +65,7 @@ var<workgroup> voxels:array<u32,64>;`
 /** The kernel itself: a group a page, its voxels marked covered or not. */
 const coverageKernel = `@compute @workgroup_size(4,4,4) fn ${COVERAGE_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=(local.z*4u+local.y)*4u+local.x;
- let pageGrid=unpackTile(tiles[clip.tiles.y+group.x+group.y*n.x]);
+ let pageGrid=takeTile(tiles[clips[0].tiles.y+group.x+group.y*n.x]);
  let tableCoord=pageTableCoord(pageGrid);
  let own=textureLoad(pageTable,tableCoord).x;
  let texel=local*COVERAGE_FACTOR;

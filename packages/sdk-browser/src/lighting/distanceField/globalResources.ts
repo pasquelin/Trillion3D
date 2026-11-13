@@ -160,11 +160,12 @@ function updateListsOf(
   return {
     lists: keep(storage(device, 'Trillion3D global distance field page lists', 2 * maxPages * 4)),
     control: keep(storage(device, 'Trillion3D global distance field control', CONTROL.words * 4)),
+    // One set of a pass's arguments: each stage is one dispatch for every clipmap of the pass.
     args: keep(
       storage(
         device,
         'Trillion3D global distance field arguments',
-        MAX * ARGS_WORDS * 4,
+        ARGS_WORDS * 4,
         GPUBufferUsage.INDIRECT,
       ),
     ),
