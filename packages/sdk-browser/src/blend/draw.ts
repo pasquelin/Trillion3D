@@ -17,6 +17,10 @@ import { blendLayoutsFor } from './groupLayouts.ts'
 import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { layerMotionPass } from './layerMotion.ts'
+import { markLayerMotionDrawn } from './layerMotionHeld.ts'
+import { LAYER_MOTION_GROUP } from './layerMotionWgsl.ts'
+import { NO_LAYER_MOTION } from './responsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
 import { holdoutTargetOf } from './holdout.ts'
 import { encodeOit, prepareOit } from './oit/oitPass.ts'
@@ -45,6 +49,7 @@ import {
   DISPLAY_MASK_PASS,
   BLEND_HOLDOUT_PASS,
   BLEND_RESPONSIVE_PASS,
+  BLEND_LAYER_MOTION_PASS,
   TRANSLUCENCY_MODULATION_PASS,
   TRANSPARENTS_PASS,
 } from '../diagnostic/time/stage/passLabels.ts'
@@ -250,6 +255,7 @@ export function drawBlendPass(
   )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
+  encoded += drawLayerMotion(rt, device, encoder, pipelines, views.responsive, target)
   if (target.apart) {
     encoded += layReducedFeedback(rt, device, encoder)
     selectReduced(encoder, rt, false)
@@ -319,6 +325,19 @@ const RESPONSIVE: GPURenderPassDescriptor = {
 }
 /** The marks of the smaller layers' responsiveness, cleared by the pass that draws them. */
 const marksCleared = clearedAttachment()
+/** The layers' motion, cleared to none drawn by the pass that draws it. */
+const motionCleared: GPURenderPassColorAttachment = {
+  view: undefined as never,
+  loadOp: 'clear',
+  storeOp: 'store',
+  clearValue: [NO_LAYER_MOTION, NO_LAYER_MOTION, 0, 0],
+}
+const motionTargets: (GPURenderPassColorAttachment | null)[] = [null]
+const MOVED: GPURenderPassDescriptor = {
+  label: BLEND_LAYER_MOTION_PASS,
+  colorAttachments: motionTargets,
+  depthStencilAttachment: blendDepth,
+}
 const HOLDOUT: GPURenderPassDescriptor = {
   label: BLEND_HOLDOUT_PASS,
   colorAttachments: [holdoutColour],
@@ -407,6 +426,39 @@ function drawResponsive(
   const encoded = drawBlendRuns(rt, device, pass, pipelines.responsive, { reflected: false, view })
   pass.end()
   if (target.apart) upsampleResponsive(device, encoder, set, responsive.view, gpu.targetSize)
+  return encoded
+}
+
+/**
+ * The layers' motion pass (`layerMotion.ts`), the translucent layers drawn again from far to near into
+ * the target of their motion, cleared to none drawn (`NO_LAYER_MOTION`): each layer covering a pixel
+ * writes the motion it drew there (`fsBlendMoved`, `fsTransmitMoved`, `layerMotionOf`), the nearest
+ * covering last, as the responsiveness pass tests the depth. Drawn only on an image whose camera or
+ * some layer moved where the layers are drawn at the image's size (`layerMotionPass`): none else — no
+ * pass, no target bound, no byte written. Its every pipeline found, the temporal pass follows it this
+ * image (`markLayerMotionDrawn`); one still compiling leaves it unfollowed. Returns the draws encoded.
+ */
+function drawLayerMotion(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  pipelines: BlendModePipelines,
+  view: number,
+  target: LayersTarget,
+) {
+  const moved = pipelines.moved
+  if (!moved || target.apart) return 0
+  const motion = layerMotionPass(rt, device)
+  if (!motion) return 0
+  blendDepth.view = target.depth
+  motionTargets[0] = attached(motionCleared, motion.view)
+  const pass = encoder.beginRenderPass(MOVED)
+  pass.setViewport(0, 0, target.size[0], target.size[1], 0, 1)
+  pass.setBindGroup(LAYER_MOTION_GROUP, motion.group)
+  const waiting = { slots: 0 }
+  const encoded = drawBlendRuns(rt, device, pass, moved, { reflected: false, view, waiting })
+  pass.end()
+  if (waiting.slots === 0) markLayerMotionDrawn(rt)
   return encoded
 }
 

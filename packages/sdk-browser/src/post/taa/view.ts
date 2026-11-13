@@ -362,7 +362,7 @@ export function writeTaaView(
 
 /** Whether the camera of the history's image is `cam`'s: the same view-projection without jitter and
  *  the same eye, word for word. */
-const cameraStood = ({ before }: TaaFrameState, cam: EngineCamera) =>
+export const cameraStood = ({ before }: Pick<TaaFrameState, 'before'>, cam: EngineCamera) =>
   before.viewProjection.every((value, k) => value === cam.viewProjection[k]) &&
   before.eye.every((value, k) => value === cam.eye[k])
 

@@ -1,0 +1,66 @@
+import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { taaWanted } from '../frame/backend/state/gpu.ts'
+import { LAYER_MOTION_BYTES } from './layerMotionWgsl.ts'
+
+/** What a view holds of its layers' motion (`layerMotion.ts`): its view and items' buffers and group,
+ *  its target, the world each item was drawn at, and the image whose pass drew it whole. */
+export interface LayerMotion {
+  readonly device: GPUDevice
+  readonly view: GPUBuffer
+  table: GPUBuffer | undefined
+  packed: Float32Array
+  group: GPUBindGroup | undefined
+  texture: GPUTexture | undefined
+  targetView: GPUTextureView | undefined
+  width: number
+  height: number
+  /** The size the budget refused a target at, which is not asked again. */
+  refused: string | undefined
+  /** The world each item was drawn at in the last image that drew the pass. */
+  readonly drawnWorld: WeakMap<object, Float64Array>
+  /** The image (`run.frame`) whose pass drew every layer's motion. */
+  drawnAt: number
+}
+
+/** Each view's (`rt.gpu`) layers' motion. */
+export const heldLayerMotion = new WeakMap<object, LayerMotion>()
+
+/** The target given back and its bytes taken out of the frame's targets. */
+export function releaseLayerMotionTarget(rt: WebgpuPagesRuntime, made: LayerMotion) {
+  if (!made.texture) return
+  made.texture.destroy()
+  rt.gpu.targetBytes -= made.width * made.height * LAYER_MOTION_BYTES
+  made.texture = made.targetView = undefined
+  made.width = made.height = 0
+}
+
+/** Says the pass drew every layer's motion this image: no pipeline it asked was missing. */
+export function markLayerMotionDrawn(rt: WebgpuPagesRuntime) {
+  const made = heldLayerMotion.get(rt.gpu)
+  if (made) made.drawnAt = rt.run.frame
+}
+
+/** The layers' motion this image's pass drew whole, which the temporal pass follows; none else. */
+export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
+  const made = heldLayerMotion.get(rt.gpu)
+  return made?.drawnAt === rt.run.frame ? made.targetView : undefined
+}
+
+/** Frees the target where no layer is drawn or the temporal pass is off: it lives only while a page
+ *  has layers composed before it. */
+export function retireLayerMotion(rt: WebgpuPagesRuntime) {
+  const made = heldLayerMotion.get(rt.gpu)
+  if (made && (!taaWanted(rt.gpu) || rt.blendState.blendGpu.length === 0))
+    releaseLayerMotionTarget(rt, made)
+}
+
+/** Frees the target with the frame's targets, whose bytes are then counted again from none
+ *  (`targetsSet.ts`); the table and the view stay with the view's state. */
+export function disposeLayerMotion(gpu: object) {
+  const made = heldLayerMotion.get(gpu)
+  if (!made?.texture) return
+  made.texture.destroy()
+  made.texture = made.targetView = undefined
+  made.width = made.height = 0
+  made.refused = undefined
+}

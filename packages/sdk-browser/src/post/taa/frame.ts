@@ -37,6 +37,7 @@ import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/setti
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
 import { writesResponsive } from '../../frame/prepare/responsiveTarget.ts'
 import { distortedThisImage } from '../../blend/distortion.ts'
+import { layerMotionThisImage, retireLayerMotion } from '../../blend/layerMotionHeld.ts'
 import { keepFrame, planFrame, type FrameSlices } from './historyFrames.ts'
 import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
 import { executionOf } from './waveOps.ts'
@@ -269,6 +270,10 @@ function readSharedInputs(
   inputs.responsive = writesResponsive(rt) ? responsive?.view : undefined
   // Bound where this image drew them; else the 1×1 zero, which the uniform says is none.
   inputs.distortion = distortedThisImage(rt)
+  // The layers' motion where this image's pass drew it whole; else the texel of none. Its target is
+  // freed where no layer is drawn any more.
+  inputs.layerMotion = layerMotionThisImage(rt)
+  retireLayerMotion(rt)
 }
 
 /** The pass of the view this image is encoded for. */
@@ -362,10 +367,11 @@ function writeImageUniform(
 }
 
 /** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
- *  the refraction where this image drew the distortion (`distortedThisImage`); the layers' own
- *  motion is not drawn yet. */
+ *  their own motion where this image's pass drew it whole (`layerMotionThisImage`), the refraction
+ *  where it drew the distortion (`distortedThisImage`). */
 const layerTerms = { motion: false, refracted: false }
 const layersOf = (rt: WebgpuPagesRuntime) => {
+  layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
   return layerTerms
 }

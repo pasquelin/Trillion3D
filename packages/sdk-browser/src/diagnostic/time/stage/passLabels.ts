@@ -85,6 +85,8 @@ export const TEXTURE_EVICTION_PASS = 'Trillion3D texture eviction queue'
  *  accumulation and application, the order and expansion, the display mask and the display filter. */
 export const TRANSPARENTS_PASS = 'Trillion3D transparents'
 export const BLEND_RESPONSIVE_PASS = 'Trillion3D blend responsiveness'
+/** The motion each layer drew, which the temporal pass may have a pixel's history follow (`../../../blend/draw.ts`, `drawLayerMotion`). */
+export const BLEND_LAYER_MOTION_PASS = 'Trillion3D blend layers motion'
 /** The sky surfaces drawn into the lit image ahead of the atmosphere, the fog and the clouds (`../../../frame/render/encodeSkyPass.ts`). */
 export const SKY_SURFACES_PASS = 'Trillion3D sky surfaces'
 /** The alpha holdout (`../../../blend/holdout.ts`): the target's start from the lit image's alpha, the
@@ -373,6 +375,7 @@ export const ENGINE_PASSES = [
   definePass({ label: TEXTURE_EVICTION_PASS, stage: 'textures', block: 'other' }),
   definePass({ label: TRANSPARENTS_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: BLEND_RESPONSIVE_PASS, stage: 'transparents', block: 'other' }),
+  definePass({ label: BLEND_LAYER_MOTION_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: HOLDOUT_START_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: BLEND_HOLDOUT_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: RADIANCE_MARK_PASS, stage: 'transparents', block: 'other' }),
