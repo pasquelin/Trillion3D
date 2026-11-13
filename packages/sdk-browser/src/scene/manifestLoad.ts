@@ -1,3 +1,4 @@
+import { served } from '../geometry/streaming/served.ts'
 import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import {
   assertCacheIdentity,
@@ -161,6 +162,8 @@ export async function loadClusterManifest(
   located(() => assertCacheReady(metadata, scope), metadataResource.details)
   assertCacheIdentity(metadata)
   const voxelLevels = await readVoxelLevels(metadata, metadataUrl, signal, meter)
+  // Its voxel levels' bundles are served while the manifest lives: what draws them holds it.
+  if (voxelLevels) served.releaseWith(metadata, voxelLevels.urls)
   return {
     pointer,
     metadata,

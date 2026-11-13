@@ -252,8 +252,8 @@ function serveJoin(
 /** Whether a primitive's pages can gain a bundle and a subtree. */
 const servable = (primitive: Primitive) => !!primitive.culling && !!primitive.streams?.pages.length
 
-/** What the voxel levels added to a manifest: the addresses its bundles are served at, which
- *  `served.release` lets go with the scene, and how many groups were drawn as voxels. */
+/** What the voxel levels added to a manifest: the addresses its bundles are served at, let go
+ *  once the manifest is collected (`served.releaseWith`), and how many groups were drawn as voxels. */
 export type VoxelLevels = { urls: string[]; joined: number; kept: number }
 
 /**
