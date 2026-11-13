@@ -218,6 +218,12 @@ history, the young history's filter's words laid over it where the temporal pass
     is gone with it: 16 texels a pixel read, and the cells of a sky tile cleared at every image.
   - The luminance alone taken, the old light's colour stayed a veil while the count regrew: the
     history takes this image's colour.
+  - Its texture is paid for in bindings: the integration leaves its light (half floats, with the
+    moving share), rough specular and back in one `rgba32uint` texel (`SCREEN_PROBE_FORMATS
+    .integrated`, three textures before, the same bytes), and a downsampled integration's offsets
+    are read as a sampled texture. The temporal pass binds 10 sampled textures (11 with the offsets;
+    16 with the reflection group's) and 4 storage ones, WebGPU's defaults, at every level; 7 storage
+    with the short-range illumination (opt-in), which only a device granting them runs.
 - The stochastic interpolation (the `high` level) draws one probe of the four by the pixel's blue
   noise, which the history averages over its images. Where a mover stands near (the drawn probe's
   moving share past the fifth the fast update takes for nothing) and the four disagree (their

@@ -295,7 +295,7 @@ function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
   const flowing = g.closure !== undefined
   const tiles = flowing ? cast.tileOverflow : cast.tile
   const integration = (flowing ? cast.integrateOverflow : cast.integrate) ?? cast.integrateEvery
-  const integrated = { light: r.light, rough: r.rough, back: r.back }
+  const integrated = { integrated: r.integrated }
   return {
     tile:
       tiles &&
@@ -356,7 +356,7 @@ function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
 /** The temporal pass's group, which blends what the integration left. */
 function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, turn, common, surface } = g
-  const integrated = { light: r.light, rough: r.rough, back: r.back }
+  const integrated = { integrated: r.integrated }
   return groupOf(
     device,
     kernels.temporal,
