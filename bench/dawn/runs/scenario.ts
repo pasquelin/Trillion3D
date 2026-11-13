@@ -115,6 +115,8 @@ export function applyWorldSettings(world: object, segment: Pick<Segment, 'world'
 export function createPlayer(browser: BenchBrowser, world: World) {
   const canvas = browser.canvases[0]
   const { width, height } = canvas.css
+  // The canvas fills the page from its corner: a point on it is as far from the page's corner
+  // (`client`) as from the canvas's (`offset`, what a click reads, `bench/kit/pointer.ts`).
   const pointer = (type: string, [x, y]: At, buttons: number) =>
     canvas.dispatchEvent(
       new browser.InputEvent(type, {
@@ -123,6 +125,8 @@ export function createPlayer(browser: BenchBrowser, world: World) {
         isPrimary: true,
         clientX: x * width,
         clientY: y * height,
+        offsetX: x * width,
+        offsetY: y * height,
         buttons,
         button: 0,
       }),
