@@ -3,6 +3,7 @@ import { beginFrontTiles, FRONT_TILE_GROUP } from '../lighting/reflections/front
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { drawBlendRuns, type BlendRuns } from './draw.ts'
+import { blendItemsGroup } from './itemsGroup.ts'
 import { waterFrontOf } from './water/waterReflection.ts'
 import { waterTableGroup } from './water/waterExclusions.ts'
 import { WATER_GROUP } from './water/waterLayout.ts'
@@ -19,12 +20,11 @@ import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
 import { prepareTranslucencyVolume } from '../lighting/translucency/volumePrograms.ts'
 
-/** The front pass's runs: no reflection read, near to far — the depth it writes rejects early
- *  what lies behind (`BlendRuns`). */
-const FRONT_RUNS: BlendRuns = { reflected: false, nearFirst: true, water: 'with' }
-/** The same in two runs where the water's surface is cut: the others, then the water's. */
-const FRONT_RUNS_PLAIN: BlendRuns = { reflected: false, nearFirst: true }
-const FRONT_RUNS_WATER: BlendRuns = { reflected: false, nearFirst: true, water: 'only' }
+/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none —: no
+ *  reflection read, near to far — the depth it writes rejects early what lies behind —, on the
+ *  items group (`blendItemsGroup`), which the front stages' layout holds; the water's with the
+ *  others, or apart where its surface is cut. */
+const frontRuns: BlendRuns = { reflected: false, nearFirst: true }
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
 const frontRead = { outputs: 0 as FrontOutputs, traced: false }
@@ -144,8 +144,8 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
  * transparent depth, after the transparents were prepared (`prepareBlend`) and bound (`bindBlend`), and
  * before the depth pyramid that folds it in and the trace that reads it: the opaque depth copied into the
  * layer's, then every transparent run of the image — the blends and the transmissive layers — drawn
- * through the front stage, on the blend group alone. It writes the covering depth into the Hi-Z front
- * layer, and, where a transparent of the scene reflects (`blendState.frontOutputs`) and the settings trace the front layer
+ * through the front stage, on the items group, which names no light (`blendItemsGroup`). It writes
+ * the covering depth into the Hi-Z front layer, and, where a transparent of the scene reflects (`blendState.frontOutputs`) and the settings trace the front layer
  * (`reflectionFrontLayer`, off by default: `reflectionOptions.ts`), the reflecting surface
  * too — with its lobes where one carries them —, the store's front cells held from then on
  * (`holdFront`). None without transparents or a depth pyramid, and none unless a feature reads the layer it
@@ -193,13 +193,17 @@ export function encodeFrontPass(
   const pass = encoder.beginRenderPass(descriptor)
   if (tiles) pass.setBindGroup(FRONT_TILE_GROUP, tiles.maskGroup)
   pass.setViewport(0, 0, gpu.targetSize[0], gpu.targetSize[1], 0, 1)
+  frontRuns.group = blendItemsGroup(rt, device)
+  frontRuns.water = cutSet ? undefined : 'with'
+  run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, frontRuns)
   if (cutSet) {
-    run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, FRONT_RUNS_PLAIN)
     // The group of the reflection's place holds nothing here, as it does in the water's depth pass.
     if (!tiles) pass.setBindGroup(REFLECTION_GROUP, emptyGroup(device))
     pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
-    run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, FRONT_RUNS_WATER)
-  } else run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, FRONT_RUNS)
+    frontRuns.water = 'only'
+    run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, frontRuns)
+  }
+  frontRuns.group = undefined
   pass.end()
   if (outputs === 3) front.surfaceFrom(encoder)
 }
