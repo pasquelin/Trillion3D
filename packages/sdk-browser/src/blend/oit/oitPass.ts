@@ -68,10 +68,10 @@ const COLLECT: GPURenderPassDescriptor = frameRecord({
   depthStencilAttachment: blendDepth,
 })
 const combineColour = frameRecord(heldColour({ loadOp: 'load', storeOp: 'store' }))
-const COMBINE: GPURenderPassDescriptor = frameRecord({
+const COMBINE: GPURenderPassDescriptor = {
   label: OIT_COMBINE_PASS,
   colorAttachments: [combineColour],
-})
+}
 
 /** Whether the programs read the depth they test against from the packed table (`foldOitDepth`), the device sparing no texture for it. */
 const foldsDepth = (rt: WebgpuPagesRuntime) =>
