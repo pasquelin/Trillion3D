@@ -7,6 +7,7 @@ use super::super::solid::{solid, Voxel};
 use super::super::ERROR_PER_SIZE;
 use super::inherit::{candidates, Boxes};
 use super::{VoxelInputs, Voxelized, GROWTH};
+use crate::compiler::pages::record::deform::unknown_joints;
 use crate::compiler::pages::record::page_deformation;
 use crate::compiler::primitive::triangles::read;
 use crate::dag::DAG_CLUSTER_TRIANGLES;
@@ -156,7 +157,10 @@ fn triangle_joints(
     }
     let (positions, indices, _) = read(inputs.g, inputs.bin, p, None)?;
     let count = positions.count;
-    let deformation = page_deformation(inputs.g, inputs.bin, p, count, &BTreeSet::new())?;
+    let mut deformation = page_deformation(inputs.g, inputs.bin, p, count, &BTreeSet::new())?;
+    // A weight on a joint the skin does not have is left out as the pages leave it out; the
+    // primitive's compile told it.
+    unknown_joints(&mut deformation, inputs.skin_joints.get(&mesh).copied());
     let Some((joints, weights)) = deformation.skin else {
         return Ok(None);
     };

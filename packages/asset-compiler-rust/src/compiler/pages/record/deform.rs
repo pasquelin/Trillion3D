@@ -84,3 +84,48 @@ pub(crate) fn page_deformation(
         soft_source: None,
     })
 }
+
+/// The refusal's code of a weight on a joint the skin does not have (`unknown_joints`).
+pub(crate) const SKIN_JOINT_UNKNOWN: &str = "SKIN_JOINT_UNKNOWN";
+
+/// Per source mesh some node of `g` draws through a skin, the fewest joints such a skin names
+/// (`skins[].joints`): a vertex naming a joint at or past it names one its skin does not have.
+pub(crate) fn skin_joints(g: &Value) -> BTreeMap<usize, usize> {
+    let mut fewest = BTreeMap::new();
+    for node in g["nodes"].as_array().into_iter().flatten() {
+        let mesh = node.get("mesh").and_then(crate::support::json::as_usize);
+        let skin = node.get("skin").and_then(crate::support::json::as_usize);
+        let (Some(mesh), Some(skin)) = (mesh, skin) else {
+            continue;
+        };
+        let joints = g["skins"][skin]["joints"].as_array().map_or(0, Vec::len);
+        let held: &mut usize = fewest.entry(mesh).or_insert(joints);
+        *held = (*held).min(joints);
+    }
+    fewest
+}
+
+/// Every weight of `d`'s skin on a joint at or past `joints` — one the skin does not have — left
+/// out, as a load at best leaves out what it cannot read: its weight zero and its joint 0, so the
+/// GPU's blend weighs the vertex by the joints it does have (`deformSkin`, over their total). Told
+/// by name (`SKIN_JOINT_UNKNOWN`: the skin's joints, the highest joint named past them and how many
+/// weights went); none when every joint is the skin's, for no skin, no skinning node (`None`) or a
+/// soft body's, whose joints are its simulation's vertices.
+pub(crate) fn unknown_joints(d: &mut Deformation, joints: Option<usize>) -> Option<Value> {
+    let (Some((ids, weights)), Some(count), None) = (d.skin.as_mut(), joints, d.soft_source) else {
+        return None;
+    };
+    let (mut named, mut highest, mut left) = (false, 0u32, 0usize);
+    for (id, weight) in ids.iter_mut().zip(weights.iter_mut()) {
+        if (*id as usize) < count {
+            continue;
+        }
+        named = true;
+        highest = highest.max(*id);
+        left += usize::from(*weight != 0.0);
+        (*id, *weight) = (0, 0.0);
+    }
+    named.then(|| {
+        json!({"code": SKIN_JOINT_UNKNOWN, "joints": count, "joint": highest, "weights": left})
+    })
+}

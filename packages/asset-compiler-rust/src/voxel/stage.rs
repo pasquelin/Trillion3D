@@ -62,7 +62,8 @@ const GROUP_BYTES: usize = 48;
 const GROWTH: f64 = 1.1;
 
 /// What the stage reads: the scene, its previews, its meshes' map, the compiled primitives and,
-/// beside each, its seed, and how each source mesh's voxels are sampled (its build's).
+/// beside each, its seed, how each source mesh's voxels are sampled (its build's), and the joints
+/// each skinned source mesh's skins have (`skin_joints`).
 pub(crate) struct VoxelInputs<'a> {
     pub g: &'a Value,
     pub bin: &'a [u8],
@@ -71,6 +72,7 @@ pub(crate) struct VoxelInputs<'a> {
     pub primitives: &'a [Value],
     pub seeds: &'a [VoxelSeed],
     pub settings: &'a [VoxelSettings],
+    pub skin_joints: &'a BTreeMap<usize, usize>,
 }
 
 /// A group drawn as voxels — of a primitive's DAG, or a mesh's far group (`primitive` `None`, `group`
