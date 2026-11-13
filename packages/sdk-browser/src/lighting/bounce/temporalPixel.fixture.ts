@@ -1,0 +1,99 @@
+// The screen probes' temporal pass run for one pixel on the shipped text: every read the pixel makes stubbed — its surface, the
+// integration's light, this image's occlusion and its neighbourhood, the history reprojected and what it kept —, the words it stores
+// caught by texture and read back.
+
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
+import { SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
+import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
+import { temporalShader } from './screen/temporalWgsl.ts'
+
+/** The longest history the pixel's counts are held to. */
+export const LONGEST = 10
+
+/** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
+ *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
+ *  (the light's frames, the fast update, the occlusion's frames) —, none for a pixel with no history; `clamp` the scale of the deviation the
+ *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+export type TemporalPixel = {
+  fresh: number[]
+  occlusion: number[]
+  hood: number[][]
+  kept?: { light: number[]; occlusion: number[]; counts: number[] }
+  clamp?: number
+}
+
+/** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold. */
+const words = shaderRun<{
+  spBentUnpack: (word: number) => number[]
+  unpackLight: (word: number) => number[]
+  spFramesHeld: (code: number) => number
+  spOcclusionFramesHeld: (code: number) => number
+}>(
+  wgslModule(SP_BENT_WGSL, unpackLight, spHistory(9, 10, 8)),
+  ['spBentUnpack', 'unpackLight', 'spFramesHeld', 'spOcclusionFramesHeld'],
+  { sp: { counts: [LONGEST, 0, 0, 0] } },
+)
+
+/** The temporal pass of the pixel (10, 10) of a 64 by 64 image whose occlusion is searched at its size with its bent normal and blended in
+ *  time (`flags` the parameters' flags), every read of it stubbed as `pixel` says: what it stores, by texture, and the words read back. */
+export function temporalPixel(
+  pixel: TemporalPixel,
+  flags = F.temporal | F.occlusion | F.occlusionTemporal,
+) {
+  const stores = new Map<object, number[]>()
+  const historyOut = {},
+    shadingOut = {},
+    keptDepthOut = {},
+    lightIn = {}
+  const kept = pixel.kept
+  const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
+    temporalShader(1, [4, 2], true, 1),
+    ['temporal'],
+    {
+      sp: {
+        size: [64, 64, 16, 0],
+        counts: [LONGEST, 0, 0, 0],
+        motion: [0.005, 10, 0.9, 0],
+        mode: [0, 0, flags, 0],
+        occlusion: [2, 4, 0, pixel.clamp ?? 1],
+        frames: [0, 0, 0, 0],
+      },
+      historyOut,
+      shadingOut,
+      keptDepthOut,
+      lightIn,
+      roughIn: {},
+      backIn: {},
+      spSurfaceAt: () => ({ lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
+      spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
+      spOcclusionTexel: () => pixel.occlusion,
+      spOcclusionHood: () => pixel.hood,
+      spReproject: () => ({ texel: [10, 10], weights: [kept ? 1 : 0, 0, 0, 0], codes: [0, 0, 0, 0] }),
+      spKeptOf: () => ({
+        light: kept?.light ?? [0, 0, 0],
+        rough: [0, 0, 0],
+        back: [0, 0, 0],
+        occlusion: kept?.occlusion ?? [0, 0, 0, 0],
+        held: kept ? 1 : 0,
+      }),
+      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
+      blueNoiseScalar: () => 0.5,
+      textureLoad: (texture: object) => (texture === lightIn ? pixel.fresh : [0, 0, 0, 0]),
+      textureStore: (texture: object, _at: number[], value: number[]) =>
+        void stores.set(texture, value),
+    },
+  )
+  temporal([10, 10, 0], 0)
+  const word = stores.get(historyOut)!
+  const shading = stores.get(shadingOut)!
+  return {
+    stores,
+    word,
+    light: words.unpackLight(word[0]),
+    occlusion: words.spBentUnpack(word[3])[3],
+    frames: words.spFramesHeld(shading[1]),
+    occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
+  }
+}

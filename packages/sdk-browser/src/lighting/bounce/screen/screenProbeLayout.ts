@@ -60,8 +60,8 @@ export const SCREEN_PROBE_FORMATS = {
    *  open sky, the bent normal times the amount (`spBentPack`). A pixel on no lit surface, or that read nothing and held nothing, is zero. */
   history: 'rgba32uint',
   /** What the temporal pass keeps of a pixel's surface, two words: its normal and kind in the 10-10-10-2 bits of a normalised texel
-   *  (`spShadingPack`: the normal as `n · ½ + ½`, then whether the pixel has backface diffuse light) and the frames it holds with its amount of fast
-   *  update, one byte (`spFramesOf`). Core storage holds no 10-10-10-2 nor single byte texel. */
+   *  (`spShadingPack`: the normal as `n · ½ + ½`, then whether the pixel has backface diffuse light) and the frames its light holds with its amount of fast
+   *  update and the frames its occlusion holds, twelve bits (`spFramesOf`). Core storage holds no 10-10-10-2 nor single byte texel. */
   shading: 'rg32uint',
   /** The device depth the pixel was found at, as the depth buffer held it (zero for none): what a history texel is told from another surface's by, and
    *  what the screen trace's hits are kept by (`spDeviceGap`); beside the shading, which only a texel of the depth's surface reads. */
