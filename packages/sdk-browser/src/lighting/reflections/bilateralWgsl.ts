@@ -164,13 +164,16 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
  *  \`bilateralUntonemap\` turns it back. */
 fn bilateralTonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0+heavy*luminance(c));}
 fn bilateralUntonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0-heavy*luminance(c));}
+/** The tangent of the half angle of a lobe of roughness \`r\`: the reference's angle that holds three quarters of the lobe's energy,
+ *  r² · 0.75 / 0.25. */
+fn bilateralLobeTangent(r:f32)->f32{return 3.0*r*r;}
 /** The footprint on the screen, in pixels, of the lobe the pixel \`own\` at \`coord\` traces, \`depth\` its linear depth: where the lobe's ray
- *  met the scene its spread, the hit's distance (the resolved pixel's, \`temporalIn\`) times the tangent of the lobe's half angle — 3 r², the
- *  reference's angle that holds three quarters of the lobe's energy —, over the size of a pixel where the reflection seems to lie, at the
- *  depth plus the hit's distance under a perspective, anywhere under an orthographic projection. Under a perspective it stays under the
- *  lobe's tangent over a pixel's at a unit depth whatever the hit: a lobe narrower than that reads no hit, its footprint none. */
+ *  met the scene its spread, the hit's distance (the resolved pixel's, \`temporalIn\`) times the tangent of the lobe's half angle
+ *  (\`bilateralLobeTangent\`), over the size of a pixel where the reflection seems to lie, at the depth plus the hit's distance under a
+ *  perspective, anywhere under an orthographic projection. Under a perspective it stays under the lobe's tangent over a pixel's size at a
+ *  unit depth whatever the hit: a lobe narrower than that reads no hit, its footprint none. */
 fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32)->f32{
- let spread=3.0*own.top*own.top;
+ let spread=bilateralLobeTangent(own.top);
  let perspective=slabPerspective(reflectionView.slab);
  if(perspective&&spread<reflectionView.slab.x){return 0.0;}
  let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
@@ -204,7 +207,7 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  if(!(radius>=1.0)){return texelRadiance(held.xy);}
  let taps=u32(mix(f32(reflectionView.taps.y),f32(2u*reflectionView.taps.y),disocclusion)+0.5);
  // The lobe's half angle, a normal weighs nothing past it: widened four times as the disocclusion grows.
- let halfAngle=clamp((fastAtan(3.0*own.top*own.top)+0.01)*mix(1.0,4.0,disocclusion),0.01,0.5*PI);
+ let halfAngle=clamp((fastAtan(bilateralLobeTangent(own.top))+0.01)*mix(1.0,4.0,disocclusion),0.01,0.5*PI);
  let size=vec2i(reflectionViewport());
  // A 2 × 2 seed, the same taps for the four pixels of a block, so their reads stay coherent.
  let seed=reflectionReuseSeed(coord%vec2i(2));
