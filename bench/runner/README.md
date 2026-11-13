@@ -271,17 +271,20 @@ capture draws no frame of the world, and the reference play says each capture's 
 after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). Beside a path's thresholds its
 anchor (`bench/dawn/runs/ghost/<page>-<path>.anchor.json`, `bench/dawn/report/ghostAnchor.ts`)
 keeps the look of its first, middle and last instants — a 48 × 32 grid of the references' mean
-colour, display-referred — and what the engine drew there (its census: objects, clusters,
+colour, display-referred — and what the engine drew there (its census: the scene's nodes, what the
+world could not draw — `world.diagnostic.refused`, a session refused at its opening —, clusters,
 triangles, pages, transparents, lights, draw calls, tiles, and the tiles and pages it could not
-hold). Every ghost run holds the images it judges by to it before judging — the references it reads
-or draws, an A/A's first play by its look alone —: past 2 % of the cells moved by more than 8
+hold). Every ghost run first ends by name where its world could not draw what the anchor's drew,
+anything where the path has none (`BENCH_WORLD_REFUSED`, as do a `--view` play and an A/B whose world
+could not draw anything), then holds the images it judges by to it — the references it reads or
+draws, an A/A's first play by its look and the census words no scale moves —: past 2 % of the cells moved by more than 8
 levels, a mean shifted by 2.5 % (an exposure 10 % off), or a census word moved, the run ends
 (`BENCH_GHOST_ANCHOR`), naming the instant, the share, the worst cell and the words, the two grids
 and their difference written side by side. The run that sets the thresholds writes it; a change of
 look is anchored again by `--ghost-from <refs> --ghost-anchor write` alone, which plays nothing and
 says what moved; a path with none says so in its first lines and the report's title, which leads
-with the anchor's verdict. Every segment's row says the scene drawn (objects · clusters ·
-triangles), and an A/B says each side's census by segment, ending where they differ
+with the anchor's verdict. Every segment's row says the scene drawn (nodes · clusters · triangles
+· could not draw), and an A/B says each side's census by segment, ending where they differ
 (`BENCH_AB_CENSUS`). A live play may live several
 display intervals a frame (`--step-ms 25`, the page's real spacing; a whole number of 8.33 ms): it
 draws every third of the scenario's frames, the same instants — the scenario is written in the
