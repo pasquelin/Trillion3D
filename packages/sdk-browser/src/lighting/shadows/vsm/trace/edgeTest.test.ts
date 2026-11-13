@@ -217,12 +217,14 @@ test('a window the edge test answers in umbra holds its occluder at the tiles’
   const [tested, taps, flipped] = MODES.map(
     (mode) => shaderRun<Reads>(CODE[mode], ['vsmSunFiltered'], world.scope).vsmSunFiltered,
   ) as Reads['vsmSunFiltered'][]
-  for (const [i, j] of [
-    [2, 3],
-    [16, 20],
+  // Windows over one tile, and one over two along u (its first texel the third of its tile).
+  for (const [i, j, along] of [
+    [2, 3, 1.75],
+    [16, 20, 1.75],
+    [7, 11, 3.75],
   ]) {
-    const u = (125 * VSM_PAGE_TEXELS + 4 * i + 1.75) / VSM_LEVEL0_TEXELS,
-      v = (21 * VSM_PAGE_TEXELS + 4 * j + 1.75) / VSM_LEVEL0_TEXELS
+    const u = (125 * VSM_PAGE_TEXELS + 4 * i! + along!) / VSM_LEVEL0_TEXELS,
+      v = (21 * VSM_PAGE_TEXELS + 4 * j! + 1.75) / VSM_LEVEL0_TEXELS
     const read = (run: Reads['vsmSunFiltered'], shareAlone: boolean) =>
       run(
         { handle: { id: SUN, tableOrigin: 0, finestMip: 0 }, level: { id: -1 }, pInMap: [0, 0, 0] },
