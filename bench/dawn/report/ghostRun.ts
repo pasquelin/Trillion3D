@@ -4,8 +4,8 @@
 // by its name, each play's, their median and spread as the report's other numbers are; the
 // medians held to the path's thresholds; and, with two plays or more, the A/A floor.
 import { existsSync, mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { dirname } from 'node:path'
+import { keptFile } from '../runs/ghostFiles.ts'
 import {
   baselineThresholds,
   checkThresholds,
@@ -69,9 +69,9 @@ export interface GhostBlock {
   thresholds: GhostThresholds | null
 }
 
-/** The thresholds of `page`'s path `path`: beside the ghost scenarios, kept in the repository. */
-export const thresholdsFile = (page: string, path: string) =>
-  join(REPOSITORY_ROOT, 'bench', 'dawn', 'runs', 'ghost', `${page}-${path}.thresholds.json`)
+/** The thresholds of `page`'s path `path`: beside the ghost scenarios, kept in the repository
+ *  (`keptFile`). */
+export const thresholdsFile = (page: string, path: string) => keptFile('thresholds', page, path)
 
 /** Each number of each play by its name — a path's `<segment>.frame…` and `<segment>.window…`, a
  *  still view's `<segment>.still…` (`ghostNumbers`) —, and across the plays their median and spread. */

@@ -6,16 +6,15 @@
 // anchor. A change of look is anchored again by `--ghost-anchor write` alone, never by a run.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { keptFile } from '../runs/ghostFiles.ts'
 import { decodePng, encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { ANCHOR_GRID, CELL_LEVELS, coarseGrid, holdCells, sideBySide, type Rgba } from '../ghost/anchorGrid.ts'
 import { censusMoves, refuseNewRefusals, type Census } from '../ghost/census.ts'
 
 export const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
 
-/** Where a path's anchor is kept: beside its thresholds (`thresholdsFile`). */
-export const anchorFile = (page: string, path: string) =>
-  join(REPOSITORY_ROOT, 'bench', 'dawn', 'runs', 'ghost', `${page}-${path}.anchor.json`)
+/** Where a path's anchor is kept: beside its thresholds (`keptFile`). */
+export const anchorFile = (page: string, path: string) => keptFile('anchor', page, path)
 
 /** One instant of an anchor: its capture's name, its cells (`coarseGrid`, base64) and census. */
 type AnchorInstant = { shot: string; cells: string; census?: Census; refusals?: string[] }
@@ -164,7 +163,7 @@ export function holdRunToAnchor(
 ) {
   const anchor = readAnchor(run.file)
   const what = run.live ? "the first play's images" : 'the references'
-  refuseNewRefusals(what, refusalsIn(anchor?.instants ?? []), refusalsIn(seen))
+  refuseNewRefusals(what, anchor ? refusalsIn(anchor.instants) : null, refusalsIn(seen))
   if (!anchor) {
     if (!run.setsThresholds || run.live)
       return `anchor: none for ${run.page}-${run.path}: its images are held to nothing`
@@ -200,7 +199,7 @@ export function rewriteAnchor(
   const refused = refusalsIn(anchor.instants)
   lines.push(
     refused.length
-      ? `anchor: WRITTEN WHILE THE WORLD COULD NOT DRAW ${refused.length} things, which the runs held to it may refuse too: ${refused.join('; ')}`
+      ? `anchor: WRITTEN WHILE THE WORLD COULD NOT DRAW ${refused.length === 1 ? 'ONE THING' : `${refused.length} THINGS`}, which the runs held to it may refuse too: ${refused.join('; ')}`
       : 'anchor: the world refused nothing',
   )
   writeAnchor(run.file, anchor)
