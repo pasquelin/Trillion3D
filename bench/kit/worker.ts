@@ -5,6 +5,7 @@
 // same answers on every play.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Worker as Thread } from 'node:worker_threads'
+import { readCounter } from './fileFetch.ts'
 
 /** The workers alive on this thread. */
 const live = new Set<NodeWorker>()
@@ -38,7 +39,9 @@ export class NodeWorker extends EventTarget {
   constructor(url: URL | string) {
     super()
     const search = globalThis.location?.search ?? ''
-    this.#thread = new Thread(BOOT, { workerData: { url: String(url), search } })
+    // Its file reads count on this thread's counter (`fileFetch.ts`): a frame waits for them too.
+    const reads = readCounter()
+    this.#thread = new Thread(BOOT, { workerData: { url: String(url), search, reads } })
     live.add(this)
     this.#thread.on('exit', () => live.delete(this))
     this.#thread.on('message', (data) => {
@@ -84,7 +87,8 @@ export class NodeWorker extends EventTarget {
 }
 
 /** The messages that went both ways between this thread and its workers. */
-const messages = () => [...live].reduce((sum, worker) => sum + worker.posted + worker.heard, 0)
+export const workerMessages = () =>
+  [...live].reduce((sum, worker) => sum + worker.posted + worker.heard, 0)
 /** Their busy time so far, ms. */
 const busy = () => [...live].reduce((sum, worker) => sum + worker.busyMs, 0)
 /** The messages counted when the workers were last seen idle. */
@@ -100,17 +104,17 @@ const IDLE_SHARE = 0.05
  * either way since they were last idle. Resolves to the time waited, ms.
  */
 export async function settleWorkers(quietMs = 2, maxMs = 50) {
-  if (!live.size || messages() === settled) return 0
+  if (!live.size || workerMessages() === settled) return 0
   const start = performance.now()
-  let heard = messages(),
+  let heard = workerMessages(),
     spent = busy()
   while (performance.now() - start < maxMs) {
     await sleep(quietMs)
-    const [nowHeard, nowSpent] = [messages(), busy()]
+    const [nowHeard, nowSpent] = [workerMessages(), busy()]
     if (nowHeard === heard && nowSpent - spent < IDLE_SHARE * quietMs) break
     ;[heard, spent] = [nowHeard, nowSpent]
   }
-  settled = messages()
+  settled = workerMessages()
   return performance.now() - start
 }
 

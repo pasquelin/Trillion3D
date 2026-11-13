@@ -10,7 +10,7 @@ import type { BenchGpu, Counts } from '../machine/device.ts'
 import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
-import { settleWorkers } from '../../kit/worker.ts'
+import { settleAnswers } from '../../kit/answers.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
 
@@ -200,9 +200,10 @@ export async function runFrames(
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
       if (FED) while (flying.length >= IN_FLIGHT_FRAMES) await flying.shift()
       else await close()
-      // The workers answer the last frame before the next begins: the same frame, the same
-      // answers, and their work counts in no frame's window.
-      await settleWorkers()
+      // The files the frames before asked land and the workers answer before the next begins
+      // (`settleAnswers`): the same frame, the same answers, and their work counts in no frame's
+      // window.
+      await settleAnswers()
       const record: FrameRecord = {
         drawn: false,
         frame: null,
