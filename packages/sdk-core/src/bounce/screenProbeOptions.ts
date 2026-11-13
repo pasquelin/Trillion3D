@@ -389,10 +389,11 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  where its surface stood (those on its plane, within two percent of its depth), weighed by
      *  screenProbeTemporalFilterProbesHistoryWeight. @defaultValue false */
     screenProbeTemporalFilterProbes: flag('screenProbeTemporalFilterProbes', false),
-    /** The share of the last image's radiance the temporal filter of the probes keeps (0.5 by
-     *  default), where the last image's probes were found round the probe: 0 is the new radiance
-     *  alone, 1 the history alone; used only with screenProbeTemporalFilterProbes. @defaultValue
-     *  0.5 */
+    /** The share of its radiance history a settled temporal filter of the probes keeps (0.5 by
+     *  default), where the last image's probes were found round the probe: the history holds
+     *  1 / (1 − weight) images at most, rounded (two by default), and a younger one weighs the
+     *  images it holds; 0 is the new radiance alone, 1 or more the longest history the filter
+     *  counts; used only with screenProbeTemporalFilterProbes. @defaultValue 0.5 */
     screenProbeTemporalFilterProbesHistoryWeight: number(
       'screenProbeTemporalFilterProbesHistoryWeight',
       0.5,
