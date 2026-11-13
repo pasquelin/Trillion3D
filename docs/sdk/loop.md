@@ -31,18 +31,23 @@ image. A paced image goes on the canvas `ceil(s) − 1` ticks
 after its frame began — `ceil(s)` where shown a tick later —, not as its work ends — composed onto
 it then where nothing else draws on it —, so each image is shown after the one before by the ticks
 its frame began after the last one's, the time the world stepped; an image whose work runs past is
-shown as it ends. The loop keeps its own account of the device: a paced image ends its script and
+shown as it ends. A frame whose image waits for a later tick's slot is drawn — its script, the
+host's `beforeFrame` and `onFrame` with it — in a task right after the browser's rendering update
+that follows its tick, at its tick's time: the image the tick put on the canvas is handed to the
+display in that update, never once a long script ends past the next vsync, where it would show a
+refresh late and the image after it never. A frame whose image goes on the canvas with it is drawn
+in its tick. The loop keeps its own account of the device: a paced image ends its script and
 its GPU time read high after its frame's tick, once the device ran the image before it by its mean.
 The device's answer that an image ran comes later than that — through the browser, a few
 milliseconds and at times two ticks —, so an image the account has ended is on its way, no longer on
 the device, while its answer is no later than the answers have come (the fourth latest of the last
 128). The loop begins no frame while two images are on the device by that account, or four answers
-are awaited. A paced image on the device a tick past the vsync it was due at — its end by the account
-past it, or its answer later than answers come, the device behind — holds the loop's next frame
-till the device answered all it holds, a pause at most: one heavy image leaves itself and the frames
-begun behind it late, the next begun on an idle device at the schedule's delay, never a queue
-drained for seconds. Where the pace spaces no image, the answers alone say what the device runs. An
-`'auto'` render scale that can still lower its cost fits it to the tick first.
+are awaited. A paced image on the device a tick past the vsync it was due at — its end by the
+account past it, or its answer later than answers come, the device behind — holds the loop's next
+frame till the device answered all it holds, a pause at most: one heavy image leaves itself and
+the frames begun behind it late, the next begun on an idle device at the schedule's delay, never a
+queue drained for seconds. Where the pace spaces no image, the answers alone say what the device
+runs. An `'auto'` render scale that can still lower its cost fits it to the tick first.
 `onFrame` is the per-frame hook.
 
 ```js

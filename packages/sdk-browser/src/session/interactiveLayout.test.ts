@@ -60,6 +60,7 @@ function startOn(
     engine: {
       holdsFrame: () => false,
       skipsFrame: () => false,
+      drawsAfterUpdate: () => false,
     },
   }
   const events = { emit() {}, diagnose() {} }

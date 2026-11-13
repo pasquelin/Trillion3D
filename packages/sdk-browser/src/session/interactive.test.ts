@@ -54,6 +54,7 @@ function start(
     engine: {
       holdsFrame: holds,
       skipsFrame: () => false,
+      drawsAfterUpdate: () => false,
     },
   }
   const invalidate = startInteractiveExplorer(

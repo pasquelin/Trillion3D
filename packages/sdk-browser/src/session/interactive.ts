@@ -51,14 +51,19 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
   return createExplorerFrameScheduler({
     request: view.requestAnimationFrame.bind(view),
     cancel: view.cancelAnimationFrame.bind(view),
-    render: () => {
+    render: (afterUpdate) => {
       if (held(runtime, captures)) return
+      // A frame drawn after its tick's rendering update dates its image there again.
+      if (afterUpdate) runtime.engine.beginsAfterUpdate()
       // Before its first image, a frame the engine holds to measure the display draws nothing.
       if (!runtime.engine.holdsFrame()) drawFrame(loop, follow)
     },
     // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
     // would not draw anyway — a capture, a family on its way — is not the engine's to leave out.
     skip: () => !held(runtime, captures) && runtime.engine.skipsFrame(),
+    // A frame whose image waits for a later tick's slot is drawn after this tick's rendering
+    // update, the image the tick put on the canvas handed first; its hooks with it.
+    later: () => !held(runtime, captures) && runtime.engine.drawsAfterUpdate(),
     pending: () => (captures.count ? Promise.resolve(false) : runtime.pendingFrame()),
     error: fail,
   })
