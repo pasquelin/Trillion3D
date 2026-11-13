@@ -3,6 +3,7 @@ import { length3, transformPointRow } from '../../../math/src/vector/vector.ts'
 import { clipPixelX, clipPixelY } from '../../../math/src/projection/clip.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { expandInto, unionInto, type BoxSphere } from './boxSphere.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** The macro groups a view holds at most; the instances past them join the nearest. */
 export const MAX_MACRO_GROUPS = 16
@@ -166,8 +167,8 @@ const widened: BoxSphere = { box: new Float64Array(6), sphere: new Float64Array(
 
 /** The macro groups of the image, and the records they are made in: kept from one image to the next and
  *  refilled in place, so that an image allocates none. A result is valid until the next call. */
-const scratch: MacroGroup[] = []
-const pool: MacroGroup[] = []
+const scratch: MacroGroup[] = frameRecord([])
+const pool: MacroGroup[] = frameRecord([])
 
 /** The macro groups the last call of `createMacroGroups` made: what the debug views read of the image (valid until the next call). */
 export const lastMacroGroups = (): readonly MacroGroup[] => scratch

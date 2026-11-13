@@ -92,6 +92,7 @@ import { SQRT3 } from '../../../../math/src/constants.ts'
 import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
 import { landedSoFar, surfacesChanged } from './surfacesChanged.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * THE SURFACE CACHE IN THE FRAME. A session whose cache carries the meshes' cards
@@ -182,7 +183,7 @@ const origins: [number, number, number][] = [origin]
 const streamingOrigins: [number, number, number][] = []
 const streamingSlots: [number, number, number][] = []
 /** The camera of the streaming view whose eye the image kept, if any: the second view the lighting's priority is measured from. */
-let keptView: EngineCamera | undefined
+const kept = frameRecord({ view: undefined as EngineCamera | undefined })
 const cardViews: CardView[] = []
 const drawnPages: CapturePage[] = []
 /** The page-table indices an image confirms, reused. */
@@ -673,7 +674,7 @@ function eyesOf(rt: WebgpuPagesRuntime, cam: EngineCamera, state: SurfaceCacheFr
     streamingOrigins,
     settings.surfaceCacheViewOriginDistanceThreshold,
   )
-  keptView = rt.views.persistent.find(
+  kept.view = rt.views.persistent.find(
     (view, at) =>
       view.drawnBeside !== undefined && !view.parked && origins.includes(streamingSlots[at]!),
   )?.cam
@@ -682,7 +683,7 @@ function eyesOf(rt: WebgpuPagesRuntime, cam: EngineCamera, state: SurfaceCacheFr
 
 /** The streaming view the last image kept the cards for, none when it kept only the main view's eye: what the lighting
  *  measures its pages' priority from beside the main view (`LightingImage.other`). */
-export const keptStreamingView = () => keptView
+export const keptStreamingView = () => kept.view
 
 /** What the debugging settings ask of this image: the cache reset (a setting turned on, or an image that is a multiple of the period) and the forced eviction of the optional pages, each once as it is turned on. */
 function debugRequests(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {

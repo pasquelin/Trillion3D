@@ -8,15 +8,16 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { sameValue } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What the steps of a pass's binning read, set before each binning and read only by its steps:
  *  nothing allocated on a replayed frame. */
-const running = {
+const running = frameRecord({
   rt: undefined as WebgpuPagesRuntime | undefined,
   pass: 0 as RasterPass,
-}
-const decodeInputs = {} as DecodeInputs
-const binInputs = {} as BinInputs
+})
+const decodeInputs = frameRecord({} as DecodeInputs)
+const binInputs = frameRecord({} as BinInputs)
 
 /** @internal The decode a session runs: the copies' variant once it draws a copy, the variant is
  *  compiled (`WebgpuVisState.gpuCopyDecode`) and the fade groups it binds are made

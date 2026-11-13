@@ -11,10 +11,8 @@ import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice
 import { blendLayoutEntriesOf, blendLayoutsFor } from '../groupLayouts.ts'
 import { blendShader } from '../shader.ts'
 import { reachedFunctions } from '../../materials/texture/shaderRule.fixture.ts'
-import {
-  BLEND_SAMPLED_TEXTURES_ALL_GRANTED,
-  blendTextureBudget,
-} from '../../gpu/core/stageStorage.ts'
+import { blendTextureBudget } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { objectShadowAtlasRead } from '../../gpu/core/objectShadowRead.ts'
 import {
   grantsTranslucentReflection,
@@ -96,10 +94,10 @@ function grantsAt(sampled: number, sorts: boolean) {
 }
 
 /** The rungs of the blends' grant ladder, their layers sorted or not: from WebGPU's sixteen to every feature granted
- *  (`BLEND_SAMPLED_TEXTURES_ALL_GRANTED`), each limit where a set of grants begins — its tightest, where a reader of that set has
+ *  (`BLEND_SAMPLED_TEXTURES_ALL`), each limit where a set of grants begins — its tightest, where a reader of that set has
  *  the least room. */
 const ladder = (sorts: boolean) =>
-  Array.from({ length: BLEND_SAMPLED_TEXTURES_ALL_GRANTED - 15 }, (_, at) => 16 + at).filter(
+  Array.from({ length: BLEND_SAMPLED_TEXTURES_ALL - 15 }, (_, at) => 16 + at).filter(
     (sampled) => sampled === 16 || grantsAt(sampled, sorts) !== grantsAt(sampled - 1, sorts),
   )
 

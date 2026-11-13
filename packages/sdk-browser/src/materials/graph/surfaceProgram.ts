@@ -6,6 +6,7 @@ import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { compileGraph, readingKey, type CompileOptions, type CompiledGraph } from './compile.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import { compileKept, isRefusal, type GraphRefusal } from './kept.ts'
+import type { Uses } from './state.ts'
 
 /**
  * A SURFACE'S GRAPH COMPILED for the pass that shades it: the opaque resolve (`resolve`; its mask is
@@ -46,9 +47,10 @@ export interface GraphSurface {
 
 type Entry = SurfaceProgram | GraphRefusal
 /** The distinct programs of each kind, by the whole text they compile to (`CompiledGraph.key`: no
- *  collision of a hash can make two of one), the first of each kept. */
+ *  collision of a hash can make two of one), the first of each kept by its id: what its text uses
+ *  alone — never its graph nor its values, which name a world's textures for as long as the page. */
 const ids = { resolve: new Map<string, number>(), blend: new Map<string, number>() }
-const known = { resolve: [] as SurfaceProgram[], blend: [] as SurfaceProgram[] }
+const known = { resolve: [] as Uses[], blend: [] as Uses[] }
 
 /** Whether `entry` is a program, not a refusal. */
 export const isProgram = (entry: Entry | undefined): entry is SurfaceProgram =>
@@ -74,14 +76,14 @@ const blendOf = (surface: GraphSurface, kind: ProgramKind): GraphBlend => {
   return surface.graph?.outputs.opacityMask ? 'mask' : 'opaque'
 }
 
-/** The id of the program `key` of `kind`, taken at the first ask. */
-function idOf(kind: ProgramKind, key: string, make: (id: number) => SurfaceProgram) {
+/** The id of the program `compiled` compiles to of `kind`, taken at the first ask. */
+function idOf(kind: ProgramKind, { key, uses }: CompiledGraph) {
   let id = ids[kind].get(key)
-  if (id) return known[kind][id - 1]
+  if (id) return id
   id = known[kind].length + 1
   ids[kind].set(key, id)
-  known[kind].push(make(id))
-  return known[kind][id - 1]
+  known[kind].push(uses)
+  return id
 }
 
 /** How a surface's graph is compiled besides the pass: what its surface says (`GraphSurface`). */
@@ -110,8 +112,7 @@ function compileFor(
   }
   const compiled = compileGraph(graph, options)
   // The values are this graph's; the program is the first graph's of the same text.
-  const shared = idOf(kind, compiled.key, (id) => ({ kind, compiled, graph, id }))
-  return { kind, compiled, graph, id: shared.id }
+  return { kind, compiled, graph, id: idOf(kind, compiled) }
 }
 
 /**
@@ -141,6 +142,6 @@ export function programOf(
   return compileKept(graph, key, () => compileFor(graph, kind, reading, closures))
 }
 
-/** The programs of `kind` among those known, by id: what a module of the transparent pass holds the
- *  functions of. */
-export const programsOf = (kind: ProgramKind): readonly SurfaceProgram[] => known[kind]
+/** What the program `id` of `kind` uses, none where no program is: what a module of the
+ *  transparent pass holds the functions of. */
+export const usesOf = (kind: ProgramKind, id: number): Uses | undefined => known[kind][id - 1]

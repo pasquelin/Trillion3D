@@ -8,11 +8,12 @@
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { RAGDOLL_MODE } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { Made } from './ragdollMade.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The ragdolls asked to simulate, nearest first, and each one's distance to the eye: kept from
  *  frame to frame, never shrunk, so a frame grows nothing; each slot let go of once read, so it
  *  keeps no ragdoll past the frame. */
-const order: (Made | null)[] = []
+const order: (Made | null)[] = frameRecord([])
 let distances = new Float64Array(16)
 
 /** Sets which of `list` are let go of, for an eye at `eye` seeing as far as `reach`. */

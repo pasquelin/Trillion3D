@@ -23,6 +23,7 @@ import {
   type WaterSettings,
   type WaterTargets,
 } from './waterTargets.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** Whether the image draws water: the setting is on, the plan holds a water item and the program
  *  has the pipelines for it. */
@@ -100,11 +101,11 @@ function tilingOf(
 }
 
 /** The forward sun's shadows on the water of the image, refilled at each image (`writeWaterSun`). */
-const waterSun: Pick<WaterFrame, 'sunLayer' | 'fieldSunLayer' | 'fieldSun'> = {
+const waterSun: Pick<WaterFrame, 'sunLayer' | 'fieldSunLayer' | 'fieldSun'> = frameRecord({
   sunLayer: -1,
   fieldSunLayer: -1,
   fieldSun: undefined,
-}
+})
 
 /** The forward sun's shadows on the water, where the sun is kept apart (`separated`), into `waterSun`: the layer of the projection's
  *  mask that holds it, the classic distance-field cascade's (the water's sun mask let go where the water uses none); the water's

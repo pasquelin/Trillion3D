@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { quadScene } from '../../frame/backend/testScenes.fixture.ts'
-import { BLEND_SAMPLED_TEXTURES_ALL_GRANTED } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { flushWebgpuPages } from '../../frame/render/flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { blendWorldLanding } from '../growth.ts'
@@ -17,14 +17,11 @@ import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 /** The kit's device binding the ten storage buffers a fragment stage the collect asks, and WebGPU's sixteen sampled textures: the blends'
  *  group holds sixteen, the collect's depth would be a seventeenth (`grantsOit`). */
 const SIXTEEN = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
-/** That device granting the sampled textures of the blends' widest fragment stage with every feature (`BLEND_SAMPLED_TEXTURES_ALL_GRANTED`),
+/** That device granting the sampled textures of the blends' widest fragment stage with every feature (`BLEND_SAMPLED_TEXTURES_ALL`),
  *  the collect's depth among them: an adapter that offers them grants them all (`WEBGPU_REQUIRED_LIMITS`, `session/engine/common.ts`). */
 const GRANTS = {
   ...SIXTEEN,
-  limits: {
-    ...SIXTEEN.limits,
-    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL_GRANTED,
-  },
+  limits: { ...SIXTEEN.limits, maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL },
 }
 /** The device the barrier's row draws a translucent layer on: `GRANTS` with the async compiles a browser's device has. */
 const SORTING_DEVICE = { ...GRANTS, asyncPipelines: true }

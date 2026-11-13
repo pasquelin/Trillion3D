@@ -35,6 +35,7 @@ import {
   VIS_SELECTION_VERTEX,
   visSelectionShader,
 } from './selectionMaskWgsl.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The selection mask's format: nothing, hidden by the scene or shown (`SELECTION_HIDDEN`). */
 const SELECTION_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
@@ -281,11 +282,11 @@ const maskDepth: GPURenderPassDepthStencilAttachment = {
   depthClearValue: DEPTH_CLEAR,
   depthStoreOp: 'discard',
 }
-const MASK_PASS: GPURenderPassDescriptor = {
+const MASK_PASS: GPURenderPassDescriptor = frameRecord({
   label: OUTLINE_PASS,
   colorAttachments: [maskTarget],
   depthStencilAttachment: maskDepth,
-}
+})
 const ROWS_PASS: GPUComputePassDescriptor = { label: OUTLINE_PASS }
 
 /** The command's head and the rows' dispatch (`SELECTION_HEAD_WGSL`), then the rows of the chosen

@@ -74,11 +74,6 @@ export const BLEND_TEXTURE_FEATURES = [
 
 const WITHOUT_COLLECT = BLEND_TEXTURE_FEATURES.filter((feature) => feature.name !== 'collect')
 
-/** @internal Read by the tests whose device grants the blends every feature of the list. The sampled textures the blends' widest fragment stage binds
- *  with all of them granted: the guarantee and each feature's count. No ask: the device asks all its adapter offers (`WEBGPU_REQUIRED_LIMITS`). */
-export const BLEND_SAMPLED_TEXTURES_ALL_GRANTED =
-  GUARANTEED_SAMPLED_TEXTURES + BLEND_TEXTURE_FEATURES.reduce((sum, { count }) => sum + count, 0)
-
 /** How `device`'s sampled textures are spent by the blends' list; `sorts`: the programs bind the sorted translucency's collect texture too. */
 export const blendTextureBudget = (device: Pick<GPUDevice, 'limits'>, sorts = false) =>
   stageTextureBudget(device, sorts ? BLEND_TEXTURE_FEATURES : WITHOUT_COLLECT)

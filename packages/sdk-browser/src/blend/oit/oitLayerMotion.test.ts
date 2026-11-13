@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
-import { BLEND_SAMPLED_TEXTURES_ALL_GRANTED } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { blendWorldLanding } from '../growth.ts'
 import { blendShader } from '../shader.ts'
 import { transmitWgsl } from '../transmission/transmitWgsl.ts'
@@ -17,7 +17,7 @@ const GRANTS = {
   limits: {
     ...BACKEND.limits,
     maxStorageBuffersPerShaderStage: 10,
-    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL_GRANTED,
+    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL,
   },
 }
 

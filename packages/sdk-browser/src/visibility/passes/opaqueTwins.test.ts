@@ -40,7 +40,8 @@ const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false
     undefined,
     depthMoves,
   )
-  return { device, raster, all: Object.values(raster) as Made[] }
+  const { visPipelineBack, visPipelineNone, visPipelineFront } = raster
+  return { device, raster, all: [visPipelineBack, visPipelineNone, visPipelineFront] as Made[] }
 }
 
 test("an occluder's twin is itself but for the opaque fragment stage", async () => {
@@ -182,7 +183,7 @@ test('the project switch picks the raster’s modules once: the voxel twins’ t
       clipping,
     )
     // The voxel twins' module is made at the first ask.
-    askVoxelTwin(raster.visPipelineFront)
+    askVoxelTwin(raster.voxelTwins, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.filter((code) => code.includes('vis_vs') || code.includes('VisVoxelIn'))
   }
@@ -243,7 +244,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
       undefined,
       wpo,
     )
-    askVoxelTwin(raster.visPipelineFront)
+    askVoxelTwin(raster.voxelTwins, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.find((code) => code.includes('VisVoxelIn'))!
   }

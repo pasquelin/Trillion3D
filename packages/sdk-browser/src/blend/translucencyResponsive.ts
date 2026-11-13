@@ -11,6 +11,7 @@ import {
   writePoint,
   type PointPass,
 } from './translucencyPoint.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * THE MARKS OF THE SMALLER LAYERS. The responsiveness pass (`drawResponsive`) and the passes that post the virtual-texture requests
@@ -87,11 +88,11 @@ export function reducedResponsiveOf(
 }
 
 /** The responsiveness target the marks are laid over, loaded. */
-const responsiveOver: GPURenderPassColorAttachment = {
+const responsiveOver: GPURenderPassColorAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   loadOp: 'load',
   storeOp: 'store',
-}
+})
 const overTarget: GPURenderPassColorAttachment[] = [responsiveOver]
 const DESCRIPTOR: GPURenderPassDescriptor = {
   label: TRANSPARENTS_PASS,

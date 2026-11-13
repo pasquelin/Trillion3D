@@ -2,9 +2,10 @@ import type { ComputeRun } from '../gpu/core/lazyComputePass.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { TransparentTable } from '../blend/transparent/table.ts'
 import { createDeformedEntries, sendDeformedEntries, writeDeformedEntries } from './blendedRows.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** The stage's buffers, refilled each image: the compute keeps its own copy when it binds them. */
-const buffers: (GPUBuffer | GPUTextureView)[] = []
+const buffers: (GPUBuffer | GPUTextureView)[] = frameRecord([])
 
 /** Fills `buffers` with what the stage reads and writes: the geometry pool, the normal atlas, the
  *  decoded clusters `pages`, the UVs and the work buffer `list` that lists those to deform — the

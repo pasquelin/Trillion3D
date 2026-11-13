@@ -1,4 +1,5 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
+import { reportUncaught, type Reporter } from '../../diagnostic/events/thrown.ts'
 import { drawnFor, drawsLoopFrame, postedTask } from '../scheduling.ts'
 
 /**
@@ -10,6 +11,16 @@ import { drawnFor, drawsLoopFrame, postedTask } from '../scheduling.ts'
  */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
 
+/** `failure` said by `error`; what the saying throws is its own, reported to `view` as an uncaught
+ *  error is (`reportUncaught`), and the loop goes on. */
+function say(error: (error: unknown) => void, failure: unknown, view?: Reporter) {
+  try {
+    error(failure)
+  } catch (thrown) {
+    reportUncaught("A frame failure's watcher threw; the loop goes on", thrown, view)
+  }
+}
+
 /**
  * The interactive loop: a frame on every display tick, as long as the page runs it — a hidden
  * page's ticks stop by themselves —, never paused because the image settled, so temporal
@@ -18,8 +29,9 @@ const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
  * A drawn frame asks its feedback (`pending`) as it is submitted when a readback slot is free
  * (`FRAMES_IN_FLIGHT`), so the feedback answers for that frame's GPU work alone; a frame with no
  * slot free draws and asks none. The feedbacks never gate the next draw: they are consumed one after
- * the other in the order they were asked, each once, whatever order they settle in; a failed one
- * stops the loop (`error`).
+ * the other in the order they were asked, each once, whatever order they settle in. A frame that
+ * throws, or a feedback that fails, is said (`error`) and the loop goes on: the next tick draws
+ * again, as a native engine's loop survives one frame's failure — what failed once may not again.
  *
  * One rule paces the ticks themselves: a tick `skip` leaves out — the device still running the
  * images it may hold in flight, or the host's frame cap (`../cadence.ts`) — is no frame: nothing is
@@ -41,7 +53,11 @@ export function createExplorerFrameScheduler(inputs: {
   render: (afterUpdate: boolean) => void
   pending: () => Promise<unknown>
   error: (error: unknown) => void
+  /** A feedback answered: the frame it was asked by drew whole. */
+  whole?: () => void
   skip?: () => boolean
+  /** Where what `error` throws is reported: the canvas's window. */
+  view?: Reporter
   /** Whether the frame of the tick that began puts no image on the canvas itself, its image going
    *  there at a later tick's slot: drawn after the rendering update. */
   later?: () => boolean
@@ -58,17 +74,21 @@ export function createExplorerFrameScheduler(inputs: {
     if (disposed || frame !== undefined) return
     frame = inputs.request(draw)
   }
-  const fail = (error: unknown) => {
-    if (disposed) return
-    dispose()
-    inputs.error(error)
+  const told = (error: unknown) => void (disposed || say(inputs.error, error, inputs.view))
+  const answered = () => {
+    inFlight--
+    inputs.whole?.()
+  }
+  const failed = (error: unknown) => {
+    inFlight--
+    told(error)
   }
   const ask = () => {
     inFlight++
     const answer = inputs.pending()
     // Handled now, consumed behind the feedbacks asked before it: a failure is said in turn too.
     answer.catch(() => {})
-    consumed = consumed.then(() => answer.then(() => void inFlight--, fail))
+    consumed = consumed.then(() => answer.then(answered, failed))
   }
   const renderInTick = () => inputs.render(false)
   const renderAfterUpdate = () => inputs.render(true)
@@ -90,7 +110,7 @@ export function createExplorerFrameScheduler(inputs: {
     try {
       drawOwed()
     } catch (error) {
-      fail(error)
+      told(error)
     }
   })
   function draw(time: number) {
@@ -105,10 +125,10 @@ export function createExplorerFrameScheduler(inputs: {
           afterUpdate.post()
         } else drawFrame(false)
       }
-      schedule()
     } catch (error) {
-      fail(error)
+      told(error)
     }
+    schedule()
   }
   function dispose() {
     disposed = true

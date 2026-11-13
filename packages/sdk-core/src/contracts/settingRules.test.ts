@@ -26,6 +26,7 @@ import {
   settingsRevision,
 } from './settingRules.ts'
 import { TESSELLATION_RULES } from './tessellationOptions.ts'
+import { collectUntil } from '../runtime/collect.fixture.ts'
 import { VOLUMETRIC_FOG_RULES } from './volumetricFogOptions.ts'
 
 test('a count takes whole numbers from its least up and refuses the rest in words', () => {
@@ -261,6 +262,21 @@ test('a stamped reading reads a tracked context once until a write, and an untra
   loose.scale = 6
   resolveSettingsStamped(rules, loose, into)
   assert.equal(into.scale, 6)
+})
+
+test("a stamped reading, a module's for good, holds the context it was last read from weakly", async () => {
+  const rules = rulesOf({ scale: nonNegativeSetting('scale', 1) })
+  const into = { scale: 0 }
+  const context = (() => {
+    const session = trackSettings({ scale: 4 } as { scale?: number })
+    resolveSettingsStamped(rules, session, into)
+    return new WeakRef(session)
+  })()
+  assert.equal(into.scale, 4)
+  assert.ok(await collectUntil(() => !context.deref()), 'the closed session’s context let go')
+  const next = trackSettings({ scale: 7 } as { scale?: number })
+  resolveSettingsStamped(rules, next, into)
+  assert.equal(into.scale, 7, 'the next one read anew')
 })
 
 test('two contexts sharing one reading object are each read right when they alternate, tracked or not', () => {

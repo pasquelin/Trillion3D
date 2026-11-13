@@ -68,25 +68,30 @@ function routeError(entry: Registry, error: GPUError) {
   for (const owner of entry.owners.values()) owner.closedError(message)
 }
 
+/** The registry of `device`, its one error listener and its loss heard: made at its first claim,
+ *  in a scope of its own — the listeners live as long as the device, and a scope they shared with
+ *  that claim would hold its session's handle, and all it made, as long. */
+function listen(device: GPUDevice) {
+  const entry: Registry = { owners: new Map() }
+  registries.set(device, entry)
+  device.addEventListener?.('uncapturederror', ({ error }) => routeError(entry, error))
+  const lost = (loss: GpuDeviceLoss) => {
+    entry.loss = loss
+    losses.add(device.lost)
+    for (const owner of entry.owners.values()) owner.lost(loss)
+  }
+  device.lost.then(
+    (info) => lost({ reason: info.reason, message: info.message }),
+    (error) => lost({ reason: 'unknown', message: String(error) }),
+  )
+  return entry
+}
+
 /** Claims `device` for one session: its errors and the device's loss reach `owner` until
  *  `release`, and the session creates through `claim.device`. A first claim on a device already
  *  lost hears of it when `device.lost` settles, a microtask later; a later one before this returns. */
 export function claimGpuDevice(device: GPUDevice, owner: GpuDeviceOwner): GpuDeviceClaim {
-  let registry = registries.get(device)
-  if (!registry) {
-    const entry: Registry = (registry = { owners: new Map() })
-    registries.set(device, entry)
-    device.addEventListener?.('uncapturederror', ({ error }) => routeError(entry, error))
-    const lost = (loss: GpuDeviceLoss) => {
-      entry.loss = loss
-      losses.add(device.lost)
-      for (const owner of entry.owners.values()) owner.lost(loss)
-    }
-    device.lost.then(
-      (info) => lost({ reason: info.reason, message: info.message }),
-      (error) => lost({ reason: 'unknown', message: String(error) }),
-    )
-  }
+  const registry = registries.get(device) ?? listen(device)
   const id = ++lastId,
     tag = sessionTag(id),
     handle = sessionHandle(device, tag),

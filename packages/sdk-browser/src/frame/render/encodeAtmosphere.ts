@@ -17,17 +17,18 @@ import { holdoutOn } from '../prepare/alphaHoldout.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { noiseFrame } from './noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** What the image tells the air's passes, its frame included, rewritten each image: nothing is
  *  allocated. */
-const inputs: AirInputs = {
+const inputs: AirInputs = frameRecord({
   buffer: undefined as unknown as GPUBuffer,
   version: 0,
   frame: new Float32Array(FRAME_FLOATS),
   maps: undefined as unknown as AirShadowMaps,
   separate: false,
   capture360: false,
-}
+})
 
 /** The atmosphere this image shows: the scene's, in a lit view of the lit image, the quality settings
  *  not turning it off (`atmosphereOn`) — the unlit view and the views that paint raw values show

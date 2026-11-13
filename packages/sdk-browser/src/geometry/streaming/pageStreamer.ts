@@ -10,6 +10,8 @@ import { asIndices } from './indexView.ts'
 import { manifestEntryBytes, manifestTableBytes } from './manifestTables.ts'
 import { createReadWatch } from './readWatch.ts'
 import { lazyDiagnostic } from '../../diagnostic/events/engineDiagnostic.ts'
+import { PAGE_REQUEST_CANCELLED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+
 /** A ranged page of no bytes is no page: no read would bring it, and the queue's merge of ranges
  *  end to end would stand still on it (`queueRanges.ts`). */
 const listed = (page: StreamPage) => !(page.range && page.bytes === 0)
@@ -78,10 +80,9 @@ function createContext(
     engineBytes: 0,
   }
   const emit = lazyDiagnostic(onDiagnostic)
-  const abortError = () => new DOMException('Page request cancelled', 'AbortError')
   return {
     ...{ base, catalog, store, jobs, queue, pinned, failures, abort, limit },
-    ...{ maxTransferBytes, onEvict, onDiagnostic, state, emit, abortError },
+    ...{ maxTransferBytes, onEvict, onDiagnostic, state, emit },
   }
 }
 
@@ -210,7 +211,7 @@ function disposeStreamer(
   context: StreamContext,
   streaming: ReturnType<typeof createStreamingCache>,
 ) {
-  const { state, emit, store, failures, abort, jobs, queue, abortError } = context
+  const { state, emit, store, failures, abort, jobs, queue } = context
   if (state.disposed) return
   state.disposed = true
   emit?.('page-stream-dispose', 'Page streamer released', () => ({
@@ -219,7 +220,7 @@ function disposeStreamer(
     loading: state.active,
     failed: failures.count(),
   }))
-  abort.abort(abortError())
+  abort.abort(PAGE_REQUEST_CANCELLED)
   // The cache is its owner's, for the next session: the session's pins and transfers give
   // their holds back before the jobs are let go.
   streaming.close()
