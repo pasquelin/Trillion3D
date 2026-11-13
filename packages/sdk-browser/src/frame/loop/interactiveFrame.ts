@@ -104,8 +104,9 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main) return false
   const at = frameStart(),
     { scale } = rt.views.main
-  // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
-  scale.ticked(at)
+  // Every display frame the browser gives, drawn or not: one it did not give makes no frame late;
+  // and whether the device's answer for the last image has come (`../framePace.ts` `slipped`).
+  scale.ticked(at, rt.run.gpuFramesInFlight > 0)
   const slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0,
     left = leftOutBy(rt, at, slotted, alone),

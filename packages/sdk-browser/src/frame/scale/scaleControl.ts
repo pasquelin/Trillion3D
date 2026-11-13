@@ -73,11 +73,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
    *  cadence the browser gives the page (`../refreshClock.ts` `given`); a new one counted, with the
    *  refreshes before it the browser gave no tick for — a gap of `n` refreshes counts `n − 1`, a
-   *  pause (`PAUSE_MS`) none. */
-  ticked(now: number) {
+   *  pause (`PAUSE_MS`) none; `onDevice`, whether the device still runs the loop's last image. */
+  ticked(now: number, onDevice = false) {
     const { pace } = cap,
       fresh = !(now <= pace.ticked)
-    paceTick(pace, now)
+    paceTick(pace, now, onDevice)
     refresh.given(now, w.cpuMs)
     if (!fresh) return
     tally[CADENCE.ticks]++

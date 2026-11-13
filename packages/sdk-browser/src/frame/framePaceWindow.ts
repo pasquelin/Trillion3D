@@ -13,6 +13,9 @@ export const WORK = 0
 const GPU = 1,
   CPU = 2,
   COLUMNS = 3
+/** The drawn frames' second column (`GPU` of a cost): 1 where the image of a loop at every refresh
+ *  went on the display a refresh later or sooner than the one before (`framePace.ts` `paceFrame`). */
+export const SLIP = GPU
 
 /** A ring of timed entries, the oldest first: `at` when each was taken, ms, `values` its numbers
  *  (`COLUMNS` an entry), `sums` theirs over the ring. */

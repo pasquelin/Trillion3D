@@ -12,6 +12,7 @@ import {
   shift,
   sinceRise,
   slide,
+  SLIP,
   spansSample,
   SURE,
   WORK,
@@ -131,14 +132,20 @@ export function createFramePace() {
      *  (`paceTick`); NaN before two. */
     ticked: NaN,
     tickGap: NaN,
+    /** Whether the device still ran the loop's last image at the tick the last frame was drawn at
+     *  (`paceTick`), and at the one before it (`paceFrame`): 1 or 0, -1 not known. */
+    onDevice: -1,
+    wasOnDevice: -1,
   }
 }
 
 export type FramePace = ReturnType<typeof createFramePace>
 
-/** Whether the pace wants its frames' cost: it paces, or a frame of its window came late. A loop
- *  on time at every refresh needs none, and the GPU times no image for it. */
-export const wantsCosts = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+/** Whether the pace wants its frames' cost: it paces, or a frame of its window came late or its
+ *  image slipped (`paceFrame`). A loop on time at every refresh needs none, and the GPU times no
+ *  image for it. */
+export const wantsCosts = (p: FramePace) =>
+  p.spacing > 1 || p.late || p.frames.sums[WORK] > 0 || p.frames.sums[SLIP] > 0
 
 /** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
  *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
@@ -169,6 +176,7 @@ export function resetPace(p: FramePace) {
   p.trend.falls = false
   p.stirred = -Infinity
   p.dense = false
+  p.onDevice = p.wasOnDevice = -1
   clearRing(p.frames)
   clearRing(p.costs)
 }
@@ -195,10 +203,33 @@ export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number
 }
 
 /** A display frame the browser began at `now`, the loop drawing it or not (`interactiveFrame.ts`):
- *  the time since the one before it, which tells a refresh the browser gave from one it did not. */
-export function paceTick(p: FramePace, now: number) {
+ *  the time since the one before it, which tells a refresh the browser gave from one it did not;
+ *  and whether the device still runs the loop's last image (`onDevice`, its answer not come). */
+export function paceTick(p: FramePace, now: number, onDevice = false) {
   if (now > p.ticked) p.tickGap = now - p.ticked
   if (!(now <= p.ticked)) p.ticked = now
+  p.onDevice = onDevice ? 1 : 0
+}
+
+/**
+ * Whether the image of a loop at every refresh, its images going with their frames — no spacing,
+ * no slot —, went on the display a refresh later or sooner than the one before: its frame begun a
+ * refresh after the last (`gap`, `period`), the device ran the last image past this tick where it
+ * had run the one before past its own, or the other way. Its work then ended past the vsync the
+ * one before made, or within it: one image shown twice, or one never seen — two ready by one
+ * vsync. No frame begins late for it (the device takes two before it is saturated): this is what
+ * the device's answers tell of an image the loop drew on time and the display did not show on time.
+ */
+function slipped(p: FramePace, gap: number, period: number) {
+  const was = p.wasOnDevice
+  p.wasOnDevice = p.onDevice
+  return (
+    p.spacing === 1 &&
+    !p.late &&
+    was >= 0 &&
+    Math.abs(gap - period) < 0.5 * period &&
+    p.onDevice !== was
+  )
 }
 
 /** A frame drawn at `now`, `gap` ms after the last on a display refreshing every `period` ms, the
@@ -219,7 +250,12 @@ export function paceFrame(
 ) {
   if (!(gap > 0 && gap < PAUSE_MS)) return
   const withheld = p.tickGap >= 1.5 * period && cpu <= gap - period
-  push(p.frames, now, !withheld && gap >= (spans + 0.5) * period ? 1 : 0)
+  push(
+    p.frames,
+    now,
+    !withheld && gap >= (spans + 0.5) * period ? 1 : 0,
+    slipped(p, gap, period) ? 1 : 0,
+  )
   slide(p.frames, now)
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0
@@ -250,8 +286,16 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   measure(costs, 0, reading)
   choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
   // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
-  // refresh: its images keep the delay their work gives them, one spike moving nothing.
-  if (p.spacing === 1 && !p.late && (late === 0 || fit.spacing <= 1)) return
+  // refresh: its images keep the delay their work gives them, one spike moving nothing. One whose
+  // images slipped (`slipped`) is not on time: it takes the schedule its costs hold, every refresh
+  // a refresh later among them.
+  if (
+    p.spacing === 1 &&
+    !p.late &&
+    !(frames.sums[SLIP] > 0) &&
+    (late === 0 || fit.spacing <= 1)
+  )
+    return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
   if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
