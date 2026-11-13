@@ -196,3 +196,25 @@ fn rows()->f32{return f32((sp.size.x+SP_GROUP-1u)/SP_GROUP)+0.5;}`,
   assert.deepEqual(run.tile([17, 9]), [2, 1])
   assert.equal(run.rows(), 3.5)
 })
+
+// WGSL's `round` takes a half to the even whole number; the runner's took it up (`Math.round`).
+test('round takes a half to the even whole number, a scalar and a vector’s each component', () => {
+  const { f, g } = shaderRun<{ f: (x: number) => number; g: (v: number[]) => number[] }>(
+    'fn f(x:f32)->f32{return round(x);}\nfn g(v:vec3f)->vec3f{return round(v);}',
+    ['f', 'g'],
+    {},
+  )
+  // `+ 0` reads the −0 of −0.5 as 0.
+  const halves = [0.5, -0.5, 1.5, -1.5, 2.5, -2.5]
+  const even = [0, 0, 2, -2, 2, -2]
+  assert.deepEqual(
+    halves.map((x) => f(x) + 0),
+    even,
+  )
+  assert.deepEqual(
+    [...g(halves.slice(0, 3)), ...g(halves.slice(3))].map((x) => x + 0),
+    even,
+  )
+  // Away from a half, the nearest.
+  assert.deepEqual([0.4, 1.6, -2.6, 3].map(f), [0, 2, -3, 3])
+})
