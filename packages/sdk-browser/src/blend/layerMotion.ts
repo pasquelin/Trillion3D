@@ -5,7 +5,6 @@ import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { frameSizeOf } from '../frame/backend/state/renderScale.ts'
 import { fundFrameTargets } from '../frame/prepare/targetFunding.ts'
-import { cameraStood } from '../post/taa/view.ts'
 import { ITEM_DEFORM_WORD, ITEM_WPO_WORD } from './items.ts'
 import { heldLayerMotion, releaseLayerMotionTarget, type LayerMotion } from './layerMotionHeld.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
@@ -20,21 +19,23 @@ import {
 /*
  * THE LAYERS' MOTION, what the layers' motion pass draws (`drawLayerMotion`, `layerMotionWgsl.ts`) and
  * the temporal pass reads (`TaaInputs.layerMotion`, `followedVector`). Decided on the CPU each image,
- * from what the frame knows: drawn only where the temporal pass runs, the layers are drawn at the
- * image's size, and the camera moved (`cameraStood`) or an item's world differs from the one the last
- * image drew it at (`layersMoved`) — never on an image where nothing moves, which then binds no target,
- * writes no byte and draws no pass.
+ * from what the frame knows: drawn only where the temporal pass runs with a history, the layers are
+ * drawn at the image's size, and the image is not still (`Velocity.still`, the velocity stage's
+ * verdict: the camera, a placement, a deformation or the resources moved) — a layer standing still
+ * over a scene that moves gives the history a motion of its own too, none. A still image binds no
+ * target, writes no byte and draws no pass: its vectors are all none.
  *
  * Each item's matrix takes its point in the world now to the last image's clip space
  * (`writeLayerMotions`): the last view-projection times the world the item was drawn at then times the
  * inverse of its world now — the last view-projection alone where it did not move —, zeros where its
  * motion is not the matrix's to tell (deformed, moved by an offset, not drawn in the last image), which
  * the pass writes as a motion unknown. One matrix an item, written for every item on an image that
- * draws the pass; the world each item was drawn at is kept for the next.
+ * draws the pass; the world each item stands at is kept for the next, as the history's image's where
+ * that image drew the pass or was still (`LayerMotion.worldsAt`), every motion unknown else.
  *
  * The target (`LAYER_MOTION_FORMAT`, four bytes a pixel at the targets' size) is counted in the frame's
  * targets (`gpu.targetBytes`) and funded as it is made (`fundFrameTargets`): one the budget refuses is
- * not made, and the image follows no layer's motion, as before; it is freed with the frame's targets
+ * not made, and the image follows the scene's motion alone; it is freed with the frame's targets
  * (`disposeLayerMotion`) and once no layer is drawn or the temporal pass is off (`retireLayerMotion`).
  */
 /** The view uniform's words: the view-projection without jitter, then the render grid. */
@@ -43,18 +44,6 @@ const viewWords = new Float32Array(LAYER_MOTION_VIEW_BYTES / 4)
 /** Whether an item's world `now` is the one it was drawn at, `before`, word for word. */
 const sameWorld = (before: Float64Array | undefined, now: ArrayLike<number>) =>
   !!before && before.every((value, k) => value === now[k])
-
-/** Whether an item of `items` was drawn elsewhere in the last image than its world now, or not drawn
- *  then: none moved where no pose moved this image (`posesMoved`). */
-export function layersMoved(
-  items: readonly Pick<BlendGpuItem, 'matrix'>[],
-  drawnWorld: WeakMap<object, Float64Array>,
-  posesMoved: boolean,
-) {
-  if (!posesMoved) return false
-  for (const item of items) if (!sameWorld(drawnWorld.get(item), item.matrix.elements)) return true
-  return false
-}
 
 const world = new Float64Array(16),
   inverse = new Float64Array(16),
@@ -117,6 +106,7 @@ function layerMotionOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       height: 0,
       refused: undefined,
       drawnWorld: new WeakMap(),
+      worldsAt: -1,
       drawnAt: -1,
     }
     heldLayerMotion.set(rt.gpu, made)
@@ -182,29 +172,35 @@ function tableOf(made: LayerMotion, count: number) {
 
 /**
  * The layers' motion this image draws (`drawLayerMotion`): its target, its group and the items' table
- * written, where the temporal pass runs and the camera or an item moved since the last image; none
- * else, nothing written. The table's matrices and the view's are written to the queue here.
+ * written, where the temporal pass runs with a history and the image is not still (`Velocity.still`);
+ * none else, nothing written. The table's matrices and the view's are written to the queue here.
  */
 export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, run, blendState } = rt
   const state = gpu.temporal?.frame,
+    velocity = gpu.velocity,
     cam = run.gate.cam
-  if (!taaWanted(gpu) || !state?.hasHistory) return undefined
+  if (!taaWanted(gpu) || !state?.hasHistory || !velocity?.measured) return undefined
+  if (velocity.still) {
+    // Nothing moved: the worlds kept are this image's too.
+    const held = heldLayerMotion.get(gpu)
+    if (held) held.worldsAt = run.frame
+    return undefined
+  }
   const made = layerMotionOf(rt, device)
-  const items = blendState.blendGpu
-  const moved =
-    !cameraStood(state, cam) ||
-    layersMoved(items, made.drawnWorld, run.gpuSelection?.posesMoving ?? true)
-  if (!moved) return undefined
   const target = targetOf(rt, made)
   if (!target) return undefined
+  const items = blendState.blendGpu
   const { packed } = tableOf(made, items.length)
   const ints = blendState.itemInts,
     words = blendState.itemWords
+  // The worlds kept are the history's image's where it drew the pass or was still; else no motion is told.
+  const known = made.worldsAt === state.seen
   writeLayerMotions(packed, items, state.before.viewProjection, made.drawnWorld, (i) => {
     const base = i * words
-    return ints[base + ITEM_DEFORM_WORD] !== 0 || ints[base + ITEM_WPO_WORD] !== 0
+    return !known || ints[base + ITEM_DEFORM_WORD] !== 0 || ints[base + ITEM_WPO_WORD] !== 0
   })
+  made.worldsAt = run.frame
   device.queue.writeBuffer(made.table!, 0, packed.buffer, 0, items.length * LAYER_MOTION_ITEM_BYTES)
   viewWords.set(cam.viewProjection)
   const [width, height] = gpu.targetSize
