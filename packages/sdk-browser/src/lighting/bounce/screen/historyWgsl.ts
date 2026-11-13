@@ -1,6 +1,8 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel } from '../../../../../math/src/wgsl/projection.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { SCREEN_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { REFLECTION_CONSTANTS } from '../../reflections/constants.ts'
 import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 
 /**
@@ -114,6 +116,14 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
  * diffuse light and the pixel does not, or the other way round, where its normal lies further from `N` than the angle whose cosine is
  * `sp.scene.z` (another surface's: a wheel or a bumper stood there the image before), or where its weight is under `historyMinWeight`. The frames codes of the four
  * texels come with it. A point the image did not show, or no history at all (`SP_FLAG_TEMPORAL` down), has none.
+ *
+ * A STILL READ (`still`): a surface the camera alone carries onto a texel's centre, within `REFLECTION_STILL_READ` of it — a still view's,
+ * the change of jitter taken out. Where that texel kept another surface — at an edge, a window's frame, a facade's corner, the change of
+ * jitter puts the pixel on one surface one image and on the other the next, and its own texel holds the surface it showed last —, the
+ * history is read where the last image saw the point (`spFootprint` at its clip position through the last view-projection, the jitter left
+ * in): the texels round it that kept the pixel's surface, bilinearly. Without it such a pixel lost its history image after image and showed
+ * one image's noise at every image. The read stays a still one: it lies where the last image drew the point, and nothing is resampled
+ * image after image (the pixel's own texel is not read back through itself).
  */
 export const spHistory = (shading: number, depth: number, vectors: number) =>
   wgslBlock(
@@ -126,31 +136,22 @@ export const spHistory = (shading: number, depth: number, vectors: number) =>
       ndcToPixel,
     ],
     `const SP_HISTORY_MIN_WEIGHT:f32=${SCREEN_PROBE_CONSTANTS.historyMinWeight};
+const SP_STILL_READ:f32=${wgslF32(REFLECTION_CONSTANTS.REFLECTION_STILL_READ)};
 /** The four texels of the last image round a point (\`texel\` the first, then +x, +y, both), their weights and their
- *  frames codes. */
-struct SpHistory{texel:vec2i,weights:vec4f,codes:array<u32,4>,}
-fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
- let clip=reflectionView.radianceViewProj*vec4f(P,1.0);
- var out=SpHistory(vec2i(0),vec4f(0.0),array<u32,4>());
- let size=reflectionView.radiance.xy;
- if(clip.w<=0.0||!spFlag(SP_FLAG_TEMPORAL)){return out;}
- let motion=spMotionOf(vec2i(pixel),P,stillPast(clip));
- // The depth the last image kept the point at: where it stood then (\`before\`, a moving surface's last place), its device depth
- // turned to the view's, as the depths the image kept are. A surface that did not move by itself stood where it is.
- let stood=spStoodClip(motion,P,clip);
- if(stood.w<=0.0){return out;}
- let expected=reflectionLinearOfDevice(stood.z/stood.w);
- // A point the last image showed (inside its edges) is held to the footprint of a bilinear read that stays in the image, one guard band
- // — the sub-pixel grid the position is coded on, a 512th at the least — from the centres of its edge texels: the edge texel keeps its whole weight.
- let at=ndcToPixel(motion.ndc,size);
+ *  frames codes, and whether the read is a still one. */
+struct SpHistory{texel:vec2i,weights:vec4f,codes:array<u32,4>,still:bool,}
+/** The four texels of the last image (of \`size\` pixels) round the point at \`at\` (its pixels), each kept where it holds the surface: its
+ *  linear depth within \`threshold\` of \`expected\`, its normal within the angle of \`N\`, its kind \`foliage\`. A point the last image showed
+ *  (inside its edges) is held to the footprint of a bilinear read that stays in the image, one guard band — the sub-pixel grid the position
+ *  is coded on, a 512th at the least — from the centres of its edge texels: the edge texel keeps its whole weight. */
+fn spFootprint(at:vec2f,size:vec2f,expected:f32,threshold:f32,N:vec3f,foliage:bool)->SpHistory{
+ var out=SpHistory(vec2i(0),vec4f(0.0),array<u32,4>(),false);
  if(any(at<vec2f(0.0))||any(at>size)){return out;}
  let margin=max(exp2(-floor(log2(65535.0/size))),vec2f(1.0/512.0));
  let px=clamp(at-vec2f(0.5),margin,size-vec2f(1.0)-margin);
  let base=floor(px);
  let f=px-base;
  let blend=vec4f((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
- let facing=saturate(dot(N,viewToEye(P)));
- let threshold=expected*select(sp.scene.y,sp.scene.w,foliage)*mix(0.5,1.5,noise)/mix(0.1,1.0,facing);
  out.texel=vec2i(base);
  for(var i=0u;i<4u;i++){
   let t=out.texel+vec2i(i32(i&1u),i32(i>>1u));
@@ -165,6 +166,30 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
     }
    }
   }
+ }
+ return out;
+}
+fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
+ let clip=reflectionView.radianceViewProj*vec4f(P,1.0);
+ let none=SpHistory(vec2i(0),vec4f(0.0),array<u32,4>(),false);
+ let size=reflectionView.radiance.xy;
+ if(clip.w<=0.0||!spFlag(SP_FLAG_TEMPORAL)){return none;}
+ let motion=spMotionOf(vec2i(pixel),P,stillPast(clip));
+ // The depth the last image kept the point at: where it stood then (\`before\`, a moving surface's last place), its device depth
+ // turned to the view's, as the depths the image kept are. A surface that did not move by itself stood where it is.
+ let stood=spStoodClip(motion,P,clip);
+ if(stood.w<=0.0){return none;}
+ let expected=reflectionLinearOfDevice(stood.z/stood.w);
+ let facing=saturate(dot(N,viewToEye(P)));
+ let threshold=expected*select(sp.scene.y,sp.scene.w,foliage)*mix(0.5,1.5,noise)/mix(0.1,1.0,facing);
+ let at=ndcToPixel(motion.ndc,size);
+ var out=spFootprint(at,size,expected,threshold,N,foliage);
+ let off=at-vec2f(0.5)-round(at-vec2f(0.5));
+ out.still=all(motion.before==P)&&all(abs(off)<vec2f(SP_STILL_READ));
+ // A still read whose texel kept another surface: read where the last image saw the point.
+ if(out.still&&!any(out.weights>vec4f(0.0))){
+  out=spFootprint(ndcToPixel(clip.xy/clip.w,size),size,expected,threshold,N,foliage);
+  out.still=true;
  }
  return out;
 }
