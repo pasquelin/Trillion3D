@@ -1,5 +1,6 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { OwedImage } from '../../loop/slot.ts'
+import type { DeviceAccount } from '../../loop/deviceAccount.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import type { MeshEdges } from '../../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
@@ -200,9 +201,14 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  held for it (`../../loop/slot.ts`): made at the first image owed so, where the pace puts its
    *  images a refresh later; none on a page that never does, one compare a frame. */
   owed?: OwedImage
-  /** Images submitted whose GPU work the device has not finished: the loop draws no further one
-   *  past `DAG_READBACK_SLOTS` of them (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`). */
+  /** Main images submitted whose GPU work the device has not answered done: the loop's account of
+   *  the device reads it at each tick (`deviceAccount`). */
   gpuFramesInFlight: number
+  /** The loop's own account of the device's main images — when each ends by the pace's costs, how
+   *  late the answers come past that (`../../loop/deviceAccount.ts`) —, which admits the loop's
+   *  frames (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`): made at the first image the
+   *  device takes. */
+  deviceAccount?: DeviceAccount
   /** The device's answer for the main view's last submit, until the loop's feedback wait takes it. */
   submittedDone: Promise<void> | undefined
   /** The queue's submit count when `submittedDone` was asked: a later submit (a view drawn beside,
