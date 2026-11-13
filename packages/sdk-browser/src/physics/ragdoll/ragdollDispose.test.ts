@@ -76,3 +76,16 @@ test('a ragdoll its make fails on is told and left out, nothing of it kept; the 
   assert.notEqual(good.parts[0]._engine, -1, 'the other made')
   assert.equal(page.bodies.count.bodies, good.parts.length, 'no slot of it kept')
 })
+
+test("a ragdoll on a model the page lets go of, neither disposed nor destroyed — a closed world's —, goes with it (no module)", async () => {
+  const gone = (() => {
+    const page = ragdollPage()
+    const { ragdoll, model } = page.place()
+    page.frame()
+    return [new WeakRef(ragdoll), new WeakRef(model)]
+  })()
+  assert.ok(
+    await collectUntil(() => gone.every((held) => !held.deref())),
+    'its model and it collected',
+  )
+})

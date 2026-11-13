@@ -61,6 +61,7 @@ import {
   type Strike,
 } from './ragdollStrikes.ts'
 import { TuningControl } from './ragdollTune.ts'
+import { rootHeldList } from '../../../../sdk-core/src/world/animation/rootHeld.ts'
 import type {
   Ragdoll,
   RagdollActOptions,
@@ -79,8 +80,10 @@ import type {
   RagdollWeapon,
 } from './ragdollTypes.ts'
 
-/** Every ragdoll made and not disposed: what each physics session makes of those in its scene. */
-export const liveRagdolls = new Set<RagdollHandle>()
+/** Every ragdoll made and not disposed, held by its model (`rootHeldList`): what each physics
+ *  session makes of those in its scene. A model the page lets go of — a closed world's, its ragdoll
+ *  never disposed — takes its ragdoll with it. */
+export const liveRagdolls = rootHeldList((ragdoll: RagdollHandle) => ragdoll.model)
 
 /** What the session that made a ragdoll answers its calls with. */
 export interface RagdollSessionLink {
@@ -111,11 +114,10 @@ function frozenAsset(root: Object3D, asset: RagdollAsset): RagdollAsset {
 /** Refuses a second ragdoll on `root`: a root holds one, as a skeletal mesh component holds one
  *  physics asset, swapped in place (`setAsset`). */
 function refuseSecond(root: Object3D) {
-  for (const live of liveRagdolls)
-    if (live.model === root)
-      throw new RangeError(
-        `${skeletonOf(root).label} has a ragdoll: swap its asset (setAsset), or dispose it first.`,
-      )
+  if (liveRagdolls.on(root)?.size)
+    throw new RangeError(
+      `${skeletonOf(root).label} has a ragdoll: swap its asset (setAsset), or dispose it first.`,
+    )
 }
 
 /** A ragdoll on a skeleton (`Ragdoll`). */

@@ -17,6 +17,8 @@ import { createRagdollStates } from './ragdollStates.ts'
 
 /** The ragdolls of the session `c` (`SessionRagdolls`). */
 export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
+  // The live ragdolls a reconcile walks, copied (`liveRagdolls.copyInto`), and emptied after.
+  const live: (RagdollHandle | undefined)[] = []
   const made = new Map<RagdollHandle, Made>(),
     list: Made[] = []
   const ids = createSimulatedIds<Made>()
@@ -32,19 +34,23 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
   }
   return {
     reconcile() {
+      const n = liveRagdolls.copyInto(live, 0)
       // A ragdoll whose root is destroyed goes with it: no bone of it is left to pose.
-      for (const r of liveRagdolls) if (!r.model._alive) r.dispose()
+      for (let i = 0; i < n; i++) if (!live[i]!.model._alive) live[i]!.dispose()
       for (let i = list.length - 1; i >= 0; i--) {
         const m = list[i]
         if (!wanted(m.ragdoll)) drop(m, false)
         else if (m.remakes !== m.ragdoll._remakes) drop(m, true)
       }
-      for (const r of liveRagdolls) {
+      for (let i = 0; i < n; i++) {
+        const r = live[i]!
         const m = !made.has(r) && wanted(r) ? makeMade(c, ids, r) : null
         if (!m) continue
         made.set(r, m)
         list.push(m)
       }
+      // Its slots emptied: a ragdoll let go is not held there.
+      live.fill(undefined, 0, n)
     },
     frame(t, waiting, steps, seconds, eye, reach) {
       if (!list.length) return false
