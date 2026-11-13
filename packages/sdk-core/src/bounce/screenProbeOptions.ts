@@ -197,10 +197,13 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 10 */
     screenProbeMaxRayIntensity: positive('screenProbeMaxRayIntensity', 10),
     /** Whether a pixel's indirect light is blended with its history, reprojected through the last
-     *  image's view; false, each image stands alone. @defaultValue true */
+     *  image's view; false, each image stands alone — and, holding no image of history, every pixel
+     *  is shown through the young history's filter, its neighbours' mean, never its raw noise.
+     *  @defaultValue true */
     screenProbeTemporal: flag('screenProbeTemporal', true),
     /** Whether the probes' history is cleared at every image, for debugging: each image then stands
-     *  alone, as after a camera cut. @defaultValue false */
+     *  alone, as after a camera cut, every pixel shown through the young history's filter (its
+     *  neighbours' mean, never its raw noise). @defaultValue false */
     screenProbeClearHistoryEveryFrame: flag('screenProbeClearHistoryEveryFrame', false),
     /** Whether the probes are the slow reference of the indirect light: tiles of 16 pixels, 32 rays
      *  along a probe's side (workgroups of 1024 threads: a device granting fewer refuses the
@@ -393,7 +396,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  default), where the last image's probes were found round the probe: the history holds
      *  1 / (1 − weight) images at most, rounded (two by default), and a younger one weighs the
      *  images it holds; 0 is the new radiance alone, 1 or more the longest history the filter
-     *  counts; used only with screenProbeTemporalFilterProbes. @defaultValue 0.5 */
+     *  counts (2048 images); used only with screenProbeTemporalFilterProbes. Changed meaning
+     *  (#1598): a weight was the history's share at every image, the new radiance's the rest, and
+     *  1 or more kept the history alone; it now gives the images counted, 1 / (1 − weight) — 0.5,
+     *  the default, the same two. @defaultValue 0.5 */
     screenProbeTemporalFilterProbesHistoryWeight: number(
       'screenProbeTemporalFilterProbesHistoryWeight',
       0.5,
