@@ -3,8 +3,7 @@
 // uncovered over the frames after it, the still views' flicker —, the thresholds, the pictures
 // kept, and the floor two plays of one path stand on.
 import { table } from '../../core/table.ts'
-import { sum } from '../../../packages/math/src/scalar/quantile.ts'
-import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import type { AaNumber } from './ghostJudge.ts'
 import type { GhostBlock } from './ghostRun.ts'
 import { spread } from './summary.ts'
 
@@ -81,10 +80,49 @@ function pathLines({ segment, plays: judged, kept }: GhostBlock['paths'][number]
   ]
 }
 
+/** The captures of the A/A floor listed, the worst first. */
+const AA_ROWS = 8
+
+/** Where a number of the floor is at its largest: its capture and its play. */
+const at = ({ shot, play }: AaNumber) => `\`${shot}\`, play ${play}`
+
+/** The A/A floor: what the plays past the first differ from the first by over every capture — how
+ *  many, how many pixels, and the size of it, the image error's mean and 95th percentile, each its
+ *  mean over the captures and its largest, named —; then the captures that differ most. */
+function floorLines({ floor, aa }: GhostBlock) {
+  if (!floor) return ['A/A floor: one play, none read (`--repeat 2` or `--ghost-aa`).', '']
+  const { captures, differing, pixels, mean, p95 } = floor
+  const worst = aa
+    .flatMap(({ shot, differing: held, mean: means, p95: highs }) =>
+      held.map((count, k) => ({ shot, play: k + 2, count, mean: means[k], p95: highs[k] })),
+    )
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.mean - a.mean)
+    .slice(0, AA_ROWS)
+  return [
+    `A/A floor: ${differing} of ${captures} captures differ from the first play’s (0 expected), ${pixels} pixels at most. Their image error, the floor every other number stands on: mean ${digits(mean.mean)} over the captures, ${digits(mean.worst)} at most (${at(mean)}); 95th percentile ${digits(p95.mean)} over them, ${digits(p95.worst)} at most (${at(p95)}).`,
+    '',
+    ...(worst.length
+      ? [
+          table(
+            ['capture', 'play', 'pixels', 'mean', 'p95'],
+            worst.map((row) => [
+              row.shot,
+              String(row.play),
+              String(row.count),
+              digits(row.mean),
+              digits(row.p95),
+            ]),
+          ),
+          '',
+        ]
+      : []),
+  ]
+}
+
 /** The Markdown lines of a run's ghost block; none for a run that is no ghost run. */
 export function ghostSection(block: GhostBlock | null | undefined) {
   if (!block) return []
-  const differing = block.aa.flatMap(({ differing: pixels }) => pixels)
   return [
     '## Ghost',
     '',
@@ -118,11 +156,8 @@ export function ghostSection(block: GhostBlock | null | undefined) {
           '',
         ]
       : []),
-    differing.length
-      ? `A/A floor: ${differing.filter(Boolean).length} of ${differing.length} captures differ from the first play’s; ${maxOf(differing)} pixels at most, ${sum(differing)} in all (0 expected).`
-      : 'A/A floor: one play, none read (`--repeat 2` or `--ghost-aa`).',
-    '',
-    'How to read: each error is the LDR-FLIP of a pixel of the live image against the reference of the same instant, 0 identical to 1. A frame’s mean, 95th percentile and worst pixel; over the path, `frame.<number>.<mean|p95|worst>` spreads each over the frames. `in mask`: the mean error inside what the frame uncovered since the one before (the references’ depths, a window’s first frame); `window.<mean|worst>.<k>`: that error k frames later, over the windows — what the image still remembers of what moved. `still.overN`: the share of pixels of a still view whose second difference over three frames passes N levels of 255 — flicker. The spread is the most the plays differ by; the A/A floor is what two plays of one path differ by, pixel for pixel.',
+    ...floorLines(block),
+    'How to read: each error is the LDR-FLIP of a pixel of the live image against the reference of the same instant, 0 identical to 1. A frame’s mean, 95th percentile and worst pixel; over the path, `frame.<number>.<mean|p95|worst>` spreads each over the frames. `in mask`: the mean error inside what the frame uncovered since the one before (the references’ depths, a window’s first frame); `window.<mean|worst>.<k>`: that error k frames later, over the windows — what the image still remembers of what moved. `still.overN`: the share of pixels of a still view whose second difference over three frames passes N levels of 255 — flicker. The spread is the most the plays differ by; the A/A floor is what two plays of one path differ by — each capture of a play past the first held to the first play’s, its pixels and its image error read as a live image’s against its reference: an error under the floor is no measure.',
     '',
   ]
 }

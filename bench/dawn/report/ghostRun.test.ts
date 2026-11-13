@@ -115,14 +115,29 @@ test('the first play’s worst frames are kept as pictures, the mask beside the 
   assert.ok(readdirSync(ghost.folder).some((file) => /^walk-\d-frame1-mask\.png$/.test(file)))
 })
 
-test('the A/A floor counts the pixels each play differs from the first by', (t) => {
+test('the A/A floor counts the pixels each play differs from the first by, and sizes it', (t) => {
   const { references, segments, ghost } = run(t)
-  const { aa } = ghostBlock({ segments }, { ...ghost, mode: 'aa' }, references)
+  const { aa, floor } = ghostBlock({ segments }, { ...ghost, mode: 'aa' }, references)
   const walk = aa.filter(({ shot }) => shot.startsWith('walk'))
   assert.deepEqual(
     walk.map(({ differing }) => differing),
     [[0], [0], [1]],
   )
+  const [, , white] = walk
+  for (const { mean, p95 } of walk.slice(0, 2))
+    assert.deepEqual([mean, p95], [[0], [0]], 'a capture equal to the first play’s: no error')
+  assert.ok(white.mean[0] > 0, 'the white pixel, its image error')
+  assert.ok(white.p95[0] >= white.mean[0])
+  // Over the six captures held (the path's three, the still view's three): one differs.
+  assert.deepEqual([floor?.captures, floor?.differing, floor?.pixels], [6, 1, 1])
+  assert.deepEqual(
+    [floor?.mean.worst, floor?.mean.shot, floor?.mean.play],
+    [white.mean[0], 'walk-f00002', 2],
+  )
+  assert.equal(floor?.mean.mean, white.mean[0] / 6, 'the mean over every capture held')
+  assert.equal(floor?.p95.worst, white.p95[0])
+  const alone = { segments: [{ ...segments[0], captures: [segments[0].captures[0]] }] }
+  assert.equal(ghostBlock(alone, { ...ghost, mode: 'aa' }, references).floor, null)
 })
 
 test('the path’s thresholds are set by its first run, then held: a worse run fails by name', (t) => {
