@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/drawnQuality.ts'
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
-import { askQuality } from '../../dawn/runs/benchQuality.ts'
+import { qualityOptions } from '../../dawn/runs/benchQuality.ts'
 import {
   benchEnvironment,
   levelsAcross,
@@ -138,17 +138,14 @@ function environmentOf(line: string) {
   return env
 }
 
-/** Each group's level the Node bench draws under `env` (`askQuality`): the level set over the
- *  preset, else the preset's. */
+/** Each group's level the Node bench makes a page's world at under `env` (`qualityOptions`): the
+ *  level set over the preset, else the preset's. */
 function nodeLevels(env: Record<string, string>) {
-  const over = new Map<string, string>()
-  const quality = {
-    preset: undefined as unknown,
-    set: (group: string, level: string) => void over.set(group, level),
+  const { quality } = qualityOptions({}, env) as {
+    quality: { preset: string; groups: Record<string, string> }
   }
-  askQuality(quality, env)
   return Object.fromEntries(
-    QUALITY_GROUPS.map((group) => [group, over.get(group) ?? String(quality.preset)]),
+    QUALITY_GROUPS.map((group) => [group, quality.groups[group] ?? quality.preset]),
   )
 }
 

@@ -1,21 +1,20 @@
 // The quality a play runs at, over the page's own: `BENCH_QUALITY`, a preset's name or `auto` (the
 // engine's own rule, `world.quality.preset`), and `BENCH_QUALITY_GROUPS`, the levels some groups ran
-// at in a browser — `{"shadows":"fine","indirectLight":"max"}` —, each set over the preset as a page
-// sets one (`world.quality.set`), which no preset and no hardware benchmark then changes: a play
-// draws what a browser showed, whatever the benchmark finds in Node. The play says every group's
-// level it ran at (`qualityLevels`).
+// at in a browser — `{"shadows":"fine","indirectLight":"max"}`, the line the site play prints
+// (`bench/runner/sitePlay/quality.ts` `benchEnvironment`) taken as it is. Both are in place as the
+// page's world is made (`qualityOptions`, `../page/benchWorld.ts`), before the page's script goes
+// on, as a browser's benchmark result is: what the page sets afterwards holds, and what it set with
+// the world is written again over the groups' levels (`keepPageSettings`). No benchmark changes a
+// group set so. The play says every group's level it ran at (`qualityLevels`).
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
+import { memberOf } from '../../../packages/sdk-core/src/runtime/settingFamilies.ts'
 
-/** What a play reads and writes of its world's quality (`world.quality`). */
-export type PlayQuality = {
-  preset?: unknown
-  set?(group: string, level: string): void
-  get?(group: string): string
-}
+/** What a play reads of its world's quality (`world.quality`). */
+export type PlayQuality = { preset?: unknown; get?(group: string): string }
 
 /** The levels `BENCH_QUALITY_GROUPS` asks, by group: none where it is unset; refused by name where
  *  it is no JSON object of levels. A group or a level the engine does not name is refused by the
- *  engine's own check, by name, when it is set. */
+ *  engine's own check, by name, when the world is made. */
 export function qualityGroups(text: string | undefined): Record<string, string> {
   if (!text) return {}
   let read: unknown = null
@@ -32,11 +31,51 @@ export function qualityGroups(text: string | undefined): Record<string, string> 
   return read as Record<string, string>
 }
 
-/** Writes the quality `env` asks over the page's: the preset, then each group's level over it. */
-export function askQuality(quality: PlayQuality, env: NodeJS.ProcessEnv) {
-  if (env.BENCH_QUALITY) quality.preset = env.BENCH_QUALITY
-  for (const [group, level] of Object.entries(qualityGroups(env.BENCH_QUALITY_GROUPS)))
-    quality.set?.(group, level)
+/** The page's world options with the quality `env` asks over the page's own quality: its preset,
+ *  and each group's level over it (`quality.groups`), the world made at them. */
+export function qualityOptions(options: Record<string, unknown>, env: NodeJS.ProcessEnv) {
+  const groups = qualityGroups(env.BENCH_QUALITY_GROUPS)
+  if (!env.BENCH_QUALITY && !Object.keys(groups).length) return options
+  const own = (options.quality ?? {}) as { groups?: Record<string, string> }
+  const preset = env.BENCH_QUALITY ? { preset: env.BENCH_QUALITY } : {}
+  return { ...options, quality: { ...own, ...preset, groups: { ...own.groups, ...groups } } }
+}
+
+/** What a world offers to keep the page's settings: its quality's table — each group's settings at
+ *  each level, and the family of each setting (`world.quality.levels()`) —, and its families'
+ *  writers by member (`world.shadows = {…}`). */
+type KeptWorld = Record<string, unknown> & {
+  quality?: {
+    levels?(): {
+      groups: Record<string, Record<string, Record<string, unknown>>>
+      families: Record<string, string>
+    }
+  }
+}
+
+/**
+ * Writes again, through its family (`world.shadows = { shadowNearLevels: 2 }`), each setting the
+ * page made its world with that belongs to a group `env` sets over the preset: a group set over the
+ * preset writes every setting of its own (`world.quality.set`), the page's among them, which in a
+ * browser hold over the levels its benchmark gave. Refused by name by an engine whose quality lists
+ * no levels.
+ */
+export function keepPageSettings(
+  world: KeptWorld,
+  options: Record<string, unknown>,
+  env: NodeJS.ProcessEnv,
+) {
+  const named = Object.keys(qualityGroups(env.BENCH_QUALITY_GROUPS))
+  if (!named.length) return
+  const levels = world.quality?.levels?.()
+  if (!levels)
+    throw new Error(
+      "BENCH_QUALITY_GROUPS: this engine's world.quality lists no levels: the page's settings cannot be kept over them",
+    )
+  for (const group of named)
+    for (const name of Object.keys(levels.groups[group]?.max ?? {}))
+      if (Object.hasOwn(options, name))
+        world[memberOf(levels.families[name])] = { [name]: options[name] }
 }
 
 /** Every group's level the world draws at, as the play says it. */

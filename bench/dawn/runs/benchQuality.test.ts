@@ -1,46 +1,24 @@
-// The quality a play runs at: the preset `BENCH_QUALITY` asks, then each group's level
-// `BENCH_QUALITY_GROUPS` sets over it, as a page sets one; a groups' list that is no JSON object of
-// levels refused by name; every group's level said; and the quality a ghost's references are held
-// to, the groups in one order whatever the order asked.
+// The quality a play runs at: the world made with the preset `BENCH_QUALITY` asks over the page's,
+// each group's level `BENCH_QUALITY_GROUPS` sets over it beside the page's own; nothing where none is
+// asked; a groups' list that is no JSON object of levels refused by name; every group's level said;
+// and the quality a ghost's references are held to, the groups in one order whatever the order asked.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
-import { askQuality, qualityAsked, qualityGroups, qualityLevels } from './benchQuality.ts'
+import { qualityAsked, qualityGroups, qualityLevels, qualityOptions } from './benchQuality.ts'
 
-/** A world's quality as the play sees it: its preset, the groups set over it, each written in
- *  turn. */
-function worldQuality() {
-  const written: string[] = []
-  const levels = new Map<string, string>()
-  const quality = {
-    get preset() {
-      return 'auto'
-    },
-    set preset(preset: unknown) {
-      written.push(`preset ${preset}`)
-    },
-    set(group: string, level: string) {
-      written.push(`${group} ${level}`)
-      levels.set(group, level)
-    },
-    get: (group: string) => levels.get(group) ?? 'max',
-  }
-  return { quality, written }
-}
-
-test('the preset asked is written, then each group’s level over it; nothing where none is asked', () => {
-  const { quality, written } = worldQuality()
-  askQuality(quality, {
-    BENCH_QUALITY: 'fine',
-    BENCH_QUALITY_GROUPS: '{"shadows":"max","indirectLight":"balanced"}',
+test('the world is made at the preset asked, each group asked over it beside the page’s own', () => {
+  const page = { controls: 'orbit', quality: { preset: 'smooth', groups: { foliage: 'fine' } } }
+  const env = { BENCH_QUALITY: 'max', BENCH_QUALITY_GROUPS: '{"shadows":"fine"}' }
+  assert.deepEqual(qualityOptions(page, env), {
+    controls: 'orbit',
+    quality: { preset: 'max', groups: { foliage: 'fine', shadows: 'fine' } },
   })
-  assert.deepEqual(written, ['preset fine', 'shadows max', 'indirectLight balanced'])
-  const said = qualityLevels(quality)
+  assert.equal(qualityOptions(page, {}), page, 'nothing asked: the page’s own')
+  const levels = new Map([['shadows', 'fine']])
+  const said = qualityLevels({ get: (group) => levels.get(group) ?? 'max' })
   assert.deepEqual(Object.keys(said), [...QUALITY_GROUPS], 'every group said')
-  assert.deepEqual([said.shadows, said.indirectLight, said.textures], ['max', 'balanced', 'max'])
-  const untouched = worldQuality()
-  askQuality(untouched.quality, {})
-  assert.deepEqual(untouched.written, [])
+  assert.deepEqual([said.shadows, said.textures], ['fine', 'max'])
 })
 
 test('a groups’ list that is no JSON object of levels is refused by name', () => {

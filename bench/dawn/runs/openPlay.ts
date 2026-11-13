@@ -16,7 +16,7 @@ import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { finishScript } from '../page/pageScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
-import { askQuality, qualityLevels, type PlayQuality } from './benchQuality.ts'
+import { qualityLevels, type PlayQuality } from './benchQuality.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -53,9 +53,8 @@ export async function openPlay(options: BenchOptions) {
   type Hardware = { groups?: unknown; gpu?: unknown } | null
   type Quality = PlayQuality & { hardware?: Hardware; benchmark?: () => Promise<Hardware> }
   const quality = (world as unknown as { quality?: Quality }).quality
-  // A comparison with another engine pins the preset its reference runs at (`BENCH_QUALITY`, e.g. `max`), over the page's and the benchmark's;
-  // a browser's levels pin groups over it (`BENCH_QUALITY_GROUPS`, `benchQuality.ts`).
-  if (quality) askQuality(quality, process.env)
+  // The preset a run pins (`BENCH_QUALITY`) and a browser's levels over it (`BENCH_QUALITY_GROUPS`)
+  // were set as the page made its world, before its script went on (`../page/benchWorld.ts`).
   const found =
     quality?.preset === 'auto' && !quality.hardware && quality.benchmark
       ? await quality.benchmark()
