@@ -7,7 +7,7 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { overdue } from '../framePace.ts'
 import { PAUSE_MS } from '../refreshClock.ts'
 import { placedOver } from '../io/displayRead.ts'
-import { presentAtSlot } from './slot.ts'
+import { presentAtSlot, presentWhileHeld } from './slot.ts'
 import { CADENCE } from './cadenceTally.ts'
 
 /**
@@ -93,10 +93,15 @@ function leftOutBy(rt: WebgpuPagesRuntime, at: number, slotted: boolean, alone: 
  * drawn beside it. Only the main view's loop frames: an explicit render, a capture or another view
  * always draws. Each such tick puts a paced image on the canvas at its slot, and sends a frame held
  * behind it (`presentAtSlot`). Each tick read is counted, and each left out by what left it out
- * (`ScaleControl.tally`, `leftOutBy`).
+ * (`ScaleControl.tally`, `leftOutBy`). A tick a capture holds (`holdsWebgpuFrame`) still puts the
+ * main view's image on the canvas at its slot (`presentWhileHeld`).
  */
 export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
-  if (rt.views.active !== rt.views.main || rt.capture.capturing) return false
+  if (rt.capture.capturing) {
+    presentWhileHeld(rt, frameStart())
+    return false
+  }
+  if (rt.views.active !== rt.views.main) return false
   const at = frameStart(),
     { scale } = rt.views.main
   // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.

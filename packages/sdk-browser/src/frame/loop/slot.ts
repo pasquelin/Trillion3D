@@ -284,6 +284,35 @@ export function releaseHeld(rt: WebgpuPagesRuntime) {
 
 readsAfterHeld(releaseHeld)
 
+/**
+ * THE SLOT AS A CAPTURE TAKES IT (`../io/captureAside.ts`), which holds the loop's frames for its
+ * length: the image owed is put on the canvas and the frame held behind it sent (`release`) —
+ * nothing the capture draws reaches the device ahead of the held work —; with none owed, the image
+ * due at its slot is put on at once, as a tick left out past that slot puts it (`presentAtSlot`).
+ * Never both in one task: the canvas shows the last image a task put on it, and the owed one, put
+ * on before the held frame's, would never be seen. The held frame's image goes on at its own slot,
+ * which the ticks the capture holds reach (`presentWhileHeld`).
+ */
+export function presentForCapture(rt: WebgpuPagesRuntime) {
+  const { owed } = rt.run
+  if (!owed || !Number.isFinite(owed.due)) return presentAtSlot(rt, Infinity, true, false, false)
+  release(rt, owed)
+  rt.views.main.scale.flight.begun = NaN
+}
+
+/** `presentAtSlot` at a tick left out at `at`, made once (`presentWhileHeld`). */
+const presentLeftOut = (rt: WebgpuPagesRuntime, at: number) =>
+  presentAtSlot(rt, at, true, true, true)
+
+/** A tick the loop reads at `at` while a capture holds its frames (`interactiveFrame.ts`): the main
+ *  view's image owed or due at its slot is put on the canvas once due, as at a tick left out
+ *  (`presentAtSlot`), judged in the main view's state while the capture draws its own — no image
+ *  drawn waits out the capture (`presentForCapture`). */
+export function presentWhileHeld(rt: WebgpuPagesRuntime, at: number) {
+  if (rt.views.active === rt.views.main) presentLeftOut(rt, at)
+  else onView(rt, rt.views.main, presentLeftOut, at)
+}
+
 /** The session goes: a held frame is dropped unsent (`abandonFrameEncoder`), nothing owed. */
 export function dropOwed(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
