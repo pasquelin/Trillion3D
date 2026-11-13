@@ -322,6 +322,7 @@ function writeImageParameters(
     rays,
     hitLight,
     exposure: preExposureOf(rt).exposure,
+    historyView: rt.run.diagnostic === 'screen-probe-history-frames',
   })
 }
 

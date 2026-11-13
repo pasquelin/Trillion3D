@@ -210,6 +210,18 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  return word;
 }`
 
+/** THE VIEW OF THE HISTORY'S FRAMES (`'screen-probe-history-frames'`, `SP_FLAG_HISTORY_VIEW`): the words the lighting reads of a pixel of
+ *  shading `shading` whose light holds `frames` and occlusion `occlusionFrames` (`spHistoryFramesWord`) — its light the frames its light holds
+ *  over the longest in red, its occlusion's in green, one in blue where the young history's filter stands in for its history (a count under
+ *  `spYoungSettled`), all under the lighting's exposure, which the view of the bounced light multiplies back (`bounceIrradiance`; held to
+ *  what the small floats hold); its occlusion all open, along its normal, so that the view reads its light. */
+const SP_HISTORY_FRAMES = `fn spHistoryFramesWord(shading:vec2u,frames:f32,occlusionFrames:f32)->vec4u{
+ let longest=f32(sp.counts.x);
+ let young=select(0.0,1.0,min(frames,occlusionFrames)<spYoungSettled());
+ let counts=vec3f(frames/longest,occlusionFrames/longest,young)/max(view.lightParams.w,1e-6);
+ return vec4u(packLight(counts),0u,0u,spBentPack(normalize(spShadingNormal(shading.x))));
+}`
+
 /** The direction of the open sky the filtered occlusion keeps: with the bent normal, the direction of the weighed sum of the neighbours'
  *  (the pixel's normal where they cancel); else the pixel's own (its normal where it holds none), as the temporal pass writes it. */
 const spYoungDirection = (bentNormal: boolean) =>
@@ -231,8 +243,9 @@ fn spListedTile(wg:vec3u,groups:vec3u)->SpListedTile{
 )
 
 /** The pass over the young tiles: a workgroup a tile of the list, its mark cleared; each pixel whose words are set aside (`spAside`, the
- *  one bit the temporal pass wrote) keeps its history's words aside and is given the words its filter makes; any other keeps the words
- *  the temporal pass wrote, and is not read past its shading word. */
+ *  one bit the temporal pass wrote) keeps its history's words aside and is given the words its filter makes — its counts, while the view
+ *  of the history's frames is drawn (`spHistoryFramesWord`); any other keeps the words the temporal pass wrote, and is not read past its
+ *  shading word. */
 const SP_YOUNG_ENTRY = `@group(0) @binding(${B.filtered}) var filteredOut:texture_storage_2d<${F.history},write>;
 @group(0) @binding(${B.aside}) var asideOut:texture_storage_2d<${F.history},write>;
 @compute @workgroup_size(SP_GROUP,SP_GROUP)
@@ -247,7 +260,13 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  if(!spAside(shading.y)){return;}
  let own=SpHeld(textureLoad(wordsIn,at,0),shading,spKeptDepth(at));
  textureStore(asideOut,at,own.word);
- textureStore(filteredOut,at,spYoungFiltered(at,own,spFramesHeld(shading.y),spOcclusionFramesHeld(shading.y)));
+ let frames=spFramesHeld(shading.y);
+ let occlusionFrames=spOcclusionFramesHeld(shading.y);
+ if(spFlag(SP_FLAG_HISTORY_VIEW)){
+  textureStore(filteredOut,at,spHistoryFramesWord(own.shading,frames,occlusionFrames));
+  return;
+ }
+ textureStore(filteredOut,at,spYoungFiltered(at,own,frames,occlusionFrames));
 }`
 
 /**
@@ -297,6 +316,7 @@ const SP_YOUNG = (bentNormal: boolean) =>
       SP_YOUNG_OWN,
       SP_YOUNG_TAP,
       SP_YOUNG_FILTER,
+      SP_HISTORY_FRAMES,
       SP_YOUNG_ENTRY,
     ].join('\n'),
   )
