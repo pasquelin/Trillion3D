@@ -175,10 +175,11 @@ const measureEnergyText = (rows: LaneRows, p: Precision) => {
 
 /** What the shading rejection measures of a frame's history against the image
  *  (`measureRejection`): the rejection, the clamp's lift, and, only while an analysis view is shown
- *  (`analysisShown`), the rejection without the flicker error's widening and the raw one. The
- *  history's own error is its store's, `guideFormat` (`guideErrorWgsl`). */
+ *  (`analysisShown`), the rejection without the flicker error's widening and the raw one. */
 const measureText = (rows: LaneRows, p: Precision) =>
   `\n${[measureHeadText(rows, p), measureRelaxText(rows, p), measureEnergyText(rows, p)].join('\n')}`
+/** The measure's block: the history's own error is that of its store, `guideFormat`
+ *  (`guideErrorWgsl`). */
 const measureWgsl = (
   rows: LaneRows,
   p: Precision,
@@ -498,12 +499,12 @@ const entryText = (
  *   32 bits, the image blended with the history the pixel keeps at the rejection's blend factor — at
  *   least the factor a whole history takes the image at, in full where the history is rejected or
  *   disoccluded —, rounded stochastically onto the grid of `guideFormat` (`HistoryFormats.guide`) by
- *   a draw of the grid texel and the image's rank, beside the reprojection edge. The clamp's lift: none where disoccluded and not
- *   resurrected, else the least of the clamp's lift, the reprojection edge and the kept history's
- *   edges over the 3×3; the validity's drop as far as the clamp holds; the bits the passes after it
- *   read (`REJECTION_BITS`): whether the frame to resurrect from holds the history better, whether
- *   the history is rejected below a quarter. An analysis view's words in place of the rejection's
- *   own.
+ *   a draw of the grid texel and the noise clock's index, beside the reprojection edge. The clamp's
+ *   lift: none where disoccluded and not resurrected, else the least of the clamp's lift, the
+ *   reprojection edge and the kept history's edges over the 3×3; the validity's drop as far as the
+ *   clamp holds; the bits the passes after it read (`REJECTION_BITS`): whether the frame to
+ *   resurrect from holds the history better, whether the history is rejected below a quarter. An
+ *   analysis view's words in place of the rejection's own.
  * The image's colour, the translucency, the reprojection word and the shading histories are loaded
  * once per texel of the tile; the flicker measure's error, the marks and the thin geometry mask where
  * the steps that read them run — the thin geometry on the render texels alone, where it runs.
