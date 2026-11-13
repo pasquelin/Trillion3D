@@ -110,6 +110,25 @@ const out = measureOutput('bench-gpu')
 mkdirSync(out, { recursive: true })
 const variant = options.profileName === 'desktop' ? '' : `-${options.profileName}`
 const stem = join(out, `${stamp()}-${options.name}-${options.scenario.name}${variant}`)
+// The path's anchor (`report/ghostAnchor.ts`): written again from the references when asked, and
+// nothing played nor checked — it reads their images alone —; else every ghost run's images are
+// held to it before any is judged.
+const anchorRun = options.ghost
+  ? {
+      file: anchorFile(options.name, options.scenario.name),
+      page: options.name,
+      path: options.scenario.name,
+      commit: [...(truths?.values() ?? [])][0]?.commit ?? options.engine.commit,
+      live: options.ghost === 'aa',
+      setsThresholds:
+        options.ghost === 'judged' && !existsSync(thresholdsFile(options.name, options.scenario.name)),
+    }
+  : null
+if (anchorRun && options.ghostAnchorWrite) {
+  for (const line of rewriteAnchor(anchorRun, seenOf(truths!.values()), `${stem}-anchor`))
+    console.error(`[bench] ${line}`)
+  process.exit(0)
+}
 // Every play reads the engine the run resolved — a commit is exported once, by the run —, the
 // scenario the run wrote once, and its page, checked unchanged around every play (`runInputs.ts`).
 const scenario = frozenScenario(options.scenario, options.scenarioArg, stem)
@@ -136,24 +155,6 @@ const inputs = [
   ),
 ]
 for (const line of inputs) console.error(`[bench] ${line}`)
-// The path's anchor (`report/ghostAnchor.ts`): written again from the references when asked, and
-// nothing played; else every ghost run's images are held to it before any is judged.
-const anchorRun = options.ghost
-  ? {
-      file: anchorFile(options.name, options.scenario.name),
-      page: options.name,
-      path: options.scenario.name,
-      commit: [...(truths?.values() ?? [])][0]?.commit ?? options.engine.commit,
-      live: options.ghost === 'aa',
-      setsThresholds:
-        options.ghost === 'judged' && !existsSync(thresholdsFile(options.name, options.scenario.name)),
-    }
-  : null
-if (anchorRun && options.ghostAnchorWrite) {
-  for (const line of rewriteAnchor(anchorRun, seenOf(truths!.values()), `${stem}-anchor`))
-    console.error(`[bench] ${line}`)
-  process.exit(0)
-}
 if (anchorRun)
   console.error(
     `[bench] anchor: ${existsSync(anchorRun.file) ? anchorRun.file : `none for this path (${anchorRun.file}): its images will be held to nothing`}`,
