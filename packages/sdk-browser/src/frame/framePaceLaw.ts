@@ -84,7 +84,8 @@ function heldFrom(
 /**
  * The least spacing whose images are each shown `delay` refreshes after their frame began, with
  * `margin` ms to spare or the presents of a longer run (`spareOf`); Infinity where none. Its least
- * is its work and margin, 1 at least.
+ * is its work and margin, 1 at least — a fraction's; a whole spacing is weighed apart, on what it
+ * gives back (`wholeHolds`).
  *
  * - From `delay − 1` — a whole spacing, each image put on the canvas at the next frame's tick, before
  *   its work — to `delay`, each image put on the canvas the tick before the next frame can begin,
@@ -112,14 +113,33 @@ function leastIn(
   if (held) return heldIn(delay, least, r, period, margin, slotted)
   const n = delay - 1
   if (slotted && fits(r, n, period)) {
-    const room = delay * period - lateBy(r, n, period) - r.cpu - r.gpu,
-      s = windowsFrom(Math.max(least, n), r, room, period, margin)
+    const room = delay * period - lateBy(r, n, period) - r.cpu - r.gpu
+    if (wholeHolds(n, r, room, period, margin)) return n
+    const s = windowsFrom(Math.max(least, n), r, room, period, margin)
     if (s < delay) return s
   }
   // The whole spacing `delay`, every interval its length.
   if (!fits(r, delay, period)) return Infinity
   const room = delay * period - lateBy(r, delay, period) - r.cpu - r.gpu
+  if (wholeHolds(delay, r, room, period, margin)) return delay
   return windowsFrom(Math.max(least, delay), r, room, period, margin) <= delay ? delay : Infinity
+}
+
+/**
+ * Whether the whole spacing `w` — every frame begun `w` refreshes after the last — holds `r`, each
+ * image ending `room` ms before its slot with `margin` to spare (`spareOf`), whatever a fraction's
+ * least asks a frame (`leastIn`). Its intervals are all one length: no run of short intervals waits
+ * for a long one to pay it back, the margin a fraction's frame gives back for (`windows`). Each frame
+ * gives back what `w` refreshes leave over its work and its present, `give`; a run of `j` frames
+ * read high owes `√j · (high − mean)` over their means (`chained`), and `√j · h − j · give` is at
+ * most `h² / 4·give` over every run: held where that and the spare fit the room. None where nothing
+ * is given back. 16.1 ms at 120 Hz: two refreshes give back 0.32 ms a frame, 1 ms refused them.
+ */
+function wholeHolds(w: number, r: Reading, room: number, period: number, margin: number) {
+  const give = w * period - r.gpuMean - PRESENT_MS + ROUNDING_MS,
+    h = r.gpu - r.gpuMean
+  if (!(give > 0) || lacks(w * period, r.work + PRESENT_MS)) return false
+  return !lacks(room, (h * h) / (4 * give) + spareOf(0, margin))
 }
 
 /** Whether the script's mean holds an interval of `k` refreshes. */
