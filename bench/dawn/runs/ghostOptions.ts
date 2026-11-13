@@ -1,0 +1,101 @@
+// What a ghost run is asked (#1598): how much the live image keeps a memory of what moved. One play
+// draws the path's reference (`--ghost`): at each frame its plan captures, the world standing, the
+// engine's reference mode at the play's own quality and settings, 64 samples, no history of the
+// image; a live play is held to it (`--ghost-from <dir>`), or two live plays to each other
+// (`--ghost-aa`: the floor of what two plays of one path differ by, 0 expected).
+import type { ParseArgsOptionsConfig } from 'node:util'
+import { join } from 'node:path'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { QUALITY_PRESETS } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
+import type { Scenario } from './scenario.ts'
+import { readEvery, readWindows, withPlans } from './shots.ts'
+
+/** The options of a ghost run, beside the run's others (`options.ts`). */
+export const GHOST_OPTIONS = {
+  ghost: { type: 'boolean', default: false },
+  'ghost-from': { type: 'string' },
+  'ghost-aa': { type: 'boolean', default: false },
+  'ghost-windows': { type: 'string' },
+  'ghost-every': { type: 'string' },
+} satisfies ParseArgsOptionsConfig
+
+/** What a ghost run does: draws the reference, is held to one, or holds two live plays to each
+ *  other; `null` for a run that is no ghost run. */
+export type GhostMode = 'reference' | 'judged' | 'aa' | null
+
+/** The command line's values, as a ghost run reads them. */
+type Values = Record<string, string | boolean | string[] | undefined>
+
+const MODES = { ghost: 'reference', 'ghost-from': 'judged', 'ghost-aa': 'aa' } as const
+
+/** What a ghost run is never played with: a truth, an A/B, a dissect, a profile, no capture. */
+const ALONE = ['truth', 'truth-from', 'ab', 'ab-switch', 'dissect', 'cpu-profile', 'no-capture']
+
+/** The flags named in `values` among `names`, as written. */
+const asked = (values: Values, names: readonly string[]) =>
+  names.filter((name) => values[name]).map((name) => `--${name}`)
+
+/**
+ * The ghost run `values` asks, refused by name where it would be drawn or judged in silence: two
+ * ghost modes, or one beside a truth (`--truth`, `--truth-from`), an A/B, a dissect, a CPU profile,
+ * `--no-capture` or `BENCH_VARIANTS`; a plan's override (`--ghost-windows`, `--ghost-every`) in a
+ * run that is no ghost run; a ghost run at a quality the page or the hardware benchmark would choose
+ * (`BENCH_QUALITY` names one of the presets: the reference and the live play draw the same).
+ */
+export function ghostMode(values: Values, env: NodeJS.ProcessEnv = process.env): GhostMode {
+  const modes = asked(values, Object.keys(MODES))
+  const overrides = asked(values, ['ghost-windows', 'ghost-every'])
+  if (!modes.length) {
+    if (overrides.length)
+      throw new Error(
+        `BENCH_GHOST: ${overrides.join(', ')} go with --ghost, --ghost-from or --ghost-aa`,
+      )
+    return null
+  }
+  const beside = [...modes.slice(1), ...asked(values, ALONE)]
+  if (env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
+  if (beside.length)
+    throw new Error(`BENCH_GHOST: ${modes[0]} plays alone, not with ${beside.join(', ')}`)
+  const quality = env.BENCH_QUALITY
+  if (!QUALITY_PRESETS.includes(quality as never))
+    throw new Error(
+      `BENCH_GHOST_QUALITY: a ghost run draws the reference and the live play at one quality: BENCH_QUALITY=${QUALITY_PRESETS.join('|')} (given ${quality ?? 'none'})`,
+    )
+  return MODES[modes[0].slice(2) as keyof typeof MODES]
+}
+
+/** `scenario` as a ghost run plays it: the run's override over each moving segment's plan, every
+ *  plan checked (`withPlans`); refused by name where no segment declares one. Any other run plays
+ *  it as it is, its plans unread. */
+export function ghostScenario(scenario: Scenario, mode: GhostMode, values: Values): Scenario {
+  if (mode === null) return scenario
+  const override = {
+    windows: readWindows(values['ghost-windows'] as string | undefined),
+    every: readEvery(values['ghost-every'] as string | undefined),
+  }
+  const segments = withPlans(scenario.segments, override)
+  if (!segments.some((segment) => segment.capture && segment.shots && !segment.stand))
+    throw new Error(
+      `BENCH_GHOST_SHOTS: ${scenario.name} captures no frame of a moving segment by a plan (\`shots\`)`,
+    )
+  return { ...scenario, segments }
+}
+
+/** Where `--ghost` writes when no `--truth-dir` is given: beside the truths, kept, one folder a page,
+ *  scenario, display and commit — the reference changes only where the image the view converges
+ *  to does, so every later live play of the path on that display is held to it. */
+export const defaultGhostDir = (
+  page: string,
+  scenario: string,
+  display: { width: number; height: number; ratio: number },
+  commit: string,
+  dirty: boolean,
+) =>
+  join(
+    REPOSITORY_ROOT,
+    '.mesure',
+    'ghost',
+    `${page}-${scenario}`,
+    `${display.width}x${display.height}@${display.ratio}`,
+    `${commit.slice(0, 10)}${dirty ? '-dirty' : ''}`,
+  )

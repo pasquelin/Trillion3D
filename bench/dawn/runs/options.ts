@@ -8,7 +8,8 @@ import { pageFile } from '../page/page.ts'
 import { PROFILES } from '../report/profiles.ts'
 import { readScenario } from './scenario.ts'
 import { capturedShots, defaultTruthDir } from '../truth/record.ts'
-import { truthTimeoutS } from '../truth/settings.ts'
+import { GHOST_SETTINGS, TRUTH_SETTINGS, truthTimeoutS } from '../truth/settings.ts'
+import { defaultGhostDir, GHOST_OPTIONS, ghostMode, ghostScenario } from './ghostOptions.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
  *  no value. */
@@ -40,6 +41,7 @@ export const OPTIONS = {
   truth: { type: 'boolean', default: false },
   'truth-dir': { type: 'string' },
   'truth-from': { type: 'string' },
+  ...GHOST_OPTIONS,
 } satisfies ParseArgsOptionsConfig
 
 const AB_USAGE =
@@ -81,6 +83,7 @@ export function benchOptions(args = process.argv.slice(2)) {
   if (values['ab-images'] && values['no-capture'])
     throw new Error('BENCH_AB: --ab-images takes images: --no-capture asks for none')
   refuseTruthRuns(values)
+  const ghost = ghostMode(values)
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
   refuseAbSwitchRuns(values, args)
@@ -88,7 +91,7 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error(`BENCH_AB: --rounds ${values.rounds}: two rounds at least, a whole number`)
   if (values.ab && !(least >= 0))
     throw new Error(`BENCH_AB: --least ${values.least}: a number of ms, zero or more`)
-  const scenario = readScenario(values.scenario)
+  const scenario = ghostScenario(readScenario(values.scenario), ghost, values)
   const timeoutS = Number(values.timeout)
   const page = positionals[0] ?? scenario.page
   if (!page || positionals.length > 1)
@@ -104,33 +107,43 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error(`BENCH_PROFILE: ${values.profile}; one of ${Object.keys(PROFILES).join(', ')}`)
   const [size, ratio = '1'] = (values.display ?? '').split('@')
   const [width, height] = size.split('x').map(Number)
+  const display = values.display
+    ? { width, height, ratio: Number(ratio) }
+    : (scenario.display ?? profile.display)
+  // A reference is drawn by one play, at the display's scale: a truth, or a ghost's.
+  const drawing = values.truth || ghost === 'reference'
+  const name = basename(file, '.html'),
+    dirty = engine.dirty.length > 0
   return {
     engine,
     file,
-    name: basename(file, '.html'),
+    name,
     scenario,
-    // A truth is drawn by one play, at the display's scale.
-    repeat: values.truth ? 1 : Math.max(1, Number(values.repeat)),
+    // Two live plays at least are held to each other (`--ghost-aa`).
+    repeat: drawing ? 1 : Math.max(ghost === 'aa' ? 2 : 1, Number(values.repeat)),
     profileName: values.profile,
     profile,
-    display: values.display
-      ? { width, height, ratio: Number(ratio) }
-      : (scenario.display ?? profile.display),
+    display,
     featuresOff: values['features-off'].split(',').filter(Boolean),
-    scale: values.truth ? '1' : values.scale,
-    truth: values.truth,
+    scale: drawing ? '1' : values.scale,
+    /** Whether the play draws its cameras' references in the engine's reference mode. */
+    truth: drawing,
+    /** What a reference of this run is drawn with: a ghost's or a truth's. */
+    reference: ghost ? GHOST_SETTINGS : TRUTH_SETTINGS,
+    /** Where the play draws its references. */
     truthDir:
       values['truth-dir'] ??
-      defaultTruthDir(
-        basename(file, '.html'),
-        scenario.name,
-        engine.commit,
-        engine.dirty.length > 0,
-      ),
+      (ghost
+        ? defaultGhostDir(name, scenario.name, display, engine.commit, dirty)
+        : defaultTruthDir(name, scenario.name, engine.commit, dirty)),
     truthFrom: values['truth-from'],
+    ghost,
+    ghostFrom: values['ghost-from'],
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
-    timeoutS: values.truth ? truthTimeoutS(timeoutS, capturedShots(scenario).length) : timeoutS,
+    timeoutS: drawing
+      ? truthTimeoutS(timeoutS, capturedShots(scenario, ghost !== null).length)
+      : timeoutS,
     switches: values.switch,
     search: values.switch.length ? `?${values.switch.join('&')}` : '',
     recalibrate: values.recalibrate,
@@ -173,8 +186,8 @@ function refuseTruthRuns(values: Record<string, unknown>) {
         `BENCH_TRUTH: --truth-from judges a run's or an A/B's captures, none with ${beside.join(', ')}`,
       )
   }
-  if (values['truth-dir'] && !values.truth)
-    throw new Error('usage: --truth-dir is where --truth writes; --truth-from reads')
+  if (values['truth-dir'] && !values.truth && !values.ghost)
+    throw new Error('usage: --truth-dir is where --truth or --ghost writes; --truth-from reads')
 }
 
 /** Refuses by name a setting flipped inside one play (`--ab <setting>`) that does not read as one,
