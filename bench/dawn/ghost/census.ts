@@ -89,14 +89,21 @@ export function refusalsOf(world: Refusing) {
 export const newRefusals = (held: readonly string[], now: readonly string[]) =>
   now.filter((said) => !held.includes(said))
 
-/** Refuses by name images of a world that could not draw what `held`'s could (`newRefusals`):
- *  `where` names the images. */
-export function refuseNewRefusals(where: string, held: readonly string[], now: readonly string[]) {
-  const fresh = newRefusals(held, now)
-  if (fresh.length)
-    throw new Error(
-      `BENCH_WORLD_REFUSED: ${where}: the world could not draw ${fresh.length} things ${held.length ? 'its anchor drew' : 'it was asked'}: ${fresh.slice(0, 4).join('; ')}`,
-    )
+/** Refuses by name images of a world that could not draw what the anchor's world drew — `held`,
+ *  the anchor's own refusals, which it may refuse too —, or, with no anchor (`held` null), anything
+ *  the page asked of it (`newRefusals`): `where` names the images. */
+export function refuseNewRefusals(
+  where: string,
+  held: readonly string[] | null,
+  now: readonly string[],
+) {
+  const fresh = newRefusals(held ?? [], now)
+  if (!fresh.length) return
+  const count = fresh.length === 1 ? 'one thing' : `${fresh.length} things`
+  const whose = held ? "the anchor's world drew" : 'the page asked for'
+  throw new Error(
+    `BENCH_WORLD_REFUSED: ${where}: the world could not draw ${count} ${whose}: ${fresh.slice(0, 4).join('; ')}`,
+  )
 }
 
 /** A census as a report line reads it: `nodes 41, clusters 9120, …`. */

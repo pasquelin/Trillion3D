@@ -74,17 +74,17 @@ test("a world that could not draw what the anchor's drew ends the run by name be
   const small = ['small box: cut failed']
   // No anchor: anything the world could not draw.
   assert.throws(() => holdRunToAnchor(run(file), seen('ref', census, small), '', decode), {
-    message: 'BENCH_WORLD_REFUSED: the references: the world could not draw 1 things it was asked: small box: cut failed',
+    message: 'BENCH_WORLD_REFUSED: the references: the world could not draw one thing the page asked for: small box: cut failed',
   })
   writeAnchor(file, makeAnchor(run(file), seen('ref'), decode))
   for (const live of [false, true])
     assert.throws(
       () => holdRunToAnchor(run(file, false, live), seen('ref', { ...census, refused: 1 }, small), '', decode),
-      /^Error: BENCH_WORLD_REFUSED: .*its anchor drew: small box: cut failed$/,
+      /^Error: BENCH_WORLD_REFUSED: .*: the world could not draw one thing the anchor's world drew: small box: cut failed$/,
     )
   // An anchor written while the world refused it lets the runs refuse it too, and says so.
   const lines = rewriteAnchor(run(file), seen('ref', { ...census, refused: 1 }, small), '', decode)
-  assert.equal(lines.at(-1), 'anchor: WRITTEN WHILE THE WORLD COULD NOT DRAW 1 things, which the runs held to it may refuse too: small box: cut failed')
+  assert.equal(lines.at(-1), 'anchor: WRITTEN WHILE THE WORLD COULD NOT DRAW ONE THING, which the runs held to it may refuse too: small box: cut failed')
   assert.match(holdRunToAnchor(run(file), seen('ref', { ...census, refused: 1 }, small), '', decode), /hold to/)
 })
 
