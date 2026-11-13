@@ -18,7 +18,13 @@ import {
   readStride,
 } from './ghostOptions.ts'
 import { namesOverride, readOverride } from './worldOverride.ts'
-import { readView, viewRefusal } from '../capture/views.ts'
+import {
+  readView,
+  readViewClock,
+  readViewLog,
+  viewPathRefusal,
+  viewRefusal,
+} from '../capture/views.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
  *  no value. */
@@ -49,6 +55,8 @@ export const OPTIONS = {
   'dissect-cut': { type: 'string' },
   world: { type: 'string' },
   view: { type: 'string' },
+  'view-clock': { type: 'string' },
+  'view-log': { type: 'string' },
   'child-report': { type: 'string' },
   truth: { type: 'boolean', default: false },
   'truth-dir': { type: 'string' },
@@ -112,9 +120,12 @@ export function benchOptions(args = process.argv.slice(2)) {
   if (values.ab && !(least >= 0))
     throw new Error(`BENCH_AB: --least ${values.least}: a number of ms, zero or more`)
   const scenario = ghostScenario(readScenario(values.scenario), ghost, values)
-  // A view is read on the deterministic mode, which a path drawn at a rate of its own never takes.
-  if (values.view && scenario.segments.some(({ track }) => track))
-    throw new Error('BENCH_VIEW: --view plays on a fixed step; a parity path keeps its own rate')
+  // A view is read on the deterministic mode, which a path drawn at a rate of its own never takes,
+  // unless it is drawn on the page's clock.
+  const viewClock = readViewClock(values['view-clock'], values.view, ghost !== null)
+  const viewLog = readViewLog(values['view-log'], values.view)
+  const pathRefused = viewPathRefusal(readView(values.view), viewClock, scenario.segments)
+  if (pathRefused) throw new Error(pathRefused)
   const timeoutS = Number(values.timeout)
   const page = positionals[0] ?? scenario.page
   if (!page || positionals.length > 1)
@@ -201,6 +212,11 @@ export function benchOptions(args = process.argv.slice(2)) {
     /** The view the plays draw from their first frame (`--view`, `../capture/views.ts`), `null`
      *  the page's image. */
     view: readView(values.view),
+    /** The clock the view's plays draw on (`--view-clock`, `ViewClock`): `fixed` unless asked. */
+    viewClock,
+    /** The images from the world's first a view's per-image log reads (`--view-log`,
+     *  `../capture/viewLog.ts`), 0 none. */
+    viewLog,
     childReport: values['child-report'],
   }
 }

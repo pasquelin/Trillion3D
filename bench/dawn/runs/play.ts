@@ -28,7 +28,7 @@ import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summa
 /** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
 export async function playScenario(options: BenchOptions, stem: string) {
   const { scenario } = options
-  const opened = await openPlay(options)
+  const opened = await openPlay(options, stem)
   const { busyBefore, gpu, page, browser, captures, errors, world, variants, baseline } = opened
   const { clock, rig, device, calibration, machine, readySeconds, dispose } = opened
   let engine: Record<string, unknown> = {}

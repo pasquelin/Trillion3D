@@ -21,11 +21,13 @@ import { GHOST_STEP_MS } from './ghostOptions.ts'
 import { applyOverride } from './worldOverride.ts'
 import { fixedStep, standWorld } from '../capture/stand.ts'
 import { phaseOf } from '../capture/phase.ts'
-import { drawView } from '../capture/views.ts'
+import { drawView, fixedStepAsked } from '../capture/views.ts'
+import { openViewLog } from '../capture/viewLog.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
- *  its images are timed and its pages have landed: what a play measures on. */
-export async function openPlay(options: BenchOptions) {
+ *  its images are timed and its pages have landed: what a play measures on. `stem` names the
+ *  images its view's log writes (`--view-log`), none where not given. */
+export async function openPlay(options: BenchOptions, stem?: string) {
   const { scenario } = options
   const busyBefore = await gpuBusy()
   const gpu = installGpu({ limits: options.profile.limits, featuresOff: options.featuresOff })
@@ -52,11 +54,14 @@ export async function openPlay(options: BenchOptions) {
   // (`GHOST_STEP_MS`, `../page/benchWorld.ts`), and stand while the bench's clock does
   // (`../capture/stand.ts`): two plays draw one image at each frame. So are those of a run drawn
   // in a view (`--view`), whose sides are held to each other image by image; `options.ts` refuses
-  // one with a path drawn at a rate of its own.
+  // one with a path drawn at a rate of its own. A view drawn on the page's clock
+  // (`--view-clock real`) is not: its world lives the display's timestamps, its loading's
+  // included, and its device answers in its own time, as in a browser.
   // A live ghost play may live several display intervals a frame (`--step-ms`, `readStride`); the
   // sides of `--ab-images` are put on it by their parent (`playSide`).
-  if (options.ghost !== null || options.view !== null)
+  if (fixedStepAsked(options))
     process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS * options.ghostStride)
+  const pageClock = options.viewClock === 'real'
   if (fixedStep())
     console.error(
       `[bench] deterministic mode: the world lives ${Number(process.env.BENCH_FIXED_STEP_MS).toFixed(2)} ms a frame (fixedTimeStep), standing while the bench's clock stands; every answer of the device lands before the next frame`,
@@ -66,8 +71,14 @@ export async function openPlay(options: BenchOptions) {
   const [world] = ran.worlds
   if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
   if (options.scale !== 'page') world.renderScale = Number(options.scale)
-  // A play drawn in a view draws every frame in it, its loading's included (`drawView`).
+  // A play drawn in a view draws every frame in it, its loading's included (`drawView`); its log
+  // reads its images from the world's first (`--view-log`, `openViewLog`).
   if (options.view) drawView(world, options.view)
+  const clock = createClock()
+  if (options.viewLog)
+    await openViewLog({ world, gpu, browser, clock, captures, stem }, options.engine.root, {
+      images: options.viewLog,
+    })
   // The quality the page runs at. Under 'auto' a browser runs the hardware benchmark before the first image where none is kept for the
   // adapter; the bench does the same, so it measures the levels the machine is given, and says them.
   type Hardware = { groups?: unknown; gpu?: unknown } | null
@@ -90,7 +101,6 @@ export async function openPlay(options: BenchOptions) {
     for (const variant of variants) applyVariant(world, baseline, previous, (previous = variant))
     applyVariant(world, baseline, previous, null)
   }
-  const clock = createClock()
   const rig = { browser, gpu, world }
   // The device is the engine's own, asked when its session opens: frames run until it submits.
   const deadline = performance.now() + options.timeoutS * 500
@@ -132,7 +142,8 @@ export async function openPlay(options: BenchOptions) {
   })
   const calibration = await createCalibration(gpu, device)
   // The world's time stands still until its pages have arrived: every play starts its clip, its vehicles, its sun and its exposure from the same instant.
-  clock.frozen = true
+  // On the page's clock it runs from the first image, as a browser's frames run it while loading.
+  clock.frozen = !pageClock
   await warmUp(rig, clock, options.timeoutS * 500, 8)
   await settleLoading(rig, clock, options.timeoutS * 500)
   // A script that waits on its world's own time ends as the clock runs, a number of frames the same
@@ -142,7 +153,7 @@ export async function openPlay(options: BenchOptions) {
   // they open anew lands at a standing clock, as the page's own loads did.
   if (options.world) {
     console.error(`[bench] ${applyOverride(world, options.world)}`)
-    clock.frozen = true
+    clock.frozen = !pageClock
     await settleLoading(rig, clock, options.timeoutS * 500)
   }
   // A deterministic play's sequences restart here, as its view's first image finds them, and every
