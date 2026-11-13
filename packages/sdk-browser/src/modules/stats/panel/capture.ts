@@ -62,7 +62,7 @@ export function pictureOfCanvas(definition: Definition, canvas: HTMLCanvasElemen
 
 /** What a capture does with a drawn image: keeps it, keeps it as its last, leaves it, or ends
  *  without it. */
-type Pick = 'take' | 'last' | 'skip' | 'stop'
+type Choice = 'take' | 'last' | 'skip' | 'stop'
 
 /** Where a capture was cut short of what it was asked: the images it kept, the time since the
  *  first, ms, and by what — its `most` (`Cadence`), or no image drawn for `IMAGE_WAIT_MS` (`stall`:
@@ -74,7 +74,7 @@ export interface CaptureCut {
 }
 
 /** A capture's choice of each drawn image, and where it cut the capture short (`cut`). */
-type Picker = ((metrics: FrameMetrics, kept: number) => Pick) & {
+type Picker = ((metrics: FrameMetrics, kept: number) => Choice) & {
   readonly cut?: CaptureCut | null
 }
 
@@ -99,7 +99,7 @@ export function cadence({ everyMs, forMs, most, busy }: Cadence) {
   let first: number | null = null,
     next = -Infinity,
     last = 0
-  const pick = (metrics: FrameMetrics, kept: number): Pick => {
+  const pick = (metrics: FrameMetrics, kept: number): Choice => {
     const at = clockAt(metrics)
     first ??= at
     if (forMs && at - first >= forMs) return 'stop'
@@ -364,9 +364,12 @@ export async function capture<T>(
   try {
     const tell = telling(progress)
     const kept = (metrics: FrameMetrics) => (readers.want(metrics), tell.kept(metrics))
-    const { kept: taken, stalled } = await followImages(world, pick, { kept, keep }, signal).finally(
-      () => (tell.ended(), ended?.()),
-    )
+    const { kept: taken, stalled } = await followImages(
+      world,
+      pick,
+      { kept, keep },
+      signal,
+    ).finally(() => (tell.ended(), ended?.()))
     const stall = stalled && { kept: taken.length, sinceMs: spanOf(taken), by: 'stall' as const }
     const cut: CaptureCut | null = pick.cut ?? (stall || null)
     return { taken, cut, records: await recordsOf(readers, taken) }
