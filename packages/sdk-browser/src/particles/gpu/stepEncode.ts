@@ -9,12 +9,13 @@ import { DEPTH_GROUP } from './collisionWgsl.ts'
 import { setArgsAt } from './arena.ts'
 import type { RoundRun, SetRun } from './roundLayout.ts'
 import type { StepSlots } from './stepSlots.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The pass being encoded and the pipeline it last set, kept: an image allocates nothing. */
-const encoding = {
+const encoding = frameRecord({
   computing: undefined as unknown as GPUComputePassEncoder,
   set: undefined as GPUComputePipeline | undefined,
-}
+})
 /** A plan's two dynamic offsets: its round's sets' heads, then its entries — written for each
  *  round by `encodeSteps`, read by the pass's `setBindGroup` at its call. */
 const planOffsets = [0, 0]

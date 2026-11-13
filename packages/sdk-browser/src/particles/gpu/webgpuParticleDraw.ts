@@ -49,7 +49,7 @@ export type DrawState = PictureHold &
   }
 
 const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
-const drawTargets: GPURenderPassColorAttachment[] = [drawTarget]
+const drawTargets: GPURenderPassColorAttachment[] = frameRecord([drawTarget])
 const DRAW_PASS: GPURenderPassDescriptor = {
   label: PARTICLE_DRAW_PASS,
   colorAttachments: drawTargets,
