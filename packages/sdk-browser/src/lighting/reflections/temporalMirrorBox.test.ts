@@ -44,8 +44,9 @@ test('a mirror’s history and this image’s are blended in linear light — en
   // A mirror lit one image in two: half of 40 and of 0, 20.
   const mirror = run.reflectionLinear(run.temporalBlend(lit, dark, 0.5, 0))
   assert.ok(Math.abs(mirror[0]! - 20) < 1e-4, `${mirror}`)
-  // A rough lobe: the mean in the denoiser's space, 4, bit for bit (6.67 once turned back).
-  assert.deepEqual(run.temporalBlend(lit, dark, 0.5, 0.05), [4, 4, 4])
+  // A rough lobe: the mean in the denoiser's space, 4, bit for bit (6.67 once turned back). The mirror's roughness as a device holds
+  // it, the f32 nearest 0.05, the shader's constant.
+  assert.deepEqual(run.temporalBlend(lit, dark, 0.5, Math.fround(0.05)), [4, 4, 4])
   // Half way: between.
   const half = run.reflectionLinear(run.temporalBlend(lit, dark, 0.5, 0.025))[0]!
   assert.ok(half > 6.7 && half < 20, `${half}`)
