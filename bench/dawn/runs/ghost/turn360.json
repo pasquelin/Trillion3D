@@ -1,0 +1,43 @@
+{
+  "name": "turn360",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "turn360 start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false,
+      "camera": { "from": { "position": [0, 1.7, 12], "target": [0, 1.7, -100] } }
+    },
+    {
+      "name": "turn360 start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 },
+      "camera": { "from": { "position": [0, 1.7, 12], "target": [0, 1.7, -100] } }
+    },
+    {
+      "name": "turn360",
+      "frames": 121,
+      "capture": true,
+      "camera": { "from": { "position": [0, 1.7, 12], "target": [0, 1.7, -100] }, "turns": 1 },
+      "shots": { "windows": [10, 55, 110], "every": 10 }
+    },
+    {
+      "name": "turn360 end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false,
+      "camera": { "from": { "position": [0, 1.7, 12], "target": [0, 1.7, -100] } }
+    },
+    {
+      "name": "turn360 end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 },
+      "camera": { "from": { "position": [0, 1.7, 12], "target": [0, 1.7, -100] } }
+    }
+  ]
+}
