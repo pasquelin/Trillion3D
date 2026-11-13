@@ -455,8 +455,7 @@ function encodeTilePass(
   ]
   const label = `${VSM_DENOISE_TILES_PASS}.${target.kind}`
   pass.setBindGroup(0, groups.tiles.over(device, statsLayout, statsEntries, label), [offset])
-  // A thread a tile, as the marks'.
-  pass.dispatchWorkgroups(ceilDiv(tilesX, DENOISE_GROUP), ceilDiv(tilesY, DENOISE_GROUP))
+  pass.dispatchWorkgroups(tilesX, tilesY)
   const markEntries = [
     params,
     bufferOf(TILE_BINDING.stats, tiles.stats),

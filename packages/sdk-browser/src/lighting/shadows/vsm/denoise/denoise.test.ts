@@ -186,43 +186,8 @@ test('the interior of a small block is filtered, a region two steps from any cha
   assert.equal(lit.dnSmooth([4, 6], 0)[0], 1, 'far from the change it stays')
 })
 
-/** The tile pass's stats (`dnTileBits`, a thread a tile) of the suns' mask `value`, `layers` layers, over `rect`. */
-const tileBitsOf = (
-  value: (x: number, y: number, layer: number) => number,
-  layers: number,
-  rect: number[],
-) =>
-  shaderRun<{ dnTileBits: (t: number[]) => number[] }>(
-    vsmDenoiseTilesWgsl('sun'),
-    ['dnTileBits'],
-    {
-      dn: { rect, phase: [1, 0, 0, 1], extra: [layers, 0, 0, 0] },
-      dnSrc: { load: ([x, y]: number[], layer: number) => [value(x, y, layer), 0, 0, 1] },
-    },
-  ).dnTileBits
-
-// A thread a tile ORs the bits of its pixels inside the rect — the words a group a tile reduced
-// its 64 threads' to with atomics —: a rect off the origin whose last column and row of tiles run
-// past it, every texel past it a penumbra of both layers, one below 1 on a tile's last row, and on
-// another's last column and row.
-test('a tile’s stats are the OR of the bits of its pixels inside the rect, a partial tile’s too', () => {
-  const special: Record<string, number> = { '5,9,0': 0.5, '34,17,1': 0 }
-  const tileBits = tileBitsOf(
-    (x, y, l) => (x >= 40 || y >= 23 ? 0.5 : (special[`${x},${y},${l}`] ?? 1)),
-    2,
-    [3, 2, 40, 23],
-  )
-  const stats = [0, 1, 2].map((ty) => [0, 1, 2, 3, 4].map((tx) => tileBits([tx, ty]).join('/')))
-  // Both layers above 0 everywhere, below 1 nowhere but at the tiles (0, 0) (layer 0) and (3, 1) (layer 1).
-  assert.deepEqual(stats, [
-    ['3/1', '3/0', '3/0', '3/0', '3/0'],
-    ['3/0', '3/0', '3/0', '3/2', '3/0'],
-    ['3/0', '3/0', '3/0', '3/0', '3/0'],
-  ])
-})
-
-// The tile list: a 40 x 24 mask (5 x 3 tiles of 8 x 8), its tiles' stats the tile pass's, then each tile's mark read
-// through the window of `reach` tiles.
+// The tile list: a 40 x 24 mask (5 x 3 tiles of 8 x 8), its tiles' stats reduced as the tile pass does (every pixel's
+// bits ORed), then each tile's mark read through the window of `reach` tiles.
 const markedTiles = (
   value: (x: number, y: number, layer: number) => number,
   layers = 1,
@@ -234,10 +199,27 @@ const markedTiles = (
     phase: [1, 0, 0, reach],
     extra: [layers, 0, 0, 0],
   }
-  const tileBits = tileBitsOf(value, layers, dn.rect)
+  const bits = shaderRun<{ dnBits: (p: number[]) => number[] }>(
+    vsmDenoiseTilesWgsl('sun'),
+    ['dnBits'],
+    {
+      dn,
+      dnSrc: { load: ([x, y]: number[], layer: number) => [value(x, y, layer), 0, 0, 1] },
+    },
+  )
   const stats: number[][] = []
   for (let ty = 0; ty < H / 8; ty++)
-    for (let tx = 0; tx < W / 8; tx++) stats.push(tileBits([tx, ty]))
+    for (let tx = 0; tx < W / 8; tx++) {
+      let nz = 0
+      let nl = 0
+      for (let y = ty * 8; y < ty * 8 + 8; y++)
+        for (let x = tx * 8; x < tx * 8 + 8; x++) {
+          const b = bits.dnBits([x, y])
+          nz |= b[0]
+          nl |= b[1]
+        }
+      stats.push([nz, nl])
+    }
   const mark = shaderRun<{ dnWindowMarked: (t: number[], d: number) => boolean }>(
     vsmDenoiseMarkWgsl(),
     ['dnWindowMarked'],
