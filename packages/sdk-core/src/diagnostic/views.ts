@@ -166,7 +166,7 @@ export interface DiagnosticCapability {
  *  on white. @property indirect-diffuse - The indirect light alone on a grey of 0.18.
  *  @property no-temporal-aa - The image with no accumulation.
  *  @property taa-input - The image the accumulation receives. @property taa-rejection - The history
- *  rejected. @property taa-validity - The history held. @property taa-flicker - The flicker
+ *  kept, by cause. @property taa-validity - The history held. @property taa-flicker - The flicker
  *  measure. @property taa-shading - The shading rejection, stage by stage.
  *  @property taa-reprojection - The reprojection's restarts. @property taa-motion - The motion the
  *  temporal analysis sees. @property taa-thin - The thin geometry detection.
@@ -258,8 +258,9 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   this frame.
  * @property taa-input - The image the temporal accumulation receives, shifted by this frame's
  *   jitter, nothing accumulated: each displayed pixel shows the rendered pixel it falls in.
- * @property taa-rejection - How much of its history each pixel keeps from the shading's change,
- *   as grey: white the history kept, black rejected.
+ * @property taa-rejection - How much of its history each pixel keeps, by each cause: red from the
+ *   shading's change, green from the history's stretch by the motion, blue what it keeps of both,
+ *   the least; white the history kept, black off screen.
  * @property taa-validity - How much history each pixel holds once updated, as grey: white a full
  *   history, black one that starts again.
  * @property taa-flicker - The flicker measure of each pixel: red its error (eight times), green
@@ -451,7 +452,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'temporal',
     available: true,
     reason:
-      'The shading rejection the history update applies at each pixel, raw grey: white the history kept, black rejected, off screen black',
+      "The share of its history each pixel keeps, raw: red against the shading's change, green against the history's stretch by the motion (a magnified history holds fewer samples a pixel), blue the share the update applies, the least; white the history kept, off screen black",
   },
   'taa-validity': {
     group: 'temporal',
