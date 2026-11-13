@@ -80,6 +80,11 @@ export async function prepareRasterPipelines(
     if (isCancelled(rt.signal)) throw error
     throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)
   })
+  // A session closed while they compiled let go of what it held then: these, never its, go too.
+  if (isCancelled(rt.signal)) {
+    releasePipelines(rasterPipelines.raster)
+    rt.signal.throwIfAborted()
+  }
   ;({
     visPipelineBack: vis.visPipelineBack,
     visPipelineNone: vis.visPipelineNone,
