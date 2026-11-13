@@ -78,7 +78,10 @@ test('each play’s frames are held to the reference of the same instant, a wind
   const block = ghostBlock({ segments }, ghost, references)
   const [path] = block.paths
   const [first, second] = path.plays
-  assert.deepEqual(first.frames.map(({ error }) => error.mean), [0, 0, 0])
+  assert.deepEqual(
+    first.frames.map(({ error }) => error.mean),
+    [0, 0, 0],
+  )
   assert.ok(second.frames[2].error.mean > 0, 'play 2 remembers at frame 2')
   assert.deepEqual(
     first.frames.map(({ error }) => error.inMask),
@@ -116,7 +119,10 @@ test('the A/A floor counts the pixels each play differs from the first by', (t) 
   const { references, segments, ghost } = run(t)
   const { aa } = ghostBlock({ segments }, { ...ghost, mode: 'aa' }, references)
   const walk = aa.filter(({ shot }) => shot.startsWith('walk'))
-  assert.deepEqual(walk.map(({ differing }) => differing), [[0], [0], [1]])
+  assert.deepEqual(
+    walk.map(({ differing }) => differing),
+    [[0], [0], [1]],
+  )
 })
 
 test('the path’s thresholds are set by its first run, then held: a worse run fails by name', (t) => {
@@ -128,7 +134,10 @@ test('the path’s thresholds are set by its first run, then held: a worse run f
   const held = ghostBlock({ segments: worse }, ghost, references)
   assert.equal(held.thresholds?.set, false)
   const failures = held.thresholds!.failures
-  assert.ok(failures.some((failure) => /^walk\.frame\.mean\.mean = /.test(failure)), `${failures}`)
+  assert.ok(
+    failures.some((failure) => /^walk\.frame\.mean\.mean = /.test(failure)),
+    `${failures}`,
+  )
   assert.equal(ghostFails(held), true)
 })
 

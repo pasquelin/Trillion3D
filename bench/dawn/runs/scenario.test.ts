@@ -97,7 +97,10 @@ const HOME: NonNullable<Segment['camera']>['from'] = {
 
 /** `a` and `b` within a micrometre, number by number. */
 const near = (a: readonly number[], b: readonly number[]) =>
-  assert.ok(a.every((v, k) => Math.abs(v - b[k]) < 1e-6), `${a} is not ${b}`)
+  assert.ok(
+    a.every((v, k) => Math.abs(v - b[k]) < 1e-6),
+    `${a} is not ${b}`,
+  )
 
 test('a turn sweeps the sight about the eye, to the right, back where it began, its height kept', () => {
   const turn = { from: HOME, turns: 1 }
@@ -115,7 +118,7 @@ test('a whole turn over a segment of 121 frames is 3° a frame, from its first f
   const headings = looked.map(([x, , z]) => Math.atan2(x - 0, 12 - z))
   assert.equal(headings.length, 121)
   for (let i = 1; i < headings.length; i++) {
-    const step = (headings[i] - headings[i - 1] + 3 * Math.PI) % (2 * Math.PI) - Math.PI
+    const step = ((headings[i] - headings[i - 1] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
     assert.ok(Math.abs(step - Math.PI / 60) < 1e-9, `frame ${i}: ${step} rad`)
   }
   near(looked.at(-1)!, HOME.target)

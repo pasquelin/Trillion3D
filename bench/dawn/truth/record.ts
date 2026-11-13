@@ -73,9 +73,7 @@ export const truthSubject = (
   profile: options.profileName,
   switches: options.switches,
   search: options.search,
-  ...(options.ghost
-    ? { quality: env.BENCH_QUALITY ?? null, world: env.BENCH_WORLD ?? null }
-    : {}),
+  ...(options.ghost ? { quality: env.BENCH_QUALITY ?? null, world: env.BENCH_WORLD ?? null } : {}),
 })
 
 /** A name as a file name's part. */

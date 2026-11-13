@@ -35,11 +35,17 @@ function project({ view, projection }: ReturnType<typeof cameraMatrices>, point:
 }
 
 const close = (a: number[], b: number[]) =>
-  assert.ok(a.every((v, k) => Math.abs(v - b[k]) < 1e-9), `${a} is not ${b}`)
+  assert.ok(
+    a.every((v, k) => Math.abs(v - b[k]) < 1e-9),
+    `${a} is not ${b}`,
+  )
 
 test('the reversed depth reads as metres ahead of the camera; the sky as no surface', () => {
   const metres = depthMetres(new Float32Array([1, 0.01, 0]), 0.1)
-  assert.deepEqual([...metres.slice(0, 2)].map((v) => Math.round(v * 1e4) / 1e4), [0.1, 10])
+  assert.deepEqual(
+    [...metres.slice(0, 2)].map((v) => Math.round(v * 1e4) / 1e4),
+    [0.1, 10],
+  )
   assert.equal(metres[2], Infinity)
 })
 

@@ -15,12 +15,7 @@ import {
   writeTruthRecord,
   type TruthRecord,
 } from './record.ts'
-import {
-  GHOST_SETTINGS,
-  referenceEnvironment,
-  TRUTH_SETTINGS,
-  truthTimeoutS,
-} from './settings.ts'
+import { GHOST_SETTINGS, referenceEnvironment, TRUTH_SETTINGS, truthTimeoutS } from './settings.ts'
 import { SHADOW_RULES } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
 import { REFLECTION_RULES } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
 import { settingFits } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
