@@ -180,6 +180,12 @@ test('the view of the history’s frames is a raw view of the bounced light alon
   const settings = screenProbeSettings()
   assert.equal(screenProbeFlags(settings, { ...IMAGE_READS, historyView: true }) & F.historyView, F.historyView)
   assert.equal(screenProbeFlags(settings, IMAGE_READS) & F.historyView, 0, 'none at any other view')
+  assert.equal(
+    screenProbeFlags(settings, { ...IMAGE_READS, youngHistory: true }) & F.youngHistory,
+    F.youngHistory,
+    'the young history’s words held: the bit that lets pixels be set aside',
+  )
+  assert.equal(screenProbeFlags(settings, IMAGE_READS) & F.youngHistory, 0, 'none where they are not')
 })
 
 test('while the view of the history’s frames is drawn, the temporal pass sets every lit pixel aside, a settled one too', () => {
