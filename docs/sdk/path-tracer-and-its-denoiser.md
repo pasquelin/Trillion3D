@@ -1,7 +1,10 @@
 # Path tracer and its denoiser
 
 `pathTracing` (`false`) draws the view with the path tracer, accumulating samples while the view
-stands still. Other settings are read only when it is on; defaults are the reference's.
+stands still. Each view (`world.addView`) accumulates its own, under its own camera and size; one
+drawn beside another starts no accumulation over. A scene with no ray-tracing structure, read or to
+come, is never path traced: its views are lit as without the tracer. Other settings are read only
+when it is on; defaults are the reference's.
 
 | Setting | Default | Meaning |
 | - | - | - |
