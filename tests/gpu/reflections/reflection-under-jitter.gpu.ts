@@ -37,6 +37,13 @@ test('a polished floor reflects as much light under the antialiasing’s jitter 
     assert.deepEqual([offsets.frames, jittered.frames], [READ, READ], site)
     assert.equal(offsets.jitters, TAA_SAMPLES, `${site}: each of the antialiasing's offsets held`)
     assert.equal(jittered.jitters, TAA_SAMPLES, `${site}: the antialiasing's own jitter`)
+    // Something is reflected before anything is compared: the lamp and the bulbs, sixty times the white, at least twice the wall's
+    // light in the floor's pixels that mirror them — a floor that reflects nothing shows the three alike and holds no claim.
+    for (const region of ['lamp', 'bulbs'] as const)
+      assert.ok(
+        offsets[region] > 2 * offsets.wall,
+        `${site} ${region}: the floor reflects it (${offsets[region]} against the wall's ${offsets.wall})`,
+      )
     for (const region of ['lamp', 'bulbs', 'wall'] as const) {
       assert.ok(offsets[region] > 0, `${site} ${region}: the floor reflects it`)
       const apart = jittered[region] / offsets[region] - 1
