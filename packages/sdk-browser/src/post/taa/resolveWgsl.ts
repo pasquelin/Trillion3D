@@ -353,9 +353,11 @@ ${half ? halfText(wave, p) : ''}}`
  * the render texel the history pixel falls in (1), the rejection the blend applies — the history's
  * share, `1 − minRejection`, as grey (2) —, the validity written (3), or an analysis view, the
  * factors that can take a texel's history away, and the responsiveness each pixel carries (4 to 9,
- * `FIRST_ANALYSIS_VIEW`); the analysis — and
- * up to 3 the weights and the validity — are those of the beauty image, the colour history
- * then holds that output, dropped when the view changes. Off, a uniform branch never taken.
+ * `FIRST_ANALYSIS_VIEW`); the analysis — and up to 2 the weights — are those of the beauty image.
+ * The colour history then holds that output, dropped when the view changes, and the view's next
+ * images blend against it: the validity's view (3) is its own history's, not the beauty's — where
+ * the speed clamp binds, the contrast that lifts it (`stable`) compares the view's grey with the
+ * image, so it shows more validity than the beauty holds there. Off, a uniform branch never taken.
  *
  * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
  * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
