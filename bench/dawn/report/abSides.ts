@@ -12,6 +12,7 @@ import type { BenchPlay } from '../runs/play.ts'
 import { playChild } from '../runs/playChild.ts'
 import { frozenScenario, sidePage } from '../runs/runInputs.ts'
 import { benchEngine, engineName } from '../page/engineRoot.ts'
+import { instrumentLines } from '../page/instrumentReads.ts'
 import { ms } from './reportText.ts'
 
 /** The sides of an A/B named `sides`, the run's files under `stem`: each side's engine and page,
@@ -24,6 +25,10 @@ export function abSides(options: BenchOptions, sides: readonly [string, string],
   const inputs = [
     ...pages.map(({ line }, k) => `${'AB'[k]} ${line}`),
     `Both: ${scenario.line}`,
+    // What the instrument reads of each side's engine from the bench's own tree.
+    ...engines.flatMap((engine, k) =>
+      instrumentLines(engine, false).map((line) => `${'AB'[k]} ${line}`),
+    ),
   ]
   return { engines, pages, scenario: scenario.file, inputs }
 }
