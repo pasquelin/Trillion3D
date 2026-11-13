@@ -10,6 +10,7 @@ import { CLOUD_EMPTY_SPACE_DISPATCH } from './emptySpace.ts'
 import { CLOUD_EMPTY_SPACE_BINDING as E } from './emptySpaceWgsl.ts'
 import { hazeAirGroup, traceAirGroup, traceExtraGroup, type CloudViewFrame } from './viewGroups.ts'
 import type { CloudDepthRange, CloudImages } from './viewTargets.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE FIRST HALF OF AN IMAGE OF A VIEW'S CLOUDS, in the order the clouds are drawn: the scene's
@@ -23,10 +24,9 @@ const rangeWords = new Float32Array(new ArrayBuffer(DEPTH_RANGE_VIEW.words * 4))
 const traceWords = new Float32Array(new ArrayBuffer(CLOUD_TRACE_LAYOUT.words * 4))
 
 /** The descriptor of each cloud pass by label, held: its attachments are rewritten in place. */
-const cloudPasses = new Map<
-  string,
-  GPURenderPassDescriptor & { colorAttachments: GPURenderPassColorAttachment[] }
->()
+const cloudPasses = frameRecord(
+  new Map<string, GPURenderPassDescriptor & { colorAttachments: GPURenderPassColorAttachment[] }>(),
+)
 
 /** The pass over `targets`, loaded where `load`, else cleared: the one descriptor of its `label`,
  *  rewritten at each call — a pass reads it when it begins. */
