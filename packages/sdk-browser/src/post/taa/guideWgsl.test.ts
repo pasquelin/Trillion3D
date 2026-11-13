@@ -1,9 +1,10 @@
 // The shading history the shading rejection keeps (`guideWgsl.ts`), run in JavaScript from the
 // shipped text: where its rounding draws, that the rounding averages to the value, that a constant
-// input brings it to the two grid points around it and keeps it there, that a half float target is
-// handed a half float, and that the 16-bit program keeps it in 32 bits. The draw is an integer hash
-// of the point the program hands `frameRandom` (the shader's own hash multiplies 32-bit words a run
-// in doubles does not wrap); the store's rounding is made here as the target makes it.
+// input brings it to the two grid points around it and keeps it there, frozen sequences or not, that
+// a half float target is handed a half float, and that the 16-bit program keeps it in 32 bits. The
+// draw is an integer hash of the point the program hands `frameRandom` (the shader's own hash
+// multiplies 32-bit words a run in doubles does not wrap); the store's rounding is made here as the
+// target makes it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
@@ -46,10 +47,10 @@ const stored = (format: GuideFormat, value: number[]) =>
 /** The linear exposed colour whose perceptual value is `g` (`perceptualToLinear`). */
 const linearOf = (g: number) => (0.17 * g) / (1 - g)
 
-/** The value the program of `format` hands its target at grid texel `g` in image `image` (the noise
- *  clock's index): `keptGuide`'s. */
-const keptOf = (format: GuideFormat) => {
-  const view = { jitter: [0, 0, 0, 0] }
+/** The value the program of `format` hands its target at grid texel `g` in image `image` (its draw
+ *  index, and the noise clock's unless the sequences are `frozen`): `keptGuide`'s. */
+const keptOf = (format: GuideFormat, frozen = false) => {
+  const view = { jitter: [0, 0, 0, 0], draws: [0, 0, 0, 0] }
   const { keptGuide } = shaderRun<{
     keptGuide: (input: number[], history: number[], taken: number, g: number[]) => number[]
   }>(rejectShadingShader(format), ['keptGuide'], {
@@ -60,14 +61,18 @@ const keptOf = (format: GuideFormat) => {
     ],
   })
   return (input: number[], history: number[], taken: number, g: number[], image: number) => {
-    view.jitter = [0, 0, image, image % 8]
+    // The uniform as the frame writes it (`guideDrawOf`): the draw index is the noise clock's,
+    // which a session that freezes its temporal sequences holds at zero.
+    const noise = frozen ? 0 : image
+    view.jitter = [0, 0, noise, noise % 8]
+    view.draws = [image, 0, 0, 0]
     return keptGuide(input, history, taken, g)
   }
 }
 
 /** The guide of `format` as the program keeps it: what its target holds of `keptOf`'s value. */
-const keeperOf = (format: GuideFormat) => {
-  const kept = keptOf(format)
+const keeperOf = (format: GuideFormat, frozen = false) => {
+  const kept = keptOf(format, frozen)
   return (input: number[], history: number[], taken: number, g: number[], image: number) =>
     stored(format, kept(input, history, taken, g, image))
 }
@@ -104,11 +109,14 @@ test('the shading history rounds by a draw of its own grid texel and image: the 
   }
 })
 
-test('a constant input brings the shading history from eight steps away to the two grid points around it and keeps it there, in deep shadow, mid grey and bright', () => {
+/** The history of each format kept from eight steps away over 1400 images of a constant input, at
+ *  16 texels and three levels, held to the two grid points around the input from the 1000th on;
+ *  `frozen`, the noise clock held at zero (`keptOf`). */
+const reachesTheInput = (frozen: boolean) => {
   // The share a whole history takes the image at, at half the display's side (`view.rates.y`).
   const share = 1 / 65
   for (const format of FORMATS) {
-    const keep = keeperOf(format)
+    const keep = keeperOf(format, frozen)
     for (let texel = 0; texel < 16; texel++) {
       const g = [3 + 7 * texel, 2 + 5 * texel]
       // A level a channel, at fractions of a step that differ by texel and channel.
@@ -127,12 +135,23 @@ test('a constant input brings the shading history from eight steps away to the t
           history.forEach((h, c) =>
             assert.ok(
               Math.abs(h - target[c]) < stepAt(format, Math.max(h, target[c])),
-              `${format}, texel ${g}, channel ${c}, image ${image}: ${(h - target[c]) / stepAt(format, target[c])} steps off`,
+              `${format}${frozen ? ', frozen' : ''}, texel ${g}, channel ${c}, image ${image}: ${(h - target[c]) / stepAt(format, target[c])} steps off`,
             ),
           )
       }
     }
   }
+}
+
+test('a constant input brings the shading history from eight steps away to the two grid points around it and keeps it there, in deep shadow, mid grey and bright', () => {
+  reachesTheInput(false)
+})
+
+// A session that freezes its temporal sequences holds the noise clock at zero: drawn by it, a texel
+// met one draw at every image and its history stopped short of the input, up to the share's inverse
+// in steps, partly rejected for good. The draw index runs on all the same (`guideDrawOf`).
+test('with the temporal sequences frozen, the shading history from eight steps away still reaches the two grid points around a constant input and stays there', () => {
+  reachesTheInput(true)
 })
 
 // WGSL leaves the rounding of a conversion to a narrower float to the device: the program cuts the
