@@ -100,6 +100,9 @@ function writeFrame(
   // The depth the last trace kept is the lit image's, where it is the same image.
   frame.depthKept = held.valid && reflection.depthImage === held.image
   frame.jitter = jitterOf(rt)
+  // The engine's own stillness of the image, the velocity stage's, measured this image before the lighting (`imageStill`).
+  const velocity = gpu.velocity
+  frame.still = !!velocity?.measured && velocity.still
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
