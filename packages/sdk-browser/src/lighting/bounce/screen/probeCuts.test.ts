@@ -6,16 +6,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cutsOf } from '../../../../../../bench/dawn/passes/shaderCuts.ts'
 import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { assertCutsHold } from '../../shadows/vsm/render/cutLines.fixture.ts'
+import { assertCutsHold, cutFault } from '../../shadows/vsm/render/cutLines.fixture.ts'
 import { kernelShapeOf, screenProbeSources } from './kernels.ts'
 import { occlusionShader } from './occlusionWgsl.ts'
 
-/** The occlusion's steps: a slice's frame, its horizons' samples, their arcs, its bent normal (past
- *  the last slice cut), then the pixel's stores. The bitmask's slices have no horizons. */
-const OCCLUSION_CUTS = ['slice', 'horizons', 'arcs', 'searched']
-const BITMASK_CUTS = ['slice', 'searched']
-/** The integration's: the probes picked, the diffuse light, the rough specular, the back, the stores. */
-const INTEGRATE_CUTS = ['picked', 'diffuse', 'rough', 'integrated']
+/** The occlusion's steps, cut in its kernel's own body: the surface read, the search of every slice
+ *  (`spSliceArcs`, a helper the slice loop goes on after: no cut of its own), then the stores. */
+const OCCLUSION_CUTS = ['surface', 'searched']
+/** The integration's, in the cell's body (`spIntegrateCell`, the last statement of every caller): the
+ *  surface read, what the probes give the pixel (`spIntegrate`, whose caller stores after it: no cut
+ *  of its own), then the stores. */
+const INTEGRATE_CUTS = ['surface', 'integrated']
 /** The temporal pass's: the surface, the fresh light, the history reprojected, its frames, the blend,
  *  the words, the stores. */
 const TEMPORAL_CUTS = ['surface', 'fresh', 'reproject', 'history', 'blend', 'pack']
@@ -33,11 +34,10 @@ test('every screen probe program a level compiles carries its cuts in the order 
     const shape = kernelShapeOf(screenProbeSettings(asked))
     const sources = screenProbeSources(shape, undefined, 0, 'none', 'polyfill', false)
     const where = JSON.stringify(asked)
-    const occlusion = shape.occlusion.bitmask ? BITMASK_CUTS : OCCLUSION_CUTS
-    assertCutsHold(sources.occlusion.code, occlusion, `occlusion ${where}`)
+    assertCutsHold(sources.occlusion.code, OCCLUSION_CUTS, `occlusion ${where}`)
     assertCutsHold(
       occlusionShader(shape.occlusion, shape.samples, true),
-      occlusion,
+      OCCLUSION_CUTS,
       `overflow occlusion ${where}`,
     )
     const integrate = sources.integrate ?? sources.integrateEvery
@@ -55,4 +55,25 @@ test('the kernels the cuts are not written for carry none: the dissection takes 
     .map(([name]) => name)
     .sort()
   assert.deepEqual(cut, ['integrate', 'occlusion', 'temporal'])
+})
+
+test('a cut in a helper whose caller goes on after the call is refused: it would end no kernel', () => {
+  const shape = kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' }))
+  const sources = screenProbeSources(shape, undefined, 0, 'none', 'polyfill', false)
+  // `spIntegrate`'s caller stores its three targets after the call; the occlusion's slice loop sums
+  // and stores after `spSliceArcs`.
+  const helpers = [
+    [sources.integrate!.code, ' let depth=spDepthOf(s.P);\n', 'SpIntegrated(vec4f(0.0),0u,0u)'],
+    [
+      sources.occlusion.code,
+      ' let sinNormal=sin(angle);\n',
+      'SpSlice(vec2f(0.0),vec3f(0.0),vec3f(0.0))',
+    ],
+  ] as const
+  for (const [code, after, value] of helpers) {
+    assert.ok(code.includes(after), after)
+    const planted = code.replace(after, `${after} // @cut inner -> ${value} keep: ;\n`)
+    const inner = cutsOf(planted).find((c) => c.name === 'inner')!
+    assert.match(cutFault(planted, inner), /whose caller goes on after the call/)
+  }
 })

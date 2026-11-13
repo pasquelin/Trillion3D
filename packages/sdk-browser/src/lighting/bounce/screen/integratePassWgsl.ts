@@ -251,6 +251,7 @@ fn spIntegrateCell(cell:vec2u,mode:u32){
  let at=vec2i(cell);
  let pixel=spIntegratePixel(cell);
  let s=spSurfaceAt(pixel);
+ // @cut surface keep: if(s.z+s.P.x+s.N.y+select(0.0,1.0,s.lit||s.backface)<-1e30){textureStore(lightOut,at,vec4f(1.0));}
  var light=vec4f(0.0);
  var rough=0u;
  var back=0u;
