@@ -1,7 +1,8 @@
 import { noteCopyMoved } from './copyMoves.ts'
 import { moveRootRows } from '../frame/render/movedRoot.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { followPlacementRows, MOVE_NONE, rootRankOfRow } from './update.ts'
+import { followPlacementRows, MOVE_NONE, rootRankOfRow, rowRoots } from './update.ts'
+import { resized } from '../../../math/src/sequence/resized.ts'
 import { takeCellsMoved } from '../geometry/partition/rowCells.ts'
 import type { PlacementRows } from './rows/rows.ts'
 import { linkWorldCell, waitWorldRow } from '../frame/prepare/worldRoot.ts'
@@ -129,6 +130,40 @@ export function updateWebgpuPlacementRuns(
   // Poses moved and rows were parked or taken: no node entered or left the source graph, so
   // the watched set stands (`frame/gate/gateCore.ts`), and the host index already holds its worlds.
   run.gate.engineMovedInPlace(CAUSE.placementsMoved)
+}
+
+/** The placements of the pairs `followWebgpuPlacements` hands the cut: a scratch, grown, never made
+ *  per call. */
+let followed = new Int32Array(16)
+
+/**
+ * Rows `moves[2i]` of `rows` hold, since the last send, the instance row `moves[2i + 1]` held — -1,
+ * one new to its slot (`../session/world/poses/poseSlots.ts`) —, `count` pairs: each pair's
+ * placements, the ranks of the roots that read the rows (`rowRoots`), handed to the cut's kept
+ * poses (`GpuSelection.followPoses`), which give each the pose the other held at the last drawn
+ * frame. A row no root reads — a blended surface's, one not joined yet — follows nothing; one whose
+ * former row no root reads is a newcomer.
+ */
+export function followWebgpuPlacements(
+  rt: WebgpuPagesRuntime,
+  rows: PlacementRows,
+  moves: ArrayLike<number>,
+  count: number,
+) {
+  const selection = rt.run.gpuSelection
+  if (!selection || count <= 0) return
+  const read = rowRoots(rt.layout.selectionRoots, rows)
+  followed = resized(followed, count * 2)
+  let n = 0
+  for (let i = 0; i < count; i++) {
+    const to = read[moves[2 * i]]?.rank
+    if (to === undefined) continue
+    const from = moves[2 * i + 1]
+    followed[2 * n] = to
+    followed[2 * n + 1] = from < 0 ? -1 : (read[from]?.rank ?? -1)
+    n++
+  }
+  if (n) selection.followPoses(followed, n)
 }
 
 /** The record of root `rank` made again from its row where its copy's random number, fade group or

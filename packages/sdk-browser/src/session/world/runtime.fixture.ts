@@ -107,6 +107,8 @@ export function sessionStandIn() {
     refreshMaterials: () => {},
     updatePlacements() {},
     updatePlacementRuns() {},
+    /** Measures no motion: an instance that took another slot is followed by no pose. */
+    followPlacements() {},
     /** Composes no row on the GPU: the world writes them itself. */
     composePlacements: () => false,
     setEnvironment: (environment: { irradiance?: number[] }) =>

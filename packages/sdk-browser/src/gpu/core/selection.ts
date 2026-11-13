@@ -169,6 +169,11 @@ export type GpuSelection = JoinedObject & {
   keepPoses(): void
   /** A view of this frame is drawn at the poses the worlds hold: the next frame keeps them. */
   posesDrawn(): void
+  /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
+   *  held — -1, one new to its slot —, `count` pairs: each takes as its previous pose the one the
+   *  other held at the last drawn frame, a newcomer its own
+   *  (`../../geometry/dag/previousPoses.ts`, `follow`). */
+  followPoses(pairs: Int32Array, count: number): void
   /** Whether a pose moved since the kept poses were copied. */
   readonly posesMoving: boolean
   /** The kept poses' table and the placements it holds (`../../geometry/dag/previousPoses.ts`). */
