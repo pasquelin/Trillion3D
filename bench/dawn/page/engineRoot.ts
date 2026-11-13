@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -16,6 +17,7 @@ import {
 import { join, resolve } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
+import { benchAlive } from '../runs/lock.ts'
 
 /** What the engine and the pages it runs are read from. */
 export type EngineRoot = { root: string; commit: string; subject: string; dirty: string[] }
@@ -123,11 +125,31 @@ const BENCH_PARTS = ['bench/dawn/laws']
 const SCENE_MODELS = join('tests', 'fixtures', 'scenes')
 
 /**
+ * Removes the exports under `dir` (`EXPORTS`), folders and archives, of runs whose process is no
+ * live bench (`alive`, `benchAlive`): a run killed outright — SIGKILL, as a bound kills its group —
+ * runs no exit handler and leaves its export, which the next run sweeps. A folder is named by its
+ * run's pid (`<pid>-<ref>`); a recursive removal takes the scenes' link away without following it.
+ * Returns the names removed.
+ */
+export function sweepExports(dir = EXPORTS, alive: (pid: number) => boolean = benchAlive) {
+  if (!existsSync(dir)) return []
+  const swept: string[] = []
+  for (const name of readdirSync(dir)) {
+    const pid = Number(/^(\d+)-/.exec(name)?.[1])
+    if (!pid || pid === process.pid || alive(pid)) continue
+    rmSync(join(dir, name), { recursive: true, force: true })
+    swept.push(name)
+  }
+  return swept
+}
+
+/**
  * The engine `--engine` names: an existing directory is a checkout, or an export a run made before
  * (`engineRoot`, refused dirty unless `dirtyOk`); anything else a commit of this repository,
  * exported under `EXPORTS` in a folder of this process and `ref`, removed when the process exits
- * — a failure or a signal included. With a commit, `--dirty` (`dirty`) is refused: no file of a
- * commit is changed. The export's bench scenes read their models' caches in this checkout.
+ * — a failure or a catchable signal included; one killed outright is swept by the next run
+ * (`sweepExports`). With a commit, `--dirty` (`dirty`) is refused: no file of a commit is changed.
+ * The export's bench scenes read their models' caches in this checkout.
  */
 export function benchEngine(
   choice: string | undefined,
@@ -137,13 +159,13 @@ export function benchEngine(
   if (dirty) throw new Error(`BENCH_ENGINE: --dirty is a checkout's, not the commit ${choice}'s`)
   if (!/^[\w./~^-]+$/.test(choice))
     throw new Error(`BENCH_ENGINE: --engine ${choice}: no checkout nor commit`)
+  const swept = sweepExports()
+  if (swept.length)
+    console.error(`[bench] swept ${swept.length} exports of runs that are gone: ${swept.join(', ')}`)
   const into = join(EXPORTS, `${process.pid}-${choice.replace(/[^\w.-]/g, '-')}`)
   const models = join(into, SCENE_MODELS)
-  const remove = () => {
-    // The link first: nothing past it is ever touched.
-    if (existsSync(models)) rmSync(models)
-    rmSync(into, { recursive: true, force: true })
-  }
+  // A recursive removal takes the scenes' link away, never what it points at.
+  const remove = () => rmSync(into, { recursive: true, force: true })
   process.once('exit', remove)
   try {
     const engine = commitEngine(choice, into, BENCH_PARTS)
