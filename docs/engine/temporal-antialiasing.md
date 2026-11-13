@@ -408,3 +408,34 @@ A number out of range, or not a number, is refused with the field named; no qual
 them. With a numeric render scale none does anything. Differences from the reference: no shadow
 raster budget nor translucency budget (no separate pass to size); no quantization of the render
 targets' upper bound (targets made once at the bounds' maximum); no game-thread critical path.
+
+## What the layers give the history to follow
+
+(`followedVector`, `reprojectHelpersWgsl.ts`.) The layers composed before the temporal pass draw no
+surface in the visibility buffer: a pixel under a pane carries the vector of the opaque surface
+behind it. A pixel's history follows what its colour mostly is:
+
+- the scene the pixel shows: through a refracting layer, the texel the distortion's offsets moved
+  the pixel to (`refractedTexel`, as the distortion's application reads them) — its vector, marks
+  and closest depth are read there;
+- the motion the nearest layer over the pixel drew (`TaaInputs.layerMotion`, `rg16float` in render
+  pixels), where that layer's light holds more than half of the pixel's perceptual luma
+  (`translucencyRatio`) and its motion stands more than a 64th of a pixel apart from the scene's:
+  the parallax test is then passed and no jacobian kept;
+- where the layer's light holds less, the scene's; the layer is then astray, and the shading
+  rejection reads the light the layers add sharp by its share of the colour (`layeredInput`) and
+  lifts the clamp no further than that share's complement (`layeredLift`).
+
+The reprojection writes the vector in the field the history update reads; the shading analysis
+brings its histories along the same (`historyPlace`), and the `taa-motion` view shows in red how far
+it moves the pixel, in full from 16 render pixels an image. The uniform says which this image follows
+(`TaaView.layers`): the refraction where the distortion was drawn and the camera or a placement moved
+(`writeLayers`); the layers' motion where it was drawn. In an image where nothing moves both are 0 and
+every pass reads what it read before, nothing more loaded. Where followed: 8 bytes a texel for the
+distortion's offsets, 4 for the layer's motion, 16 for the translucency and the image where that
+motion stands apart, in the reprojection and again at the closest texel of each grid texel in the
+shading rejection.
+
+Not yet: no layer draws its own motion (the target stays a texel of none, the uniform's word 0), a
+particle draws none, and a reflection on a pane moves like the reflected scene, which neither motion
+describes.
