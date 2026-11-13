@@ -17,6 +17,7 @@ export const GHOST_OPTIONS = {
   'ghost-aa': { type: 'boolean', default: false },
   'ghost-windows': { type: 'string' },
   'ghost-every': { type: 'string' },
+  'ghost-tighten': { type: 'boolean', default: false },
 } satisfies ParseArgsOptionsConfig
 
 /** What a ghost run does: draws the reference, is held to one, or holds two live plays to each
@@ -39,12 +40,13 @@ const asked = (values: Values, names: readonly string[]) =>
  * The ghost run `values` asks, refused by name where it would be drawn or judged in silence: two
  * ghost modes, or one beside a truth (`--truth`, `--truth-from`), an A/B, a dissect, a CPU profile,
  * `--no-capture` or `BENCH_VARIANTS`; a plan's override (`--ghost-windows`, `--ghost-every`) in a
- * run that is no ghost run; a ghost run at a quality the page or the hardware benchmark would choose
+ * run that is no ghost run, thresholds lowered (`--ghost-tighten`) by a run held to no reference;
+ * a ghost run at a quality the page or the hardware benchmark would choose
  * (`BENCH_QUALITY` names one of the presets: the reference and the live play draw the same).
  */
 export function ghostMode(values: Values, env: NodeJS.ProcessEnv = process.env): GhostMode {
   const modes = asked(values, Object.keys(MODES))
-  const overrides = asked(values, ['ghost-windows', 'ghost-every'])
+  const overrides = asked(values, ['ghost-windows', 'ghost-every', 'ghost-tighten'])
   if (!modes.length) {
     if (overrides.length)
       throw new Error(
@@ -56,6 +58,8 @@ export function ghostMode(values: Values, env: NodeJS.ProcessEnv = process.env):
   if (env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
   if (beside.length)
     throw new Error(`BENCH_GHOST: ${modes[0]} plays alone, not with ${beside.join(', ')}`)
+  if (values['ghost-tighten'] && !values['ghost-from'])
+    throw new Error('BENCH_GHOST: --ghost-tighten lowers the thresholds a run held to --ghost-from')
   const quality = env.BENCH_QUALITY
   if (!QUALITY_PRESETS.includes(quality as never))
     throw new Error(

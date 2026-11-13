@@ -100,6 +100,8 @@ test('a ghost run drawn or judged in silence is refused by name', (t) => {
   ])
     assert.throws(run('--ghost', ...beside), /^Error: BENCH_GHOST: --ghost plays alone, not with/)
   assert.throws(run('--ghost-windows', '20'), /^Error: BENCH_GHOST: --ghost-windows go with/)
+  assert.throws(run('--ghost', '--ghost-tighten'), /--ghost-tighten lowers the thresholds a run held/)
+  assert.doesNotThrow(run('--ghost-from', 'out', '--ghost-tighten'))
   assert.throws(
     run('--ghost', '--ghost-windows', '35'),
     /BENCH_GHOST_SHOTS: walk: the window at 35/,

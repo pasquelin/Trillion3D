@@ -139,6 +139,7 @@ export function benchOptions(args = process.argv.slice(2)) {
     truthFrom: values['truth-from'],
     ghost,
     ghostFrom: values['ghost-from'],
+    ghostTighten: values['ghost-tighten'],
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
     timeoutS: drawing
