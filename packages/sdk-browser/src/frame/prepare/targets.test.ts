@@ -106,17 +106,39 @@ test('a blended scene costs the responsiveness only when the temporal pass reads
   assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'a debug view shown costs none')
   rt.vis.asIsShown = false
   rt.gpu.temporalLevel = 'max'
+  // The temporal pass over layers counts their motion's target, four bytes a pixel (`programsMoved`).
+  const moving = base + 64 * 32 * 4
   assert.equal(
     frameTargetAllocation(rt, native(64, 32)),
-    base,
-    'a temporal pass alone reads nothing of it',
+    moving,
+    'a temporal pass alone reads no responsiveness of it',
   )
   rt.blendState.responsive = true
   assert.equal(
     frameTargetAllocation(rt, native(64, 32)),
-    base + 64 * 32,
+    moving + 64 * 32,
     'unless a blend carries a responsiveness: a byte a pixel',
   )
+})
+
+// The layers' motion target is one of the frame's targets, funded with them before the pools, while
+// the temporal pass runs over layers whose programs draw a motion: none that sorts per pixel.
+test("the frame targets count the layers' motion while the temporal pass runs over layers that draw it", () => {
+  const { rt } = runtime()
+  const glass = { surface: surfaceOf(standardSurface({ roughness: 0.5 })) }
+  Object.assign(rt, {
+    blendState: { blendGpu: [glass], retiredItems: 0 },
+    vis: { ...rt.vis, asIsShown: false },
+  })
+  rt.gpu.temporalLevel = 'off'
+  const base = frameTargetAllocation(rt, native(64, 32))
+  rt.gpu.temporalLevel = 'max'
+  assert.equal(frameTargetAllocation(rt, native(64, 32)), base + 64 * 32 * 4, 'four bytes a pixel')
+  Object.assign(rt.vis, { blendPipelines: { oit: {} } })
+  assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'programs that sort per pixel draw none')
+  Object.assign(rt.vis, { blendPipelines: undefined })
+  rt.blendState.blendGpu.length = 0
+  assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'no layer, none')
 })
 
 // Without a blend that carries a responsiveness into the temporal pass the frame targets hold no

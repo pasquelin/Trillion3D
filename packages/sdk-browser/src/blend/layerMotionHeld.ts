@@ -14,8 +14,6 @@ export interface LayerMotion {
   targetView: GPUTextureView | undefined
   width: number
   height: number
-  /** The size the budget refused a target at, which is not asked again. */
-  refused: string | undefined
   /** The world each item stood at in the last image that drew the pass. */
   readonly drawnWorld: WeakMap<object, Float64Array>
   /** The image (`run.frame`) whose worlds `drawnWorld` holds: the last that drew the pass, or a still
@@ -27,6 +25,12 @@ export interface LayerMotion {
 
 /** Each view's (`rt.gpu`) layers' motion. */
 export const heldLayerMotion = new WeakMap<object, LayerMotion>()
+
+/** Whether the frame's targets count the layers' motion target (`frameTargetAllocation`): the temporal
+ *  pass runs over layers whose programs draw a motion — none that sorts its layers per pixel. Funded
+ *  with them before the pools, as the responsiveness target is. */
+export const programsMoved = (rt: WebgpuPagesRuntime) =>
+  rt.blendState.blendGpu.length > 0 && taaWanted(rt.gpu) && !rt.vis.blendPipelines?.oit
 
 /** The target given back and its bytes taken out of the frame's targets. */
 export function releaseLayerMotionTarget(rt: WebgpuPagesRuntime, made: LayerMotion) {
@@ -67,5 +71,4 @@ export function disposeLayerMotion(gpu: object) {
   made.texture.destroy()
   made.texture = made.targetView = undefined
   made.width = made.height = 0
-  made.refused = undefined
 }
