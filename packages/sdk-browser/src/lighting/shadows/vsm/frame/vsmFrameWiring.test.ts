@@ -14,6 +14,7 @@ import { observe } from '../../../../frame/restGridRows.fixture.ts'
 import * as G from '../../../../scene/host/graph/graph.fixture.ts'
 import {
   FRONT_LAMP,
+  LAMP_SHADOWS,
   MEMBERS,
   SUN,
   gridScene,
@@ -104,7 +105,9 @@ test('the one pass under a shadowed lamp, a translucent object casting its shado
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), GLASS])
-  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP] })
+  // The lamp with its map: at the grid's 32-pixel view its shadow is some 17 texels, under the fade's least, and the local lights'
+  // gate (`vsmLocalShadowGate`) gives it none — no local light in the projection, no layer of one for the glass to lay into.
+  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP], settings: LAMP_SHADOWS })
   try {
     await observe(grid, () => {})
     const scratch = grid.rt.lights.vsm?.frameScratch
