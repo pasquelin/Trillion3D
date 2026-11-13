@@ -10,7 +10,7 @@ import type { Reading } from './framePaceWindow.ts'
 export const FRAME_MARGIN_MS = 1
 /** What an image's present takes the device, ms: the display colour copied onto the canvas, one
  *  full-screen pass. The margin holds the presents of four images queued on one another. */
-const PRESENT_MS = 0.25
+export const PRESENT_MS = 0.25
 /** What a frame takes the device beside its timed work, ms: its present, or more where the gaps
  *  between chained images read more (`Reading.untimed`: presents, the queue's writes and copies,
  *  work nobody timed); its present unread — the law as it was before the device was read. */

@@ -1,9 +1,11 @@
 // The device's own time beside an image (`Reading.untimed`): the gaps between chained images the
-// pace keeps (`framePaceWindow.ts` `keepUntimed`), and the law weighing a whole spacing's give on it
+// pace keeps (`framePaceWindow.ts` `keepUntimed`) for the work they were read beside
+// (`framePace.ts` `renewUntimed`), and the law weighing a whole spacing's give on it
 // where it passes an image's present (`framePaceLaw.ts` `besideOf`) — unread, or at most a present,
 // the law exactly as it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createFramePace, paceUntimed, renewUntimed } from './framePace.ts'
 import { choose, FRAME_MARGIN_MS, holds, refusalOf, stay } from './framePaceLaw.ts'
 import { createUntimed, keepUntimed, type Reading } from './framePaceWindow.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
@@ -23,13 +25,34 @@ const reading = (gpuMean: number, gpu: number, cpuMean: number, cpu: number, unt
   }) satisfies Reading
 
 test('the gaps kept read their median once five are, a gap misread moving it not', () => {
-  const kept = createUntimed()
-  for (const ms of [0.25, 0.5, 0.375, 0.3125]) assert.ok(Number.isNaN(keepUntimed(kept, ms)))
-  assert.equal(keepUntimed(kept, 9), 0.375, 'a frame begun on a device idle a moment')
-  assert.equal(keepUntimed(kept, 0.4375), 0.40625)
+  const kept = createUntimed(),
+    beside = reading(16.2, 16.4, 2.4, 3, Number.NaN),
+    keep = (ms: number) => keepUntimed(kept, ms, beside)
+  for (const ms of [0.25, 0.5, 0.375, 0.3125]) assert.ok(Number.isNaN(keep(ms)))
+  assert.equal(keep(9), 0.375, 'a frame begun on a device idle a moment')
+  assert.equal(keep(0.4375), 0.40625)
   // The last 31 alone: older gaps leave as newer come, whatever their age.
-  for (let k = 0; k < 31; k++) keepUntimed(kept, 0.2)
-  assert.equal(keepUntimed(kept, 0.2), 0.2)
+  for (let k = 0; k < 31; k++) keep(0.2)
+  assert.equal(keep(0.2), 0.2)
+})
+
+test('the gaps kept are the work’s they were read beside: kept while it stands, dropped once its GPU mean moved past its spread', () => {
+  const p = createFramePace()
+  Object.assign(p.reading, { gpuMean: 16.2, gpu: 16.4 })
+  for (let k = 0; k < 5; k++) paceUntimed(p, 0.6)
+  assert.equal(p.reading.untimed, 0.6)
+  // Within its spread — 0.2 ms high, an image's present at least —: the same work.
+  p.reading.gpuMean = 16.4
+  renewUntimed(p)
+  assert.equal(p.reading.untimed, 0.6, 'kept whatever its age')
+  // A scene twice as heavy: another work, unread till five gaps of its own are.
+  p.reading.gpuMean = 32.4
+  renewUntimed(p)
+  assert.ok(Number.isNaN(p.reading.untimed), 'the old work’s share weighed on it never')
+  for (let k = 0; k < 4; k++) paceUntimed(p, 0.3)
+  assert.ok(Number.isNaN(p.reading.untimed), 'none of the old work’s gaps counted')
+  paceUntimed(p, 0.3)
+  assert.equal(p.reading.untimed, 0.3)
 })
 
 test('unread, or at most an image’s present, the law is exactly as it was: every schedule the same', () => {
