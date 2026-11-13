@@ -9,6 +9,9 @@ import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
 import { flightSent } from '../framePace.ts'
 import { presentHeld } from './present.ts'
+import { CADENCE } from './cadenceTally.ts'
+import { timeRead } from '../../diagnostic/time/filing.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
@@ -26,6 +29,9 @@ export type OwedImage = {
   width: number
   height: number
   then: ((rt: WebgpuPagesRuntime) => void) | undefined
+  /** When the frame held its submit, ms on the CPU clock, while a reader of the frame's time is
+   *  open (`heldFor`); NaN otherwise. */
+  heldAt: number
 }
 
 /** Whether an image is owed at its slot while a frame drawn before it went on. */
@@ -51,6 +57,7 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
     width: 0,
     height: 0,
     then: undefined,
+    heldAt: Number.NaN,
   })
 
 /**
@@ -103,8 +110,22 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   try {
     presentOwed(rt, kept, display, part !== undefined)
   } finally {
-    if (part) sendPart(rt, part, selection, owed, then)
+    if (part) {
+      heldFor(rt, owed)
+      sendPart(rt, part, selection, owed, then)
+    }
   }
+}
+
+/** The time a held frame waited for its send, counted where it was timed (`OwedImage.heldAt`):
+ *  from where its frame would have sent it to now (`ScaleControl.tally`). */
+function heldFor({ views }: WebgpuPagesRuntime, owed: OwedImage) {
+  const { tally } = views.main.scale
+  if (owed.heldAt === owed.heldAt) {
+    tally[CADENCE.heldSubmitMs] += cpuNow() - owed.heldAt
+    tally[CADENCE.heldSubmitsTimed]++
+  }
+  owed.heldAt = Number.NaN
 }
 
 /** The owed image put on the canvas from what it was composed into (`kept`, `display`), the frame
@@ -214,7 +235,10 @@ export function sendImage(
   owed.selection = timing.frameSelection
   owed.width = width
   owed.height = height
-  rt.views.main.scale.flight.held = due
+  const { scale } = rt.views.main
+  scale.flight.held = due
+  scale.tally[CADENCE.heldSubmits]++
+  owed.heldAt = timeRead(rt.context.time) ? cpuNow() : Number.NaN
   timing.frameEncoder = timing.frameSelection = undefined
 }
 
@@ -254,7 +278,7 @@ export function dropOwed(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
   if (!owed) return
   const { part, selection } = owed
-  owed.due = NaN
+  owed.due = owed.heldAt = NaN
   owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   if (part === undefined) return
   rt.timing.frameEncoder = part
