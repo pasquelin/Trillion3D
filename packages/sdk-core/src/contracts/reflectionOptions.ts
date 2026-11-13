@@ -61,7 +61,9 @@ import {
  * surface gives the screen up, one that spends its iterations has hit nothing, and either hands the ray over to the
  * scene where it stopped knowing. A hit near the border of the image, or of the last, is answered by the screen by chance
  * alone, and a hit whose place in the last image's depth is not the depth it is expected at there, within
- * `reflectionHistoryDepthTestRelativeThickness` (0.5 %) of the depth, was not visible then: the ray goes on to the scene from before it. The hit's place in
+ * `reflectionHistoryDepthTestRelativeThickness` (0.5 %) of the depth, nor at a pixel beside it (where it is, its light is read there: the
+ * antialiasing's jitter moves a small surface's edge by a pixel from one image to the next), was not visible then: the ray goes on to the
+ * scene from before it. The hit's place in
  * the last image follows the motion of the surface it lands on. Where a scene trace runs, a hit on a surface the distance fields hold within the cards' reach is left to
  * it (`reflectionScreenFieldlessOnly`, on; DEVIATION, declared: the reference takes every hit. What a reflection shows then follows what the camera
  * sees: an eye that only turned, on long-district's panes, saw the contour of the sky change at each yaw, with notches and hooks, and a pane's

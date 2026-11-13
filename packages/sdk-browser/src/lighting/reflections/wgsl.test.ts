@@ -61,12 +61,15 @@ test('a screen hit stands against the noise of its pixel at the frame index modu
     text.includes('reflectionScreenMet=true;') && !text.includes('tested&&reflectionSceneAnswers'),
     'told where it met it, and never a far trace hit',
   )
-  // The march's hits also stand against the depth the last image kept at the place they landed; the far trace's do not.
-  assert.ok(
-    text.includes(
-      'if(tested&&!reflectionPastAgrees(past,noise,reflectionView.historyThickness)){return seen;}',
-    ),
-  )
+  // The march's hits also stand against the depth the last image kept at the place they landed, or a pixel beside it, and take the
+  // light of the texel that showed them; the far trace's do not.
+  for (const line of [
+    'if(tested){',
+    'let shown=reflectionPastShown(past,noise,reflectionView.historyThickness);',
+    'if(!shown.shown){return seen;}',
+    'seen.color=reflectionClampRay(reflectionLitAt(texel));',
+  ])
+    assert.ok(text.includes(line), line)
   assert.ok(
     text.includes('reflectionSeenAnswer(P,H.xy,H.z,marched.pixel,marched.plane,coord,true)'),
   )

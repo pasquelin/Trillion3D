@@ -90,8 +90,10 @@ fn reflectionLitHolds(at:vec3f,N:vec3f,noise:f32)->vec4f{
  let past=reflectionPast(worldAt(S.xy,z),S.xy,z);
  if(!past.valid){return none;}
  let weight=reflectionHitVignette(S.xy,past.pixel);
- if(weight<noise||!reflectionPastAgrees(past,noise,reflectionView.light.y)){return none;}
- return vec4f(reflectionLitAt(reflectionPastTexel(past)),weight);
+ if(weight<noise){return none;}
+ let shown=reflectionPastShown(past,noise,reflectionView.light.y);
+ if(!shown.shown){return none;}
+ return vec4f(reflectionLitAt(shown.texel),weight);
 }`
 
 /** The sky light's diffuse light at the normal N that leaks onto a hit whatever hides it (reflectionSkylightLeak, ReflectionView.leak, none by default). */
@@ -145,7 +147,7 @@ fn reflectionHitSpread(cone:f32)->f32{
  * of the pixel the ray is cast from (the weight is the chance it replaces the cache's light), which the screen already fogged and is
  * not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. The lit image is read where the surface the hit lands
  * on stood in the last image (`reflectionPast`, `past.ts`), and only where the depth the last image kept there is the depth that surface is
- * expected at, within `light.y` of it (`reflectionPastAgrees`). `reflectionHitSpread`: the tangent of the half angle of the cone a hit is read with, the
+ * expected at, within `light.y` of it — there, or at the nearest pixel beside it that does (`reflectionPastShown`). `reflectionHitSpread`: the tangent of the half angle of the cone a hit is read with, the
  * pixel's angle at the eye (none under an orthographic projection) and the ray's cone angle `cone`, in radians. `stored`: how the depth the last image kept is
  * bound (`reflectionPastWgsl`).
  */
