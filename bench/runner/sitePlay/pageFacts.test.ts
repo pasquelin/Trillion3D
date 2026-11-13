@@ -23,7 +23,7 @@ test("a numbered control reads its stem's word and its number", () => {
   assert.equal(controlLabel(WORDS, 'long-district', 'light3'), 'Light3', 'no word: humanised')
 })
 
-test("a full turn drags one canvas height on an orbit, two on a person's head, none known else", () => {
+test('a full turn drags a canvas height on an orbit, two on a head, none known else', () => {
   const page = (options: string) => `const world = createWorld('view', { ${options} });`
   assert.deepEqual(pageCamera(page("controls: 'orbit', physics: true")), {
     control: 'orbit',

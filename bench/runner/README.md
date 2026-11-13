@@ -543,9 +543,9 @@ Chrome, display, machine), then per path a row per pass:
   `images/s`: 1000 over the mean interval, as the panel says it;
 - `GPU p50`, `GPU p95`, `CPU p50`, `CPU p95`: the images that measured them, side by side, never
   added;
-- `limited by (windows)`: what the panel said limited the frame in each second of the path
-  (`frame.bound` of its windows, counted: the GPU, the CPU, or what the loop counted leaving
-  refreshes out); `refreshes`, `wait`: the panel's own rule over the whole path (`explainWindow`:
+- `limited by`: what the panel said limited the frame in each second of the path, counted over its
+  windows (`frame.bound`: the GPU, the CPU, or what the loop counted leaving refreshes out);
+  `refreshes`, `wait`: the panel's own rule over the whole path (`explainWindow`:
   refreshes of the median interval, the mean interval less the busier processor's mean);
 - `kinds`: the images by verdict (drawn, still, held on an answer, …); `end read`: whether the panel's
   window holding the path's end landed (if not, its last images are missing);
