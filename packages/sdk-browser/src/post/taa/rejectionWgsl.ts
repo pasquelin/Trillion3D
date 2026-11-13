@@ -39,6 +39,7 @@ import {
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { FLICKER_FORMAT, REPROJECT_BITS, REPROJECTED_WORD_WGSL } from './reprojectWgsl.ts'
 import { ANALYSIS_HISTORIES_WGSL } from './analysisHistoriesWgsl.ts'
+import { followedVectorWgsl } from './reprojectHelpersWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
 import { THIN_COVERAGE_BITS, THIN_MASK_BITS, THIN_RUNS } from './thinGeometryWgsl.ts'
 import { TRANSLUCENCY_WGSL, layersAt, layersRead } from './translucencyWgsl.ts'
@@ -563,9 +564,8 @@ const entryText = (
  * last rows (`rejectionNetworkWgsl.ts`): the same values.
  *
  * `reduced`: the translucency was drawn smaller than the image, read bilinear through the size it was drawn at
- * (`layersRead`); else the program compiles no bilinear read of it. The vector the history follows
- * reads it at the texel alone (`layersShareAt`): the layers' motion is drawn only where the layers are
- * drawn at the image's size (`drawLayerMotion`).
+ * (`layersRead`) by every read of it, the vector the history follows's included (`layersShareAt`); else
+ * the program compiles no bilinear read of it.
  */
 export const rejectShadingShader = (
   guideFormat: GPUTextureFormat,
@@ -594,6 +594,7 @@ export const rejectShadingShader = (
       REPROJECTED_WORD_WGSL,
       RESURRECTION_WGSL,
       ANALYSIS_HISTORIES_WGSL,
+      followedVectorWgsl(reduced),
       TRANSLUCENCY_WGSL,
       layersRead(reduced, '').uses,
       ...layersAt(reduced, '').uses,

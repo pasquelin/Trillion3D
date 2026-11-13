@@ -52,14 +52,16 @@ export const LAYER_APART = 1 / 64
  *   reactive mask of what moves with no vector, by the share of the colour the layers add, none where
  *   there is no layer.
  * On an image the velocity stage found still (`Velocity.still`), the uniform's layers' words are 0
- * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, nothing else loaded. The layers' motion is drawn only where the layers are drawn at the image's size
- * (`drawLayerMotion`): the translucency is read at the texel itself (`loadHeld`), and a program that is
- * not of the layers drawn smaller compiles no bilinear read of them.
+ * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, nothing else loaded.
+ * The translucency is read as every read of it in the program reads it (`layersRead`): at the texel
+ * itself, or — `reduced`, the layers drawn smaller than the image — through the size they were drawn
+ * at, so no program reads a texel of the smaller layers at a render texel's place.
  */
-export const FOLLOWED_VECTOR_WGSL = wgslBlock(
-  'FOLLOWED_VECTOR_WGSL',
-  [DILATED_VECTOR_WGSL, TRANSLUCENCY_WGSL, layersRead(false, '').uses],
-  `
+const followedVectorBlock = (reduced: boolean) =>
+  wgslBlock(
+    reduced ? 'FOLLOWED_VECTOR_REDUCED_WGSL' : 'FOLLOWED_VECTOR_WGSL',
+    [DILATED_VECTOR_WGSL, TRANSLUCENCY_WGSL, layersRead(reduced, '').uses],
+    `
 struct TaaFollowed{vector:vec2f,seen:vec2i,layered:bool,astray:bool}
 fn refractedTexel(n:vec2i)->vec2i{
  let o=textureLoad(distortionOffsets,n,0);
@@ -72,7 +74,7 @@ fn layerMotionAt(n:vec2i)->vec3f{
  if(m.x>=${NO_LAYER_MOTION}.0){return vec3f(0.0);}
  return vec3f(screenVelocity(m),1.0);
 }
-fn layersShareAt(n:vec2i)->f32{return translucencyRatio(textureLoad(current,n,0).rgb,${layersRead(false, 'n').text});}
+fn layersShareAt(n:vec2i)->f32{return translucencyRatio(textureLoad(current,n,0).rgb,${layersRead(reduced, 'n').text});}
 fn followedVector(n:vec2i)->TaaFollowed{
  if(view.layers.x==0.0&&view.layers.y==0.0){return TaaFollowed(dilatedVector(n),n,false,false);}
  var seen=n;
@@ -90,7 +92,11 @@ fn followedVector(n:vec2i)->TaaFollowed{
  }
  return TaaFollowed(behind,seen,false,false);
 }`,
-)
+  )
+const FOLLOWED_VECTOR = [followedVectorBlock(false), followedVectorBlock(true)] as const
+/** The vector a pixel's history follows, its translucency read as a program of the layers drawn smaller
+ *  (`reduced`) reads it, or at the texel itself. */
+export const followedVectorWgsl = (reduced: boolean) => FOLLOWED_VECTOR[reduced ? 1 : 0]
 
 /** The kernel's helpers: the edge of the neighbourhood's motion and the parallax disocclusion test. */
 export const REPROJECT_HELPERS_TEXT = `fn neighbourEdge(p:vec2i)->f32{
