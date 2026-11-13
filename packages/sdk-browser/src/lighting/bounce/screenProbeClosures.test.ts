@@ -6,9 +6,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
-import { createScreenProbeResources, screenProbeBytes } from './screen/resources.ts'
+import { createScreenProbeResources, screenProbeBytes, youngWordsBytes } from './screen/resources.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { SCREEN_CLOSURES_GATHERED, screenProbeGeometry } from './screen/screenProbeLayout.ts'
-import { ensureScreenProbeView } from './screen/view.ts'
+import { admitYoungWords, ensureScreenProbeView } from './screen/view.ts'
 
 const settings = screenProbeSettings({ screenProbes: 'ultra', screenProbeShortRangeGI: true })
 const geometry = screenProbeGeometry(256, 128, settings)
@@ -41,10 +42,11 @@ test('a view of one closure holds the single-closure resources; of several, the 
   // the next closure's filter runs.
   assert.deepEqual(
     many.textures.filter((t) => t.label?.startsWith('three young words')).map((t) => t.label),
-    ['three young words'],
+    ['three young words stand-in'],
+    'a texel till the view admits them on their own',
   )
   assert.ok(three.closures!.sets.every((set) => set.youngWords === three.youngWords))
-  assert.equal(plain.textures.filter((t) => t.label === 'one young words').length, 1)
+  assert.equal(plain.textures.filter((t) => t.label === 'one young words stand-in').length, 1)
   // The rest are textures of the closure's own, of the single-closure kind.
   assert.deepEqual(layersOf('occlusion closure 1'), [1])
   assert.deepEqual(layersOf('occlusion closure 2'), [1])
@@ -80,4 +82,29 @@ test('the bit that says the probes gathered every closure is clear of the others
   // Bit 0 occlusion alone, bit 1 no back light, bit 2 the occlusion applied in the integration.
   assert.equal(SCREEN_CLOSURES_GATHERED & (1 | 2 | 4), 0)
   assert.equal(SCREEN_CLOSURES_GATHERED, 8)
+})
+
+test('a budget that holds the probes but not their young history draws the probes without it, says so once, and takes it in once room comes', () => {
+  const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
+  let limit = 1e12
+  const ledger = installGpuDeviceLedger(device, { limit: () => limit })
+  const view = ensureScreenProbeView(undefined, device, [256, 128], settings, 2).view!
+  assert.equal(view.young, undefined, 'the probes admitted alone')
+  const used = 1e12 - ledger.room
+  const asked = youngWordsBytes(view.resources.geometry)
+  const said: string[] = []
+  const say = (why: string) => void said.push(why)
+  limit = used + asked - 1
+  assert.equal(admitYoungWords(view, device, say), false)
+  assert.equal(admitYoungWords(view, device, say), false)
+  assert.equal(said.length, 1, 'said once, not at every image')
+  assert.match(said[0]!, /young history/)
+  const standIn = view.resources.youngWords
+  const bytes = view.bytes
+  limit = used + asked
+  assert.equal(admitYoungWords(view, device, say), true, 'room come: taken in')
+  assert.notEqual(view.resources.youngWords, standIn)
+  assert.ok(view.resources.closures!.sets.every((set) => set.youngWords === view.resources.youngWords))
+  assert.equal(view.bytes, bytes + asked)
+  assert.equal(view.groups, undefined, 'the groups made again over them')
 })

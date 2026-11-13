@@ -37,11 +37,11 @@ const words = shaderRun<{
 )
 
 /** The temporal pass of the pixel (10, 10) of a 64 by 64 image whose occlusion is searched at its size with its bent normal and blended in
- *  time (`flags` the parameters' flags), every read of it stubbed as `pixel` says: what it stores, by texture, the young tiles it lists and
+ *  time, its young history's words held (`flags` the parameters' flags), every read of it stubbed as `pixel` says: what it stores, by texture, the young tiles it lists and
  *  marks, and the words read back. */
 export function temporalPixel(
   pixel: TemporalPixel,
-  flags = F.temporal | F.occlusion | F.occlusionTemporal,
+  flags = F.temporal | F.occlusion | F.occlusionTemporal | F.youngHistory,
 ) {
   const stores = new Map<object, number[]>()
   const historyOut = {},

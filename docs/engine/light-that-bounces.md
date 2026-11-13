@@ -200,7 +200,9 @@ history, the young history's filter's words laid over it where the temporal pass
   dispatches and a 16-byte copy a closure. A young one: a 4-byte atomic in the temporal pass, the filter's
   taps and two 16-byte stores, two copies of 40 bytes each (shading word and words read, words
   written). Memory: one `rgba32uint` texture whatever the closures (24.1 MB at 1497 × 1007: each
-  closure's filter and copy run before the next closure's) and two words a tile a closure.
+  closure's filter and copy run before the next closure's) and two words a tile a closure. The
+  texture is admitted on its own after the probes: refused by the budget, the probes are drawn as
+  before the filter (no pixel set aside), said once, and it comes in when room does.
 - View `screen-probe-history-frames` rides the same path: every lit pixel is set aside, and the
   filter gives the lighting its counts in place of its words (light's frames red, occlusion's green,
   over the longest; blue where the filter stands in), under the exposure the bounced light's view

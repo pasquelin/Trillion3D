@@ -102,7 +102,7 @@ interface PixelHistory {
 
 /** The textures of the pixels: the history's words (what the lighting reads, the young history's filter's words laid over them where they are set aside), the
  *  young history's filtered words (`youngWords`, every closure's one texture: written at those pixels alone, and read by the copy that follows, before the next
- *  closure's filter writes it) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
+ *  closure's filter writes it; a stand-in of one texel till the view admits them on their own, `admitYoungWords`) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
  *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading and the depth it was found at, what the integration leaves for the temporal pass (the light, the
  *  rough specular and the back, a texel for each pixel the integration runs at: one in `integrateDownsample` along each side), where the temporal pass reads them
  *  from (`offsets`, a pixel each, where the integration is downsampled), the occlusion (with the bent normal where the level keeps it). With `layers`, the history
@@ -225,7 +225,8 @@ export function createScreenProbeResources(
   const maxProbes = uniform + maxAdaptive
   const rays = maxProbes * tracing * tracing
   const storage = (label: string, words: number) => a.buffer(label, words, 'storage')
-  const youngWords = a.texture('young words', [capacity.width, capacity.height], F.history)
+  // The young history's filtered words are admitted on their own, after the probes (`admitYoungWords`): a texel stands for them till then.
+  const youngWords = a.texture('young words stand-in', [1, 1], F.history)
   const held =
     closures > 1 ? closureTextures(a, capacity, settings, closures, youngWords) : undefined
   return {
@@ -265,6 +266,13 @@ export function createScreenProbeResources(
     meshRays: a.buffer('mesh rays', listBytes(rays, SCENE_RAY_WORDS) / 4, 'list'),
     listHead: a.buffer('scene rays head', 4, 'head'),
   }
+}
+
+/** The bytes of the young history's filtered words of a view of `capacity` (`admitYoungWords`). */
+export function youngWordsBytes(capacity: Pick<ScreenProbeGeometry, 'width' | 'height'>) {
+  const counting = countingAllocator()
+  counting.texture('young words', [capacity.width, capacity.height], F.history)
+  return counting.bytes()
 }
 
 /** The resources of a view, made. */
