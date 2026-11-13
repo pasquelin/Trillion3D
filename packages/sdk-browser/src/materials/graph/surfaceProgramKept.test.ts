@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { isProgram, programOf, programsOf } from './surfaceProgram.ts'
+import { isProgram, programOf, usesOf } from './surfaceProgram.ts'
 
 /** A surface graph of its own text: a tint times a noise of `seed`. */
 function surfaceGraph(seed: number) {
@@ -22,7 +22,7 @@ test('a program known by its text keeps none of the graph that first compiled it
     return { id: made.id, graph: new WeakRef(graph) }
   })()
   assert.ok(await collectUntil(() => !first.graph.deref()), 'its first graph let go')
-  assert.ok(programsOf('resolve')[first.id - 1]?.uses, 'known by its id, with what it uses')
+  assert.ok(usesOf('resolve', first.id), 'known by its id, with what it uses')
   const again = programOf({ graph: surfaceGraph(917.25) })
   assert.ok(isProgram(again))
   assert.equal(again.id, first.id, 'a graph of the same text is the same program')
