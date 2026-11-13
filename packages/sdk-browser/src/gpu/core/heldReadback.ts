@@ -46,13 +46,12 @@ export function dropCaptureRing(device: GPUDevice) {
 }
 
 /** A capture done: `hold` destroyed once no capture came for `HOLD_IDLE_MS` after the last one
- *  in flight — a scene at rest holds no byte. */
+ *  in flight — a scene at rest holds no byte. A hold no longer the device's — dropped with its
+ *  session (`dropCaptureRing`) — is let be: no timer of it holds the device again, and none takes
+ *  another hold's place. */
 function rest(device: GPUDevice, hold: Held) {
-  if (--hold.active > 0) return
-  hold.idle.restart(() => {
-    hold.ring.destroy()
-    held.delete(device)
-  })
+  if (--hold.active > 0 || held.get(device) !== hold) return
+  hold.idle.restart(() => dropCaptureRing(device))
 }
 
 /**
