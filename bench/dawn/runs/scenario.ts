@@ -47,7 +47,9 @@ export type Segment = {
   orbit?: { swing?: number; cycle?: number }
   drag?: { from: At; to: At }
   wheel?: { deltaY: number; every?: number }
-  camera?: { from: Pose; to?: Pose }
+  /** The camera moved in a line from `from` to `to` over the segment, its sight turned `turns`
+   *  whole turns about the vertical through the eye (`cameraAt`). */
+  camera?: { from: Pose; to?: Pose; turns?: number }
   events?: RecordedEvent[]
   /** The page's controls pressed by their names, each ahead of its frame. */
   press?: Press[]
@@ -99,6 +101,29 @@ export function readScenario(name: string): Scenario {
   if (!Array.isArray(scenario.segments) || !scenario.segments.every((s) => s.frames > 0))
     throw new Error(`BENCH_SCENARIO: ${name} names no segments of frames`)
   return scenario
+}
+
+/**
+ * The camera of a `camera` segment at `t` of it, 0 its first frame and 1 its last: the eye and the
+ * point it looks at each moved in a line from `from` to `to`, then that point turned `turns` whole
+ * turns about the vertical through the eye — to the right seen from above for a positive count, as
+ * a page's sight turns from −z towards +x —, its height kept. A whole turn over a segment of
+ * `n + 1` frames turns the sight `360° / n` a frame.
+ */
+export function cameraAt(
+  { from, to = from, turns = 0 }: NonNullable<Segment['camera']>,
+  t: number,
+): Pose {
+  const position = from.position.map((v, k) => lerp(v, to.position[k], t)) as Pose['position']
+  const target = from.target.map((v, k) => lerp(v, to.target[k], t)) as Pose['target']
+  if (!turns) return { position, target }
+  const angle = TAU * turns * t
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  const [dx, dz] = [target[0] - position[0], target[2] - position[2]]
+  return {
+    position,
+    target: [position[0] + dx * cos - dz * sin, target[1], position[2] + dx * sin + dz * cos],
+  }
 }
 
 /** Whether `name` is a setting the world takes: an accessor with a setter, on the world or up its prototype chain
@@ -190,13 +215,7 @@ export function createPlayer(browser: BenchBrowser, world: World) {
       if (segment.wheel && i % (segment.wheel.every ?? 4) === 0)
         replay({ frame: i, type: 'wheel', deltaY: segment.wheel.deltaY })
       if (segment.track) poseParity(world, clipAction(), segment.track, i)
-      if (segment.camera) {
-        const { from, to = from } = segment.camera
-        pose({
-          position: from.position.map((v, k) => lerp(v, to.position[k], t)) as Pose['position'],
-          target: from.target.map((v, k) => lerp(v, to.target[k], t)) as Pose['target'],
-        })
-      }
+      if (segment.camera) pose(cameraAt(segment.camera, t))
       for (const event of segment.events ?? []) if (event.frame === i) replay(event)
       for (const { frame, control, value } of segment.press ?? [])
         if (frame === i) pressControl(control, value)

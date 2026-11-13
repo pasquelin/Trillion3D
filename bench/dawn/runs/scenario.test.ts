@@ -3,7 +3,7 @@
 // kit, the camera turned about the eye.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlayer, type Segment } from './scenario.ts'
+import { cameraAt, createPlayer, type Segment } from './scenario.ts'
 import { controls } from '../../kit/controls.ts'
 import { onClick } from '../../kit/pointer.ts'
 
@@ -87,4 +87,36 @@ test('a still press replayed on the canvas is a click to the page’s kit', () =
     ],
   })
   assert.deepEqual(clicks, [[100, 25]])
+})
+
+/** The long district's start: the eye at 1.7 m, looking down the street (−z). */
+const HOME: NonNullable<Segment['camera']>['from'] = {
+  position: [0, 1.7, 12],
+  target: [0, 1.7, -100],
+}
+
+/** `a` and `b` within a micrometre, number by number. */
+const near = (a: readonly number[], b: readonly number[]) =>
+  assert.ok(a.every((v, k) => Math.abs(v - b[k]) < 1e-6), `${a} is not ${b}`)
+
+test('a turn sweeps the sight about the eye, to the right, back where it began, its height kept', () => {
+  const turn = { from: HOME, turns: 1 }
+  near(cameraAt(turn, 0).target, HOME.target)
+  near(cameraAt(turn, 0.25).target, [112, 1.7, 12])
+  near(cameraAt(turn, 0.5).target, [0, 1.7, 124])
+  near(cameraAt(turn, 1).target, HOME.target)
+  near(cameraAt(turn, 0.5).position, HOME.position)
+  near(cameraAt({ from: HOME }, 0.5).target, HOME.target)
+})
+
+test('a whole turn over a segment of 121 frames is 3° a frame, from its first frame to its last', () => {
+  const { player, looked } = page()
+  play(player, { name: 'turn', frames: 121, camera: { from: HOME, turns: 1 } })
+  const headings = looked.map(([x, , z]) => Math.atan2(x - 0, 12 - z))
+  assert.equal(headings.length, 121)
+  for (let i = 1; i < headings.length; i++) {
+    const step = (headings[i] - headings[i - 1] + 3 * Math.PI) % (2 * Math.PI) - Math.PI
+    assert.ok(Math.abs(step - Math.PI / 60) < 1e-9, `frame ${i}: ${step} rad`)
+  }
+  near(looked.at(-1)!, HOME.target)
 })
