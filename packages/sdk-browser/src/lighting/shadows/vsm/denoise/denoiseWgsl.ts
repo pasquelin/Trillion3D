@@ -116,7 +116,6 @@ fn dnClampTo(p:vec2i)->vec2i{return clamp(p,dn.rect.xy,dn.rect.zw-vec2i(1));}
 fn dnInRect(p:vec2i)->bool{return all(p<dn.rect.zw);}
 /** The tiles of a row of the rect's grid. */
 fn dnTilesX()->i32{return (dn.rect.z-dn.rect.x+DN_TILE-1)/DN_TILE;}
-fn dnTilesY()->i32{return (dn.rect.w-dn.rect.y+DN_TILE-1)/DN_TILE;}
 /** The word of the tile holding the pixel p (inside the rect) in the tile buffers. */
 fn dnTileIndex(p:vec2i)->u32{
  let t=(p-dn.rect.xy)/DN_TILE;
