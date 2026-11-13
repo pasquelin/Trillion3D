@@ -194,7 +194,8 @@ test('a tap past the disk is not read, every share bit for bit the one of a filt
 
 // The window a tile's taps read, once in the group's memory: every share the one of the filter that reads each tap's texel
 // in the images (the shipped text, its window's six reads turned back into the images' own), on a square and an oblique
-// light, two walls, and the tiles at the target's border, whose taps the rect clamps.
+// light, two walls, a disk as wide as the reach (60 × 0.1 across the light: every tap out to the window's edge), and the
+// tiles at the target's border, whose taps the rect clamps.
 test('a tile’s window read once gives every share bit for bit the one of taps reading the images', () => {
   const shipped = vsmPenumbraWgsl()
   const reads = /pn(Share|Distance|Depth)\((\w+)\)/g
@@ -210,6 +211,7 @@ test('a tile’s window read once gives every share bit for bit the one of taps 
     {},
     { suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] },
     { wall: (x) => (x < EDGE ? 20 : 10), share: (x, y) => (x + y < 30 ? 0 : 1) },
+    { distance: (x) => (x < EDGE ? 60 : -1) },
   ]
   for (const world of worlds)
     assert.deepEqual(imageOf(world, shipped).shares, imageOf(world, images).shares)
