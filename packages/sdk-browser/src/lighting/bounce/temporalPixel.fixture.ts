@@ -5,7 +5,7 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
-import { SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
+import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 
@@ -37,7 +37,8 @@ const words = shaderRun<{
 )
 
 /** The temporal pass of the pixel (10, 10) of a 64 by 64 image whose occlusion is searched at its size with its bent normal and blended in
- *  time (`flags` the parameters' flags), every read of it stubbed as `pixel` says: what it stores, by texture, and the words read back. */
+ *  time (`flags` the parameters' flags), every read of it stubbed as `pixel` says: what it stores, by texture, the young tiles it lists and
+ *  marks, and the words read back. */
 export function temporalPixel(
   pixel: TemporalPixel,
   flags = F.temporal | F.occlusion | F.occlusionTemporal,
@@ -46,7 +47,6 @@ export function temporalPixel(
   const historyOut = {},
     shadingOut = {},
     keptDepthOut = {},
-    displayOut = {},
     lightIn = {}
   // The marks of the 8 × 8 tiles of the image, and their list.
   const youngMarks = new Array<number>(64).fill(0)
@@ -67,7 +67,6 @@ export function temporalPixel(
       historyOut,
       shadingOut,
       keptDepthOut,
-      displayOut,
       youngMarks,
       youngTiles,
       lightIn,
@@ -98,8 +97,9 @@ export function temporalPixel(
   return {
     stores,
     word,
-    display: stores.get(displayOut)!,
     shading,
+    /** Whether its words are set aside for the young history's filter: the bit its frames word holds. */
+    aside: (shading[1]! & SP_ASIDE) !== 0,
     youngMarks,
     youngTiles,
     light: words.unpackLight(word[0]),

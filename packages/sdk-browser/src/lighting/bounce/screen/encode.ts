@@ -295,7 +295,7 @@ export function encodeOcclusionOnly(
 }
 
 /** The groups of a closure's pixels: the first closure's are the run's own, those of each closure past it are `ScreenProbeGroups.closures`' (the same kernels over the closure's textures). */
-type PixelGroups = Pick<ScreenProbeGroups, 'occlusion' | 'temporal' | 'young'> &
+type PixelGroups = Pick<ScreenProbeGroups, 'occlusion' | 'temporal' | 'young' | 'scatter'> &
   Pick<ScreenProbeGroups, 'tile' | 'stochastic' | 'integrate'>
 
 /** The list of the young tiles of the closure `closure` (0 the first): its own where it is past the first. */
@@ -376,8 +376,10 @@ function shadePixels(pass: GPUComputePassEncoder, run: ScreenProbeRun, cast: Cas
   if (cast.kernels.stochastic && groups.stochastic)
     dispatch(pass, cast.kernels.stochastic.pipelines.stochasticOffsets, groups.stochastic, ...image)
   dispatch(pass, kernels.temporal.pipelines.temporal, groups.temporal, ...image)
+  // The young history's filter, then its words over the history the lighting reads, both over the tiles the temporal pass listed.
   const young = youngTilesOf(run.resources, closure)
   dispatchOver(pass, kernels.young.pipelines.youngFilter, groups.young, young, 0)
+  dispatchOver(pass, kernels.youngCopy.pipelines.youngCopy, groups.scatter, young, 0)
 }
 
 /** The compute pass of the screen probes, its reflection group set: the group is group 1 of every kernel, set once a pass. */
@@ -413,17 +415,27 @@ export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ScreenProb
   resetRayLists(encoder, run.resources)
   if (run.hitLit) resetProbeHitLighting(encoder, run.hitLit)
   const pass = beginPass(encoder, run)
+  restoreSetAside(pass, run)
   placeProbes(pass, cast)
   pass.end()
   return cast
+}
+
+/** @internal The words the last image's young history's filter set aside, laid back over the history this image's temporal pass reads, for every
+ *  closure, over the list of the last image's young tiles (emptied after, before this image's temporal passes fill it again). */
+export function restoreSetAside(pass: GPUComputePassEncoder, run: ScreenProbeRun) {
+  const { youngCopy } = run.kernels
+  const lists = [run.resources.young, ...(run.resources.closures?.sets ?? []).map((set) => set.young)]
+  const groups = [run.groups.restore, ...run.groups.closures.map((closure) => closure.restore)]
+  lists.forEach((list, at) => dispatchOver(pass, youngCopy.pipelines.youngCopy, groups[at]!, list, 0))
 }
 
 /**
  * THE SECOND HALF OF AN IMAGE OF THE SCREEN PROBES, in a compute pass of its own: the choice of the rays, the trace, the filter, the short-range occlusion, the integration of the probes the pixels read (over the tiles it lists) and the temporal pass, which blends it. The reflection group — the depth
  * pyramid, the last lit image, the lighting's view — is group 1 of every kernel. The kernels over the probes are dispatched over the
  * atlas's rows that hold one (`probeArgs`), the scene's over the rays listed. The result is the history of this image's turn
- * (`ScreenProbeResources.history`), and the words the lighting reads (`ScreenProbeResources.display`), the young tiles' lists emptied before
- * the pass. `cast` is the run of the probes the placement answered.
+ * (`ScreenProbeResources.history`), which the lighting reads, the young history's filtered words laid over it where the temporal pass set
+ * them aside, the young tiles' lists emptied before the pass. `cast` is the run of the probes the placement answered.
  */
 export function encodeProbeTrace(encoder: GPUCommandEncoder, run: ScreenProbeRun, cast: CastRun) {
   resetYoungTiles(encoder, run.resources)

@@ -94,21 +94,18 @@ type PixelSettings = Pick<
   | 'shortRangeGi'
 >
 
-/** The history a closure's textures of the pixels are made over, where it is a layer of a texture shared by the closures (`closureTextures`): the words, the words the lighting
- *  reads, and the short-range global illumination. */
+/** The history a closure's textures of the pixels are made over, where it is a layer of a texture shared by the closures (`closureTextures`): the words, and the short-range global illumination. */
 interface PixelHistory {
   history: Turn<GPUTextureView>
-  display: GPUTextureView
   shortRangeGiHistory: Turn<GPUTextureView>
 }
 
-/** The textures of the pixels: the history's words, the words the lighting reads (`display`: the history's, which the young history's filter writes over where
- *  it is young) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a word a tile of `PIXEL_TILE_SIDE` pixels), the shading and the depth
- *  it was found at, what the integration leaves for the temporal pass (the light, the
+/** The textures of the pixels: the history's words (what the lighting reads, the young history's filter's words laid over them where they are set aside), the
+ *  young history's filtered words (`youngWords`, written at those pixels alone) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
+ *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading and the depth it was found at, what the integration leaves for the temporal pass (the light, the
  *  rough specular and the back, a texel for each pixel the integration runs at: one in `integrateDownsample` along each side), where the temporal pass reads them
  *  from (`offsets`, a pixel each, where the integration is downsampled), the occlusion (with the bent normal where the level keeps it). With `layers`, the history
- *  of the words, the words the lighting reads and the short-range illumination are those layers (the closure's own), not textures of their own; `tag` names the
- *  closure in the labels. */
+ *  of the words and of the short-range illumination are those layers (the closure's own), not textures of their own; `tag` names the closure in the labels. */
 function pixelTextures(
   a: ResourceAllocator,
   geometry: ScreenProbeGeometry,
@@ -126,7 +123,7 @@ function pixelTextures(
   return {
     history:
       layers?.history ?? pair((side) => a.texture(`history ${side}`, [width, height], F.history)),
-    display: layers?.display ?? a.texture('displayed words', [width, height], F.history),
+    youngWords: a.texture(`young words${tag}`, [width, height], F.history),
     young: a.buffer(`young tiles${tag}`, listBytes(pixelTiles(geometry), 1) / 4, 'list'),
     youngMarks: a.buffer(`young tile marks${tag}`, pixelTiles(geometry), 'storage'),
     shading: pair((side) => a.texture(`history shading ${side}${tag}`, [width, height], F.shading)),
@@ -165,8 +162,8 @@ function pixelTextures(
 
 /**
  * THE PIXEL DATA OF THE CLOSURES past the first, for a view whose pixels hold `closures` of them (the integration and the temporal pass run for the
- * overflow tiles with the closure's index and keep the diffuse, rough specular and back light history as layers by closure): the history's words,
- * the words the lighting reads and the short-range illumination are the layers of one texture each — the
+ * overflow tiles with the closure's index and keep the diffuse, rough specular and back light history as layers by closure): the history's words
+ * and the short-range illumination are the layers of one texture each — the
  * closure `k`'s in layer `k`, the first closure's in layer 0 (`first`) — read together as an array by the lighting, and each closure past the first has the
  * other textures of the pixels of its own (`sets`, in the order of the closures from the second), the probes being those of the first. The shading and the depth it was found at are
  * kept apart by closure, as the history of a pixel's surface is the closure's.
@@ -180,7 +177,6 @@ function closureTextures(
   const { width, height } = geometry
   const pair = <T>(make: (side: number) => T): Turn<T> => [make(0), make(1)]
   const words = pair((side) => a.layered(`history ${side}`, [width, height], F.history, closures))
-  const display = a.layered('displayed words', [width, height], F.history, closures)
   const gi = pair((side) =>
     a.layered(
       `short-range global illumination history ${side}`,
@@ -191,14 +187,12 @@ function closureTextures(
   )
   const layersOf = (k: number): PixelHistory => ({
     history: pair((side) => words[side].layers[k]!),
-    display: display.layers[k]!,
     shortRangeGiHistory: pair((side) => gi[side].layers[k]!),
   })
   return {
     held: closures,
-    /** Every closure's layer of the history, of the words the lighting reads and of the short-range illumination, to read together. */
+    /** Every closure's layer of the history and of the short-range illumination, to read together. */
     history: pair((side) => words[side].all),
-    display: display.all,
     shortRangeGi: pair((side) => gi[side].all),
     /** The first closure's layers. */
     first: layersOf(0),
@@ -212,7 +206,7 @@ function closureTextures(
 /**
  * What a view's screen probes keep, at the sizes of `capacity` (`screenProbeGeometry`, of the size the view's targets are made at):
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
- * history (with the shading and depth it was found at), the words the lighting reads with the list and marks of the tiles the young history's filter runs over,
+ * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
  * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
  * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that
  * empties it), the indirect arguments of the kernels over the probes in use, the tiles of pixels each integration is dispatched over (and their arguments). All written by compute passes, so every texture is a

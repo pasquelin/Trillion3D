@@ -250,8 +250,8 @@ function handOver(
       (state.closures > 1 ? SCREEN_CLOSURES_GATHERED : 0),
   )
   const { closures } = state.resources
-  state.indirect = state.resources.display
-  state.indirectClosures = closures?.display
+  state.indirect = state.resources.history[state.turn]
+  state.indirectClosures = closures?.history[state.turn]
   state.shortRangeGi = settings.shortRangeGi
     ? state.resources.shortRangeGiHistory[state.turn]
     : undefined

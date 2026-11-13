@@ -24,6 +24,9 @@ fn spBentUnpack(word:u32)->vec4f{
 }`,
 )
 
+/** The bit of a pixel's frames word that sets its words aside (`spAside`), above its counts and its deviation. */
+export const SP_ASIDE = 1 << 20
+
 /**
  * The surface a pixel keeps beside its light (`SCREEN_PROBE_FORMATS.shading`), read by the temporal pass and the probes' reads
  * of the last image, in two words. The first is a normal and the pixel's kind in the 10-10-10-2 bits of a normalised texel: the normal as
@@ -35,7 +38,10 @@ fn spBentUnpack(word:u32)->vec4f{
  * longest, whatever it is). `spFramesOf` writes them; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read them, the frames against
  * the longest history, which the parameters hold. The eight bits above are the deviation of the amount of the pixel's occlusion
  * neighbourhood this image, `round(deviation · 255)` (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken), which the
- * young history's filter holds its neighbours' occlusion to (`youngWgsl.ts`). The pixel's device depth is another texture (`spHistoryDepth`).
+ * young history's filter holds its neighbours' occlusion to (`youngWgsl.ts`). The bit above them says the pixel's words are set aside
+ * (`SP_ASIDE`, `spAside`): the words the lighting reads there are not the history's, which are kept aside for the next image — the one
+ * predicate the temporal pass writes and the young history's filter, the copy of its words over the history and the next image's copy back
+ * all read; no count reads it. The pixel's device depth is another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -62,6 +68,8 @@ fn spFramesHeld(code:u32)->f32{return spFramesOfCode(code&15u);}
 fn spOcclusionFramesHeld(code:u32)->f32{return spFramesOfCode((code>>8u)&15u);}
 fn spDeviationOf(deviation:f32)->u32{return u32(round(saturate(deviation)*255.0))<<12u;}
 fn spDeviationHeld(code:u32)->f32{return f32((code>>12u)&255u)/255.0;}
+const SP_ASIDE:u32=${SP_ASIDE}u;
+fn spAside(code:u32)->bool{return (code&SP_ASIDE)!=0u;}
 `,
 )
 

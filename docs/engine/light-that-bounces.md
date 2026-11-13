@@ -171,8 +171,8 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), each
 accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
 reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
-short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads the
-same words through the young history's filter (`ScreenProbeResources.display`).
+short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
+history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
 
 - Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
   engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
@@ -190,10 +190,16 @@ same words through the young history's filter (`ScreenProbeResources.display`).
   material's occlusion is taken out of each light and the pixel's put back; the light averaged
   tonemapped. The result is never written back: the history keeps its own samples. A lit pixel that
   read nothing and holds nothing takes its neighbours' four words (no black hole).
-- The temporal pass writes every pixel's words twice (history, lighting's) and lists the 8 × 8 tiles
-  that hold a young pixel; the filter runs over that list alone. A settled still image runs no
-  filter: its cost is one 16-byte store a pixel more in the temporal pass. Memory: one more
-  `rgba32uint` target a closure (24.1 MB at 1497 × 1007) and two words a tile.
+- One bit of the pixel's frames word (`SP_ASIDE`), written by the temporal pass where a count is
+  young, is the one predicate every later pass reads. The temporal pass lists the 8 × 8 tiles that
+  hold such a pixel; over that list alone the filter writes the pixel's history words into the
+  history's other turn (free once read) and its filtered words into a texture of their own, a copy
+  lays those over the history the lighting reads, and the next image, before its temporal pass, lays
+  the history words back. A settled pixel loads and stores nothing more (a compare in the temporal
+  pass), the lighting reading the history bit for bit; a settled image, three empty indirect
+  dispatches and a 16-byte copy a closure. A young one: a 4-byte atomic in the temporal pass, the filter's
+  taps and two 16-byte stores, two copies of 40 bytes each (shading word and words read, words
+  written). Memory: one `rgba32uint` texture a closure (24.1 MB at 1497 × 1007) and two words a tile.
 - `screenProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
   images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
   (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last

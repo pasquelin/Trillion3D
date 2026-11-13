@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
+import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { createScreenProbeResources, screenProbeBytes } from './screen/resources.ts'
 import { SCREEN_CLOSURES_GATHERED, screenProbeGeometry } from './screen/screenProbeLayout.ts'
 import { ensureScreenProbeView } from './screen/view.ts'
@@ -36,10 +37,11 @@ test('a view of one closure holds the single-closure resources; of several, the 
   assert.deepEqual(layersOf('history 0'), [3])
   assert.deepEqual(layersOf('history 1'), [3])
   assert.deepEqual(layersOf('short-range global illumination history 0'), [3])
-  // So are the words the lighting reads, which each closure's young history's filter writes in its layer; one texture for a view of one closure.
-  assert.deepEqual(layersOf('displayed words'), [3])
-  assert.equal(plain.textures.filter((t) => t.label === 'one displayed words').length, 1)
-  // The rest are textures of the closure's own, of the single-closure kind.
+  // The rest are textures of the closure's own, of the single-closure kind: the young history's filtered words among them, which its copy
+  // lays over the closure's layer of the history.
+  assert.deepEqual(layersOf('young words'), [1])
+  assert.deepEqual(layersOf('young words closure 2'), [1])
+  assert.equal(plain.textures.filter((t) => t.label === 'one young words').length, 1)
   assert.deepEqual(layersOf('occlusion closure 1'), [1])
   assert.deepEqual(layersOf('occlusion closure 2'), [1])
   assert.deepEqual(layersOf('history shading 0 closure 2'), [1])
@@ -47,10 +49,15 @@ test('a view of one closure holds the single-closure resources; of several, the 
   // The probes are the first closure's alone.
   assert.deepEqual(layersOf('probes 0'), [1])
   assert.ok(screenProbeBytes(geometry, settings, 3) > screenProbeBytes(geometry, settings, 1))
-  // The counting allocator makes the same: the bytes it counts are the ones made.
+  // The counting allocator makes the same: the bytes it counts are the ones made, each texture by its size and format and each buffer
+  // by its size as the device was asked for them (no view of the counting allocator's stands for a texture it does not count).
   const counted = gpuAllocator(fakeDevice({ limits: { maxTextureDimension2D: 8192 } }).device, 'c')
   createScreenProbeResources(counted, geometry, settings, 3)
   assert.equal(counted.bytes(), screenProbeBytes(geometry, settings, 3))
+  const made =
+    many.textures.reduce((sum, texture) => sum + (textureBytesOf(texture) ?? 0), 0) +
+    many.buffers.reduce((sum, buffer) => sum + buffer.size, 0)
+  assert.equal(made, screenProbeBytes(geometry, settings, 3))
 })
 
 test('a view is made again when the closures a pixel holds change, and kept while they do not', () => {

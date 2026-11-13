@@ -375,7 +375,7 @@ function assemble(
     if (!kernel) return undefined
     made[name] = kernel
   }
-  const { occlusion, temporal, young, ...rest } = made
+  const { occlusion, temporal, young, youngCopy, ...rest } = made
   const { extraAo, filterProbes, gatherMips, integrate, heightFog, shortRangeGi, light } =
     asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
@@ -391,6 +391,7 @@ function assemble(
     occlusion,
     temporal,
     young,
+    youngCopy,
     cast,
   } as unknown as ScreenProbeKernels
   sets.set(asked.key, set)
