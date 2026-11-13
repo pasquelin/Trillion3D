@@ -20,6 +20,7 @@
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import { reportUncaught } from '../../diagnostic/events/thrown.ts'
 import { noteCreated } from './pipelineCache.ts'
+import { noteProgramModule } from './programModules.ts'
 
 const TAG = /@t3d:(\d+)/g
 const TAGGED = /@t3d:\d+$/
@@ -224,6 +225,12 @@ export function sessionHandle(device: GPUDevice, tag: string) {
           // What a pipeline can name is noted by its content: the device keeps its pipelines
           // across sessions (`pipelineCache.ts`).
           noteCreated(name, descriptor, made)
+          if (name === 'createShaderModule')
+            noteProgramModule(
+              device,
+              made as object,
+              (descriptor as GPUShaderModuleDescriptor).code,
+            )
           return made
         } finally {
           if (label === undefined) delete descriptor.label
