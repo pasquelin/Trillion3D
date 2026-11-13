@@ -96,3 +96,17 @@ test('a draw whose translucency the temporal pass does not read draws no motion'
   assert.equal(other.tables, 0)
   assert.equal(other.followed, false)
 })
+
+test('a camera moving over layers that stand writes no matrix: the view alone, the last view-projection in it once, at the grid the image draws at', () => {
+  const { image } = layerMotionScene([layerAt(-1), layerAt(1)])
+  image() // nothing kept before: zeros, as the table holds them
+  const known = image()
+  assert.equal(known.tables, 1, 'the layers known: their matrices told once')
+  const moving = image()
+  assert.equal(moving.tables, 0, 'no matrix written')
+  assert.deepEqual([...moving.table!.subarray(0, 32)], [...IDENTITY, ...IDENTITY], 'both stood')
+  // The view: this image's view-projection, the last image's, then the grid the image draws at — not
+  // the larger one the targets are allocated at.
+  assert.deepEqual([...moving.view!.subarray(16, 32)], IDENTITY, "the last image's view-projection")
+  assert.deepEqual([...moving.view!.subarray(32, 36)], [8, 8, 0.125, 0.125])
+})
