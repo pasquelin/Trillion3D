@@ -651,8 +651,9 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     ),
     /** Whether a pixel's history is also dropped where the surface kept there faces another way
      *  than the pixel's (past screenProbeNormalThreshold): it removes the streaks a moving object
-     *  leaves on the ground under it, for a little more cost. @defaultValue false */
-    screenProbeRejectBasedOnNormal: flag('screenProbeRejectBasedOnNormal', false),
+     *  leaves on the ground under it. It reads nothing more: the normal is in the word the history
+     *  test already loads for each texel. @defaultValue true */
+    screenProbeRejectBasedOnNormal: flag('screenProbeRejectBasedOnNormal', true),
     /** The angle, in degrees, past which a history texel's normal is another surface's (with
      *  screenProbeRejectBasedOnNormal on). Takes a number from 0 to 180. @defaultValue 45 */
     screenProbeNormalThreshold: number('screenProbeNormalThreshold', 45, [0, 180]),
