@@ -20,8 +20,8 @@
  * The taps are weighed by the plane of the pixel's surface and its normal (`DENOISE_GEOMETRY_WGSL`), so a penumbra never
  * spreads onto another surface. One filter pass and the copy of the listed tiles back into the mask, as the denoise's
  * (`denoisePass.ts`); a sun past `PENUMBRA_SUNS`, or of no disk, keeps its edge. Per listed pixel: the search's
- * `PN_SEARCH` + 1 shares, and the distance, depth and normal of each shadowed one; the filter's `PN_TAPS` depths, and the
- * share and normal of each tap within the disk.
+ * `PN_SEARCH` + 1 shares, and the distance, depth and normal of each shadowed one; the filter's `PN_TAPS` shares, depths
+ * and normals.
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import {
@@ -116,10 +116,7 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
   let qDepth=textureLoad(dnDepth,q,0);
   if(qDepth<=0.0){continue;}
   let zq=dnViewZ(qDepth);
-  // A tap past the disk weighs nothing (its rim's weight 0, its surface's finite): neither its surface nor its share is read.
-  let rim=saturate(PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
-  if(rim<=0.0){continue;}
-  let w=pnGeometry(plane,z,n,q,zq)*rim;
+  let w=pnGeometry(plane,z,n,q,zq)*saturate(PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
   sum+=dnLoad(q,layer)*w;
   total+=w;
  }
