@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { followVideoFrames } from './liveVideo.ts'
 import { pictureSize, videoWithoutFrame } from '../texture/imageExtent.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A video element stand-in: its frame callbacks and `play` listeners, run by the test. */
 function video(options: { clock: boolean; paused: boolean }) {
@@ -16,6 +17,10 @@ function video(options: { clock: boolean; paused: boolean }) {
     ended: false,
     addEventListener: (type: string, listener: () => void) =>
       void (type === 'play' ? plays : loads).push(listener),
+    removeEventListener: (type: string, listener: () => void) => {
+      const listeners = type === 'play' ? plays : loads
+      listeners.splice(listeners.indexOf(listener), 1)
+    },
     requestVideoFrameCallback: options.clock
       ? (callback: () => void) => frames.push(callback)
       : undefined,
@@ -83,4 +88,31 @@ test('only a video can lack a frame: one with data for its position and a size h
   assert.equal(videoWithoutFrame({ readyState: 2, videoWidth: 4 }), false)
   assert.equal(videoWithoutFrame({ readyState: 1, videoWidth: 4 }), true)
   assert.equal(videoWithoutFrame({ readyState: 2, videoWidth: 0 }), true)
+})
+
+test('an element shown by several textures is followed once: one loop, its listeners once, each texture moved', () => {
+  const { element, frames, plays, loads, present } = video({ clock: true, paused: false })
+  const maps = [new Texture(null), new Texture(null), new Texture(null)]
+  for (const map of maps) followVideoFrames(map, element as never)
+  assert.deepEqual([plays.length, loads.length, frames.length], [1, 1, 1])
+  const before = maps.map((map) => map.version)
+  present()
+  maps.forEach((map, k) => assert.ok(map.version > before[k], `texture ${k}: its picture moved`))
+  assert.equal(frames.length, 1, 'one callback waits for the next frame')
+})
+
+test('the textures let go, the next frame takes the listeners off and asks for no other', async () => {
+  const { element, frames, plays, loads, present } = video({ clock: true, paused: false })
+  const shown = (() => {
+    const map = new Texture(null)
+    followVideoFrames(map, element as never)
+    followVideoFrames(new Texture(null), element as never)
+    return new WeakRef(map)
+  })()
+  assert.ok(await collectUntil(() => !shown.deref()), 'the page let its textures go')
+  present()
+  assert.deepEqual([plays.length, loads.length, frames.length], [0, 0, 0])
+  const again = new Texture(null)
+  followVideoFrames(again, element as never)
+  assert.deepEqual([plays.length, frames.length], [1, 1], 'shown again: followed anew')
 })
