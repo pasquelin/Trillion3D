@@ -17,6 +17,7 @@ use crate::Result;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use trillion3d_page_codec::cut::reach::weighs;
 
 /// Triangles as the voxels sample them: the ranks in the mesh's tracer of those voxelized, and of
 /// every triangle of the mesh their boxes and, for a skinned mesh, each one's joint (`u16::MAX`
@@ -165,11 +166,14 @@ fn triangle_joints(
         return Ok(None);
     };
     let per = joints.len() / count.max(1);
+    // A weight of zero moves nothing (`weighs`): a triangle none of whose corners weighs a joint is
+    // carried by none, left where it lies as the blend leaves such a vertex (`deformSkin`).
     let joint = |t: &[u32; 3]| {
         let mut weighed: BTreeMap<u32, f32> = BTreeMap::new();
         for k in t
             .iter()
             .flat_map(|&v| v as usize * per..(v as usize + 1) * per)
+            .filter(|&k| weighs(weights[k]))
         {
             *weighed.entry(joints[k]).or_default() += weights[k];
         }
@@ -186,10 +190,10 @@ mod tests {
 
     // Behaviour: the voxel stage leaves out the weights the pages leave out, on a joint the skin
     // does not have (`unknown_joints`): of the fixture's triangles, the first three are carried by
-    // joint 1, and the last — its corners weighing joint 7 alone — by no joint 7, which the skin
-    // does not have.
+    // joint 1, and the last — its corners weighing joint 7 alone, so nothing once it is left out —
+    // by none, left where it lies as the blend leaves its corners, never by joint 0 at no weight.
     #[test]
-    fn a_triangle_is_carried_by_a_joint_its_skin_has() {
+    fn a_triangle_is_carried_by_a_joint_its_skin_has_or_none() {
         let (g, bin) = crate::tests::skins::wrist("wrist");
         let skins = skin_joints(&g);
         let inputs = VoxelInputs {
@@ -203,7 +207,6 @@ mod tests {
             skin_joints: &skins,
         };
         let joints = triangle_joints(&inputs, 0, 0).expect("read").expect("skinned");
-        assert_eq!(joints[..3], [1, 1, 1]);
-        assert_ne!(joints[3], 7);
+        assert_eq!(joints, [1, 1, 1, u16::MAX]);
     }
 }
