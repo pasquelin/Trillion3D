@@ -9,7 +9,7 @@ import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { captureColorView } from './colorCapture.ts'
-import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks. */
 const GRANTS = {
@@ -18,7 +18,7 @@ const GRANTS = {
     ...BACKEND.limits,
     maxStorageBuffersPerShaderStage: 10,
     // The sampled textures the engine asks of an adapter, the collect's depth among them (`grantsOit`).
-    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED,
+    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL,
   },
 }
 

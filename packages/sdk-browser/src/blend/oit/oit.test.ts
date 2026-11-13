@@ -33,7 +33,7 @@ import {
 import { oitDebugLines, OIT_PIXEL_BYTES, readOitPixel } from './oitDebug.ts'
 import { oitPipelineSet, oitRank } from './oitPipelines.ts'
 import { grantsOit } from './oitResources.ts'
-import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 
 test('the settings are the reference defaults', () => {
   const defaults = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.default]))
@@ -178,7 +178,7 @@ test('the pass that blends leaves the ranks the sorted pass has a pipeline for t
 
 test('a device grants the sorted translucency from ten storage buffers a fragment stage, and the collect’s depth beside the blends’ textures', () => {
   // The sampled textures the engine asks of an adapter (`WEBGPU_REQUIRED_LIMITS`): the collect's depth among them.
-  const textures = { maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED }
+  const textures = { maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL }
   const device = (limits: Record<string, number>) => ({ limits }) as unknown as GPUDevice
   assert.ok(!grantsOit(device({ maxStorageBuffersPerShaderStage: 9, ...textures })))
   assert.ok(!grantsOit(device({ maxStorageBuffersPerShaderStage: 8, ...textures })))
