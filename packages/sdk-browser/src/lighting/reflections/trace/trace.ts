@@ -20,7 +20,7 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from '../temporalWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from '../resolveWgsl.ts'
-import { REFLECTION_BILATERAL_WGSL } from '../bilateralWgsl.ts'
+import { BILATERAL_HIT_NOISY_LIT, REFLECTION_BILATERAL_WGSL } from '../bilateralWgsl.ts'
 import { REFLECTION_SAMPLE_WGSL } from '../sampleWgsl.ts'
 import { REFLECTION_SURFACES_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
@@ -484,6 +484,8 @@ export const reflectionTraceShader = (
       REFLECTION_RESOLVE_WGSL,
       REFLECTION_TEMPORAL_WGSL,
       REFLECTION_BILATERAL_WGSL,
+      // The last filter reads the hit lighting's words only where the module lights its hits.
+      ...(hardware && lit !== 'none' ? [BILATERAL_HIT_NOISY_LIT] : []),
       REFLECTION_CLASSIFY_WGSL,
       ...(statistics ? [reflectionCensusWgsl(B.census)] : []),
       listWgsl({

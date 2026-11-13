@@ -1,4 +1,4 @@
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { fastAcos, fastAtan } from '../../../../math/src/wgsl/geometry.ts'
 import { slabPerspective } from '../../../../math/src/wgsl/projection.ts'
@@ -141,6 +141,20 @@ const BILATERAL_ENTRIES = [
   bilateralEntry('clearFront', 1, 'clear'),
 ].join('\n')
 
+/** Whether the hit lighting draws a share of its light from the image's noise (`bilateralHitNoisy`): where the module lights its hits
+ *  (`BILATERAL_HIT_NOISY_LIT`, the trace's lit modules), it runs and casts its shadow rays to points of the sources the noise draws (soft
+ *  shadows, `rtSample`) or sends its paths on past a first bounce along normals the noise draws — a true mirror's one ray then carries
+ *  per-image noise: its answer is not exact; in a module whose hits the cards light, never (the default, which the lit one replaces): the
+ *  module holds no word of the hit lighting it does not run. */
+const BILATERAL_HIT_NOISY = wgslFn('bilateralHitNoisy', [], 'fn bilateralHitNoisy()->bool{return false;}', {
+  weak: true,
+})
+export const BILATERAL_HIT_NOISY_LIT = wgslFn(
+  'bilateralHitNoisy',
+  [HIT_LIGHT_WGSL],
+  'fn bilateralHitNoisy()->bool{return hitLightOn()&&(hitLightShadowMode()==2u||hitLightBounces()>1u);}',
+)
+
 /**
  * THE LAST PASS, a thread a pixel, over each of two lists the classification writes (`tiles.ts`): the
  * resolve tiles (`bilateralOpaque`, `bilateralFront`) and the clear ones (`clearOpaque`, `clearFront`),
@@ -198,7 +212,7 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
     fastAtan,
     slabPerspective,
     REFLECTION_YOUNG_FILTER_WGSL,
-    HIT_LIGHT_WGSL,
+    BILATERAL_HIT_NOISY,
     weightedTonemap,
     weightedUntonemap,
     edgeWeight,
@@ -228,10 +242,6 @@ fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32)->f32{
  let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
  return hit*spread/(reflectionView.slab.x*select(1.0,depth+hit,perspective));
 }
-/** Whether the hit lighting draws a share of its light from the image's noise (\`HIT_LIGHT_WGSL\`): it runs, and casts its shadow rays to
- *  points of the sources the noise draws (soft shadows, \`rtSample\`) or sends its paths on past a first bounce along normals the noise
- *  draws. A true mirror's one ray then carries per-image noise: its answer is not exact. */
-fn bilateralHitNoisy()->bool{return hitLightOn()&&(hitLightShadowMode()==2u||hitLightBounces()>1u);}
 /** The radius in pixels of the filter of the pixel \`own\` at \`coord\`, \`depth\` its linear depth, its history \`frames\` images long and
  *  \`share\` young (\`reflectionYoungShare\`): its lobe's footprint (\`bilateralFootprint\`) by the one rule of a last filter's radius
  *  (\`reflectionFilterRadius\`); a mirror's footprint is not read, its radius none where its hit's light carries no noise
