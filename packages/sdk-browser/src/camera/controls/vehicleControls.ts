@@ -1,4 +1,4 @@
-import { createControlBase } from './base.ts'
+import { controllerState, createControlBase } from './base.ts'
 import { ADVANCE_ARROW_KEYS, axisOf, heldAny, STRAFE_ARROW_KEYS, trackKeys } from './input.ts'
 import { controlPose } from './pose.ts'
 import type {
@@ -35,8 +35,8 @@ const RELEASED: Readonly<VehicleInput> = { throttle: 0, brake: 0, steer: 0, hand
 /** What a controller drives: its vehicle and the input its keys write. */
 type Driving = { vehicle: VehicleDriver | null; readonly input: VehicleInput }
 
-/** Each controller's driving, by the controller (`VEHICLE_READS`). */
-const drivings = new WeakMap<object, Driving>()
+/** Each controller's driving (`VEHICLE_READS`). */
+const drivings = controllerState<Driving>()
 
 /** A vehicle let go of hears its keys released, unless none was held. */
 function release({ vehicle, input }: Driving) {
@@ -44,19 +44,15 @@ function release({ vehicle, input }: Driving) {
     vehicle?.drive({ ...RELEASED })
 }
 
-/**
- * The vehicle a controller drives, by functions made once for every controller and reading its
- * driving: an accessor made for each controller in its literal stays in the shape V8 shares
- * between them, spread from the control base's literal, and keeps the first controller, its
- * vehicle and its closed world for as long as the page (`characterControls.ts` alike).
- */
+/** The vehicle a controller drives, by functions made once for every controller and reading its
+ *  driving (`controllerState`). */
 const VEHICLE_READS: PropertyDescriptorMap = {
   vehicle: {
     get(this: object) {
-      return drivings.get(this)!.vehicle
+      return drivings.of(this).vehicle
     },
     set(this: object, next: VehicleDriver | null) {
-      const driving = drivings.get(this)!
+      const driving = drivings.of(this)
       if (next === driving.vehicle) return
       release(driving)
       driving.vehicle = next
@@ -79,7 +75,7 @@ export function createVehicleCameraControls(
     object: controlPose(camera).object,
   }
   const api = Object.defineProperties(made, VEHICLE_READS) as VehicleCameraControls
-  drivings.set(api, driving)
+  drivings.bind(api, driving)
   base.undo(() => release(driving))
   const keys = trackKeys(
     surface,
