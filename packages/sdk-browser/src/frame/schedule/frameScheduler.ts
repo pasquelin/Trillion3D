@@ -1,4 +1,5 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
+import { reportHandlerThrown } from '../../diagnostic/events/thrown.ts'
 
 /**
  * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
@@ -8,15 +9,13 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
  */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
 
-/** `failure` said by `error`; what the saying throws is its own, thrown off the loop as an uncaught
- *  error is, which goes on. */
+/** `failure` said by `error`; what the saying throws is its own, reported as an uncaught error is
+ *  (`reportHandlerThrown`), and the loop goes on. */
 function say(error: (error: unknown) => void, failure: unknown) {
   try {
     error(failure)
   } catch (thrown) {
-    queueMicrotask(() => {
-      throw thrown
-    })
+    reportHandlerThrown("A frame failure's watcher threw; the loop goes on", thrown)
   }
 }
 

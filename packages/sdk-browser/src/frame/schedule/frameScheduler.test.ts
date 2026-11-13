@@ -101,15 +101,11 @@ test('a frame that throws is said and the next one draws again', async () => {
   assert.deepEqual([renders, errors.length], [2, 1], 'drawn again, nothing more said')
 })
 
-test('a watcher that throws is thrown off the loop, which goes on drawing and asking', async (t) => {
+test('a watcher that throws is reported as an uncaught error is, and the loop goes on drawing and asking', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
   const thrown: unknown[] = []
-  t.mock.method(globalThis, 'queueMicrotask', (task: () => void) => {
-    try {
-      task()
-    } catch (error) {
-      thrown.push(error)
-    }
-  })
+  globalThis.reportError = (error) => void thrown.push(error)
+  t.after(() => void delete (globalThis as { reportError?: unknown }).reportError)
   const frames = frameQueue()
   let asked = 0,
     renders = 0
@@ -137,4 +133,5 @@ test('a watcher that throws is thrown off the loop, which goes on drawing and as
     2,
     "the watcher's throw on the frame and on the feedback, each its own",
   )
+  assert.match(String(logged.mock.calls[0].arguments[0]), /watcher threw; the loop goes on/)
 })
