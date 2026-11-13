@@ -15,6 +15,7 @@ import type {
 import { webgpuEffects } from './effectsFrame.ts'
 import { beautyImage } from '../prepare/lit.ts'
 import { customDepthOf } from './encodeCustomDepth.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The revision an image drawn while the chain compiles keeps: no chain's, which count from 0. */
 export const COMPILING = -1
@@ -168,7 +169,7 @@ export function noteToneSource(rt: WebgpuPagesRuntime, view: GPUTextureView, acc
 
 /** The one material a chain runs in the place of the tone mapper, kept between images: a frame
  *  allocates no list for it. */
-const replacing: ChainedBlendable[] = []
+const replacing: ChainedBlendable[] = frameRecord([])
 
 /** The material in the place of the tone mapper (`replacingTonemapper`), as Unreal runs it: one, the
  *  first of the chain's order whose graph is not refused, never a chain — each one's display colour

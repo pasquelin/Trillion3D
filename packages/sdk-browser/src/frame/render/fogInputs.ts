@@ -88,13 +88,13 @@ const inputs: Scratch<FogVolumeInputs> = frameRecord({
   vsm: undefined,
 })
 /** The virtual shadow maps' slot of the inputs: its own object, whose fields are let go too. */
-const vsmInputs: Scratch<NonNullable<FogVolumeInputs['vsm']>> = {
+const vsmInputs: Scratch<NonNullable<FogVolumeInputs['vsm']>> = frameRecord({
   pageTable: undefined,
   projectionData: undefined,
   uniforms: undefined,
   pool: undefined,
   view: undefined,
-}
+})
 
 /** The image's camera written into the volume's inputs: the inverse view-projection and the forward are computed here. */
 function writeCamera(cam: EngineCamera, size: ArrayLike<number>) {
