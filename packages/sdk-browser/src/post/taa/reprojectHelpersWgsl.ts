@@ -50,11 +50,13 @@ export const LAYER_APART = 1 / 64
  *   by its share).
  * In an image where neither the camera nor a placement moved, the uniform's layers' words are 0
  * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, read as before,
- * nothing else loaded. A particle draws no motion of its own: under one, the scene's.
+ * nothing else loaded. The layers' motion is drawn only where the layers are drawn at the image's size
+ * (`drawLayerMotion`): the translucency is read at the texel itself (`loadHeld`), and a program that is
+ * not of the layers drawn smaller compiles no bilinear read of them.
  */
 export const FOLLOWED_VECTOR_WGSL = wgslBlock(
   'FOLLOWED_VECTOR_WGSL',
-  [DILATED_VECTOR_WGSL, TRANSLUCENCY_WGSL, layersRead(true, '').uses, layersRead(false, '').uses],
+  [DILATED_VECTOR_WGSL, TRANSLUCENCY_WGSL, layersRead(false, '').uses],
   `
 struct TaaFollowed{vector:vec2f,seen:vec2i,layered:bool,astray:bool}
 fn refractedTexel(n:vec2i)->vec2i{
@@ -68,11 +70,7 @@ fn layerMotionAt(n:vec2i)->vec3f{
  if(m.x>=${NO_LAYER_MOTION}.0){return vec3f(0.0);}
  return vec3f(screenVelocity(m),1.0);
 }
-fn layersShareAt(n:vec2i)->f32{
- var lay:vec4f;
- if(view.resurrection.z>0.0){lay=${layersRead(true, 'n').text};}else{lay=${layersRead(false, 'n').text};}
- return translucencyRatio(textureLoad(current,n,0).rgb,lay);
-}
+fn layersShareAt(n:vec2i)->f32{return translucencyRatio(textureLoad(current,n,0).rgb,${layersRead(false, 'n').text});}
 fn followedVector(n:vec2i)->TaaFollowed{
  if(view.layers.x==0.0&&view.layers.y==0.0){return TaaFollowed(dilatedVector(n),n,false,false);}
  var seen=n;
