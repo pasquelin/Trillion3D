@@ -133,17 +133,27 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
  * frame callback, an explicit render, a capture — shows at once as one between two ticks does, and
  * dated again where the frame begins (`beginsAfterUpdate`). Only a frame of the main view's loop;
  * an image composed onto the canvas whatever the pace (the frame difference, the surface cache's
- * atlas) goes on at the next update.
+ * atlas) goes on at the next update — what the task puts on the canvas is handed by the next
+ * tick's update, never sooner.
+ *
+ * And only where that gives the image earlier: where the frame's lead, read high from its tick
+ * (`../schedule/render.ts`), passes the refresh. Its tick's callbacks then end past the next vsync,
+ * the update after them with them, the slot's image handed a refresh late; drawn after the update,
+ * it is handed first. A lead within the refresh keeps the frame in its tick: there the task would
+ * only begin its work past the page's callbacks and the update, its image no earlier. Drawn after
+ * the update, its lead holds that update, as the tick's would hold the script before it.
  */
 export function drawsAfterUpdate(rt: WebgpuPagesRuntime) {
   const { run, views } = rt,
     { scale } = views.main,
-    from = run.presentFrom
+    from = run.presentFrom,
+    period = scale.refreshMs
   if (
     views.active !== views.main ||
     !Number.isFinite(from) ||
     !(scale.presentsAfter > 0) ||
-    scale.refreshMs === null
+    period === null ||
+    !(scale.pace.reading.cpu > period)
   )
     return false
   run.frameAfterUpdate = from
