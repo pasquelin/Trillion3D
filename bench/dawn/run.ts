@@ -52,6 +52,7 @@ import { ghostBlock, ghostFails, judgedSegments, thresholdsFile } from './report
 import { judgeThreads } from './ghost/judgePool.ts'
 import { REFRESH_MS } from './capture/frames.ts'
 import { anchorFile, holdRunToAnchor, rewriteAnchor, seenOf } from './report/ghostAnchor.ts'
+import { refuseNewRefusals } from './ghost/census.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
@@ -190,7 +191,12 @@ const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : me
 // (`BENCH_GHOST_ANCHOR`).
 const firstPlay = () =>
   judgedSegments(merged).flatMap(({ captures }) =>
-    (captures[0] ?? []).map(({ shot, path, census }) => ({ shot, image: path, census })),
+    (captures[0] ?? []).map(({ shot, path, census, refusals }) => ({
+      shot,
+      image: path,
+      census,
+      refusals,
+    })),
   )
 const anchorLine = anchorRun
   ? holdRunToAnchor(
@@ -245,4 +251,10 @@ writeFileSync(`${stem}.md`, text)
 console.log(text)
 console.log(`report: ${stem}.md`)
 if (options.truth) console.log(`references: ${options.truthDir}`)
+// A play drawn in a view whose world could not draw something ends by name, its report written:
+// no view of a scene that is not the page's is read.
+if (options.view)
+  refuseNewRefusals(`the view ${options.view}`, [], [
+    ...new Set(merged.segments.flatMap(({ refusals }) => refusals ?? [])),
+  ])
 process.exit(merged.errors.length || ghostFails(ghost) ? 1 : 0)

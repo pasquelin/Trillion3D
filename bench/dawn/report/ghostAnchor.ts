@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { decodePng, encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { ANCHOR_GRID, CELL_LEVELS, coarseGrid, holdCells, sideBySide, type Rgba } from '../ghost/anchorGrid.ts'
-import { censusMoves, type Census } from '../ghost/census.ts'
+import { censusMoves, refuseNewRefusals, type Census } from '../ghost/census.ts'
 
 export const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
 
@@ -18,7 +18,7 @@ export const anchorFile = (page: string, path: string) =>
   join(REPOSITORY_ROOT, 'bench', 'dawn', 'runs', 'ghost', `${page}-${path}.anchor.json`)
 
 /** One instant of an anchor: its capture's name, its cells (`coarseGrid`, base64) and census. */
-type AnchorInstant = { shot: string; cells: string; census?: Census }
+type AnchorInstant = { shot: string; cells: string; census?: Census; refusals?: string[] }
 export type Anchor = {
   format: string
   page: string
@@ -29,13 +29,23 @@ export type Anchor = {
 }
 
 /** An image an anchor reads: its capture's name, its file and what the engine drew there. */
-export type Seen = { shot: string; image: string; census?: Census }
+export type Seen = { shot: string; image: string; census?: Census; refusals?: string[] }
 
 const decodeFile = (image: string): Rgba => decodePng(readFileSync(image))
 
 /** References' records as an anchor reads them. */
 export const seenOf = (records: Iterable<Seen>): Seen[] =>
-  [...records].map(({ shot, image, census }) => ({ shot, image, ...(census && { census }) }))
+  [...records].map(({ shot, image, census, refusals }) => ({
+    shot,
+    image,
+    ...(census && { census }),
+    ...(refusals && { refusals }),
+  }))
+
+/** Every refusal `seen` holds, each once. */
+const refusalsIn = (seen: readonly { refusals?: string[] }[]) => [
+  ...new Set(seen.flatMap(({ refusals = [] }) => refusals)),
+]
 
 /** The instants an anchor keeps of a path's captures, in their order: the first, the middle and
  *  the last. */
@@ -51,9 +61,9 @@ export function makeAnchor(
   decode = decodeFile,
 ): Anchor {
   const instants = anchorInstants(seen.map(({ shot }) => shot)).map((shot) => {
-    const { image, census } = seen.find((one) => one.shot === shot)!
+    const { image, census, refusals } = seen.find((one) => one.shot === shot)!
     const cells = Buffer.from(coarseGrid(decode(image))).toString('base64')
-    return { shot, cells, ...(census && { census }) }
+    return { shot, cells, ...(census && { census }), ...(refusals?.length ? { refusals } : {}) }
   })
   return { format: ANCHOR_FORMAT, page, path, commit, grid: [...ANCHOR_GRID], instants }
 }
@@ -72,14 +82,19 @@ export const writeAnchor = (file: string, anchor: Anchor) =>
 
 /**
  * How `seen` holds to `anchor`, each instant the anchor keeps that `seen` has: a finding where more
- * than its share of cells moved or its mean shifted (`holdCells`), or — `census` — a census word
- * moved, its picture (the anchor's cells, these and their difference) written into `pictures`.
+ * than its share of cells moved or its mean shifted (`holdCells`), or a census word moved — `live`
+ * images, drawn at their own scale, by the words no scale moves —, its picture (the anchor's cells,
+ * these and their difference) written into `pictures`.
  * Returns the instants compared and the findings.
  */
 export function holdToAnchor(
   anchor: Anchor,
   seen: readonly Seen[],
-  { census = true, pictures, decode = decodeFile }: { census?: boolean; pictures?: string; decode?: (image: string) => Rgba } = {},
+  {
+    live = false,
+    pictures,
+    decode = decodeFile,
+  }: { live?: boolean; pictures?: string; decode?: (image: string) => Rgba } = {},
 ) {
   const findings: string[] = []
   let compared = 0
@@ -90,7 +105,9 @@ export function holdToAnchor(
     const kept = new Uint8Array(Buffer.from(instant.cells, 'base64'))
     const cells = coarseGrid(decode(now.image), anchor.grid)
     const held = holdCells(kept, cells, anchor.grid)
-    const moved = census && instant.census && now.census ? censusMoves(instant.census, now.census) : []
+    // A live image is drawn at its own scale: its census is held by the words no scale moves.
+    const moved =
+      instant.census && now.census ? censusMoves(instant.census, now.census, live) : []
     if (held.holds && !moved.length) continue
     let picture = ''
     // No folder named, no picture: a write's diff or a test.
@@ -123,8 +140,9 @@ export function anchorVerdict(file: string, what: string, held: ReturnType<typeo
 }
 
 /** What a ghost run is held to its anchor as: its file, its page and path, the commit its images are
- *  of, whether they are an A/A's live images (no census: a live play draws at its own scale), and
- *  whether this run sets the path's thresholds (an anchor absent is then written with them). */
+ *  of, whether they are an A/A's live images (held by the census words no scale moves: a live play
+ *  draws at its own scale), and whether this run sets the path's thresholds (an anchor absent is
+ *  then written with them). */
 export type AnchorRun = {
   file: string
   page: string
@@ -135,8 +153,9 @@ export type AnchorRun = {
 }
 
 /** Holds a ghost run's images to its path's anchor before any is judged (`anchorVerdict`): the line
- *  the report's title says. A path with none says so; the run that sets its thresholds writes it
- *  from the same references. */
+ *  the report's title says. First, a world that could not draw what the anchor's drew — anything,
+ *  where the path has no anchor — ends the run by name (`BENCH_WORLD_REFUSED`). A path with none
+ *  says so; the run that sets its thresholds writes it from the same references. */
 export function holdRunToAnchor(
   run: AnchorRun,
   seen: readonly Seen[],
@@ -144,14 +163,15 @@ export function holdRunToAnchor(
   decode = decodeFile,
 ) {
   const anchor = readAnchor(run.file)
+  const what = run.live ? "the first play's images" : 'the references'
+  refuseNewRefusals(what, refusalsIn(anchor?.instants ?? []), refusalsIn(seen))
   if (!anchor) {
     if (!run.setsThresholds || run.live)
       return `anchor: none for ${run.page}-${run.path}: its images are held to nothing`
     writeAnchor(run.file, makeAnchor(run, seen, decode))
     return `anchor: written with the thresholds, from these references: ${run.file}`
   }
-  const what = run.live ? "the first play's images" : 'the references'
-  const held = holdToAnchor(anchor, seen, { census: !run.live, pictures, decode })
+  const held = holdToAnchor(anchor, seen, { live: run.live, pictures, decode })
   return anchorVerdict(run.file, what, held)
 }
 
@@ -176,6 +196,13 @@ export function rewriteAnchor(
   } else lines.push('anchor: the path had none')
   for (const { shot, census } of anchor.instants)
     lines.push(`anchor: ${shot} census ${census ? JSON.stringify(census) : 'none (references older than the census)'}`)
+  // An anchor written while the world refuses something says so: what it lets the runs refuse.
+  const refused = refusalsIn(anchor.instants)
+  lines.push(
+    refused.length
+      ? `anchor: WRITTEN WHILE THE WORLD COULD NOT DRAW ${refused.length} things, which the runs held to it may refuse too: ${refused.join('; ')}`
+      : 'anchor: the world refused nothing',
+  )
   writeAnchor(run.file, anchor)
   return lines
 }

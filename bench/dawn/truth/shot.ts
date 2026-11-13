@@ -75,8 +75,10 @@ function refusal(error: unknown, shot: string) {
  *  sample, read once the samples are drawn, where a window's mask reads it. */
 type ShotExtra = {
   poses?: string
-  /** What the engine drew at the frame the truth is of (`../ghost/census.ts`). */
+  /** What the engine drew at the frame the truth is of, and what the world could not draw
+   *  (`../ghost/census.ts`). */
   census?: Record<string, number>
+  refusals?: string[]
   camera?: CameraRecord
   depth?: () => Promise<Float32Array>
 }
@@ -125,7 +127,7 @@ export async function takeTruth(
     const stem = truthStem(options.truthDir, shot)
     const path = `${stem}.png`
     writeFileSync(path, encodePng(width, height, data))
-    const { poses, camera, census } = extra
+    const { poses, camera, census, refusals } = extra
     const depth =
       extra.depth && camera ? writeDepth(stem, depthMetres(await extra.depth(), camera.near)) : null
     const record: TruthRecord = {
@@ -141,6 +143,7 @@ export async function takeTruth(
       image: path,
       ...(poses && { poses }),
       ...(census && { census }),
+      ...(refusals && { refusals }),
       ...(camera && { camera }),
       ...(depth && { depth }),
     }

@@ -55,8 +55,10 @@ export interface TruthRecord extends TruthSubject {
   /** The world's poses at the frame (`../capture/poses.ts`): a live play's capture of the camera
    *  bears its own, the same where the two plays reached the same world. */
   poses?: string
-  /** What the engine drew at that frame (`../ghost/census.ts`); none in a record older than it. */
+  /** What the engine drew at that frame, and the first things the world could not draw
+   *  (`../ghost/census.ts`); none in a record older than them. */
   census?: Record<string, number>
+  refusals?: string[]
   /** The camera it was drawn from, and its depth in metres where a window's mask reads it
    *  (`depthView.ts`). */
   camera?: CameraRecord

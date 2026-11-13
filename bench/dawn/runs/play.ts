@@ -20,7 +20,7 @@ import { readDepth } from '../capture/depth.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
 import { phaseOf } from '../capture/phase.ts'
-import { censusOf, nodesOf } from '../ghost/census.ts'
+import { censusOf, nodesOf, refusalsOf } from '../ghost/census.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
@@ -97,8 +97,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
       // reference takes no step of it.
       const poses = posesDigest(world)
       const phase = phaseOf(world)
-      // What the engine drew at that frame (`censusOf`), the last frame's metrics.
-      const drawn = censusOf(engine, nodesOf(poses))
+      // What the engine drew at that frame (`censusOf`), the last frame's metrics, and what the
+      // world could not draw (`refusalsOf`).
+      const refusals = refusalsOf(world)
+      const drawn = censusOf(engine, nodesOf(poses), refusals.count)
       if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
@@ -106,6 +108,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
             shot,
             poses,
             census: drawn,
+            refusals: refusals.first,
             ...(options.ghost && {
               camera: cameraRecord(world.camera, width / height, options.reference.factor),
             }),
@@ -113,7 +116,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
           })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
-      taken.push({ shot, path: capture.path, frame, poses, phase, census: drawn })
+      taken.push({ shot, path: capture.path, frame, poses, phase, census: drawn, refusals: refusals.first })
       return capture
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames; the
@@ -167,8 +170,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
       shots: shots.map((shot) => shot.path),
       captures: taken,
       refused,
-      /** What the engine drew at the segment's last frame (`censusOf`). */
-      census: censusOf(engine, nodesOf(posesDigest(world))),
+      /** What the engine drew at the segment's last frame (`censusOf`), and what the world could
+       *  not draw (`refusalsOf`). */
+      census: censusOf(engine, nodesOf(posesDigest(world)), refusalsOf(world).count),
+      refusals: refusalsOf(world).first,
       taaFormats: { ...gpu.held.formats },
     })
     for (let i = 0; i < 3; i++) unit.push(await calibration.time())

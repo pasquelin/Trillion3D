@@ -111,6 +111,7 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     /** What the middle play drew at the segment's end (`../ghost/census.ts`): a frame time is
      *  never read without it. */
     census: mid.census,
+    refusals: mid.refusals,
   }
 }
 

@@ -15,8 +15,10 @@ export type Capture = {
   frame?: number
   poses?: string
   phase?: string
-  /** What the engine drew at the frame (`../ghost/census.ts`). */
+  /** What the engine drew at the frame, and the first things the world could not draw
+   *  (`../ghost/census.ts`). */
   census?: Record<string, number>
+  refusals?: string[]
 }
 
 /** A camera whose truth the engine refused, with the failure as it named it (`takeTruth`). */

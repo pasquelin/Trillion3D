@@ -18,7 +18,7 @@ import { table } from '../../core/table.ts'
 import { judgeShots } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
 import { truthSection } from '../truth/truthText.ts'
-import { refuseAbCensus, sideCensus } from './abPairs.ts'
+import { refuseAbCensus, refuseSideRefusals, sideCensus } from './abPairs.ts'
 
 /** A segment's comparison, or why it has none — a verdict lost on one segment is not the others' —;
  *  the rounds it read, and the plays of each side, A's then B's, that held a frame of it empty,
@@ -182,7 +182,8 @@ export async function abTest(
     `${stem}.json`,
     JSON.stringify({ sides: [a, b], engines, inputs, rounds: done, stopped, least, results }, null, 1),
   )
-  // Sides that drew two scenes end by name, their report written first.
+  // Sides that could not draw the same, or drew two scenes, end by name, their report written first.
+  refuseSideRefusals(drawn.refused)
   refuseAbCensus(drawn.moved)
   return { stem, text, results }
 }
