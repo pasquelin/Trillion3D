@@ -20,7 +20,7 @@ import { DEPTH_WGSL } from './depthWgsl.ts'
 import { HOLE_FILL_WGSL, OCCLUDER_WORD_WGSL, RESTART_MARK, TEXEL_TILE } from './velocityWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
-import { DILATED_VECTOR_WGSL, REPROJECT_HELPERS_TEXT } from './reprojectHelpersWgsl.ts'
+import { FOLLOWED_VECTOR_WGSL, REPROJECT_HELPERS_TEXT } from './reprojectHelpersWgsl.ts'
 
 /** The reprojection pass's bindings. */
 export const REPROJECT_BINDINGS = {
@@ -107,6 +107,9 @@ const reprojectDeclarations = (lumaForm: StorageForm) =>
 @group(0) @binding(${REPROJECT_BINDINGS.current}) var current:texture_2d<f32>;
 @group(0) @binding(${REPROJECT_BINDINGS.sceneColor}) var<storage,read_write> sceneColorOut:array<u32>;
 ${storageDeclaration(LDR_LUMA, lumaForm, 'write', REPROJECT_BINDINGS.luma)}
+@group(0) @binding(${REPROJECT_BINDINGS.translucency}) var translucency:texture_2d<f32>;
+@group(0) @binding(${REPROJECT_BINDINGS.layerMotion}) var layerMotion:texture_2d<f32>;
+@group(0) @binding(${REPROJECT_BINDINGS.distortion}) var distortionOffsets:texture_2d<f32>;
 override RESURRECTION:bool=false;`
 
 /** The store of the LDR luma `luma` of texel `p` (place `at`), in the luma's form. */
@@ -142,21 +145,28 @@ const reprojectKernelHead = () =>
 fn reprojectHistories(@builtin(global_invocation_id) gid:vec3u){
  let p=vec2i(gid.xy);
  if(any(p>=vec2i(view.render.xy))){return;}
- let mark=textureLoad(marks,p,0);
+ // The texel whose scene the pixel shows and the vector its history follows (\`followedVector\`): in
+ // an image where nothing moves, the texel itself and its dilated vector.
+ let followed=followedVector(p);
+ let seen=followed.seen;
+ let mark=textureLoad(marks,seen,0);
  let hasOffset=(mark.r&0x80u)!=0u;
  let preliminary=f32(mark.r&0x7fu)/127.0;
- let closestWord=textureLoad(closest,p,0).r;
+ let closestWord=textureLoad(closest,seen,0).r;
  let prevZ=abs(bitcast<f32>(closestWord));
  let animated=(closestWord&0x80000000u)!=0u;
  let zError=decodeDepthError(prevZ,mark.g);
  var edge=1.0;
- if(hasOffset){edge=select(neighbourEdge(p),preliminary,preliminary>0.9);}
- let v=dilatedVector(p);
+ if(hasOffset){edge=select(neighbourEdge(seen),preliminary,preliminary>0.9);}
+ let v=followed.vector;
  let screen=screenOfTexel(p);
  let prevScreen=screen-v;
  let offScreen=view.params.x!=0.0||any(prevScreen<vec2f(-1.0))||any(prevScreen>vec2f(1.0));
  let parallax=parallaxTest(screen,v,prevZ,zError,offScreen);
- let filled=parallax.canFill&&parallax.disoccluded;`
+ // A pixel that follows the layer over it shows that layer: the parallax of the scene behind says
+ // nothing of its history.
+ let disoccluded=parallax.disoccluded&&!followed.layered;
+ let filled=parallax.canFill&&disoccluded;`
 
 /** The kernel past the parallax test: the resurrection's bit, the words and the field written,
  *  then the scene colour and the LDR luma (`scenePackText`). */
@@ -168,7 +178,7 @@ const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageFor
   let there=resurrectionPoint(screen,closestDepthOf(p));
   resurrectionOff=any(abs(there.xy)>vec2f(1.0));
  }
- let bits=select(0u,${REPROJECT_BITS.offScreen}u,offScreen)|select(0u,${REPROJECT_BITS.disoccluded}u,parallax.disoccluded)|select(0u,${REPROJECT_BITS.animated}u,animated)|select(0u,${REPROJECT_BITS.filled}u,filled)|select(0u,${REPROJECT_BITS.restarts}u,(mark.a&${RESTART_MARK}u)!=0u&&view.resurrection.x!=0.0)|select(0u,${REPROJECT_BITS.resurrectionOffScreen}u,resurrectionOff);
+ let bits=select(0u,${REPROJECT_BITS.offScreen}u,offScreen)|select(0u,${REPROJECT_BITS.disoccluded}u,disoccluded)|select(0u,${REPROJECT_BITS.animated}u,animated)|select(0u,${REPROJECT_BITS.filled}u,filled)|select(0u,${REPROJECT_BITS.restarts}u,(mark.a&${RESTART_MARK}u)!=0u&&view.resurrection.x!=0.0)|select(0u,${REPROJECT_BITS.resurrectionOffScreen}u,resurrectionOff);
  // The coverage history is read only where the detection runs this image (\`view.quality.w\`), the one pass that reads the word's byte; else the byte is 0.
  var coverage=0u;
  if(view.quality.w!=0.0){
@@ -178,15 +188,20 @@ const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageFor
  textureStore(reprojectedOut,p,vec4u(bits|(u32(round(edge*255.0))<<8u)|((coverage&0xffu)<<16u),0u,0u,0u));
  let vector=select(v,screenVelocity(parallax.velocity),filled);
  textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(vector),0u,0u,0u));
- // A hole-filled texel has no jacobian: the occluder's velocity is all it knows.
- if(filled&&view.fraction.w!=0.0){textureStore(fieldOut,p,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(vec2f(0.0),vec2f(0.0)),0u,0u,0u));}
+ // A hole-filled texel has no jacobian: the occluder's velocity is all it knows; nor has one that
+ // follows the layer over it, whose motion is all it knows.
+ if((filled||followed.layered)&&view.fraction.w!=0.0){textureStore(fieldOut,p,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(vec2f(0.0),vec2f(0.0)),0u,0u,0u));}
 ${scenePackText(colorFormat, lumaForm)}
 }`
 
 /**
  * The history reprojection, per render texel, after the nearest velocity (`velocityWgsl.ts`): what of
  * the last images the later passes read at each texel of this one —
- * - the texel's reprojection vector, the velocity dilated (`dilatedVector`);
+ * - the texel's reprojection vector, the one its history follows (`followedVector`): the velocity
+ *   dilated (`dilatedVector`) at the texel whose scene it shows — through a refracting layer, the one
+ *   the distortion moved it to, whose marks and closest depth it then reads —, or the motion of the
+ *   layer over it where that layer's light holds it, the parallax test then passed and no jacobian
+ *   kept; the texel's own and nothing more loaded in an image where nothing moves;
  * - the reprojection edge over the 3×3's reprojection vectors: for each of the four pairs of opposite
  *   neighbours, one less the share of a render pixel each one's vector differs from the texel's
  *   along its own offset, the least of them, times 1.1; the velocity pass's own edge where it exceeds
@@ -214,7 +229,10 @@ ${scenePackText(colorFormat, lumaForm)}
  * The shading analysis brings its own histories to this image (`analysisHistoriesWgsl.ts`).
  * A vector load, a marks load and a depth load where the texel took a neighbour's velocity, and 9
  * of each for its edge, a coverage history load (where the detection runs), 4 occluder words and the
- * image's colour per render texel; where it resurrects, a marks load and a depth load more.
+ * image's colour per render texel; where it resurrects, a marks load and a depth load more. In an image
+ * whose layers give the history something to follow (`TaaView.layers`): the distortion's offsets
+ * (8 bytes) where the refraction is followed, the layer's motion (4 bytes) where the layers' is, and
+ * the translucency and the image's colour (16 bytes) where that motion stands apart.
  */
 export const reprojectShader = (colorFormat: GPUTextureFormat, lumaForm: StorageForm = 'buffer') =>
   wgslProgram(
@@ -230,7 +248,7 @@ ${reprojectKernelTail(colorFormat, lumaForm)}`,
       LUMA_601_WGSL,
       TAA_VIEW_WGSL,
       DEPTH_WGSL,
-      DILATED_VECTOR_WGSL,
+      FOLLOWED_VECTOR_WGSL,
       HOLE_FILL_WGSL,
       REPROJECTION_FIELD_WGSL,
       OCCLUDER_WORD_WGSL,
