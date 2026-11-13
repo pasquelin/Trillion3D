@@ -48,6 +48,9 @@ export interface ScreenProbeImage {
   hitLight?: number
   /** The exposure the CPU knows for this view's image (`PreExposure.exposure`), which the hit lighting's lights are strengthened under (1 when absent). */
   exposure?: number
+  /** The view of the history's frames is drawn (`'screen-probe-history-frames'`): every lit pixel's words are set aside and the lighting
+   *  is given its counts in their place (`spHistoryFramesWord`), its history left as it is. */
+  historyView?: boolean
 }
 
 /** The mode word's flags of an image at `settings`: each bit its meaning (`SCREEN_PROBE_FLAGS`). */
@@ -81,6 +84,7 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(values.screenProbeMaterialAO, F.materialAo) |
     flagIf(image.posesMoving, F.posesMoving) |
     flagIf(image.exactLight, F.exactLight) |
-    flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving)
+    flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving) |
+    flagIf(!!image.historyView, F.historyView)
   )
 }

@@ -200,6 +200,11 @@ history, the young history's filter's words laid over it where the temporal pass
   dispatches and a 16-byte copy a closure. A young one: a 4-byte atomic in the temporal pass, the filter's
   taps and two 16-byte stores, two copies of 40 bytes each (shading word and words read, words
   written). Memory: one `rgba32uint` texture a closure (24.1 MB at 1497 × 1007) and two words a tile.
+- View `screen-probe-history-frames` rides the same path: every lit pixel is set aside, and the
+  filter gives the lighting its counts in place of its words (light's frames red, occlusion's green,
+  over the longest; blue where the filter stands in), under the exposure the bounced light's view
+  (`BOUNCE_LIGHT_VIEW`) multiplies back; the history is left as it is. No pass, binding or program
+  more.
 - `screenProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
   images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
   (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
