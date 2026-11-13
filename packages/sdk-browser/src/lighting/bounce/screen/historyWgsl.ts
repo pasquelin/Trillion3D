@@ -28,11 +28,12 @@ fn spBentUnpack(word:u32)->vec4f{
  * The surface a pixel keeps beside its light (`SCREEN_PROBE_FORMATS.shading`), read by the temporal pass and the probes' reads
  * of the last image, in two words. The first is a normal and the pixel's kind in the 10-10-10-2 bits of a normalised texel: the normal as
  * `n · ½ + ½`, 10 bits an axis (`spShadingPack`, `spShadingNormal`), then in the two bits above whether the pixel has backface diffuse light
- * (`spShadingFoliage`); the history is kept only where the kind agrees with the pixel's. The second is the frames the pixel holds and its amount
- * of fast update, in one byte: the amount in the high four bits (`ceil(amount · 15)`, so that only none is none) and the frames in the low four
- * (`round(frames / min(longest, 15) · 15)`: the code 15 is the longest, whatever it is). `spFramesOf` writes the byte; `spFramesHeld` and
- * `spFastHeld` read it, the frames against the longest history, which the parameters hold. The pixel's device depth is another texture
- * (`spHistoryDepth`).
+ * (`spShadingFoliage`); the history is kept only where the kind agrees with the pixel's. The second is the frames the pixel's light holds, its amount
+ * of fast update and the frames its occlusion holds, in twelve bits: the light's frames in the low four, the amount in the next four
+ * (`ceil(amount · 15)`, so that only none is none) and the occlusion's frames in the four above — the occlusion keeps a count of its own, which
+ * the fast update does not cut (`SP_TEMPORAL`). A count is coded `round(frames / min(longest, 15) · 15)` (`spFramesCode`: the code 15 is the
+ * longest, whatever it is). `spFramesOf` writes the word; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read it, the frames against
+ * the longest history, which the parameters hold. The pixel's device depth is another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -46,17 +47,17 @@ fn spShadingNormal(word:u32)->vec3f{
  return vec3f(f32(word&1023u),f32((word>>10u)&1023u),f32((word>>20u)&1023u))/1023.0*2.0-vec3f(1.0);
 }
 fn spShadingFoliage(word:u32)->bool{return ((word>>30u)&1u)!=0u;}
-fn spFramesOf(frames:f32,fast:f32)->u32{
- let encodedFrames=u32(round(saturate(frames/min(f32(sp.counts.x),SP_FRAME_CODES))*SP_FRAME_CODES));
- let encodedFast=u32(ceil(saturate(fast)*15.0));
- return encodedFrames|(encodedFast<<4u);
-}
-fn spFastHeld(code:u32)->f32{return f32((code>>4u)&15u)/15.0;}
-fn spFramesHeld(code:u32)->f32{
- let held=code&15u;
+fn spFramesCode(frames:f32)->u32{return u32(round(saturate(frames/min(f32(sp.counts.x),SP_FRAME_CODES))*SP_FRAME_CODES));}
+fn spFramesOfCode(held:u32)->f32{
  let longest=f32(sp.counts.x);
  return select(f32(held)/SP_FRAME_CODES*min(longest,SP_FRAME_CODES),longest,f32(held)==SP_FRAME_CODES);
 }
+fn spFramesOf(frames:f32,fast:f32,occlusion:f32)->u32{
+ return spFramesCode(frames)|(u32(ceil(saturate(fast)*15.0))<<4u)|(spFramesCode(occlusion)<<8u);
+}
+fn spFastHeld(code:u32)->f32{return f32((code>>4u)&15u)/15.0;}
+fn spFramesHeld(code:u32)->f32{return spFramesOfCode(code&15u);}
+fn spOcclusionFramesHeld(code:u32)->f32{return spFramesOfCode((code>>8u)&15u);}
 `,
 )
 
@@ -154,12 +155,12 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  }
  return out;
 }
-/** What the last image kept at the point's history, weighed: its frames, then its fast update; none where it has none. */
-fn spHistoryKept(h:SpHistory)->vec2f{
+/** What the last image kept at the point's history, weighed: its light's frames, its fast update, then its occlusion's frames; none where it has none. */
+fn spHistoryKept(h:SpHistory)->vec3f{
  var codes=h.codes;
- var kept=vec2f(0.0);
+ var kept=vec3f(0.0);
  for(var i=0u;i<4u;i++){
-  if(h.weights[i]>0.0){kept+=h.weights[i]*vec2f(spFramesHeld(codes[i]),spFastHeld(codes[i]));}
+  if(h.weights[i]>0.0){kept+=h.weights[i]*vec3f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]));}
  }
  return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
 }
