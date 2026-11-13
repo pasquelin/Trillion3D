@@ -680,15 +680,17 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
 
 /**
  * The batches a hand-over emptied (`batches.emptied`), their join settled, leave the table
- * (`seats.ts`, `takeEmptied`); the last of each resource leaves `session` with its pages
- * (`PlacementGrowth.releasePlacements`), and the resource, which no session reads any more, is let
- * go as a mesh leaving it lets it go (`cuts.ts`, `release`): its pages' bytes and its triangles.
+ * (`seats.ts`, `takeEmptied`) and `session` (`PlacementGrowth.releasePlacements`) — a mesh given
+ * another material leaves its old batch of the same resource, whose records, classes and surface
+ * the session holds no more —; the last of each resource leaves it with its pages, and the
+ * resource, which no session reads any more, is let go as a mesh leaving it lets it go (`cuts.ts`,
+ * `release`): its pages' bytes and its triangles.
  */
 function letGoEmptied(state: ContentsState, session: ModelSession) {
   const { batches, held, cuts } = state
   batches.takeEmptied((batch, last) => {
-    if (!last) return
     session.releasePlacements!(batch)
+    if (!last) return
     held.delete(batch.cut)
     cuts.hold(batch.cut, false)
   })

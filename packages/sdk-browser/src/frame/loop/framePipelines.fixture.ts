@@ -50,6 +50,7 @@ export function census(keys: number[], emits = false) {
     keysAs: (_surface: object, _row: SurfaceRow, into: ClassKeys) =>
       void (into.keys.length = into.displaced.length = 0),
     moved: () => void (stale = true),
+    count: () => void (stale = true),
     retake: () => (stale ? !(stale = false) : false),
   } satisfies ShadeCensus
 }
