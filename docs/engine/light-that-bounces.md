@@ -407,12 +407,16 @@ the last image drew the point, bilinearly, four loads more at those pixels alone
 its history at every image the jitter moved it across. Any other point reads its four, bilinearly.
 History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
 to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
-(0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, where nothing
-moved, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone, or its
+(0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, or one where
+nothing moves by itself (`imageMovers`), no vector read, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone, or its
 ray met nothing — or followed — the screen shows it moving: where it stood is its pixel's past by `screenPast`,
 taken back to the world through the last view's inverse, mirrored across the mirror's plane, its
 history read where its image stood) holds the setting's images read at rest alone (`temporalMostImages`):
-a still view's one texel softens nothing. In motion every history is resampled and keeps the short law:
+a still view's one texel softens nothing. Whatever the lobe whose hit is read, a hit whose motion is known
+is read where its image stood, and a history written from a hit followed moving says so (the count's
+sign bit, `historyMover`): the surface's history, which follows the road and not the car, never stands
+for it, the hit's only where this image's hit is followed too; where a car's reflection left the pixel
+neither is kept, and no dark smear trails each wheel's reflection on the road. In motion every history is resampled and keeps the short law:
 a sharper kernel keeps more noise at every frequency it keeps more content at (twelve images through a
 five-tap Catmull-Rom keep 32 % more noise power at 0.3 of Nyquist than the short law's ten read
 bilinearly, roughness 0.04), so no longer law read through it is as near the 64-sample reference as the
@@ -491,6 +495,12 @@ translucent surface's march (`translucentScreen`) read it, as the screen probes'
 each image, its grain smeared and crawling), the reflections' histories (`temporalHistory`,
 `rttHistoryOf`) and the reservoirs' (`rsPast`) do. The trace's hits and the reservoirs find a
 point's past by one function over the vectors each binds (`screenPast`).
+
+Before it, a ray the screen left near a pixel within the meshes' reach is traced through the meshes' own fields its pixel's cell
+lists (`trace/meshesWgsl.ts`, 1.8 m, the screen probes' trace distance), and on for a hit while it stands within four half voxels of
+the global field over its surface's plane (`reflectionFieldBand`, at most twice that distance): there the field, its voxels (36 cm in
+the finest clipmap) coarser than the gap under a car's floor, holds road and floor as one, and its march slid through the gap and left
+the ray open — a mirror under a car showed the sky. A ray that meets nothing there is handed to the field at 1.8 m as before.
 
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
 distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where
