@@ -79,22 +79,32 @@ export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoo
 const ENGINE_PARTS = ['packages', 'bench/kit']
 
 /**
- * The engine sources of the commit `ref` of this repository, out of git (`git archive`, no
- * checkout made) into `into`: the packages, the bench's kit, and of `more` — the third parties'
- * notices always — the paths the commit has. The archive is written beside `into`, in a folder
- * made first, and removed; the export names its commit (`EXPORTED`).
+ * The paths `parts` of the commit `commit` of this repository, out of git (`git archive`, no
+ * checkout made) into `into`: the archive written beside `into`, in a folder made first, and
+ * removed, its extraction failed or not.
+ */
+export function exportCommit(commit: string, parts: readonly string[], into: string) {
+  const tar = `${into}.tar`
+  mkdirSync(into, { recursive: true })
+  try {
+    git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
+    execFileSync('tar', ['-xf', tar, '-C', into])
+  } finally {
+    rmSync(tar, { force: true })
+  }
+}
+
+/**
+ * The engine sources of the commit `ref` of this repository, out of git into `into`
+ * (`exportCommit`): the packages, the bench's kit, and of `more` — the third parties' notices
+ * always — the paths the commit has; the export names its commit (`EXPORTED`).
  */
 export function commitEngine(ref: string, into: string, more: readonly string[] = []): EngineRoot {
   const commit = git(REPOSITORY_ROOT, 'rev-parse', '--verify', `${ref}^{commit}`)
-  const tar = `${into}.tar`
   const held = ['THIRD_PARTY_NOTICES.md', ...more].filter(
     (path) => gitSays(REPOSITORY_ROOT, 'cat-file', '-e', `${commit}:${path}`) !== null,
   )
-  mkdirSync(into, { recursive: true })
-  const parts = [...ENGINE_PARTS, ...held]
-  git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
-  execFileSync('tar', ['-xf', tar, '-C', into])
-  rmSync(tar)
+  exportCommit(commit, [...ENGINE_PARTS, ...held], into)
   if (!holdsEngine(into)) throw new Error(`BENCH_ENGINE: the commit ${commit} holds no engine`)
   const subject = git(REPOSITORY_ROOT, 'log', '-1', '--format=%s', commit)
   writeFileSync(join(into, EXPORTED), JSON.stringify({ commit, subject }))

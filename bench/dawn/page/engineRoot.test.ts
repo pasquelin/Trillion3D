@@ -1,23 +1,49 @@
 // The engine a run measures: a commit exported out of git into a folder not made yet, its archive
-// left nowhere, the export named by the commit it holds; a run's commit exported for it alone, its
-// bench scenes reading the checkout's models, removed when its process ends, a failure included;
-// `--dirty` refused with a commit, a word that names neither refused by name, a directory a
-// checkout as before.
+// left nowhere, its extraction failed or not, the export named by the commit it holds; a run's
+// commit exported for it alone, its bench scenes reading the checkout's models, removed when its
+// process ends, a failure included; `--dirty` refused with a commit, a word that names neither
+// refused by name, a directory a checkout as before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
-import { benchEngine, commitEngine, engineRoot } from './engineRoot.ts'
+import { benchEngine, commitEngine, engineRoot, exportCommit } from './engineRoot.ts'
 
 /** The commit the tests export, read once: other sessions may commit in this checkout meanwhile. */
 const HEAD = git(REPOSITORY_ROOT, 'rev-parse', 'HEAD')
 
-test("a commit's engine is exported into a folder not made yet, its archive left nowhere, named by its commit", () => {
+test("a commit's paths are exported into a folder not made yet, the archive written beside it left nowhere", () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'engine-export-'))
+  try {
+    // As a play asks it: under a folder of its own stamp, which nothing has made. One small file.
+    const into = join(scratch, 'stamp', 'engine')
+    exportCommit(HEAD, ['LICENSE'], into)
+    assert.ok(existsSync(join(into, 'LICENSE')))
+    assert.ok(!existsSync(`${into}.tar`))
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test('an export whose extraction fails leaves no archive behind', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'engine-export-'))
+  try {
+    // A folder full where the file is extracted: the extraction fails on it.
+    const into = join(scratch, 'engine')
+    mkdirSync(join(into, 'LICENSE', 'held'), { recursive: true })
+    assert.throws(() => exportCommit(HEAD, ['LICENSE'], into))
+    assert.ok(!existsSync(`${into}.tar`))
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
+test("a commit's engine is exported with the bench's kit, named by its commit, and read as a checkout", () => {
   const scratch = mkdtempSync(join(tmpdir(), 'engine-export-'))
   try {
     // As a play asks it: under a folder of its own stamp, which nothing has made.
