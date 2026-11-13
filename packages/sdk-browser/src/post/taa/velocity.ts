@@ -1,10 +1,10 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { weakValues } from '../../../../sdk-core/src/runtime/weakValues.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { NO_WPO, wpoKey, type WpoSet } from '../../materials/graph/wpoProgram.ts'
+import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createLayer } from '../filters/sizedImage.ts'
@@ -34,19 +34,17 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
  * displaced surface and, made only for the images that draw some (`tessellationWanted`), the one that
  * solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`). A scene whose surfaces' offsets move
  * vertices (`wpo`) has a program that places a pixel's triangle on them, and a layout that binds the
- * records of those surfaces. Each is kept while a stage holds it (`weakValues`): a set of offsets
- * the session let go takes its program with it.
+ * records of those surfaces. Each is held by the list of offsets it was made for, weakly — the
+ * session's (`GraphRasters.offsets`), which it names from image to image —: an edit that gives the
+ * session another list lets this one's program go; the plain one's (`NO_WPO`) is the device's.
  */
-const velocityPrograms = new WeakMap<
-  GPUDevice,
-  ReturnType<typeof weakValues<string, ReturnType<typeof makeProgram>>>
->()
+const velocityPrograms = oncePerDevice(
+  () => new WeakMap<WpoSet['programs'], ReturnType<typeof makeProgram>>(),
+)
 function velocityProgram(device: GPUDevice, wpo: WpoSet) {
-  let byDevice = velocityPrograms.get(device)
-  if (!byDevice) velocityPrograms.set(device, (byDevice = weakValues()))
-  const key = wpo.programs.length ? wpoKey(wpo) : ''
-  let made = byDevice.get(key)
-  if (!made) byDevice.set(key, (made = makeProgram(device, wpo)))
+  const held = velocityPrograms(device)
+  let made = held.get(wpo.programs)
+  if (!made) held.set(wpo.programs, (made = makeProgram(device, wpo)))
   return made
 }
 
