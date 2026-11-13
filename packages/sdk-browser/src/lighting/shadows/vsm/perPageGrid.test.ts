@@ -5,7 +5,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from './markingWgsl.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { uniformSlots } from '../../../session/memory/pools.ts'
@@ -52,9 +51,6 @@ function walks(b: number, count: number, xs: number) {
       // Every map's projection: its mips from the finest, a local light's whole chain.
       vsmProjectionData: new Proxy({}, { get: () => ({ finestMip: 0, lightKind: 1 }) }),
       VSM_MIPS: 8,
-      // Every word of the walk is a u32: its division truncates, as WGSL's does.
-      $b: (op: string, a: number, b: number) =>
-        op === '/' ? Math.trunc(a / b) : builtins.$b(op, a, b),
     },
   )
   const n = grid(b, count),
