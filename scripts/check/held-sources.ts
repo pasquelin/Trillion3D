@@ -11,11 +11,14 @@ const NOT_ENGINE = /\.(test|fixture|bench)\.ts$|\.d\.ts$/
  *  benches and declarations left out. */
 export const isHeldSource = (path: string) => ENGINE.test(path) && !NOT_ENGINE.test(path)
 
-/** The gate's own files: a change to its reading or to its baseline can report a write or a stale
- *  name where no engine source changed. */
+/** The gate's own files — its reading, the projects it reads and how it parses them, its baseline
+ *  —: a change to one can report a write or a stale name where no engine source changed. */
 const GATE = new Set([
   'scripts/check/check-held.ts',
   'scripts/check/held-sources.ts',
+  'scripts/check/ts-projects.ts',
+  'tsconfig.browser.json',
+  'tsconfig.core.json',
   HELD_BASELINE,
 ])
 
