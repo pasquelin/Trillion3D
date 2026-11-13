@@ -11,7 +11,7 @@ type Sequenced = { diagnostic: { sequences(): Readonly<Record<string, number>> |
 /** `key=value` of each index, in the engine's order: what has arrived first, the sequences last.
  *  None before the world's session opened, or from an engine that reads none. */
 export function phaseOf(world: Sequenced) {
-  const read = (world.diagnostic as Partial<Sequenced['diagnostic']>).sequences?.()
+  const read = (world.diagnostic as Partial<Sequenced['diagnostic']> | undefined)?.sequences?.()
   if (!read) return undefined
   return Object.entries(read)
     .map(([key, value]) => `${key}=${Number.isInteger(value) ? value : value.toFixed(6)}`)
