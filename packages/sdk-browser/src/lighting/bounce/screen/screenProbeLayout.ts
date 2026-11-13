@@ -276,6 +276,7 @@ export const SCREEN_PROBE_FLAGS = {
   forceMoving: 1 << 25,
   exactLight: 1 << 26,
   historyView: 1 << 27,
+  youngHistory: 1 << 28,
 } as const
 
 /**

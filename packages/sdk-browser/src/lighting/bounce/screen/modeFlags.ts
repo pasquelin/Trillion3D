@@ -51,6 +51,9 @@ export interface ScreenProbeImage {
   /** The view of the history's frames is drawn (`'screen-probe-history-frames'`): every lit pixel's words are set aside and the lighting
    *  is given its counts in their place (`spHistoryFramesWord`), its history left as it is. */
   historyView?: boolean
+  /** The young history's filtered words are held (`admitYoungWords`): the temporal pass sets young pixels aside for its filter; none while
+   *  the budget refuses them, and the probes are then drawn as before the young history. */
+  youngHistory?: boolean
 }
 
 /** The mode word's flags of an image at `settings`: each bit its meaning (`SCREEN_PROBE_FLAGS`). */
@@ -85,6 +88,7 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(image.posesMoving, F.posesMoving) |
     flagIf(image.exactLight, F.exactLight) |
     flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving) |
-    flagIf(!!image.historyView, F.historyView)
+    flagIf(!!image.historyView, F.historyView) |
+    flagIf(!!image.youngHistory, F.youngHistory)
   )
 }
