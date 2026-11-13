@@ -562,16 +562,13 @@ fn spProbeLuminance(atlas:vec2u,N:vec3f)->f32{
  }
  return luminance(textureLoad(probeIrradiance,spCoefficientTexel(atlas,0u),0).rgb);
 }
-/** Whether a pixel of normal \`N\` reads the four probes \`picked\` where the stochastic interpolation would draw one: where the fast update cuts
- *  its history (the share of the four's rays that move, by their weights, past the fifth the fast update takes for nothing) and the four
- *  disagree (their luminance along the normal spread past \`SP_PROBES_DISAGREE\` of its mean, by their weights). */
-fn spReadsFour(picked:SpPicked,N:vec3f)->bool{
+/** Whether a pixel of normal \`N\` reads the four probes \`picked\` where the stochastic interpolation drew one, \`one\`: where a mover stands near
+ *  (the share of the drawn probe's rays that move past the fifth the fast update takes for nothing: the probes round a mover see it alike)
+ *  and the four disagree (their luminance along the normal spread past \`SP_PROBES_DISAGREE\` of its mean, by their weights). A still pixel
+ *  reads the drawn probe's share alone, which its light's alpha takes anyway. */
+fn spReadsFour(picked:SpPicked,one:SpPicked,N:vec3f)->bool{
  var places=picked.atlas;
- var moving=0.0;
- for(var corner=0u;corner<4u;corner++){
-  if(picked.weights[corner]>0.0){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
- }
- if(sp.motion.z<=0.0||saturate(moving*sp.motion.y)<=0.2){return false;}
+ if(sp.motion.z<=0.0||saturate(probeMoving[spIndexOf(one.atlas[0])]*sp.motion.y)<=0.2){return false;}
  var y=vec4f(0.0);
  for(var corner=0u;corner<4u;corner++){
   if(picked.weights[corner]>0.0){y[corner]=spProbeLuminance(places[corner],N);}
@@ -584,10 +581,13 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  let depth=spDepthOf(s.P);
  var picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
  if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u);}
- // The stochastic interpolation draws one probe of the four, which the history averages over its images; where the fast update cuts the
- // history and the four disagree the draw's noise would show at a half — a speckle of dark and light probes along every border under a
- // moving car —: there the four are read.
- if(spFlag(SP_FLAG_STOCHASTIC)&&!spReadsFour(picked,s.N)){picked=spPickOne(picked,pixel);}
+ // The stochastic interpolation draws one probe of the four, which the history averages over its images; near a mover, where the light
+ // that changes cuts the history, and where the four disagree, the draw's noise would show — a speckle of dark and light probes along every
+ // border round a moving car —: there the four are read.
+ if(spFlag(SP_FLAG_STOCHASTIC)){
+  let one=spPickOne(picked,pixel);
+  if(!spReadsFour(picked,one,s.N)){picked=one;}
+ }
  var places=picked.atlas;
  var moving=0.0;
  for(var corner=0u;corner<4u;corner++){
@@ -614,9 +614,10 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  * whose weight falls under the minimum takes the best adaptive probe of its tile (`spAdaptiveWeight`) where one is better; the
  * weights are then normalised, those of a gentler plane where the first leave none, and a pixel with none reads nothing (its
  * alpha is zero: the temporal pass leans on its history). With the stochastic interpolation one probe of the four is drawn by
- * the pixel's blue noise, weighed whole (`spPickOne`), the history averaging the draws over its images; where the fast update cuts that
- * history and the four disagree (`spReadsFour`: their luminance along the normal, `spProbeLuminance`, spread past an eighth of its mean)
- * the four are read: drawn there, a pixel between the dark probes under a moving car and the lit ones round it showed either, at a half. The alpha of a pixel that reads probes is the share of the light that moves (`probeMoving` of
+ * the pixel's blue noise, weighed whole (`spPickOne`), the history averaging the draws over its images; where a mover stands near (the
+ * drawn probe's rays on moving surfaces past a fifth of the fast update's fraction) and the four disagree (`spReadsFour`: their luminance
+ * along the normal, `spProbeLuminance`, spread past an eighth of its mean) the four are read: drawn there, a pixel between the dark probes
+ * under a moving car and the lit ones round it showed either where a change of its light cut its history. The alpha of a pixel that reads probes is the share of the light that moves (`probeMoving` of
  * the probes it reads, by their weights), a four-thousandth at least. The light, the rough specular and the back leave it as the
  * 11-11-10 targets they are written to hold them, and the alpha as an eight-bit one (`SP_STORED`). The probe's light is its nine coefficients, interpolated
  * and evaluated once at the pixel's normal (`irradianceShader`), or its octahedral irradiance map, read bilinearly at it; it is the pixel's diffuse light

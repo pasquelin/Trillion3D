@@ -123,7 +123,7 @@ fn spTileCount()->u32{return ((sp.size.x+${SIDE - 1}u)/${SIDE}u)*((sp.size.y+${S
  * all of them where the integration is downsampled, not only the ones it lights) with the bit of the mode it needs (`spTileBitOf`: the complete mode for hair; the sampled one for a pixel that samples its
  * BRDF or has a rough specular to sample, `spRoughLerp`; the simple one else), and lists the tile in the most complete mode its pixels need (`tiles`, a list of the tile count's size for each mode, the entry the tile's coordinates in
  * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere, the integration not reaching it, and its texels' light,
- * rough specular and back are cleared only where a reader reaches them (the fast update's clamp, a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
+ * rough specular and back are cleared only where a reader reaches them (a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
  * where a mode holds more tiles than a dispatch's axis.
  */
 const tileClassification = (overflow: boolean) =>
@@ -173,10 +173,9 @@ ${
  workgroupBarrier();
  let modes=atomicLoad(&tileModes);
  if(modes==0u){
-  // The temporal pass reads the cells round a lit pixel in the images after its light moved (the
-  // light held to its fresh range), and where the integration is downsampled: the cells of an empty
-  // tile may be read, and are cleared.
-  if(inside){
+  // The temporal pass reads a lit pixel's own cell alone, never one of a tile with no lit pixel, but
+  // where the integration is downsampled: only there are the cells of an empty tile read, and cleared.
+  if(inside&&SP_INTEGRATE_DOWNSAMPLE>1u){
    textureStore(lightOut,vec2i(cell),vec4f(0.0));
    textureStore(roughOut,vec2i(cell),vec4u(0u));
    textureStore(backOut,vec2i(cell),vec4u(0u));

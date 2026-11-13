@@ -66,6 +66,10 @@ export const SCREEN_PROBE_FORMATS = {
   /** The device depth the pixel was found at, as the depth buffer held it (zero for none): what a history texel is told from another surface's by, and
    *  what the screen trace's hits are kept by (`spDeviceGap`); beside the shading, which only a texel of the depth's surface reads. */
   keptDepth: 'r32float',
+  /** The light's short memory beside its history (`spLightChanged`): the luminance of the light the integration left the pixel the image it
+   *  was written, and the noise its light shows from image to image (the mean of how far each image's lay from the history, over the
+   *  history), two half floats in a word (`pack2x16float`); none where the pixel held nothing. */
+  short: 'r32uint',
   /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each: the light in `rgb` and the share of it that moves in `a`
    *  (an eight-bit number), the rough specular light and the light at the back, each one word as an 11-11-10 target holds it (`packLight`). */
   light: 'rgba16float',

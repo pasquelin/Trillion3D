@@ -182,44 +182,49 @@ short-range occlusion found, beside its amount. Lighting's one binding (`screenI
 history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
 
 - Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
-  engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
-  the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
-  leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
-  above zero: a moved occluder is followed by the clamp, not by a cut history). How far the clamp
-  moved the history cuts the occlusion's count past a dead zone of the box's deviation and a step of
-  the word, which a still view's noise stays under; where a mover stands over or beside the pixel
-  (the fast update at its most: a tenth of its probes' rays on moving surfaces) past the step alone.
-  With the whole zone the darkness a wheel left on the still road under a moving body, up to twice
-  the deviation off, was held at the box's edge with all its images: a wheel-shaped patch behind
-  each wheel until the car had passed. Taken wherever motion was seen (any fast update, or the 7
-  images the light is held after it), the step alone cut a still view's micro-clamps wherever a far
-  mover reached a few of the probes' rays: 0.513 % → 0.597 % flicker at the still view.
-- The light held after what moved, no setting. For the 7 images after the fast update last ran
-  (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
-  word count them down whatever the hold does), the light's and rough specular's history is held to
-  the 3 × 3 of the fresh integration taken a probe's spacing apart, over the texels that read a
-  probe. The count is cut by how far that moved it: none within half the range's width, all from a
-  whole width.
-  - Taken over the next texels, which read the pixel's own probes with this image's noise over all
-    their footprint, a settled history lay outside the range in probe-wide patches (about an image
-    in eight: all four probes off the same way), was cut and restarted: clouds of the probes' noise
-    on the road for the images after every car. A spacing apart the texels read other probes.
-  - The reference's clamp is off by default and holds only the images the probes see the motion.
-    The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
-    after n images.
-  - While the fast update runs, its own law holds the history. Held then, a pixel near the car took
-    one image's noise.
-  - Held until its count was whole, a pixel that a still view's noise kept cutting stayed held for
-    good: 0.564 % → 0.649 % flicker at a still view, on the distant towers.
-  - A pixel no moving light reached for 7 images is written bit for bit as before.
-  - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
-    sky tiles only), since the hold may read them.
+  engine's accumulation share (`accumulationShare`): the light's, which a change of the light cuts;
+  the occlusion's own, which it leaves whole where the occlusion's 3 × 3 clamp holds its history
+  (`screenProbeOcclusionClampScale` above zero: a moved occluder is followed by the clamp, not by a
+  cut history). How far the clamp moved the history cuts the occlusion's count past a dead zone of
+  the box's deviation and a step of the word, which a still view's noise stays under. Where a mover
+  stands over or beside the pixel (the fast update at its most: a tenth of its probes' rays on
+  moving surfaces) a history the box moved is taken to the box's mean instead, all of it once moved
+  half the box's spread, and counts the 4 images the mean of nine texels is worth.
+  - With the whole zone the darkness a wheel left on the still road under a moving body, up to twice
+    the deviation off, was held at the box's edge with all its images: a wheel-shaped patch behind
+    each wheel until the car had passed.
+  - Cut to no image there, the occlusion showed one image's few rays: a speckled halo round every car.
+  - Taken wherever any motion was seen, the step alone cut a still view's micro-clamps wherever a far
+    mover reached a few of the probes' rays: 0.513 % → 0.597 % flicker at the still view.
+- The light's short memory, no setting (`spLightChanged`, one `r32uint` a pixel and a turn,
+  `SCREEN_PROBE_FORMATS.short`): the luminance the integration left the pixel the image before and
+  the noise its light shows from image to image (the mean of how far each image's light lay from the
+  history, over the history: an eighth of each image's residual, the residual held to twice the
+  noise; an eighth for a new history), two half floats. Against the history's luminance:
+  - two images (the last and this one) the same side past 3 noises: the history is taken to this
+    image's light at the last image's luminance, all of it at 4.5 noises, so the blend shows the two
+    images' mean in the colour of the light now;
+  - this image alone past 6 noises: the history takes this image's light, all of it at 10;
+  - the count is cut as far, to `(1 − screenProbeMaxFastUpdate)` of the longest at the most (one
+    image); `screenProbeMaxFastUpdate` 0 follows no change.
+  - Any change of the light is followed within two images, whatever made it: a mover's shadow or
+    bounce, a lamp, a projector turned with nothing moving. A still view's noise stays within the
+    spans and is written bit for bit; a pixel that read nothing keeps its memory.
+  - It replaces the fast update's cut, which saw only the rays that met a moving surface: it cut
+    every history near a mover to one image whether its light changed or not (a speckle round every
+    car), held a half of the image before where it did (the wheels' earlier places in the darkness
+    under a moving body), and missed a change no ray of a mover made (a projector's rosace stayed a
+    veil on the wall). The light held to the fresh range for the 7 images after the fast update ran
+    is gone with it: 16 texels a pixel read, and the cells of a sky tile cleared at every image.
+  - The luminance alone taken, the old light's colour stayed a veil while the count regrew: the
+    history takes this image's colour.
 - The stochastic interpolation (the `high` level) draws one probe of the four by the pixel's blue
-  noise, which the history averages over its images. Where the fast update cuts that history (the
-  four's moving share past the fifth it takes for nothing) and the four disagree (their luminance
-  along the normal spread past an eighth of its mean: an octahedral texel or the constant harmonic
-  each), the four are read: drawn there, a pixel between the dark probes under a moving car and the
-  lit ones round it showed either at a half, a speckle along every border. Elsewhere one is drawn.
+  noise, which the history averages over its images. Where a mover stands near (the drawn probe's
+  moving share past the fifth the fast update takes for nothing) and the four disagree (their
+  luminance along the normal spread past an eighth of its mean: an octahedral texel or the constant
+  harmonic each), the four are read: drawn there, a pixel between the dark probes under a moving car
+  and the lit ones round it showed either where a change of its light cut its history, a speckle
+  along every border. Elsewhere one is drawn, and a still pixel reads the drawn probe's share alone.
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
