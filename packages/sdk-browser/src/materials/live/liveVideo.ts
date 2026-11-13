@@ -50,7 +50,8 @@ function startFollow(
     }
     if (kept !== textures.length) textures.length = kept
     if (kept) return true
-    follows.delete(video)
+    // A stopped follow's frame landing late leaves a newer follow of the element its place.
+    if (follows.get(video) === textures) follows.delete(video)
     listening.abort(ABANDONED)
     return false
   }

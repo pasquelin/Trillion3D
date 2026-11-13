@@ -117,3 +117,20 @@ test('the textures let go, the next frame takes the listeners off and asks for n
   followVideoFrames(again, element as never)
   assert.deepEqual([plays.length, frames.length], [1, 1], 'shown again: followed anew')
 })
+
+test("a stopped follow's frame landing late leaves the element's newer follow in place", async () => {
+  const { element, plays, loads, present } = video({ clock: true, paused: false })
+  const shown = (() => {
+    const map = new Texture(null)
+    followVideoFrames(map, element as never)
+    return new WeakRef(map)
+  })()
+  assert.ok(await collectUntil(() => !shown.deref()), 'the page let its texture go')
+  loads[0]()
+  assert.equal(plays.length, 0, 'its load stopped the follow, its frame still asked')
+  const [again, more] = [new Texture(null), new Texture(null)]
+  followVideoFrames(again, element as never)
+  present()
+  followVideoFrames(more, element as never)
+  assert.equal(plays.length, 1, 'one follow of the element, both textures in it')
+})
