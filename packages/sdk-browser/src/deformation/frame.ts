@@ -277,6 +277,19 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
     get dirty() {
       return r.dirty
     },
+    /** Where placement `i`'s vertices lie this frame and the last, in its palette's space
+     *  (`skinPalettes.ts` `boxOf`): `lo.xyz, hi.xyz` at `out[o..o+6]`. Only a record its skin
+     *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
+     *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
+     *  for any other. */
+    posedBox(i: number, out: Float32Array, o = 0) {
+      const entry = r.placed[i],
+        at = (r.bases[i] ?? 0) - 1
+      if (!entry || entry.track || entry.mesh.bank || at < 0) return false
+      const skin = r.words[at + RECORD_WORD.kinds] === KIND_SKIN
+      if (!skin || r.words[at + RECORD_WORD.previousKinds] !== KIND_SKIN) return false
+      return r.skins.boxOf(i, out, o)
+    },
     wavesAlone: (i: number) => wavesAloneOf(r, i),
     /** How many waves placement `i`'s record draws: its count when the session opened. */
     drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,

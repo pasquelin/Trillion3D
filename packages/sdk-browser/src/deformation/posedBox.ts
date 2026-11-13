@@ -1,0 +1,98 @@
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { f32Up } from '../../../math/src/float/bits.ts'
+
+/**
+ * WHERE A SKIN'S VERTICES LIE UNDER A PALETTE, a box in the palette's space (the one its joints carry
+ * the rest vertices into, the clusters' boxes' own): the joints' rest balls (`reach`, four floats a
+ * joint, centre then radius, the compiler's: a vertex a joint weighs lies in its ball, the rule
+ * `paletteReach` reads them by too) carried by their joints. A vertex `v` of joint `j`'s ball goes to
+ * `M·v`, within `‖L‖·r ≤ ‖L‖_F·r` of `M·c` (`L` the linear part); a skinned vertex is the blend of
+ * those its weights name, normalised by their total (`deformSkin`), so it lies in the hull of
+ * their balls, and in the box of every posed ball. The box is grown past the GPU's single-precision
+ * blend — four products and adds a joint, four joints, the total's division: a dozen roundings of the
+ * largest sum of magnitudes it adds, `U` — by `2^-18·U`, and rounded outward to single precision.
+ */
+
+/** The growth past the GPU's roundings, a share of the largest magnitude a blend adds (`U`). */
+const BLEND_ROUNDING = 2 ** -18
+
+/** f32 below or at `value`: the greatest float32 not above it. */
+const f32Down = (value: number) => -f32Up(-value)
+
+/**
+ * The box of joints `0..joints` of the palette at `at` of `palette` over their rest balls `reach`,
+ * written as `lo.xyz, hi.xyz` at `out[o..o+6]`. Returns false, `out` untouched, where it bounds
+ * nothing: no joint, a ball missing for a joint, a palette or a ball that is not finite.
+ */
+export function posedBallBox(
+  palette: ArrayLike<number>,
+  at: number,
+  joints: number,
+  reach: ArrayLike<number>,
+  out: Float32Array,
+  o = 0,
+) {
+  if (joints <= 0 || reach.length < joints * 4) return false
+  let lx = Infinity,
+    ly = Infinity,
+    lz = Infinity,
+    hx = -Infinity,
+    hy = -Infinity,
+    hz = -Infinity,
+    most = 0
+  for (let j = 0; j < joints; j++) {
+    const m = at + j * PALETTE_FLOATS,
+      q = j * 4
+    const cx = reach[q],
+      cy = reach[q + 1],
+      cz = reach[q + 2],
+      r = reach[q + 3]
+    // Row k of the joint: its three linear terms, then its translation (`deformJoint`'s column k).
+    const a0 = palette[m],
+      a1 = palette[m + 1],
+      a2 = palette[m + 2],
+      t0 = palette[m + 3]
+    const b0 = palette[m + 4],
+      b1 = palette[m + 5],
+      b2 = palette[m + 6],
+      t1 = palette[m + 7]
+    const d0 = palette[m + 8],
+      d1 = palette[m + 9],
+      d2 = palette[m + 10],
+      t2 = palette[m + 11]
+    const px = a0 * cx + a1 * cy + a2 * cz + t0,
+      py = b0 * cx + b1 * cy + b2 * cz + t1,
+      pz = d0 * cx + d1 * cy + d2 * cz + t2
+    const frobenius = Math.sqrt(
+      a0 * a0 + a1 * a1 + a2 * a2 + b0 * b0 + b1 * b1 + b2 * b2 + d0 * d0 + d1 * d1 + d2 * d2,
+    )
+    const radius = frobenius * r
+    // A ball the joint carries nowhere finite, or one of no size the compiler could give: no bound.
+    if (!(radius >= 0) || !Number.isFinite(px + py + pz + radius)) return false
+    lx = Math.min(lx, px - radius)
+    ly = Math.min(ly, py - radius)
+    lz = Math.min(lz, pz - radius)
+    hx = Math.max(hx, px + radius)
+    hy = Math.max(hy, py + radius)
+    hz = Math.max(hz, pz + radius)
+    // The largest sum of magnitudes a dot of this joint adds over a vertex of its ball.
+    const size = Math.hypot(cx, cy, cz) + r
+    most = Math.max(most, frobenius * size + Math.hypot(t0, t1, t2))
+  }
+  const grow = most * BLEND_ROUNDING
+  out[o] = f32Down(lx - grow)
+  out[o + 1] = f32Down(ly - grow)
+  out[o + 2] = f32Down(lz - grow)
+  out[o + 3] = f32Up(hx + grow)
+  out[o + 4] = f32Up(hy + grow)
+  out[o + 5] = f32Up(hz + grow)
+  return true
+}
+
+/** Joins box `b` (at `bo`) into box `a` (at `ao`), each `lo.xyz, hi.xyz`. */
+export function joinBox(a: Float32Array, ao: number, b: ArrayLike<number>, bo: number) {
+  for (let k = 0; k < 3; k++) {
+    a[ao + k] = Math.min(a[ao + k], b[bo + k])
+    a[ao + 3 + k] = Math.max(a[ao + 3 + k], b[bo + 3 + k])
+  }
+}

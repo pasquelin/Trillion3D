@@ -139,6 +139,16 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     /** The roots with a record of their own, increasing. */ recordRanks: held.recordRanks,
     /** The record of the root at `rank`, -1 for a rank the session holds none of. */
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
+    /** Where the vertices of the root at `rank` lie this frame and the last, in its palette's
+     *  space (`frame.posedBox`), into `out` at `o`: none for a root whose rows read a bank's track
+     *  or nothing, the track's palette the GPU's, nor for one the session holds no record of. */
+    posedBoxOf(rank: number, out: Float32Array, o = 0) {
+      const entry = rankEntry[rank] ?? -1,
+        named = tracks.named(rank)
+      return (
+        entry >= 0 && (named === undefined || named === entry) && frame.posedBox(entry, out, o)
+      )
+    },
     /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
     retire: (rank: number, retired: boolean) => restRank(held, rank, retired),
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record
