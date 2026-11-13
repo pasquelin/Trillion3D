@@ -12,9 +12,10 @@ import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
 import { answerActivity, settleAnswers } from '../../kit/answers.ts'
 import { settleDevice } from '../machine/deviceAnswers.ts'
-import { fixedStep, settleBefore, standWorld, type Owed } from './stand.ts'
+import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
+import { PAUSE_MS } from '../../../packages/sdk-browser/src/frame/refreshClock.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
@@ -145,11 +146,29 @@ const IN_FLIGHT_FRAMES = 2
 
 const turn = () => new Promise((done) => setImmediate(done))
 
-/** Settles a deterministic play's answers (`settleBefore`); whether any moved meanwhile. */
-async function answersMoved(device: Owed) {
-  const before = answerActivity() + (device.asked?.() ?? 0)
-  await settleBefore(device, true, PAGE, settleDevice)
-  return answerActivity() + (device.asked?.() ?? 0) !== before
+/** The display frames a deterministic play gives one image at most (`drawFrame`, `PAUSE_MS`). */
+export const LEFT_OUT_MOST = Math.ceil(PAUSE_MS / REFRESH_MS) + 1
+/** Gives the page the display frame at the clock's time and waits for its image — the loop may
+ *  draw once a promise it waits on settles —, on a deterministic play while the answers its draw
+ *  waits on move (`settleBefore`). A deterministic play's frame is one image, one step of its
+ *  world: a display frame its loop leaves out — the engine's pace, its cap (`skipsWebgpuFrame`) —
+ *  lives none, so the next is given, the clock on, until the image is drawn, `LEFT_OUT_MOST` at
+ *  most, none at a standing clock (#1598). A timed play keeps what its loop leaves out. */
+async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolean }) {
+  const { answers } = rig.gpu
+  const moved = async () => {
+    const before = answerActivity() + (answers.asked?.() ?? 0)
+    await settleBefore(answers, true, PAGE, settleDevice)
+    return answerActivity() + (answers.asked?.() ?? 0) !== before
+  }
+  for (let given = 1; ; given++) {
+    rig.browser.frame(clock.time)
+    for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+    while (!image.drew && fixedStep() && (await moved()))
+      for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+    if (image.drew || !fixedStep() || FED || clock.frozen || given >= LEFT_OUT_MOST) return
+    tickClock(clock)
+  }
 }
 
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
@@ -249,14 +268,7 @@ export async function runFrames(
       open = { record, start, elu: loop.eventLoopUtilization() }
       before(i)
       image.drew = false
-      rig.browser.frame(clock.time)
-      // The loop may draw once a promise it waits on settles: the image ends the wait, or the
-      // frame has none to draw.
-      for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
-      // A deterministic play's frame whose draw waits on an answer — a worker's, a map's — is
-      // waited for while its answers move, never recorded undrawn on a slow play (#1598).
-      while (!image.drew && fixedStep() && (await answersMoved(rig.gpu.answers)))
-        for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+      await drawFrame(rig, clock, image)
       record.drawn = image.drew
       record.frame = image.drew ? image.frame : null
       record.loopMs = (image.drew ? image.at : performance.now()) - start
