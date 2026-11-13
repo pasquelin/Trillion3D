@@ -392,7 +392,11 @@ A hit's history under jitter: a still hit is read in the last lit image at the p
 at, carried there by the camera's motion alone, the change of sub-pixel jitter between the two
 images taken out (`stillPast`, `bounce/screen/vectorsWgsl.ts`; the reference's
 `GetHistoryScreenPosition` and `ReprojectHit`, whose `ClipToPrevClip` holds no jitter); a hit on a
-surface that moves by itself, at that pixel less its vector, drawn without jitter. The march puts a
+surface that moves by itself, at its own position (where it lies in its pixel, not the pixel's
+centre) less its vector, drawn without jitter. The screen probes take that position back to the
+world point it stood at with the last image's own jitter on, as the last view-projection drew it
+(`spMotionOf`): a dynamic surface that stands reads no speed whatever the jitter of either image,
+and a near probe never takes it for a moving light. The march puts a
 hit on the edge of the pixel it enters, and the change of jitter would move it back, one image in
 two, into the pixel the ray came from: a surface the depth test turns away or another light. The
 trace's hits (`reflectionPast`), the lit image's check of a scene hit (`reflectionLitHolds`) and a
