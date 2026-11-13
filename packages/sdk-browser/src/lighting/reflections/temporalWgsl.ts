@@ -74,8 +74,10 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   surface's, a fifth of the hit's, so one error never loses the history at once —, the hit's alone
  *   where the surface has none. The farther the clamp moved it, `length(|Δ| / max(extent, 0.1))` — the
  *   0.1 of its pre-exposed space, this image's pre-exposure divided out (`REFLECTION_CLAMP_FLOOR`) —, the
- *   less it is trusted, `0.75 · saturate(1 − d) + 0.25`. The history's second moment of luminance is
- *   carried for the next image as it is, by the same share of the two histories.
+ *   less it is trusted, `0.75 · saturate(1 − d) + 0.25`. The history's second moment of luminance, by the same share of the two
+ *   histories, is carried for the next image with the light the clamp left the history at: its spread round its own luminance kept,
+ *   round the clamped one's — a light that changed is never taken for the history's noise, which the last filter reads
+ *   (`bilateralTop`).
  * - BLEND: the count of the history chosen (the surface's past 0.5 of it) times that
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
  *   resolution the short law, two lerped to the setting's by the lobe's roughness over `REFLECTION_MIRROR_ROUGHNESS`
@@ -511,8 +513,11 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    if(fromSurface.valid&&length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8;}
    alpha=select(1.0,alpha,fromHit.valid);
    let history=mix(hitY,surfaceY,alpha);
-   // The history's second moment, by the share of the history chosen: carried into the moment it stores as it is.
+   // The history's second moment, by the share of the history chosen, and its spread round the history's own luminance: what of the
+   // moment is the history's noise, not its light.
    let heldMoment=mix(fromHit.moment,fromSurface.moment,alpha);
+   let heldLuminance=luminance(fromYcocg(history));
+   let heldSpread=max(heldMoment-heldLuminance*heldLuminance,0.0);
    let extent=window.extent*select(1.0,2.0,reconstructed);
    // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness.
    let mirrorShare=1.0-saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
@@ -528,7 +533,10 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);
    count=accumulationCount(chosen*trust,1.0,most);
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
-   moment=mix(heldMoment,moment,fresh);
+   // The moment carried with the light the clamp left the history at: its spread kept round that luminance, so a light that changed is
+   // never taken for the history's noise.
+   let clampedLuminance=luminance(fromYcocg(clamped));
+   moment=mix(heldSpread+clampedLuminance*clampedLuminance,moment,fresh);
    lighting=temporalBlend(fromYcocg(clamped),lighting,fresh,top.w);
   }
  }

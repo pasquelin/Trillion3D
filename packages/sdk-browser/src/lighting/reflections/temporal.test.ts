@@ -167,10 +167,11 @@ test('the history of the hit is read where a flat mirror shows the hit: its imag
   near(hitPoint([0, 0, 0, 0])(P, toEye, 5), image, 'orthographic')
 })
 
-test('a history holds what it read as its second moment and what it stores is finite and above zero', () => {
+test('a history carries its second moment with the light the clamp left it at, and what it stores is finite and above zero', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  assert.match(text, /moment=mix\(heldMoment,moment,fresh\);/)
-  assert.doesNotMatch(text, /variance/, 'the moment is not derived again from the spread')
+  // Its spread round its own luminance kept round the clamped one's (temporalNoise.test.ts).
+  assert.match(text, /moment=mix\(heldSpread\+clampedLuminance\*clampedLuminance,moment,fresh\);/)
+  assert.doesNotMatch(text, /variance/, 'the history stores a moment, never a variance')
   assert.match(
     text,
     /historyPack\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count\)/,

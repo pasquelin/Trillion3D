@@ -6,9 +6,10 @@ import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 
 type Vec2 = [number, number]
 
-/** What a pixel stores (`historyPack`): its light and the images its history counts. */
+/** What a pixel stores (`historyPack`): its light, the second moment of its luminance and the images its history counts. */
 export interface Stored {
   light: number[]
+  moment: number
   count: number
 }
 
@@ -34,8 +35,9 @@ export const temporalPixelOf = (rough: number, scope: object) =>
       reflectionToneScale: () => 0,
       makeFinite3: (c: number[]) => c,
       makeFinite: (x: number) => x,
-      historyPack: (light: number[], _depth: number, _moment: number, count: number) => ({
+      historyPack: (light: number[], _depth: number, moment: number, count: number) => ({
         light,
+        moment,
         count,
       }),
       ...scope,
