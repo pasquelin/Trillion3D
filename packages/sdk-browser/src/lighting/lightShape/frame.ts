@@ -275,9 +275,10 @@ export const lightShapesAnimating = (rt: WebgpuPagesRuntime) =>
   rt.lights.lightShape?.animating === true
 
 /**
- * @internal The fade's figures after the view-projection, as the fragment reads them: the toggle and the time, the inverse duration, the
- * inverse distance, the delay and the opacity. A fade of no duration is an instant one: the whole alpha at the first image, never a 0 over
- * 0; so is a fade in over (`toggledShapes`), undelayed, whatever duration and delay were written since.
+ * @internal The fade's figures after the view-projection, as the fragment reads them: the toggle, the time and whether the shapes
+ * are drawn whole (a fade in over, `toggledShapes`: the whole opacity, whatever the time, duration and delay — an instant fade's
+ * from its switch's own image), then the inverse duration, the inverse distance, the delay and the opacity. A fade of no duration
+ * that a delay holds back is an instant one once the delay is out, never a 0 over 0.
  */
 export function fadeFigures(
   frame: Pick<LightShapeFrame, 'toggle' | 'animating'>,
@@ -288,11 +289,11 @@ export function fadeFigures(
   return [
     frame.toggle,
     now,
+    whole ? 1 : 0,
     0,
-    0,
-    whole || v.fadeDuration <= 0 ? 1e30 : 1 / v.fadeDuration,
+    v.fadeDuration > 0 ? 1 / v.fadeDuration : 1e30,
     1 / v.maxDelayDistance,
-    whole ? 0 : v.maxDelay,
+    v.maxDelay,
     v.maxOpacity,
   ]
 }

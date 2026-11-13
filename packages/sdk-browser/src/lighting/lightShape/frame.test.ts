@@ -63,15 +63,26 @@ test('a fade over stays over: a longer duration or delay written after it neithe
   const longer = { ...values, fadeDuration: 1.5, maxDelay: 3.5 }
   assert.equal(toggledShapes(shown, true, 13.2, longer), true)
   assert.equal(shown.animating, false, 'a longer fade asks no image')
-  const [toggle, now, , , inverse, , delay, opacity] = fadeFigures(shown, 13.2, longer)
-  assert.deepEqual([toggle, now, delay, opacity], [10, 13.2, 0, 0.1], 'undelayed')
-  // The fragment's alpha, `saturate((now - delay - toggle) * inverse)`.
-  assert.equal(Math.min(Math.max((now - delay - toggle) * inverse, 0), 1), 1, 'the whole opacity')
-  // A fade still running reads the duration and the delay written.
+  const [toggle, now, whole, , , , , opacity] = fadeFigures(shown, 13.2, longer)
+  assert.deepEqual([toggle, now, whole, opacity], [10, 13.2, 1, 0.1], 'drawn whole')
+  // A fade still running reads the duration and the delay written, its alpha the fragment's.
   const running = { toggle: 0, animating: false }
   toggledShapes(running, true, 10, values)
   const figures = fadeFigures(running, 10.1, longer)
-  assert.deepEqual([figures[4], figures[6]], [1 / 1.5, 3.5])
+  assert.deepEqual([figures[2], figures[4], figures[6]], [0, 1 / 1.5, 3.5])
+})
+
+// A fade of 0 s and no delay is over on its switch's own image (`toggledShapes`): that image asks no other, so it must show the
+// shapes whole — the fragment's `saturate((now - delay - toggle) / duration)` read 0 there, `now` the toggle's own time, and the
+// shapes appeared only on an image something else drew after it.
+test('an instant fade in shows the shapes whole on the image that switches them on', () => {
+  const values = { fadeDuration: 0, maxDelayDistance: 4000, maxDelay: 0, maxOpacity: 0.1 }
+  const held = { toggle: 0, animating: false }
+  assert.equal(toggledShapes(held, true, 10, values), true)
+  assert.equal(held.animating, false, 'over at once: no image asked')
+  assert.equal(fadeFigures(held, 10, values)[2], 1, 'drawn whole at the switch')
+  const readsWhole = /select\([^;]*,1\.0,fade\.toggle\.z>0\.0\)/
+  assert.match(lightShapeShader(), readsWhole, 'the fragment reads it')
 })
 
 test('the settings are held to their ranges where they are read', () => {
