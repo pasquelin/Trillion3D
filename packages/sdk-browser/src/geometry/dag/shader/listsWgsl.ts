@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { OPEN_SLICE_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { LEVEL_QUEUES } from './levelWgsl.ts'
+import { LEVEL_LANES, LEVEL_QUEUES } from './levelWgsl.ts'
 import { COUNTER } from './floorWgsl.ts'
 import { CAMERA_DESCENT, entryWords, postWords, type DescentShape } from './descentShape.ts'
 import { CAND_WORDS, POST_WORDS, flagSectionStartExpression } from '../flagSections.ts'
@@ -76,18 +76,20 @@ const listAppendWgsl = (shape: DescentShape) => {
   return `/** THE ONE LIST APPEND of the cut: \`count\` entries reserved at \`counter\`, \`stride\` words each at
  *  \`base\` — the entry \`first + k\`, then the placement \`w\` reading it, as many as the stride
  *  holds. Past the list's \`cap\` entries nothing is written: the cut draws what fits. The
- *  dispatch argument at \`groups\` follows the opening of each slice of \`WORKGROUP_THREADS\` from
+ *  dispatch argument at \`groups\` follows the opening of each slice of \`per\` entries from
  *  \`origin\` — the rank the running pass's part of the list starts at —, so it equals
- *  \`ceil((total - origin)/WORKGROUP_THREADS)\` without a one-thread kernel pulling it afterwards
- *  (\`openSlice\`); \`NO_INDEX\` for a list no kernel dispatches on. */
-fn listAppend(counter:u32,groups:u32,base:u32,stride:u32,cap:u32,origin:u32,first:u32,count:u32,w:u32){
+ *  \`ceil((total - origin)/per)\` without a one-thread kernel pulling it afterwards
+ *  (\`openSlice\`); \`NO_INDEX\` for a list no kernel dispatches on. A workgroup takes \`per\` entries:
+ *  \`WORKGROUP_THREADS\` of a list a thread an entry walks, fewer of a level's, whose entries take
+ *  \`LEVEL_LANES\` threads each (\`levelWgsl.ts\`). */
+fn listAppend(counter:u32,groups:u32,base:u32,stride:u32,cap:u32,origin:u32,first:u32,count:u32,w:u32,per:u32){
  let at=atomicAdd(&work[counter],count);
  for(var k=0u;k<count;k++){
   let s=at+k;
   if(s>=cap){return;}
   setFlag(base+stride*s,first+k);
   if(stride>1u){setFlag(base+stride*s+1u,w);}
-${shape.views ? `  if(stride>2u){${viewFlag(shape, 'base+stride*s+2u')}}\n` : ''}  if(groups!=NO_INDEX&&(s-origin)%WORKGROUP_THREADS==0u){openSlice(groups,(s-origin)/WORKGROUP_THREADS);}
+${shape.views ? `  if(stride>2u){${viewFlag(shape, 'base+stride*s+2u')}}\n` : ''}  if(groups!=NO_INDEX&&(s-origin)%per==0u){openSlice(groups,(s-origin)/per);}
  }
 }
 /** Of \`count\` entries a list a budget bounds asks, those the budget \`cap\` still holds — every one
@@ -113,7 +115,7 @@ fn queueAppend(dst:u32,first:u32,count:u32,w:u32){
  if(first<select(cutView.nodeCount,cutView.cellBase,hasTree())){kept=withinBudget(nodeTotalWord(cutPass()),cutView.nodeBudget,count);}
  let start=appendStart(dst);
  let room=select(0u,queueEntries()-start,start<queueEntries());
- listAppend(queueCounter(dst),queueGroups(dst),${E}u*start,${E}u,room,0u,first,kept,w);
+ listAppend(queueCounter(dst),queueGroups(dst),${E}u*start,${E}u,room,0u,first,kept,w,WORKGROUP_THREADS/${LEVEL_LANES}u);
 }
 `
 }
@@ -141,14 +143,14 @@ ${
   // A page another view kept is listed once: its bit of the descent's mask (\`drawMaskWord\`).
   if(!isResident(records+k)||(atomicOr(&work[drawMaskWord(i)],drawBit(i))&drawBit(i))!=0u){continue;}
   let kept=withinBudget(clusterTotalWord(),cutView.candCap,1u);
-  listAppend(candCounter(),candGroups(),candBase(),${CAND_WORDS}u,cutView.candCap,candFirst(),i,kept,w);
+  listAppend(candCounter(),candGroups(),candBase(),${CAND_WORDS}u,cutView.candCap,candFirst(),i,kept,w,WORKGROUP_THREADS);
  }
 }
 `
     : `fn candAppend(first:u32,count:u32,w:u32){
  let kept=withinBudget(clusterTotalWord(),cutView.candCap,count);
  if(cutPass()==CUT_MAIN){atomicAdd(&work[mainClusterWord()],count);}
- listAppend(candCounter(),candGroups(),candBase(),2u,cutView.candCap,candFirst(),first,kept,w);
+ listAppend(candCounter(),candGroups(),candBase(),2u,cutView.candCap,candFirst(),first,kept,w,WORKGROUP_THREADS);
 }
 `
 }`
