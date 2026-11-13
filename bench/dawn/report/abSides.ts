@@ -15,7 +15,7 @@ import { namesOverride, readOverride } from '../runs/worldOverride.ts'
 import { benchEngine, engineName } from '../page/engineRoot.ts'
 import { instrumentLines } from '../page/instrumentReads.ts'
 import { ms } from './reportText.ts'
-import { abPairs, pairRows, refuseAbPhases } from './abPairs.ts'
+import { abPairs, pairRows, refuseAbCensus, refuseAbPhases, sideCensus } from './abPairs.ts'
 import { GHOST_STEP_MS } from '../runs/ghostOptions.ts'
 
 /** The sides of an A/B named `sides`, the run's files under `stem`: each side's engine, override and
@@ -115,9 +115,11 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
     // The images are named after the report: `play-<segment>.png` in the side's folder, the same on both.
     plays.set(side, await playSide(options, sides, k, join(dir, side, 'play.json'), true))
   }
-  // Each image held to the other side's of its name: the pixels apart and the two phases.
+  // Each image held to the other side's of its name: the pixels apart and the two phases; and what
+  // each side drew, segment by segment.
   const captures = (side: string) => plays.get(side)!.segments.flatMap((s) => s.captures ?? [])
   const pairs = abPairs(captures('a'), captures('b'))
+  const drawn = sideCensus(plays.get('a')!, plays.get('b')!)
   const rows = plays.get('a')!.segments.map((segment) => {
     const other = plays.get('b')!.segments.find((s) => s.name === segment.name)
     return [
@@ -140,11 +142,13 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
     '',
     table(['image', 'pixels apart', '> 3 levels', 'worst', 'A phase', 'B phase'], pairRows(pairs)),
     '',
+    ...drawn.lines,
     `Images: ${dir}/a and ${dir}/b. Compare: node .mesure/chef/abImages.ts ${dir}/a ${dir}/b`,
     '',
   ].join('\n')
   writeFileSync(`${dir}/ab-images.md`, text)
-  // Sides drawn at two phases end by name, their numbers written first.
+  // Sides that drew two scenes or at two phases end by name, their numbers written first.
+  refuseAbCensus(drawn.moved)
   refuseAbPhases(pairs)
   return { dir, text }
 }
