@@ -1,8 +1,10 @@
-// A site play's report (`sitePlay.ts`): one JSON and one Markdown under `.mesure/out/site-play/`, as
-// the bench writes its own. Per path, each pass's frame interval (median, 95th percentile, highest),
-// images a second, the GPU's and the CPU's times side by side (never added), what limited the
-// frame, the frame kinds, every field beyond them; across the passes, the median and the spread,
-// the path flagged for a replay past 5 %. Then the pictures' passes, and why the play stopped.
+// A site play's report (`sitePlay.ts`): one JSON and one Markdown under `.mesure/out/site-play/`,
+// as the bench writes its own. The levels the play ran at, each set's Node bench line to paste. Per
+// path, each pass's frame interval (median, 95th percentile, highest), images a second, the GPU's
+// and the CPU's times side by side (never added), what limited the frame, the frame kinds, every
+// field beyond them, the levels each pass ran at; across the passes at one level, the median and
+// the spread, the path flagged for a replay past 5 % — passes at different levels refused by name,
+// never one median. Then the pictures' passes, and why the play stopped.
 import { writeFileSync } from 'node:fs'
 import { entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
@@ -11,6 +13,7 @@ import { acrossPasses, REPLAY_SPREAD, type Figure, type PathNumbers } from './nu
 import type { SitePlayOptions } from './options.ts'
 import type { PlayResult } from './driver.ts'
 import type { PathRead } from './path.ts'
+import { levelsAcross, pathLevelLines, playLevelLines, playLevels } from './quality.ts'
 import type { EngineIdentity } from './tree.ts'
 
 /** What the report says beside the reads: where and how the play ran. */
@@ -24,20 +27,24 @@ interface PlaySetup {
   seconds: number
 }
 
-/** The play's paths, each with its passes' reads and the passes compared (`acrossPasses`). */
+/** The play's paths, each with its passes' reads, the levels they ran at (`levelsAcross`) and, at
+ *  one level, the passes compared (`acrossPasses`; `null` where the levels refuse it). */
 function pathsOf({ options }: PlaySetup, reads: readonly PathRead[]) {
   return options.paths.map((step) => {
     const passes = reads.filter((read) => read.pass !== null && read.path === step.name)
+    const levels = levelsAcross(passes)
     return {
       ...step,
-      passes: passes.map(({ pass, seconds, numbers, report, landed }) => ({
+      passes: passes.map(({ pass, seconds, numbers, report, landed, quality }) => ({
         pass,
         seconds,
         numbers,
         report,
         landed,
+        quality,
       })),
-      across: acrossPasses(passes.map((read) => read.numbers)),
+      levels,
+      across: levels.refused ? null : acrossPasses(passes.map((read) => read.numbers)),
     }
   })
 }
@@ -159,16 +166,19 @@ function pictureLines(reads: readonly PathRead[]) {
   return ['## Pictures (their passes cost frames: no cadence reading)', '', ...table(head, rows)]
 }
 
-/** A path's lines: its passes' table and their comparison, its flags, its fields beyond. */
+/** A path's lines: its passes' table and, at one level, their comparison; the levels they ran at
+ *  or their refusal; its flags, its fields beyond. */
 function pathLines(path: ReturnType<typeof pathsOf>[number]) {
   const rows = path.passes.map((read) => passRow(`${read.pass}`, read))
   const length = path.seconds === null ? 'read while the view moves' : `${path.seconds} s`
   const lines = [`## ${path.name} (${path.kind}, ${length})`, '']
-  appendAll(lines, table([...HEAD, ...TAIL], [...rows, acrossRow(path.across)]))
-  for (const figure of path.across.replay)
+  const { across } = path
+  appendAll(lines, table([...HEAD, ...TAIL], across ? [...rows, acrossRow(across)] : rows))
+  appendAll(lines, ['', ...pathLevelLines(path.levels)])
+  for (const figure of across?.replay ?? [])
     lines.push(
       '',
-      `**REPLAY**: ${figure} spreads ${percent(path.across.figures[figure]?.spread)} between ` +
+      `**REPLAY**: ${figure} spreads ${percent(across?.figures[figure]?.spread)} between ` +
         `passes, past ${percent(REPLAY_SPREAD)}: play the path again before reading it.`,
     )
   lines.push('')
@@ -177,17 +187,22 @@ function pathLines(path: ReturnType<typeof pathsOf>[number]) {
 }
 
 /**
- * Writes the play's report: `<stem>.json`, every number with the files of the panel's reports, and
- * `<stem>.md`, its tables; returns the Markdown.
+ * Writes the play's report: `<stem>.json`, every number with the files of the panel's reports and
+ * the levels each read ran at (`levels`, set by set, each with its Node bench line), and
+ * `<stem>.md`, its tables; returns the Markdown. Schema 2: every read says its levels
+ * (`quality`), a path at several levels has no comparison (`across` `null`, `levels.refused`); 1
+ * said neither.
  */
 export function writeReport(stem: string, setup: PlaySetup, result: PlayResult) {
   const paths = pathsOf(setup, result.reads)
+  const levels = playLevels(result.reads)
   const json = {
-    schema: 'trillion3d-site-play/1',
+    schema: 'trillion3d-site-play/2',
     ...setup,
     url: result.url,
     chrome: result.chrome,
     stopped: result.stopped,
+    levels,
     paths,
     pictures: result.reads.filter((read) => read.pass === null),
     console: result.console,
@@ -195,6 +210,7 @@ export function writeReport(stem: string, setup: PlaySetup, result: PlayResult) 
   writeFileSync(`${stem}.json`, JSON.stringify(json, null, 1))
   const lines = [`# Site play: ${setup.options.page}`, '']
   appendAll(lines, setupLines(setup, result))
+  appendAll(lines, ['', '## Levels', '', ...playLevelLines(levels)])
   for (const path of paths) appendAll(lines, ['', ...pathLines(path)])
   appendAll(lines, ['', ...pictureLines(result.reads)])
   if (result.console.length)

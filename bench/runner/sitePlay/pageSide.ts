@@ -17,10 +17,13 @@ interface WhyWindowLike {
 interface Workbench {
   read(): { time: TimeWindowLike | null; why: WhyWindowLike | null } | null
   readonly report: {
+    schema?: string
     fault: string | null
     world: { waiting: boolean }
     readers: Record<string, string>
     time: unknown[]
+    /** What the world draws at (schema `trillion3d-stats/3`); none in an older engine's report. */
+    quality?: unknown
   } | null
   series(options: {
     everyMs: number
@@ -184,6 +187,13 @@ export function pathRead() {
 
 /** The panel's report, as its JSON button saves it. */
 export const reportText = () => JSON.stringify((globalThis as Globals).__workbench!.report, null, 2)
+
+/** What the panel's report says the world draws at as it stands: its schema and its `quality`
+ *  (`null` where it says none: an engine whose report holds no quality). */
+export function qualityNow() {
+  const report = (globalThis as Globals).__workbench?.report
+  return { schema: report?.schema ?? null, quality: report?.quality ?? null }
+}
 
 /** The series of the path, once its pictures are taken and sent: their count, where it was cut;
  *  `null` with none asked. */
