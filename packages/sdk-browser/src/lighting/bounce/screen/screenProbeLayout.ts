@@ -155,8 +155,8 @@ export const adaptiveSamples = (count: number): readonly [number, number] =>
   count >= 16 ? [4, 4] : count >= 8 ? [4, 2] : [2, 2]
 
 /** The workgroups of the adaptive placement, a thread a sample: the samples of every tile of the image, tiles rounded up as the uniform probes' are, in
- *  groups of 8 × 8 threads. The reference rounds the tiles down here (`ScreenProbeGather.cpp:2348`, `DivideAndRoundDown`), which leaves the last partial row or column of tiles
- *  adaptive samples only where a workgroup the whole tiles fill reaches it, a bug of the reference not ported: the image loses no row nor column. */
+ *  groups of 8 × 8 threads. Tiles rounded down here would leave the last partial row or column of tiles adaptive samples only where a workgroup the whole
+ *  tiles fill reaches it: rounded up, the image loses no row nor column. */
 export function adaptiveWorkgroups(
   g: Pick<ScreenProbeGeometry, 'width' | 'height' | 'tile' | 'samplesX' | 'samplesY'>,
 ) {

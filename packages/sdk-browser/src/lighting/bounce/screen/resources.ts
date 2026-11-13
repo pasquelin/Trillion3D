@@ -164,9 +164,9 @@ function pixelTextures(
 }
 
 /**
- * THE PIXEL DATA OF THE CLOSURES past the first, for a view whose pixels hold `closures` of them (the reference's screen probe gather runs its integration and its
- * temporal pass for the overflow tiles with the closure's index and keeps the diffuse, rough specular and back light history as layers by closure,
- * `LumenScreenProbeGather.cpp:1838-1861`): the history's words, the words the lighting reads and the short-range illumination are the layers of one texture each — the
+ * THE PIXEL DATA OF THE CLOSURES past the first, for a view whose pixels hold `closures` of them (the integration and the temporal pass run for the
+ * overflow tiles with the closure's index and keep the diffuse, rough specular and back light history as layers by closure): the history's words,
+ * the words the lighting reads and the short-range illumination are the layers of one texture each — the
  * closure `k`'s in layer `k`, the first closure's in layer 0 (`first`) — read together as an array by the lighting, and each closure past the first has the
  * other textures of the pixels of its own (`sets`, in the order of the closures from the second), the probes being those of the first. The shading and the depth it was found at are
  * kept apart by closure, as the history of a pixel's surface is the closure's.
