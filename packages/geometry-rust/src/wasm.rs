@@ -124,6 +124,14 @@ pub mod group_floats {
 /// No group: a root's replacement, a level-0 cluster's maker.
 pub const NONE: u32 = u32::MAX;
 
+/// The layout of the answer this module writes (`CUT_VERSION`), which the loader compares with the
+/// one it reads when the engine is made (`sdk-browser/src/geometry/decode/batchState.ts`,
+/// `contracted`): a module of another layout is refused by name once, never misread mesh by mesh.
+#[no_mangle]
+pub extern "C" fn cut_version() -> u32 {
+    CUT_VERSION
+}
+
 /// Cuts the triangles `request` describes under `flags` (`CUT_ORDERED`, `CUT_LEVELS`). Returns 0,
 /// the answer held and `meta` holding its length; or 1 with the refusal's code in `meta`.
 ///

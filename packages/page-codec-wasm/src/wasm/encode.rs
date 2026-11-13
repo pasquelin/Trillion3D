@@ -46,6 +46,21 @@ pub mod request {
     pub const SKIN_JOINTS: usize = 21;
 }
 
+/// The words of the request block this module reads (`REQUEST_WORDS`), which the loader compares
+/// with the block it writes when the engine is made (`sdk-browser/src/geometry/decode/
+/// batchState.ts`, `contracted`): a module of another layout is refused by name once.
+#[no_mangle]
+pub extern "C" fn request_words() -> u32 {
+    REQUEST_WORDS as u32
+}
+
+/// The geometry page format this module writes and checks (`VERSION`), compared as
+/// `request_words` is: a module of another format would refuse every cooked page it is handed.
+#[no_mangle]
+pub extern "C" fn page_version() -> u32 {
+    crate::VERSION
+}
+
 /// Words of the block `encode_page` and the decoder's `page_check` (`decode.rs`) answer in.
 pub const META_WORDS: usize = 16;
 /// Words of the block that tells the decoder where the pool lies: the byte offset and length of the

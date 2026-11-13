@@ -21,8 +21,9 @@
 use trillion3d_math::geometry::box_transform::{box_transform_batch, BOX_VALUES};
 use trillion3d_math::matrix::{multiply_matrix4_batch, MATRIX_VALUES};
 
-/// Version of this ABI's contract. The loader refuses a module that does not return the one it expects.
-const CONTRACT: u32 = 2;
+/// Version of this ABI's contract. The loader refuses a module that does not return the one it
+/// expects; the committed module answers the one written here (`scripts/build/kernels-pin.test.ts`).
+pub(crate) const CONTRACT: u32 = 2;
 /// Bytes of an `f64`: the buffer is counted in words of this size.
 const WORD: usize = 8;
 /// Ceiling of a reservation, in bytes. Beyond it, the request is refused rather than honoured with
