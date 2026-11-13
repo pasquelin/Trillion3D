@@ -160,7 +160,9 @@ test('the history’s error the rejection widens by is its store’s step in the
           ? step * (2 * Math.sqrt(v) + step) + (half ? rounding * v : 0)
           : Math.fround(relative * (2 + relative) + (half ? rounding : 0)) * v,
       )
-      // To the nine digits the shader's literals are written with.
-      near(guideError(m), expected, `${format}${half ? ' in 16 bits' : ''}`, 1e-12)
+      // To the nine digits the shader's literals are written with: a share of each value.
+      const error = guideError(m)
+      for (const [at, value] of expected.entries())
+        near(error[at], value, `${format}${half ? ' in 16 bits' : ''} at ${m[at]}`, 1e-8 * value)
     }
 })
