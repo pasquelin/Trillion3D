@@ -24,7 +24,7 @@ const COSTS = { cpu: 1.7, gpu: 16.3, gpuMean: 16.1 }
 /** An image begun at tick `k` on an idle device, its answer come by tick `k + answered`: the
  *  account read at each tick from `k + 1` on, the images it says the device runs at each. */
 function image(a: DeviceAccount, k: number, answered: number, costs = COSTS, spaced = true) {
-  deviceTook(a, k * P, UNTIMED, false)
+  deviceTook(a, k * P, UNTIMED, false, false)
   const running: number[] = []
   for (let t = k + 1; t <= k + answered; t++) {
     readDevice(a, t < k + answered ? 1 : 0, t * P, P, spaced, costs)
@@ -77,9 +77,9 @@ test('an image taken while the one before is awaited begins once the device ran 
   const a = sevenLate()
   for (let base = 20; base < 60; base += 10) {
     // A at `base`, B a refresh later while A is awaited: B begins 17.8 ms after `base`, ends 34.1.
-    deviceTook(a, base * P, UNTIMED, false)
+    deviceTook(a, base * P, UNTIMED, false, false)
     readDevice(a, 1, (base + 1) * P, P, true, COSTS)
-    deviceTook(a, (base + 1) * P, UNTIMED, true)
+    deviceTook(a, (base + 1) * P, UNTIMED, true, false)
     for (let t = base + 2; t <= base + 3; t++) readDevice(a, 2, t * P, P, true, COSTS)
     readDevice(a, 1, (base + 4) * P, P, true, COSTS)
     assert.equal(a.running, 1, 'B runs at 33.3 ms: it ends at 34.1, not at 26.3')
@@ -96,7 +96,7 @@ test('an answer seen awaited at a tick the browser gave a refresh late files no 
     // Seen awaited one and two refreshes on, then at the fourth, the third never given; answered
     // at the fifth.
     const k = 6 * i
-    deviceTook(a, k * P, UNTIMED, false)
+    deviceTook(a, k * P, UNTIMED, false, false)
     for (const t of [k + 1, k + 2, k + 4]) readDevice(a, 1, t * P, P, true, COSTS)
     readDevice(a, 0, (k + 5) * P, P, true, COSTS)
   }
@@ -115,7 +115,7 @@ test("an answer no tick saw awaited files nothing: 128 of them leave the answers
   const a = sevenLate()
   // Each answered before the tick after its own: never seen still to come, no lag of its own.
   for (let t = 17; t < 17 + 128; t++) {
-    deviceTook(a, t * P, UNTIMED, false)
+    deviceTook(a, t * P, UNTIMED, false, false)
     readDevice(a, 0, (t + 1) * P, P, true, COSTS)
   }
   assert.ok(Math.abs(a.lateness - 7) < 1e-9, `the answers' lateness ${a.lateness}`)
@@ -124,10 +124,10 @@ test("an answer no tick saw awaited files nothing: 128 of them leave the answers
 test('an image the GPU timer read running past its end moves it and the images behind it on, at once: one still awaited past its old end is on the device', () => {
   const a = sevenLate()
   // A at tick 20, round 10, ends 18 ms on; B at 22, queued behind A, ends 34.7 ms past A's tick.
-  deviceTook(a, 20 * P, 10, false)
+  deviceTook(a, 20 * P, 10, false, false)
   readDevice(a, 1, 21 * P, P, true, COSTS)
   readDevice(a, 1, 22 * P, P, true, COSTS)
-  deviceTook(a, 22 * P, 11, true)
+  deviceTook(a, 22 * P, 11, true, false)
   readDevice(a, 2, 23 * P, P, true, COSTS)
   // The timer: A ran 24.3 ms, 8 past its high 16.3; B's end moves 8 ms on, to 42.7.
   deviceTimed(a, 10, 24.3)
@@ -150,10 +150,25 @@ test('an image queued behind a run the account does not know begins at its own r
     const awaited = Math.min(t, 2)
     readDevice(a, awaited, t * period, period, t >= 3, costs)
     if (t >= 10) running.push(a.running)
-    deviceTook(a, t * period, UNTIMED, awaited > 0)
+    deviceTook(a, t * period, UNTIMED, awaited > 0, false)
   }
   assert.deepEqual(running, [1, 1, 1, 1, 1, 1], 'the image before ended by the account, on its way')
   assert.ok(Math.abs(a.lateness - (2 * period - 17.8)) < 1e-9, `lateness ${a.lateness}`)
+})
+
+test('a part held for its slot and sent at a later tick is on the device from that tick, its script long run; a frame’s own submit after its script read high', () => {
+  const a = sevenLate(),
+    // A frame of 7.2 ms of script read high, 4 ms of GPU.
+    costs = { cpu: 7.2, gpu: 4, gpuMean: 4 }
+  // Sent at its slot's tick 20: ends 4 ms on, run out by tick 21, its answer on its way.
+  deviceTook(a, 20 * P, UNTIMED, false, true)
+  readDevice(a, 1, 21 * P, P, true, costs)
+  assert.equal(a.running, 0, 'ended 4.3 ms before the tick after its release')
+  readDevice(a, 0, 22 * P, P, true, costs)
+  // A frame's own submit at tick 22: its script first, ends 11.2 ms on, past tick 23.
+  deviceTook(a, 22 * P, UNTIMED, false, false)
+  readDevice(a, 1, 23 * P, P, true, costs)
+  assert.equal(a.running, 1, 'its script read high, then its GPU time: still on the device')
 })
 
 test('images the account never took, or more than it keeps, are on the device till their answers', () => {
@@ -162,7 +177,7 @@ test('images the account never took, or more than it keeps, are on the device ti
   assert.equal(a.running, 2, 'a count raised by no image the device took')
   // Nine images, each on an idle device by its tick, all but the last ended by the account at 30.
   const many = sevenLate()
-  for (let i = 0; i < 9; i++) deviceTook(many, (20 + i) * P, UNTIMED, false)
+  for (let i = 0; i < 9; i++) deviceTook(many, (20 + i) * P, UNTIMED, false, false)
   readDevice(many, 9, 30 * P, P, true, COSTS)
   assert.equal(many.running, 9, 'nine awaited, eight kept')
 })
