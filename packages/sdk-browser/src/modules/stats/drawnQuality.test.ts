@@ -54,6 +54,12 @@ test("auto draws the benchmark's levels: each group's own, in the engine's order
   assert.deepEqual(drawn.groups, KEPT_LEVELS)
   assert.deepEqual(Object.keys(drawn.groups!), [...QUALITY_GROUPS], "the engine's order")
   assert.deepEqual(drawn.hardware, { ...KEPT, groups: KEPT_LEVELS })
+  // The report is its reader's: what a script writes in it is none of the engine's.
+  drawn.hardware!.cpuSteps.push(0)
+  drawn.hardware!.groups!.shadows = 'smooth'
+  assert.deepEqual(q.hardware!.cpuSteps, [30, 30], "the kept result's steps")
+  assert.equal(q.hardware!.groups!.shadows, 'balanced', "the result's levels")
+  assert.equal(q.get('shadows'), 'balanced', 'the level the engine draws at')
   assert.deepEqual(
     drawn.resolution,
     { mode: 'native', scale: null, dynamic: false, standard: true },
