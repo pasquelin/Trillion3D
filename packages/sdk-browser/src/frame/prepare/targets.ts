@@ -45,11 +45,16 @@ import {
 import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 
-/** True when the drawn view's frame targets in place are those of `size`, both sizes alike. */
+/** True when the drawn view's frame targets in place are those of `size`, both sizes alike, the
+ *  layers' motion target among them exactly where their plan counts it (`programsMoved`): a need that
+ *  comes or goes — the temporal pass turned, the first layer, the programs' sorting — asks the set
+ *  again, never a target made or freed within a frame. A set without it is still one the frames draw
+ *  in meanwhile (`targetsHold`): an image follows no layer's motion there. */
 export function targetsFit(rt: WebgpuPagesRuntime, size: FrameSize) {
   const { gpu } = rt
   return (
     targetsHold(rt, size.apart) &&
+    !!gpu.layerMotion === programsMoved(rt) &&
     gpu.allocatedSize[0] === size.renderWidth &&
     gpu.allocatedSize[1] === size.renderHeight &&
     gpu.displaySize[0] === size.width &&
@@ -78,10 +83,6 @@ export function targetsHold(rt: WebgpuPagesRuntime, apart: boolean) {
     // The front depth the blends write is full-size once the session holds a blend: one that joined
     // a session opened without remakes it (`sceneBlends`).
     gpu.reflection.front.wanted === sceneBlends(rt) &&
-    // The layers' motion target is one of them while their plan counts it (`programsMoved`): a need
-    // that comes or goes — the temporal pass turned, the first layer, the programs' sorting — asks the
-    // set again, never a target made or freed within a frame.
-    !!gpu.layerMotion === programsMoved(rt) &&
     !!vis.visTexture
   )
 }

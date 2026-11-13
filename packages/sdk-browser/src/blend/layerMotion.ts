@@ -38,7 +38,7 @@ import {
  * frame's target set (`gpu.layerMotion`): their plan counts it where the temporal pass runs over
  * layers that draw a motion (`programsMoved`, `frameTargetAllocation`), funded with them before the
  * pools, made with them (`buildTargets`), traded and given back with them (`targetsSet.ts`); a need
- * that comes or goes asks the targets again (`targetsHold`). No frame makes nor frees it.
+ * that comes or goes asks the targets again (`targetsFit`). No frame makes nor frees it.
  */
 /** The view uniform's words: this image's view-projection without jitter, the last image's, then the
  *  render grid. */
@@ -180,7 +180,7 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   // The frame's targets hold none — their plan did not count it (`programsMoved`): the budget refused
   // it at this size (`dropLayerMotion`), or the set in place was built before the need, which the
-  // next frame's entry asks again (`targetsHold`) —: the image follows no layer's motion.
+  // next frame's entry asks again (`targetsFit`) —: the image follows no layer's motion.
   const target = gpu.layerMotion?.view
   if (!target) return undefined
   const made = layerMotionOf(rt, device)
