@@ -18,6 +18,7 @@ import {
   type PoseComposer,
   type PoseFrame,
   type PoseState,
+  type RowFollowSend,
   type RowRunsSend,
   type RowsOwner,
 } from './poseState.ts'
@@ -63,6 +64,7 @@ const newPoseState = (
   composedEpoch: -1,
   instances: new Map(),
   instanceMarks: new WeakMap(),
+  slots: new WeakMap(),
   held,
   keeps,
   composedCasting: new WeakMap(),
@@ -136,17 +138,20 @@ export function createWorldPoses({
     get pending() {
       return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },
-    /** Writes what moved, then hands each batch's runs of rows written to `send`. */
+    /** Writes what moved, then hands each batch's runs of rows written to `send`; the rows that
+     *  took the instance another row held, told to `follow` as they are written (`poseSlots.ts`). */
     apply(
       scene: Object3D,
       seats: ReadonlyMap<Mesh, Seat>,
       models: WorldModels,
       send: RowRunsSend,
       composer?: PoseComposer,
+      follow?: RowFollowSend,
     ) {
       relink(state, composer)
-      if (state.moved.count) writeMoved(state, scene, { seats, models, composer })
-      writeInstanceRuns(state, scene, { seats, models, composer })
+      const frame: PoseFrame = { seats, models, composer, follow }
+      if (state.moved.count) writeMoved(state, scene, frame)
+      writeInstanceRuns(state, scene, frame)
       sendRanges(state, send, composer)
     },
     /** A session about to open reads every row as written (`settleRows`). */

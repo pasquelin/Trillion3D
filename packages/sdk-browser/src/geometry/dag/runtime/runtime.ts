@@ -53,13 +53,15 @@ function selectionOver(run: DagRun, roots: RootsOnGpu): GpuSelection {
   const live = () => !state.disposed && !state.dead
   // The one step every cut on these tables takes before it encodes, the main view's and each view
   // aside's: the root and mark words parked or marked since go up (`flushWords`), the roots'
-  // worlds, boxes and stretches are written, the tree fits what moved again over their leaves, the
-  // world's links and cell states that moved go up — a cut made before them is not the cut now,
+  // worlds, boxes and stretches are written, the instances new to their slot take the poses those
+  // worlds hold as their previous ones (`posed`), the tree fits what moved again over their leaves,
+  // the world's links and cell states that moved go up — a cut made before them is not the cut now,
   // the main view's and each view aside's alike (`sameCut`).
   const syncTables = () => {
     if (!live()) return
     frames.flushWords()
     roots.roots(frames.rows)
+    frames.previous.posed()
     run.tree?.sync()
     // The cut's groups follow the placements' records they bind, made again only for another view.
     followRecords(resources)

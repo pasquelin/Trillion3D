@@ -20,13 +20,15 @@ export const MOVE_NONE = 0,
 
 /** A root that reads a row, its rank among the roots the cut walks, and the owner its row had at
  *  the last follow (`PlacementRows.sources`). */
-type RowRoot<T> = { root: ClusterRoot<T>; rank: number; owner?: object | null }
+export type RowRoot<T> = { root: ClusterRoot<T>; rank: number; owner?: object | null }
 
 /** The roots of each instance buffer, by row: built once per root list, which a session keeps. */
 const indexes = new WeakMap<readonly object[], Map<PlacementRows, RowRoot<unknown>[]>>()
 const NO_ROOTS: readonly RowRoot<unknown>[] = []
 
-function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
+/** The root that reads each row of `rows`, by row — none at a row no root reads —: the index the
+ *  session's root list holds, read at once. */
+export function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
   let index = indexes.get(roots)
   if (!index) {
     index = new Map()

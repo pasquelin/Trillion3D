@@ -8,6 +8,7 @@ import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/mat
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import type { PageInstancedMesh } from '../../../geometry/pages/pageMesh.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { followEverySlot } from './poseSlots.ts'
 
 /** A sprite's row, rewritten at every write (`spriteRow`). */
 const spriteScratch = new Float64Array(16)
@@ -81,11 +82,17 @@ export function writeInstances(
 }
 
 /** Writes one seated mesh's world matrix and flags into the row it is drawn from — whether it is
- *  shown (`writeRows`) — and into the rows it moves to, hidden (`writeMoves`). */
+ *  shown (`writeRows`) — and into the rows it moves to, hidden (`writeMoves`). An instanced mesh
+ *  seated so — on rows taken, or a session that opens — has its slots' locals taken as they stand
+ *  (`followEverySlot`), no move told: the rows a seat takes hold none of its instances before. */
 export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, chain: boolean) {
-  // Every placement written: the runs written since are no longer to write.
-  if (isInstancedNode(mesh)) dropInstanceMarks(state, mesh)
-  writeRows(state, mesh, seat, drawnAs(state, mesh, chain))
+  const shown = drawnAs(state, mesh, chain)
+  if (isInstancedNode(mesh)) {
+    // Every placement written: the runs written since are no longer to write.
+    dropInstanceMarks(state, mesh)
+    followEverySlot(state.slots, mesh, shown)
+  }
+  writeRows(state, mesh, seat, shown)
   writeMoves(state, mesh)
 }
 

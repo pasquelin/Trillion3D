@@ -34,7 +34,11 @@ import { forgetRowRoots } from '../update.ts'
 import { growing, shut } from './growthOf.ts'
 import { rebindComposedWorlds } from '../compose/gpuCompose.ts'
 import { rebindReaders } from '../compose/composeReaders.ts'
-import { updateWebgpuPlacementRuns, updateWebgpuPlacements } from '../webgpuPlacements.ts'
+import {
+  followWebgpuPlacements,
+  updateWebgpuPlacementRuns,
+  updateWebgpuPlacements,
+} from '../webgpuPlacements.ts'
 import { growRowItems, growRowRoots, rekeyRebound, type Rebound } from './growth.ts'
 import { pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { rebindDeformedWorlds } from '../../deformation/growth.ts'
@@ -47,6 +51,8 @@ export const webgpuPlacementApi = (rt: WebgpuPagesRuntime) => ({
     void updateWebgpuPlacements(rt, rows, from, to),
   updatePlacementRuns: (rows: PlacementRows, pairs: ArrayLike<number>, runs: number) =>
     void updateWebgpuPlacementRuns(rt, rows, pairs, runs),
+  followPlacements: (rows: PlacementRows, moves: ArrayLike<number>, count: number) =>
+    followWebgpuPlacements(rt, rows, moves, count),
   growsInPlace: () => webgpuGrowsInPlace(rt),
   growPlacements: (from: PlacementRows, to: PlacementRows) => growWebgpuPlacements(rt, from, to),
 })

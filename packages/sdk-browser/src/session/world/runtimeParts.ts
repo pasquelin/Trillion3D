@@ -292,6 +292,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
           link: (parent, world, links, whole) =>
             session.composePlacements(parent, world, links, whole),
         },
+        (rows, moves, count) => session.followPlacements(rows, moves, count),
       )
     if (state.lightsChanged) {
       session.setEnvironment({
