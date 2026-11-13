@@ -15,17 +15,17 @@ import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { worldVariant } from './contractLight.ts'
 import { followFeedback, wantsFeedback, type FeedbackAside } from './feedbackVariant.ts'
-import { BLEND_SAMPLED_TEXTURES_ASKED } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL_GRANTED } from '../../gpu/core/stageStorage.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
-/** The kit's device, binding the ten storage buffers a fragment stage the sorting asks and the sampled textures the engine asks of an
- *  adapter, the collect's depth among them (`grantsOit`). */
+/** The kit's device, binding the ten storage buffers a fragment stage the sorting asks and the sampled textures of the blends with every
+ *  feature granted, the collect's depth among them (`grantsOit`). */
 const GRANTS = {
   ...BACKEND,
   limits: {
     ...BACKEND.limits,
     maxStorageBuffersPerShaderStage: 10,
-    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ASKED,
+    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL_GRANTED,
   },
 }
 
