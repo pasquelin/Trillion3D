@@ -46,6 +46,13 @@ export const quantizationErrorsOf = (format: GPUTextureFormat) =>
   `vec3f(${mantissaBitsOf(format)
     .map((bits) => wgslF32(0.5 ** bits))
     .join(',')})`
+/** The bits of a 32-bit float each channel of a float `format` keeps — the sign, the exponent and
+ *  the mantissa's leading bits —, as a WGSL `vec3u`: a value ANDed with it is cut toward zero to
+ *  one the target holds exactly in its normal range, so its store converts nothing. */
+export const mantissaMasksOf = (format: GPUTextureFormat) =>
+  `vec3u(${mantissaBitsOf(format)
+    .map((bits) => `0x${((0xffffffff << (23 - bits)) >>> 0).toString(16)}u`)
+    .join(',')})`
 /** Whether `format` stores normalised channels, whose codes are evenly spaced over [0, 1]. */
 export const isNormalizedFormat = (format: GPUTextureFormat) => format.endsWith('unorm')
 /** The distance between two codes of the coarsest channel of a normalised `format`,
