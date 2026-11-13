@@ -1,7 +1,8 @@
 // The images a reflection's history holds at most (`temporalMostImages`, through `temporalPixel`, run in JavaScript by `shaderRun`): a
-// near mirror's history read from its hit through the Catmull-Rom holds as many as keep it as sharp as the short law read bilinearly,
-// the setting's at most; one read from its surface or bilinearly, and a true mirror's, the short law, two lerped up to the setting's by
-// the roughness over the mirror's; a block of pixels a ray and a rough lobe, the setting's.
+// near mirror's history read from a hit whose motion is known, through the Catmull-Rom, holds as many as keep it as sharp as the short
+// law read bilinearly, the setting's at most; one read from its surface, from a hit whose motion is not known or bilinearly, and a true
+// mirror's, the short law, two lerped up to the setting's by the roughness over the mirror's; a block of pixels a ray and a rough lobe,
+// the setting's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -17,11 +18,22 @@ const near = (a: number, b: number, what: string) =>
  *  half Nyquist kept in steady motion: what one read loses there, √½ kept bilinearly, 1.25 √½ through the Catmull-Rom. */
 const SHARP = (1 - Math.SQRT1_2) / (1 - 1.25 * Math.SQRT1_2)
 
-/** The images a pixel of roughness `rough` counts, traced at full resolution, the setting twelve images: the history read from its
- *  hit holds `hit` (in red), the one read from its surface `surface`, each of eleven images, the neighbourhood centred on 0.5 with an
- *  extent of 0.1; each read sharp where asked to (`sharp`), unless `bilinear` (a texel of the Catmull-Rom without a history). `reads`
- *  takes, read by read, whether it was asked sharp and whether it was the surface's. */
-function counted(rough: number, hit: number, surface: number, bilinear = false, reads: boolean[][] = []) {
+/** How a test runs the pixel: its hit's motion (`temporalHitMotion`: `known`, the image's `shift`, known and none by default),
+ *  whether a texel of the Catmull-Rom lacks a history (`bilinear`); `reads` takes, read by read, whether it was asked sharp and
+ *  whether it was the surface's, `clips` where each was read. */
+interface Run {
+  known?: boolean
+  shift?: number[]
+  bilinear?: boolean
+  reads?: boolean[][]
+  clips?: number[][]
+}
+
+/** The images a pixel of roughness `rough` counts, traced at full resolution, its point the origin, its hit 20 m on, the setting
+ *  twelve images: the history read from its hit holds `hit` (in red), the one read from its surface `surface`, each of eleven
+ *  images, the neighbourhood centred on 0.5 with an extent of 0.1; each read sharp where asked to. */
+function counted(rough: number, hit: number, surface: number, run: Run = {}) {
+  const { known = true, shift = [0, 0, 0], bilinear = false, reads = [], clips = [] } = run
   return temporalPixelOf(rough, {
     reflectionView: {
       traced: [1, 0, 0, 0],
@@ -38,9 +50,11 @@ function counted(rough: number, hit: number, surface: number, bilinear = false, 
     temporalIn: {},
     textureLoad: () => [0, 0, 0, 0],
     freshHit: () => 20,
+    temporalHitMotion: () => ({ known, shift }),
     temporalHistory: (...args: unknown[]) => {
       const [fromSurface, sharp] = [args[2] as boolean, args[6] as boolean]
       reads.push([sharp, fromSurface])
+      clips.push(args[0] as number[])
       return {
         radiance: [fromSurface ? surface : hit, 0, 0],
         moment: 0,
@@ -62,7 +76,7 @@ test('a near mirror’s hit’s history read sharp holds 1 + 2.52 times the shor
   // Roughness 0.01: 4 short, 1 + 3 · 2.52 = 8.57 sharp.
   near(counted(0.01, 0.5, 0.9), 1 + 3 * SHARP, 'roughness 0.01')
   // Read bilinearly (a texel of the cross without a history): the short law.
-  near(counted(0.02, 0.5, 0.9, true), 6, 'read bilinearly')
+  near(counted(0.02, 0.5, 0.9, { bilinear: true }), 6, 'read bilinearly')
   // The surface's history at the centre: 0.8 of it and a fifth of the hit's, 0.58, held to 0.52 by the extent, trusted at
   // 0.75 · (1 − 0.06 / 0.1) + 0.25 = 0.55: 11 · 0.55 + 1 = 7.05 images, held to 6.
   near(counted(0.02, 0.9, 0.5), 6, 'read from its surface')
@@ -70,10 +84,25 @@ test('a near mirror’s hit’s history read sharp holds 1 + 2.52 times the shor
   assert.equal(counted(0, 0.5, 0.9), 2)
 })
 
-test('a near mirror’s hit’s history alone is asked sharp: not its surface’s, not a true mirror’s, not a lobe past the mirror’s roughness', () => {
+test('a near mirror’s hit whose motion is not known — off the screen, behind something, on a moving mirror — keeps the short law, read bilinearly where a still hit’s image would stand', () => {
+  const reads: boolean[][] = []
+  const clips: number[][] = []
+  near(counted(0.02, 0.5, 0.9, { known: false, reads, clips }), 6, 'the short law')
+  assert.deepEqual(reads[0], [false, false], 'its hit read bilinearly')
+  // The hit's image, the origin less the eye's direction times 20 m, through the last view (the identity), unshifted.
+  clips[0].forEach((v, k) => near(v, [0, 0, -20, 1][k], 'unshifted'))
+})
+
+test('a near mirror’s hit followed on the screen is read where its image stood: its image less the shift its motion mirrored gives', () => {
+  const clips: number[][] = []
+  assert.equal(counted(0.02, 0.5, 0.9, { shift: [0.25, -0.5, 1], clips }), 12)
+  clips[0].forEach((v, k) => near(v, [-0.25, 0.5, -21, 1][k], 'shifted'))
+})
+
+test('a near mirror’s hit’s history alone is asked sharp, where its motion is known: not its surface’s, not a true mirror’s, not a lobe past the mirror’s roughness', () => {
   const asked = (rough: number) => {
     const reads: boolean[][] = []
-    counted(rough, 0.5, 0.9, false, reads)
+    counted(rough, 0.5, 0.9, { reads })
     return reads
   }
   assert.deepEqual(asked(0.02), [
