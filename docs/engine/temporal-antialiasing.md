@@ -191,22 +191,26 @@ rejected below a quarter or restarts, where aliasing is visible in the texel's o
 (`aaAskedWgsl`), on the render texels whatever the grid's step.
 
 The shading history it compares against and keeps (`guideWgsl.ts`) is stored on a grid: ten-bit
-codes `1/1023` apart, or half floats, whose step is at most the value's `2^-10`. A surface whose
-shading does not change is never rejected, and its history fills:
+codes `1/1023` apart, or half floats, whose step is at most the value's `2^-10`. Where the image
+does not change, the history is never rejected, and it fills:
 
 - The history is updated in 32 bits whatever the program's precision: its least move in an image,
   the share a whole history takes (1/65 at half the display's side) of one step, is about `2^-16`,
   which 16-bit math rounds away.
-- It is rounded stochastically onto its grid by a draw of its own grid texel and of the image's
-  unbounded rank (`view.jitter.z`): unbiased at each texel over the images, so from any value it
-  reaches the two grid points around a constant input and stays on them; no draw comes back at a
-  texel every eight images, none repeats from one workgroup to the next.
+- It is rounded stochastically onto its grid by a draw of its own grid texel and of the noise
+  clock's index (`view.jitter.z`), which runs on through a burst of changes: unbiased at each texel
+  over the images, so from any value it reaches the two grid points around a constant input and
+  stays on them; no draw comes back at a texel every eight images, none repeats from one workgroup
+  to the next. A half float is cut to its ten bits before it is stored, so every device stores the
+  same value. With the temporal sequences frozen (a test setting) the index stays at zero: a texel
+  rounds by one draw, and a history that comes from further than a step may stop short of the image
+  and stay partly rejected.
 - The rejection widens its clamp, past the display's step, by how far such a history may stand
   from the value it follows, in the measurement space: one step `s` of its store, `s(2√m + s)` for
   the ten-bit codes over the 3×3 blur `m` of the history, `m·2^-10(2 + 2^-10)` for half floats; in
   the 16-bit program, also its own rounding of the comparison, ten roundings of `2^-11` of `m`. A
-  change of the shading past that is rejected, by the factor it was before less the store's share
-  of the change.
+  larger change of the shading is still rejected, a little less than before: the share of the
+  history it keeps rises by that widening over the change.
 
 ## Resurrection
 
