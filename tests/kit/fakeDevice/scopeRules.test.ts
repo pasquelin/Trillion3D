@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { BACKEND } from './fakeRecords.ts'
 import { fakeDevice } from './fakeDevice.ts'
 import { createUsageScope, writableBuffers } from './scopeRules.ts'
+import { assertRefused } from '../gpuErrors.ts'
 
 const args = { label: 'args' },
   other = { label: 'other' }
@@ -38,7 +39,7 @@ test('a dispatch may not read its arguments from a buffer it binds writable', ()
   ok.indirect(args, 'reads it read-only')
   const scope = createUsageScope('compute')
   scope.setBindGroup(0, group(other, args))
-  assert.throws(() => scope.indirect(args, 'writes it'), REFUSED)
+  assertRefused(() => scope.indirect(args, 'writes it'), REFUSED)
   // Another group set in its place frees the next dispatch.
   scope.setBindGroup(0, group(args, other))
   scope.indirect(args, 'after')
@@ -49,24 +50,24 @@ test('a render pass may not draw from a buffer any of its groups binds writable'
   scope.setBindGroup(0, group(other, args))
   scope.setBindGroup(0, group(args, other))
   scope.indirect(args, 'draw')
-  assert.throws(() => scope.end(), REFUSED, 'the pass is one scope: the first group counts')
+  assertRefused(() => scope.end(), REFUSED, 'the pass is one scope: the first group counts')
 })
 
 test("the kit's passes refuse it where they encode", () => {
   const pass = fakeDevice().device.createCommandEncoder().beginComputePass()
   pass.setPipeline({ entryPoint: 'k' } as unknown as GPUComputePipeline)
   pass.setBindGroup(0, group(other, args) as unknown as GPUBindGroup)
-  assert.throws(() => pass.dispatchWorkgroupsIndirect(args as GPUBuffer, 0), REFUSED)
+  assertRefused(() => pass.dispatchWorkgroupsIndirect(args as GPUBuffer, 0), REFUSED)
   const { device } = fakeDevice(BACKEND)
   const buffer = device.createBuffer({ label: 'args', size: 64, usage: 0x180 })
   const bound = { layout, entries: [{ binding: 2, resource: { buffer } }] }
   const mock = device.createCommandEncoder().beginComputePass()
   mock.setBindGroup(0, bound as unknown as GPUBindGroup)
-  assert.throws(() => mock.dispatchWorkgroupsIndirect(buffer, 0), REFUSED)
+  assertRefused(() => mock.dispatchWorkgroupsIndirect(buffer, 0), REFUSED)
   const render = device.createCommandEncoder().beginRenderPass({ colorAttachments: [] })
   render.setBindGroup(0, bound as unknown as GPUBindGroup)
   render.drawIndirect(buffer, 0)
-  assert.throws(() => render.end(), REFUSED)
+  assertRefused(() => render.end(), REFUSED)
 })
 
 test('a group set with other dynamic offsets than its layout’s dynamic buffers is refused', () => {
@@ -76,30 +77,33 @@ test('a group set with other dynamic offsets than its layout’s dynamic buffers
   }
   const scope = createUsageScope('compute')
   scope.setBindGroup(0, { layout: dynamic, entries: [] }, [256])
-  assert.throws(
+  assertRefused(
     () => scope.setBindGroup(0, { layout: dynamic, entries: [] }),
     /dynamic offsets \(0\) does not match the number of dynamic buffers \(1\)/,
   )
-  assert.throws(
+  assertRefused(
     () => scope.setBindGroup(0, { layout, entries: [] }, [0]),
     /dynamic offsets \(1\) does not match the number of dynamic buffers \(0\)/,
   )
   // The kit's passes check it where they encode.
   const pass = fakeDevice(BACKEND).device.createCommandEncoder().beginComputePass()
-  assert.throws(() => pass.setBindGroup(0, { layout } as unknown as GPUBindGroup, [0]))
+  assertRefused(
+    () => pass.setBindGroup(0, { layout } as unknown as GPUBindGroup, [0]),
+    /does not match the number of dynamic buffers/,
+  )
 })
 
 test('an indirect buffer without the INDIRECT usage, an unset or other group are refused', () => {
   const scope = createUsageScope('compute')
   const plain = { label: 'plain', usage: 0x80 }
-  assert.throws(() => scope.indirect(plain, 'k'), /doesn't include BufferUsage::Indirect/)
+  assertRefused(() => scope.indirect(plain, 'k'), /doesn't include BufferUsage::Indirect/)
   scope.indirect({ label: 'ok', usage: 0x100 }, 'k')
   const other = { label: 'other', entries: [{ binding: 0, buffer: { type: 'storage' } }] }
   scope.pipeline({ layout: { bindGroupLayouts: [layout, other] } })
   scope.setBindGroup(0, group(args, args))
-  assert.throws(() => scope.dispatch('k'), /bind group 1 is not set/)
+  assertRefused(() => scope.dispatch('k'), /bind group 1 is not set/)
   scope.setBindGroup(1, group(args, args))
-  assert.throws(() => scope.dispatch('k'), /layout of bind group 1 does not match/)
+  assertRefused(() => scope.dispatch('k'), /layout of bind group 1 does not match/)
   scope.setBindGroup(1, { layout: other, entries: [] })
   scope.dispatch('k')
 })

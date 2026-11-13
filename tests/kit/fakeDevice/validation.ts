@@ -14,12 +14,15 @@ import { bytesOf } from './globals.ts'
 import { checkAttachment, checkTexture, checkView } from './textureRules.ts'
 import { buffers, known, remember, resolve, samplers, textures, views } from './kitMade.ts'
 import { descriptorTaker, taking } from './takenArgs.ts'
+import { refusedBy } from '../gpuErrors.ts'
+import { noteGpuSite } from '../gpuSites.ts'
 
 /**
  * The validation the kit's device applies (`fakeDevice`, through `asWebgpuDevice`), in this one
  * place: each creation, write and encoded copy is checked by WebGPU's rules (`textureRules.ts`,
  * `bufferRules.ts`, `bindRules.ts`) before the device records it, and refused with an error naming
- * the rule where a real device would raise a validation error or be lost. What the kit makes is remembered (`kitMade.ts`), so a view,
+ * the rule where a real device would raise a validation error or be lost, and filed against the running test, which fails for
+ * one it did not say it provokes (`../gpuErrors.ts`). What the kit makes is remembered (`kitMade.ts`), so a view,
  * a group or a copy is checked against the resources it names; a test's own object is not checked.
  * Each check reads the arguments as the device took them: the take wraps it (`takenArgs.ts`) —
  * `asWebgpuDevice`'s for a creation, this file's for the queue, an encoder and a view.
@@ -38,7 +41,8 @@ type Bytes = GPUAllowSharedBufferSource
 const takenView = descriptorTaker('createView')
 
 /** Replaces `owner[name]`, when it has one, by the same call checked first, the call's arguments
- *  typed by `check`; `after` is given what it made and what the check returned. */
+ *  typed by `check`, a refusal filed against the running test (`refusedBy`); `after` is given what
+ *  it made and what the check returned. */
 function guard<A extends unknown[], C>(
   owner: Owner,
   name: string,
@@ -48,7 +52,7 @@ function guard<A extends unknown[], C>(
   const make = owner[name] as ((this: unknown, ...args: A) => unknown) | undefined
   if (typeof make !== 'function') return
   owner[name] = function (this: unknown, ...args: A) {
-    const checked = check(...args)
+    const checked = refusedBy(() => check(...args))
     const made = make.apply(this, args)
     after?.(made, checked)
     return made
@@ -137,7 +141,7 @@ export function validating<T extends object>(device: T): T {
       if (typeof view !== 'function') return
       texture!.createView = (descriptor?: GPUTextureViewDescriptor) => {
         const taken = takenView(descriptor)
-        const viewInfo = checkView(info, taken, features)
+        const viewInfo = refusedBy(() => checkView(info, taken, features))
         const result = (view as (d?: GPUTextureViewDescriptor) => object).call(texture, taken)
         remember(views, result, viewInfo)
         return result
@@ -155,16 +159,21 @@ export function validating<T extends object>(device: T): T {
   guard(owner, 'createBindGroupLayout', (d: GPUBindGroupLayoutDescriptor) =>
     checkLayout(d, limits(), features),
   )
-  guard(owner, 'createPipelineLayout', (d: GPUPipelineLayoutDescriptor) =>
-    checkPipelineLayout(d, limits()),
-  )
+  // Each noted where a run lists what the suite builds (`../gpuSites.ts`).
+  guard(owner, 'createPipelineLayout', (d: GPUPipelineLayoutDescriptor) => {
+    noteGpuSite(limits())
+    checkPipelineLayout(d, limits())
+  })
   for (const name of [
     'createRenderPipeline',
     'createRenderPipelineAsync',
     'createComputePipeline',
     'createComputePipelineAsync',
   ])
-    guard(owner, name, checkPipelineShaders)
+    guard(owner, name, (d: Parameters<typeof checkPipelineShaders>[0]) => {
+      noteGpuSite(limits())
+      checkPipelineShaders(d, limits())
+    })
   guard(owner, 'createBindGroup', (d: GPUBindGroupDescriptor) =>
     checkGroup(d, resolve, limits(), features),
   )

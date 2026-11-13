@@ -10,6 +10,7 @@
  * group that is unset or whose layout is not the one set. A pass of the kit (`fakeEncoder.ts`,
  * `fakeRenderPass.ts`) throws that error where the device would refuse it.
  */
+import { filingRefusals } from '../gpuErrors.ts'
 
 type Layout = {
   label?: string
@@ -55,7 +56,8 @@ const entriesKey = (layout: Layout | undefined) =>
   )
 
 /** The scope of a compute pass's dispatches (`compute`) or of a render pass, fed as the pass is
- *  encoded: `setBindGroup`, `indirect`, `dispatch` and `end` throw what the device would refuse. */
+ *  encoded: `setBindGroup`, `indirect`, `dispatch` and `end` throw what the device would refuse,
+ *  filed against the running test (`filingRefusals`). */
 export function createUsageScope(kind: 'compute' | 'render') {
   const set: unknown[] = [],
     everySet: unknown[] = [],
@@ -63,7 +65,7 @@ export function createUsageScope(kind: 'compute' | 'render') {
   let layouts: Layout[] | undefined
   const writableIn = (groups: readonly unknown[], buffer: unknown) =>
     groups.some((group) => writableBuffers(group).includes(buffer))
-  return {
+  return filingRefusals({
     setBindGroup(index: number, group: unknown, offsets: readonly number[] = []) {
       const dynamic = dynamicBuffers(group)
       if (dynamic !== undefined && dynamic !== offsets.length)
@@ -108,5 +110,5 @@ export function createUsageScope(kind: 'compute' | 'render') {
         for (const buffer of indirect)
           if (writableIn(everySet, buffer)) throw refused(buffer, 'render pass')
     },
-  }
+  })
 }
