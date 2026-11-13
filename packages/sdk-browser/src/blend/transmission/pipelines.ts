@@ -12,6 +12,9 @@ import { displayMaskLayout } from '../display/displayFilter.ts'
 import { layerOnlyTargets, marksTargets, overTargets } from '../blendTargets.ts'
 import { RESPONSIVE_TARGET } from '../responsive.ts'
 import { LAYER_MOTION_TARGET, layerMotionLayout } from '../layerMotionWgsl.ts'
+
+/** The name of the transmissive stages' layers' motion pipelines and of their layout. */
+const TRANSMIT_LAYER_MOTION_LABEL = 'Trillion3D transmissive layers motion'
 import { HOLDOUT_TARGET } from '../holdout.ts'
 import { ADD_ONE, KEEP } from '../equations.ts'
 import { DISTORTION_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -74,7 +77,12 @@ function transmitStages(
   const culls = (
     entryPoint: string,
     targets: (GPUColorTargetState | null)[],
-    groups: { mask?: GPUBindGroupLayout; own?: GPUBindGroupLayout[]; route?: boolean } = {},
+    groups: {
+      mask?: GPUBindGroupLayout
+      own?: GPUBindGroupLayout[]
+      route?: boolean
+      label?: string
+    } = {},
     constants = feedbackConstants(feedback),
   ): Culls => {
     // The pipelines that bind the display mask are made on the display-filtered program's module and layout.
@@ -92,6 +100,7 @@ function transmitStages(
         constants: groups.route ? { ...constants, DISPLAY_ROUTE: 1 } : constants,
       },
       groups.own ?? reflectedGroups(device, groups.mask),
+      groups.label,
     )
   }
   // The fallback by display layers (`+filtered`).
@@ -123,7 +132,10 @@ function transmitStages(
     responsiveOf: lazy(() => culls('fsTransmitResponsive', [RESPONSIVE_TARGET], { own: [] })),
     // The layers' motion pass: its one target, its own group, no light, no feedback.
     movedOf: lazy(() =>
-      culls('fsTransmitMoved', [LAYER_MOTION_TARGET], { own: [layerMotionLayout(device)] }),
+      culls('fsTransmitMoved', [LAYER_MOTION_TARGET], {
+        own: [layerMotionLayout(device)],
+        label: TRANSMIT_LAYER_MOTION_LABEL,
+      }),
     ),
     // The alpha holdout's accumulation: its one target, no light, no feedback, made at its first image.
     holdoutOf: lazy(() => culls('fsTransmitHoldout', [HOLDOUT_TARGET], { own: [] })),

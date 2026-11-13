@@ -339,9 +339,11 @@ export function stageDescriptors(
     format: DEPTH_FORMAT,
     depthCompare: DEPTH_COMPARE_OR_EQUAL,
   },
+  label?: string,
 ): GPURenderPipelineDescriptor[] {
-  const pipelineLayout = pipelineLayoutOf(device, [layout, ...groups])
+  const pipelineLayout = pipelineLayoutOf(device, [layout, ...groups], label)
   return CULL_MODES.map((cullMode) => ({
+    ...(label ? { label } : {}),
     layout: pipelineLayout,
     vertex: { module, entryPoint: 'vs' },
     fragment,
@@ -350,16 +352,18 @@ export function stageDescriptors(
   }))
 }
 
-/** `stageDescriptors` of a stage that draws no depth, each cull made a pipeline. */
+/** `stageDescriptors` of a stage that draws no depth, each cull made a pipeline, its layout and
+ *  pipelines named `label` where given. */
 export const cullPipelines = (
   device: GPUDevice,
   module: GPUShaderModule,
   layout: GPUBindGroupLayout,
   fragment: GPUFragmentState,
   groups: readonly GPUBindGroupLayout[],
+  label?: string,
 ) =>
-  stageDescriptors(device, module, layout, fragment, false, groups).map((descriptor) =>
-    preparedPipeline(device, descriptor),
+  stageDescriptors(device, module, layout, fragment, false, groups, undefined, label).map(
+    (descriptor) => preparedPipeline(device, descriptor),
   )
 
 /** The pipelines of a pass the image can go without, by a plan rank's cull of `culls`: the cull's once
