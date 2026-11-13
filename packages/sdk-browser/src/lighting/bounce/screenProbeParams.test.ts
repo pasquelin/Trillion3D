@@ -35,16 +35,7 @@ test('the screen probes flags say what each image can read: the screen, the hist
       F.fullResDepth |
       F.skipFoliageHits |
       F.backfaceDiffuse |
-      // A history texel facing another way is another surface's, by default: no streak of light
-      // under a moving object.
-      F.rejectNormal |
       F.materialAo,
-  )
-  assert.equal(
-    screenProbeFlags(screenProbeSettings({ screenProbeRejectBasedOnNormal: false }), IMAGE_READS) &
-      F.rejectNormal,
-    0,
-    'the normal left out of the history test where the setting asks it',
   )
   const high = screenProbeSettings({ screenProbes: 'high' })
   assert.equal(

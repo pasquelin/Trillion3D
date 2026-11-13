@@ -649,13 +649,9 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
       'screenProbeHistoryDistanceThresholdForFoliage',
       0.03,
     ),
-    /** Whether a pixel's history is also dropped where the surface kept there faces another way
-     *  than the pixel's (past screenProbeNormalThreshold): it removes the streaks a moving object
-     *  leaves on the ground under it. It reads nothing more: the normal is in the word the history
-     *  test already loads for each texel. @defaultValue true */
-    screenProbeRejectBasedOnNormal: flag('screenProbeRejectBasedOnNormal', true),
-    /** The angle, in degrees, past which a history texel's normal is another surface's (with
-     *  screenProbeRejectBasedOnNormal on). Takes a number from 0 to 180. @defaultValue 45 */
+    /** The angle, in degrees, past which a history texel's normal is another surface's: its
+     *  history is dropped, so a moving object leaves no streak of light on the ground under it.
+     *  Takes a number from 0 to 180. @defaultValue 45 */
     screenProbeNormalThreshold: number('screenProbeNormalThreshold', 45, [0, 180]),
     /** The speed difference, over the probe's depth (a metre at least), from which the end of a ray
      *  counts as moving against its probe. Takes a finite number above 0. @defaultValue 0.005 */
