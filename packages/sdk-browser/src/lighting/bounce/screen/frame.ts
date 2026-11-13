@@ -486,7 +486,7 @@ function placeProbes(
   // The rays marched through the field read the surface cache at their hits: it is made for the images to come.
   if (settings.values.screenProbeSceneTraces) demandSurfaceCache(rt)
   const vectors = screenProbeVectors(rt)
-  // The young history's words, admitted on their own: refused, the probes are drawn as before it.
+  // The young history's words, admitted on their own: refused, the probes are drawn without its filter.
   admitYoungWords(state, device, (why) =>
     rt.diag.engineDiagnostic('young-history-refused', why, { kind: 'warning' }),
   )
