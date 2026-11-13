@@ -139,8 +139,12 @@ test("the frame targets count the layers' motion while the temporal pass runs ov
   Object.assign(rt.vis, { blendPipelines: { oit: {} } })
   assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'programs that sort per pixel draw none')
   Object.assign(rt.vis, { blendPipelines: undefined })
+  // With no layer the scene's other blend targets go too (the front depth a texel of the reflection's,
+  // `targets follow resolution`): the pass on and off are weighed over the same scene.
   rt.blendState.blendGpu.length = 0
-  assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'no layer, none')
+  const noLayer = frameTargetAllocation(rt, native(64, 32))
+  rt.gpu.temporalLevel = 'off'
+  assert.equal(noLayer, frameTargetAllocation(rt, native(64, 32)), 'no layer, none')
 })
 
 // Counted in the plan, the target is made with the frame's targets, its bytes theirs once — as the
