@@ -1,0 +1,125 @@
+// A ghost run's options (#1598): the reference drawn by one play at the display's scale, at the
+// play's own quality, under its own folder; a live play held to it, or two live plays to each
+// other; a plan overridden by the run; what would draw or judge in silence refused by name.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { benchOptions } from './options.ts'
+import { GHOST_SETTINGS, TRUTH_SETTINGS } from '../truth/settings.ts'
+import { capturedShots } from '../truth/record.ts'
+
+const page = 'an-open-world-of-every-cost'
+
+/** A path's scenario file: a still view of 4 frames, then 40 frames captured by a plan. */
+function scenarioFile(t: TestContext, plan: object | null = { windows: [5], every: 10 }) {
+  const dir = mkdtempSync(join(tmpdir(), 'ghost-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'walk.json')
+  const walk = { name: 'walk', frames: 40, capture: true, ...(plan ? { shots: plan } : {}) }
+  writeFileSync(
+    file,
+    JSON.stringify({
+      name: 'walk',
+      segments: [
+        { name: 'start', frames: 4, stand: true, capture: true, shots: { every: 1 } },
+        walk,
+      ],
+    }),
+  )
+  return file
+}
+
+/** `BENCH_QUALITY` set to `quality` for the test, given back after it. */
+function atQuality(t: TestContext, quality: string) {
+  const kept = process.env.BENCH_QUALITY
+  process.env.BENCH_QUALITY = quality
+  t.after(() =>
+    kept === undefined ? delete process.env.BENCH_QUALITY : (process.env.BENCH_QUALITY = kept),
+  )
+}
+
+test('a ghost reference is one play at the display’s scale, its settings the ghost’s, under its display’s folder', (t) => {
+  atQuality(t, 'fine')
+  const scenario = scenarioFile(t)
+  const args = [page, '--scenario', scenario, '--display', '800x600@2', '--dirty']
+  const drawn = benchOptions([...args, '--ghost', '--repeat', '3', '--scale', 'page'])
+  assert.deepEqual(
+    [drawn.truth, drawn.repeat, drawn.scale, drawn.ghost],
+    [true, 1, '1', 'reference'],
+  )
+  assert.equal(drawn.reference, GHOST_SETTINGS)
+  assert.match(
+    drawn.truthDir,
+    /\.mesure\/ghost\/an-open-world-of-every-cost-walk\/800x600@2\/\w{10}/,
+  )
+  assert.ok(drawn.timeoutS > 600, 'the play’s timeout covers its references’ holds')
+  const judged = benchOptions([...args, '--ghost-from', 'out', '--scale', 'page'])
+  assert.deepEqual(
+    [judged.truth, judged.ghost, judged.ghostFrom, judged.scale],
+    [false, 'judged', 'out', 'page'],
+  )
+  assert.equal(benchOptions([...args, '--ghost-aa']).repeat, 2, 'two live plays at least')
+  assert.equal(benchOptions([...args, '--ghost-aa', '--repeat', '3']).repeat, 3)
+  assert.equal(benchOptions([page, '--truth', '--dirty']).reference, TRUTH_SETTINGS)
+})
+
+test('a ghost run draws the references its plans ask, none of a still view; another run, its last frames', (t) => {
+  atQuality(t, 'fine')
+  const scenario = scenarioFile(t)
+  const ghost = benchOptions([page, '--scenario', scenario, '--ghost', '--dirty']).scenario
+  assert.deepEqual(capturedShots(ghost, true), [
+    'walk-f00000',
+    'walk-f00004',
+    ...[5, 6, 7, 8, 9, 10, 11, 12, 13].map((frame) => `walk-f${String(frame).padStart(5, '0')}`),
+    'walk-f00020',
+    'walk-f00030',
+  ])
+  const override = ['--ghost-windows', '20', '--ghost-every', '25']
+  const args = [page, '--scenario', scenario, '--ghost-from', 'out', ...override, '--dirty']
+  const overridden = benchOptions(args).scenario
+  assert.deepEqual(overridden.segments[1].shots, { windows: [20], every: 25 })
+  assert.deepEqual(overridden.segments[0].shots, { every: 1 }, 'a still view keeps its every frame')
+  assert.deepEqual(capturedShots(overridden, false), ['walk'], 'unplanned: the last frame')
+})
+
+test('a ghost run drawn or judged in silence is refused by name', (t) => {
+  atQuality(t, 'fine')
+  const scenario = scenarioFile(t)
+  const run = (...more: string[]) => () =>
+    benchOptions([page, '--scenario', scenario, '--dirty', ...more])
+  for (const beside of [
+    ['--ghost-from', 'out'],
+    ['--truth'],
+    ['--truth-from', 'out'],
+    ['--ab', 'A', 'B'],
+    ['--dissect', 'pass'],
+    ['--cpu-profile'],
+    ['--no-capture'],
+  ])
+    assert.throws(run('--ghost', ...beside), /^Error: BENCH_GHOST: --ghost plays alone, not with/)
+  assert.throws(run('--ghost-windows', '20'), /^Error: BENCH_GHOST: --ghost-windows go with/)
+  assert.throws(
+    run('--ghost', '--ghost-windows', '35'),
+    /BENCH_GHOST_SHOTS: walk: the window at 35/,
+  )
+  assert.throws(run('--ghost', '--ghost-every', '0'), /BENCH_GHOST_SHOTS: --ghost-every 0/)
+  delete process.env.BENCH_QUALITY
+  assert.throws(run('--ghost'), /^Error: BENCH_GHOST_QUALITY/)
+  process.env.BENCH_QUALITY = 'ultra'
+  assert.throws(run('--ghost-aa'), /^Error: BENCH_GHOST_QUALITY: .* \(given ultra\)/)
+})
+
+test('a ghost run of a scenario no moving segment of which declares a plan is refused by name', (t) => {
+  atQuality(t, 'fine')
+  const scenario = scenarioFile(t, null)
+  assert.throws(
+    () => benchOptions([page, '--scenario', scenario, '--ghost', '--dirty']),
+    /^Error: BENCH_GHOST_SHOTS: walk captures no frame of a moving segment by a plan/,
+  )
+  assert.throws(
+    () => benchOptions([page, '--scenario', scenario, '--ghost', '--ghost-every', '5', '--dirty']),
+    /BENCH_GHOST_SHOTS: the scenario declares no shots to override/,
+  )
+})
