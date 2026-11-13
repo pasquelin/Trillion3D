@@ -16,12 +16,16 @@ import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { readShadingSetting } from '../../../../sdk-core/src/contracts/shadingOptions.ts'
 import { shadeBinningQuads } from './shadeBins.ts'
 import { displacedGroup, displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The material pass's compute pass: the shading bins and the classes' shading. */
 const materialPass = new LazyComputePass(MATERIAL_COMPUTE_PASS)
 
 /** The clear of the surfaces, held: its attachments are the image's. */
-const SURFACES: GPURenderPassDescriptor = { label: MATERIAL_SURFACES_PASS, colorAttachments: [] }
+const SURFACES: GPURenderPassDescriptor = frameRecord({
+  label: MATERIAL_SURFACES_PASS,
+  colorAttachments: [],
+})
 
 /** The bins' pass of the detail (`gpuTimingDetail`), held. */
 const BINS_DETAIL: GPUComputePassDescriptor = { label: MATERIAL_BINS_PASS }
