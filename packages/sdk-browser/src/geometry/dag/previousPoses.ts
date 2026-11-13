@@ -1,5 +1,11 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { isEmpty, movedList, noteMovedRank, takeMoved } from '../../placement/roots/rootMoves.ts'
+import {
+  isEmpty,
+  movedList,
+  noteMovedRank,
+  takeMoved,
+  type MovedList,
+} from '../../placement/roots/rootMoves.ts'
 import { joinedRanges, joinedSpans } from './runWrites.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import {
@@ -8,42 +14,18 @@ import {
   type TextureMaker,
 } from '../../gpu/core/recordTexture.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
+import { copyPoses, POSE_FIELDS, submitCopies } from './poseCopies.ts'
+import { createPoseFollows } from './poseFollows.ts'
 
 /** The previous poses' table: the worlds' layout, read by the same accessors (`worldTableWgsl`),
  *  under a name of its own. */
 const PREVIOUS_POSES = { ...WORLD_TABLE, label: 'Trillion3D DAG previous poses' }
-/** The fields of a placement's record that make its pose: its matrix and its exact translation. Its
- *  instance is no pose: the previous poses' copy of it is never written, nor read. */
-const POSE_FIELDS = ['Matrix', 'Origin'] as const
 /** Words of a pose, its fields' texels: what the engine's write rule weighs a placement at
  *  (`joinedRanges`). */
 const POSE_WORDS =
   (POSE_FIELDS.reduce((sum, field) => sum + WORLD_TABLE.fields[field], 0) *
     texelBytesOf(WORLD_TABLE.format)) /
   4
-
-/** The poses of placements `[first, first + n)` copied, in `encoder`, from the worlds' table to
- *  `table`: the two tables lay a record alike, so a piece lies at one place in both. */
-function copyPoses(
-  encoder: GPUCommandEncoder,
-  worlds: RecordTexture,
-  table: RecordTexture,
-  first: number,
-  n: number,
-) {
-  for (const field of POSE_FIELDS) {
-    const texels = WORLD_TABLE.fields[field]
-    worlds.copyTexels(encoder, table, field, first * texels, first * texels, n * texels)
-  }
-}
-
-/** A command buffer of the copies `fill` encodes, submitted at once: behind every write the queue
- *  holds, ahead of every one asked after it. */
-function submitCopies(device: GPUDevice, fill: (encoder: GPUCommandEncoder) => void) {
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D DAG previous poses' })
-  fill(encoder)
-  device.queue.submit([encoder.finish()])
-}
 
 /** The poses of the placements `taken` names — joined into runs by the engine's write rule — copied,
  *  or all of the `count` where it names none. */
@@ -78,6 +60,42 @@ function adoptPoses(
   submitCopies(device, (encoder) => copyPoses(encoder, older.table, table, 0, n))
 }
 
+/** What the kept poses are copied from and into: the worlds' table and theirs, of `count`
+ *  placements, those moved since the last copy, and the follows of the instances that took another
+ *  slot (`poseFollows.ts`). */
+type Kept = {
+  device: GPUDevice
+  worlds: RecordTexture
+  table: RecordTexture
+  count: number
+  moved: MovedList
+  follows: ReturnType<typeof createPoseFollows>
+}
+
+/** The poses the last drawn frame drew, those that moved since the last copy — none where no view
+ *  was drawn since (`drawn`) —, then the follows named since: copied at once, in one command
+ *  buffer, before the frame that calls it sends a pose. */
+function keepPoses(k: Kept, drawn: boolean) {
+  const kept = drawn && !isEmpty(k.moved),
+    following = k.follows.pending()
+  if (!kept && !following) return
+  submitCopies(k.device, (encoder) => {
+    if (kept) copyMoved(encoder, k.worlds, k.table, takeMoved(k.moved), k.count)
+    if (following) k.follows.copy(encoder)
+  })
+}
+
+/** The previous poses' table of `count` placements, made by `make`: read by the passes, copied
+ *  into, and copied from by the cut that replaces this one (`adopt`). */
+const previousTable = (device: GPUDevice, count: number, make?: TextureMaker) =>
+  createRecordTexture(
+    device,
+    PREVIOUS_POSES,
+    count,
+    GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
+    make,
+  )
+
 /**
  * THE POSES THE LAST DRAWN FRAME DREW, at which every view's next main pass projects a box under its
  * previous image's matrix, against the pyramid that image built (`shader/occlusionWgsl.ts`,
@@ -100,6 +118,10 @@ function adoptPoses(
  * A placement made — the whole table, or those a growth appends (`born`) — takes its pose at once,
  * behind the writes that sent it: it was drawn at no other; a cut made anew over the placements of
  * the one it replaces takes that one's kept poses of them (`adopt`).
+ *
+ * An instance that took another slot of its object since the last drawn frame takes the pose the
+ * placement of that slot holds here, copied behind the moved poses as the frame opens; one new to
+ * its slot takes its own once the drawn frame posed it (`follow`, `posed`, `poseFollows.ts`).
  */
 export function createPreviousPoses(
   device: GPUDevice,
@@ -107,18 +129,13 @@ export function createPreviousPoses(
   count: number,
   make?: TextureMaker,
 ) {
-  const table = createRecordTexture(
-    device,
-    PREVIOUS_POSES,
-    count,
-    // Copied from too, by the cut that replaces this one (`adopt`).
-    GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
-    make,
-  )
+  const table = previousTable(device, count, make)
   /** The placements moved since a frame last kept them: every one at first — a composition writes
    *  its roots' poses into a cut's new worlds before that cut's first image, and names none
    *  (`../../placement/compose/gpuComposeEncode.ts`). */
   const moved = movedList()
+  const follows = createPoseFollows(device, worlds, table, count, moved)
+  const kept: Kept = { device, worlds, table, count, moved, follows }
   /** Whether a view was drawn since the last copy: the first frame copies as one that follows a
    *  drawn frame. */
   let drawn = true
@@ -141,22 +158,27 @@ export function createPreviousPoses(
     /** Placement `w`, whose pose a send or a composition moved. */
     moved: (w: number) => noteMovedRank(moved, w),
     born,
+    /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
+     *  held — -1, one new to its slot —, `n` pairs (`poseFollows.ts`). */
+    follow: follows.follow,
     /** A view of this frame was drawn at the poses the worlds' table holds. */
     drawn() {
+      if (!drawn) follows.drawn()
       drawn = true
     },
     /** Whether a pose moved since the last copy: the worlds' table and this one differ. */
     get moving() {
       return !isEmpty(moved)
     },
-    /** The poses the last drawn frame drew, those that moved since the last copy, copied at once:
-     *  before the frame that calls it sends a pose; nothing after a frame no view was drawn in. */
+    /** The poses the last drawn frame drew and the follows named since, copied (`keepPoses`). */
     keep() {
-      if (!drawn) return
+      keepPoses(kept, drawn)
       drawn = false
-      if (isEmpty(moved)) return
-      const taken = takeMoved(moved)
-      submitCopies(device, (encoder) => copyMoved(encoder, worlds, table, taken, count))
+    },
+    /** The drawn frame's poses are on the GPU (`runtime/runtime.ts`, `syncTables`): its newcomers
+     *  take theirs; none in a frame no view was drawn in. */
+    posed() {
+      if (drawn) follows.posed()
     },
   })
 }

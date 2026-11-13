@@ -7,6 +7,7 @@ import type { WorldModels } from '../models/models.ts'
 import type { LoadedModel } from '../models/loadedModel.ts'
 import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import type { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
+import type { SlotHistories } from './poseSlots.ts'
 
 /** Rows a session composes on the GPU under their parent (`placement/compose/gpuCompose.ts`). */
 export type PoseComposer = {
@@ -37,6 +38,10 @@ export const NONE: readonly never[] = []
 /** A batch's runs of rows written, `[first, last]` pairs in `pairs` (`Engine.updatePlacementRuns`). */
 export type RowRunsSend = (rows: PlacementRows, pairs: ArrayLike<number>, runs: number) => void
 
+/** Rows `moves[2i]` of `rows` hold the instance row `moves[2i + 1]` held at the last write, -1 one
+ *  new to its slot, `count` pairs (`Engine.followPlacements`, `poseSlots.ts`). */
+export type RowFollowSend = (rows: PlacementRows, moves: ArrayLike<number>, count: number) => void
+
 /** Whoever owns rows the world writes: a batch, or a model's mesh. */
 export type RowsOwner = { readonly rows?: PlacementRows | null }
 
@@ -66,6 +71,9 @@ export type PoseState = {
   instances: Map<Object3D, ChangedRuns | null>
   /** Each one's marks, kept from frame to frame: none made anew for an object written again. */
   instanceMarks: WeakMap<Object3D, ChangedRuns>
+  /** The local each slot of an instanced mesh or a model's instances held at its last write, and
+   *  the drawn ones grouped by value (`poseSlots.ts`): what tells an instance that changed slot. */
+  slots: SlotHistories
   /** How each instanced mesh, or what each loaded model's rows take of it (`rootCasting`), the
    *  session composes cast when it was linked, and the distance it was drawn within
    *  (`maxDrawDistance`): a flip of either writes it whole. */
@@ -88,11 +96,14 @@ export type PoseState = {
 export const drawnAs = (state: PoseState, node: Object3D, shown: boolean) =>
   shown && !(state.held.size && state.held.has(node))
 
-/** What one `apply` writes the moved subtrees with: the seats, the models, the session's composer. */
+/** What one `apply` writes the moved subtrees with: the seats, the models, the session's composer,
+ *  and where the rows that took another row's instance are told (`poseSlots.ts`) — none outside a
+ *  frame's write. */
 export type PoseFrame = {
   seats: ReadonlyMap<Mesh, Seat>
   models: WorldModels
   composer: PoseComposer | undefined
+  follow?: RowFollowSend
 }
 
 /** Rows `from`..`to` of a batch were written: marked, each run sent before the next frame. */
