@@ -60,6 +60,24 @@ function rootOf(node: ts.Expression): ts.Expression {
 /** The reads of a table's or a list's part. */
 const PART_READS = new Set(['get', 'at'])
 
+/** `node` under the casts and parentheses that wrap it. */
+function skipCasts(node: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  )
+    node = node.expression
+  return node
+}
+
+/** The type of `node`'s value past `undefined`, and its name: `Map`, `WeakMap`, a class's. */
+function valueType(checker: ts.TypeChecker, node: ts.Expression) {
+  const type = checker.getNonNullableType(checker.getTypeAtLocation(node))
+  return { type, name: type.getSymbol()?.getName() }
+}
+
 /** The module variables `node` reaches: the one it names, else what the local `const` it names
  *  was made of — a module variable, a part of one (`const input = inputs.point`), either of two
  *  (`a ? x : y`, `x ?? y`) —, so a write through the local is a write to them. */
@@ -69,8 +87,7 @@ function moduleRoots(
   depth = 0,
 ): ts.VariableDeclaration[] {
   if (depth > 4) return []
-  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node))
-    return moduleRoots(checker, node.expression, depth)
+  node = skipCasts(node)
   if (ts.isConditionalExpression(node))
     return [node.whenTrue, node.whenFalse].flatMap((side) => moduleRoots(checker, side, depth))
   if (
@@ -87,7 +104,7 @@ function moduleRoots(
     ts.isCallExpression(node) &&
     ts.isPropertyAccessExpression(node.expression) &&
     PART_READS.has(node.expression.name.text) &&
-    typeName(checker, node.expression.expression) !== 'WeakMap'
+    valueType(checker, node.expression.expression).name !== 'WeakMap'
   )
     return moduleRoots(checker, node.expression.expression, depth)
   if (!ts.isIdentifier(node)) return []
@@ -143,39 +160,16 @@ function frameRecords(checker: ts.TypeChecker, files: readonly ts.SourceFile[]) 
   return kept
 }
 
-/** Whether `declaration`'s value is a module table: a `Map` or a `Set` made at its top. */
-function tableOf(declaration: ts.VariableDeclaration) {
-  const init = declaration.initializer
-  if (!init || !ts.isNewExpression(init) || !ts.isIdentifier(init.expression)) return undefined
-  return ['Map', 'Set'].includes(init.expression.text) ? init.expression.text : undefined
-}
-
 const LIST_ADDS = new Set(['push', 'unshift', 'splice', 'fill'])
 
-/** `node` under the casts and parentheses that wrap it. */
-function skipCasts(node: ts.Expression): ts.Expression {
-  while (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isNonNullExpression(node) ||
-    ts.isSatisfiesExpression(node)
-  )
-    node = node.expression
-  return node
-}
-
-/** The name of the type of `node`'s value, past `undefined`: `Map`, `WeakMap`, a class's. */
-const typeName = (checker: ts.TypeChecker, node: ts.Expression) =>
-  checker.getNonNullableType(checker.getTypeAtLocation(node)).getSymbol()?.getName()
-
-/** Whether `method` called on `target` keeps its arguments: a `Map`'s `set`, a `Set`'s `add`, a
- *  list's additions — never a `WeakMap`'s or a `WeakSet`'s, which hold nothing alive. */
-function fillsWith(checker: ts.TypeChecker, target: ts.Expression, method: string) {
-  const name = typeName(checker, target)
-  if (name === 'Map') return method === 'set'
-  if (name === 'Set') return method === 'add'
-  const type = checker.getNonNullableType(checker.getTypeAtLocation(target))
-  return LIST_ADDS.has(method) && (checker.isArrayType(type) || checker.isTupleType(type))
+/** Where `method` called on `target` keeps its arguments: in a table — a `Map`'s `set`, a `Set`'s
+ *  `add` —, in a list — its additions —, or nowhere: a `WeakMap` and a `WeakSet` hold none alive. */
+function keptBy(checker: ts.TypeChecker, target: ts.Expression, method: string) {
+  const { type, name } = valueType(checker, target)
+  if (name === 'Map') return method === 'set' ? 'table' : undefined
+  if (name === 'Set') return method === 'add' ? 'table' : undefined
+  const list = checker.isArrayType(type) || checker.isTupleType(type)
+  return list && LIST_ADDS.has(method) ? 'list' : undefined
 }
 
 /** `file:line` of `node` from the repository. */
@@ -220,14 +214,15 @@ function fileWrites(
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return
     const method = node.expression.name.text,
       target = node.expression.expression
-    if (!fillsWith(checker, target, method) || !node.arguments.some(objects)) return
-    // The module table itself, or a part of a module state: a table or a list it holds.
-    const whole = ts.isIdentifier(skipCasts(target)) && !!moduleVariable(checker, skipCasts(target))
+    const into = keptBy(checker, target, method)
+    if (!into || !node.arguments.some(objects)) return
+    // A module table itself, or a part of a module state: a table or a list it holds.
+    const bare = skipCasts(target)
+    const whole = into === 'table' && ts.isIdentifier(bare) && !!moduleVariable(checker, bare)
+    // One `frameRecord` puts back at every session's close keeps nothing past it.
     for (const declaration of moduleRoots(checker, target))
-      if (whole && tableOf(declaration))
-        writes.push({ key: keyOf(declaration), kind: 'table', at: site(node) })
-      else if (!kept.has(declaration))
-        writes.push({ key: keyOf(declaration), kind: 'record', at: site(node) })
+      if (!kept.has(declaration))
+        writes.push({ key: keyOf(declaration), kind: whole ? 'table' : 'record', at: site(node) })
   }
   visit(file)
   return writes
