@@ -14,6 +14,7 @@ import {
   ofLayerKind,
   pipelinesByVariant,
   stageDescriptors,
+  startedRanked,
   type BlendModePipelines,
   type FilteredProgram,
   type RankedPipelines,
@@ -555,15 +556,22 @@ const responsiveOf = (
     blends[cullOf(rank)].get(),
   )
 
-/** The layers' motion pipeline of a rank: the transmissive stages' where it transmits. */
+/** The layers' motion pipeline of a rank: the transmissive stages' where it transmits. None is waited
+ *  for (`startedRanked`): the pass goes without one still compiling, the image then following no
+ *  layer's motion; `start` compiles both kinds ahead. */
 const movedOf = (
   transmission: TransmitPipelines | undefined,
   blends: ReturnType<typeof movedPipelines>,
 ): RankedPipelines => {
-  const transmitted = transmission?.moved
-  return ofLayerKind(transmitted && ((rank) => transmitted.at(rank)), (rank) =>
-    blends()[cullOf(rank)].get(),
-  )
+  const transmitted = transmission?.moved,
+    own = startedRanked(blends)
+  return {
+    ...ofLayerKind(transmitted && ((rank) => transmitted.at(rank)), own.at),
+    start: () => {
+      own.start!()
+      transmitted?.start?.()
+    },
+  }
 }
 
 /** The holdout pipeline of a rank: the transmissive stages' where it transmits. */

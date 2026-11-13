@@ -3,6 +3,7 @@ import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
   cullPipelines,
   reflectedGroups,
+  startedRanked,
   type FilteredProgram,
   type TransmitPipelines,
 } from '../stagePipelines.ts'
@@ -215,7 +216,8 @@ export function createTransmitPipelines(
     dualModulate: dual ? modulate : undefined,
     coverage: ranked(stages.coverageOf),
     responsive: ranked(stages.responsiveOf),
-    moved: ranked(stages.movedOf),
+    // The layers' motion pass goes without a pipeline still compiling: none is waited for.
+    moved: startedRanked(stages.movedOf, transmitsRank),
     holdout: ranked(stages.holdoutOf),
     distortion: ranked(distortionOf, refractsRank),
     apply,

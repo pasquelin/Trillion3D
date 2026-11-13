@@ -48,10 +48,15 @@ export const COLOUR_ONLY: DrawViews = { colour: 0, responsive: -1 }
 
 const identity = () => Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 
-/** A view of `items` whose motion pipelines are `moved`, its images drawn one by one (`image`). */
-export function layerMotionScene(items: ReturnType<typeof layerAt>[], moved = READY) {
+/** A view of `items` whose motion pipelines `movedOn` makes on the device, its images drawn one by one
+ *  (`image`). */
+export function layerMotionScene(
+  items: ReturnType<typeof layerAt>[],
+  movedOn: (device: GPUDevice) => RankedPipelines = () => READY,
+) {
   installGpuGlobals()
   const kit = fakeDevice()
+  const moved = movedOn(kit.device)
   const blendState = Object.assign(createWebgpuBlendState(), {
     argsBuffer: kit.device.createBuffer({
       size: 4096,
