@@ -27,7 +27,8 @@ export const timedDevice = (supported = true) =>
   fakeDevice({ features: supported ? ['timestamp-query'] : [] })
 
 /** A timer on the timed device; `image(frame, passes)` encodes one image whose passes the
- *  device timed at `passes` (ms pairs) and submits it, its readback not yet landed. */
+ *  device timed at `passes` (ms pairs) and submits it, its readback not yet landed — the queue
+ *  told it took the image now where `taken` (`markSubmitted`). */
 export function timer(sampleEveryFrames = 1) {
   const f = timedDevice(),
     samples: GpuTimingSample[] = []
@@ -35,10 +36,11 @@ export function timer(sampleEveryFrames = 1) {
     sampleEveryFrames,
     onSample: (sample) => void samples.push(sample),
   })
-  const image = (frame: number, passes: [number, number][]) => {
+  const image = (frame: number, passes: [number, number][], taken = false) => {
     const encoder = timing.createEncoder(frame)
     for (const _ of passes) encoder.beginComputePass({ label: 'pass' }).end()
     encoder.finish()
+    if (taken) timing.markSubmitted(encoder)
     const sampled = timing.isSampled(encoder)
     // Its readback: where its part's timestamps were copied, into the buffer the ring gave it.
     const copy = sampled ? f.copies.at(-1) : undefined
@@ -73,6 +75,7 @@ export function timedSession({
       rules: {},
       steered: false,
       observe() {},
+      untimed() {},
       noteCpu() {},
       frameIntervalMs: 2 * HZ120,
       refreshMs: HZ120,
@@ -145,11 +148,13 @@ export function outside(session: Session, begin: number, end: number) {
   return work.timed
 }
 
-/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted. */
-export function sampledImage({ f, rt }: Session, begin: number, end: number) {
+/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted — the queue
+ *  told it took the image now where `taken` (`markSubmitted`). */
+export function sampledImage({ f, rt }: Session, begin: number, end: number, taken = false) {
   const timer = rt.timing.gpuTiming!
   const encoder = timer.createEncoder(rt.run.frame)
   finishTimed(f, encoder, ns(begin, end))
+  if (taken) timer.markSubmitted(encoder)
   timer.submitted(encoder, {})
 }
 

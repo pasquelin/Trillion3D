@@ -295,17 +295,19 @@ function paceOf(ring: Rows, span: RowSpan, refreshMs: number | null): Cadence['p
   const spacing = word(FRAME_WORD.paceSpacing),
     spacings = wordOf(ring, span, FRAME_WORD.paceSpacing, false)
   if (!Number.isFinite(spacing)) return null
-  const reading = {
+  const untimed = word(FRAME_WORD.paceUntimed),
+    reading = {
       gpuMean: word(FRAME_WORD.paceGpuMean),
       gpu: word(FRAME_WORD.paceGpu),
       cpuMean: word(FRAME_WORD.paceCpuMean),
       cpu: word(FRAME_WORD.paceCpu),
       work: word(FRAME_WORD.paceWork),
+      untimed: finiteOrNull(untimed),
     },
     slots = word(FRAME_WORD.paceSlots),
     slotted = (slots & 1) === 1,
     lateShare = finiteOrNull(word(FRAME_WORD.paceLateShare))
-  const read = { ...reading, gpuAt: 0, gpuHighAt: 0 }
+  const read = { ...reading, untimed, gpuAt: 0, gpuHighAt: 0 }
   return {
     spacing,
     spacingLow: minOf(spacings),
@@ -336,8 +338,9 @@ function lateAnswers(ring: Rows, span: RowSpan) {
 
 /** What spaced the images of the frames of `span` (`TimeWindow.cadence`): the loop's running
  *  totals gained over them (`tallyOf`), the drawn frames, the device's answers — one clock step
- *  each, the late ones the GPU time's bound `gpuBoundMs` more — and the pace (`paceOf`); `null`
- *  across two sessions or with no total filed. */
+ *  each, the late ones the GPU time's bound `gpuBoundMs` more —, the device's own time before each
+ *  image queued behind the one before (`untimedMs`, the GPU time's bound each), and the pace
+ *  (`paceOf`); `null` across two sessions or with no total filed. */
 function cadenceOf(
   ring: Rows,
   span: RowSpan,
@@ -363,6 +366,7 @@ function cadenceOf(
     heldSubmitMs: timed > 0 ? gained(FRAME_WORD.heldSubmitMs) / timed : null,
     answerMs: timeStat(wordOf(ring, span, FRAME_WORD.answerMs, true), clockMs),
     answerLateMs: timeStat(lateAnswers(ring, span), clockMs + gpuBoundMs),
+    untimedMs: timeStat(wordOf(ring, span, FRAME_WORD.untimedMs, true), gpuBoundMs),
     pace: paceOf(ring, span, refreshMs),
   }
 }

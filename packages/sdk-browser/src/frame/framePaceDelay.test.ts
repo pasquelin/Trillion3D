@@ -45,6 +45,7 @@ function lawDelay(cost: number) {
     cpu: 0,
     gpuAt: 0,
     gpuHighAt: 0,
+    untimed: Number.NaN,
   }
   return delayOf(
     choose(reading, HZ120, FRAME_MARGIN_MS, true, true, MOST, { spacing: 1, late: false }),

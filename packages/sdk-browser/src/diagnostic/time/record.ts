@@ -58,10 +58,12 @@ export const CADENCE_WORDS = [
  * differences it sums, the image timer's tallies of sampled and dropped images, then what its
  * samples bring when they land: its image's GPU time, its work outside the images' and the
  * device's idle before its image at most, with the spans of the work timed taken off it
- * (`Timeline`); the time from its main image's submit to the device's work-done answer, as it
- * lands; the loop's cadence totals at its end (`CADENCE_WORDS`), and its pace as it stood: the
- * spacing, the delay, the share of its window's frames late, its reading (the GPU's mean and high,
- * the CPU's, the frames' mean work) and whether its images go at their slot (1) and are the only
+ * (`Timeline`), and that idle again where its image was queued behind the one before
+ * (`untimedMs`: the device's own time beyond the timed spans); the time from its main image's
+ * submit to the device's work-done answer, as it lands; the loop's cadence totals at its end
+ * (`CADENCE_WORDS`), and its pace as it stood: the spacing, the delay, the share of its window's
+ * frames late, its reading (the GPU's mean and high, the CPU's, the frames' mean work, the
+ * device's own time beside an image) and whether its images go at their slot (1) and are the only
  * ones the loop draws (2). Then its bound row (`CPU_STEP`, from `BOUNDS_AT`), NaN where it filed
  * none. NaN unmeasured, every word.
  */
@@ -84,6 +86,7 @@ export const FRAME_WORD = ranksOf([
   'outsideMs',
   'idleMs',
   'idleSpans',
+  'untimedMs',
   'answerMs',
   ...CADENCE_WORDS,
   'paceSpacing',
@@ -94,6 +97,7 @@ export const FRAME_WORD = ranksOf([
   'paceCpuMean',
   'paceCpu',
   'paceWork',
+  'paceUntimed',
   'paceSlots',
 ])
 /** Where a frame's bound row starts in its row. */

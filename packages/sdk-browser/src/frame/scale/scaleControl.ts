@@ -3,6 +3,7 @@ import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
 import {
   createFlight,
   paceTick,
+  paceUntimed,
   presentsAfter,
   slotPace,
   timesEvery,
@@ -86,6 +87,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
     if (refresh.settled && gap >= 1.5 * period && gap < PAUSE_MS)
       tally[CADENCE.missedTicks] += Math.round(gap / period) - 1
   },
+  /** The device's own time between two chained images, ms, as the GPU timer read it (`untimedMs`):
+   *  what the pace weighs a whole spacing's give on (`../framePace.ts` `paceUntimed`). */
+  untimed: (ms: number) => paceUntimed(cap.pace, ms),
   /** The pace itself, which a frame's row files as it stands (`../loop/cadenceTally.ts`). */
   get pace() {
     return cap.pace

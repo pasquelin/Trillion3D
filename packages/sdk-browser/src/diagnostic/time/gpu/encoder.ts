@@ -15,7 +15,8 @@ export const READBACKS = 2
 /** What an image's readback says of it, filled when the image closes (`closeImage.ts`): its frame,
  *  the round it opened in (`TimingState.round`), whether it was sampled for the readers alone
  *  (`readerOnly`: no sample the engine consumes), its passes, the bytes its timestamps take, and
- *  its metadata. */
+ *  its metadata; when the queue took its first part, ms on the CPU clock (`markSubmitted`), NaN
+ *  before — the time its work could begin at on an idle device (`Timeline.read`). */
 export type TimedRead = {
   frame: number
   round: number
@@ -23,6 +24,7 @@ export type TimedRead = {
   entries: TimingEntry[]
   used: number
   metadata: Record<string, unknown>
+  submittedAt: number
 }
 
 /** The timestamps' sets, the buffer they resolve through, and the ring an image's timestamps come
