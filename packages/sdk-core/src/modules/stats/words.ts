@@ -558,7 +558,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'view.taa-rejection': word(
     'TAA rejection',
-    'How much history each pixel keeps — white: history kept, black: rejected (a change of shading, off screen).',
+    'How much history each pixel keeps — red: against a change of shading, green: against the stretch of a fast motion, blue: what is kept of both. White: history kept, black: off screen.',
   ),
   'view.taa-validity': word(
     'TAA history',
