@@ -1,7 +1,7 @@
 // The light held after what moved (`temporalWgsl.ts`, `spLightHeld`): for the seven images after the fast update last ran, counted down
-// whatever the hold does, the history is held to the fresh light round the pixel and its count cut by how far that moved it, so the darkness
-// a passing car left on the road goes as the fresh light leaves it; while the fast update runs its own law holds the history, and a pixel
-// it did not reach for that long is never held.
+// whatever the hold does, the history is held to the fresh light round the pixel (a probe's spacing round it) and its count cut by how far
+// that moved it, so the darkness a passing car left on the road goes as the fresh light leaves it, never one image's probe noise; while the
+// fast update runs its own law holds the history, and a pixel it did not reach for that long is never held.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -92,6 +92,33 @@ test('a pixel whose probes see a dynamic object standing still at every image is
     assert.ok(Math.abs(pixel.light[0]! - (kept.light + 1) / 2) < 0.02, `image ${image}: a half, unheld (${pixel.light})`)
     kept = keptOf(pixel)
   }
+})
+
+/** A held road pixel (three images left to hold) whose history settled at `kept` (five images), under the fresh light `light` of a texel:
+ *  its own and its eight next texels' (`near`), the others' (`far`). */
+const heldUnder = (kept: number, light: (t: number[], near: boolean) => number[]) =>
+  temporalPixel({
+    ...ROAD,
+    fresh: light([10, 10], true),
+    around: (t) => light(t, Math.max(Math.abs(t[0]! - 10), Math.abs(t[1]! - 10)) <= 1),
+    kept: { light: [kept, kept, kept], occlusion: [0, 1, 0, 0.6], counts: [5, 0, LONGEST], hold: 3 },
+  })
+const grey = (c: number, read = 0.004) => [c, c, c, read]
+
+test('the probes’ noise of one image never restarts a held history: its range is taken a probe’s spacing round the pixel, over other probes', () => {
+  // This image the probes the pixel reads are 8 % bright over all their footprint, its eight next texels with it; a probe's spacing away
+  // the probes round them are 8 % dark to the left and bright to the right. Ranged over the next texels the settled 1 lay outside and was
+  // cut, the light shown this image's 1.08: a cloud of the probes' noise wherever it happened.
+  const pixel = heldUnder(1, (t, near) => grey(near ? 1.08 : t[0]! < 10 ? 0.92 : 1.08))
+  assert.ok(pixel.frames > 5, `its count grows: ${pixel.frames}`)
+  assert.ok(Math.abs(pixel.light[0]! - (1 + 0.08 / 7)) < 0.02, `a seventh of the new light: ${pixel.light}`)
+})
+
+test('a held history is ranged over the texels that read the probes alone: one that read none (the sky past the kerb) widens nothing', () => {
+  // The car's darkness, 0.5, kept; the road lit at 1 all round but for one texel a spacing up and left that read no probe (zero).
+  const pixel = heldUnder(0.5, (t, near) => (!near && t[0]! < 10 && t[1]! < 10 ? grey(0, 0) : grey(1)))
+  assert.equal(pixel.frames, 0, 'cut whole: the zero is no light of the probes')
+  assert.ok(Math.abs(pixel.light[0]! - 1) < 0.02, `the road again: ${pixel.light}`)
 })
 
 test('a still pixel no moving light reaches is never held: a history far from the fresh light round it blends at an eleventh, its count whole', () => {
