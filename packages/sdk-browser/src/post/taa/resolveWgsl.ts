@@ -395,18 +395,20 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * magnification's in green, the share applied, `1 − minRejection`, their least, in blue (2,
  * `rejectionShown`) —, the validity written (3), or an analysis view, the factors that can take a
  * texel's history away, and the responsiveness each pixel carries (4 to 9, `FIRST_ANALYSIS_VIEW`);
- * the analysis and the weights are those of the beauty image. The `viewed` program stores it to the
- * view's own target (`viewOut`, at the history's size) and the frame as the beauty writes it: the
- * view shows the page's own histories image after image. The others put it in place of the colour,
- * which the colour history then holds and the view's next images blend against — where the speed
- * clamp binds, the contrast that lifts it (`stable`) compares the view's grey with the image, so
- * the validity's view shows more than the beauty holds —: what the pass runs while the `viewed`
- * one compiles, or where the device binds no storage texture more (`resolve.ts`). Off, a uniform
- * branch never taken.
+ * the analysis is the beauty image's. The `viewed` program stores it to the view's own target
+ * (`viewOut`, at the history's size) and the frame as the beauty writes it, its weights the
+ * beauty's: the view shows the page's own histories image after image. The others put it in place
+ * of the colour, which the colour history then holds and the next images blend against, whatever
+ * the view: the weights are then the view's own — where the speed clamp binds, the contrast that
+ * lifts it (`stable`) compares the view's output with the image, and the validity's view shows more
+ * than the beauty holds —: what the pass runs while the `viewed` one compiles, or where the device
+ * binds no storage texture more (`resolve.ts`). Off, a uniform branch never taken.
  *
  * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
  * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
- * the kernel's five colour loads.
+ * the kernel's five colour loads. On the grid of 2 × 2 the rejection is three reads of one
+ * footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear tap, a gather of the
+ * four's bits —, 16 bytes the tap fetches, on every image; twice with the field.
  */
 export const taaResolveShader = (
   filtered = false,
