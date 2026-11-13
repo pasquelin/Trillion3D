@@ -5,6 +5,7 @@ import type { StatsCorner } from './panel/layout.ts'
 import type { MountedStats, StatsInstruments } from './panel/panel.ts'
 export type { StatsCorner } from './panel/layout.ts'
 export type { StatsInstruments, StatsInstrumentsReport } from './panel/panel.ts'
+export type { DrawnQuality } from './drawnQuality.ts'
 export type {
   CaptureCut,
   CaptureOptions,
