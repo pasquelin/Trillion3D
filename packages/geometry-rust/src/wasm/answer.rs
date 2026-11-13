@@ -2,9 +2,15 @@
 use super::*;
 use crate::dag::assembly::PartParent;
 use crate::runtime::{Cut, CutPage};
+use trillion3d_page_codec::encode::deformation::UnknownJoints;
 
-/// The answer of `cut` and of an assembly's `parents`, laid as the module's documentation says.
-pub(super) fn answer(cut: &Cut, parents: &[Option<PartParent>]) -> Vec<u8> {
+/// The answer of `cut`, of an assembly's `parents` and of the weights its request's skin named on
+/// joints it does not have (`unknown`), laid as the module's documentation says.
+pub(super) fn answer(
+    cut: &Cut,
+    parents: &[Option<PartParent>],
+    unknown: Option<&UnknownJoints>,
+) -> Vec<u8> {
     let (pages, groups) = (&cut.pages, &cut.groups);
     let mut head = [0u32; CUT_HEADER_WORDS];
     head[header::VERSION] = CUT_VERSION;
@@ -21,6 +27,10 @@ pub(super) fn answer(cut: &Cut, parents: &[Option<PartParent>]) -> Vec<u8> {
     head[header::BALLS] = cut.reach.balls.joints.len() as u32;
     head[header::TARGETS] = cut.reach.targets.len() as u32;
     head[header::STILL] = cut.reach.balls.still.map_or(0, |b| b.len() as u32);
+    if let Some(unknown) = unknown {
+        head[header::UNKNOWN_JOINT] = unknown.highest + 1;
+        head[header::UNKNOWN_WEIGHTS] = unknown.weights as u32;
+    }
     if let Some(cover) = &cut.cover {
         head[header::COVER_VERTICES] = (cover.positions.len() / 3) as u32;
         head[header::COVER_CORNERS] = cover.indices.len() as u32;

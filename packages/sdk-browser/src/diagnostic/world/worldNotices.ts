@@ -91,6 +91,26 @@ export function noticeMissingVertices(notices: Pick<WorldNotices, 'onceOf' | 'sa
 }
 
 /**
+ * Mesh `mesh`, whose vertices weigh joints past the `joints` of the skeleton it is drawn through:
+ * its cut left those weights out, each vertex weighed by the joints it has, as the compiler leaves
+ * them out of a model (`SKIN_JOINT_UNKNOWN`), `unknown` saying the highest such joint and how many
+ * weights went. Said once a cut, on `skin-joint-unknown`.
+ */
+export function noticeUnknownJoints(
+  notices: Pick<WorldNotices, 'say'>,
+  mesh: Mesh,
+  joints: number,
+  unknown: { joint: number; weights: number },
+) {
+  const name = noticeName(mesh)
+  notices.say(
+    'skin-joint-unknown',
+    `Mesh "${name}": its vertices weigh joints up to ${unknown.joint}, past the ${joints} of its skeleton: those ${unknown.weights} weights are left out`,
+    { kind: 'warning', code: 'SKIN_JOINT_UNKNOWN', mesh: name, joints, ...unknown },
+  )
+}
+
+/**
  * What the session running cannot take in place, said by name on `content-refused`: `what` is the
  * content (a batch, a model, a partition's rows, a picture), `reason` the limit it met — the
  * catalogue's keys, a pool the device refuses, a pass it refuses. The session goes on drawing what

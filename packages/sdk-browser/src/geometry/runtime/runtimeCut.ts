@@ -132,6 +132,11 @@ async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
     : undefined
   const pages = readPages(answer, pageCount, { pageWords, pageFloats, corners, geometryAt })
   const groups = readGroups(groupCount, { groupWords, groupFloats, lists })
+  // The weights its skin named on joints the skin does not have, left out (`leave_unknown_joints`).
+  const unknown = head[HEADER.UNKNOWN_JOINT]
+  const unknownJoints = unknown
+    ? { joint: unknown - 1, weights: head[HEADER.UNKNOWN_WEIGHTS] }
+    : undefined
   return {
     pages: await Promise.all(pages),
     groups,
@@ -139,6 +144,7 @@ async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
     ...(parents && { parents }),
     ...(deformation && { deformation }),
     ...(roots && { roots }),
+    ...(unknownJoints && { unknownJoints }),
   }
 }
 
@@ -285,6 +291,7 @@ export async function cutDrawnTriangles(
       if (module.runtime_cut(request, flags, meta) !== 0) refused(read())
       return takeHeld(module, [read()[0]])[0]
     },
+    drawn.deformation?.skinJoints,
   )
   return readCut(answer)
 }

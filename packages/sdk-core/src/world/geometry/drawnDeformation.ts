@@ -8,6 +8,10 @@ export type DrawnDeformation = {
   influences?: number
   joints?: Float32Array
   weights?: Float32Array
+  /** The joints of the skeleton a skinned mesh is drawn through, where one is known: its cut
+   *  leaves out a weight on a joint past them and tells it, as the compiler does
+   *  (`SKIN_JOINT_UNKNOWN`). */
+  skinJoints?: number
   targets: { positions: Float32Array; normals: Float32Array }[]
 }
 
@@ -28,8 +32,9 @@ export function morphDelta(g: Geometry, name: string, t: number, vertex: number,
   return readComponent(g, target, vertex, c) - rest
 }
 
-/** Setup-time extraction only: animation uploads palettes and weights, never these vertices. */
-export function drawnDeformation(g: Geometry, drawn: DrawnTriangles | null) {
+/** Setup-time extraction only: animation uploads palettes and weights, never these vertices. A skin
+ *  keeps the joints of the skeleton it is drawn through (`skinJoints`), where one is known. */
+export function drawnDeformation(g: Geometry, drawn: DrawnTriangles | null, skinJoints?: number) {
   if (!drawn) return null
   const count = drawn.positions.length / 3
   const source = (v: number) => drawn.sourceVertices?.[v] ?? v
@@ -56,7 +61,14 @@ export function drawnDeformation(g: Geometry, drawn: DrawnTriangles | null) {
   })
   const joints = list(false),
     weights = list(true)
+  const skinned = !!joints && !!weights && skinJoints !== undefined
   if ((joints && weights) || targets.length)
-    drawn.deformation = { joints, weights, targets, influences: skin.width }
+    drawn.deformation = {
+      joints,
+      weights,
+      targets,
+      influences: skin.width,
+      ...(skinned && { skinJoints }),
+    }
   return drawn
 }

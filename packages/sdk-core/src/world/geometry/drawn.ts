@@ -27,13 +27,15 @@ export interface DrawnTriangles {
   spriteRadius?: number
 }
 type V3 = [number, number, number]
-/** The material and object fields that change what a mesh draws (`drawnTriangles`). */
+/** The material and object fields that change what a mesh draws (`drawnTriangles`); `skinJoints`
+ *  the joints of the skeleton a skinned mesh is drawn through (`DrawnDeformation.skinJoints`). */
 type DrawnOptions = {
   size?: number
   wireframe?: boolean
   flat?: boolean
   dashed?: boolean
   center?: readonly [number, number]
+  skinJoints?: number
 }
 /**
  * What a mesh draws, as triangles: the engine rasterises triangles alone, so a point is a small
@@ -89,7 +91,7 @@ function drawTriangles(
 }
 /** Drawn triangles with their original deformation attributes preserved. */
 export function drawnTriangles(geometry: Geometry, reading: Primitive, options: DrawnOptions = {}) {
-  return drawnDeformation(geometry, drawTriangles(geometry, reading, options))
+  return drawnDeformation(geometry, drawTriangles(geometry, reading, options), options.skinJoints)
 }
 /** List `name` of `g`, `width` numbers for each of its first `n` vertices as the page
  *  cutter reads them, a missing component 1: into `out` when given; null when it holds fewer. */

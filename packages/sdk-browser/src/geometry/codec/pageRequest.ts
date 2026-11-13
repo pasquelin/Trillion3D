@@ -140,8 +140,10 @@ function pageSources(columns: Columns, targets: readonly PageTarget[], vertices:
  * Runs `send` over the request block of `sourceIndices` and `attributes` (`REQUEST_WORDS`, then its
  * answer's `META_WORDS`), the block the page encoder (`encode_page`) and the run-time cut
  * (`runtime_cut`) both read: the columns present, the skin side by side per vertex, each morph
- * target's positions and normals. `send` gets the block's offset and that of its answer, and reads
- * that answer through `arena.blocks()` again: the module allocates, and may have grown its memory.
+ * target's positions and normals, and the joints of the skin the triangles are drawn through
+ * (`skinJoints`, none where none is known), past which the module leaves a weight out. `send` gets
+ * the block's offset and that of its answer, and reads that answer through `arena.blocks()` again:
+ * the module allocates, and may have grown its memory.
  */
 export function withPageRequest<T>(
   module: SdkWasm,
@@ -150,6 +152,7 @@ export function withPageRequest<T>(
   positionPrecision: number,
   targets: readonly PageTarget[],
   send: (request: number, meta: number, answer: () => Uint32Array) => T,
+  skinJoints?: number,
 ): T {
   const position = attributes.POSITION
   if (!position || position.itemSize !== 3 || !position.array.length)
@@ -181,6 +184,7 @@ export function withPageRequest<T>(
     request[REQUEST.INFLUENCES] = skin?.influences ?? 0
     request[REQUEST.TARGET_COUNT] = targets.length
     request[REQUEST.TARGETS] = targets.length ? table.offset : 0
+    request[REQUEST.SKIN_JOINTS] = skinJoints === undefined ? 0 : skinJoints + 1
     const answer = () =>
       (arena.blocks()[0].view as Uint32Array).subarray(REQUEST_WORDS, REQUEST_WORDS + META_WORDS)
     return send(head.offset, head.offset + REQUEST_WORDS * 4, answer)
