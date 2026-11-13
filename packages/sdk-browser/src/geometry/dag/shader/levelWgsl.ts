@@ -10,6 +10,7 @@ import {
   type DescentShape,
 } from './descentShape.ts'
 import { DAG_ASKING_WGSL } from './askingWgsl.ts'
+import { DAG_HELD_WORDS_WGSL } from './heldWordsWgsl.ts'
 
 /**
  * Level-by-level descent of the cut hierarchy, and the subtree pruning it allows.
@@ -94,7 +95,9 @@ fn levelStep(src:u32,s:u32){
   atomicStore(&work[queueStartWord(dst)],queueAfter(src));
  }
  if(s>=queueHeld(src)){return;}
-${cameraCut(shape, 'levels')} let at=queueEntry(src,s);
+${cameraCut(shape, 'levels')} // What no kernel of a level writes, held for the thread's boxes and appends (\`heldWordsWgsl.ts\`).
+ heldPass=atomicLoad(&work[passWord()]);heldDst=dst;heldAfter=queueAfter(src);
+ let at=queueEntry(src,s);
  let entry=flagAt(at);
  if(entry==NO_INDEX){return;}
  let w=${shape.asking ? 'readAsking(flagAt(at+1u))' : 'flagAt(at+1u)'};${shape.views ? '\n descentView=flagAt(at+2u);' : ''}
@@ -240,6 +243,7 @@ export const dagLevelWgsl = (shape: DescentShape) =>
         NO_INDEX,
         DAG_MARK_OF_WGSL,
         DAG_PAGE_BASE_OF_WGSL,
+        DAG_HELD_WORDS_WGSL,
       ],
       ...(shape.asking ? [DAG_ASKING_WGSL] : []),
     ],
