@@ -301,8 +301,11 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // fast update cuts it as it cuts the light's — an occlusion kept in no history (its temporal filter off) too: settled at rest, young where the light is cut.
  let clamps=occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL)&&sp.occlusion.w>0.0;
  var occlusionFrames=0.0;
+ // The deviation of the occlusion the history has held (\`spHistoryKept\`'s fourth): the noise its images have seen.
+ var keptDeviation=0.0;
  if(kept.held>0.0){
   let before=spHistoryKept(h);
+  keptDeviation=before.w;
   fast=saturate(abs(freshLight.a)*sp.motion.y);
   fast=saturate(min((fast-0.2)/0.8,sp.motion.z));
   amount=fast;
@@ -311,7 +314,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   occlusionFrames=select(frames,min(before.z+1.0,longest),clamps);
  }
  let clamped=kept.held>0.0&&spFlag(SP_FLAG_FAST_UPDATE_CLAMP)&&fast>0.0;
- // @cut history keep: if(frames+amount+fast+select(0.0,1.0,clamped)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
+ // @cut history keep: if(frames+amount+fast+keptDeviation+select(0.0,1.0,clamped)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
 
 /** The temporal kernel's light, rough specular, back and occlusion as the pixel's own, before the blend with the history. */
 const spTemporalOwn = ` let reading=freshLight.a>0.0&&fresh.valid;
@@ -336,6 +339,8 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
  let hooded=(clamps&&kept.held>0.0)||(occluded&&spFlag(SP_FLAG_YOUNG_HISTORY)&&occlusionFrames<spYoungSettled());
  var hood=array<vec4f,2>(vec4f(0.0),vec4f(0.0));
  if(hooded){hood=spOcclusionHood(pick,local,s);}
+ // The deviation kept beside the counts: this image's neighbourhood's, or, where the clamp holds a history, the one that history has held.
+ var deviation=hood[1].w;
  if(kept.held>0.0){
   var history=kept.light;
   var historyRough=kept.rough;
@@ -346,7 +351,10 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    historyRough=clamp(historyRough,range[2],range[3]);
   }
   if(clamps){
-   let spread=hood[1]*sp.occlusion.w;
+   // The box's amount is never narrower than the noise the history has seen: nine samples of a noise bounded at the open sky (a flat
+   // road, a wall) often hold one value, and their box then has no width while the history holds the noise's mean, a step or two
+   // under that value — it was clamped and its count cut at a still view, at random pixels, image after image.
+   let spread=vec4f(hood[1].xyz,max(hood[1].w,keptDeviation))*sp.occlusion.w;
    let unclamped=historyOcclusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
    // A history the clamp moved holds this image's neighbourhood, not its images: past a dead zone of the box's own spread (and a step of
@@ -358,7 +366,11 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   light=mix(history,light,share);
   rough=mix(historyRough,rough,share);
   back=mix(kept.back,back,share);
-  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,longest,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
+  let occlusionShare=spShareOf(occlusionFrames,longest,trusted);
+  occlusion=select(occlusion,mix(historyOcclusion,occlusion,occlusionShare),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
+  // The history's deviation takes this image's squared deviation at the share its occlusion takes this image's: the root of their mean
+  // over the images it holds, this image's alone where the count was cut.
+  if(clamps){deviation=sqrt(mix(keptDeviation*keptDeviation,deviation*deviation,occlusionShare));}
 ${gi ? '  gathered=mix(spKeptGi(h),gathered,share);\n' : ''} }else if(!reading){
   light=vec3f(0.0);
 ${gi ? '  gathered=vec3f(0.0);\n' : ''}
@@ -376,7 +388,9 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   spBentPack(direction*clamp(occlusion.w,1.0/255.0,1.0)));
  // @cut pack keep: if(f32(word.x^word.y^word.z^word.w)+select(0.0,1.0,noHistory)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  textureStore(historyOut,at,select(word,vec4u(0u),noHistory));
- let neighbourhood=select(0u,spDeviationOf(hood[1].w)|spHoodMeanOf(hood[0].w),hooded);
+ // The deviation rounded either way by the pixel's blue noise: a mean kept in eight bits and taking a share of an eleventh would never
+ // move by less than half a step.
+ let neighbourhood=select(0u,spDeviationOf(deviation+(dither-0.5)/255.0)|spHoodMeanOf(hood[0].w),hooded);
  let code=spAsideOf(select(spFramesOf(frames,amount,occlusionFrames)|neighbourhood,0u,noHistory));
 ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0));\n' : ''} textureStore(shadingOut,at,vec4u(spShadingPack(s.N,s.foliage),code,0u,0u));
  textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
@@ -398,8 +412,10 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * history of the light and of the rough specular is held to the range of the eight pixels round the pixel's integration (every one, those that read
  * no probe included) meanwhile where the setting asks (`SP_FLAG_FAST_UPDATE_CLAMP`). The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
- * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
- * followed, not ghosted. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
+ * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal), the amount's deviation never
+ * under the one the history has held (the root of the mean of its neighbourhood's squared deviations over the images it holds, kept
+ * beside its counts): an occlusion that moved is followed, not ghosted, and a still one's noise, whose nine samples of an image may hold
+ * one value, never collapses the box. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
  * never cut by the fast update (`spShareOf` of each count, the same rule where the new sample is no reading): near a moving object the light's
  * history is cut to an image or two, its occlusion's is not; an occlusion kept in no history (`screenProbeOcclusionTemporal` off) counts as the
  * light does, so that a still view's raw search is shown as before and the young history's filter takes it where the light is cut. The pixel's normal with its kind, the frames its light now holds with the amount of fast
@@ -408,9 +424,10 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * normal). Where the integration applied the occlusion to the light already (`screenProbeShortRangeAOApplyDuringIntegration`) the history keeps no
  * occlusion: its amount is one. A pixel on no lit surface keeps no light. Where the history is young the frames word sets the pixel's
  * words aside (`spAsideOf`, `SP_ASIDE`) and its tile is listed (`spMarkYoung`) for the young history's filter (`youngWgsl.ts`), which
- * alone writes over them; the mean and the deviation of the amount of the occlusion's neighbourhood are kept beside the frames
- * (`spHoodMeanOf`, `spDeviationOf`) wherever it is taken: where the clamp holds a history, and wherever the occlusion is young — a pixel
- * with no history too, which the filter's neighbours must agree with from its first image.
+ * alone writes over them; the mean of the amount of the occlusion's neighbourhood and its deviation (the history's, where the clamp
+ * holds one; rounded either way by the pixel's blue noise) are kept beside the frames (`spHoodMeanOf`, `spDeviationOf`) wherever it is
+ * taken: where the clamp holds a history, and wherever the occlusion is young — a pixel with no history too, which the filter's
+ * neighbours must agree with from its first image.
  */
 const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
   wgslBlock(
