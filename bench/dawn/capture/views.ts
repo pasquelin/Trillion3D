@@ -4,6 +4,59 @@
 // nothing drawn between two of them. A capture never draws a frame of its own: one would advance the
 // clocks and feed the temporal histories at a standing pose. Several views are several plays, each
 // reaching the same instants on the deterministic mode; both sides of an A/B draw the same view.
+// A view drawn on the page's own clock (`--view-clock real`) reaches no instant twice: what it
+// shows is what a browser's frames show, a defect the deterministic mode never draws among them.
+
+/** The clock a view's plays draw on (`--view-clock`): `fixed`, the deterministic mode — the world
+ *  living one step a frame, every answer of the device landed before the next —, the default;
+ *  `real`, the page's own — the bench's display timestamps, its loading's included, the device
+ *  answering in its own time, as a browser's (#1598). */
+export type ViewClock = 'fixed' | 'real'
+
+/** The clock `--view-clock` names for a run drawn in `view`; refused by name without a view, in a
+ *  ghost run (whose plays are held to each other on one step), or for a clock it is not. */
+export function readViewClock(
+  text: string | undefined,
+  view: string | undefined,
+  ghost: boolean,
+): ViewClock {
+  if (text === undefined) return 'fixed'
+  if (!view) throw new Error('usage: --view-clock is the clock a --view run draws on')
+  if (text !== 'fixed' && text !== 'real')
+    throw new Error(`BENCH_VIEW: --view-clock ${text}: fixed or real`)
+  if (text === 'real' && ghost)
+    throw new Error('BENCH_VIEW: --view-clock real: a ghost run is held image by image on one step')
+  return text
+}
+
+/** Whether a play's world lives on the deterministic mode's fixed step (`BENCH_FIXED_STEP_MS`,
+ *  `../runs/openPlay.ts`): a ghost run's, and a view's unless drawn on the page's clock. */
+export function fixedStepAsked(play: { ghost: unknown; view: string | null; viewClock: string }) {
+  return play.ghost !== null || (play.view !== null && play.viewClock !== 'real')
+}
+
+/** Why a view cannot be drawn along `segments` on `clock`, `null` where it can: the deterministic
+ *  mode lives one step a frame, which a parity path drawn at a rate of its own never takes; the
+ *  page's clock takes the path's rate. */
+export function viewPathRefusal(
+  view: string | null,
+  clock: ViewClock,
+  segments: readonly { track?: unknown }[],
+) {
+  if (!view || clock === 'real' || !segments.some(({ track }) => track)) return null
+  return 'BENCH_VIEW: --view plays on a fixed step; a parity path keeps its own rate (--view-clock real draws it on the page clock)'
+}
+
+/** The images of a view's play its per-image log reads from the world's first (`--view-log`,
+ *  `viewLog.ts`), 0 none; refused by name without a view or for no whole number from 1. */
+export function readViewLog(text: string | undefined, view: string | undefined) {
+  if (text === undefined) return 0
+  if (!view) throw new Error('usage: --view-log reads the images of a --view run')
+  const images = Number(text)
+  if (!Number.isInteger(images) || images < 1)
+    throw new Error(`BENCH_VIEW: --view-log ${text}: a whole number of images from 1`)
+  return images
+}
 
 /** The view a run's plays draw, from `--view`; `null` the image the page draws. */
 export function readView(text: string | undefined) {

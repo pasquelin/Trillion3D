@@ -2,8 +2,19 @@
 // capture, and a view the engine has not refused by name; nothing is drawn at a capture (#1598).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawView, readView, viewRefusal } from './views.ts'
+import {
+  drawView,
+  fixedStepAsked,
+  readView,
+  readViewClock,
+  readViewLog,
+  viewPathRefusal,
+  viewRefusal,
+} from './views.ts'
 import { benchOptions } from '../runs/options.ts'
+
+/** A bench scene the options find. */
+const PAGE = 'an-open-world-of-every-cost'
 
 test('a run names one view; several views are several runs', () => {
   assert.equal(readView(undefined), null)
@@ -46,4 +57,51 @@ test('a view is refused where the plays take no capture to read it from', () => 
   ])
     assert.match(viewRefusal(values) ?? '', /^BENCH_VIEW: --view is read from captures/)
   assert.throws(() => benchOptions(['p.html', '--ab', 'a', 'b', '--view', 'x']), /BENCH_VIEW/)
+})
+
+// Mutants, each red here: the page's clock still refused a parity path (`viewPathRefusal` reading
+// no clock); a clock taken without a view (`readViewClock` without its `!view` refusal); a view on
+// the page's clock still put on the fixed step (`fixedStepAsked` reading no clock).
+test('a view drawn on the page clock (`--view-clock real`) lives no fixed step and takes a parity path', () => {
+  assert.equal(readViewClock(undefined, 'x', false), 'fixed')
+  assert.equal(readViewClock('fixed', 'x', false), 'fixed')
+  assert.equal(readViewClock('real', 'x', false), 'real')
+  assert.throws(() => readViewClock('real', undefined, false), /^Error: usage: --view-clock/)
+  assert.throws(() => readViewClock('wall', 'x', false), {
+    message: 'BENCH_VIEW: --view-clock wall: fixed or real',
+  })
+  assert.throws(
+    () => readViewClock('real', 'x', true),
+    /^Error: BENCH_VIEW: --view-clock real: a ghost/,
+  )
+  const path = [{ track: {} }]
+  assert.match(
+    viewPathRefusal('x', 'fixed', path) ?? '',
+    /^BENCH_VIEW: --view plays on a fixed step/,
+  )
+  assert.equal(viewPathRefusal('x', 'real', path), null, "the page's clock takes the path's rate")
+  assert.equal(viewPathRefusal('x', 'fixed', [{}]), null, 'no path, no refusal')
+  assert.equal(viewPathRefusal(null, 'fixed', path), null, 'no view, no refusal')
+  assert.equal(fixedStepAsked({ ghost: null, view: 'x', viewClock: 'fixed' }), true)
+  assert.equal(fixedStepAsked({ ghost: null, view: 'x', viewClock: 'real' }), false)
+  assert.equal(fixedStepAsked({ ghost: 'live', view: null, viewClock: 'fixed' }), true)
+  assert.equal(fixedStepAsked({ ghost: null, view: null, viewClock: 'fixed' }), false)
+})
+
+test('the command line reads a view clock and a view log, each with a view alone', () => {
+  const fixed = benchOptions([PAGE, '--dirty', '--view', 'taa-motion'])
+  assert.deepEqual([fixed.viewClock, fixed.viewLog], ['fixed', 0])
+  const real = benchOptions([
+    ...[PAGE, '--dirty', '--view', 'taa-motion'],
+    ...['--view-clock', 'real', '--view-log', '40'],
+  ])
+  assert.deepEqual([real.viewClock, real.viewLog], ['real', 40])
+  for (const [asked, refused] of [
+    ['--view-clock', /usage: --view-clock/],
+    ['--view-log', /usage: --view-log/],
+  ] as const)
+    assert.throws(() => benchOptions([PAGE, '--dirty', asked, '40']), refused)
+  assert.equal(readViewLog(undefined, undefined), 0)
+  for (const text of ['0', '2.5', 'many'])
+    assert.throws(() => readViewLog(text, 'x'), /^Error: BENCH_VIEW: --view-log/)
 })
