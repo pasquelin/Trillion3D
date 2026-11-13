@@ -12,7 +12,7 @@ import { lightShapeValues } from '../../../../sdk-core/src/contracts/lightShapeO
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { lightShapeInstances, toggledShapes } from './frame.ts'
+import { fadeFigures, lightShapeInstances, toggledShapes } from './frame.ts'
 import { rectMesh } from './meshes.ts'
 import {
   LIGHT_SHAPE_ENTRIES,
@@ -21,19 +21,57 @@ import {
   lightShapeShader,
 } from './lightShapeWgsl.ts'
 
+/** A fade of `fadeDuration` seconds, its fade in delayed `maxDelay` at most. */
+const fadeOf = (fadeDuration: number, maxDelay = 0) => ({ fadeDuration, maxDelay })
+
 test('the switch fades in from the time it is turned on and out over the fade duration from the time it is turned off', () => {
-  const held = { toggle: 0 }
-  assert.equal(toggledShapes(held, false, 5, 0.5), false, 'off from the start')
-  assert.equal(toggledShapes(held, true, 10, 0.5), true)
+  const held = { toggle: 0, animating: false }
+  assert.equal(toggledShapes(held, false, 5, fadeOf(0.5)), false, 'off from the start')
+  assert.equal(held.animating, false)
+  assert.equal(toggledShapes(held, true, 10, fadeOf(0.5)), true)
   assert.equal(held.toggle, 10)
-  assert.equal(toggledShapes(held, true, 20, 0.5), true, 'kept while on')
-  assert.equal(toggledShapes(held, false, 30, 0.5), true, 'the fade out begins')
+  assert.equal(held.animating, true, 'the fade in runs')
+  assert.equal(toggledShapes(held, true, 20, fadeOf(0.5)), true, 'kept while on')
+  assert.equal(held.animating, false, 'the fade in is done')
+  assert.equal(toggledShapes(held, false, 30, fadeOf(0.5)), true, 'the fade out begins')
   assert.equal(held.toggle, -30)
-  assert.equal(toggledShapes(held, false, 30.4, 0.5), true)
-  assert.equal(toggledShapes(held, false, 30.6, 0.5), false, 'the fade out is done')
+  assert.equal(toggledShapes(held, false, 30.4, fadeOf(0.5)), true)
+  assert.equal(held.animating, true)
+  assert.equal(toggledShapes(held, false, 30.6, fadeOf(0.5)), false, 'the fade out is done')
+  assert.equal(held.animating, false)
   // A clock gone back starts over.
-  assert.equal(toggledShapes(held, true, 1, 0.5), true)
+  assert.equal(toggledShapes(held, true, 1, fadeOf(0.5)), true)
   assert.equal(held.toggle, 1)
+})
+
+// The rest grid's row `lightShape.visualizeLightShapeFadeDuration = 1.5` (`restGridSettings2.test.ts`): written after the shapes had
+// faded out over 0.5 s, the toggle 0.65 s old, a longer fade brought them back at a third of their opacity and faded them out again,
+// the view drawn 51 images for it.
+test('a fade over stays over: a longer duration or delay written after it neither brings back shapes faded out nor dims shapes faded in', () => {
+  const out = { toggle: 0, animating: false }
+  toggledShapes(out, true, 10, fadeOf(0.5))
+  toggledShapes(out, false, 30, fadeOf(0.5))
+  assert.equal(toggledShapes(out, false, 30.65, fadeOf(0.5)), false, 'faded out')
+  assert.equal(toggledShapes(out, false, 30.66, fadeOf(1.5)), false, 'not drawn again')
+  assert.equal(out.animating, false, 'no image asked')
+  // A fade in over: no image asked for a longer one, and its figures draw the shapes whole.
+  const values = { fadeDuration: 0.5, maxDelayDistance: 4000, maxDelay: 2.5, maxOpacity: 0.1 }
+  const shown = { toggle: 0, animating: false }
+  toggledShapes(shown, true, 10, values)
+  assert.equal(toggledShapes(shown, true, 13.1, values), true)
+  assert.equal(shown.animating, false, 'faded in')
+  const longer = { ...values, fadeDuration: 1.5, maxDelay: 3.5 }
+  assert.equal(toggledShapes(shown, true, 13.2, longer), true)
+  assert.equal(shown.animating, false, 'a longer fade asks no image')
+  const [toggle, now, , , inverse, , delay, opacity] = fadeFigures(shown, 13.2, longer)
+  assert.deepEqual([toggle, now, delay, opacity], [10, 13.2, 0, 0.1], 'undelayed')
+  // The fragment's alpha, `saturate((now - delay - toggle) * inverse)`.
+  assert.equal(Math.min(Math.max((now - delay - toggle) * inverse, 0), 1), 1, 'the whole opacity')
+  // A fade still running reads the duration and the delay written.
+  const running = { toggle: 0, animating: false }
+  toggledShapes(running, true, 10, values)
+  const figures = fadeFigures(running, 10.1, longer)
+  assert.deepEqual([figures[4], figures[6]], [1 / 1.5, 3.5])
 })
 
 test('the settings are held to their ranges where they are read', () => {
