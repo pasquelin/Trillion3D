@@ -125,8 +125,9 @@ import {
  * THE DENOISER: a pixel resolves its reflection from the rays round it (`reflectionReconstruction`, over
  * `reflectionReconstructionRadius` pixels, weighing them on the roughness times `reflectionReconstructionRoughnessScale`), accumulates it over `reflectionMaxFramesAccumulated` images under a
  * clamp (`reflectionTemporal`, `reflectionNeighborhoodClampScale`, `reflectionHistoryDistanceThreshold`) and filters
- * it last where its history is short (`reflectionBilateralFilter`, over its lobe's footprint on the screen, `reflectionBilateralRadius` pixels at most, `reflectionBilateralSamples`
- * neighbours, `reflectionBilateralDisocclusionFrames` images of boost and the depth weight `reflectionBilateralDepthWeightScale`); a lobe rougher than
+ * it last where its history is young or noisy (`reflectionBilateralFilter`, over its lobe's footprint on the screen or, while young, a reach that narrows as
+ * the history fills, `reflectionBilateralRadius` pixels at most, `reflectionBilateralSamples` neighbours, until the history holds its images, at least
+ * `reflectionBilateralDisocclusionFrames`, and the depth weight `reflectionBilateralDepthWeightScale`); a lobe rougher than
  * `reflectionMaxRoughnessToTrace` casts no ray (a pixel of the subsurface or two-sided foliage models, past
  * `reflectionMaxRoughnessToTraceForFoliage`, −1 by default: the level's row), the probes' field answering it, over a fade of
  * `reflectionRoughnessFadeLength`.
@@ -453,21 +454,23 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  reflectionTemporal is off). @defaultValue true */
     reflectionBilateralFilter: flag('reflectionBilateralFilter', true),
     /** Pixels: the most that filter reaches (8 by default); within it, the footprint on the screen
-     *  of the lobe a pixel traces, a pixel at least while its history is young. Takes a finite
-     *  number of pixels above 0. @defaultValue 8 */
+     *  of the lobe a pixel traces, or, while its history is young, this radius over the square root
+     *  of its images plus one where wider. Takes a finite number of pixels above 0. @defaultValue
+     *  8 */
     reflectionBilateralRadius: positive(
       'reflectionBilateralRadius',
       8,
       'a finite number of pixels above 0',
     ),
-    /** The neighbours that filter reads (4 by default), twice as many for a pixel with no history;
-     *  used up to 1024 (a value above is clamped to 1024). Takes a whole number of at least 0.
-     *  @defaultValue 4 */
+    /** The neighbours that filter reads (4 by default), and while a pixel's history is young twice
+     *  as many over its images plus one, never fewer; used up to 1024 (a value above is clamped to
+     *  1024). Takes a whole number of at least 0. @defaultValue 4 */
     reflectionBilateralSamples: count('reflectionBilateralSamples', 4, 0),
-    /** The images of history under which that filter boosts itself (2 by default): a pixel with
-     *  fewer reads twice as many neighbours across a wider angle of normals, and weighs them by
-     *  their luminance less; 0 turns the boost off. Takes a whole number of at least 0.
-     *  @defaultValue 2 */
+    /** The images of history that filter runs for at least while a pixel's history is young (2 by
+     *  default): it runs until the history holds the images its roughness gives it, reading more
+     *  neighbours across a wider angle of normals, weighing them by their luminance less the
+     *  younger the history, their weight fading as it fills; 0 turns it off. Takes a whole number
+     *  of at least 0. @defaultValue 2 */
     reflectionBilateralDisocclusionFrames: count('reflectionBilateralDisocclusionFrames', 2, 0),
     /** How strictly that filter keeps a neighbour to the pixel's own surface (10000 by default): a
      *  neighbour's weight falls as 2 to the minus this scale times the square of its distance from
