@@ -48,9 +48,8 @@ export const LAYER_APART = 1 / 64
  *   where the layer's light holds less, it follows the scene and the layer's motion is told apart
  *   (`astray`: the shading rejection reads the light the layers add sharp there, and lifts no clamp
  *   by its share); where the layers' pass could not tell the layer's motion — a deformed or offset
- *   layer, a particle, which draws none (`NO_LAYER_MOTION`) —, the scene's, the layer astray too: the
- *   reactive mask of what moves with no vector, by the share of the colour the layers add, none where
- *   there is no layer.
+ *   layer, a particle, which draws none (`NO_LAYER_MOTION`) —, the scene's and nothing more, as on a
+ *   still image: what the history keeps there is the same whether the camera moves or not.
  * On an image the velocity stage found still (`Velocity.still`), the uniform's layers' words are 0
  * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, nothing else loaded.
  * The translucency is read as every read of it in the program reads it (`layersRead`): at the texel
@@ -83,8 +82,8 @@ fn followedVector(n:vec2i)->TaaFollowed{
  if(view.layers.x!=0.0){
   let own=layerMotionAt(n);
   // A motion the layers' pass could not tell — a deformed or offset layer, a particle, which draws
-  // none —, or no layer at all: the scene's, the light the layers add there told astray.
-  if(own.z==0.0){return TaaFollowed(behind,seen,false,true);}
+  // none —, or no layer at all: the scene's, as on a still image.
+  if(own.z==0.0){return TaaFollowed(behind,seen,false,false);}
   if(any(abs(pixelVelocity(own.xy-behind))>vec2f(${wgslF32(LAYER_APART)}))){
    let holds=layersShareAt(n)>0.5;
    return TaaFollowed(select(behind,own.xy,holds),seen,holds,!holds);
