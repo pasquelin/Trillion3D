@@ -18,8 +18,7 @@ import {
 } from '../vsm/frameSetup.ts'
 import { followCacheContent } from '../vsm/frame/cacheContent.ts'
 import {
-  createVsmSettle,
-  landVsmStats,
+  createVsmViewSettles,
   noteVsmFrame,
   stampVsmStats,
   vsmUnsettled,
@@ -239,8 +238,10 @@ test('a sun that keeps no page for another reason, or no plan saying what moved,
 })
 
 test('a still classic sun lets its shadows settle once a count read back late says nothing was drawn', () => {
+  // The main view's settle as the engine makes it, whose counts its settles land (`createVsmViewSettles`).
   const frame = sun(),
-    settle = createVsmSettle()
+    settles = createVsmViewSettles(() => ''),
+    settle = settles.current
   const LATE = 3
   const inFlight: { staging: GPUBuffer; pages: number }[] = []
   const unsettled: boolean[] = []
@@ -252,7 +253,7 @@ test('a still classic sun lets its shadows settle once a count read back late sa
     inFlight.push({ staging, pages: whole ? 64 : 0 })
     if (inFlight.length > LATE) {
       const landed = inFlight.shift()!
-      landVsmStats(settle, landed.staging, landed.pages)
+      settles.land(landed.staging, landed.pages)
     }
     unsettled.push(vsmUnsettled(settle, true))
   }
