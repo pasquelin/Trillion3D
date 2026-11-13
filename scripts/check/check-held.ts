@@ -40,12 +40,18 @@ function namesObjects(checker: ts.TypeChecker, type: ts.Type): boolean {
   return !!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) || type.isIntersection()
 }
 
+/** The declaration `node` names, through an import too. */
+function declarationOf(checker: ts.TypeChecker, node: ts.Node) {
+  const symbol = checker.getSymbolAtLocation(node)
+  const named =
+    symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+  return named?.valueDeclaration
+}
+
 /** The module-level variable `node` names, through an import too: its declaration, if a top-level
  *  `let` or `const` of an engine source. */
 function moduleVariable(checker: ts.TypeChecker, node: ts.Node) {
-  let symbol = checker.getSymbolAtLocation(node)
-  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
-  const declaration = symbol?.valueDeclaration
+  const declaration = declarationOf(checker, node)
   if (!declaration || !ts.isVariableDeclaration(declaration)) return undefined
   const statement = declaration.parent.parent
   if (!ts.isVariableStatement(statement) || !ts.isSourceFile(statement.parent)) return undefined
@@ -84,6 +90,12 @@ function valueType(checker: ts.TypeChecker, node: ts.Node) {
  *  local was made for (`madeStates`). */
 type Owners = (identifier: ts.Identifier) => ts.VariableDeclaration[]
 
+/** The module variable `identifier` names, alone: a module state. */
+const moduleOwners = (checker: ts.TypeChecker, identifier: ts.Identifier) => {
+  const module = moduleVariable(checker, identifier)
+  return module ? [module] : []
+}
+
 /** What a factory called at a module's top keeps in its own scope, by its local: the factory, and
  *  the module states its calls there made — what the closures it returns write in it lives as long
  *  as the page, as a module state does. */
@@ -91,9 +103,7 @@ type Made = Map<ts.VariableDeclaration, { factory: ts.Node; owners: ts.VariableD
 
 /** The function `callee` names, through an import too, if its body is at hand. */
 function factoryOf(checker: ts.TypeChecker, callee: ts.Expression) {
-  let symbol = checker.getSymbolAtLocation(callee)
-  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
-  const declaration = symbol?.valueDeclaration
+  const declaration = declarationOf(checker, callee)
   if (declaration && ts.isFunctionDeclaration(declaration)) return declaration
   const made = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
   return made && (ts.isArrowFunction(made) || ts.isFunctionExpression(made)) ? made : undefined
@@ -127,7 +137,7 @@ function moduleRoots(
   checker: ts.TypeChecker,
   node: ts.Expression,
   depth = 0,
-  owners: Owners = (identifier) => [moduleVariable(checker, identifier)].filter((d) => !!d),
+  owners: Owners = (identifier) => moduleOwners(checker, identifier),
 ): ts.VariableDeclaration[] {
   if (depth > 4) return []
   node = skipCasts(node)
@@ -248,8 +258,8 @@ function fileWrites(
   const ownersAt =
     (at: ts.Node): Owners =>
     (identifier) => {
-      const module = moduleVariable(checker, identifier)
-      if (module) return [module]
+      const modules = moduleOwners(checker, identifier)
+      if (modules.length) return modules
       const local = checker.getSymbolAtLocation(identifier)?.valueDeclaration
       // One `frameRecord` puts back at every session's close keeps nothing past it.
       if (!local || !ts.isVariableDeclaration(local) || kept.has(local)) return []
