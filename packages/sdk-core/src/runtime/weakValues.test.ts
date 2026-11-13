@@ -38,3 +38,17 @@ test('a key set again, or deleted then set, names its new value whatever becomes
   assert.equal(values.get('a'), kept, 'set again: its new value')
   assert.equal(values.get('b'), again, 'deleted then set: its new value')
 })
+
+test('a value two keys name, one of them deleted, takes the other entry with it once collected', async () => {
+  const values = weakValues<string, object>()
+  const made = (() => {
+    const value = {}
+    values.set('a', value)
+    values.set('b', value)
+    values.delete('a')
+    return new WeakRef(value)
+  })()
+  assert.ok(await collectUntil(() => !made.deref(), 20, 5), 'let go')
+  await finalized()
+  assert.equal(values.delete('b'), false, 'no entry left behind')
+})
