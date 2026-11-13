@@ -163,7 +163,7 @@ test("the layers' motion target is made with the frame's targets whose plan coun
   }
   const counted = made()
   assert.ok(counted.motion, 'made with them')
-  assert.equal(dropLayerMotion(rt, 64, 32), true)
+  dropLayerMotion(rt, 64, 32, Infinity)
   const dropped = made()
   assert.ok(!dropped.motion, 'refused at this size: none made')
   assert.equal(counted.bytes - dropped.bytes, 64 * 32 * 4, 'nor counted')
@@ -200,7 +200,7 @@ test("the layers' motion target is a member of the frame's target set: built bes
   assert.equal(rt.gpu.targetBytes, inPlaceBytes, 'and its bytes')
   releaseSet(twin.gpu, twin.vis)
   // Built beside at another render size, whose plan the budget refused with the target.
-  assert.equal(dropLayerMotion(rt, 32, 16), true)
+  dropLayerMotion(rt, 32, 16, Infinity)
   const besidePlan = frameTargetAllocation(rt, native(32, 16))
   const beside = emptySet(),
     held = emptySet()
@@ -259,7 +259,7 @@ test("frame targets whose layers' motion target is not the one their plan counts
   assert.equal(targetsHold(rt, true), true, 'the set in place drawn in meanwhile')
   rt.gpu.layerMotion = { texture: {}, view: {}, drawnAt: -1 } as never
   assert.equal(targetsFit(rt, scaled), true, 'counted and held')
-  assert.equal(dropLayerMotion(rt, 32, 16), true)
+  dropLayerMotion(rt, 32, 16, Infinity)
   assert.equal(targetsFit(rt, scaled), false, 'refused at this size, held: asked again without it')
 })
 

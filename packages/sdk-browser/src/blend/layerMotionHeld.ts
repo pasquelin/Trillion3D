@@ -1,7 +1,10 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
+import { refusalNow } from '../gpu/core/refusal.ts'
+import { ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
+import { LAYER_MOTION_BYTES } from './layerMotionWgsl.ts'
 
 /** What a view holds of its layers' motion (`layerMotion.ts`): its uniform — the view's head and the
  *  items' steps — with the steps as last written (`packed`) and the group naming it, the world each
@@ -48,15 +51,20 @@ export function createLayerMotionTarget(
   return { texture, view: texture.createView(), drawnAt: -1 }
 }
 
-/** The render size, per view (`viewKey`), at which the budget refused a plan of the frame's targets
- *  that counted the layers' motion target (`dropLayerMotion`). */
-const droppedAt = new WeakMap<object, { width: number; height: number }>()
+/** The render sizes, per view (`viewKey`), whose plan of the frame's targets the budget refused for the
+ *  layers' motion target's bytes, each with the time (`refusalNow`) the plan counts it again at
+ *  (`dropLayerMotion`). */
+const drops = new WeakMap<object, Map<number, number>>()
+
+/** One render size as a key of `drops`. */
+const sizeKey = (width: number, height: number) => width * 65536 + height
 
 /** Whether the plan of the frame's targets at the render size `width`×`height` (the targets' own by
  *  default) counts the layers' motion target (`frameTargetAllocation`), and so whether the set made
  *  of it holds one (`buildTargets`, `targetsFit`): the temporal pass runs over layers whose programs
- *  draw a motion — none that sorts its layers per pixel —, and the budget did not refuse a plan
- *  holding it at that size. Funded with them before the pools, as the responsiveness target is. */
+ *  draw a motion — none that sorts its layers per pixel —, and the budget's refusal of a plan
+ *  holding it at that size, if any, waited its time out. Funded with them before the pools, as the
+ *  responsiveness target is. */
 export function programsMoved(
   rt: WebgpuPagesRuntime,
   width = rt.gpu.allocatedSize[0],
@@ -64,19 +72,43 @@ export function programsMoved(
 ) {
   if (rt.blendState.blendGpu.length === 0 || !taaWanted(rt.gpu) || rt.vis.blendPipelines?.oit)
     return false
-  const dropped = droppedAt.get(viewKey(rt.gpu))
-  return !dropped || dropped.width !== width || dropped.height !== height
+  const until = drops.get(viewKey(rt.gpu))?.get(sizeKey(width, height))
+  return until === undefined || refusalNow() >= until
+}
+
+/** Whether the budget's refusal of the frame's targets `asked` (`budget`: a refusal of the budget's,
+ *  not the device's own, which tells no deficit) is the layers' motion target's to cover: their plan
+ *  counted it, and the room the budget holds (`ledgerRoom`) takes the plan without it. A deficit
+ *  larger than the target is the plan's own, which the scale steps down or waits for. */
+export function motionCoversRefusal(
+  rt: WebgpuPagesRuntime,
+  asked: { renderWidth: number; renderHeight: number; requestedBytes: number },
+  budget: boolean,
+) {
+  const { renderWidth: width, renderHeight: height } = asked
+  return (
+    budget &&
+    programsMoved(rt, width, height) &&
+    asked.requestedBytes - width * height * LAYER_MOTION_BYTES <= ledgerRoom(rt.gpu.device)
+  )
 }
 
 /** Takes the layers' motion target out of the plan of the frame's targets at the render size
- *  `width`×`height`, where the budget refused a plan that counted it: true where it did — the size is
- *  asked again without it, and the images drawn there follow no layer's motion, the scene's vector
- *  alone (`TaaView.layers` 0) —, false where the plan held none, the refusal then the plan's own. A
- *  plan of another size counts it again. */
-export function dropLayerMotion(rt: WebgpuPagesRuntime, width: number, height: number) {
-  if (!programsMoved(rt, width, height)) return false
-  droppedAt.set(viewKey(rt.gpu), { width, height })
-  return true
+ *  `width`×`height`, whose refusal it covers (`motionCoversRefusal`), until `until` (`refusalNow`, the
+ *  wait the scale's memory refusals double, `ScaleControl.memoryRefused`): the size is asked again
+ *  without it, the images drawn there follow no layer's motion, the scene's vector alone
+ *  (`TaaView.layers` 0); once the wait is out the plan counts it again (`targetsFit`), so room the
+ *  budget gained brings it back. Each size holds its own: a plan of another size counts it. */
+export function dropLayerMotion(
+  rt: WebgpuPagesRuntime,
+  width: number,
+  height: number,
+  until: number,
+) {
+  const key = viewKey(rt.gpu)
+  let sizes = drops.get(key)
+  if (!sizes) drops.set(key, (sizes = new Map()))
+  sizes.set(sizeKey(width, height), until)
 }
 
 /** Says the pass drew every layer's motion this image: no pipeline it asked was missing. */
