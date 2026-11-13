@@ -1,7 +1,8 @@
 // What the timer's sample hands the render-scale controller (`timing.ts`): the dynamic resolution's
 // settings now, the image's GPU busy time when every pass that ran was read, none when a pass's pair
 // could not be read, the views drawn beside the main one included; and the time of the main view's
-// visibility passes and of the shadow raster's, whether or not a budget asks for them.
+// visibility passes and of the shadow raster's, whether or not a budget asks for them. The loop's
+// account of the device is told what the image really ran (`../loop/deviceAccount.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MS, timedDevice } from '../../diagnostic/time/gpu/imageTimer.fixture.ts'
@@ -15,11 +16,17 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { NO_TIMING } from '../scale/dynamicResolution.ts'
 import { plant } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
+import {
+  createDeviceAccount,
+  deviceTook,
+  readDevice,
+  type DeviceAccount,
+} from '../loop/deviceAccount.ts'
 
 /** What the controller was handed by an image whose passes the device timed at `pairs` (ms), each
  *  labelled by `labels`: its GPU time and its edge scale's time. `edgeBudgetMs`: the budget the cut
  *  was given; `beside`, the GPU time a view drawn beside the main one cost; `context`, the settings
- *  of the session. */
+ *  of the session; `account`, the loop's account of the device, a new one where none is given. */
 async function observed(
   pairs: [bigint, bigint][],
   labels: string[] = [],
@@ -27,6 +34,7 @@ async function observed(
   beside = 0,
   context: object = {},
   vsmBudgetMs = 0,
+  account?: DeviceAccount,
 ) {
   const f = timedDevice(),
     seen: (number | null)[] = [],
@@ -57,7 +65,7 @@ async function observed(
   const view = { every: 2, timing: { lastGpuFrameMs: beside } }
   const rt = {
     timing: createWebgpuTimingState(),
-    run: {},
+    run: { deviceAccount: account },
     views: { main, active: main, persistent: beside ? [view] : [] },
     diag: { traceEnabled: false, engineDiagnostic() {} },
     bounce: {},
@@ -162,4 +170,18 @@ test('each sample resolves the dynamic resolution’s settings of the session in
   const { rules } = await observed(TWO_PASSES, [], 0, 0, { dynamicResolutionHistorySize: 4 })
   assert.equal(rules.dynamicResolutionHistorySize, 4, 'the session’s')
   assert.equal(rules.dynamicResolutionHeadroomPercent, 10, 'the reference’s default for the rest')
+})
+
+test('the loop’s account of the device is told what the image ran: its end moved on to the timer’s reading', async () => {
+  // The image of round 0, the harness's, ended by the account 1 ms after it began.
+  const account = createDeviceAccount()
+  deviceTook(account, 0, 0, false, false)
+  readDevice(account, 1, 1, Number.NaN, true, { cpu: 0, gpu: 1, gpuMean: 1 })
+  assert.equal(account.ends[0], 1)
+  const pairs: [bigint, bigint][] = [
+    [1n, 3n],
+    [4n, 7n],
+  ]
+  await observed(pairs, [], 0, 0, {}, 0, account)
+  assert.equal(account.ends[0], 6, 'it ran 6 ms: ended 6 ms after it began')
 })
