@@ -107,4 +107,9 @@ test('a budget that holds the probes but not their young history draws the probe
   assert.ok(view.resources.closures!.sets.every((set) => set.youngWords === view.resources.youngWords))
   assert.equal(view.bytes, bytes + asked)
   assert.equal(view.groups, undefined, 'the groups made again over them')
+  // Given back with the view (a resize, another setting): its 16 bytes a pixel are not left held.
+  let given = false
+  view.young = { bytes: view.young!.bytes, dispose: () => void (given = true) }
+  view.dispose()
+  assert.ok(given, 'the young history’s words given back with the view')
 })
