@@ -12,6 +12,7 @@ import type { SelectionUniforms } from '../gpu/core/selection.ts'
 import { castersFilter } from '../frame/render/cutViewSet.ts'
 import type { ViewOverrides } from '../frame/backend/state/viewOverrides.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** The animation's setting `field` the session holds (`animationOptions.ts`), by its one
  *  resolver, read at each frame. */
@@ -36,7 +37,7 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
  *  each sky surface has one), read where the view keeps its cut (`selectionUniforms`: the gate's
  *  while it is drawn), and whether its image is sky surfaces alone (`skyMeshCapture`, the one
  *  override its draw reads to draw them alone, `encodeVis.ts`). */
-const voters: BankVoter[] = []
+const voters: BankVoter[] = frameRecord([])
 let votes = 0
 
 /** The next vote: the view through `cam`, whose cut's uniforms are `uniforms` and whose passes
