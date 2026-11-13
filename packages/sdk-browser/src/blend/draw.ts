@@ -320,18 +320,18 @@ const RESPONSIVE: GPURenderPassDescriptor = frameRecord({
 })
 /** The marks of the smaller layers' responsiveness, cleared by the pass that draws them. */
 const marksCleared = frameRecord(clearedAttachment())
-const HOLDOUT: GPURenderPassDescriptor = frameRecord({
+const HOLDOUT: GPURenderPassDescriptor = {
   label: BLEND_HOLDOUT_PASS,
   colorAttachments: [holdoutColour],
   depthStencilAttachment: blendDepth,
-})
+}
 const maskTargets: (GPURenderPassColorAttachment | null)[] = frameRecord([])
 const maskDepth = frameRecord({ depthReadOnly: true } as GPURenderPassDepthStencilAttachment)
-const DISPLAY_MASK: GPURenderPassDescriptor = frameRecord({
+const DISPLAY_MASK: GPURenderPassDescriptor = {
   label: DISPLAY_MASK_PASS,
   colorAttachments: maskTargets,
   depthStencilAttachment: maskDepth,
-})
+}
 
 /** The views of a lone draw: every layer, and the responsiveness of all of them. */
 const ALL_VIEWS: DrawViews = { colour: 0, responsive: 0 }
