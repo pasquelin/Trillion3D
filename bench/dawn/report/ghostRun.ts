@@ -98,11 +98,7 @@ function ghostNumbersOf(paths: readonly GhostPath[], stills: readonly GhostStill
 
 /** `report` held to the thresholds in `file`: set from it where there are none, else checked —
  *  each failure named — and lowered where `tighten` asks and it holds; a limit never rises. */
-function holdThresholds(
-  report: GhostReport,
-  file: string,
-  tighten: boolean,
-): GhostThresholds {
+function holdThresholds(report: GhostReport, file: string, tighten: boolean): GhostThresholds {
   if (!existsSync(file)) {
     mkdirSync(dirname(file), { recursive: true })
     writeThresholds(file, baselineThresholds(report))

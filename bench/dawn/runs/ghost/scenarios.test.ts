@@ -15,19 +15,16 @@ const MOST_REFERENCES = 60
 const files = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.json'))
 
 test('the eight paths of the mission each have their scenario', () => {
-  assert.deepEqual(
-    files.map((file) => file.replace(/\.json$/, '')).sort(),
-    [
-      'bumpBlow',
-      'fastStrafe',
-      'forwardRun',
-      'highOrbit',
-      'rotation',
-      'slowPan',
-      'turn360',
-      'wallSlidePush',
-    ],
-  )
+  assert.deepEqual(files.map((file) => file.replace(/\.json$/, '')).sort(), [
+    'bumpBlow',
+    'fastStrafe',
+    'forwardRun',
+    'highOrbit',
+    'rotation',
+    'slowPan',
+    'turn360',
+    'wallSlidePush',
+  ])
 })
 
 test('each scenario’s plans fit its segments, its still views capture each frame, its references a quarter of an hour', () => {
