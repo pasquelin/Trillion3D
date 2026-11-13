@@ -1,4 +1,4 @@
-import { colorBytesPerSample } from '../../../packages/sdk-browser/src/gpu/core/colorBytes.fixture.ts'
+import { colorBytesPerSample } from '../../../packages/sdk-browser/src/gpu/core/colorBytes.ts'
 import { fragmentInputs, vertexOutputs, workgroupSize } from './entryPointText.ts'
 import { limitOf, type CountedLimit } from './limitRules.ts'
 
