@@ -34,13 +34,14 @@ const SLOWING = 0.99
 const NOTCH = 0.01
 
 /** The display's timeline the world's frames read their timestamps on (`frameStartInto`), as a page
- *  has one: written ahead of each frame, standing between two. */
+ *  has one: written ahead of each frame, standing between two. The page shown, at the address a
+ *  world built in code reads its sources against where it has one (`source.ts`). */
 function installTimeline(t: TestContext) {
   const timeline = { currentTime: START_MS },
     previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
-    value: { timeline, visibilityState: 'visible' },
+    value: { timeline, visibilityState: 'visible', baseURI: 'http://localhost/' },
   })
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, 'document', previous)
