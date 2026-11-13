@@ -97,7 +97,9 @@ test('a frosted blended page has its cluster record written and casts, a clear o
 // reads it (`PageResidency.refused`): a root among them holds its sibling roots back no longer.
 test('a page given up for good is flagged as the journal names it, noted for the cut and told; taken back, unflagged', () => {
   const pages = [page('lost', {})]
-  const clusters = createClusterState(pages, undefined, () => -1)
+  // Out of the pool until a test puts it in.
+  let slot = -1
+  const clusters = createClusterState(pages, undefined, () => slot)
   const refused = new Set<string>(),
     told: number[] = []
   const residency = createClusterResidency({
@@ -126,8 +128,16 @@ test('a page given up for good is flagged as the journal names it, noted for the
   assert.deepEqual(named(), [0], 'noted for the cut')
   assert.deepEqual([clusters.refusedFlag(0), clusters.residency.refused?.(0)], [1, 1])
   assert.deepEqual(told, [0], 'told: the rays read it again')
-  assert.deepEqual([...clusters.residentPages().pages], [0], 'a cut made anew reads it')
+  const listed = () =>
+    [clusters.residentPages(), clusters.flaggedPages()].map(({ pages, count }) => [
+      ...pages.subarray(0, count),
+    ])
+  assert.deepEqual(listed(), [[], [0]], 'not resident; a cut made anew reads it given up')
   assert.deepEqual(named(), [], 'named again unmoved: nothing noted')
+  // Its bytes come after all: resident and given up, listed once.
+  slot = 0
+  assert.deepEqual(named(), [0])
+  assert.deepEqual(listed(), [[0], [0]], 'resident; a cut made anew reads it once')
   refused.delete('lost')
   assert.deepEqual(named(), [0], 'taken back: noted')
   assert.deepEqual([clusters.refusedFlag(0), told], [0, [0, 0]])

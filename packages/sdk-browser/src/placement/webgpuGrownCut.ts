@@ -155,5 +155,6 @@ function swapCut(rt: WebgpuPagesRuntime, cut: GpuSelection, added: GrownRoots, f
   })
   // The poses named since the cut was packed — it holds them as they were then —: replayed.
   replayMoves(rt, cut, added, first)
-  cut.updateResidency(layout.clusters.residency, layout.clusters.residentPages())
+  // The pool's state, the pages given up for good with it (`flaggedPages`).
+  cut.updateResidency(layout.clusters.residency, layout.clusters.flaggedPages())
 }
