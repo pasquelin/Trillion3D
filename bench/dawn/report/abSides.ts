@@ -40,7 +40,7 @@ export function abSides(options: BenchOptions, sides: readonly [string, string],
     `Both: ${scenario.line}`,
     // What the instrument reads of each side's engine from the bench's own tree.
     ...engines.flatMap((engine, k) =>
-      instrumentLines(engine, false).map((line) => `${'AB'[k]} ${line}`),
+      instrumentLines(engine, null).map((line) => `${'AB'[k]} ${line}`),
     ),
   ]
   for (const line of inputs) console.error(`[bench] ${line}`)

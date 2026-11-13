@@ -127,7 +127,12 @@ const inputs = [
     : []),
   page.line,
   scenario.line,
-  ...instrumentLines(options.engine, options.ghost !== null),
+  // A run held to references is refused where its mask's modules are not those of the commit that
+  // drew their depths.
+  ...instrumentLines(
+    options.engine,
+    options.ghost === 'judged' ? ([...(truths?.values() ?? [])][0]?.commit ?? null) : null,
+  ),
 ]
 for (const line of inputs) console.error(`[bench] ${line}`)
 const args = withScenario(
