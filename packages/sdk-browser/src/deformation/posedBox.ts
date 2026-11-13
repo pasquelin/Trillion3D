@@ -4,8 +4,9 @@ import { f32Up } from '../../../math/src/float/bits.ts'
 /**
  * WHERE A SKIN'S VERTICES LIE UNDER A PALETTE, a box in the palette's space (the one its joints carry
  * the rest vertices into, the clusters' boxes' own): the joints' rest balls (`reach`, four floats a
- * joint, centre then radius, the compiler's: a vertex a joint weighs lies in its ball, the rule
- * `paletteReach` reads them by too) carried by their joints. A vertex `v` of joint `j`'s ball goes to
+ * joint, centre then radius, the compiler's: a vertex a joint weighs lies in its ball where its page
+ * decodes it, whatever the grid's cell — `drawn_balls` —, the rule `paletteReach` reads them by too)
+ * carried by their joints. A vertex `v` of joint `j`'s ball goes to
  * `M·v`, within `‖L‖·r ≤ ‖L‖_F·r` of `M·c` (`L` the linear part); a skinned vertex is the blend of
  * those its weights name, normalised by their total (`deformSkin`), so it lies in the hull of
  * their balls, and in the box of every posed ball. The box is grown past the GPU's single-precision
