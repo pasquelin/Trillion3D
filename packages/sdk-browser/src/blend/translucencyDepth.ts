@@ -4,6 +4,7 @@ import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { chainReady } from '../lighting/deferred/fullscreen.ts'
 import type { TranslucencyTargets } from './translucency.ts'
 import { pointGroup, pointPass, pointProgram, writePoint } from './translucencyPoint.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * @internal THE DEPTH THE SMALLER LAYERS ARE TESTED AGAINST. Layers drawn into targets smaller than the image are tested against the scene's depth taken at
@@ -39,12 +40,12 @@ const downsample = oncePerDevice((device: GPUDevice) =>
 export const translucencyDepthPipelines = (device: GPUDevice) => [downsample(device).pipeline]
 
 /** The attachment of the pass, held: it clears the target to the far depth and stores it. */
-const attachment: GPURenderPassDepthStencilAttachment = {
+const attachment: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   depthLoadOp: 'clear',
   depthClearValue: DEPTH_CLEAR,
   depthStoreOp: 'store',
-}
+})
 const DESCRIPTOR: GPURenderPassDescriptor = {
   label: 'Trillion3D translucency depth',
   colorAttachments: [],

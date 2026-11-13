@@ -41,6 +41,7 @@ import { dualSource } from './stagePipelines.ts'
 import { putDepthTerms } from '../post/taa/view.ts'
 import { TAA_VIEW } from '../post/taa/bindingsWgsl.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * THE COMPOSITION OF THE TRANSLUCENCY (`translucency.ts`) where no pass of the image composes it in its
@@ -256,15 +257,15 @@ const loadedColour = (): GPURenderPassColorAttachment => ({
 
 /** The composition's colour attachments, one array for one target and one for two, their views set
  *  each image: no image allocates one. */
-const composeColour = [[loadedColour()], [loadedColour(), loadedColour()]]
+const composeColour = frameRecord([[loadedColour()], [loadedColour(), loadedColour()]])
 /** The compose pass's descriptor, held: its attachments are those of the views composed onto. */
 const COMPOSE: GPURenderPassDescriptor = { label: TRANSLUCENCY_COMPOSE_PASS, colorAttachments: [] }
 /** The late composition's, over a cleared image of its own. */
 const lateTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] })
-const LATE: GPURenderPassDescriptor = {
+const LATE: GPURenderPassDescriptor = frameRecord({
   label: TRANSLUCENCY_COMPOSE_PASS,
   colorAttachments: [lateTarget],
-}
+})
 
 /** Composes the layers `set` drew onto the first `count` views of `onto`, in place:
  *  `colour·modulation·transmittance + light`, and the image's alpha times both — in one dual-source

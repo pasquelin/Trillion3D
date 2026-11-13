@@ -48,6 +48,7 @@ import {
   TRANSLUCENCY_MODULATION_PASS,
   TRANSPARENTS_PASS,
 } from '../diagnostic/time/stage/passLabels.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * Bind group of a blend pass: vertex buffers, item records, atlases and lighting. An item reads its
@@ -260,7 +261,7 @@ export function drawBlendPass(
 }
 
 /** The passes the image draws its layers in (`choosePasses`), refilled at each image. */
-const chosen = {} as { dual: DualPasses | undefined; drawn: RankedPipelines }
+const chosen = frameRecord({} as { dual: DualPasses | undefined; drawn: RankedPipelines })
 
 /** The dual blend's passes only while a chromatic transmissive item may be in view (`noTransmissiveInView`), its colour pass and its
  *  modulation pass, and never with a display layer `filter`; a transmissive layer that transmits all channels alike is one blend
@@ -301,11 +302,11 @@ function openTransparents(
 }
 
 /** The transparents' passes' descriptors, held: each pass rewrites the attachments it changes. */
-const TRANSPARENTS: GPURenderPassDescriptor = {
+const TRANSPARENTS: GPURenderPassDescriptor = frameRecord({
   label: TRANSPARENTS_PASS,
   colorAttachments: [],
   depthStencilAttachment: blendDepth,
-}
+})
 const MODULATION: GPURenderPassDescriptor = {
   label: TRANSLUCENCY_MODULATION_PASS,
   colorAttachments: [],
@@ -318,14 +319,14 @@ const RESPONSIVE: GPURenderPassDescriptor = {
   depthStencilAttachment: blendDepth,
 }
 /** The marks of the smaller layers' responsiveness, cleared by the pass that draws them. */
-const marksCleared = clearedAttachment()
+const marksCleared = frameRecord(clearedAttachment())
 const HOLDOUT: GPURenderPassDescriptor = {
   label: BLEND_HOLDOUT_PASS,
   colorAttachments: [holdoutColour],
   depthStencilAttachment: blendDepth,
 }
-const maskTargets: (GPURenderPassColorAttachment | null)[] = []
-const maskDepth = { depthReadOnly: true } as GPURenderPassDepthStencilAttachment
+const maskTargets: (GPURenderPassColorAttachment | null)[] = frameRecord([])
+const maskDepth = frameRecord({ depthReadOnly: true } as GPURenderPassDepthStencilAttachment)
 const DISPLAY_MASK: GPURenderPassDescriptor = {
   label: DISPLAY_MASK_PASS,
   colorAttachments: maskTargets,
