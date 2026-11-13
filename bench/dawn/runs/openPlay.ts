@@ -6,7 +6,8 @@ import { createCalibration } from '../machine/calibration.ts'
 import { installGpu } from '../machine/device.ts'
 import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
-import { createClock, runFrames, settleLoading } from '../capture/frames.ts'
+import { REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
+import { imagesPlayed } from './shots.ts'
 import { referenceEnvironment } from '../truth/settings.ts'
 import { watchDepth } from '../capture/depth.ts'
 import { warmUp } from '../capture/warmUp.ts'
@@ -161,7 +162,11 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   // A deterministic play's sequences restart here, as its view's first image finds them, and every
   // history then ages the same `warm` frames on every play, whatever its loading took (#1598).
   if (fixedStep()) world.diagnostic.restartSequences()
-  await runFrames(rig, clock, options.warm)
+  // The warm frames are the display's, as a segment's are: a play at several intervals a frame
+  // lives them in fewer images, at its step, and starts the scenario at the display's instant.
+  clock.step = REFRESH_MS * options.stride
+  await runFrames(rig, clock, imagesPlayed(options.warm, options.stride))
+  clock.step = REFRESH_MS
   if (fixedStep()) console.error(`[bench] phase at the scenario's start: ${phaseOf(world)}`)
   const machine = await machineFor(
     gpu,
