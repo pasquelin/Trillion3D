@@ -1,9 +1,15 @@
-import { FRONT_OUTPUTS, type FrontOutputs } from '../lighting/reflections/frontLayer.ts'
+import {
+  FRONT_OUTPUTS,
+  FRONT_SPLIT_OUTPUTS,
+  type FrontOutputs,
+} from '../lighting/reflections/frontLayer.ts'
 import { frontTileLayout } from '../lighting/reflections/frontTiles.ts'
-import { fragmentTargets } from '../gpu/core/fragmentOutputs.ts'
+import { fragmentTargets, type FragmentOutput } from '../gpu/core/fragmentOutputs.ts'
+import { holdsColorTargets } from '../gpu/core/colorBytes.ts'
+import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { stageDescriptors, type FrontStagePipelines } from './stagePipelines.ts'
 import { radianceMarkBlendLayout, stageOfCulls } from './radianceMarkStage.ts'
-import { blendFrontShader, blendReflects } from './frontStageWgsl.ts'
+import { blendFrontShader, blendFrontSplitShader, blendReflects } from './frontStageWgsl.ts'
 import { hasLightingLobes } from '../materials/surface/physicalLobes.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import type { Clipping } from '../gpu/core/clipDistances.ts'
@@ -35,6 +41,11 @@ export function frontStageOf(items: readonly BlendedSurface[]): FrontOutputs {
  * never asks one. A rank of any blending mode draws its cull's. `clipping`, how their modules cut
  * at a view's plane (`../gpu/core/clipDistances.ts`); `graphs`, the programs of the graphs its items
  * wear (`graphWgsl.ts`), `offsets` those of them that move their vertices.
+ *
+ * The lit layer's five targets take 40 colour bytes a sample (`FRONT_OUTPUTS[3]`): a device that holds
+ * fewer (WebGPU's default is 32, `holdsColorTargets`) draws it in two passes of one module
+ * (`blendFrontSplitShader`, `splitStage`), chosen once here from the device's limit, never by a frame.
+ * A device that holds them keeps the one pass and its programs as they are.
  */
 export function createFrontStages(
   device: GPUDevice,
@@ -45,29 +56,86 @@ export function createFrontStages(
 ) {
   const sets: FrontStagePipelines[] = [],
     cutSets: FrontStagePipelines[] = []
-  const setOf = (outputs: FrontOutputs, cut: boolean): FrontStagePipelines =>
+  const split = !holdsColorTargets(device.limits, FRONT_OUTPUTS[3].map(({ format }) => format))
+  // The pass that lights the layer marks the tiles it writes (`FrontTiles`), through a group of its own.
+  const groupsOf = (outputs: FrontOutputs, cut: boolean) => [
+    ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),
+    ...(cut ? [waterTableLayout(device)] : []),
+  ]
+  /** The culls of `module`'s fragment `entryPoint` writing `written`, on the groups of `outputs`, its depth written where `write`
+   *  and tested as `depth` says (near or equal where none: `stageDescriptors`). */
+  const culls = (
+    module: () => GPUShaderModule,
+    entryPoint: string,
+    written: readonly FragmentOutput[],
+    outputs: FrontOutputs,
+    cut: boolean,
+    write: boolean,
+    depth?: typeof EQUAL_DEPTH,
+  ) =>
     stageOfCulls(device, () => {
-      const module = device.createShaderModule({
-        label: 'Trillion3D front stage',
-        code: blendFrontShader(outputs, clipping, graphs, offsets, cut),
-      })
-      const fragment = {
-        module,
-        entryPoint: 'fsFront',
-        targets: fragmentTargets(FRONT_OUTPUTS[outputs]),
-      }
-      // The pass that lights the layer marks the tiles it writes (`FrontTiles`), through a group of its own.
-      return stageDescriptors(device, module, radianceMarkBlendLayout(device), fragment, true, [
-        ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),
-        ...(cut ? [waterTableLayout(device)] : []),
-      ])
+      const made = module()
+      const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
+      const layout = radianceMarkBlendLayout(device)
+      return stageDescriptors(device, made, layout, fragment, write, groupsOf(outputs, cut), depth)
     })
+  const setOf = (outputs: FrontOutputs, cut: boolean): FrontStagePipelines => {
+    if (outputs !== 3 || !split) {
+      const module = moduleOf(device, () =>
+        blendFrontShader(outputs, clipping, graphs, offsets, cut),
+      )
+      return culls(module, 'fsFront', FRONT_OUTPUTS[outputs], outputs, cut, true)
+    }
+    const module = moduleOf(device, () => blendFrontSplitShader(clipping, graphs, offsets, cut))
+    const [surface, base] = FRONT_SPLIT_OUTPUTS
+    return splitStage(
+      culls(module, 'fsFront', surface, 3, cut, true),
+      culls(module, 'fsFrontBase', base, 3, cut, false, EQUAL_DEPTH),
+    )
+  }
   // The set of the variant that cuts the water's surface exists where the programs are the variant for a world with exclusion volumes.
   return (outputs: FrontOutputs, cut = false) =>
     cut && world.exclusion
       ? (cutSets[outputs] ??= setOf(outputs, true))
       : (sets[outputs] ??= setOf(outputs, false))
 }
+
+/** The depth the second pass of a split lit layer tests (`splitStage`): the one the first wrote, equal — written by none. */
+const EQUAL_DEPTH = { format: DEPTH_FORMAT, depthCompare: 'equal' } as const
+
+/** A front stage's module of text `code`, made once at its first ask: nothing is compiled before. */
+function moduleOf(device: GPUDevice, code: () => string) {
+  let made: GPUShaderModule | undefined
+  return () =>
+    (made ??= device.createShaderModule({ label: 'Trillion3D front stage', code: code() }))
+}
+
+/**
+ * The lit layer's stage on a device that draws it in two passes (`FRONT_SPLIT_OUTPUTS`): the first's culls
+ * (`surface`, `at`: the covering depth, the surface, its lobes and the lit tiles, its depth tested near or
+ * equal and written, as the one pass's), then the base colour's (`base`: tested equal over that depth,
+ * none written), compiled as one — ready once both are, asked, started and prepared together. Over the
+ * same runs in the same order, the second keeps at each pixel the fragment the first kept: the same image.
+ */
+const splitStage = (
+  surface: FrontStagePipelines,
+  base: FrontStagePipelines,
+): FrontStagePipelines => ({
+  get ready() {
+    return surface.ready && base.ready
+  },
+  ask() {
+    surface.ask()
+    base.ask()
+  },
+  start() {
+    surface.start()
+    base.start()
+  },
+  prepare: () => Promise.all([surface.prepare(), base.prepare()]),
+  at: (rank) => surface.at(rank),
+  base,
+})
 
 /** Prepare's compile of the front stage the scene's transparents `items` reach (`frontStageOf`) where the settings trace the
  *  front layer (`traced`, `reflectionFrontLayer`), else of the covering depth's alone, the one the pass draws; with them; none

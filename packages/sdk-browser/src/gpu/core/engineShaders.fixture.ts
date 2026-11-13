@@ -14,7 +14,7 @@ import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.
 import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
 import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
-import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
+import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../blend/oit/oitWgsl.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
@@ -147,6 +147,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   FRONT_STAGE_REFLECTING: blendFrontShader(1),
   FRONT_STAGE_LOBED: blendFrontShader(2),
   FRONT_STAGE_LIT: blendFrontShader(3),
+  // The lit layer in two passes, on a device that holds fewer colour bytes a sample than its five targets take.
+  FRONT_STAGE_LIT_SPLIT: blendFrontSplitShader(),
   // The translucent surfaces' radiance mark (`blend/radianceMarkStage.ts`).
   BLEND_RADIANCE_MARK: blendRadianceMarkShader(),
   // The translucent object shadows' depth stage (`blend/objectShadow/objectShadowStage.ts`).
