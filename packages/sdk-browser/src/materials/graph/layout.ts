@@ -16,12 +16,11 @@ export interface VectorSlot {
 export interface TextureSlot {
   readonly key: string
   readonly name?: string
-  /** The node whose texture the slot reads, the first that asked it: the slot holds no texture —
-   *  a program is kept past the graphs that compiled it (`compileOnce.ts`, `surfaceClasses.ts`),
-   *  and would keep a closed world's texture, its graph and its material with it —, the graph it
-   *  is read for does: every graph of the program's text holds that very texture at that node,
-   *  which its signature names by identity. */
-  readonly node?: number
+  /** The texture, held weakly: a program is kept past the graphs that compiled it
+   *  (`compileOnce.ts`, `surfaceClasses.ts`), and would keep a closed world's texture, its graph
+   *  and its material with it; every graph of the program's text holds that very texture, which
+   *  its signature names by identity, so the graph a slot is read for keeps it alive. */
+  readonly texture?: WeakRef<Texture>
   readonly source?: number
 }
 
@@ -46,11 +45,10 @@ export class Slots {
     return at
   }
 
-  /** The index of the texture word of `key`, read from the texture of `node`, added the first
-   *  time it is asked. */
-  texture(key: string, node: number, name?: string) {
+  /** The index of the texture word of `key`, added the first time it is asked. */
+  texture(key: string, texture: Texture, name?: string) {
     const at = this.textures.findIndex((slot) => slot.key === key)
-    return at < 0 ? this.textures.push({ key, name, node }) - 1 : at
+    return at < 0 ? this.textures.push({ key, name, texture: new WeakRef(texture) }) - 1 : at
   }
 
   /** The index of the word of the sparse volume of `key`, added the first time it is asked. */
@@ -73,7 +71,7 @@ export class Slots {
   }
 
   /** The texture each slot of `graph`, a graph of the program's text, reads now: the one written by
-   *  its parameter's name, else its node's in `graph` (`TextureSlot.node`). */
+   *  its parameter's name, else its own, which `graph` holds (`TextureSlot.texture`). */
   current(graph: MaterialGraph) {
     return this.textures
       .filter((slot) => slot.source === undefined)
@@ -81,7 +79,7 @@ export class Slots {
         const override = slot.name === undefined ? undefined : graph.values.get(slot.name)
         return (override as Texture | undefined)?.isTexture
           ? (override as Texture)
-          : graph.textures.get(slot.node!)!
+          : slot.texture!.deref()!
       })
   }
 

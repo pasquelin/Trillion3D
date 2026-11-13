@@ -111,3 +111,11 @@ test('a texture input reads the texture object a call wires, and refuses a numbe
   unwired.output('emissive', unwired.call(fn).rgb)
   assert.match(refusal(unwired).message, /Missing function input 't'/)
 })
+
+test('a texture after a call is the one the graph wears, whatever the flattened graph numbers it', () => {
+  const map = new Texture()
+  const g = material.graph('surface')
+  const doubled = g.call(doubler('f3', [1, 2, 3])).out
+  g.output('baseColor', g.multiply(g.channel(g.textureSample(map), 'rgb'), doubled))
+  assert.deepEqual(compiled(g).slots.current(g as unknown as MaterialGraph), [map])
+})
