@@ -34,6 +34,17 @@ function captureRing(device: GPUDevice) {
   return hold
 }
 
+/** The capture ring of `device` destroyed now, its idle timer stopped: a session's device that
+ *  closes, which the timer would hold `HOLD_IDLE_MS` more, with every cache keyed by it. A capture
+ *  still in flight on it lands nothing. */
+export function dropCaptureRing(device: GPUDevice) {
+  const hold = held.get(device)
+  if (!hold) return
+  hold.idle.stop()
+  hold.ring.destroy()
+  held.delete(device)
+}
+
 /** A capture done: `hold` destroyed once no capture came for `HOLD_IDLE_MS` after the last one
  *  in flight — a scene at rest holds no byte. */
 function rest(device: GPUDevice, hold: Held) {
