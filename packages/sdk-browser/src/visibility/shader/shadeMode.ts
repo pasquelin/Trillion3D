@@ -110,7 +110,8 @@ const LIT_VIEWS = {
   'screen-probe-tile-stats': { light: 0, chain: true },
   'screen-probe-placement': { light: 0, chain: true },
   'screen-probe-traces': { light: 0, chain: true },
-  'screen-probe-history-frames': { light: BOUNCE_LIGHT_VIEW, chain: false, raw: true },
+  // The counts as the pixel stores them: the resolve shows the image it receives, not an accumulation of it.
+  'screen-probe-history-frames': { light: BOUNCE_LIGHT_VIEW, chain: false, raw: true, taa: 1 },
   'reflection-traces': { light: 0, chain: true },
   'radiance-cache-probes': { light: 0, chain: true },
   'scene-visualization': { light: 0, chain: true },
