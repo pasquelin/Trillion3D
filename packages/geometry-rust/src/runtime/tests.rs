@@ -1,5 +1,6 @@
 use super::*;
 use crate::testing::grid;
+mod reach;
 
 /// The cut of a static grid of `n × n` quads, its levels asked for or not, in an order of its own
 /// or not.
