@@ -51,9 +51,8 @@ export const LAYER_APART = 1 / 64
  *   layer, a particle, which draws none (`NO_LAYER_MOTION`) —, the scene's, the layer astray too: the
  *   reactive mask of what moves with no vector, by the share of the colour the layers add, none where
  *   there is no layer.
- * In an image where neither the camera nor a placement moved, the uniform's layers' words are 0
- * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, read as before,
- * nothing else loaded. The layers' motion is drawn only where the layers are drawn at the image's size
+ * On an image the velocity stage found still (`Velocity.still`), the uniform's layers' words are 0
+ * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, nothing else loaded. The layers' motion is drawn only where the layers are drawn at the image's size
  * (`drawLayerMotion`): the translucency is read at the texel itself (`loadHeld`), and a program that is
  * not of the layers drawn smaller compiles no bilinear read of them.
  */

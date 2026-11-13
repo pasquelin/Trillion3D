@@ -368,9 +368,11 @@ function writeImageUniform(
 
 /** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
  *  their own motion where this image's pass drew it whole (`layerMotionThisImage`), the refraction
- *  where it drew the distortion (`distortedThisImage`). */
-const layerTerms = { motion: false, refracted: false }
+ *  where it drew the distortion (`distortedThisImage`), none on an image the velocity stage found
+ *  still (`Velocity.still`). */
+const layerTerms = { motion: false, refracted: false, still: true }
 const layersOf = (rt: WebgpuPagesRuntime) => {
+  layerTerms.still = rt.gpu.velocity?.still !== false
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
   return layerTerms
