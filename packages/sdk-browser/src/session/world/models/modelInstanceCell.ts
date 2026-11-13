@@ -107,7 +107,7 @@ export function eachCellRowMoved(
 ) {
   const rows = isModelInstances(model) ? taken.get(model) : undefined
   const nodes = rows && cellCopiesOf(model.record)?.nodes
-  if (!nodes?.length) return
+  if (!rows || !nodes?.length) return
   const copies = rows.length / nodes.length
   if (to >= copies || from >= copies) return
   for (let node = 0; node < nodes.length; node++) {
