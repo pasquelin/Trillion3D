@@ -1,7 +1,8 @@
 import { PAGE_INTEGRATION_PROTOCOL } from '../../../../sdk-core/src/page/integrationContracts.ts'
 import { createPageIntegrationLane } from './lane.ts'
 import { createWorkerLatch } from '../pages/workerLatch.ts'
-import { askedLast, createPageIntegrationRunner } from './task.ts'
+import { createPageIntegrationRunner, PAGE_SPECS_KEPT } from './task.ts'
+import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 import type { PageIntegrationAnswer } from '../../../../sdk-core/src/page/integrationContracts.ts'
 
 /** What a planned arrival returns to the main thread: integers, already in the record's order. */
@@ -88,7 +89,7 @@ export function planArrival(
   if (!open || (!specs && !laneKnown.has(url))) return planArrivalHere(url, words, specs)
   const send = !laneKnown.has(url)
   // Sent its card, or known: asked last, as the lane's runner marks it.
-  askedLast(laneKnown, url, true)
+  askedLast(laneKnown, url, true, PAGE_SPECS_KEPT)
   const sent = open.submit(url, words, send && specs ? (specs.slice().buffer as ArrayBuffer) : null)
   return sent.then((answer) => {
     // A vanished worker, or a worker without the record, loses nothing: the bytes stayed
