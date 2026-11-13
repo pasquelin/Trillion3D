@@ -45,6 +45,7 @@ import {
   writeLightDirection,
 } from './shapes.ts'
 import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * THE CAPSULE SHADOWS OF A SESSION'S FRAME: the objects whose nodes cast them (`capsuleObjectsOf`, read from the cut's roots once for as long as
@@ -259,11 +260,11 @@ export function capsuleSkyShadows(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   }
 }
 
-const layerTarget: GPURenderPassColorAttachment = {
+const layerTarget: GPURenderPassColorAttachment = frameRecord({
   view: undefined as never,
   loadOp: 'load',
   storeOp: 'store',
-}
+})
 const maskTargets: GPUColorTargetState[] = [
   { format: PER_LIGHT_MASK_FORMAT, blend: CAPSULE_BLENDS.attenuation },
 ]
@@ -407,12 +408,12 @@ export const capsuleCastsDirect = (rt: WebgpuPagesRuntime) =>
   !!sourcesOf(rt, true)
 
 const LAYER_FORMAT: GPUTextureFormat = 'r8unorm'
-const clearLayer: GPURenderPassColorAttachment = {
+const clearLayer: GPURenderPassColorAttachment = frameRecord({
   view: undefined as never,
   loadOp: 'clear',
   storeOp: 'store',
   clearValue: [1, 1, 1, 1],
-}
+})
 const CLEAR_LAYER: GPURenderPassDescriptor = {
   label: 'Trillion3D capsule shadows local layers',
   colorAttachments: [clearLayer],
@@ -485,21 +486,21 @@ export function capsuleLocalLayers(
 const FACTORS_FORMAT: GPUTextureFormat = 'r8unorm'
 /** Where the pixels of the factors buffer begin: a row's bytes in the first word, the pixels from here (`capsuleIndirectAt`). */
 const FACTORS_OFFSET = 256
-const factorsClear: GPURenderPassColorAttachment = {
+const factorsClear: GPURenderPassColorAttachment = frameRecord({
   view: undefined as never,
   loadOp: 'clear',
   storeOp: 'store',
   clearValue: [1, 1, 1, 1],
-}
+})
 const FACTORS_CLEAR: GPURenderPassDescriptor = {
   label: 'Trillion3D indirect capsule shadows clear',
   colorAttachments: [factorsClear],
 }
-const factorsTarget: GPURenderPassColorAttachment = {
+const factorsTarget: GPURenderPassColorAttachment = frameRecord({
   view: undefined as never,
   loadOp: 'load',
   storeOp: 'store',
-}
+})
 const factorsOutput = {
   targets: [{ format: FACTORS_FORMAT }] as GPUColorTargetState[],
   attachments: [factorsTarget],
