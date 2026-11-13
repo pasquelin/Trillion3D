@@ -19,7 +19,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { layerMotionPass } from './layerMotion.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
-import { markLayerMotionDrawn } from './layerMotionHeld.ts'
+import { markLayerMotionDrawn, retireLayerMotion } from './layerMotionHeld.ts'
 import { LAYER_MOTION_GROUP } from './layerMotionWgsl.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
@@ -258,7 +258,11 @@ export function drawBlendPass(
   )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
-  if (motion) encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
+  if (motion) {
+    // Its target given back where it draws none for good: the temporal pass off, the layers smaller.
+    retireLayerMotion(rt, target.apart)
+    encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
+  }
   if (target.apart) {
     encoded += layReducedFeedback(rt, device, encoder)
     selectReduced(encoder, rt, false)
