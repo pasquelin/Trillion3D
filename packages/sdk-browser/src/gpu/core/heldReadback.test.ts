@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { readGpuImage } from './readback.ts'
+import { dropCaptureRing } from './heldReadback.ts'
 
 const capturing = () => {
   const gpu = fakeDevice(),
@@ -37,4 +38,16 @@ test('the capture ring is destroyed once idle', async (context) => {
   assert.equal(gpu.destroyed.length, 1, 'given back to the device')
   await readGpuImage(device, {} as GPUTexture, 8, 4)
   assert.equal(made().length, 2, 'the next capture makes one again')
+})
+
+test("a closing session's device lets its capture ring go at once, no timer holding it", async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const { gpu, device, made } = capturing()
+  await readGpuImage(device, {} as GPUTexture, 8, 4)
+  dropCaptureRing(device)
+  assert.equal(gpu.destroyed.length, 1, 'destroyed with its session, not once idle')
+  context.mock.timers.runAll()
+  assert.equal(gpu.destroyed.length, 1, 'its idle timer stopped: nothing destroyed twice')
+  await readGpuImage(device, {} as GPUTexture, 8, 4)
+  assert.equal(made().length, 2, 'a capture after makes one again')
 })
