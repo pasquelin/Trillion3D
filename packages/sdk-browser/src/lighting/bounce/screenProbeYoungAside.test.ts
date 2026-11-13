@@ -228,7 +228,7 @@ test('the view of the history’s frames gives the lighting a pixel’s counts i
   }
 })
 
-test('where the young history’s words are not held, the temporal pass sets no pixel aside and lists no tile: the image of before it', () => {
+test('where the young history’s words are not held, the temporal pass sets no pixel aside and lists no tile: drawn without its filter', () => {
   const young = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] }, F.temporal | F.occlusion | F.occlusionTemporal)
   assert.equal(young.frames, 0, 'a young pixel')
   assert.equal(young.aside, false)

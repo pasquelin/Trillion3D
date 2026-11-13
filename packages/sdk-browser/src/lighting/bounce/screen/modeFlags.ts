@@ -52,7 +52,7 @@ export interface ScreenProbeImage {
    *  is given its counts in their place (`spHistoryFramesWord`), its history left as it is. */
   historyView?: boolean
   /** The young history's filtered words are held (`admitYoungWords`): the temporal pass sets young pixels aside for its filter; none while
-   *  the budget refuses them, and the probes are then drawn as before the young history. */
+   *  the budget refuses them, and the probes are then drawn without the young history's filter (the occlusion keeps its own count). */
   youngHistory?: boolean
 }
 
