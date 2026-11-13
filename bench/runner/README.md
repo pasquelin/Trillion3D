@@ -210,7 +210,9 @@ overridden by `--ghost-windows` and `--ghost-every`. A reference costs about
 the read back): the plans hold some 45 a path, about a quarter of an hour at 3131 × 2107; each
 record says its `framesToHold` and seconds. The run refuses a play whose world differs from the
 reference's or the first play's at any capture (`BENCH_GHOST_POSES`): the bench's proof it plays a
-path the same twice, the physics worker included. The report's ghost section gives, per frame, the
+path the same twice, the physics worker included. A reference is the instant it is taken at: its
+capture draws no frame of the world, and the reference play says each capture's poses before and
+after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). The report's ghost section gives, per frame, the
 LDR-FLIP mean, 95th percentile and worst pixel against the reference and the mean inside the mask
 of what the frame uncovered (window's first frame); per path, `frame.<n>.<mean|p95|worst>` spreads
 over the frames, `window.<mean|worst>.<k>` the error inside each window's mask k frames later, the
