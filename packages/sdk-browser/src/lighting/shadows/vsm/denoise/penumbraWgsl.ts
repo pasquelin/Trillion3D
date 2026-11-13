@@ -1,10 +1,11 @@
 /**
  * THE PENUMBRA A SUN'S DISK SPREADS ITS SHADOW BY, where the suns trace no ray (`shadowRayCountDirectional` 0): their
  * filtered read (`../trace/traceFilteredWgsl.ts`) compares 4×4 texels of their map with the receiver's plane, a fixed
- * window of texels a fifth to a tenth of a pixel wide, so its edge is as hard as a pixel at every distance from the
- * occluder, where the sun's disk (its `angularRadius`) softens it in proportion to that distance and leaves it hard at
- * the contact. The jittered pixels of the temporal antialiasing then read an edge finer than they are: an aliased step that
- * crawls along every shadow and breaks a wire's or a branch's thin shadow into dots, still and in motion.
+ * window of texels a third to two thirds of a pixel each (the clipmap's level follows the screen, `clipmapScreenBias`), so
+ * its edge is one to two pixels wide at every distance from the occluder, where the sun's disk (its `angularRadius`)
+ * widens it in proportion to that distance — a building's or a tree's shadow by several pixels — and leaves it hard at the
+ * contact. The jittered pixels of the temporal antialiasing then read the edge, and a wire's or a branch's thin shadow, as
+ * sharp as the geometry's: a step that crawls along them, still and in motion, where the light's own disk blurs them.
  *
  * The penumbra is drawn in the screen from the occluder's distance the projection keeps past each sun's layer of the mask
  * (`../projection/projectionEntryWgsl.ts`), as a light's percentage-closer soft shadow is: for each pixel of a tile the tile
