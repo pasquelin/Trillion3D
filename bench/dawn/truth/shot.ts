@@ -1,5 +1,7 @@
 // A camera's truth image (#1553): at a captured frame the clock stands, the view holds its image
-// and the engine's reference capture is written as that camera's PNG with its record.
+// and the engine's reference capture is written as that camera's PNG with its record — and, for a
+// ghost's reference (#1598), the world's poses it was drawn at, its camera and, where a window's
+// mask reads it, its depth.
 import { rmSync, writeFileSync } from 'node:fs'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
@@ -7,6 +9,7 @@ import type { BenchClock } from '../capture/frames.ts'
 import { benchCapture } from '../page/page.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import { truthSubject, writeTruthRecord, truthStem, type TruthRecord } from './record.ts'
+import { depthMetres, writeDepth, type CameraRecord } from './depthView.ts'
 
 /** What the main view's images were drawn or held for while the capture ran
  *  (`world.diagnostic.why`): each verdict and reason counted, and the last images. */
@@ -44,20 +47,30 @@ function refusal(error: unknown, shot: string) {
   )
 }
 
+/** What a reference's record holds beside its image: the world's poses at the frame (`poses`,
+ *  `../capture/poses.ts`), the camera it is drawn from, and the engine's reversed depth of its last
+ *  sample, read once the samples are drawn, where a window's mask reads it. */
+export type ShotExtra = {
+  poses?: string
+  camera?: CameraRecord
+  depth?: () => Promise<Float32Array>
+}
+
 /**
  * Takes the truth of the camera `shot` of `segment` of the world's camera, now: the clock stands for
  * the capture (the world takes no step but the one frame the capture starts with, of no time), and
- * the image is written under `options.truthDir`, opaque as a canvas capture is. Resolves to the
- * image's path and size, as a canvas capture does. A camera the engine refuses as its own
- * (`CAMERA_REFUSALS`) resolves to its refusal as it named it, its image and record of an older run
- * taken out of the folder, and the play goes on; any other failure ends the play, named.
+ * the image is written under `options.truthDir`, opaque as a canvas capture is, with what `extra`
+ * holds. Resolves to the image's path and size, as a canvas capture does. A camera the engine
+ * refuses as its own (`CAMERA_REFUSALS`) resolves to its refusal as it named it, its image and
+ * record of an older run taken out of the folder, and the play goes on; any other failure ends the
+ * play, named.
  */
 export async function takeTruth(
   world: World,
   canvas: { width: number; height: number },
   clock: BenchClock,
   options: BenchOptions,
-  { segment, shot }: { segment: string; shot: string },
+  { segment, shot, ...extra }: { segment: string; shot: string } & ShotExtra,
 ) {
   const api = benchCapture()
   const mode = world.reference
@@ -72,7 +85,7 @@ export async function takeTruth(
     const taken = await api.buffer(world, { width, height }).catch((error: unknown) => {
       const named = refusal(error, shot)
       if (!CAMERA_REFUSALS.has((error as { code?: string }).code)) throw named
-      for (const kind of ['png', 'json'])
+      for (const kind of ['png', 'json', 'depth.f32'])
         rmSync(`${truthStem(options.truthDir, shot)}.${kind}`, { force: true })
       console.error(`[bench] truth refused: ${named.message}`)
       return { refused: named.message }
@@ -81,8 +94,12 @@ export async function takeTruth(
     const { data } = taken
     const seconds = Number(process.hrtime.bigint() - started) / 1e9
     for (let at = 3; at < data.length; at += 4) data[at] = 255
-    const path = `${truthStem(options.truthDir, shot)}.png`
+    const stem = truthStem(options.truthDir, shot)
+    const path = `${stem}.png`
     writeFileSync(path, encodePng(width, height, data))
+    const { poses, camera } = extra
+    const depth =
+      extra.depth && camera ? writeDepth(stem, depthMetres(await extra.depth(), camera.near)) : null
     const record: TruthRecord = {
       ...truthSubject(options),
       segment,
@@ -94,6 +111,9 @@ export async function takeTruth(
       framesToHold: mode.last!.holdFrames,
       secondsToHold: mode.last!.holdSeconds,
       image: path,
+      ...(poses && { poses }),
+      ...(camera && { camera }),
+      ...(depth && { depth }),
     }
     writeTruthRecord(options.truthDir, record)
     console.error(
