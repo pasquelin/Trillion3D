@@ -13,8 +13,7 @@ import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { primeFirstView, sessionScene } from './sessionScene.ts'
 import { streamFailed } from '../scene/drive/streaming.ts'
 import { loadPreparedScene } from '../scene/drive/loadScene.ts'
-import { MAIN_THREAD_FRAME_MS } from './engine/common.ts'
-import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
+import { sessionFrameBudget, type FrameClock } from '../geometry/integration/frameBudget.ts'
 import { sessionFamilies } from './familyUse.ts'
 import { loadEngineCode, webgpuEngine } from './engine/factory.ts'
 import type { ExplorerSession } from './session.ts'
@@ -107,7 +106,7 @@ function preparedExplorer(
     Awaited<ReturnType<typeof prepareExplorerEngine>>,
     'viewport' | 'context' | 'engine' | 'hostBytes'
   >,
-  frameBudget: ReturnType<typeof createFrameBudget>,
+  frameBudget: FrameClock,
   cameraState: Awaited<ReturnType<typeof frameFirstView>>,
 ) {
   const { viewport, context, engine, hostBytes } = built
@@ -188,8 +187,9 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
     pageSources,
   })
   const cameraState = await frameFirstView(session, inputs, loadedScene, pageSources)
-  // The frame's one main-thread clock: cells, arrivals, the engine's row records and texture tiles.
-  const frameBudget = createFrameBudget(MAIN_THREAD_FRAME_MS)
+  // The frame's one main-thread clock: cells, arrivals, the engine's row records and texture tiles;
+  // on a fixed time step, one that stands within a frame (`sessionFrameBudget`).
+  const frameBudget = sessionFrameBudget(options.fixedTimeStep)
   await engineCode // the engine is built once its code and the SDK module have arrived
   const { viewport, context, engine, hostBytes } = await prepareExplorerEngine(session, {
     ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
