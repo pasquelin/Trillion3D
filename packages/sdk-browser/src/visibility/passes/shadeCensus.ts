@@ -167,7 +167,7 @@ export function createShadeCensus(
   rowOf: RowOf = (surface, into) => surfaceRow(surface, layers, into),
 ) {
   const census = censusOf(allPages, geometryBlocks, rowOf)
-  return joined({
+  return joined(censusChanges(census, allPages, geometryBlocks, layers), {
     /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
     get revision() {
       return census.revision
@@ -206,6 +206,19 @@ export function createShadeCensus(
      *  geometry the last census counted `surface` worn on, into `into` (`keysAsWorn`). */
     keysAs: (surface: object, row: SurfaceRow, into: ClassKeys) =>
       keysAsWorn(census, layers, surface, row, into),
+  })
+}
+export type ShadeCensus = ReturnType<typeof createShadeCensus>
+
+/** What changes `census` (`createShadeCensus`): what it reads moved, records joined or left, the
+ *  census taken again. */
+function censusChanges(
+  census: Census,
+  allPages: readonly PageRec[],
+  geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
+  layers: MaterialLayers,
+) {
+  return {
     /** What a class reads moved: a surface's values or a map's filter rule; `wearing`, drawables
      *  now wear other surfaces. */
     moved(wearing = false) {
@@ -221,9 +234,8 @@ export function createShadeCensus(
     },
     /** Takes the census again when what it reads moved since the last one; whether it did. */
     retake: () => retakeCensus(census, allPages, geometryBlocks, layers),
-  })
+  }
 }
-export type ShadeCensus = ReturnType<typeof createShadeCensus>
 
 /** What `createShadeCensus` holds, made once and refilled in place by each retake: the surfaces
  *  worn and how many records wear each (`Worn`), whether one can emit or occlude, the classes they

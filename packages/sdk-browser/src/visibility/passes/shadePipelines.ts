@@ -131,19 +131,18 @@ function classModules(
   }
 }
 
-/** The sets of class pipelines over `layout` and the modules of `modules`, writing the emission layer
- *  or not: one entry with the feedback target or without it, its request folded by `FEEDBACK`. */
-function classSetsOf(
-  device: GPUDevice,
+/** The descriptor of a class's pipeline over `layout` and the modules of `modules`, one entry with
+ *  the feedback target or without it, its request folded by `FEEDBACK`: the class features derive
+ *  from the key; the layer's store is folded away without it. */
+function shadeDescriptorOf(
   layout: GPUPipelineLayout,
   variant: DiagnosticGpuVariant | undefined,
   feedback: boolean,
-  { moduleOf, displacedParts, keep }: ReturnType<typeof classModules>,
+  { moduleOf, displacedParts }: ReturnType<typeof classModules>,
 ) {
   const entryPoint = shadeVariantEntry(variant)
   const fed = feedbackConstants(feedback)
-  /** Class features derive from the key; the layer's store is folded away without it. */
-  const shadeDescriptor = (
+  return (
     key: number,
     layer: boolean,
     cards: boolean,
@@ -163,6 +162,31 @@ function classSetsOf(
       : { layout, module: moduleOf(key, graph) }
     return { layout: used, compute: { module, entryPoint, constants } }
   }
+}
+
+/** The pipelines of `describe`'s classes, each by the class its key stands for (`classIdentity`): a
+ *  key a class released is taken by another, its pipelines those of the class it stands for. A
+ *  class of a graph owns its pipelines: the device keeps them a while once it is let go
+ *  (`lingerPipelines`, `../../materials/graph/surfaceClasses.ts`). */
+const classPipelines = (
+  device: GPUDevice,
+  describe: (key: number) => GPUComputePipelineDescriptor,
+) =>
+  preparedPipelines(
+    (key: number) => preparedComputePipeline(device, describe(key), graphClassOf(key)),
+    classIdentity,
+  )
+
+/** The sets of class pipelines over `layout` and the modules of `modules`, writing the emission layer
+ *  or not (`shadeDescriptorOf`). */
+function classSetsOf(
+  device: GPUDevice,
+  layout: GPUPipelineLayout,
+  variant: DiagnosticGpuVariant | undefined,
+  feedback: boolean,
+  modules: ReturnType<typeof classModules>,
+) {
+  const shadeDescriptor = shadeDescriptorOf(layout, variant, feedback, modules)
   const made: ClassSets[] = []
   /** Every set made, each once, whichever of them is asked: its twins, the capture's among them. */
   const prune = () => {
@@ -172,31 +196,14 @@ function classSetsOf(
     }
     // A released class takes its program's modules with it, unless another class of the program
     // stands in a set.
-    keep(liveProgramKeys(made))
+    modules.keep(liveProgramKeys(made))
   }
   // The capture's twin, one for the plain set and the layered one alike.
   let cardSet: ShadeClasses | undefined
   const classSet = (layer: boolean, cards = false, stage = 0): ShadeClasses => {
-    // A key a class released is taken by another: its pipelines are those of the class it stands for.
-    // A class of a graph owns its pipelines: the device keeps them a while once it is let go
-    // (`lingerPipelines`, `../../materials/graph/surfaceClasses.ts`).
-    const set = preparedPipelines(
-      (key: number) =>
-        preparedComputePipeline(
-          device,
-          shadeDescriptor(key, layer, cards, stage),
-          graphClassOf(key),
-        ),
-      classIdentity,
-    )
-    const displaced = preparedPipelines(
-      (key: number) =>
-        preparedComputePipeline(
-          device,
-          shadeDescriptor(key, layer, cards, stage, true),
-          graphClassOf(key),
-        ),
-      classIdentity,
+    const set = classPipelines(device, (key) => shadeDescriptor(key, layer, cards, stage))
+    const displaced = classPipelines(device, (key) =>
+      shadeDescriptor(key, layer, cards, stage, true),
     )
     let layered: ShadeClasses | undefined
     const stages = new Map<number, ShadeClasses>()
