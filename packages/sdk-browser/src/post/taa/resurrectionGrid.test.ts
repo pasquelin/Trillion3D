@@ -65,7 +65,7 @@ test('a quad past the odd edge of the image reads its texels inside it, which re
 })
 
 /** The grid the update reads: `GRID` texels a side, each a rejection word's four channels (blend,
- *  lift, drop's complement, bits over 255) — the history's analysis for 8 × 8 render texels. */
+ *  lift, the validity's drop, bits over 255) — the history's analysis for 8 × 8 render texels. */
 const GRID = 4
 const RESURRECTED = REJECTION_BITS.resurrected / 255
 const REJECTED = REJECTION_BITS.rejected / 255
@@ -144,16 +144,14 @@ test('where no grid texel is resurrected the update reads the grid as it did, bi
 })
 
 test('the update never blends the words of a resurrected grid texel with those of a kept one: a texel takes the words of the history it takes', () => {
-  // The grid texels from the third column on resurrected — that frame's words: kept whole, lifted,
-  // no drop —; the others not — the last image's: rejected, no lift, the whole drop.
-  const kept = [1, 1, 0, RESURRECTED]
-  const rejected = [0, 0, 1, REJECTED]
-  const cells = (x: number) => (x >= 2 ? kept : rejected)
+  // The grid texels from the third column on resurrected — that frame's words: kept whole, no drop,
+  // a lift that varies across —; the others not — the last image's: rejected, the whole drop.
+  const cells = (x: number) => (x >= 2 ? [1, 1 - x / 8, 0, RESURRECTED] : [0, x / 8, 1, REJECTED])
   const analysisAt = analysisOf(cells)
   for (const y of [0, 3, 7]) {
     // The render texels whose bilinear tap reads both sides: each its own grid texel's words.
-    close(analysisAt([3, y]), rejected, `(3, ${y}): the last image's history, its words`)
-    close(analysisAt([4, y]), kept, `(4, ${y}): the resurrected history, that frame's words`)
+    close(analysisAt([3, y]), cells(1), `(3, ${y}): the last image's history, its words`)
+    close(analysisAt([4, y]), cells(2), `(4, ${y}): the resurrected history, that frame's words`)
     // The texels whose tap reads one side only: the bilinear tap, as before.
     close(analysisAt([1, y]), bilinearOf(cells, [1, y]), `(1, ${y}): none resurrected`)
     close(analysisAt([6, y]), bilinearOf(cells, [6, y]), `(6, ${y}): all resurrected`)
