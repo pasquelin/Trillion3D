@@ -24,7 +24,7 @@ import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
  *  anti-aliaser's offset (`spatialAntiAliasingWgsl.ts`), and the layers' bindings (`layers.ts`). */
 export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
   wgslBlock(
-    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F})`,
+    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''})`,
     [
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,

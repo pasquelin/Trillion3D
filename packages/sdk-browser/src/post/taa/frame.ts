@@ -446,10 +446,13 @@ export function encodeTaaPass(
   // then draws it — unless the quality asks the chain's own pass for it, or the motion blur,
   // which draws after and writes its own, does (`temporalDownsampleQuality`).
   const half = settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
-  const execution = executionOf(rt, device)
+  const execution = executionOf(rt, device),
+    // A diagnostic view of the pass is stored to its own target, the frames written as the beauty
+    // writes them (`viewOut`, `resolveWgsl.ts`).
+    viewed = viewCode !== 0
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program
   // leaves the histories, the flags and the counts as the last image left them (`chainReady`).
-  if (!temporal.ready(inputs, slices, work, half, execution)) return undefined
+  if (!temporal.ready(inputs, slices, work, half, execution, viewed)) return undefined
   keepAnalysis(state, work, restart)
   state.slices = slices
   // The pass weighs the pre-exposed colour as the image holds it: the tone weights `1 / (luma + 4)` and the measures do not
@@ -469,8 +472,10 @@ export function encodeTaaPass(
     work,
     half,
     execution,
+    viewed,
   )
   if (inputs.filter) gpu.targetBytes += temporal.layers.uncounted()
+  if (viewed) gpu.targetBytes += temporal.viewUncounted()
   keepTaaImage(rt, state, cam, terms, holds, still)
   return output
 }

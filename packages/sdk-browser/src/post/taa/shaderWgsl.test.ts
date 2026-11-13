@@ -57,9 +57,9 @@ test('the temporal shaders assemble each fragment once, on the shared page recor
 })
 
 test('shader bindings are those of the layout, and the uniform has the declared size', () => {
-  // The filtered update that writes the half-size image declares every binding, the display layers'
-  // four and their two outputs last.
-  const filtered = taaResolveShader(true, 'rgba16float', { half: true })
+  // The filtered update that writes the half-size image and stores a view to the view's target
+  // declares every binding, the display layers' four and their two outputs last.
+  const filtered = taaResolveShader(true, 'rgba16float', { half: true, viewed: true })
   for (const [name, binding] of Object.entries(TAA_BINDINGS))
     assert.match(
       filtered,

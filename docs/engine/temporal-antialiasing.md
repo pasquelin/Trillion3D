@@ -289,7 +289,18 @@ of 2 × 2 decides for the page's own image.
 
 ## What the update's views show
 
-(`resolveWgsl.ts`, `viewText`.) In place of the colour, at the history pixel:
+(`resolveWgsl.ts`, `viewText`.) A view is stored to a target of its own (`viewOut`), at the
+history's size in its colour format, which the composition reads in place of the frame's colour
+(the resolve brings it down where the history is larger). The frames are written as the beauty
+writes them: a view shows the page's own histories, image after image. The target is made by the
+first image that shows a view, counted in the history's bytes and given back with its frames
+(`createTaaHistoryTargets`, `view`). The beauty's program, its layout and its group are what they
+were: the view's is a program of its own (`viewed`), compiled off the frame when a view is first
+shown. Until it is, or where the device binds no storage texture more
+(`maxStorageTexturesPerShaderStage`), the beauty's program draws the view in place of the colour,
+which its history then holds.
+
+At the history pixel:
 
 - `taa-input`: the image received at the render texel the pixel falls in.
 - `taa-rejection`: the share of its history the pixel keeps, by cause (`rejectionShown`).
@@ -301,10 +312,11 @@ of 2 × 2 decides for the page's own image.
   - Blue: the share the blend applies, the least of the two.
   - White is the history kept, black off screen; a pixel only the shading rejects is green, one
     only magnified red.
-- `taa-validity`: the validity written. The colour history holds the view's own grey, so its next
-  images blend against that grey. Where the speed clamp binds, the contrast that lifts it
-  (`stable`) compares the grey with the image, and the view shows more validity than the beauty
-  holds there.
+- `taa-validity`: the validity written, the beauty's. Drawn in place of the colour — the beauty's
+  program, while the view's compiles —, the colour history would hold the view's own grey, and
+  where the speed clamp binds the contrast that lifts it (`stable`) would compare the grey with the
+  image: the view would show more validity than the beauty holds (96/255 for 80/255 at a pixel
+  moving three pixels an image, `viewTarget.test.ts`).
 
 ## The reprojection field
 

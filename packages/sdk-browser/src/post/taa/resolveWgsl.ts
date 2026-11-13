@@ -62,17 +62,26 @@ ${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32
 ${layerText(filtered, 'scaled', V4)}`
 }
 
-/** A diagnostic view's output in place of the colour (`view.params.w`): the image received at the
- *  render texel `at` the display pixel falls in, held below the largest small float as the kernel
- *  holds its samples (1); the rejections the blend applies, apart (2, `rejectionShown`); the
- *  validity written (3); from `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold,
- *  raw (`rejectionWgsl.ts`). */
-const viewText = ({ V3, V4 }: Precision) => ` let shown=u32(view.params.w);
- if(shown==1u){color=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
- else if(shown==2u){color=${V4}(rejectionShown(lowFrequency,upscale,offScreen),1.0);}
- else if(shown==3u){color=${V4}(${V3}(validity),1.0);}
- else if(shown>=${FIRST_ANALYSIS_VIEW}u){color=${V4}(${V3}(rejected.rgb),1.0);}
-`
+/** A view's store to its own target, at the history's size (`viewText`). */
+const VIEW_STORE =
+  ' if(all(hp<vec2i(textureDimensions(viewOut)))){textureStore(viewOut,hp,vec4f(shownColor));}\n'
+
+/** A diagnostic view's output (`view.params.w`): the image received at the render texel `at` the
+ *  display pixel falls in, held below the largest small float as the kernel holds its samples (1);
+ *  the rejections the blend applies, apart (2, `rejectionShown`); the validity written (3); from
+ *  `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold, raw (`rejectionWgsl.ts`).
+ *  The `viewed` program stores it to the view's own target (`viewOut`), the colour left as the
+ *  beauty blends it (`shownColor`, which the half-size image is made of); the others put it in
+ *  place of the colour. */
+const viewText = ({ V3, V4 }: Precision, viewed: boolean) => {
+  const shown = viewed ? 'shownColor' : 'color'
+  return ` let shown=u32(view.params.w);
+${viewed ? ' var shownColor=color;\n' : ''} if(shown==1u){${shown}=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
+ else if(shown==2u){${shown}=${V4}(rejectionShown(lowFrequency,upscale,offScreen),1.0);}
+ else if(shown==3u){${shown}=${V4}(${V3}(validity),1.0);}
+ else if(shown>=${FIRST_ANALYSIS_VIEW}u){${shown}=${V4}(${V3}(rejected.rgb),1.0);}
+${viewed ? VIEW_STORE : ''}`
+}
 
 /**
  * The place of lane `t` in its tile, `x` across and `y` down: the lowest bit of `t` is the lowest of
@@ -100,11 +109,12 @@ const rejectionShownText = ({ F, V3 }: Precision) =>
 `
 
 /** What the update is made for beside its layers: the format of the validity it stores to, whether
- *  it writes the half-size image (`halfOut`), the wave variant it runs as (`Wave`), none the plain
- *  program. */
+ *  it writes the half-size image (`halfOut`), whether it stores a diagnostic view to the view's own
+ *  target (`viewed`, `viewOut`), the wave variant it runs as (`Wave`), none the plain program. */
 export interface UpdateOptions {
   validity?: GPUTextureFormat
   half?: boolean
+  viewed?: boolean
   wave?: Wave
   /** The precision of its colours and weights (`Precision`). */
   precision?: Precision
@@ -130,15 +140,16 @@ fn resolve(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane
  * its lane (the pixel across) and, the sums added, in the next (the pixel down). A wave program
  * exchanges through the subgroup; the plain one through workgroup memory, a barrier between every
  * write and read of it, a lane reading what the four in its place wrote. The lanes of a tile
- * outside the history hold the colour their clamped reads made, as the lanes of the edge's.
+ * outside the history hold the colour their clamped reads made, as the lanes of the edge's. The
+ * image is the one shown, `source`: the colour, or the view a `viewed` program shows.
  */
-const halfText = (wave: Wave | undefined, { V4 }: Precision) => {
+const halfText = (wave: Wave | undefined, { V4 }: Precision, source: string) => {
   // A value crosses lanes as 32-bit floats, which hold a half exactly; it is added in the precision.
   const exchange = (mask: number) =>
     wave
       ? `  mean+=${V4}(subgroupShuffleXor(vec4f(mean),${mask}u));\n`
       : `  halfTile[lane]=vec4f(mean);\n  workgroupBarrier();\n  mean+=${V4}(halfTile[lane^${mask}u]);\n  workgroupBarrier();\n`
-  return `  var mean=color*0.25;
+  return `  var mean=${source}*0.25;
 ${exchange(1)}${exchange(2)}  let quad=hp>>vec2u(1u);
   if(((hp.x|hp.y)&1)==0&&all(quad<vec2i(textureDimensions(halfOut)))){textureStore(halfOut,quad,vec4f(mean));}
 `
@@ -151,6 +162,7 @@ interface UpdateText {
   readonly historyFormat: GPUTextureFormat
   readonly wave: Wave | undefined
   readonly half: boolean
+  readonly viewed: boolean
 }
 
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
@@ -300,12 +312,12 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
 }
 
 /** The diagnostic view's output, the layers, the stores of the frame and the half-size image. */
-const updateStoreText = ({ p, filtered, wave, half }: UpdateText) => {
+const updateStoreText = ({ p, filtered, wave, half, viewed }: UpdateText) => {
   const { V4 } = p
-  return `${viewText(p)}${layerText(filtered, 'kept', V4)} if(all(hp<vec2i(textureDimensions(historyOut)))){
+  return `${viewText(p, viewed)}${layerText(filtered, 'kept', V4)} if(all(hp<vec2i(textureDimensions(historyOut)))){
 ${taaStores(filtered)} }
  // @cut stored keep: if(f32(color.x)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
-${half ? halfText(wave, p) : ''}}`
+${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
 }
 
 /**
@@ -362,16 +374,19 @@ ${half ? halfText(wave, p) : ''}}`
  * (`REPROJECT_BITS.restarts`, `rejectionWgsl.ts`).
  *
  * A diagnostic view of the pass (`view.params.w`, `taa` of `LIT_VIEWS`,
- * `../../visibility/shader/shadeMode.ts`) outputs, in place of the colour, the image it receives at
- * the render texel the history pixel falls in (1), the rejections the blend applies apart — the
- * shading's in red, the magnification's in green, the share applied, `1 − minRejection`, their
- * least, in blue (2, `rejectionShown`) —, the validity written (3), or an analysis view, the
- * factors that can take a texel's history away, and the responsiveness each pixel carries (4 to 9,
- * `FIRST_ANALYSIS_VIEW`); the analysis — and up to 2 the weights — are those of the beauty image.
- * The colour history then holds that output, dropped when the view changes, and the view's next
- * images blend against it: the validity's view (3) is its own history's, not the beauty's — where
- * the speed clamp binds, the contrast that lifts it (`stable`) compares the view's grey with the
- * image, so it shows more validity than the beauty holds there. Off, a uniform branch never taken.
+ * `../../visibility/shader/shadeMode.ts`) outputs the image it receives at the render texel the
+ * history pixel falls in (1), the rejections the blend applies apart — the shading's in red, the
+ * magnification's in green, the share applied, `1 − minRejection`, their least, in blue (2,
+ * `rejectionShown`) —, the validity written (3), or an analysis view, the factors that can take a
+ * texel's history away, and the responsiveness each pixel carries (4 to 9, `FIRST_ANALYSIS_VIEW`);
+ * the analysis and the weights are those of the beauty image. The `viewed` program stores it to the
+ * view's own target (`viewOut`, at the history's size) and the frame as the beauty writes it: the
+ * view shows the page's own histories image after image. The others put it in place of the colour,
+ * which the colour history then holds and the view's next images blend against — where the speed
+ * clamp binds, the contrast that lifts it (`stable`) compares the view's grey with the image, so
+ * the validity's view shows more than the beauty holds —: what the pass runs while the `viewed`
+ * one compiles, or where the device binds no storage texture more (`resolve.ts`). Off, a uniform
+ * branch never taken.
  *
  * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
  * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
@@ -380,7 +395,13 @@ ${half ? halfText(wave, p) : ''}}`
 export const taaResolveShader = (
   filtered = false,
   historyFormat: GPUTextureFormat = HDR_FORMAT,
-  { validity = 'rgba8unorm', half = false, wave, precision = FULL_PRECISION }: UpdateOptions = {},
+  {
+    validity = 'rgba8unorm',
+    half = false,
+    viewed = false,
+    wave,
+    precision = FULL_PRECISION,
+  }: UpdateOptions = {},
 ) => {
   const p = precision
   const text: UpdateText = {
@@ -389,6 +410,7 @@ export const taaResolveShader = (
     historyFormat,
     wave,
     half,
+    viewed,
   }
   return wgslProgram(
     [
@@ -404,7 +426,7 @@ export const taaResolveShader = (
       .join('\n'),
     [
       ...p.enable,
-      taaPrelude({ filtered, half, color: historyFormat, validity }, p),
+      taaPrelude({ filtered, half, viewed, color: historyFormat, validity }, p),
       taaWindowWgsl(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,
