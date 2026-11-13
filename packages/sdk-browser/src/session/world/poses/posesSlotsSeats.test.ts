@@ -1,12 +1,16 @@
 // The motion of an instance follows it through what a scene streaming in does to its rows (#1598):
 // a cut packed frames before it replaces the running one, after a held frame or not; a mesh handed
-// over to the rows it moved to in the frame its list was compacted; a model's instances written
-// outside a frame's write. Run as the engine runs a frame, over a fake device
-// (`posesSlots.fixture.ts`).
+// over to the rows it moved to — in the frame its list was compacted, its new rows holding poses
+// no frame drew —, measured from the rows it left; a model's instances written outside a frame's
+// write. Run as the engine runs a frame, over a fake device (`posesSlots.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { PlacementRows } from '../../../placement/rows/rows.ts'
+import { object } from '../../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
+import { createPlacementRows, type PlacementRows } from '../../../placement/rows/rows.ts'
+import type { Seat } from '../batches.ts'
+import type { RowFollowSend } from './poseState.ts'
 import { createWorldModels } from '../models/models.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { loadedModel, meshLinks } from '../models/models.fixture.ts'
@@ -50,10 +54,41 @@ test('a list compacted in the frame its mesh is handed over to the rows it moved
   lit.frame()
   const drawn = [0, 1, 2].map(lit.poseAt)
   lit.show([box(2), box(3)])
-  // Its new rows draw it from this frame: the world writes them as it hands it over.
+  // Its new rows draw it from this frame: the world writes them as it hands it over, and, lent no
+  // follow of the rows it left, tells the moves at the frame's write (`PoseState.heldMoves`).
+  lit.handOver(false)
+  lit.frame()
+  assert.deepEqual([lit.previousAt(0), lit.previousAt(1)], [drawn[1], drawn[2]])
+})
+
+test('a mesh handed over to the rows it moved to: each box measured from where the last frame drew it, in the rows it left, whatever its new rows held', () => {
+  const lit = lookout(6, true, true)
+  lit.show([box(1), box(2), box(3)])
+  lit.frame()
+  // Its parent turns: the rows it is drawn from follow it, those it moves to keep the poses their
+  // roots joined at.
+  lit.turn(0.4)
+  lit.frame()
+  const drawn = [0, 1, 2].map(lit.poseAt)
+  // Handed over in the very write its list is compacted.
+  lit.show([box(2), box(3)])
   lit.handOver()
   lit.frame()
   assert.deepEqual([lit.previousAt(0), lit.previousAt(1)], [drawn[1], drawn[2]])
+})
+
+test('a mesh of one row handed over tells its new row the row it left', () => {
+  const poses = createWorldPoses()
+  const mesh = object.mesh(geometry.box(1, 1, 1))
+  const seatAt = (row: number) =>
+    ({ batch: { rows: createPlacementRows(4) }, row }) as unknown as Seat
+  const from = seatAt(2),
+    to = seatAt(1)
+  const told: unknown[] = []
+  const follow: RowFollowSend = (rows, moves, count, left) =>
+    void told.push([rows, Array.from(moves).slice(0, count * 2), left])
+  poses.writeSeat(mesh, to, true, { from, follow })
+  assert.deepEqual(told, [[to.batch.rows, [1, 2], from.batch.rows]])
 })
 
 test('copies of a model compacted then written outside a frame’s write are told at the next one', () => {

@@ -25,6 +25,9 @@ export type ModelSession = PlacementGrowth & {
   /** A row a mesh waited on its hand-over to, let go before it (`EngineSceneUpdates.sourceLetGo`):
    *  the engine's own, told by the world's seats. */
   sourceLetGo?: EngineSceneUpdates['sourceLetGo']
+  /** The rows a mesh handed over draws from, told the rows it left: its motion measured from
+   *  where the last drawn frame drew it (`EngineSceneUpdates['followPlacements']`). */
+  followPlacements?: EngineSceneUpdates['followPlacements']
   /** `placedAgain`: the cells of a model placed again, whose rows the session reads already. */
   preparePartitions?(
     cells: readonly PartitionCells[],
