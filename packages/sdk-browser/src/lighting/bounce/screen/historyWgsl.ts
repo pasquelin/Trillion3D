@@ -125,7 +125,7 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
  * A STILL READ (`still`): a surface the camera alone carries onto a texel's centre, within `REFLECTION_STILL_READ` of it — a still view's,
  * the change of jitter taken out. Where that texel kept another surface — at an edge, a window's frame, a facade's corner, the change of
  * jitter puts the pixel on one surface one image and on the other the next, and its own texel holds the surface it showed last —, the
- * history is read where the last image saw the point (`spFootprint` at its clip position through the last view-projection, the jitter left
+ * history is read where the last image saw the point (`spHistoryFootprint` at its clip position through the last view-projection, the jitter left
  * in): the texels round it that kept the pixel's surface, bilinearly. Without it such a pixel lost its history image after image and showed
  * one image's noise at every image. The read stays a still one: it lies where the last image drew the point, and nothing is resampled
  * image after image (the pixel's own texel is not read back through itself).
@@ -149,7 +149,7 @@ struct SpHistory{texel:vec2i,weights:vec4f,codes:array<u32,4>,still:bool,}
  *  linear depth within \`threshold\` of \`expected\`, its normal within the angle of \`N\`, its kind \`foliage\`. A point the last image showed
  *  (inside its edges) is held to the footprint of a bilinear read that stays in the image, one guard band — the sub-pixel grid the position
  *  is coded on, a 512th at the least — from the centres of its edge texels: the edge texel keeps its whole weight. */
-fn spFootprint(at:vec2f,size:vec2f,expected:f32,threshold:f32,N:vec3f,foliage:bool)->SpHistory{
+fn spHistoryFootprint(at:vec2f,size:vec2f,expected:f32,threshold:f32,N:vec3f,foliage:bool)->SpHistory{
  var out=SpHistory(vec2i(0),vec4f(0.0),array<u32,4>(),false);
  if(any(at<vec2f(0.0))||any(at>size)){return out;}
  let margin=max(exp2(-floor(log2(65535.0/size))),vec2f(1.0/512.0));
@@ -188,12 +188,12 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  let facing=saturate(dot(N,viewToEye(P)));
  let threshold=expected*select(sp.scene.y,sp.scene.w,foliage)*mix(0.5,1.5,noise)/mix(0.1,1.0,facing);
  let at=ndcToPixel(motion.ndc,size);
- var out=spFootprint(at,size,expected,threshold,N,foliage);
+ var out=spHistoryFootprint(at,size,expected,threshold,N,foliage);
  let off=at-vec2f(0.5)-round(at-vec2f(0.5));
  out.still=all(motion.before==P)&&all(abs(off)<vec2f(SP_STILL_READ));
  // A still read whose texel kept another surface: read where the last image saw the point.
  if(out.still&&!any(out.weights>vec4f(0.0))){
-  out=spFootprint(ndcToPixel(clip.xy/clip.w,size),size,expected,threshold,N,foliage);
+  out=spHistoryFootprint(ndcToPixel(clip.xy/clip.w,size),size,expected,threshold,N,foliage);
   out.still=true;
  }
  return out;
