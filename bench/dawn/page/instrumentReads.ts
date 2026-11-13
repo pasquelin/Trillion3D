@@ -65,9 +65,15 @@ export const instrumentReads = (root = REPOSITORY_ROOT) => ({
 export function instrumentLines(
   engine: EngineRoot,
   ghost: boolean,
-  { root = REPOSITORY_ROOT, git = gitSays, reads = instrumentReads(root) } = {},
+  {
+    root = REPOSITORY_ROOT,
+    git = gitSays,
+    given,
+  }: { root?: string; git?: typeof gitSays; given?: ReturnType<typeof instrumentReads> } = {},
 ) {
   if (resolve(engine.root) === resolve(root)) return []
+  // Followed only where the engine is another tree's: the walk reads every module it reaches.
+  const reads = given ?? instrumentReads(root)
   const commit = engine.commit.slice(0, 10)
   const lines = (out: string | null) => (out ?? '').split('\n').filter(Boolean)
   const differ = lines(git(root, 'diff', '--name-only', engine.commit, '--', ...reads.all))
