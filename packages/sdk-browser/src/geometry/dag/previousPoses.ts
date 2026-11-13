@@ -69,7 +69,9 @@ export type Kept = {
  * (`../../placement/compose/gpuComposeEncode.ts`); the follows it was told and has not copied yet;
  * and whether a view was drawn since its last copy — a frame held since leaves its kept poses,
  * those follows copied in, as they are. Every pose is copied again at the next keep after a drawn
- * frame, whichever moved since.
+ * frame, whichever moved since. The placements it adds were drawn at no pose: each takes its own
+ * as the first frame that draws it posed it (`poseFollows.ts`, `arrive`), never the one it was
+ * packed at.
  */
 function adoptKept(k: Kept, older: Kept) {
   const n = Math.min(older.count, k.count)
@@ -79,6 +81,7 @@ function adoptKept(k: Kept, older: Kept) {
       copyPoses(encoder, older.table, k.table, 0, n)
     })
   k.follows.adopt(older.follows.held(), older.count)
+  k.follows.arrive(older.count, k.count)
   k.moved.whole = true
   k.drawn = older.drawn
 }
@@ -166,6 +169,9 @@ export function createPreviousPoses(
     /** Placement `w`, whose pose a send or a composition moved. */
     moved: (w: number) => noteMovedRank(moved, w),
     born,
+    /** Placements `[first, end)` a growth appended take their own pose as the first frame that
+     *  draws them posed it (`poseFollows.ts`, `arrive`). */
+    arrive: follows.arrive,
     /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
      *  held — -1, one new to its slot —, `n` pairs (`poseFollows.ts`). */
     follow: follows.follow,
