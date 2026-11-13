@@ -7,8 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { reprojectShader } from './reprojectWgsl.ts'
+import { rejectShadingShader } from './rejectionWgsl.ts'
+import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { DISTORTION_SCALE } from '../../blend/distortionFudge.ts'
+import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 type Followed = { vector: number[]; seen: number[]; layered: boolean; astray: boolean }
 type Run = {
@@ -43,7 +46,15 @@ interface Scene {
 const NONE = () => [NO_LAYER_MOTION, NO_LAYER_MOTION, 0, 0]
 
 function followedIn(scene: Scene) {
-  const state: { run?: Run } = {}
+  return runIn<Run>(scene, wgslSource(reprojectShader('rgba16float')), [
+    'followedVector',
+    'decodeVector',
+  ])
+}
+
+/** `names` of the text `program` over `scene`, the vectors' encoder beside them. */
+function runIn<T extends Pick<Run, 'encodeVector'>>(scene: Scene, program: string, names: string[]) {
+  const state: { run?: T } = {}
   const load = (texture: object, c: number[]) => {
     const [x, y] = c
     if (texture === MARKS) return [0, 0, 0, 5] // the closest surface is the texel's own
@@ -54,9 +65,9 @@ function followedIn(scene: Scene) {
     if (texture === DISTORTION) return scene.offsetAt?.(x, y) ?? [0, 0, 0, 0]
     throw new Error('a texture the helper does not bind')
   }
-  state.run = shaderRun<Run>(
-    reprojectShader('rgba16float'),
-    ['followedVector', 'encodeVector', 'decodeVector'],
+  state.run = shaderRun<T>(
+    program,
+    [...names, 'encodeVector'],
     {
       view: {
         layers: scene.layers,
@@ -158,4 +169,24 @@ test("a layer moving with the scene behind it is neither followed apart nor astr
   const followed = run.followedVector([7, 7])
   close(followed.vector, run.decodeVector(run.encodeVector(device([8, 0]))), "the scene's")
   assert.deepEqual([followed.layered, followed.astray], [false, false])
+})
+
+test('the motion view shows how far the vector the history follows moves a pixel: a cabin its own motion', () => {
+  type View = Pick<Run, 'encodeVector'> & {
+    analysisView: (...args: unknown[]) => number[]
+  }
+  const motion = (layers: number[]) =>
+    runIn<View>(
+      {
+        layers,
+        vectorAt: () => [0, 0],
+        motionAt: () => [8, 0, 0, 0],
+        layersAt: () => [0.64, 0.64, 0.64, 1],
+        composedAt: () => [0.68, 0.68, 0.68],
+      },
+      wgslSource(rejectShadingShader('rgba8unorm')),
+      ['analysisView'],
+    ).analysisView(FIRST_ANALYSIS_VIEW + 3, [7, 7], 0, 0, 0, 0, 0, 0)[0]
+  assert.equal(+motion([1, 0, 0, 0]).toFixed(6), 0.5, "the cabin's 8 pixels of 16")
+  assert.ok(motion([0, 0, 0, 0]) < 0.01, 'where nothing moves, the still background')
 })
