@@ -181,13 +181,22 @@ test('a barrier whose image of the view landed a tile converges the pose it chan
 
 test('a barrier converges again a pose whose forced images the dynamic resolution drew at another size', async () => {
   const view = streamedView()
-  // A measurement forces the draws: the view's image is drawn again at the scale the dynamic
-  // resolution asks.
-  const unforce = view.rt.timing.forced.ask(1)
+  const { rt } = view,
+    { scale } = rt.views.main
+  // The view under the dynamic resolution, its display colour apart from its lit target: each
+  // image's entry draws it at the size the controller's fraction gives (`scaleOfImage`,
+  // `drawFrameAt`), in place of the targets' whole size.
+  scale.set('auto')
+  Object.assign(rt.gpu, { displayTexture: {} })
+  // A measurement forces the draws: the view's image is drawn again at each frame.
+  const unforce = rt.timing.forced.ask(1)
   await convergedHeld(view)
-  // Its images since drawn at another size in the targets (`drawFrameAt`), which no revision says.
-  view.rt.gpu.targetSize[0] = 3
+  const converged = [...rt.gpu.targetSize],
+    fraction = scale.drawn
+  // A refresh of the controller halves its fraction (`refreshFraction`), which no revision says.
+  scale.wanted = () => fraction / 2
   await view.settle()
+  assert.notDeepEqual([...rt.gpu.targetSize], converged, 'its image drawn at another size')
   assert.equal(view.drawn.barrier, 4, 'every pixel heard at that size')
   unforce()
 })
