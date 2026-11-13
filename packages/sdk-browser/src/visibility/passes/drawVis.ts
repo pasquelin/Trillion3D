@@ -1,6 +1,6 @@
 import type { BinKind } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { twinOf, VIS_ID_TARGET, voxelTwinCount } from './pipelines.ts'
+import { twinOf, VIS_ID_TARGET } from './pipelines.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import type { RecordBundle } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
@@ -81,7 +81,7 @@ export function drawVis(
   key.push(prepared(vis, 'gpuBins').indirectBuffer, vis.drawLayerSlots)
   key.push(vis.visBindGroupLayout, vis.visGroupsRevision, raster.hardwareGroup)
   key.push(vis.visPipelineBack, vis.visPipelineNone, vis.visPipelineFront)
-  key.push(voxelsPresent(rt), voxelTwinCount())
+  key.push(voxelsPresent(rt), vis.voxelTwins, vis.voxelTwins?.landed)
   walking.rt = rt
   walking.device = device
   walking.rest = rest
