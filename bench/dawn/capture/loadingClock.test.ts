@@ -40,6 +40,7 @@ function quietRig(heldOn: (string | null)[] = [], shown: Record<string, unknown>
     counts: {},
     take: () => ({}),
     takeAsked: () => [],
+    answers: { owed: () => 0 },
     timer: { open() {}, close: async () => null },
   }
   const browser = {

@@ -29,6 +29,7 @@ function scriptRig() {
     counts: {},
     take: () => ({}),
     takeAsked: () => [],
+    answers: { owed: () => 0 },
     timer: { open() {}, close: async () => null },
   }
   const browser = {

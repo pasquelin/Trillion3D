@@ -9,6 +9,7 @@ import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { QUALITY_PRESETS } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import type { Scenario } from './scenario.ts'
 import { readEvery, readWindows, withPlans } from './shots.ts'
+import { REFRESH_MS } from '../capture/frames.ts'
 
 /** The options of a ghost run, beside the run's others (`options.ts`). */
 export const GHOST_OPTIONS = {
@@ -82,8 +83,24 @@ export function ghostScenario(scenario: Scenario, mode: GhostMode, values: Value
     throw new Error(
       `BENCH_GHOST_SHOTS: ${scenario.name} captures no frame of a moving segment by a plan (\`shots\`)`,
     )
+  // Its worlds live the display's step a frame (`GHOST_STEP_MS`): a path drawn at its own rate
+  // would live another.
+  const paced = segments.find(({ track }) => track && 1000 / track.fps !== GHOST_STEP_MS)
+  if (paced)
+    throw new Error(
+      `BENCH_GHOST_STEP: a ghost run's world lives ${GHOST_STEP_MS.toFixed(2)} ms a frame; ${paced.name} is drawn at ${paced.track!.fps} images a second`,
+    )
   return { ...scenario, segments }
 }
+
+/**
+ * The step a ghost run's worlds live a frame, the bench's display interval (`REFRESH_MS`): its
+ * plays run in the engine's deterministic mode (`WorldOptions.fixedTimeStep`, asked through
+ * `BENCH_FIXED_STEP_MS`, `../page/benchWorld.ts`), so what the world waits on and draws by its own
+ * clock — a cell's merge, a geometry turned static, the distance field's updates, a graph's real
+ * time — reads its frames, never the wall clock, and two plays draw one image at each frame.
+ */
+export const GHOST_STEP_MS = REFRESH_MS
 
 /** Where `--ghost` writes when no `--truth-dir` is given: beside the truths, kept, one folder a page,
  *  scenario, display and commit — the reference changes only where the image the view converges

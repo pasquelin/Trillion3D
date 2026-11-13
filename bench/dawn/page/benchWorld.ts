@@ -18,7 +18,17 @@ export function benchWorld(make: MakeWorld, args: readonly unknown[], env: NodeJ
   // The reference mode a truth run asks (BENCH_REFERENCE, the options of the reference mode), over
   // the page's own.
   const reference = env.BENCH_REFERENCE ? { reference: JSON.parse(env.BENCH_REFERENCE) } : {}
-  const asked = Object.assign({}, qualityOptions(options, env), ...Object.values(groups), reference)
+  // The engine's deterministic mode a run asks (BENCH_FIXED_STEP_MS, the bench's step): the world
+  // lives that step a frame, and what it waits on and draws by its own clock reads its frames,
+  // never the wall clock (`WorldOptions.fixedTimeStep`); a page's own step holds over it.
+  const fixed = env.BENCH_FIXED_STEP_MS ? { fixedTimeStep: Number(env.BENCH_FIXED_STEP_MS) } : {}
+  const asked = Object.assign(
+    {},
+    fixed,
+    qualityOptions(options, env),
+    ...Object.values(groups),
+    reference,
+  )
   const world = make(target, asked, ...rest) as Record<string, unknown>
   // The page's own settings of a group set over the preset hold over its level, as in a browser.
   keepPageSettings(world, options, env)
