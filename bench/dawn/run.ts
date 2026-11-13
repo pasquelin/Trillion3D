@@ -7,11 +7,17 @@
 //     [--ab <checkout A> <checkout B> [--rounds 6] [--least 0.05] | --ab-images]
 //     [--ab <setting>[=<A>,<B>] [--ab-rounds 2]]
 //     [--truth [--truth-dir <dir>] | --truth-from <dir>]
+//     [--ghost [--truth-dir <dir>] | --ghost-from <dir> [--ghost-tighten] | --ghost-aa]
+//     [--ghost-windows 120,900] [--ghost-every 90]          (BENCH_QUALITY=<preset> set)
 // `--truth` plays the scenario once in the engine's reference mode at the truth's preset and maxima
 // (`truth/settings.ts`) and writes each captured camera's truth image and record under
 // `--truth-dir` (`.mesure/truth/<page>-<scenario>/<commit>` by default); `--truth-from` holds the
 // run's captures — or each side's of an A/B — to the truths of a folder: per camera, each play's
-// mean LDR-FLIP, their median and spread.
+// mean LDR-FLIP, their median and spread. `--ghost` draws a path's references at the play's own
+// quality, 64 samples, the world standing at each frame its plan captures (`runs/shots.ts`), under
+// `.mesure/ghost/<page>-<scenario>/<display>/<commit>`; `--ghost-from` holds the live plays to them
+// (`report/ghostRun.ts`): per frame, per window, per still view, against the path's thresholds;
+// `--ghost-aa` holds two live plays to each other.
 // <page>: a bench scene's name (`an-open-world-of-every-cost`), a path, or a validation page's prefix (`v06`) with
 // TRILLION3D_VALIDATION_DIR set; a scenario file may name its page. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
@@ -34,13 +40,14 @@ import { slowSegments } from './report/slowPlays.ts'
 import { reportText } from './report/reportText.ts'
 import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
+import { ghostBlock, ghostFails, thresholdsFile } from './report/ghostRun.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
 
-// A truth this run is judged against is read and checked before any play.
-const truths =
-  !options.childReport && options.truthFrom ? loadTruths(options.truthFrom, options) : null
+// A truth or the references this run is judged against are read and checked before any play.
+const judgedFrom = options.truthFrom ?? options.ghostFrom
+const truths = !options.childReport && judgedFrom ? loadTruths(judgedFrom, options) : null
 
 takeBenchLock(label)
 
@@ -110,14 +117,31 @@ const { plays, replayed } = await repeatPlays(
 )
 // The plays that ran a segment slow and were played again, and what is still slow in the last.
 const mergedPlays = mergePlays(plays, { replayed, slow: slowSegments(plays) })
-const merged = truths ? withTruth(mergedPlays, truths) : mergedPlays
+const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : mergedPlays
+// A ghost run's plays held to their references, or to each other; its kept frames beside the report.
+const ghost =
+  options.ghost === 'judged' || options.ghost === 'aa'
+    ? ghostBlock(
+        merged,
+        {
+          mode: options.ghost,
+          page: options.name,
+          path: options.scenario.name,
+          folder: `${stem}-ghost`,
+          thresholds: thresholdsFile(options.name, options.scenario.name),
+          tighten: options.ghostTighten,
+        },
+        truths,
+      )
+    : null
 // Every pass's label read back to the engine's code: its file, line, function and shaders.
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
 // One JSON and one Markdown a run: the plays' own files were its intermediates.
-writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, insights }, null, 1))
-const text = reportText(merged, insights)
+writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, ghost, insights }, null, 1))
+const text = reportText({ ...merged, ghost }, insights)
 writeFileSync(`${stem}.md`, text)
 console.log(text)
 console.log(`report: ${stem}.md`)
-process.exit(merged.errors.length ? 1 : 0)
+if (options.truth) console.log(`references: ${options.truthDir}`)
+process.exit(merged.errors.length || ghostFails(ghost) ? 1 : 0)

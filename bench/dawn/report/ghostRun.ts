@@ -1,0 +1,186 @@
+// The ghost block of a run's report (#1598): how much the live image keeps a memory of what moved.
+// The plays are first held to one world (`../truth/samePoses.ts`); each moving segment is then
+// judged against its references, each still view against itself (`ghostJudge.ts`); every number
+// by its name, each play's, their median and spread as the report's other numbers are; the
+// medians held to the path's thresholds; and, with two plays or more, the A/A floor.
+import { existsSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import {
+  baselineThresholds,
+  checkThresholds,
+  ghostNumbers,
+  readThresholds,
+  tightenThresholds,
+  writeThresholds,
+  type GhostReport,
+} from '../ghost/thresholds.ts'
+import {
+  aaFloor,
+  judgeGhostPath,
+  judgeStill,
+  type GhostPath,
+  type GhostSegment,
+  type GhostStill,
+} from './ghostJudge.ts'
+import { poseMismatches, refuseOtherWorlds } from '../truth/samePoses.ts'
+import { shotName, type TruthRecord } from '../truth/record.ts'
+import { spread } from './summary.ts'
+
+/** The worst frames of a path kept as pictures: the first play's. */
+const KEPT_FRAMES = 4
+
+/** A number of the ghost measure: each play's, their median, and the most they differ by (`null`
+ *  with one play). */
+export interface GhostNumber {
+  plays: (number | null)[]
+  median: number
+  spread: number | null
+}
+
+/** What a run's thresholds came to: set from this run where the path had none, else held to,
+ *  each failure named, and lowered where asked (`--ghost-tighten`) and held. */
+export interface GhostThresholds {
+  file: string
+  set: boolean
+  tightened: boolean
+  failures: string[]
+}
+
+/** The ghost block of a report. */
+export interface GhostBlock {
+  /** Held to references, or two live plays held to each other. */
+  mode: 'judged' | 'aa'
+  /** The references' folder, commit, samples a pixel and quality; none in an A/A. */
+  reference: { dir: string; commit: string; samples: number; quality: string | null } | null
+  paths: GhostPath[]
+  stills: GhostStill[]
+  numbers: Record<string, GhostNumber>
+  /** Per camera, the pixels each play past the first differs by: the A/A floor. */
+  aa: { shot: string; differing: number[] }[]
+  /** The captures of another world than the one held to (`poseMismatches`). */
+  poses: string[]
+  thresholds: GhostThresholds | null
+}
+
+/** The thresholds of `page`'s path `path`: beside the ghost scenarios, kept in the repository. */
+export const thresholdsFile = (page: string, path: string) =>
+  join(REPOSITORY_ROOT, 'bench', 'dawn', 'runs', 'ghost', `${page}-${path}.thresholds.json`)
+
+/** Each number of each play by its name — a path's `<segment>.frame…` and `<segment>.window…`, a
+ *  still view's `<segment>.still…` (`ghostNumbers`) —, and across the plays their median and spread. */
+export function ghostNumbersOf(paths: readonly GhostPath[], stills: readonly GhostStill[]) {
+  const named = new Map<string, (number | null)[]>()
+  const put = (segment: string, at: number, plays: number, numbers: Record<string, number>) => {
+    for (const [name, value] of Object.entries(numbers)) {
+      const key = `${segment}.${name}`
+      if (!named.has(key)) named.set(key, Array<number | null>(plays).fill(null))
+      named.get(key)![at] = value
+    }
+  }
+  for (const { segment, plays } of paths)
+    plays.forEach(({ path, windows }, at) =>
+      put(segment, at, plays.length, ghostNumbers({ path, windows })),
+    )
+  for (const { segment, plays } of stills)
+    plays.forEach((still, at) => put(segment, at, plays.length, ghostNumbers({ still })))
+  const numbers: Record<string, GhostNumber> = {}
+  for (const [name, plays] of named) {
+    const found = spread(plays.filter((value): value is number => value !== null))!
+    numbers[name] = {
+      plays,
+      median: found.median,
+      spread: plays.length > 1 ? found.max - found.min : null,
+    }
+  }
+  return numbers
+}
+
+/** `report` held to the thresholds in `file`: set from it where there are none, else checked —
+ *  each failure named — and lowered where `tighten` asks and it holds; a limit never rises. */
+export function holdThresholds(
+  report: GhostReport,
+  file: string,
+  tighten: boolean,
+): GhostThresholds {
+  if (!existsSync(file)) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeThresholds(file, baselineThresholds(report))
+    return { file, set: true, tightened: false, failures: [] }
+  }
+  const thresholds = readThresholds(file)
+  const failures = checkThresholds(report, thresholds)
+  const tightened = tighten && !failures.length
+  if (tightened) writeThresholds(file, tightenThresholds(thresholds, report))
+  return { file, set: false, tightened, failures }
+}
+
+/** What a ghost run is: its mode, page and path (the scenario), the folder its kept frames go to,
+ *  its thresholds' file (`thresholdsFile`) and whether it lowers them. */
+export type GhostRun = {
+  mode: 'judged' | 'aa'
+  page: string
+  path: string
+  folder: string
+  thresholds: string
+  tighten: boolean
+}
+
+/**
+ * The ghost block of `report`'s segments: held to `references` (`judged`), its plays refused by
+ * name where one did not reach the references' world (`BENCH_GHOST_POSES`); or two live plays held
+ * to each other (`aa`), a play of another world named in the block.
+ */
+export function ghostBlock(
+  report: { segments: readonly GhostSegment[] },
+  run: GhostRun,
+  references: ReadonlyMap<string, TruthRecord> | null,
+): GhostBlock {
+  const segments = report.segments.filter(({ captures }) => captures.some((play) => play?.length))
+  const held = run.mode === 'judged' ? references : null
+  if (held) for (const { captures } of segments) refuseOtherWorlds(captures, held)
+  const paths = held
+    ? segments
+        .filter(({ stand }) => !stand)
+        .map((segment) =>
+          judgeGhostPath(segment, held, {
+            folder: run.folder,
+            name: shotName(segment.name),
+            count: KEPT_FRAMES,
+          }),
+        )
+    : []
+  const stills = segments.filter(({ stand }) => stand).map(judgeStill)
+  const numbers = ghostNumbersOf(paths, stills)
+  const medians = Object.fromEntries(
+    Object.entries(numbers).map(([name, { median }]) => [name, median]),
+  )
+  const [first] = references?.values() ?? []
+  return {
+    mode: run.mode,
+    reference: first
+      ? {
+          dir: dirname(first.image),
+          commit: first.commit,
+          samples: first.samples,
+          quality: first.quality ?? null,
+        }
+      : null,
+    paths,
+    stills,
+    numbers,
+    aa: segments.flatMap(aaFloor),
+    poses: segments.flatMap(({ captures }) => poseMismatches(captures)),
+    thresholds: held
+      ? holdThresholds(
+          { page: run.page, path: run.path, numbers: medians },
+          run.thresholds,
+          run.tighten,
+        )
+      : null,
+  }
+}
+
+/** Whether the block fails its run: a threshold passed, or plays of another world. */
+export const ghostFails = (block: GhostBlock | null) =>
+  !!block && (block.poses.length > 0 || (block.thresholds?.failures.length ?? 0) > 0)
