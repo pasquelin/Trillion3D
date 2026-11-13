@@ -102,15 +102,21 @@ const memoryOf = (
     set: (_, at, value: Texel) => (write(Number(at), value), true),
   })
 
+/** A copy of a value a lane hands another: its vectors its own. */
+const copied = (value: unknown): unknown => (Array.isArray(value) ? value.map(copied) : value)
+
 /**
  * What `call` gives each lane of the tile when the lanes run the functions `names` of `program`
  * together, as a workgroup does: a lane's read after a barrier sees what every lane wrote before it,
- * and a uniform load (`workgroupUniformLoad`) waits for the workgroup as a barrier does.
- * A run in JavaScript cannot wait at a barrier, so the tile is run again for each one: a run knows
- * the memory after each barrier up to the last one known, keeps what the lanes write after that one
- * (the memory after the next) and stops each lane at the next; the run in which no lane reaches a
- * barrier past the memory known is the workgroup's. `scope` adds what the program names beyond the
- * lane's (`operatorsOf`); `lanes`, the tile's by default, are the places of the lanes run.
+ * a uniform load (`workgroupUniformLoad`) waits for the workgroup as a barrier does, and a shuffle
+ * (`subgroupShuffle`) gives the value the lane at `source` of the lane's subgroup — its row of the
+ * tile's lanes, as the wave network lays them (`rejectionNetworkWgsl.ts`) — hands it there.
+ * A run in JavaScript can wait at neither, so the tile is run again for each meeting, a barrier or a
+ * shuffle, in the order every lane meets them: a run knows the memory after each meeting and the
+ * values handed at each shuffle up to the last one known, keeps what the lanes write after that one
+ * (the memory after the next) or hand at the next, and stops each lane there; the run in which no
+ * lane reaches a meeting past those known is the workgroup's. `scope` adds what the program names
+ * beyond the lane's (`operatorsOf`); `lanes`, the tile's by default, are the places of the lanes run.
  */
 export function inLockstep<F, T>(
   program: WgslSource,
@@ -120,9 +126,12 @@ export function inLockstep<F, T>(
   lanes: readonly { x: number; row: number }[] = LANES,
 ): T[] {
   const after: Texel[][] = [[]]
+  /** The values the lanes handed at each meeting that is a shuffle, by their row and column. */
+  const handed: Map<string, unknown>[] = []
   for (;;) {
     const known = after.length
     const next = [...after[known - 1]]
+    const hands = new Map<string, unknown>()
     let passed = 0,
       ahead = false
     const network = memoryOf(
@@ -137,11 +146,22 @@ export function inLockstep<F, T>(
     const found: T[] = []
     for (const { x, row } of lanes) {
       passed = 0
+      const subgroupShuffle = (value: unknown, source: number) => {
+        const at = passed
+        if (++passed === known) {
+          hands.set(`${row},${x}`, copied(value))
+          throw AHEAD
+        }
+        return copied(handed[at].get(`${row},${source}`))
+      }
       try {
         const run = operatorsOf<F>(network, x, row, program, names, {
           ...scope,
           workgroupBarrier: barrier,
           workgroupUniformLoad: (pointer: { get(): Texel }) => (barrier(), pointer.get()),
+          subgroupShuffle,
+          // The wave network's half of its exchanges, the lane's own (`sharePhase`).
+          sharePhase: 0,
         })
         found.push(call(run, x, row))
       } catch (stop) {
@@ -151,6 +171,7 @@ export function inLockstep<F, T>(
     }
     if (!ahead) return found
     after.push(next)
+    handed[known - 1] = hands
   }
 }
 
