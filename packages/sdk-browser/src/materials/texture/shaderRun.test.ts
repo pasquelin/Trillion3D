@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { Mat } from './shaderRunMatrix.fixture.ts'
+import { zeroOf } from './shaderRunStructs.fixture.ts'
+import { tokens } from './shaderRunTokens.fixture.ts'
 
 test('a component is assigned in place, a value held by two names is two values', () => {
   const { f } = shaderRun<{ f: (s: Record<string, number>) => unknown }>(
@@ -131,9 +133,27 @@ test('a zero the runner cannot know throws by its name, never an empty list', ()
   // A type it has no zero of, a name the text declares nothing of.
   assert.throws(() => run('fn f()->f32{var m:mat2x2f;return 0.0;}'), /mat2x2f/)
   assert.throws(() => run('fn f()->f32{var q:Nope;return 0.0;}'), /Nope/)
-  // A value read as its type: `>=` one token, the array's `>` and the sign of its value.
-  assert.throws(
-    () => run('fn f()->f32{var a:array<f32,2>=array<f32,2>(1.0,2.0);return a[0];}'),
-    /array<f32,2>=/,
+  // Tokens past the array's `>`, a value read as its type: refused, never a zero.
+  assert.throws(() => zeroOf(['array', '<', 'f32', ',', '2', '>=', 'x']), /array<f32,2>=x/)
+})
+
+// A template list's `>` closes it before an `=` or another `>` (WGSL's template lists): the tokens
+// made `>=` of `array<f32,2>=…`, and a declaration with a value read its value as its type.
+test('a `>` closing a template list is a token of its own before `=` or `>`, a comparison `>=` one token', () => {
+  assert.deepEqual(tokens('var x:array<f32,2>=y;').slice(5, -1), ['f32', ',', '2', '>', '=', 'y'])
+  assert.deepEqual(tokens('p:ptr<function,array<u32,4>>').slice(-3), ['4', '>', '>'])
+  assert.deepEqual(tokens('return a<b&&c>=d;'), ['return', 'a', '<', 'b', '&&', 'c', '>=', 'd', ';'])
+  assert.deepEqual(tokens('if(a<b){x=c>=d;}').slice(-4), ['>=', 'd', ';', '}'])
+  assert.deepEqual(tokens('g((a<b),(c>=d))').slice(-4), ['c', '>=', 'd', ')'])
+  const { f } = shaderRun<{ f: (a: number, b: number) => number[] }>(
+    `fn f(a:f32,b:f32)->vec4f{
+ var x:array<f32,2>=array<f32,2>(1.0,2.0);
+ let y:array<f32,2>=array<f32,2>(3.0,4.0);
+ const z:vec2<f32>=vec2<f32>(5.0,6.0);
+ return vec4f(x[1]+y[0],z.y,select(0.0,1.0,a>=b),select(0.0,1.0,x[0]>=y[1]));
+}`,
+    ['f'],
+    {},
   )
+  assert.deepEqual([f(2, 1), f(1, 2)], [[5, 6, 1, 0], [5, 6, 0, 0]])
 })
