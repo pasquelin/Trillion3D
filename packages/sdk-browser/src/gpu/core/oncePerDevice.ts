@@ -19,8 +19,8 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
   }
 }
 
-/** What holds the values of one device by key: a key that is an object is held weakly, so that a value made for a key nothing names any more goes with it (a set of programs a session replaced); the other keys (a format, a flag) are held for good. */
-function keyedValues<K, T>() {
+/** What holds values by key — one device's, one view's —: a key that is an object is held weakly, so that a value made for a key nothing names any more goes with it (a set of programs a session replaced); the other keys (a format, a flag) are held for good. */
+export function keyedValues<K, T>() {
   const named = new Map<K, T>(),
     objects = new WeakMap<WeakKey, T>()
   const isObject = (key: K): key is K & WeakKey =>
