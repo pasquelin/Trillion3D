@@ -195,7 +195,7 @@
   "packages/sdk-core/src/world/fields/fieldCheck.ts:rules": "Each field owner's rules, merged once from the module's range tables: no session object.",
   "packages/sdk-core/src/world/fields/fieldDefaults.ts:HELD": "Frozen defaults read from a fresh object of each kind that the engine makes and gives back (classDefault), one entry per type and kind: never a world's object.",
   "packages/sdk-core/src/world/light/lightProfile.ts:read": "A `weakValues` table: its keys are the profiles' ids (strings), its values WeakRefs taken out as they are collected.",
-  "packages/sdk-core/src/world/material/graph/collections.ts:channels": "Parameter collections are page-wide by name, as Unreal's are, each the page's until disposed; the graphs that read one are held through WeakRefs and dropped at its next write, so no world's graph is kept.",
+  "packages/sdk-core/src/world/material/graph/collections.ts:channels": "Parameter collections are page-wide by name, each the page's until disposed; the graphs that read one are held through WeakRefs, each reader taken out as its graph is collected (`gone`).",
   "packages/sdk-core/src/world/material/lightFunctionMaterial.ts:ALIVE": "A `weakValues` table: its keys are the materials' ids (strings), its values WeakRefs taken out as they are collected.",
   "packages/sdk-core/src/world/material/material.ts:unheld": "The names of the material fields a fresh material does not hold, computed once: strings only.",
   "packages/sdk-core/src/world/math/colorNames.ts:table": "The CSS colour names, parsed once from a module constant: strings to numbers.",
