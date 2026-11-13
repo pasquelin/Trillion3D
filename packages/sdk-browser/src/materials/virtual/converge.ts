@@ -30,10 +30,11 @@ const POSE_ROUNDS = 4
 /** One image of the pose's settle, drawn by `draw`, `textureConverging` for it alone — a capture
  *  drawn aside between two of them never reads it —; whether it was drawn: none while a capture
  *  draws aside, whose turn would draw nothing (`render.ts`): the settle stops, and the flush
- *  settles again once the capture is over (`flushWebgpuPages`). */
+ *  settles again once the capture is over (`flushWebgpuPages`); none on a lost device, which
+ *  draws nothing: the settle stops, refused (`settlePose`). */
 function settleImage(rt: WebgpuPagesRuntime, draw: () => void) {
   const { run, capture } = rt
-  if (capture.capturing) return false
+  if (capture.capturing || run.lost) return false
   run.textureConverging = true
   try {
     draw()
@@ -230,6 +231,9 @@ export async function settlePose(
     again = await landRayTracing(rt, gpuDevice, draw)
     rayTracingWaited ||= again
   }
+  // The device lost while the pose settled: refused as an image of it is (`render.ts`), never a
+  // pose said settled on a device that draws nothing.
+  if (run.lost) throw new Error('WEBGPU_LOST')
   const mask = unsettledMask(rt)
   if (served || drains || rayTracingWaited || mask & (TEXTURES_PENDING | SHADOWS_PENDING))
     diag.engineDiagnostic('pose-settle', 'What the barrier did to settle the image', {
