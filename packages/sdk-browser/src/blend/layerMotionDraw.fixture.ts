@@ -157,18 +157,17 @@ export function layerMotionScene(
     rt,
     kit,
     items,
-    /** Draws the next image's layers with `views`, the velocity stage finding it `still` or not, as
-     *  many times as `draws` says, each the draw the temporal pass reads where `motion`: the
+    /** Draws the next image's layers with `views`, the velocity stage finding it `still` or not, the
+     *  draw the temporal pass reads where `motion` (`encodeBlend.ts`: one such draw an image): the
      *  drawIndirect offsets of each pass begun, the items' table and the view's uniform as the device
      *  holds them, the table's writes this image, and whether the temporal pass follows the layers'
      *  motion. The temporal pass then keeps the image as the history's. */
-    image(views: DrawViews = COLOUR_ONLY, still = false, draws = 1, motion = true) {
+    image(views: DrawViews = COLOUR_ONLY, still = false, motion = true) {
       rt.run.frame++
       velocity.still = still
       const passes = kit.passes.length,
         writes = kit.writes.length
-      for (let k = 0; k < draws; k++)
-        drawBlendPass(rt, kit.device, kit.device.createCommandEncoder(), undefined, views, motion)
+      drawBlendPass(rt, kit.device, kit.device.createCommandEncoder(), undefined, views, motion)
       const drawn = kit.passes.slice(passes)
       const offsets = (label: string) =>
         drawn

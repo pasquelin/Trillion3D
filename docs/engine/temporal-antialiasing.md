@@ -483,28 +483,40 @@ wherever a layer's opacity is above none, the step its fragment's point took sin
 in render pixels, `y` down, without jitter (`fsBlendMoved`, `fsTransmitMoved`): the point taken to
 where it stood by its item's matrix — the world it stood at then times the inverse of its world now
 (`writeLayerMotions`), read at the item's rank the vertex carries in its fourth flat word
-(`ITEM_WORD`) —, to the last image's clip space by its view-projection, held once in the view's
-uniform, and to this one's by this one's. Only the items whose matrix changed are written to the
-queue: a camera moving over layers that stand writes none. The target is cleared to none
-(`NO_LAYER_MOTION`) and blended so the nearest covering layer's motion stays; whether the history
-follows it is the share rule above alone. A motion the pass cannot tell is none: a deformed or
-offset item, one the history's image did not draw, a particle (the pools draw no motion). A program
-that sorts its layers per pixel draws none — its vertex stage carries the primitive's order in that
-word —, nor do the layers drawn smaller. The motion pipelines are started by every image that draws
-layers under the temporal pass and never waited for: an image that finds one still compiling follows
-no layer's motion.
+(`ITEM_WORD`) —, to the last image's clip space by its view-projection, all held in the view's one
+uniform (`LayerMotionView`: the two view-projections, the grid, then one matrix an item for the
+first `LAYER_MOTION_ITEMS`, 1021, of the session's items), and to this one's by this one's. Only the
+items whose matrix changed are written to the queue: a camera moving over layers that stand writes
+none. The target is cleared to none (`NO_LAYER_MOTION`) and each covering layer writes over it, so
+the motion of the last layer painted stays — the nearest, unless a priority paints a farther one
+after it —; whether the history follows it is the share rule above alone. A motion the pass cannot
+tell is none: a deformed or offset item, one the history's image did not draw (two images after a
+view cut), an item past rank 1021, a particle (the pools draw no motion). A sprite's step is its
+placement's, exact at its centre alone. A program that sorts its layers per pixel draws none — its
+vertex stage carries the primitive's order in that word —, nor do the layers drawn smaller, nor the
+layers the split depth of field composes in front of the focus (`translucencyPhase.ts`), whose light
+the share does not count either. The motion pipelines are started by every image that draws layers
+under the temporal pass and never waited for: an image that finds one still compiling — a new light
+key's first images — follows no layer's motion.
 
-The target, 4 bytes a pixel at the targets' size, is one of the frame's targets: their plan counts it
+The target, 4 bytes a pixel at the targets' size, is counted in the plan of the frame's targets
 while the temporal pass runs over layers that draw a motion (`programsMoved`), funded with them before
-the pools, and `gpu.targetBytes` as it is made. It is bound whenever it is made, so the analysis's
-groups stay from a moving image to a still one, and given back with the frame's targets and once no
-layer is drawn, the temporal pass is off or the layers are drawn smaller. Cost on a moving image: each
+the pools, and made with them; a plan of that size the budget refuses for memory is asked again
+without it (`dropLayerMotion`), and the images drawn at that size follow no layer's motion. Where
+the frame needs it and the targets in place were built without it, the pass makes it within the
+frame and adds its bytes to `gpu.targetBytes` then. It is bound whenever it is made, read by an
+image whose pass drew it (`TaaView.layers`), so the analysis's groups stay from a moving image to a
+still one; it is given back with the frame's targets and by the draw the temporal pass reads once no
+layer is drawn, the temporal pass is off or the layers are drawn smaller — an image where that draw
+does not run (the camera under water, the traced translucency) keeps it. Cost on a moving image: each
 layer's vertices and fragments drawn once more, the target cleared and each covered pixel writing 4
 bytes blended (6.03 MB cleared and stored at 1497×1007); 144 bytes of view and 64 bytes for each item
 whose matrix changed; in the reprojection, 4 bytes a texel for the layer's motion, 16 for the
 translucency and the image where that motion stands apart, 8 for the distortion's offsets where the
 refraction is followed — and again at the closest texel of each grid texel in the shading rejection.
-At rest: none of it, the rejection's share array of zeros and a uniform test or two a texel.
+Held: a uniform of 65 488 bytes a view, and 64 KiB of the items' matrices on the CPU. At rest: no
+pass, no write, the target bound and unread, the rejection's share array of zeros and a uniform test
+or two a texel.
 
 Open: a reflection on a pane moves like the reflected scene, which neither motion describes; a
 particle and a deformed layer follow the scene, with no motion of their own drawn.
