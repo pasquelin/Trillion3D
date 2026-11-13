@@ -75,6 +75,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Holds the main view's cut at the camera it has now, or follows the camera again
    *  (`world.diagnostic.freeze`, `../../frame/render/cutFreeze.ts`). */
   freezeCut(frozen: boolean): void
+  /** The indices the main view's next image draws from (`world.diagnostic.sequences`,
+   *  `../../frame/render/imageSequences.ts`). */
+  imageSequences(): import('../../frame/render/imageSequences.ts').ImageSequences
+  /** Restarts them as the view's first image finds them, on a fixed time step alone
+   *  (`world.diagnostic.restartSequences`, `restartImageSequences`). */
+  restartSequences(): void
   /** The contract light store has changed: the next frame will reread it. */
   refreshSceneLights(): void
   /** The simple lights of the store have changed (`SceneLightStore.setSimpleLights`): the next frame is drawn again with them, and nothing of the
@@ -178,6 +184,15 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  frame cap (`../../frame/cadence.ts`) — nothing drawn, no frame counted; an explicit render never
    *  is. */
   skipsFrame(): boolean
+  /** The interactive loop's frame of the display frame that began, drawn (`skipsFrame` false): true
+   *  where its image goes on the canvas at a later tick's slot, the frame then drawn after the
+   *  browser's rendering update (`../../frame/schedule/frameScheduler.ts`), its image's dating set
+   *  aside till it begins (`beginsAfterUpdate`) (`../../frame/loop/interactiveFrame.ts`,
+   *  `drawsAfterUpdate`). */
+  drawsAfterUpdate(): boolean
+  /** The loop's frame drawn after its tick's rendering update begins: its image dated at that tick
+   *  for its slot again. */
+  beginsAfterUpdate(): void
   /** Whether the session still runs its initial load: its first image not shown yet
    *  (`../../frame/loop/firstImage.ts`). Meanwhile a partition holds no cell back from loading. */
   initialLoad(): boolean
