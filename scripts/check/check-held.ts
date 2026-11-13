@@ -162,15 +162,19 @@ function frameRecords(checker: ts.TypeChecker, files: readonly ts.SourceFile[]) 
 
 const LIST_ADDS = new Set(['push', 'unshift', 'splice', 'fill'])
 
-/** Where `method` called on `target` keeps its arguments: in a table — a `Map`'s `set`, a `Set`'s
- *  `add` —, in a list — its additions —, or nowhere: a `WeakMap` and a `WeakSet` hold none alive. */
-function keptBy(checker: ts.TypeChecker, target: ts.Expression, method: string) {
-  const { type, name } = valueType(checker, target)
-  if (name === 'Map') return method === 'set' ? 'table' : undefined
-  if (name === 'Set') return method === 'add' ? 'table' : undefined
-  const list = checker.isArrayType(type) || checker.isTupleType(type)
-  return list && LIST_ADDS.has(method) ? 'list' : undefined
+/** Whether `method` called on `target` keeps its arguments: a `Map`'s `set`, a `Set`'s `add`, the
+ *  additions of a list or of whatever else takes them by those names — never a `WeakMap`'s nor a
+ *  `WeakSet`'s, which hold none alive. */
+function keeps(checker: ts.TypeChecker, target: ts.Expression, method: string) {
+  const { name } = valueType(checker, target)
+  if (name === 'Map') return method === 'set'
+  if (name === 'Set') return method === 'add'
+  return name !== 'WeakMap' && name !== 'WeakSet' && LIST_ADDS.has(method)
 }
+
+/** Whether `declaration` is itself a module table: a `Map` or a `Set`. */
+const isTable = (checker: ts.TypeChecker, declaration: ts.VariableDeclaration) =>
+  ['Map', 'Set'].includes(valueType(checker, declaration.name).name ?? '')
 
 /** `file:line` of `node` from the repository. */
 function site(node: ts.Node) {
@@ -214,15 +218,15 @@ function fileWrites(
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return
     const method = node.expression.name.text,
       target = node.expression.expression
-    const into = keptBy(checker, target, method)
-    if (!into || !node.arguments.some(objects)) return
-    // A module table itself, or a part of a module state: a table or a list it holds.
-    const bare = skipCasts(target)
-    const whole = into === 'table' && ts.isIdentifier(bare) && !!moduleVariable(checker, bare)
-    // One `frameRecord` puts back at every session's close keeps nothing past it.
+    if (!keeps(checker, target, method) || !node.arguments.some(objects)) return
+    // A module table itself, named or through a local, or a part of a module state: a table or a
+    // list it holds. One `frameRecord` puts back at every session's close keeps nothing past it.
+    const whole = ts.isIdentifier(skipCasts(target))
     for (const declaration of moduleRoots(checker, target))
-      if (!kept.has(declaration))
-        writes.push({ key: keyOf(declaration), kind: whole ? 'table' : 'record', at: site(node) })
+      if (!kept.has(declaration)) {
+        const kind = whole && isTable(checker, declaration) ? 'table' : 'record'
+        writes.push({ key: keyOf(declaration), kind, at: site(node) })
+      }
   }
   visit(file)
   return writes
