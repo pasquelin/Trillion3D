@@ -1,6 +1,9 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
-import { GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import {
+  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
+} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL } from './atlasFetchWgsl.ts'
 import { VEC3U } from './layout.ts'
 
@@ -21,15 +24,20 @@ import { VEC3U } from './layout.ts'
  * An update with no real solution is not taken. The pages are read from the atlas as a texture through
  * a sampler (`textured`) or as a buffer of bytes (`atlasFetchWgsl.ts`).
  *
- * A propagation covers the box of `size` voxels from `first`: the whole mip, or the part of it the
- * pages an update changed reach (`regionBounds.ts`, `mipBoxOf`). A voxel at its edge reads, past it,
- * what the last propagation there left — its mip, or the volume beside it, of a later step than this
- * one's —: a distance its later steps only lowered toward the surface's, so the box's voxels end no
- * farther from it than a whole propagation leaves them.
+ * A propagation covers, in each clipmap, the box of `size` voxels from `first`: the whole mip, or the
+ * part of it the pages an update changed reach (`regionBounds.ts`, `mipBoxOf`). A voxel at its edge
+ * reads, past it, what the last propagation there left — its mip, or the volume beside it, of a
+ * later step than this one's —: a distance its later steps only lowered toward the surface's, so the
+ * box's voxels end no farther from it than a whole propagation leaves them.
+ *
+ * One dispatch of a step serves every clipmap the update propagates (`mips`, by their rank, `plans`
+ * of them): their boxes stand one above the other along the dispatch's third axis, each from its
+ * `zFirst`, and a thread takes the block of the box its row falls in.
  */
 
-/** The block of one propagation: the mip's size, where its volume starts, the scroll, the scale, the
- *  box it covers. */
+/** The block of one clipmap's propagation: the mip's size, where its volume starts, the scroll, the
+ *  scale, the box it covers and where that box starts in the dispatch, the clipmaps the dispatch
+ *  serves; padded to the 256 bytes the array of them strides by. */
 export const MIP_BLOCK = fieldLayout('DfMip', [
   ['resolution', 'u32'],
   ['clipmap', 'u32'],
@@ -42,13 +50,18 @@ export const MIP_BLOCK = fieldLayout('DfMip', [
   ['bias', 'f32'],
   ['padA', 'f32'],
   ['first', VEC3U],
-  ['padB', 'u32'],
+  ['zFirst', 'u32'],
   ['size', VEC3U],
-  ['padC', 'u32'],
+  ['plans', 'u32'],
+  ['padB', { wgsl: 'array<vec4u,11>', words: 44, align: 4 }],
 ] as const)
 
-/** The bytes a block is given: a dynamic offset's alignment. */
+/** The bytes a block is given: a dynamic offset's alignment, and the block's own size, the stride
+ *  of the array a dispatch reads its clipmaps' blocks as. */
 export const MIP_BLOCK_BYTES = 256
+
+/** The bytes of the blocks of one step's dispatch, the array it binds: one for each clipmap. */
+export const MIP_BLOCKS_BYTES = MAX * MIP_BLOCK_BYTES
 
 /** The entries. */
 export const MIP_ENTRIES = { propagate: 'propagateMipDistance', fill: 'fillPageTable' } as const
@@ -60,7 +73,8 @@ const STEP = 1 / (2 * INFLUENCE_VOXELS)
 export function mipShader(textured: boolean) {
   return wgslProgram(
     `${MIP_BLOCK.wgsl}
-@group(0) @binding(0) var<uniform> mip:DfMip;
+@group(0) @binding(0) var<uniform> mips:array<DfMip,${MAX}>;
+var<private> mip:DfMip;
 @group(0) @binding(1) var pageTable:texture_3d<u32>;
 ${
   textured
@@ -95,8 +109,13 @@ fn eikonal3(x:f32,y:f32,z:f32)->f32{
  return select((sum+sqrt(max(root,0.0)))/3.0,3.4e38,root<0.0);
 }
 @compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.propagate}(@builtin(global_invocation_id) id:vec3u){
- if(!all(id<mip.size)){return;}
- let c=vec3i(id+mip.first);
+ // The clipmap whose box holds the row: the last one starting at or under it.
+ var plan=0u;
+ for(var k=1u;k<mips[0].plans;k++){if(id.z>=mips[k].zFirst){plan=k;}}
+ mip=mips[plan];
+ let at=vec3u(id.xy,id.z-mip.zFirst);
+ if(!all(at<mip.size)){return;}
+ let c=vec3i(at+mip.first);
  var centre=previousDistance(c,vec3i(0));
  let v=vec3f(
   min(previousDistance(c,vec3i(-1,0,0)),previousDistance(c,vec3i(1,0,0))),
