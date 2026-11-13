@@ -57,6 +57,18 @@ export function shotFrames(
   return planned && segment.shots ? plannedShots(segment.shots, segment.frames) : null
 }
 
+/** The frames of `shots` a play drawing every `stride`-th frame draws, the same instants (#1598);
+ *  refused by name where a plan keeps none of them (`BENCH_GHOST_STEP`). */
+export function strided(shots: readonly number[] | null, stride: number) {
+  if (!shots || stride === 1) return shots
+  const kept = shots.filter((frame) => frame % stride === 0)
+  if (shots.length && !kept.length)
+    throw new Error(
+      `BENCH_GHOST_STEP: none of the frames ${shots.join(', ')} falls on every ${stride}th frame`,
+    )
+  return kept
+}
+
 /** The frames whose reference depth a window's mask is built from: each window's `k - 1` and `k`. */
 export const depthShots = ({ windows = [] }: ShotPlan) =>
   new Set(windows.flatMap((k) => [k - WINDOW_BEFORE, k]))

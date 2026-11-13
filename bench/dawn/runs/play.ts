@@ -15,7 +15,7 @@ import { openPlay } from './openPlay.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
 import { runShots } from './trackFrames.ts'
-import { depthShots, shotFrames } from './shots.ts'
+import { depthShots, shotFrames, strided } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
@@ -73,7 +73,12 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // The frames captured along the segment — a path's shots, a ghost plan's frames, the plan's
     // too where views are asked —, or none but its last; a reference play draws none of a still
     // view, held to no reference.
-    const along = shotFrames(segment, options.ghost !== null || options.view !== null)
+    // A live ghost play at several display intervals a frame draws every `stride`-th frame of the
+    // scenario's, the same instants, and captures those of its plan that fall on them, each named
+    // by its instant (`readStride`).
+    const stride = track ? 1 : options.ghostStride
+    const along = strided(shotFrames(segment, options.ghost !== null || options.view !== null), stride)
+    const played = Math.ceil(segment.frames / stride)
     const captured = captures && !!segment.capture && !(options.truth && segment.stand)
     // The frames whose reference keeps its depth: a window's first and the one before it.
     const depthAt = options.ghost && segment.shots ? depthShots(segment.shots) : new Set<number>()
@@ -109,30 +114,30 @@ export async function playScenario(options: BenchOptions, stem: string) {
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames; the
     // world's clock stands through a still view (`stand`).
-    clock.step = track ? 1000 / track.fps : REFRESH_MS
+    clock.step = track ? 1000 / track.fps : REFRESH_MS * stride
     clock.frozen = segment.stand === true
     // The device's GPU use read through the segment, the bench's own frames included (`watchGpu`),
     // each reading begun between two frames.
     const gauge = watchGpu()
     const measured = { ...rig, between: gauge.between }
-    const played = along
+    const ran = along
       ? await runShots(
           measured,
           clock,
-          segment.frames,
-          captured ? along : [],
-          (i) => player.step(segment, i),
-          (i) => shoot(i),
+          played,
+          captured ? along.map((frame) => frame / stride) : [],
+          (i) => player.step(segment, i * stride),
+          (i) => shoot(i * stride),
         )
       : null
     const frames =
-      played?.frames ??
-      (await runFrames(measured, clock, segment.frames, (i) => player.step(segment, i)))
+      ran?.frames ??
+      (await runFrames(measured, clock, played, (i) => player.step(segment, i * stride)))
     clock.frozen = false
     player.end(segment)
     const busy = gauge.stop()
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
-    const shots = (played?.shots ?? []).filter((shot) => shot !== null)
+    const shots = (ran?.shots ?? []).filter((shot) => shot !== null)
     // A capture the path asked for and the canvas could not give is no silent gap in the comparison;
     // a truth the engine refused by name is said in the report.
     const missed = along && captured ? along.length - shots.length : 0
