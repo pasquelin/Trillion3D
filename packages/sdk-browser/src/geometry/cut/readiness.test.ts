@@ -200,3 +200,51 @@ test('the roots of one group are told when they come to stand in and when they s
   readiness.set(7, true)
   assert.equal(told(), 0, 'another still missing: none reads otherwise')
 })
+
+// Load at best: a root whose bytes never come — its page refused at open, its install failed for
+// good, its HLOD bundle's read given up — is left out, and the readable rest stands in without it.
+test('a root given up for good holds its sibling roots back no longer, and holds them again once taken back', () => {
+  // One group of no member outputs roots 0 and 1, as an HLOD actor's roots joined (`worldHlod.ts`).
+  const joined = {
+    groupCount: 1,
+    childOffsets: Int32Array.from([0, 0]),
+    children: new Int32Array(0),
+    outputOffsets: Int32Array.from([0, 2]),
+    outputs: Int32Array.from([0, 1]),
+    sources: Int32Array.from([0, 0]),
+    owners: Int32Array.from([-1, -1]),
+    error: new Float64Array(1),
+    sphere: new Float64Array(4),
+    roots: [0, 1],
+  }
+  const r = createCutReadiness(joined)
+  const settled = () => {
+    const toldPages = new Set<number>()
+    r.settle((page) => toldPages.add(page))
+    return { ready: [r.isReady(0), r.isReady(1)], told: toldPages.has(0) }
+  }
+  r.set(0, true)
+  assert.deepEqual(settled().ready, [false, false], 'its sibling may still come: it waits')
+  assert.equal(r.refuse(1, true), true)
+  assert.deepEqual(settled(), { ready: [true, false], told: true }, 'given up: the rest draws')
+  assert.equal(r.refuse(1, true), false, 'given up once')
+  assert.deepEqual(settled(), { ready: [true, false], told: false })
+  r.refuse(1, false)
+  assert.deepEqual(settled(), { ready: [false, false], told: true }, 'taken back: it is waited for')
+  r.set(1, true)
+  assert.deepEqual(settled().ready, [true, true])
+  // Given up while resident — its bytes came after all —, it stands once, not twice.
+  r.refuse(1, true)
+  r.refuse(1, false)
+  r.set(0, false)
+  r.set(0, true)
+  assert.deepEqual(settled().ready, [true, true])
+  r.set(1, false)
+  assert.deepEqual(settled().ready, [false, false], 'gone and not given up: waited for again')
+  r.set(0, false)
+  r.settle()
+  assert.equal(r.holdsNothing(), true)
+  r.refuse(1, true)
+  r.settle()
+  assert.equal(r.holdsNothing(), false, 'a page given up is state of its own')
+})
