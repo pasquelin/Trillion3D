@@ -18,6 +18,7 @@ import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { wordsOf } from '../../post/effects/webgpuEffects.fixture.ts'
+import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 
 /** A view on a kit device, its temporal pass off, its lit image `lit`: what the velocity stage reads, and the camera. */
 function untemporal(chain: EffectChain) {
@@ -49,6 +50,9 @@ function untemporal(chain: EffectChain) {
     materialTable: { displaced: { count: 0 }, view: ids },
     textures: { color: { views: [{}, {}, {}], pages: { buffer: storage() } } },
     mapsSampler: {},
+    // The classes the last image drew, every view's state holds them (`vis.ts`): the stillness reads
+    // whether one's offset reads a moving clock (`offsetsMoving`). None here.
+    drawnClasses: createPresentClasses(),
   })
   // The cut's records and the poses the last drawn frame drew, which the velocity measures the
   // placements' motion from (`previousPoses.ts`).
