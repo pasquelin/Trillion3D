@@ -2,6 +2,7 @@ import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { drawVis } from './drawVis.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 const idsTarget = heldColour({
   loadOp: 'clear',
@@ -16,13 +17,13 @@ const drawnDepth: GPURenderPassDepthStencilAttachment = {
   depthStoreOp: 'store',
   depthClearValue: DEPTH_CLEAR,
 }
-const readDepth: GPURenderPassDepthStencilAttachment = {
+const readDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as never,
   depthReadOnly: true,
-}
+})
 /** The hardware raster's descriptor, held: the main pass clears, the post pass loads, a see-through
  *  image only reads the depth. */
-const HARDWARE: GPURenderPassDescriptor = { colorAttachments: [] }
+const HARDWARE: GPURenderPassDescriptor = frameRecord({ colorAttachments: [] })
 
 /**
  * The hardware raster's pass `label` over the half `rest` (false the main pass's): on a device with

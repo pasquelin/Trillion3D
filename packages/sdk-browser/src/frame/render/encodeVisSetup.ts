@@ -29,6 +29,7 @@ import {
   VISIBILITY_PRIMARY_PASS,
   VISIBILITY_SECONDARY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 const emptyDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
@@ -72,7 +73,7 @@ export function encodeEmptySurfaces(
  * rewritten before every encode, and encode consumes it before returning. Writing it in the clear
  * every image allocated an eighteen-field object per image.
  */
-const rasterInput = {} as GpuRasterInput
+const rasterInput = frameRecord({} as GpuRasterInput)
 
 /** What the rasters read to evaluate a graph, beside the geometry: the image's frame and the blue noise
  *  (`../../visibility/shader/graphFrameWgsl.ts`), and the surfaces' records, sent up with the

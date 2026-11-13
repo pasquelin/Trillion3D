@@ -1,5 +1,6 @@
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 type Attachments = Array<GPURenderPassColorAttachment | null>
 
@@ -37,11 +38,11 @@ function attachmentMemo(attach: (view: GPUTextureView) => GPURenderPassColorAtta
   }
 }
 
-const feedback: GPURenderPassColorAttachment = {
+const feedback: GPURenderPassColorAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   loadOp: 'clear',
   storeOp: 'store',
-}
+})
 
 /**
  * Attachment of the virtual-texture feedback target, and the only rule of its load: the first pass

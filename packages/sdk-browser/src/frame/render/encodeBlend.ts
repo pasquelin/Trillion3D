@@ -37,6 +37,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { composeHairStrands } from '../../hair/lighting.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 const NO_SKY: ReadonlySet<BlendGpuItem> = new Set()
 
@@ -200,8 +201,8 @@ function composeLayers(
 }
 
 /** The views `composeOnto` composes onto, refilled each image: `composeLayers` copies them out. */
-const ontoOne: GPUTextureView[] = [],
-  ontoTwo: GPUTextureView[] = []
+const ontoOne: GPUTextureView[] = frameRecord([]),
+  ontoTwo: GPUTextureView[] = frameRecord([])
 
 /** `composeLayers` onto `first` alone, or onto `first` then `second`. */
 export function composeOnto(

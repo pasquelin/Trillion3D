@@ -58,6 +58,7 @@ import {
 } from './cardRequests.ts'
 import { encodeCardRowCount, releaseCardRowCount } from './cardRowCount.ts'
 import type { CardRaster } from './raster.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The capture atlas's textures the raster writes (`raster.ts`). */
 type Targets = Parameters<CardRaster['draw']>[1]
@@ -308,7 +309,7 @@ const exportEntries = (named: Named): GPUBindGroupEntry[] => [
 ]
 
 /** What the decode names, rewritten each frame. */
-const decodeInputs = {} as DecodeInputs
+const decodeInputs = frameRecord({} as DecodeInputs)
 
 /** What a capture reads of the session. */
 interface Session {

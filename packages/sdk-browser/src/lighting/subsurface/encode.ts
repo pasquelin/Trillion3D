@@ -5,10 +5,11 @@ import { SSS_ARGS, SSS_TILE, SSS_TILE_TYPE as T } from './layout.ts'
 import type { SubsurfaceImage } from './params.ts'
 import type { ShapePipelines as Pipelines } from './pipelines.ts'
 import type { SubsurfaceView } from './view.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 const PASS: GPUComputePassDescriptor = { label: SUBSURFACE_PASS }
 /** The tile draws' descriptor, held: the target they draw into is rewritten in place. */
-const drawTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
 const DRAW: GPURenderPassDescriptor = { label: SUBSURFACE_PASS, colorAttachments: [drawTarget] }
 
 /** The compute passes: classification, clears, setup, mips, the scatterings and the variance update. */

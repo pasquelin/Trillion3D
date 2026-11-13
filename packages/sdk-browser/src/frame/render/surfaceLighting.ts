@@ -96,6 +96,7 @@ import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
 import { encodeDecalEmission, encodeDecals } from '../../decals/decalFrame.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The translucency lighting volume's compute pass, after the lit surfaces. */
 const volumeRun = new ComputeRun()
@@ -192,7 +193,7 @@ export const presentationOf = (rt: WebgpuPagesRuntime, guided: boolean) =>
   composesOnCanvas(rt, guided) ? rt.gpu.presenter?.targetView(...rt.gpu.displaySize) : undefined
 
 /** Where the image `composeImage` draws goes, refilled each image (`targetOf`). */
-const target = {
+const target = frameRecord({
   /** The canvas's view it is composed onto now: none where it composes offscreen or waits. */
   presentation: undefined as GPUTextureView | undefined,
   /** The debug views drawn onto the canvas in its place: the frame difference, the atlas. */
@@ -201,7 +202,7 @@ const target = {
   /** Whether it waits for its slot, and is composed onto the canvas alone then (`keeps`). */
   slot: false,
   keeps: false,
-}
+})
 
 /** Where the image goes: onto the canvas now (`presentationOf`), or — a paced main image
  *  (`./encoder.ts` `waitsForSlot`) — at its slot (`../loop/slot.ts` `presentAtSlot`): composed onto

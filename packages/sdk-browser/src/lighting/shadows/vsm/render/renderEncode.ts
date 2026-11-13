@@ -84,6 +84,7 @@ import {
   frameParity,
   type VsmOcclusionContext,
 } from '../occlusion/occlusionPass.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What the candidates read of the main view's filter while it has none — one word, which
  *  `filterBase` 0 says no one reads —, and of the clusters' edges while the cut names none (an
@@ -652,12 +653,12 @@ function encodeSecondCull(
   encodeBin(pass, ctx, lists, tables, args, offset)
 }
 
-const rasterDepth: GPURenderPassDepthStencilAttachment = {
+const rasterDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as never,
   depthClearValue: 0,
   depthLoadOp: 'clear',
   depthStoreOp: 'discard',
-}
+})
 /** The raster's descriptor, held: its label and its depth target are those of the pass. */
 const RASTER: GPURenderPassDescriptor = {
   colorAttachments: [],
