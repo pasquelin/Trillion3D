@@ -27,7 +27,8 @@ export const texelAt = (x: number, y: number): Texel =>
   [0, 1, 2, 3].map(
     (k) => ((((x * 73856093) ^ (y * 19349663) ^ (k * 83492791)) >>> 0) % 1000) / 1000,
   )
-export const wrapped = (i: number) => ((i % TILE) + TILE) % TILE
+/** A place of the tile's edge for one past it: the network reads the edge there. */
+export const heldInTile = (i: number) => Math.min(Math.max(i, 0), TILE - 1)
 
 /** The lanes of the workgroup: the place of the first texel of each one's column. */
 export const LANES = Array.from({ length: (TILE * TILE) / ROWS }, (_, lane) => ({
@@ -67,15 +68,17 @@ export const operatorsOf = <T = Operators>(
     workgroupBarrier: () => {},
     workgroupUniformLoad: (pointer: { get(): Texel }) => pointer.get(),
     // The structures and the alias the text declares by name (of any width), all empty at the start:
-    // the measure's (`Measured`), the network's.
+    // the measure's (`Measured`), the flicker measure's (`Flicker`), the network's.
     $zero: (type: string) =>
       type === 'Measured'
         ? { blend: [], clampBlend: [], plain: [], raw: [] }
-        : type.startsWith('Box')
-          ? { lo: [], hi: [] }
-          : type.startsWith('Statistics')
-            ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
-            : [],
+        : type === 'Flicker'
+          ? { error: [], count: [] }
+          : type.startsWith('Box')
+            ? { lo: [], hi: [] }
+            : type.startsWith('Statistics')
+              ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
+              : [],
     ...scope,
   })
 
@@ -107,13 +110,14 @@ const memoryOf = (
  * the memory after each barrier up to the last one known, keeps what the lanes write after that one
  * (the memory after the next) and stops each lane at the next; the run in which no lane reaches a
  * barrier past the memory known is the workgroup's. `scope` adds what the program names beyond the
- * lane's (`operatorsOf`).
+ * lane's (`operatorsOf`); `lanes`, the tile's by default, are the places of the lanes run.
  */
 export function inLockstep<F, T>(
   program: WgslSource,
   names: string[],
   scope: object,
   call: (functions: F, x: number, row: number) => T,
+  lanes: readonly { x: number; row: number }[] = LANES,
 ): T[] {
   const after: Texel[][] = [[]]
   for (;;) {
@@ -131,7 +135,7 @@ export function inLockstep<F, T>(
       if (++passed === known) throw AHEAD
     }
     const found: T[] = []
-    for (const { x, row } of LANES) {
+    for (const { x, row } of lanes) {
       passed = 0
       try {
         const run = operatorsOf<F>(network, x, row, program, names, {

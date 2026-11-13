@@ -1,0 +1,93 @@
+// The shading rejection at the seams of its tiles (`rejectionNetworkWgsl.ts`): past the tile's
+// edge the network reads the edge, never the tile's other side, and how far the rejection a tile
+// writes stands from the same rejection run untiled, the flicker measure off and on — on a moving
+// field (`movingField`), run in JavaScript from the shipped text (`rejectionField.fixture.ts`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { REJECT_SHADING_OVERSCAN, REJECT_SHADING_STRIDE } from './rejectionNetworkWgsl.ts'
+import { TILE } from './rejectionNetwork.fixture.ts'
+import {
+  type FieldRun,
+  measureProgramOf,
+  movingField,
+  tileBlends,
+  tiledBlends,
+  untiledBlends,
+} from './rejectionField.fixture.ts'
+
+/** How deep the rejection reads, counted from its text: the hold two 3×3 operators (`minMaxPair`
+ *  twice), the measure two (`statisticsAndVariation`, `blurAndMinMax`), its median and its maximum
+ *  two; with the flicker measure, its error eight deep (`boxAndPlus`, `annihilateToGuide`'s box,
+ *  `blur`, `minMax`, the median and the maximum, `max3x3` twice), then the median and the maximum. */
+const REACH = { off: 6, on: 10 }
+const PROGRAM = measureProgramOf('rgb10a2unorm')
+/** The network's place of a cell as it was: past the tile's edge, the tile's other side. */
+const WRAPPED = (x: number, y: number, s: number) =>
+  s * TILE * TILE + (y & (TILE - 1)) * TILE + (x & (TILE - 1))
+
+test('a written texel never reads the tile’s other side: a change there leaves every texel whose reach stops short of it as it was', () => {
+  // The tile at the field's origin; its far band, the last overscan texels, another field there.
+  const far = TILE - REJECT_SHADING_OVERSCAN - REJECT_SHADING_OVERSCAN
+  const changed = (x: number, y: number) =>
+    x >= far || y >= far ? movingField(x + 101, y + 57) : movingField(x, y)
+  const run = (field: typeof movingField, networkAt?: FieldRun['networkAt']) =>
+    tileBlends(
+      { program: PROGRAM, field, size: 4 * TILE, flicker: false, networkAt },
+      [-REJECT_SHADING_OVERSCAN, -REJECT_SHADING_OVERSCAN],
+    )
+  /** The written texels whose reach, in the tile, stops short of the far band. */
+  const near = (at: number) => {
+    const x = at % TILE,
+      y = Math.floor(at / TILE),
+      last = TILE - REJECT_SHADING_OVERSCAN - REACH.off
+    return x >= REJECT_SHADING_OVERSCAN && y >= REJECT_SHADING_OVERSCAN && x < last && y < last
+  }
+  const moved = (networkAt?: FieldRun['networkAt']) => {
+    const before = run(movingField, networkAt),
+      after = run(changed, networkAt)
+    return before.filter((blend, at) => near(at) && blend !== after[at]).length
+  }
+  assert.equal(moved(), 0, 'held at its edge: no texel reads the far band')
+  // The test sees the defect it holds off: wrapped, the texels three to five in read the band.
+  assert.ok(moved(WRAPPED) > 0, 'wrapped: some texel reads the far band')
+})
+
+test('the rejection a tile writes stands from the untiled one only within the chain’s reach of its edge — how many texels and how far, wrapped and held at the edge', (t) => {
+  // Two strides a side: one seam inside each way; a margin past the deepest reach.
+  const size = 2 * REJECT_SHADING_STRIDE,
+    margin = REACH.on + 2
+  /** The texels compared: those past the deepest reach from the field's border, where the border's
+   *  own rule (the load held in the screen) is the same tiled and untiled. */
+  const compared = (at: number) => {
+    const x = at % size,
+      y = Math.floor(at / size)
+    return [x, y].every((v) => v > REACH.on && v < size - 1 - REACH.on)
+  }
+  const total = Array.from({ length: size * size }, (_, at) => at).filter(compared).length
+  for (const flicker of [false, true]) {
+    const reach = flicker ? REACH.on : REACH.off
+    const run = { program: PROGRAM, field: movingField, size, flicker }
+    const untiled = untiledBlends(run, margin)
+    for (const [name, networkAt] of [
+      ['held at the edge', undefined],
+      ['wrapped', WRAPPED],
+    ] as const) {
+      const { blends, inTile } = tiledBlends({ ...run, networkAt })
+      let count = 0,
+        most = 0
+      blends.forEach((blend, at) => {
+        if (!compared(at)) return
+        const off = Math.abs(blend - untiled[at])
+        // Past the chain's reach from the tile's edge the tile holds every texel it reads: exact.
+        if (inTile[at] >= reach)
+          assert.equal(blend, untiled[at], `${name}, texel ${at}, ${inTile[at]} in`)
+        if (off > 0) count++
+        most = Math.max(most, off)
+      })
+      t.diagnostic(
+        `flicker ${flicker ? 'on' : 'off'}, ${name}: ${count} texels of ${total} differ, by ${most} at most`,
+      )
+      if (name === 'wrapped') assert.ok(count > 0, `flicker ${flicker}: the seams show wrapped`)
+    }
+  }
+})

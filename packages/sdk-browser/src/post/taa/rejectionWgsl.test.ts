@@ -27,7 +27,7 @@ import {
   texelAt,
   tileOf,
   TILE,
-  wrapped,
+  heldInTile,
 } from './rejectionNetwork.fixture.ts'
 import { spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -58,7 +58,7 @@ test('a texel whose material asks a restart is restarted as a disoccluded one is
   )
 })
 
-test('the network gives each texel the operators of its 3×3, the neighbourhood wrapping around at the tile’s edge', () => {
+test('the network gives each texel the operators of its 3×3, the neighbourhood held at the tile’s edge', () => {
   const h = [1, 2, 3],
     w = [5, 7, 11]
   const box = overTile((operators, column) => {
@@ -69,14 +69,14 @@ test('the network gives each texel the operators of its 3×3, the neighbourhood 
   const variation = overTile((operators, column) => operators.totalVariation3x3(column))
   const median = overTile((operators, column) => operators.median3x3(column))
   const channels = [0, 1, 2, 3]
-  /** Texel (x, y) against the 3×3 computed directly, its neighbours past the edge wrapped or not. */
-  const check = (x: number, y: number, wrap: boolean) => {
+  /** Texel (x, y) against the 3×3 computed directly, its neighbours past the edge held at it or not. */
+  const check = (x: number, y: number, held: boolean) => {
     const at = `(${x}, ${y})`
     const around = [-1, 0, 1].flatMap((dy) =>
       [-1, 0, 1].map((dx) => ({
         dx,
         dy,
-        texel: wrap ? texelAt(wrapped(x + dx), wrapped(y + dy)) : texelAt(x + dx, y + dy),
+        texel: held ? texelAt(heldInTile(x + dx), heldInTile(y + dy)) : texelAt(x + dx, y + dy),
       })),
     )
     const values = (k: number) => around.map(({ texel }) => texel[k])
@@ -115,7 +115,8 @@ test('the network gives each texel the operators of its 3×3, the neighbourhood 
   // The inner square, the tile less the three texels each side the workgroup only reads, has all of
   // its 3×3 inside the tile...
   for (let y = 3; y < TILE - 3; y++) for (let x = 3; x < TILE - 3; x++) check(x, y, false)
-  // ...and one operator deep the whole tile is exact, the edge's neighbours those of the other side.
+  // ...and one operator deep the whole tile is exact, a neighbour past the edge the edge's own: never
+  // one of the tile's other side.
   for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) check(x, y, true)
 })
 

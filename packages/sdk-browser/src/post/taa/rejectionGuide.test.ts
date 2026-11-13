@@ -6,7 +6,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../../math/src/float/near.fixture.ts'
-import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import {
   GUIDE_FORMATS as FORMATS,
@@ -16,7 +15,7 @@ import {
 } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import { FILTERING_WEIGHT } from './rejectionShared.ts'
-import { rejectShadingShader } from './rejectionWgsl.ts'
+import { measureProgramOf } from './rejectionField.fixture.ts'
 import {
   type Column,
   columnOf,
@@ -34,23 +33,6 @@ type Measure = {
     relax: number[],
     relaxing: boolean,
   ) => { blend: number[] }
-}
-
-/** The 32-bit program of `format`'s guide, with the rejection of the last image's history as its
- *  entry makes it — the input and the history held to each other, then measured — a function of
- *  its own, the entry's text. */
-const programOf = (format: GuideFormat) => {
-  const program = wgslSource(rejectShadingShader(format))
-  const hold =
-    /let boxes=minMaxPairW3\(exposedInput,exposedHistory\);[\s\S]*?let measured=measureRejection\([^;]*\);/
-      .exec(program)![0]
-      .replace(/\/\/[^\n]*/g, '')
-  const rows = `array<f32,${LANE_ROWS_GUARANTEED}>`
-  return `${program}
-fn heldMeasured(exposedInput:PxW3,exposedHistory:PxW3,cellError:${rows},relax:${rows},relaxing:bool)->Measured{
-${hold}
- return measured;
-}`
 }
 
 /** What the measure reads beyond the lane's: no flicker measure, no analysis view. */
@@ -78,7 +60,7 @@ test('a history its store rounds is never rejected: the rejection keeps it whole
     const inputs = tile(input)
     const histories = tile((x, y) => input(x, y).map(farther))
     const blends = inLockstep<Measure, number[]>(
-      programOf(format),
+      measureProgramOf(format),
       ['heldMeasured'],
       SCOPE,
       (run, x, row) => {
@@ -122,7 +104,7 @@ const uniformBlend = (
   history: number,
   withoutError = false,
 ) => {
-  const { heldMeasured } = onUniformTile<Measure>(programOf(format), ['heldMeasured'], {
+  const { heldMeasured } = onUniformTile<Measure>(measureProgramOf(format), ['heldMeasured'], {
     ...SCOPE,
     ...(withoutError ? { guideError: (m: number[]) => m.map(() => 0) } : {}),
   })
