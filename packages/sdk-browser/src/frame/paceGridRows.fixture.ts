@@ -79,9 +79,21 @@ const headOf = (hz: number, cost: number, { mean, sway }: Lead, variant: Variant
 const said = (failures: readonly string[]) =>
   failures.length ? [`engine said ${failures.join(' ')}`] : []
 
-/** Rule (g): every refresh a new image, at the unpaced loop's delay where it keeps one. */
+/** Whether a window shows every refresh a new image: all of them, one refresh apart, none left
+ *  unseen. */
+const everyRefresh = (j: Judged, hz: number) =>
+  j.rate >= ALL * hz && keysOf(j.intervals) === '1' && j.skipped === 0
+
+/** Rule (g): every refresh a new image, at the unpaced loop's delay where it keeps one and shows
+ *  every refresh itself. An unpaced loop that leaves images unseen names no delay: its delays count
+ *  the images it showed alone, and the ones it drops are those its work does not fit at that delay
+ *  — 2 ms of script then 14 ms ± 5 % at 60 Hz ends past the refresh for its costliest frames, so
+ *  no schedule shows every image one refresh after its frame began. */
 function paysNothing(j: Judged, unpacedRun: Judged, hz: number) {
-  const delay = unpacedRun.delays.size !== 1 || keysOf(unpacedRun.delays) === keysOf(j.delays)
+  const delay =
+    !everyRefresh(unpacedRun, hz) ||
+    unpacedRun.delays.size !== 1 ||
+    keysOf(unpacedRun.delays) === keysOf(j.delays)
   return j.rate >= ALL * hz && keysOf(j.intervals) === '1' && delay
 }
 
