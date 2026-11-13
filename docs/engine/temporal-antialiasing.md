@@ -65,6 +65,35 @@ size, the analysis on its grid of 2 × 2):
 A debug view's as-is pixels (`AS_IS_FLAG`) are none of the history's: the composition draws them over
 its output ([The display finishing](the-display-finishing.md#the-display-finishing)).
 
+## A moving history's four samples
+
+A pixel moving at the speed setting (`temporalVelocityWeightClampingPixelSpeed`, half a display
+pixel an image) keeps at most four samples of history at the display's size
+(`temporalVelocityWeightClampingSampleCount`, `movingDrop`); at twice that size it keeps them all.
+The reason is the history's read (`historyRead`, the five-tap Catmull-Rom), which loses detail at
+every image the history is moved. All figures are at half the history's Nyquist frequency (a period
+of four texels), half a texel off (`historyKernel.test.ts`):
+
+- **One read** passes 0.884 of the detail along an axis and 0.781 on the diagonal. On the diagonal
+  that is the square of the axis', what the full 4 × 4 reads.
+- **Sixteen moves** compounded keep 0.139 along an axis.
+- **The history's steady state.** The image weighs 0.353 of a sample an image here (its alignment
+  at the ratio 1.76). A history of four samples then keeps 0.43 of that detail; a whole one of
+  sixteen would keep 0.16.
+
+A sharper read would let a moving history keep more samples at equal sharpness, but no read of
+four taps an axis (the five taps', or the full 4 × 4 in nine bilinear taps) can be sharper there.
+For a symmetric four-tap kernel half a texel off, with outer taps `−e`, the response is
+`(1 + 8e)·c − 8e·c³` at `c = cos(ω/2)`. Above Catmull-Rom's `e = 1/16` it passes more than one at
+some lower frequency, and the history would compound that gain into a sharpening: in a
+four-sample history, ×1.25 near a seven-texel period for the 0.95 at half Nyquist that a sharper
+cubic gives. Three things follow:
+
+- the four samples stand;
+- only a history finer than the display can hold more of them in motion;
+- reading the validity with one tap, which would pay for nine colour taps, buys no sharpness and
+  is not done.
+
 ## The passes
 
 Compute dispatches (`analysis.ts`, `historyUpdate.ts`), timed under `TAA_*_PASS`
@@ -146,7 +175,8 @@ Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
 - The laws (`temporalHistorySampleCount`, `temporalShadingRejectionSampleCount`,
   `temporalVelocityWeightClampingSampleCount`, `temporalVelocityWeightClampingPixelSpeed`) are
   `view.history`, `view.fraction` and `view.rates.y` (`historySampleLaws`); they set the still view's
-  convergence too.
+  convergence too. See [A moving history's four samples](#a-moving-historys-four-samples) for the
+  clamp in motion.
 - Flicker period, frame rate cap and parallax speed: `view.exposure.zw` and `view.rates.x`
   (`flickerRates.ts`); a period of 0 skips the measure.
 - Offset in stops: `view.preExposure.y`, multiplying the exposure in the flicker, thin geometry and
