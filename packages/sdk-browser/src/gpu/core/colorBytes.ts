@@ -17,12 +17,20 @@ export function colorBytesPerSample(formats: readonly (GPUTextureFormat | undefi
   return total
 }
 
+/** Whether a device of `limits` holds the colour targets `formats` in one pass: their bytes a sample
+ *  (`colorBytesPerSample`) within its `maxColorAttachmentBytesPerSample`. A stage whose targets it does
+ *  not hold draws them in passes that each fit (`../../blend/frontStage.ts`). */
+export const holdsColorTargets = (
+  limits: Pick<GPUSupportedLimits, 'maxColorAttachmentBytesPerSample'>,
+  formats: readonly (GPUTextureFormat | undefined)[],
+) => colorBytesPerSample(formats) <= limits.maxColorAttachmentBytesPerSample
+
 /**
  * WebGPU's render target pixel byte cost and alignment of every colour format a device renders to
  * without a feature, and of the 11-11-10 float its feature makes renderable (the spec's texture format
- * capabilities table): the one table the kit's device checks a pass against
- * (`tests/kit/fakeDevice/pipelineRules.ts`). An 8-bit four-channel normalized format costs 8, not 4;
- * an integer one 4.
+ * capabilities table): the one table the engine decides a pass's split by (`holdsColorTargets`) and the
+ * kit's device checks a pass against (`tests/kit/fakeDevice/pipelineRules.ts`). An 8-bit four-channel
+ * normalized format costs 8, not 4; an integer one 4.
  */
 const COLOR_TARGET_COST: Partial<Record<GPUTextureFormat, [cost: number, alignment: number]>> = {
   r8unorm: [1, 1],
