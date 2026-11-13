@@ -555,7 +555,8 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Rays a pixel's shadow trace takes across a directional light's disk, from 0 to 16 (0, the
      *  default: no ray, the shadow map read through a soft filter over its 4 by 4 texels around the
-     *  pixel, sharp and steady, the same every image; 1 or more trace jittered rays a pixel a
+     *  pixel, steady, the same every image, its edge then spread in the screen by the light's disk in
+     *  proportion to the occluder's distance, hard at the contact; 1 or more trace jittered rays a pixel a
      *  frame, which the spatial denoise and the temporal antialiasing integrate, and which a still
      *  capture, a view without temporal antialiasing or a translucent fragment's own trace raises
      *  to at least 8): rays widen the penumbra with the light's size, in proportion to the cost.

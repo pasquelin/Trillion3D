@@ -82,7 +82,7 @@ fn vsmDenoiseArgs(){
 )
 
 /** The bits one texel adds to its tile's stats, and the kernel that reduces them, for the mask `kind`. */
-const statsKernel = (kind: DenoiseKind) => {
+const statsKernel = (kind: Exclude<DenoiseKind, 'penumbra'>) => {
   const head = /* wgsl */ `
 @group(0) @binding(${TILE_BINDING.stats}) var<storage,read_write> dnStats:array<vec2u>;
 var<workgroup> wgNz:atomic<u32>;
@@ -144,8 +144,8 @@ fn vsmDenoiseTiles(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id
 `
 }
 
-/** The program that reduces the mask `kind` to the stats of its tiles. */
-export function vsmDenoiseTilesWgsl(kind: DenoiseKind) {
+/** The program that reduces the mask `kind` to the stats of its tiles (the suns' penumbra's are the suns'). */
+export function vsmDenoiseTilesWgsl(kind: Exclude<DenoiseKind, 'penumbra'>) {
   return wgslProgram(statsKernel(kind), [
     DENOISE_PARAMS_WGSL,
     ...(kind === 'sun' || kind === 'light' ? [] : [ONE_PASS_MASK_WGSL]),
