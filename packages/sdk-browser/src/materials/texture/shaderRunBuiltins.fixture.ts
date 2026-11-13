@@ -120,6 +120,12 @@ const float = (x: Scalar) => Number(x)
 const int = (x: Scalar) => Math.trunc(Number(x))
 
 const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)))
+/** WGSL's `round`: to the nearest whole number, a half to the even one (2.5 to 2, −1.5 to −2),
+ *  where `Math.round` takes a half up. */
+const roundHalfEven = (x: number) => {
+  const up = Math.round(x)
+  return up - x === 0.5 && up % 2 !== 0 ? up - 1 : up
+}
 /** A float in [-1, 1] as a signed normalised 16-bit value, its bits. */
 const snorm16 = (x: number) => Math.round(Math.min(Math.max(x, -1), 1) * 32767) & 0xffff
 
@@ -190,8 +196,7 @@ export const builtins = {
   fract: numeric((x) => x - Math.floor(x)),
   sign: numeric(Math.sign),
   ceil: numeric(Math.ceil),
-  // WGSL rounds half to even: only whole numbers and near-whole ones are rounded here.
-  round: numeric(Math.round),
+  round: numeric(roundHalfEven),
   sin: numeric(Math.sin),
   cos: numeric(Math.cos),
   asin: numeric(Math.asin),
