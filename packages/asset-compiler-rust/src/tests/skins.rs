@@ -1,7 +1,8 @@
 //! A skinned mesh whose vertices weigh a joint its skin does not have, built in the test: its
 //! compile through the compiler's own entry leaves those weights out of its pages and goes on,
-//! telling it once by the file's own names (`SKIN_JOINT_UNKNOWN`, `T3D-W248`); the voxel stage
-//! leaves the same weights out (`voxel/stage/surface.rs`).
+//! telling it once by the file's own names (`SKIN_JOINT_UNKNOWN`; its public id is the command
+//! line's to add, `cli/messages.rs`); the voxel stage leaves the same weights out
+//! (`voxel/stage/surface.rs`).
 use super::*;
 use crate::compiler::pages::record::deform::SKIN_JOINT_UNKNOWN;
 use crate::tests::scene::motion_tables::push;
@@ -57,16 +58,15 @@ pub(crate) fn wrist(tag: &str) -> (Value, Vec<u8>) {
 // Behaviour: a compile of `wrist` goes on; its pages weigh no joint past the skin's two, the
 // joints it has still weighing; its warning is told once, on the primitive's event, by the mesh's
 // and the skin's names in the file, with the skin's joints, the highest joint named past them and
-// the four weights that went, under its public id; and the three vertices left with no weight
-// stay where they lie, which its record bounds (`deformation.still`).
+// the four weights that went; and the three vertices left with no weight stay where they lie,
+// which its record bounds (`deformation.still`).
 #[test]
 fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_once() {
     let (gltf, bin) = wrist("wrist");
     let (root, mut options) = gltf_fixture("wrist", &gltf, &bin);
     options.ragdoll = crate::RagdollOptions::read(Some(&json!(false)));
     let told = std::sync::Mutex::new(Vec::new());
-    let result = compile(&options, |mut event| {
-        crate::cli::messages::decorate(&mut event);
+    let result = compile(&options, |event| {
         let warnings = event["warnings"].as_array().into_iter().flatten();
         let unknown = warnings.filter(|w| w["code"] == SKIN_JOINT_UNKNOWN);
         told.lock().expect("told").extend(unknown.cloned());
@@ -74,8 +74,8 @@ fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_of_a_compile_and_told_
     .expect("the job goes on");
     let told = told.into_inner().expect("told");
     assert_eq!(told.len(), 1, "told once: {told:?}");
-    let named = json!({"code": SKIN_JOINT_UNKNOWN, "id": "T3D-W248", "mesh": "Wrist",
-        "skin": "Arm", "joints": 2, "joint": 7, "weights": 4});
+    let named = json!({"code": SKIN_JOINT_UNKNOWN, "mesh": "Wrist", "skin": "Arm", "joints": 2,
+        "joint": 7, "weights": 4});
     for (key, value) in named.as_object().expect("named") {
         assert_eq!(&told[0][key], value, "{key}");
     }
