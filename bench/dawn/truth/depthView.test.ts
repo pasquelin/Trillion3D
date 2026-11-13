@@ -91,7 +91,7 @@ test('a depth written beside its image reads back with its camera; another size 
   const read = readDepthView(file, camera(), 3, 2)
   assert.deepEqual([...read.depth], [...metres])
   assert.deepEqual([read.width, read.height], [3, 2])
-  close([...read.view], [...cameraMatrices(camera(), 3, 2).view])
+  close(Array.from(read.view), Array.from(cameraMatrices(camera(), 3, 2).view))
   assert.throws(() => readDepthView(file, camera(), 2, 2), {
     message: /^BENCH_GHOST_DEPTH: .* holds 6 depths, not 2×2/,
   })
