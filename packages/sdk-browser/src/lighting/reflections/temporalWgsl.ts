@@ -481,9 +481,10 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    }
    // A mirror's lobe in motion reads its neighbours: its curvature and the plane of its geometry, against which its texels are held
    // to the threshold itself. A still image reads none, its mirror flat, its plane through its point, which its own texel holds; a rougher
-   // lobe neither, its plane the lobe's, the threshold widened as the surface's.
+   // lobe neither: its plane faces the eye through its point — the surface's depth, as its own history is read, the threshold widened as
+   // the surface's —, never the lobe's normal, which a normal map may turn edge-on and put the plane anywhere a texel away.
    let measured=!reflectionImageStill()&&top.w<REFLECTION_MIRROR_ROUGHNESS;
-   var mirror=TemporalMirror(vec2f(0.0),top.xyz);
+   var mirror=TemporalMirror(vec2f(0.0),V);
    if(measured){mirror=temporalMirrorOf(coord,P,top.xyz,V,hit);}
    let read=temporalCurvedRead(camera,reflectionView.radianceViewProj*vec4f(image,1.0),mirror.bend,dot(V,top.xyz));
    held=read.images;
