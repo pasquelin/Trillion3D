@@ -173,7 +173,7 @@ ${
  workgroupBarrier();
  let modes=atomicLoad(&tileModes);
  if(modes==0u){
-  // The temporal pass reads the cells round a lit pixel where the light moves or regrows from it (the
+  // The temporal pass reads the cells round a lit pixel in the images after its light moved (the
   // light held to its fresh range), and where the integration is downsampled: the cells of an empty
   // tile may be read, and are cleared.
   if(inside){
