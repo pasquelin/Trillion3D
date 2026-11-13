@@ -43,6 +43,10 @@ export interface SitePlayOptions {
   readonly passes: number
   /** Whether the page is loaded again between two passes (one load by default). */
   readonly reload: boolean
+  /** Whether the panel's Details window stays open as `?workbench` opens it: the GPU is then
+   *  timed on every image, the timing's own cost in the figures. Closed by default: the GPU timed
+   *  one image in twelve, the cadence a viewer of the page has. */
+  readonly details: boolean
   readonly display: { readonly width: number; readonly height: number; readonly dpr: number }
   readonly lang: string
   readonly pictures: PicturesAsked | null
@@ -180,6 +184,7 @@ export function readSitePlayOptions(argv: string[], context: OptionContext): Sit
     warmSeconds: number('warm', 10),
     passes,
     reload: on('reload'),
+    details: on('details'),
     display: {
       width: number('width', DISPLAY.width, 1),
       height: number('height', DISPLAY.height, 1),

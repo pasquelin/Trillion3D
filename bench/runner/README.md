@@ -465,7 +465,7 @@ frame, and no speedup verdict is drawn without repeated runs.
 ## Site pages in Chrome
 
     node bench/runner/sitePlay/sitePlay.ts --page <example> [--paths <step>,…] [--passes 3] [--warm 10]
-         [--engine site|<checkout> [--dirty]|<commit>] [--reload] [--lock <file>] [--lang fr]
+         [--engine site|<checkout> [--dirty]|<commit>] [--reload] [--details] [--lock <file>] [--lang fr]
          [--width 1566 --height 1054 --dpr 2] [--turn <canvas heights>] [--timeout 1800]
          [--view <view>,… --series <everyMs>,<forMs> [--definition 720|native]]
          [--on-battery] [--alloc-gap <GB>|off] [--port 0] [--isolation on|off] [--site <dir>] [--out <dir>]

@@ -20,6 +20,8 @@ test("by default a play is the boss's: the site's runtime, 3 passes, his display
   assert.equal(options.site, '/site')
   assert.deepEqual(options.paths, [{ name: 'idle', kind: 'idle', seconds: 10 }])
   assert.deepEqual([options.warmSeconds, options.passes, options.reload], [10, 3, false])
+  assert.equal(options.details, false, 'the Details window closed unless asked')
+  assert.equal(read('--page', 'long-district', '--details').details, true)
   assert.deepEqual(options.display, { width: 1566, height: 1054, dpr: 2 })
   assert.equal(options.lang, 'fr')
   assert.deepEqual([options.pictures, options.lock, options.turnHeights], [null, null, null])

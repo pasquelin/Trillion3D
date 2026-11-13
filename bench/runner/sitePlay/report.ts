@@ -140,7 +140,7 @@ function setupLines(setup: PlaySetup, result: PlayResult) {
     `- Chrome ${result.chrome ?? '—'}, ${width} × ${height} CSS px at ratio ${dpr}, ` +
       `words ${options.lang}, cross-origin isolation ${options.isolation ? 'on' : 'off'}`,
     machineLine(setup.machine),
-    `- warm-up ${options.warmSeconds} s, ${options.passes} passes ${loads}`,
+    `- warm-up ${options.warmSeconds} s, ${options.passes} passes ${loads}, the Details window ${options.details ? 'open: the GPU timed on every image' : 'closed: the GPU timed one image in twelve'}`,
     ...(result.stopped ? [`- **STOPPED**: ${result.stopped}`] : []),
   ]
 }
