@@ -189,9 +189,7 @@ export const colorSpacesWgsl = (p: Precision) =>
  *   the distance between two codes of its target's format, `codeStepOf`);
  * - `ditherFloat`, the same for a float target that rounds toward zero, `error` the `2^-bits` of each
  *   channel's mantissa (`quantizationErrorsOf`): the step is the value's own power of two below
- *   `value · 2^-bits`, added times the draw;
- * - `cutToFloat`, a value cut toward zero to the bits a float target keeps (`mask`,
- *   `mantissaMasksOf`): the target then holds it exactly in its normal range (`ditherIntoFloat`).
+ *   `value · 2^-bits`, added times the draw.
  */
 export const DITHER_WGSL = wgslBlock(
   'DITHER_WGSL',
@@ -202,14 +200,23 @@ fn ditherUnorm(c:vec3f,e:f32,step:f32)->vec3f{return c+vec3f(step)*(e-0.5);}
 fn ditherFloat(c:vec3f,e:f32,error:vec3f)->vec3f{
  let size=bitcast<vec3f>(bitcast<vec3u>(c*error)&vec3u(0xff800000u));
  return c+size*e;
-}
-fn cutToFloat(c:vec3f,mask:vec3u)->vec3f{return bitcast<vec3f>(bitcast<vec3u>(c)&mask);}`,
+}`,
+)
+/** What a program that rounds a colour into a float target as every device stores it lists
+ *  (`ditherIntoFloat`): the dither (`DITHER_WGSL`), then `cutToFloat`, a value cut toward zero to the
+ *  bits a float target keeps (`mask`, `mantissaMasksOf`), which the target then holds exactly in its
+ *  normal range. A block of its own: the many programs that dither and cut nothing carry no cut. */
+export const DITHER_INTO_FLOAT_WGSL = wgslBlock(
+  'DITHER_INTO_FLOAT_WGSL',
+  [DITHER_WGSL],
+  'fn cutToFloat(c:vec3f,mask:vec3u)->vec3f{return bitcast<vec3f>(bitcast<vec3u>(c)&mask);}',
 )
 /** The WGSL of the colour `c`, a `vec3f`, rounded stochastically by the draw `e` into a float target
  *  of `format`, as every device stores it: dithered for a rounding toward zero (`ditherFloat`), then
  *  cut toward zero to the format's bits here (`cutToFloat`) — WGSL leaves the rounding of a conversion
  *  to a narrower float to the device, so the store is handed a value it holds as it is. In 32 bits
  *  whatever the program's precision: a 16-bit add would round by the device too, and the cut value
- *  converts to a half exactly (its bits are no more than a half's). */
+ *  converts to a half exactly (its bits are no more than a half's). Its program lists
+ *  `DITHER_INTO_FLOAT_WGSL`. */
 export const ditherIntoFloat = (c: string, e: string, format: GPUTextureFormat) =>
   `cutToFloat(ditherFloat(${c},${e},${quantizationErrorsOf(format)}),${mantissaMasksOf(format)})`
