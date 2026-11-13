@@ -78,6 +78,10 @@ export function targetsHold(rt: WebgpuPagesRuntime, apart: boolean) {
     // The front depth the blends write is full-size once the session holds a blend: one that joined
     // a session opened without remakes it (`sceneBlends`).
     gpu.reflection.front.wanted === sceneBlends(rt) &&
+    // The layers' motion target is one of them while their plan counts it (`programsMoved`): a need
+    // that comes or goes — the temporal pass turned, the first layer, the programs' sorting — asks the
+    // set again, never a target made or freed within a frame.
+    !!gpu.layerMotion === programsMoved(rt) &&
     !!vis.visTexture
   )
 }

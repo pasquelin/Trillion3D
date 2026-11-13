@@ -23,7 +23,12 @@ import { createGraphFrame } from '../frame/render/graphFrame.ts'
 import { createRootOffsets } from '../frame/render/rootOffsets.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 import { createTaaFrameState } from '../post/taa/frameState.ts'
-import { heldLayerMotion, layerMotionThisImage } from './layerMotionHeld.ts'
+import {
+  createLayerMotionTarget,
+  heldLayerMotion,
+  layerMotionThisImage,
+} from './layerMotionHeld.ts'
+import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { LAYER_MOTION_VIEW_BYTES } from './layerMotionWgsl.ts'
 import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { DrawViews } from './expand/expansionViews.ts'
@@ -107,8 +112,10 @@ export function layerMotionScene(
       depthView: {},
       responsive: { view: {} },
       targetSize: [8, 8],
-      // The targets allocated larger than this image draws at.
+      // The targets allocated larger than this image draws at, the layers' motion target among them
+      // (`buildTargets`).
       allocatedSize: [16, 16],
+      layerMotion: createLayerMotionTarget(kit.device, 16, 16),
       targetBytes: 0,
       temporalLevel: 'high',
       temporal: { frame: temporal },
@@ -176,8 +183,13 @@ export function layerMotionScene(
       const result = {
         motionPasses: offsets(BLEND_LAYER_MOTION_PASS),
         colourPasses: offsets(TRANSPARENTS_PASS),
-        table: held(heldLayerMotion.get(rt.gpu)?.view)?.subarray(LAYER_MOTION_VIEW_BYTES / 4),
-        view: held(heldLayerMotion.get(rt.gpu)?.view)?.subarray(0, LAYER_MOTION_VIEW_BYTES / 4),
+        table: held(heldLayerMotion.get(viewKey(rt.gpu))?.view)?.subarray(
+          LAYER_MOTION_VIEW_BYTES / 4,
+        ),
+        view: held(heldLayerMotion.get(viewKey(rt.gpu))?.view)?.subarray(
+          0,
+          LAYER_MOTION_VIEW_BYTES / 4,
+        ),
         tables: tableWrites(writes).length,
         followed: layerMotionThisImage(rt) !== undefined,
       }
