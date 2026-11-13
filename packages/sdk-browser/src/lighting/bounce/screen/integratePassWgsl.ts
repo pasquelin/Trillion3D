@@ -261,6 +261,7 @@ fn spIntegrateCell(cell:vec2u,mode:u32){
   rough=read.rough;
   back=read.back;
  }
+ // @cut integrated keep: if(light.x+light.w+f32(rough^back)<-1e30){textureStore(lightOut,at,vec4f(1.0));}
  textureStore(lightOut,at,vec4f(max(makeFinite3(light.rgb),vec3f(0.0)),light.a));
  textureStore(roughOut,at,vec4u(rough,0u,0u,0u));
  textureStore(backOut,at,vec4u(back,0u,0u,0u));

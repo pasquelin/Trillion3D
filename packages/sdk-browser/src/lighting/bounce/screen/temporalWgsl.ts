@@ -223,6 +223,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
   return;
  }
+ // @cut surface keep: if(s.z+s.P.x+s.N.y+select(0.0,1.0,s.foliage)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  // Where the integration applied the occlusion to the light already, the history keeps none of it.
  let occluded=spFlag(SP_FLAG_OCCLUSION)&&!spFlag(SP_FLAG_OCCLUSION_IN_INTEGRATION);
  let longest=f32(sp.counts.x);
@@ -235,8 +236,10 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  let freshLight=textureLoad(lightIn,fresh.texel,0);
  let freshRough=unpackLight(textureLoad(roughIn,fresh.texel,0).r);
  let freshBack=unpackLight(textureLoad(backIn,fresh.texel,0).r);
+ // @cut fresh keep: if(freshLight.x+freshLight.w+freshRough.y+freshBack.z+f32(pick.cell.x+pick.moved.y)+select(0.0,1.0,fresh.valid)+dither+longest<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  let kept=spKeptOf(h);
+ // @cut reproject keep: if(kept.light.x+kept.rough.y+kept.back.z+kept.occlusion.w+kept.held+h.weights.y<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  var frames=0.0;
  var amount=0.0;
  var fast=0.0;
@@ -248,7 +251,8 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   fast=max(fast,min(before.y,sp.motion.z));
   frames=min(min(before.x+1.0,longest),(1.0-fast)*longest);
  }
- let clamped=kept.held>0.0&&spFlag(SP_FLAG_FAST_UPDATE_CLAMP)&&fast>0.0;`
+ let clamped=kept.held>0.0&&spFlag(SP_FLAG_FAST_UPDATE_CLAMP)&&fast>0.0;
+ // @cut history keep: if(frames+amount+fast+select(0.0,1.0,clamped)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
 
 /** The temporal kernel's light, rough specular, back and occlusion as the pixel's own, before the blend with the history. */
 const spTemporalOwn = ` let reading=freshLight.a>0.0&&fresh.valid;
@@ -295,6 +299,7 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   back=vec3f(0.0);
   occlusion=vec4f(0.0);
  }
+ // @cut blend keep: if(light.x+rough.y+back.z+occlusion.w+occlusion.x<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  let direction=${bentNormal ? 'select(s.N,normalize(occlusion.xyz),dot(occlusion.xyz,occlusion.xyz)>1e-8)' : 's.N'};
  let noHistory=!reading&&kept.held<=0.0;
  let word=vec4u(
@@ -302,6 +307,7 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   packLight(ditherLight(max(makeFinite3(rough),vec3f(0.0)),dither)),
   packLight(ditherLight(max(makeFinite3(back),vec3f(0.0)),dither)),
   spBentPack(direction*clamp(occlusion.w,1.0/255.0,1.0)));
+ // @cut pack keep: if(f32(word.x^word.y^word.z^word.w)+select(0.0,1.0,noHistory)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  textureStore(historyOut,at,select(word,vec4u(0u),noHistory));
 ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0));\n' : ''} textureStore(shadingOut,at,vec4u(spShadingPack(s.N,s.foliage),select(spFramesOf(frames,amount),0u,noHistory),0u,0u));
  textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
