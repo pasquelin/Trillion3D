@@ -22,6 +22,7 @@ import { stopped } from '../io/lost.ts'
 import { asideTargets, asksAside, makeTargetsAside } from './targetsAside.ts'
 import { drawnAtAnotherSize, keepsTargets } from './displayMoving.ts'
 import { displayHeldByRead } from '../io/displayRead.ts'
+import { dropLayerMotion } from '../../blend/layerMotionHeld.ts'
 import { level0LayerBytes, pyramidHeldBytes } from '../../visibility/hiz/gpu/pyramid.ts'
 import {
   dropAside,
@@ -43,7 +44,9 @@ const memoryRefusal = (error?: unknown) =>
   error === undefined || /GPU_BUDGET_(EXCEEDED|UNDER_MINIMUM)/.test(String(error))
 
 /**
- * Targets refused for memory at a size the controller scales (`scalesTargets`): the render scale
+ * @internal Targets refused for memory whose plan counted the layers' motion target are asked again at
+ * that size without it (`dropLayerMotion`), the grant forgotten as below. Else, at a size the
+ * controller scales (`scalesTargets`): the render scale
  * is held one eighth below the targets' at this view size (`ScaleControl.capMemory`), said, and
  * the grant forgotten so the next frame asks that smaller size — the frame always draws, at the
  * resolution the budget holds. The cap is lifted again after a wait that doubles at each refusal
@@ -51,12 +54,32 @@ const memoryRefusal = (error?: unknown) =>
  * it. At the scale's floor, or for a scale the page fixed, the refused size is asked again after
  * it, at the grant's `retryAt`.
  */
-function stepDownAfterRefusal(
+export function stepDownAfterRefusal(
   rt: WebgpuPagesRuntime,
   asked: AskedTargets & { retryAt?: number },
   view: WebgpuView,
   error?: unknown,
 ) {
+  // A plan that counted the layers' motion target, refused for memory, is asked again at the same size
+  // without it (`dropLayerMotion`), at once — the grant forgotten, a record kept aside or held asked
+  // again now (`retryAt`) —: the next frame draws there, its layers' motion not followed — the scene's
+  // vector alone —, before any step down or wait.
+  if (memoryRefusal(error) && dropLayerMotion(rt, asked.renderWidth, asked.renderHeight)) {
+    asked.retryAt = refusalNow()
+    const gpu = viewGpu(rt, view)
+    if ((gpu.targetGrant as object | undefined) === asked) gpu.targetGrant = undefined
+    rt.diag.engineDiagnostic(
+      'layer-motion-dropped',
+      "The GPU budget holds the frame without the layers' motion target",
+      {
+        kind: 'warning',
+        refusedWidth: asked.renderWidth,
+        refusedHeight: asked.renderHeight,
+        requestedBytes: asked.requestedBytes,
+      },
+    )
+    return
+  }
   const at = rt.views.active.scale.memoryRefused(viewKey(rt), refusalNow())
   if (
     !memoryRefusal(error) ||
