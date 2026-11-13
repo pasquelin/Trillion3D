@@ -7,8 +7,8 @@ import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graph
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo, voxelWpo } from '../../../../visibility/shader/wpoSets.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
-import { heldPipelines } from '../../../../gpu/core/preparedPipelines.ts'
-import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
+import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBindings.ts'
 import {
   createWebgpuBindIdentity,
@@ -281,10 +281,12 @@ function makeRaster(
   return { layout1, tiers }
 }
 
-/** Each device's raster pipelines, by the raster's text, made once a device and kept while a
- *  render context holds them (`heldPipelines`): the text holds the session's cutouts and offsets. */
-const rasters = oncePerDevice((device: GPUDevice) =>
-  heldPipelines(
+/** Each device's raster pipelines of a session's graph outputs (`GraphRasters`, the key, held
+ *  weakly), by the raster's text, which their programs are written into: kept while the session
+ *  names those outputs, from image to image, and gone with them once an edit gives it others; those
+ *  of none (`NO_RASTERS`) are the device's. */
+const rasters = oncePerDeviceKey((device: GPUDevice, _held: GraphRasters) =>
+  preparedPipelines(
     (source: RasterSource) => makeRaster(device, source),
     ({ code }) => code,
   ),
@@ -304,7 +306,7 @@ export const vsmRasterPipe = (
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters = NO_RASTERS,
 ): VsmRenderContext['raster'] =>
-  rasters(device).of({
+  rasters(device, held).of({
     poolLayout: layout,
     code: vsmRenderRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
     voxelCode: () => vsmRenderVoxelWgsl(layout, voxelWpo(held)),
@@ -344,7 +346,7 @@ export function vsmSoftwarePipes(
     ],
   ]
   const pipe = (entry: string) =>
-    vsmProgramPipe(device, `${RENDER_LABEL}.${entry}`, code, entry, groups)
+    vsmProgramPipe(device, held, `${RENDER_LABEL}.${entry}`, code, entry, groups)
   return {
     all: pipe(VSM_RENDER_SOFTWARE_ENTRY),
     ...(merged ? {} : { static: pipe(VSM_RENDER_SOFTWARE_STATIC_ENTRY) }),
