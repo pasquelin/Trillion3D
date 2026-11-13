@@ -3,10 +3,7 @@
 // own build, a build whose shape changed refused by what it no longer names.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { commitEngine, linkPlan } from './tree.ts'
+import { linkPlan } from './tree.ts'
 import { runtimePlan } from './runtime.ts'
 
 const BUILT = '/site/dist/site'
@@ -71,20 +68,4 @@ test('a site build that no longer names a piece is refused by what it lacks', ()
   assert.throws(() => runtimePlan(noResources), /names no resources: its shape changed/)
   const noWorkers = SITE_BUILD.replace(/^\s*\w+: sdk\('[^']+'\),\n/gm, '')
   assert.throws(() => runtimePlan(noWorkers), /names no workers/)
-})
-
-test("a commit's engine is exported into a play's folder not made yet, its archive left nowhere", () => {
-  const scratch = mkdtempSync(join(tmpdir(), 'site-play-engine-'))
-  try {
-    // As a play asks it: under a folder of its own stamp, which nothing has made.
-    const into = join(scratch, 'stamp', 'engine')
-    const engine = commitEngine('HEAD', into)
-    assert.equal(engine.root, into)
-    assert.match(engine.commit, /^[0-9a-f]{40}$/)
-    assert.ok(existsSync(join(into, 'packages', 'sdk-browser', 'src', 'index.ts')))
-    assert.ok(existsSync(join(into, 'bench', 'kit', 'index.ts')))
-    assert.ok(!existsSync(`${into}.tar`))
-  } finally {
-    rmSync(scratch, { recursive: true, force: true })
-  }
 })

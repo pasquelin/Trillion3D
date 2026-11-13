@@ -4,12 +4,10 @@
 // examples and their words, assets, css, data, flags), never copied nor changed, beside a runtime
 // built from that engine (`runtime.ts`); removed when the play ends. The site's repository is never
 // written, its `.engine` never pointed elsewhere.
-import { execFileSync } from 'node:child_process'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { git } from '../../../scripts/git/git-paths.ts'
-import { engineRoot, holdsEngine, type EngineRoot } from '../../dawn/page/engineRoot.ts'
+import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts'
 import type { EngineChoice } from './options.ts'
 import { buildRuntime } from './runtime.ts'
 
@@ -48,39 +46,12 @@ export interface EngineIdentity {
   dirty: string[]
 }
 
-/** What `git` says in `root`, `null` where it cannot. */
-export function gitSays(root: string, ...args: string[]) {
-  try {
-    return git(root, ...args)
-  } catch {
-    return null
-  }
-}
-
 /** The engine the site's own runtime was built from: its `.engine` checkout, as git says it. */
 function siteEngine(site: string): EngineIdentity {
   const root = join(site, '.engine')
   const commit = gitSays(root, 'rev-parse', 'HEAD')
   const subject = commit && gitSays(root, 'log', '-1', '--format=%s')
   return { kind: 'site', root, commit, subject, dirty: [] }
-}
-
-/** The engine sources of the commit `ref` of this repository, out of git (`git archive`, no
- *  checkout made) into `into`: the packages, the bench's kit the site's kit reads, and the third
- *  parties' notices where the commit has them. */
-export function commitEngine(ref: string, into: string): EngineRoot {
-  const commit = git(REPOSITORY_ROOT, 'rev-parse', '--verify', `${ref}^{commit}`)
-  const tar = `${into}.tar`
-  const notices = gitSays(REPOSITORY_ROOT, 'cat-file', '-e', `${commit}:THIRD_PARTY_NOTICES.md`)
-  const parts = ['packages', 'bench/kit', ...(notices === null ? [] : ['THIRD_PARTY_NOTICES.md'])]
-  // The archive is written beside `into`, in a folder a first play has not made yet.
-  mkdirSync(into, { recursive: true })
-  git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
-  execFileSync('tar', ['-xf', tar, '-C', into])
-  rmSync(tar)
-  if (!holdsEngine(into)) throw new Error(`SITE_PLAY_ENGINE: the commit ${commit} holds no engine`)
-  const subject = git(REPOSITORY_ROOT, 'log', '-1', '--format=%s', commit)
-  return { root: into, commit, subject, dirty: [] }
 }
 
 /** A tree served to the page: its root, the engine it runs, and what removes it. */

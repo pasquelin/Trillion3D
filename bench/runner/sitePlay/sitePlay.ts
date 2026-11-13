@@ -19,7 +19,8 @@ import { readSitePlayOptions } from './options.ts'
 import { pageCamera } from './pageFacts.ts'
 import { writeReport } from './report.ts'
 import { servePages } from './server.ts'
-import { gitSays, pageSource, pageTree, pageWords } from './tree.ts'
+import { gitSays } from '../../dawn/page/engineRoot.ts'
+import { pageSource, pageTree, pageWords } from './tree.ts'
 
 /** The site's checkout when `--site` is not given: `TRILLION3D_SITE`, else `Trillion3D-Site`
  *  beside the main checkout of this repository (a worktree's included). */

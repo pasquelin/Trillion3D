@@ -13,7 +13,7 @@ import { childArgs } from '../runs/childArgs.ts'
 import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { playChild } from '../runs/playChild.ts'
-import { engineRoot } from '../page/engineRoot.ts'
+import { benchEngine, engineName } from '../page/engineRoot.ts'
 import { heldAny, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { judgeShots } from '../truth/judge.ts'
@@ -160,7 +160,9 @@ export async function abTest(
     throw new Error(`BENCH_AB: the scenario ${options.scenario.name} measures no segment`)
   const out = measureOutput('bench-gpu')
   mkdirSync(out, { recursive: true })
-  const [a, b] = sides.map((side) => engineRoot(side, options.dirtyOk).root)
+  // Each side a checkout, or a commit exported for the run; `--dirty` is a checkout's alone.
+  const engines = sides.map((side) => benchEngine(side, { dirty: options.dirtyOk, dirtyOk: false }))
+  const [a, b] = engines.map(({ root }) => root)
   const page = options.file
   const plays = { a: [] as BenchPlay[], b: [] as BenchPlay[] }
   // A play that fails ends the rounds, not the verdict: the rounds both sides finished are kept.
@@ -190,12 +192,13 @@ export async function abTest(
   plays.a.length = plays.b.length = done
   const results = compareRounds(plays.a, plays.b, least)
   const judged = truths ? sideTruths(plays, truths) : []
-  const text = [abText(options, [a, b], results, done, least, stopped), ...judged].join('\n')
+  const named: [string, string] = [engineName(engines[0]), engineName(engines[1])]
+  const text = [abText(options, named, results, done, least, stopped), ...judged].join('\n')
   const stem = join(out, `${stamp()}-ab-${options.name}`)
   writeFileSync(`${stem}.md`, text)
   writeFileSync(
     `${stem}.json`,
-    JSON.stringify({ sides: [a, b], rounds: done, stopped, least, results }, null, 1),
+    JSON.stringify({ sides: [a, b], engines, rounds: done, stopped, least, results }, null, 1),
   )
   return { stem, text, results }
 }
@@ -261,13 +264,11 @@ export async function abImages(options: BenchOptions, sides: [string, string]) {
     throw new Error('BENCH_AB: --ab-images takes images: not with --no-capture or --cpu-profile')
   if (!options.scenario.segments.some((segment) => segment.capture))
     throw new Error(`BENCH_AB: the scenario ${options.scenario.name} captures no segment`)
-  const [a, b] = sides.map((side) => engineRoot(side, options.dirtyOk).root)
+  const engines = sides.map((side) => benchEngine(side, { dirty: options.dirtyOk, dirtyOk: false }))
   const dir = join(measureOutput('bench-gpu'), `${stamp()}-ab-images-${options.name}`)
   const plays = new Map<string, BenchPlay>()
-  for (const [side, root] of [
-    ['a', a],
-    ['b', b],
-  ] as const) {
+  for (const [k, side] of (['a', 'b'] as const).entries()) {
+    const { root } = engines[k]
     mkdirSync(join(dir, side), { recursive: true })
     console.error(`ab-images: ${side.toUpperCase()}`)
     // The images are named after the report: `play-<segment>.png` in the side's folder, the same on both.
@@ -285,8 +286,8 @@ export async function abImages(options: BenchOptions, sides: [string, string]) {
   const text = [
     `# A/B images — ${options.name}, scenario ${options.scenario.name}`,
     '',
-    `A: ${a}`,
-    `B: ${b}`,
+    `A: ${engineName(engines[0])}`,
+    `B: ${engineName(engines[1])}`,
     '',
     table(['segment', 'A ms', 'B ms'], rows),
     '',

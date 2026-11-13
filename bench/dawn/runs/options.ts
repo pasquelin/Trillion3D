@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import { DEFAULT_LEAST_MS } from '../report/abStats.ts'
 import { namesAbSetting, readAbAsk } from './abSwitch.ts'
-import { engineRoot, holdsEngine } from '../page/engineRoot.ts'
+import { benchEngine, holdsEngine } from '../page/engineRoot.ts'
 import { pageFile } from '../page/page.ts'
 import { PROFILES } from '../report/profiles.ts'
 import { readScenario } from './scenario.ts'
@@ -99,8 +99,12 @@ export function benchOptions(args = process.argv.slice(2)) {
       'usage: node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|parity:<path>|parity:all|<file>] …',
     )
   // An A/B of two checkouts or a dissect measures through its children, which refuse a dirty
-  // checkout themselves; an A/B in one play measures the --engine checkout, as a run does.
-  const engine = engineRoot(values.engine, values.dirty || Boolean(values.ab || values.dissect))
+  // checkout themselves; an A/B in one play measures the --engine checkout, as a run does. A
+  // commit is exported for the run, its plays reading the export (`benchEngine`, `withEngine`).
+  const engine = benchEngine(values.engine, {
+    dirty: values.dirty,
+    dirtyOk: Boolean(values.ab || values.dissect),
+  })
   const file = pageFile(page, engine.root)
   const profile = PROFILES[values.profile]
   if (!profile)
