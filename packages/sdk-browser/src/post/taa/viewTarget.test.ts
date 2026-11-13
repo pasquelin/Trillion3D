@@ -238,12 +238,18 @@ test("the beauty's group is the one it was; a shown view's binds the view's targ
   const frameColour = history.frames[1].color,
     bytes = history.bytes
 
+  const madeGroups = () => gpu.bindGroups.length
   assert.equal(encode(false).color, frameColour)
-  const beauty = set.at(-1)!
+  const beauty = set.at(-1)!,
+    groups = madeGroups()
   assert.equal(bound(beauty, TAA_BINDINGS.viewOut), undefined, 'no target bound')
+  // The next image makes no group — the layers' history it reads turns, but it resolves none.
+  encode(false)
+  assert.equal(set.at(-1), beauty)
   // Shown while its program compiles: the beauty's update, its group, no target made.
   assert.equal(encode(true).color, frameColour)
   assert.equal(set.at(-1), beauty)
+  assert.equal(madeGroups(), groups, 'no group made')
   assert.equal(history.bytes, bytes)
   assert.equal(history.uncounted(), 0)
   await new Promise((done) => setImmediate(done))
@@ -261,11 +267,16 @@ test("the beauty's group is the one it was; a shown view's binds the view's targ
   assert.equal(history.uncounted(), own, 'which the frame adds once')
   assert.equal(history.uncounted(), 0)
   encode(true)
+  assert.equal(set.at(-1), viewed)
   assert.equal(viewTextures().length, 1, 'made once')
+  assert.equal(madeGroups(), groups + 1, "the view's group, made once")
 
-  // The view off: the beauty's group, the very one, and the frame's colour.
+  // The view off: the beauty's group, the very one, and the frame's colour; no group made.
   assert.equal(encode(false).color, frameColour)
   assert.equal(set.at(-1), beauty)
+  encode(false)
+  assert.equal(set.at(-1), beauty)
+  assert.equal(madeGroups(), groups + 1)
 
   // Given back with the frames: retired, destroyed after the frame's submit, no byte left.
   history.drop()
