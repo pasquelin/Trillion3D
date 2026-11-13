@@ -1,4 +1,5 @@
 import { followSignal } from '../../../../sdk-core/src/runtime/followSignal.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
  * How long a request may bring nothing — no answer to it, then no byte of its body — before it is
@@ -40,7 +41,7 @@ export function watchActivity(caller: AbortSignal | undefined) {
       watch.over = true
       watch.failBody = failsNothing
       leave()
-      ended.abort()
+      ended.abort(ABANDONED)
     },
   }
   const wait = () => {

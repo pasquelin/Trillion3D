@@ -10,6 +10,7 @@
  */
 import type { WorldRootsHold } from '../hlod/worldRoots.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** What a held cell holds, counted per cell. */
 type Holder = Pick<WorldRootsHold, 'hold' | 'release'>
@@ -90,7 +91,7 @@ export function createCellHolds(world?: Holder) {
       failed.delete(cell)
       reading.delete(cell)
       revision++
-      stop.abort()
+      stop.abort(ABANDONED)
       world!.release(cell)
     },
     /** The cells held now. */

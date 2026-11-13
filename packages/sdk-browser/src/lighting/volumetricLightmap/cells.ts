@@ -13,6 +13,7 @@ import {
   type VolumetricLightmapData,
 } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
  * THE FINEST BRICKS OF THE VOLUMETRIC LIGHTMAP, STREAMED BY CELL. The layers of the file hold the
@@ -342,7 +343,7 @@ function updateCells(s: StreamerState, eye: ArrayLike<number>, range: number) {
     }
   for (const [key, own] of s.pending)
     if (!s.wanted.has(key)) {
-      own.abort()
+      own.abort(ABANDONED)
       s.pending.delete(key)
     }
   for (const { key } of reach) {
@@ -397,7 +398,7 @@ export function createCellStreamer(
       return room - s.free.length
     },
     dispose() {
-      for (const own of s.pending.values()) own.abort()
+      for (const own of s.pending.values()) own.abort(ABANDONED)
       s.pending.clear()
       s.loaded.clear()
     },

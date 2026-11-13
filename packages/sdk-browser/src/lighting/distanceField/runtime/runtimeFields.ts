@@ -10,6 +10,7 @@ import {
   type RayTracingTree,
 } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { TrackedRoot } from '../objectTable.ts'
+import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
  * THE DISTANCE FIELDS OF THE MESHES A WORLD CUT AT RUN TIME (`runtimeMeshDistanceFields`): a mesh no compiler saw has no field, so one is built
@@ -84,6 +85,6 @@ export function createRuntimeFields(
     get version() {
       return version
     },
-    dispose: () => abort.abort(),
+    dispose: () => abort.abort(ABANDONED),
   }
 }
