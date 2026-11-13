@@ -4,6 +4,7 @@ import { claimGpuDevice } from './deviceOwners.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 // As the implementation writes it: the object at fault by its type and its label, in quotes.
 const destroyed = (label: string) =>
@@ -114,4 +115,15 @@ test('a claim on a device already lost is lost at once; a released one hears no 
   const late = deviceOwner()
   claimGpuDevice(device, late)
   assert.deepEqual(late.losses, ['destroyed'], 'before the claim returns')
+})
+
+test("a released session's handle is let go while its device lives on, the first claim's too", async () => {
+  const { device } = fakeDevice(BACKEND)
+  const handle = (() => {
+    const claim = claimGpuDevice(device, deviceOwner())
+    claim.release()
+    return new WeakRef(claim.device)
+  })()
+  assert.ok(await collectUntil(() => !handle.deref()), "the device's listeners name it no more")
+  assert.ok(device.lost, 'the device itself still held')
 })
