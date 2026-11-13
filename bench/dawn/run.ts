@@ -118,7 +118,7 @@ const inputs = [
   ...(options.world
     ? [`world override after the page's script: ${JSON.stringify(options.world)}`]
     : []),
-  ...(options.views.length ? [`views at each capture: ${options.views.join(', ')}`] : []),
+  ...(options.view ? [`drawn in the view ${options.view} from the first frame`] : []),
   page.line,
   scenario.line,
   ...instrumentLines(options.engine, options.ghost !== null),

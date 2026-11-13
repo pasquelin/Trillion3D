@@ -11,7 +11,7 @@ import { capturedShots, defaultTruthDir } from '../truth/record.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS, truthTimeoutS } from '../truth/settings.ts'
 import { defaultGhostDir, GHOST_OPTIONS, ghostMode, ghostScenario } from './ghostOptions.ts'
 import { namesOverride, readOverride } from './worldOverride.ts'
-import { readViews } from '../capture/views.ts'
+import { readView, viewRefusal } from '../capture/views.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
  *  no value. */
@@ -41,7 +41,7 @@ export const OPTIONS = {
   'dissect-segment': { type: 'string' },
   'dissect-cut': { type: 'string' },
   world: { type: 'string' },
-  views: { type: 'string' },
+  view: { type: 'string' },
   'child-report': { type: 'string' },
   truth: { type: 'boolean', default: false },
   'truth-dir': { type: 'string' },
@@ -97,12 +97,17 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error('usage: --dissect-cut names the cut of a --dissect run')
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
+  const viewRefused = viewRefusal(values)
+  if (viewRefused) throw new Error(viewRefused)
   refuseAbSwitchRuns(values, args)
   if (values.ab && (!Number.isInteger(rounds) || rounds < 2))
     throw new Error(`BENCH_AB: --rounds ${values.rounds}: two rounds at least, a whole number`)
   if (values.ab && !(least >= 0))
     throw new Error(`BENCH_AB: --least ${values.least}: a number of ms, zero or more`)
   const scenario = ghostScenario(readScenario(values.scenario), ghost, values)
+  // A view is read on the deterministic mode, which a path drawn at a rate of its own never takes.
+  if (values.view && scenario.segments.some(({ track }) => track))
+    throw new Error('BENCH_VIEW: --view plays on a fixed step; a parity path keeps its own rate')
   const timeoutS = Number(values.timeout)
   const page = positionals[0] ?? scenario.page
   if (!page || positionals.length > 1)
@@ -182,9 +187,9 @@ export function benchOptions(args = process.argv.slice(2)) {
     /** The world's settings written over the page's own once its script has run (`--world`,
      *  `worldOverride.ts`), none where not asked. */
     world: values.world === undefined ? null : readOverride(values.world),
-    /** The views each capture is taken in besides the one the play draws (`--views`,
-     *  `../capture/views.ts`). */
-    views: readViews(values.views),
+    /** The view the plays draw from their first frame (`--view`, `../capture/views.ts`), `null`
+     *  the page's image. */
+    view: readView(values.view),
     childReport: values['child-report'],
   }
 }

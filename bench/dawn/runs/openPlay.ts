@@ -21,6 +21,7 @@ import { GHOST_STEP_MS } from './ghostOptions.ts'
 import { applyOverride } from './worldOverride.ts'
 import { fixedStep, standWorld } from '../capture/stand.ts'
 import { phaseOf } from '../capture/phase.ts'
+import { drawView } from '../capture/views.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -49,11 +50,10 @@ export async function openPlay(options: BenchOptions) {
   }
   // A ghost run's worlds are made on the engine's deterministic mode, its step the display's
   // (`GHOST_STEP_MS`, `../page/benchWorld.ts`), and stand while the bench's clock does
-  // (`../capture/stand.ts`): two plays draw one image at each frame. So are those of a run that
-  // takes its captures in views (`--views`), whose sides are held to each other image by image —
-  // none of whose segments is a path drawn at a rate of its own.
-  const paced = scenario.segments.some(({ track }) => track)
-  if (options.ghost !== null || (options.views.length > 0 && !paced)) {
+  // (`../capture/stand.ts`): two plays draw one image at each frame. So are those of a run drawn
+  // in a view (`--view`), whose sides are held to each other image by image; `options.ts` refuses
+  // one with a path drawn at a rate of its own.
+  if (options.ghost !== null || options.view !== null) {
     process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS)
     console.error(
       `[bench] deterministic mode: the world lives ${GHOST_STEP_MS.toFixed(2)} ms a frame (fixedTimeStep), standing while the bench's clock stands; every answer of the device lands before the next frame`,
@@ -64,6 +64,8 @@ export async function openPlay(options: BenchOptions) {
   const [world] = ran.worlds
   if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
   if (options.scale !== 'page') world.renderScale = Number(options.scale)
+  // A play drawn in a view draws every frame in it, its loading's included (`drawView`).
+  if (options.view) drawView(world, options.view)
   // The quality the page runs at. Under 'auto' a browser runs the hardware benchmark before the first image where none is kept for the
   // adapter; the bench does the same, so it measures the levels the machine is given, and says them.
   type Hardware = { groups?: unknown; gpu?: unknown } | null
