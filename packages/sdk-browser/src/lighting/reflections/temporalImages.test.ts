@@ -1,9 +1,9 @@
 // The images a reflection's history holds at most (`temporalMostImages`, through `temporalPixel`, run in JavaScript by `shaderRun`), its
-// histories read as the shipped text reads them (`temporalHistory`, no stand-in): a near mirror's history read from a hit whose motion is
-// known, at rest or through the Catmull-Rom, holds as many as keep it as sharp as the short law read bilinearly, the setting's at most;
-// one read from its surface, from a hit whose motion is not known or bilinearly, and a true mirror's, the short law, two lerped up to the
-// setting's by the roughness over the mirror's; a block of pixels a ray and a rough lobe, the setting's. A hit's history is read where it
-// holds this mirror alone, and is never weighed against a surface's history that holds none.
+// histories read as the shipped text reads them (`temporalHistory`, no stand-in): a near mirror's history read at rest from a hit whose
+// motion is known, a still view's one texel, holds the setting's images; one read in motion, from its surface, from a hit whose motion is
+// not known, and a true mirror's, the short law, two lerped up to the setting's by the roughness over the mirror's; a block of pixels a
+// ray and a rough lobe, the setting's. A hit's history is read where it holds this mirror alone, and is never weighed against a
+// surface's history that holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -16,10 +16,6 @@ import { temporalPixelOf } from './temporalPixel.fixture.ts'
 const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} against ${b}`)
-/** The images past the first a history read through the Catmull-Rom holds for each one read bilinearly holds, at the same share of
- *  half Nyquist kept in steady motion: what one read loses there, √½ kept bilinearly, 1.25 √½ through the Catmull-Rom. */
-const SHARP = (1 - Math.SQRT1_2) / (1 - 1.25 * Math.SQRT1_2)
-
 /** The last image's drawn size, and the depth of the mirror, the plane z = 0 facing +z, in the last view. */
 const SIZE = [64, 32]
 const MIRROR = 10
@@ -97,21 +93,21 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
 const counted = (rough: number, hit: number, surface: number, run: Run = {}) =>
   stored(rough, hit, surface, run).count
 
-test('a near mirror’s hit’s history read sharp holds 1 + 2.52 times the short law’s images past the first, the setting’s at most; read from its surface or bilinearly, the short law; a true mirror’s, the short law', () => {
+test('a near mirror’s hit’s history read at rest holds the setting’s images; in motion, from its surface, and a true mirror’s, the short law', () => {
+  // Roughness 0.02 and 0.01, the hit's history at the neighbourhood's centre, a still view's one texel: the setting's twelve, its
+  // eleven images and this one.
+  assert.equal(counted(0.02, 0.5, 0.9), 12)
+  assert.equal(counted(0.01, 0.5, 0.9), 12)
+  // In motion, every history read between texels: the short law, 2 + 10 · 0.02 / 0.05 = 6, and 4 at 0.01.
+  near(counted(0.02, 0.5, 0.9, { moved: true }), 6, 'in motion')
+  near(counted(0.01, 0.5, 0.9, { moved: true }), 4, 'in motion, roughness 0.01')
   for (const moved of [false, true]) {
-    // Roughness 0.02, the hit's history at the neighbourhood's centre, read at rest or through the Catmull-Rom: the short law's
-    // 2 + 10 · 0.02 / 0.05 = 6 make 1 + 5 · 2.52 = 13.6, held to the setting's twelve; its eleven images and this one.
-    assert.equal(counted(0.02, 0.5, 0.9, { moved }), 12)
-    // Roughness 0.01: 4 short, 1 + 3 · 2.52 = 8.57 sharp.
-    near(counted(0.01, 0.5, 0.9, { moved }), 1 + 3 * SHARP, 'roughness 0.01')
     // The surface's history at the centre: 0.8 of it and a fifth of the hit's, 0.58, held to 0.52 by the extent, trusted at
     // 0.75 · (1 − 0.06 / 0.1) + 0.25 = 0.55: 11 · 0.55 + 1 = 7.05 images, held to 6.
     near(counted(0.02, 0.9, 0.5, { moved }), 6, 'read from its surface')
     // A true mirror: two, though its hit's history matches.
     assert.equal(counted(0, 0.5, 0.9, { moved }), 2)
   }
-  // Read bilinearly in motion (texel 15, the Catmull-Rom's left tap, holds none): the short law.
-  near(counted(0.02, 0.5, 0.9, { moved: true, missing: (x) => x === 15 }), 6, 'read bilinearly')
   // Roughness 0.05, the mirror's: the short law is the setting's.
   assert.equal(counted(0.05, 0.5, 0.9, { moved: true, known: false }), 12)
 })
@@ -120,7 +116,7 @@ test('a near mirror’s hit whose motion is not known — off the screen, behind
   for (const moved of [false, true]) {
     const loads: number[][] = []
     near(counted(0.02, 0.5, 0.9, { moved, known: false, loads }), 6, 'the short law')
-    // Its hit read first, where its image stands: texel 16 alone at rest (a still read is sharp, yet not known), its four in motion.
+    // Its hit read first, where its image stands: texel 16 alone at rest (a still view's texel, yet not known), its four in motion.
     assert.deepEqual(loads[0], [16, 10])
     assert.equal(loads.length, moved ? 8 : 2, `${loads}`)
   }
@@ -133,16 +129,16 @@ test('a near mirror’s hit followed on the screen is read where its image stood
   assert.deepEqual(loads[0], [12, 10])
 })
 
-test('a near mirror’s hit’s history alone is read sharp, where its motion is known: not its surface’s, not a true mirror’s, not a lobe past the mirror’s roughness', () => {
-  const read = (rough: number) => {
+test('a history is read at rest from one texel, in motion from four, whatever the roughness: no read loads more', () => {
+  const read = (rough: number, moved: boolean) => {
     const loads: number[][] = []
-    counted(rough, 0.5, 0.9, { moved: true, loads })
+    counted(rough, 0.5, 0.9, { moved, loads })
     return loads.length
   }
-  // Twelve texels for the hit's history, four for the surface's.
-  assert.equal(read(0.02), 16)
-  // The mirror's roughness itself, 0.05, is no near mirror's.
-  for (const rough of [0, 0.05, 0.06, 0.2]) assert.equal(read(rough), 8, `${rough}`)
+  for (const rough of [0, 0.02, 0.05, 0.06, 0.2]) {
+    assert.equal(read(rough, false), 2, `${rough} at rest`)
+    assert.equal(read(rough, true), 8, `${rough} in motion`)
+  }
 })
 
 test('a hit’s history is read where it holds this mirror: an uncovered pixel whose hit’s texels an occluder held keeps no history; with none of its surface’s, the hit’s is its own, never weighed against that one’s black', () => {
@@ -161,15 +157,15 @@ test('a hit’s history is read where it holds this mirror: an uncovered pixel w
 })
 
 test('a block of pixels a ray and a lobe past the mirror’s roughness hold the setting’s images, whichever history they carry', () => {
-  const most = (rough: number, sharp: boolean, block: number[]) =>
-    shaderRun<{ temporalMostImages: (rough: number, sharp: boolean) => number }>(
+  const most = (rough: number, still: boolean, block: number[]) =>
+    shaderRun<{ temporalMostImages: (rough: number, still: boolean) => number }>(
       wgslModule(REFLECTION_TEMPORAL_WGSL),
       ['temporalMostImages'],
       { reflectionView: { denoise: [12, 1, 0.03, 10] }, reflectionBlock: () => block },
-    ).temporalMostImages(rough, sharp)
-  for (const sharp of [false, true]) {
-    assert.equal(most(0, sharp, [2, 2]), 12, 'a block of 2 × 2 pixels')
-    assert.equal(most(0.02, sharp, [2, 1]), 12, 'the checkerboard')
-    assert.equal(most(0.4, sharp, [1, 1]), 12, 'a rough lobe')
+    ).temporalMostImages(rough, still)
+  for (const still of [false, true]) {
+    assert.equal(most(0, still, [2, 2]), 12, 'a block of 2 × 2 pixels')
+    assert.equal(most(0.02, still, [2, 1]), 12, 'the checkerboard')
+    assert.equal(most(0.4, still, [1, 1]), 12, 'a rough lobe')
   }
 })
