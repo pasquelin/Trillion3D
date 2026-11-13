@@ -103,7 +103,9 @@ test('the penumbra is the disk across the light: an oblique light stretches it o
   // The light at 45° in the plane of the row: a step along the wall is 0.71 of one across the light.
   const square = softened(penumbraOf({}).row(4, 28))
   const oblique = softened(penumbraOf({ suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] }).row(4, 28))
-  assert.ok(oblique > square, `oblique ${oblique} against ${square}`)
+  // At 45°, 2.5 across the light spans 5.7 pixels of the wall: eight soft pixels or more, where the square light's
+  // half width of four gives six, and a reach left unwidened by the cosine seven.
+  assert.ok(oblique >= square + 2, `oblique ${oblique} against ${square}`)
 })
 
 test('the penumbra keeps to the receiver’s surface: a shadow on a farther wall does not spread onto the near one', () => {
@@ -125,6 +127,17 @@ test('each sun reads its own occluder’s distance, past the suns’ layers', ()
   const [shadow, lit] = two.row(EDGE - 1, EDGE, 1)
   assert.ok(shadow! > 0.02 && lit! < 0.98, `sun 1 spread: ${shadow}, ${lit}`)
   assert.deepEqual(two.row(EDGE - 1, EDGE, 0), [0, 1], 'sun 0 kept')
+})
+
+// Pixel 16 lit between a shadow 2 pixels left of it (occluder 10 away: a penumbra of 1, under the 1.25 to it) and one 6
+// pixels right (occluder 30 away: 3, under the 3.75 to it): neither reaches it, and it keeps the light whole. Were their
+// distances averaged regardless, their mean would spread a disk over the near shadow.
+test('a shadowed pixel whose own penumbra cannot reach a pixel does not widen the pixel’s', () => {
+  const both = penumbraOf({
+    share: (x) => (x <= 14 || x >= 22 ? 0 : 1),
+    distance: (x) => (x <= 14 ? 10 : x >= 22 ? 30 : -1),
+  })
+  assert.equal(both.row(16, 16)[0], 1)
 })
 
 test('a lit pixel near no shadowed one, and a share the projection never shadowed, are left as they are', () => {
