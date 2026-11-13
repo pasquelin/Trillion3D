@@ -40,7 +40,7 @@ type ProbeSettings = Pick<
  *  sampling reads), the rays, the trace's radiance and ends (read and written in place, stage after stage), the
  *  gathered radiance — the filter's passes taking turns, the last image's final one kept —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha where
  *  the probes keep one), and, where the settings ask them,
- *  the composited radiance this image and the last (the temporal filter of the probes) and the extra ambient occlusion by direction (the filter's passes
+ *  the radiance history this image and the last (the temporal filter of the probes: its radiance, with the images it holds in alpha) and the extra ambient occlusion by direction (the filter's passes
  *  taking turns). What a setting leaves off is a texel. */
 function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
