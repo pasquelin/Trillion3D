@@ -142,10 +142,12 @@ test('the open sky weighs the rough specular only where the occlusion is applied
 })
 
 test('near a moving object the occlusion keeps its own count: the fast update cuts the light’s history to an image, not the occlusion’s', () => {
-  // A history of ten images (occlusion 0.5, light 0) under a fresh light half of which moves (the fast update at its most, 0.9) and a
-  // fresh occlusion of 0.9 whose neighbourhood holds the history's 0.5 within its deviation: no clamp.
+  // A history of ten images (occlusion 0.5, light 0) under a fresh light half of which moves (the fast update at its most, 0.9), the
+  // fresh light round the pixel from 0 to 1 (it holds the history's), and a fresh occlusion of 0.9 whose neighbourhood holds the
+  // history's 0.5 within its deviation: no clamp.
   const moving = {
     fresh: [1, 1, 1, 0.5],
+    around: (t: number[]) => (t[0]! < 10 ? [0, 0, 0, 0.5] : [1, 1, 1, 0.5]),
     occlusion: [0, 1, 0, 0.9],
     hood: [
       [0, 1, 0, 0.7],

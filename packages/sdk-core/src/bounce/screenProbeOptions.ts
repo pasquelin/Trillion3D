@@ -663,9 +663,6 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to
      *  follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
     screenProbeMaxFastUpdate: number('screenProbeMaxFastUpdate', 0.9, [0, 1]),
-    /** Whether the history is held to the new light's three-by-three neighbourhood around the
-     *  moving objects. @defaultValue false */
-    screenProbeFastUpdateClamp: flag('screenProbeFastUpdateClamp', false),
     /** Whether the importance sampling also follows the light that reaches the probe: each
      *  direction's probability is the cosine lobes' times the light's; false, the cosine lobes
      *  alone (with screenProbeImportanceSampling on). @defaultValue true */

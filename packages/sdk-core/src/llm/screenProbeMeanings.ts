@@ -255,8 +255,6 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
       "The share of a pixel's light that must move (rays ending on moving surfaces) for its history to give way entirely (taken as 0.001 at least).",
     screenProbeMaxFastUpdate:
       'The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
-    screenProbeFastUpdateClamp:
-      "Whether the history is held to the new light's three-by-three neighbourhood around the moving objects.",
     screenProbeImportanceIncomingLighting:
       "Whether the importance sampling also follows the light that reaches the probe: each direction's probability is the cosine lobes' times the light's; false, the cosine lobes alone (with screenProbeImportanceSampling on).",
     screenProbeProbeRadianceHistory:
