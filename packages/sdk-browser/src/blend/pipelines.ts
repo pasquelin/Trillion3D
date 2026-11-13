@@ -417,6 +417,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
     setup.reads,
     asksOfItsOwn(setup.translucentShadow.materials!),
     scene,
+    setup.oit,
   )
   return blendShader(key, {
     stage,
@@ -715,7 +716,9 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),
     skyFace: createSkyFacePipelines(device, module, layout, selected, feedback),
     responsive: responsiveOf(transmission, responsiveBlends),
-    moved: movedOf(transmission, movedBlends),
+    // A program that sorts its layers per pixel carries the primitive's order where the motion stage
+    // reads the item's rank: it draws no layers' motion, the image following none.
+    moved: setup.oit ? undefined : movedOf(transmission, movedBlends),
     holdout: holdoutOf(transmission, holdoutBlends),
     oit: setup.oit
       ? createOitPipelines(device, module, layout, feedback, foldsDepth(setup.objectShadowRead))
