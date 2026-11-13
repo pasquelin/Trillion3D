@@ -6,7 +6,8 @@
 // (`../frame/loop/slot.fixture.ts`): a measured refresh, images a refresh later, a lead past it.
 // A tick then posts its frame, none of it run in the tick. What the page does before that task
 // keeps its behaviour:
-// - a canvas box changed is drawn by that frame;
+// - a canvas box changed is drawn by that frame, the canvas's buffer taking it as that frame's
+//   image goes on it at its slot, the next tick (`../gpu/core/drawingSize.ts`);
 // - a capture, taken aside, and a wait for pages, the engine's flush, resolve; the owed frame is
 //   drawn once at most — none where they hold the loop as its task runs, its date then put back as
 //   a held tick's —, no date is left set aside, and the loop draws again at its next ticks.
@@ -22,6 +23,7 @@ import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { webgpuPagesEngine } from '../frame/backend/pages.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { capture } from '../api/capture/index.ts'
+import { drawingSize } from '../gpu/core/drawingSize.ts'
 
 /** The refresh the gate reads, ms, and the lead read high past it. */
 const REFRESH_MS = 1000 / 120,
@@ -114,8 +116,15 @@ test('a frame posted after its tick’s update draws a canvas box changed before
   Object.assign(canvas, { clientWidth: 48, clientHeight: 40 })
   await tasks()
   assert.deepEqual(log.slice(heard), ['before', 'after'], 'the owed frame drawn once')
-  assert.deepEqual([canvas.width, canvas.height], [48, 40], 'at the box it found')
+  const { width, height } = drawingSize(canvas)
+  assert.deepEqual([width, height], [48, 40], 'drawn at the box it found')
   assert.ok(Number.isNaN(rt.run.frameAfterUpdate!), 'its date taken')
+  // A canvas showing an image takes a new size with the first image presented at it: that frame's,
+  // at its slot, the next tick — as for a frame drawn in its tick.
+  assert.deepEqual([canvas.width, canvas.height], [64, 64], 'the image before still shown')
+  frames.run()
+  await tasks()
+  assert.deepEqual([canvas.width, canvas.height], [48, 40], 'its image on the canvas at its slot')
   // A capture, then a wait for pages, before the task.
   const aside = [
     ['a capture', () => capture.buffer(world, { width: 8, height: 8 })],
