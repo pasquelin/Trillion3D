@@ -143,8 +143,8 @@ test('a history is held within the neighbourhood alone: twice its extent for a r
   assert.doesNotMatch(text, /extent=max\(/)
 })
 
-test('the history of the hit is read where the reflection seems to lie: the pixel’s view ray, a hit’s distance deeper than the surface', () => {
-  // A perspective looking down +z from the origin: a point's clip `w` is its depth.
+test('the history of the hit is read where a flat mirror shows the hit: its image across the mirror’s plane, a hit’s distance on along the pixel’s view ray, off the view’s axis and under either projection', () => {
+  // A perspective looking down +z from the origin, a point's clip `w` its depth, and an orthographic projection: what either would read.
   const viewProj = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])
   const hitPoint = (slab: number[]) =>
     shaderRun<{ temporalHitPoint: (P: number[], V: number[], hit: number) => number[] }>(
@@ -152,17 +152,18 @@ test('the history of the hit is read where the reflection seems to lie: the pixe
       ['temporalHitPoint'],
       { reflectionView: { slab, viewProj }, view: { camera: [0, 0, 0, 1] } },
     ).temporalHitPoint
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  const along = (a: number[], b: number[], t: number) => a.map((x, k) => x + t * b[k])
+  const unit = (a: number[]) => a.map((x) => x / Math.sqrt(dot(a, a)))
+  // A pane at P, 17° off the view's axis, tilted toward the eye; the eye's ray mirrored by it meets the scene 5 m on.
   const P = [3, 1, 10]
-  const toEye = P.map((x) => -x / Math.hypot(...P))
-  const seen = hitPoint([0, 0, 0, 1])(P, toEye, 5)
-  near(
-    seen.map((x, k) => x / P[k]),
-    [1.5, 1.5, 1.5],
-    'on the ray',
-  )
-  assert.ok(Math.abs(seen[2] - 15) < 2e-3, `the depth, 10 and the hit’s 5: ${seen[2]}`)
-  // An orthographic projection: the hit's distance along the view direction.
-  near(hitPoint([0, 0, 0, 0])(P, [0, 0, -1], 5), [3, 1, 15], 'orthographic')
+  const N = unit([-0.2, 0.5, -1])
+  const ray = unit(P)
+  const hit = along(P, along(ray, N, -2 * dot(ray, N)), 5)
+  const image = along(hit, N, -2 * dot(along(hit, P, -1), N))
+  const toEye = ray.map((x) => -x)
+  near(hitPoint([0, 0, 0, 1])(P, toEye, 5), image, 'perspective')
+  near(hitPoint([0, 0, 0, 0])(P, toEye, 5), image, 'orthographic')
 })
 
 test('a history holds what it read as its second moment and what it stores is finite and above zero', () => {
