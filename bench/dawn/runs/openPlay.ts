@@ -57,10 +57,12 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   // one with a path drawn at a rate of its own. A view drawn on the page's clock
   // (`--view-clock real`) is not: its world lives the display's timestamps, its loading's
   // included, and its device answers in its own time, as in a browser.
-  // A live ghost play may live several display intervals a frame (`--step-ms`, `readStride`); the
-  // sides of `--ab-images` are put on it by their parent (`playSide`).
+  // A live play — a ghost's or not, in a view or not — may live several display intervals a frame
+  // (`--step-ms`, `readStride`): on the fixed step, or on the page's clock with its timestamps
+  // spaced by it (`play.ts`); the sides of `--ab-images` are put on it by their parent
+  // (`playSide`).
   if (fixedStepAsked(options))
-    process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS * options.ghostStride)
+    process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS * options.stride)
   const pageClock = options.viewClock === 'real'
   if (fixedStep())
     console.error(

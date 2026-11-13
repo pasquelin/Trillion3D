@@ -69,6 +69,10 @@ export function strided(shots: readonly number[] | null, stride: number) {
   return kept
 }
 
+/** The images a play drawing every `stride`-th frame draws of a segment of `frames` display
+ *  frames: the scenario counts the display's, so a segment of 3 frames at 3 is one image. */
+export const imagesPlayed = (frames: number, stride: number) => Math.ceil(frames / stride)
+
 /** The frames whose reference depth a window's mask is built from: each window's `k - 1` and `k`. */
 export const depthShots = ({ windows = [] }: ShotPlan) =>
   new Set(windows.flatMap((k) => [k - WINDOW_BEFORE, k]))

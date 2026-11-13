@@ -82,10 +82,20 @@ test('a view drawn on the page clock (`--view-clock real`) lives no fixed step a
   assert.equal(viewPathRefusal('x', 'real', path), null, "the page's clock takes the path's rate")
   assert.equal(viewPathRefusal('x', 'fixed', [{}]), null, 'no path, no refusal')
   assert.equal(viewPathRefusal(null, 'fixed', path), null, 'no view, no refusal')
-  assert.equal(fixedStepAsked({ ghost: null, view: 'x', viewClock: 'fixed' }), true)
-  assert.equal(fixedStepAsked({ ghost: null, view: 'x', viewClock: 'real' }), false)
-  assert.equal(fixedStepAsked({ ghost: 'live', view: null, viewClock: 'fixed' }), true)
-  assert.equal(fixedStepAsked({ ghost: null, view: null, viewClock: 'fixed' }), false)
+  const play = { ghost: null, view: null, viewClock: 'fixed', stride: 1 }
+  assert.equal(fixedStepAsked({ ...play, view: 'x' }), true)
+  assert.equal(fixedStepAsked({ ...play, view: 'x', viewClock: 'real' }), false)
+  assert.equal(fixedStepAsked({ ...play, ghost: 'aa' }), true)
+  assert.equal(fixedStepAsked(play), false)
+})
+
+// Mutant, red here: a plain play's step left to the display's clock (`fixedStepAsked` reading no
+// stride).
+test('a play at several display intervals a frame lives them on the fixed step, a view or not', () => {
+  const play = { ghost: null, view: null, viewClock: 'fixed', stride: 3 }
+  assert.equal(fixedStepAsked(play), true, 'a plain play')
+  assert.equal(fixedStepAsked({ ...play, view: 'x' }), true, 'in a view')
+  assert.equal(fixedStepAsked({ ...play, view: 'x', viewClock: 'real' }), false, "the page's clock")
 })
 
 test('the command line reads a view clock and a view log, each with a view alone', () => {

@@ -16,6 +16,7 @@ import {
   ghostScenario,
   readAnchorAsk,
   readStride,
+  stridePathRefusal,
 } from './ghostOptions.ts'
 import { namesOverride, readOverride } from './worldOverride.ts'
 import {
@@ -124,7 +125,10 @@ export function benchOptions(args = process.argv.slice(2)) {
   // unless it is drawn on the page's clock.
   const viewClock = readViewClock(values['view-clock'], values.view, ghost !== null)
   const viewLog = readViewLog(values['view-log'], values.view)
-  const pathRefused = viewPathRefusal(readView(values.view), viewClock, scenario.segments)
+  const stride = readStride(values['step-ms'], ghost)
+  const pathRefused =
+    viewPathRefusal(readView(values.view), viewClock, scenario.segments) ??
+    stridePathRefusal(stride, scenario.segments)
   if (pathRefused) throw new Error(pathRefused)
   const timeoutS = Number(values.timeout)
   const page = positionals[0] ?? scenario.page
@@ -178,8 +182,9 @@ export function benchOptions(args = process.argv.slice(2)) {
     ghost,
     ghostFrom: values['ghost-from'],
     ghostTighten: values['ghost-tighten'],
-    /** The display intervals a live ghost play's world lives a frame (`--step-ms`, `readStride`). */
-    ghostStride: readStride(values['step-ms'], ghost),
+    /** The display intervals a live play's world lives a frame (`--step-ms`, `readStride`), a
+     *  ghost's or not. */
+    stride,
     /** Whether the run writes its path's anchor again from its references (`--ghost-anchor write`). */
     ghostAnchorWrite: readAnchorAsk(values['ghost-anchor'], ghost),
     cpuProfile: values['cpu-profile'],
@@ -252,8 +257,9 @@ function refuseTruthRuns(values: Record<string, unknown>) {
 /** Refuses by name a setting flipped inside one play (`--ab <setting>`) that does not read as one,
  *  what it is not played with — a dissect, a truth drawn or judged, a CPU profile, `BENCH_VARIANTS`,
  *  runs of their own —, the flags of other runs it cannot honour (`--rounds`, `--least` are the
- *  checkouts' A/B, `--repeat` the plays of a run: its rounds are `--ab-rounds`), and a count of
- *  rounds that is no whole number past zero. */
+ *  checkouts' A/B, `--repeat` the plays of a run: its rounds are `--ab-rounds`; `--step-ms` a
+ *  play's step, its laps playing every frame), and a count of rounds that is no whole number past
+ *  zero. */
 function refuseAbSwitchRuns(values: Record<string, unknown>, args: string[]) {
   if (!values['ab-switch']) return
   readAbAsk(values['ab-switch'] as string)
@@ -263,7 +269,7 @@ function refuseAbSwitchRuns(values: Record<string, unknown>, args: string[]) {
   if (process.env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
   if (beside.length)
     throw new Error(`BENCH_AB: --ab <setting> plays alone, not with ${beside.join(', ')}`)
-  const ignored = ['rounds', 'least', 'repeat'].filter((name) =>
+  const ignored = ['rounds', 'least', 'repeat', 'step-ms'].filter((name) =>
     args.some((arg) => arg === `--${name}` || arg.startsWith(`--${name}=`)),
   )
   if (ignored.length)

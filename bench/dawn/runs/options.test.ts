@@ -44,7 +44,7 @@ test('an A/B or a dissect is no business of the invoking checkout’s dirt, and 
 
 test('a setting flipped in one play refuses the flags it cannot honour, by name', () => {
   const page = 'an-open-world-of-every-cost'
-  for (const flag of ['--rounds', '--least', '--repeat'])
+  for (const flag of ['--rounds', '--least', '--repeat', '--step-ms'])
     for (const given of [[flag, '4'], [`${flag}=4`]])
       assert.throws(
         () => benchOptions([page, '--dirty', '--ab', 'bloom=0,1', ...given]),
