@@ -62,6 +62,10 @@ export type ReflectionFrame = {
   firstPerson?: ArrayLike<number>
   /** The metres from the eye along an axis a ray through the fields can meet a surface the cards light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
   fieldReach?: number
+  /** The half voxel of the global field's finest clipmap, metres, and the half voxel of the clipmap that holds a point at most per metre of its distance
+   *  from the eye (`fieldBandOf`, `ReflectionView.fieldVoxel`, `fieldSlope`): the meshes' fields stage traces a ray through the band they make over its
+   *  surface for a hit; none when absent. */
+  fieldBand?: readonly [number, number]
   /** What a ray may spend and which of its stages run (`reflectionOptions.ts`): the settings' defaults when absent. */
   settings?: ReflectionSettings
   /** The pre-exposure this image's light is written multiplied by: the ceiling of a ray's radiance, in the display's white, is divided by it,
@@ -313,6 +317,8 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
     staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
     staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
+    staged[REFLECTION_VIEW_AT.fieldVoxel] = frame.fieldBand?.[0] ?? 0
+    staged[REFLECTION_VIEW_AT.fieldSlope] = frame.fieldBand?.[1] ?? 0
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }
 }

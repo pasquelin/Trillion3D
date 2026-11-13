@@ -30,7 +30,7 @@ import { demandSurfaceCache, litFieldReach, surfaceHitReads } from '../surfaceCa
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
-import { reflectionMeshesOf } from './trace/meshes.ts'
+import { fieldBandOf, reflectionMeshesOf } from './trace/meshes.ts'
 import { radianceCacheStage } from './radianceCache/stage.ts'
 import { screenProbeVectors } from '../bounce/screen/vectorSource.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
@@ -70,6 +70,8 @@ const reconstructs: [boolean, boolean] = [false, false]
 
 /** The sphere that holds the first-person stand-ins, the scratch every image fills (`firstPersonBoundsOf`). */
 const firstPerson = new Float64Array(4)
+/** The global field's band over a surface, the scratch every image fills (`fieldBandOf`). */
+const fieldBand: [number, number] = [0, 0]
 
 /** What the traced reflections of the closures past the first read of the frame, filled in place for the trace (`traceReflections`). */
 const closureInputs = frameRecord({
@@ -114,6 +116,10 @@ function writeFrame(
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
   frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
+  // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
+  // where its rays go through the scene's triangles.
+  const marched = settings.marchesField && !reflectionSceneRays(rt, settings)
+  frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
   stageReflectionImage(reflection, frame)

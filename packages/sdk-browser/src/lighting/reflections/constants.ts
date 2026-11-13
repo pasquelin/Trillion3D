@@ -51,6 +51,9 @@ export const REFLECTION_CONSTANTS = {
   /** The half voxels of the clipmap that holds the point the screen stopped knowing a ray at, by which the march
    *  through the field begins before it: the surface expansion needs a start outside the surface. */
   REFLECTION_PULLBACK: 4,
+  /** The trace distances of the meshes' fields (`msdf.distances.y`) a ray is traced through them for a hit at most while it stands in the
+   *  field's blind band over its surface (`reflectionFieldBand`): twice the reach within which a mesh is listed near the ray's pixel. */
+  REFLECTION_MESH_BAND_MOST: 2,
   /** The metres (2 cm) by which the screen stage lengthens the distance of a ray it traced and missed: the distance a screen march
    *  reports is not reliable, so a ray that reached the longest ray stays past it and is not traced again by the scene stage, one that did
    *  not is corrected by the pull back of the march that follows (`reflectionScreenEnd`). */
