@@ -99,3 +99,30 @@ export function createChangeGate(base: ControlBase, size: number) {
 /** The height of the surface a controller reads its drags against, in CSS pixels; 1 for a surface
  *  laid out at none, so a drag never divides by zero. */
 export const surfaceHeight = (surface: HTMLElement) => surface.clientHeight || 1
+
+/**
+ * A controller's own state, read by members made once for every controller (`CHARACTER_READS`,
+ * `VEHICLE_READS`): held on the controller under a key of its own — out of `Object.keys`, a spread
+ * and JSON, and read through a proxy of it —, never by a closure each controller makes in its
+ * literal: V8 keeps such an accessor in the shape it shares between the controllers, spread from
+ * the control base's literal, and with it the first controller and its closed world for as long as
+ * the page.
+ */
+export function controllerState<S>() {
+  const key = Symbol()
+  return {
+    /** The state `api` was bound to. */
+    of: (api: object) => (api as Record<symbol, S>)[key],
+    /** Binds `api` to `state`, before any member reads it. */
+    bind(api: object, state: S) {
+      Object.defineProperty(api, key, { value: state })
+    },
+  }
+}
+
+/** A member read live, listed by `Object.keys` as a member of a literal is. */
+export const live = (get: (this: object) => unknown) => ({
+  get,
+  enumerable: true,
+  configurable: true,
+})
