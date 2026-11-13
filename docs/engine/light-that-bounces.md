@@ -296,11 +296,15 @@ depth, never its lobe's normal, which a normal map may turn edge-on), its thresh
 surface's. An occluder's or another surface's texel there is refused, and a pixel left with no history
 is young. Where the surface keeps no history the hit's is taken alone, never weighed against that one's
 black. A point within 1/256 of a pixel of a texel's centre (a still view) reads that texel alone, one
-load, not four; any other its four, bilinearly. History holds `reflectionMaxFramesAccumulated` images;
-at full resolution the short law, two widening to it with the traced top-layer roughness over 0.05
-(`reflectionHistoryLaw`). A near mirror's (0 < r < 0.05) hit whose motion
-is known (`temporalHitMotion`: still — its pixel's vector moves by the camera alone, or its ray met
-nothing — or followed — the screen shows it moving: where it stood is its pixel's past by `screenPast`,
+load, not four; where that texel holds another surface (an edge the change of jitter moves the pixel
+across: a window's frame under one image's jitter, its glass under the next's), the four round where
+the last image drew the point, bilinearly, four loads more at those pixels alone — such a pixel lost
+its history at every image the jitter moved it across. Any other point reads its four, bilinearly.
+History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
+to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
+(0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, where nothing
+moved, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone, or its
+ray met nothing — or followed — the screen shows it moving: where it stood is its pixel's past by `screenPast`,
 taken back to the world through the last view's inverse, mirrored across the mirror's plane, its
 history read where its image stood) holds the setting's images read at rest alone (`temporalMostImages`):
 a still view's one texel softens nothing. In motion every history is resampled and keeps the short law:
@@ -322,7 +326,16 @@ at 60°: 13, unbound. One image where the image may cross the last eye's plane b
 still image (`reflectionImageStill`, the velocity stage's `imageStill` in `ReflectionView.temporal.w`)
 reads no neighbour: +0 bytes at rest. The box a history is held in is the window's mean ± its extent
 for a rough lobe, the least and most of the 3 × 3 resolved round a mirror (its own included: a still
-highlight keeps its light, a ghost leaves the range), mixed by r / 0.05; the blend runs in light
+highlight keeps its light, a ghost leaves the range), mixed by r / 0.05. A history read at rest is held
+no nearer the window's mean than `reflectionNeighborhoodClampScale` deviations of its own noise — the
+spread its second moment gives round its light — at the window's light (the history's own where the
+light holds or grows, less as it falls, none on a light gone out): where the window's pixels share
+their rays its mean swings by one pixel's noise image after image, past its extent, and a converged
+still pixel was clamped, its count cut (7 of 12 for a swing of 0.8 deviation), at every image; a light
+gone out, halved or raised past that noise is held, its count cut, at once. The second moment is carried
+with the light the clamp left the history at, its spread round its own luminance kept: a light that
+went down from 1 to 0.5 left a deviation of 0.72 where the noise was 0.1, which the last filter read as
+a noisy pixel to blur for a dozen images. The blend runs in light
 tonemapped by the denoiser's scale × r / 0.05 (`temporalBlend`): linear for a mirror — a highlight a
 jittered pixel sees one image in two keeps its energy where the denoiser's space darkened it (40 and 0
 held 6.7, not 20) —, the denoiser's space for r ≥ 0.05, bit for bit as before. Neither ever passes the
