@@ -180,9 +180,10 @@ after its triangles are cut into pages, and in every frame after. A mesh given a
 `material` keeps its look in every frame until its new one shows — the frame after its triangles
 are cut, after the pipelines of a material of a new kind compiled —, never a frame without it, no
 `awaitPages` needed; so does a model's placement given another material (`setMaterial`). `world.setTransform(name,
-matrix)` moves a node by its `object.name`, world pose brought into its parent's space. An
-asynchronous render failure stops automatic work, emits `INTERACTIVE_RENDER_FAILED` and is
-reported via `reportError`.
+matrix)` moves a node by its `object.name`, world pose brought into its parent's space. A
+frame that fails — its render throws, or its GPU feedback fails — never stops automatic work: it
+is reported via `reportError` and on the console, emits a `degraded` event `INTERACTIVE_FRAME_FAILED`
+(once while the same failure repeats), and the next frame draws again.
 
 A `render()` while a capture draws aside — a reflection capture, a captured-scene sky light, a
 page's own capture — is never refused either: it steps nothing, each view keeps the image it shows,
