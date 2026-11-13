@@ -184,8 +184,9 @@ const streamingOrigins: [number, number, number][] = []
 const streamingSlots: [number, number, number][] = []
 /** The camera of the streaming view whose eye the image kept, if any: the second view the lighting's priority is measured from. */
 const kept = frameRecord({ view: undefined as EngineCamera | undefined })
-const cardViews: CardView[] = []
-const drawnPages: CapturePage[] = []
+/** The views of the pages an image draws and the pages it drew, refilled by each image that captures. */
+const cardViews: CardView[] = frameRecord([])
+const drawnPages: CapturePage[] = frameRecord([])
 /** The page-table indices an image confirms, reused. */
 const confirmed: number[] = []
 
