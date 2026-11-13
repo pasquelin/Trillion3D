@@ -63,7 +63,15 @@ Colour before the layers is
 in perceptual space (`post/taa/translucencyWgsl.ts`) trims the thin geometry's relaxation weight, from
 0.05 to 0.6, and, past `temporalThinGeometryRejectTranslucency`, keeps the translucency bit alone in the
 coverage history (`thinGeometryWgsl.ts`). Flicker discounts by `1 − transmittance`;
-shading rejection (`rejectionWgsl.ts`) uses the colour before the layers.
+shading rejection (`rejectionWgsl.ts`) uses the colour before the layers, and the light they add
+read sharp, by its share, where a layer moves apart from the history's vector (`layeredInput`).
+
+On an image that is not still, the layers drawn at the image's size, a pass after the responsiveness
+marks draws each layer's own motion (`drawLayerMotion`, `blend/layerMotion.ts`): the blend programs
+that do not sort per pixel draw again, where a layer's opacity reaches a half, the step its point took
+since the last image into a target of their own (`rg16float`, funded with the frame's targets), which
+the temporal pass follows where the layer's light holds the pixel; a still image draws none
+(temporal-antialiasing.md, "What the layers give the history to follow").
 
 **The clouds on the translucent surfaces, per vertex.** Two vertex readings: the clouds' shade, where
 the project switch `cloudShadowOnTranslucent` is on (off by default, read at session opening,
