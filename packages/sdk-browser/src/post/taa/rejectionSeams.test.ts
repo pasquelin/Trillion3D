@@ -4,15 +4,17 @@
 // field (`movingField`), run in JavaScript from the shipped text (`rejectionField.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { LUMA_TO_CHANNEL } from './colorSpaceWgsl.ts'
 import { REJECT_SHADING_OVERSCAN, REJECT_SHADING_STRIDE } from './rejectionNetworkWgsl.ts'
 import { TILE } from './rejectionNetwork.fixture.ts'
 import {
   type FieldRun,
+  flickeredAt,
   measureProgramOf,
   movingField,
   tileBlends,
   tiledBlends,
-  untiledBlends,
+  untiledMeasures,
 } from './rejectionField.fixture.ts'
 
 /** How deep the rejection reads, counted from its text: the hold two 3×3 operators (`minMaxPair`
@@ -69,7 +71,34 @@ test('the rejection a tile writes stands from the untiled one only within the ch
   for (const flicker of [false, true]) {
     const reach = flicker ? REACH.on : REACH.off
     const run = { program: PROGRAM, field: movingField, size, flicker }
-    const untiled = untiledBlends(run, margin)
+    const { blends: untiled, errors } = untiledMeasures(run, margin)
+    // What the flicker measure hands the rejection and what it rejects, over the blocks whose history
+    // flickered and the steady ones: told before the claims, so a red run says where it stops.
+    if (flicker)
+      for (const flickered of [true, false]) {
+        const texels = untiled
+          .map((_, at) => at)
+          .filter((at) => compared(at) && flickeredAt(at % size, Math.floor(at / size)) === flickered)
+        const error = texels.map((at) => errors[at]),
+          blend = texels.map((at) => untiled[at])
+        const largest = (v: number[]) => Math.max(0, ...v.filter(Number.isFinite))
+        const nan = (v: number[]) => v.filter(Number.isNaN).length
+        t.diagnostic(
+          [
+            `flicker on, ${flickered ? 'flickering' : 'steady'} blocks: ${texels.length} texels`,
+            `error handed to the rejection ≠ 0 at ${error.filter((e) => e !== 0).length}, NaN at ${nan(error)}`,
+            `largest spread ${LUMA_TO_CHANNEL * largest(error)}`,
+            `largest energy kept past the widened clamp, over its delta (1 − blend) ${largest(blend.map((b) => 1 - b))}`,
+            `rejected (blend < 1) ${blend.filter((b) => b < 1).length}, blend NaN at ${nan(blend)}`,
+          ].join('; '),
+        )
+      }
+    // The error the rejection is handed is a number at every texel: a NaN there turns every blend NaN,
+    // which no `blend < 1` counts — the measure would seem to reject nothing.
+    assert.ok(
+      errors.every(Number.isFinite),
+      `flicker ${flicker}: error NaN at ${errors.filter(Number.isNaN).length} texels`,
+    )
     // The field moves: the measure has something to tell apart.
     assert.ok(
       untiled.some((blend, at) => compared(at) && blend < 1),
@@ -119,6 +148,7 @@ test('the subgroup network, the one a device of 32-lane subgroups runs, gives th
     const run = (program: string) =>
       tileBlends({ program, field: movingField, size: 4 * TILE, flicker }, origin)
     const memory = run(PROGRAM)
+    assert.ok(memory.every(Number.isFinite), `flicker ${flicker}: every blend a number`)
     assert.ok(
       memory.some((blend) => blend < 1),
       `flicker ${flicker}: the field moves, some rejection`,
