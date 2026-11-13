@@ -25,8 +25,8 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   const { rounds, kinds } = result
   assert.equal(rounds.length, 2 * kinds.length, 'every kind of world, twice')
   console.log(JSON.stringify({ bytes: rounds.map((round) => round.bytes) }))
-  for (const round of rounds) assert.deepEqual(round.labels, {}, `${round.kind}: still live`)
   for (const round of rounds) {
+    assert.deepEqual(round.labels, {}, `${round.kind}: still live`)
     assert.equal(round.runtimes, 0, `${round.kind}: its runtime still reached`)
     assert.deepEqual(round.reached, {}, `${round.kind}: destroyed, still reached`)
   }
