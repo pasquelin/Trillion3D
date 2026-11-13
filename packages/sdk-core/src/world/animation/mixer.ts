@@ -51,7 +51,7 @@ import { objectEdits } from '../../scene/core/nodeEdits.ts'
 /** Every mixer with an action playing: what a world's loop advances each frame, in the order they
  *  began to play, each held by its root (`rootHeldList`): a closed world's scene let go takes its
  *  mixers with it; `Mixer._playing` tells one in it. */
-const playing = rootHeldList<Mixer>()
+const playing = rootHeldList((mixer: Mixer) => mixer.root)
 
 /** Puts `mixer` at the end of `playing`, unless it is in it. */
 function addPlaying(mixer: Mixer) {

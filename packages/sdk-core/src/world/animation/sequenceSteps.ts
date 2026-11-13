@@ -15,7 +15,7 @@ export interface SequenceStep {
 
 /** Every sequence playing: what `advanceSequences` walks, in the order they began to play, each
  *  held by its root (`rootHeldList`): a closed world's scene let go takes its sequences with it. */
-export const playingSequences = rootHeldList<SequenceStep>()
+export const playingSequences = rootHeldList((step: SequenceStep) => step.root)
 /** The sequences a walk moves, copied first: a step may stop or start one. */
 const stepping: SequenceStep[] = []
 
