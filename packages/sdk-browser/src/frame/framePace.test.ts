@@ -75,13 +75,16 @@ test('a scene drawn within a refresh is drawn on every refresh', () => {
   assert.deepEqual(cadence(run(control, 2, () => 5, settled.at).shown), new Set([1]))
 })
 
-test('a frame a hair under three refreshes keeps its margin: begun three refreshes apart, four now and then', () => {
+// A whole spacing is weighed on what it gives back (`framePaceLaw.ts` `wholeHolds`): three refreshes
+// of 120 Hz, 25 ms, leave 25 − 24.5 − 0.25 (its present) = 0.25 ms a frame, and steady costs owe
+// their runs nothing — every image three refreshes apart, 40 a second. The 1 ms a fraction's frame
+// is given asked 25.5 ms a frame, three and four refreshes, 39.2 a second.
+test('a frame a hair under three refreshes is begun three refreshes apart where they give back what its runs owe', () => {
   const control = createScaleControl(undefined)
   const settled = run(control, 3, () => 24.5)
   const steady = run(control, 2, () => 24.5, settled.at)
-  assert.deepEqual(cadence(steady.begun), new Set([3, 4]))
-  // 25.5 ms a frame: 39.2 a second, where every fourth refresh showed 30.
-  assert.ok(Math.abs(imagesPerSecond(steady.begun) - 1000 / 25.5) < 0.5)
+  assert.deepEqual(cadence(steady.begun), new Set([3]))
+  assert.ok(Math.abs(imagesPerSecond(steady.begun) - 40) < 0.5)
   assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
 })
 
