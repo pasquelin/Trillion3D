@@ -23,8 +23,7 @@ const run = (numbers: Record<string, number>): GhostReport => ({
   path: 'forwardRun',
   numbers,
 })
-const limitOf = (value: number) =>
-  value * (1 + BASELINE_MARGIN.relative) + BASELINE_MARGIN.absolute
+const limitOf = (value: number) => value * (1 + BASELINE_MARGIN.relative) + BASELINE_MARGIN.absolute
 
 test('a run’s numbers are named by part, a null left out', () => {
   const path: PathError = {

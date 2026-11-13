@@ -60,7 +60,11 @@ test('a square that moved before a still camera leaves where it was and where it
 // further left: the 4 columns on the right were not in the picture.
 test('a camera that moved sideways flags the columns that came into the picture, no other', () => {
   const mask = disocclusionMask(cast(64, 64, [2.5, 0, 0], wall), cast(64, 64, [0, 0, 0], wall))
-  assert.deepEqual(mask, pixels(64, 64, (x) => x >= 60), flagged(mask, 64).join(' '))
+  assert.deepEqual(
+    mask,
+    pixels(64, 64, (x) => x >= 60),
+    flagged(mask, 64).join(' '),
+  )
 })
 
 /** A plate 10 m ahead, 5 m square, its edges on pixel boundaries seen from the origin; the wall
