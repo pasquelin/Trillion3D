@@ -120,13 +120,17 @@ fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_and_told() {
     let named = json!({"code": deform::SKIN_JOINT_UNKNOWN, "mesh": "Wrist", "skin": "Arm",
         "joints": 2, "joint": 7, "weights": 2});
     assert_eq!(told, named);
-    let left = (vec![0, 0, 0, 0, 1, 1, 0, 0], vec![0.5, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]);
+    let left = (
+        vec![0, 0, 0, 0, 1, 1, 0, 0],
+        vec![0.5, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+    );
     assert_eq!(read.skin, Some(left));
-    let wide = deform::SkinJoints {
-        joints: 8,
-        ..arm()
-    };
-    for (joints, soft) in [(Some(&wide), None), (None, None), (Some(&arm()), Some("cloth"))] {
+    let wide = deform::SkinJoints { joints: 8, ..arm() };
+    for (joints, soft) in [
+        (Some(&wide), None),
+        (None, None),
+        (Some(&arm()), Some("cloth")),
+    ] {
         let mut kept = Deformation {
             soft_source: soft,
             ..skin()

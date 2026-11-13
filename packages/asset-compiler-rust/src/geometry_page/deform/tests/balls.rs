@@ -114,9 +114,8 @@ fn build(
     };
     let pool = JobPhases::default().pool(threads).expect("pool");
     let arrays = (positions, &carried[..], triangles);
-    let built = pool.install(|| {
-        build_dag_primitive(&o, arrays, inputs, Assembly::default(), &encode)
-    });
+    let built =
+        pool.install(|| build_dag_primitive(&o, arrays, inputs, Assembly::default(), &encode));
     std::fs::remove_dir_all(&root).ok();
     let built = built.expect("built");
     let levels = (built.pages.iter())
@@ -228,7 +227,11 @@ fn a_welded_corner_draws_its_vertex_in_the_balls_of_its_joints() {
     let source = source_balls(&positions, &deformation);
     for z in 0..SIDE {
         assert!(source.joints[seam(z)][3] > 0.0, "the source holds the copy");
-        assert_eq!(paged.balls.joints[seam(z)][3], 0.0, "the drawn vertex alone");
+        assert_eq!(
+            paged.balls.joints[seam(z)][3],
+            0.0,
+            "the drawn vertex alone"
+        );
     }
 }
 

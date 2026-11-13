@@ -206,7 +206,9 @@ mod tests {
             settings: &[],
             skin_joints: &skins,
         };
-        let joints = triangle_joints(&inputs, 0, 0).expect("read").expect("skinned");
+        let joints = triangle_joints(&inputs, 0, 0)
+            .expect("read")
+            .expect("skinned");
         assert_eq!(joints, [1, 1, 1, u16::MAX]);
     }
 }
