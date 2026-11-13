@@ -400,6 +400,16 @@ that moment, while the camera keeps moving and drawing; other views are not froz
 the surfaces, with no depth test; geometry dropped by the frustum, detail levels, HLOD or occlusion
 test is missing.
 
+**Image sequences.** `world.diagnostic.sequences()` reads, between two frames, the indices the
+main view's next image draws from: the geometry pages landed and texture tiles served so far, the
+session's image number, the real seconds and the world's time, the noise clock's index, the
+temporal jitter's rank and its history's images, the texture feedback's rotation (`null` before the
+session opened). Two runs of one sequence of frames on a fixed time step (`fixedTimeStep`) draw one
+image only where all agree. `world.diagnostic.restartSequences()` restarts them as the view's first
+image finds them — the view cut, its histories dropped, the noise counted from its next image —, so
+runs that reached one view by loadings of other lengths draw on one phase from there; refused on
+the wall clock (`SEQUENCES_NOT_FIXED`) and before the session opened.
+
 **Wireframe and mesh edges.** `world.diagnostic.mode = 'wireframe'` draws the edges of every
 triangle the image shows, each in its surface's base colour, over the view's background, no surface
 shaded; the edges a nearer surface hides are left out, as the reference's wireframe of its cluster
