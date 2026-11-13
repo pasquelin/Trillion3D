@@ -21,6 +21,7 @@ import type { TranslucentMaterialShadow } from '../lighting/direct/shadowWgsl.ts
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import {
   CULL_MODES,
+  cullOf,
   modulatesRank,
   transmitsRank,
   variantBlending,
@@ -42,6 +43,8 @@ import type { OitPipelines } from './oit/oitPipelines.ts'
 export type RankedPipelines = {
   at(rank: number, filtered?: boolean): GPURenderPipeline | undefined
   skips?(rank: number): boolean
+  /** Starts compiling every pipeline of the set off the frame, none waiting for it (`startedRanked`). */
+  start?(): void
 }
 
 /** The ranks a pass of one target draws: the translucency target's — every mode that adds to it, the
@@ -358,6 +361,24 @@ export const cullPipelines = (
   stageDescriptors(device, module, layout, fragment, false, groups).map((descriptor) =>
     preparedPipeline(device, descriptor),
   )
+
+/** The pipelines of a pass the image can go without, by a plan rank's cull of `culls`: the cull's once
+ *  compiled, none before — its compile started off the frame (`PreparedPipeline.start`), no frame
+ *  waiting for it, the pass's draws of that rank left out meanwhile (`BlendRuns.waiting`); `start`
+ *  starts every cull ahead of the first image that draws them. Every rank `drawn` refuses is skipped. */
+export const startedRanked = (
+  culls: () => readonly PreparedPipeline<GPURenderPipeline>[],
+  drawn?: (rank: number) => boolean,
+): RankedPipelines => ({
+  at: (rank) => {
+    const cull = culls()[cullOf(rank)]
+    return cull.start().ready ? cull.get() : undefined
+  },
+  ...(drawn && { skips: (rank: number) => !drawn(rank) }),
+  start: () => {
+    for (const cull of culls()) cull.start()
+  },
+})
 
 /** The pipeline of a stage both kinds of layer draw (request, responsiveness, holdout) by a plan
  *  rank: `transmitted`, the transmissive stage's where the rank is a transmissive one, else the

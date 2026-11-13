@@ -18,6 +18,7 @@ import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { layerMotionPass } from './layerMotion.ts'
+import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { markLayerMotionDrawn } from './layerMotionHeld.ts'
 import { LAYER_MOTION_GROUP } from './layerMotionWgsl.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
@@ -450,6 +451,10 @@ function drawLayerMotion(
   const moved = pipelines.moved
   // A view that keeps no layer draws nothing: the image follows no layer's motion.
   if (!moved || target.apart || view < 0) return 0
+  // Compiled off the frame from the first image that draws layers under the temporal pass, still ones
+  // included, so the first moving image finds them made; one still compiling is never waited for
+  // (`startedRanked`): its draws are left out and the image follows no layer's motion.
+  if (taaWanted(rt.gpu)) moved.start?.()
   const motion = layerMotionPass(rt, device)
   if (!motion) return 0
   blendDepth.view = target.depth
