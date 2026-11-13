@@ -6,8 +6,9 @@ import { CANVAS_FORMAT } from './canvasFormat.ts'
 import { drawingShown, drawingSize, drawingWithdrawn, presentDrawingSize } from './drawingSize.ts'
 import { canvasImage, canvasRecord, type CanvasImage } from './canvasRecord.ts'
 
-/** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —:
- *  configuring blanks the canvas, so the image of a closed session stays until this one draws. */
+/** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —,
+ *  one presenter more presenting on `canvas` (`presenting`): configuring blanks the canvas, so the
+ *  image of a closed session stays until this one draws. */
 function configureCanvas(
   device: GPUDevice,
   canvas: HTMLCanvasElement,
@@ -21,6 +22,7 @@ function configureCanvas(
     alphaMode: 'opaque',
     colorSpace: 'srgb',
   })
+  countPresenting(canvas, 1)
 }
 
 /** How many presenters configured each canvas and are still open (`canvasHold`): the canvas is
@@ -29,6 +31,13 @@ function configureCanvas(
  *  configured: every presenter configures a canvas alike, for the page's device, so one
  *  configuration serves the others, which unconfigured would see every frame refused. */
 const presenting = new WeakMap<HTMLCanvasElement, number>()
+
+/** One presenter more configured `canvas`, or one left it, `by` +1 or −1: whether none is left. */
+function countPresenting(canvas: HTMLCanvasElement, by: 1 | -1) {
+  const open = (presenting.get(canvas) ?? 0) + by
+  presenting.set(canvas, open)
+  return open === 0
+}
 
 /** What a presenter knows of its canvas: whether it is configured — at once, or at the first
  *  present for a canvas that keeps a closed session's image —, the image the canvas holds
@@ -48,7 +57,6 @@ function canvasHold(
   const configure = () => {
     if (configured) return
     configureCanvas(device, canvas, context, format)
-    presenting.set(canvas, (presenting.get(canvas) ?? 0) + 1)
     configured = true
   }
   if (!canvasImageKept(canvas)) configure()
@@ -61,9 +69,7 @@ function canvasHold(
     leave() {
       if (!configured) return false
       configured = false
-      const open = presenting.get(canvas)! - 1
-      presenting.set(canvas, open)
-      return open === 0
+      return countPresenting(canvas, -1)
     },
     get shown() {
       return shown
