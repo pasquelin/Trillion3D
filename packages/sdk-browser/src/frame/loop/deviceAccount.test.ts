@@ -100,6 +100,14 @@ test('an answer seen awaited at a tick the browser gave a refresh late files no 
   assert.ok(Math.abs(a.lateness - (2 * P - 18)) < 1e-9, `seen at the second: ${a.lateness}`)
 })
 
+test("the answers' lateness is read of the last two seconds: one no answer files again leaves it, the answers alone then", () => {
+  const a = sevenLate()
+  // 2.1 s of ticks with nothing awaited: no answer filed.
+  for (let t = 17; t <= 17 + 252; t++) readDevice(a, 0, t * P, P, true, COSTS)
+  assert.equal(a.lateness, -Infinity, 'the four lags filed 2 s ago leave')
+  assert.deepEqual(image(a, 270, 4), [1, 1, 1, 0], 'an answer past its end: the device behind')
+})
+
 test('images the account never took, or more than it keeps, are on the device till their answers', () => {
   const a = createDeviceAccount()
   readDevice(a, 2, 0, P, true, COSTS)
