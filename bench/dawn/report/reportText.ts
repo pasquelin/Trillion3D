@@ -1,6 +1,7 @@
 // A bench report as Markdown: what was played and how, each segment's frame (GPU, CPU, hitches,
-// stability, same images), its GPU by stage and pass and its commands, the CPU by engine step and
-// by function, the engine's counters, and what went wrong.
+// stability, same images), the truths and the ghost measure it was held to, its GPU by stage and
+// pass and its commands, the CPU by engine step and by function, the engine's counters, and what
+// went wrong.
 import { table } from '../../core/table.ts'
 import { MIB } from '../../../packages/math/src/constants.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
@@ -10,6 +11,8 @@ import { insightsText, type Insights } from './insights.ts'
 import { segmentDetail } from './segmentText.ts'
 import type { Spread } from './summary.ts'
 import { truthRefusals, truthSection } from '../truth/truthText.ts'
+import { ghostSection } from './ghostText.ts'
+import type { GhostBlock } from './ghostRun.ts'
 
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
@@ -83,7 +86,10 @@ function slowText(report: BenchReport) {
   ]
 }
 
-export function reportText(report: BenchReport, insights?: Insights) {
+export function reportText(
+  report: BenchReport & { ghost?: GhostBlock | null },
+  insights?: Insights,
+) {
   const { bench } = report
   // A play the other programs kept the GPU busy around (`../machine/gpuBusy.ts`) is marked disturbed.
   const busy = report.gpuBusy
@@ -158,6 +164,7 @@ export function reportText(report: BenchReport, insights?: Insights) {
     ...slowText(report),
     ...truthRefusals(report.segments),
     ...truthSection(report.segments),
+    ...ghostSection(report.ghost),
     '## GPU by segment',
     '',
     ...measured.flatMap(segmentDetail),

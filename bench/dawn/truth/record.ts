@@ -142,12 +142,13 @@ export function checkTruth(record: TruthRecord, subject: TruthSubject) {
       )
 }
 
-/** The truths a run is judged against, one for each camera it captures (`capturedShots`): read
- *  from `dir` and checked against the run before any play (`checkTruth`). */
+/** The truths a run is judged against, one for each camera it captures (`capturedShots`), or the
+ *  references a ghost run is held to, one for each frame its plans capture: read from `dir` and
+ *  checked against the run before any play (`checkTruth`). */
 export function loadTruths(dir: string, options: BenchOptions) {
   const subject = truthSubject(options)
   return new Map(
-    capturedShots(options.scenario).map((shot) => {
+    capturedShots(options.scenario, Boolean(options.ghost)).map((shot) => {
       const record = readTruthRecord(dir, shot)
       checkTruth(record, subject)
       return [shot, record] as const
