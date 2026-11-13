@@ -2,6 +2,7 @@
 // time at — frames begun a spacing apart, each image shown a fixed number of refreshes after its
 // frame began, its delay — and the one the pace takes.
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
+import type { TimeWindow } from '../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { Reading } from './framePaceWindow.ts'
 
 /** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`): its
@@ -41,6 +42,12 @@ const spareOf = (j: number, margin: number) => Math.max(margin, (j + 1) * PRESEN
  *  margin each gives back beyond its present has paid what the spread asks. */
 const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS - PRESENT_MS)
 
+/** The refreshes `j` intervals must span for a frame `j` into a run, begun on an idle device, to
+ *  end `room` ms before its slot with the run's spare (`spareOf`): the GPU of the `j` frames read
+ *  high (`chained`) less that room, in whole refreshes. */
+const windowNeed = (r: Reading, j: number, room: number, period: number, margin: number) =>
+  ceilDiv(chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period)
+
 /** The least spacing from `spacing` at which no frame whose work, begun on an idle device, ends
  *  `room` ms before its image's slot is held past it by the frames before it, `margin` to spare
  *  (`spareOf`): after `j` intervals, the shortest of which span `floor(j·s)` refreshes in the
@@ -48,10 +55,8 @@ const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS - PRESENT_MS
  *  frame alone does not fit. */
 function windowsFrom(spacing: number, r: Reading, room: number, period: number, margin: number) {
   if (lacks(room, spareOf(0, margin))) return Infinity
-  for (let j = 1; j <= windows(period); j++) {
-    const k = ceilDiv(chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period)
-    spacing = Math.max(spacing, k / j)
-  }
+  for (let j = 1; j <= windows(period); j++)
+    spacing = Math.max(spacing, windowNeed(r, j, room, period, margin) / j)
   return spacing
 }
 
@@ -224,4 +229,54 @@ export function better(next: Schedule, now: Schedule) {
   const turn = delayOf(next) - delayOf(now)
   if (turn > 0) return next.spacing * LATER_GAIN <= now.spacing
   return turn < 0 ? next.spacing <= now.spacing + 1e-9 : next.spacing < now.spacing - 1e-9
+}
+
+/** Why the pace shows no schedule of one refresh fewer (`TimeWindow.cadence.pace.refusal`). */
+type Refusal = NonNullable<NonNullable<NonNullable<TimeWindow['cadence']>['pace']>['refusal']>
+
+/**
+ * THE LAW READ BACK: why a pace at `spacing` on `r` shows no schedule of `refreshes` = `ceil(spacing)
+ * − 1` whole refreshes an image — one image a refresh sooner —, at the latest delay that can show it
+ * (`refreshes + 1`, its images put on the canvas the tick before the next frame; `refreshes` itself
+ * where they go with their frames, not `slotted`), the delay holding the most room, the earlier ones
+ * less (`leastIn`'s checks in its order, the margin `FRAME_MARGIN_MS`): `mean`, the frames' mean work
+ * and the margin pass those refreshes; `script`, the main thread's mean (`fits`); `serial`, the
+ * frame's CPU read high then its GPU, in series, its late start (`lateBy`) and the margin pass the
+ * delay's refreshes; `chained`, the GPU of `frames` frames in a row read high (`windowNeed`) and their
+ * spare pass their refreshes and the room the first left. Where the law holds them, the pace keeps
+ * its own schedule (`./framePace.ts`): `late`, frames of its window came late (`lateShare` above 0),
+ * and it never speeds up while one does; else `kept`, within its band. `null` at every refresh. Read
+ * once a window by its reader, never on the frame's path.
+ */
+export function refusalOf(
+  r: Reading,
+  period: number,
+  slotted: boolean,
+  spacing: number,
+  lateShare: number | null,
+): Refusal | null {
+  if (!(spacing > 1)) return null
+  const refreshes = Math.ceil(spacing) - 1,
+    delay = slotted ? refreshes + 1 : refreshes,
+    have = refreshes * period
+  const said = (rule: Refusal['rule'], needMs: number | null, haveMs: number | null, j = 0) => ({
+    rule,
+    refreshes,
+    delay,
+    frames: j || null,
+    needMs,
+    haveMs,
+  })
+  if (lacks(have, r.work + FRAME_MARGIN_MS)) return said('mean', r.work + FRAME_MARGIN_MS, have)
+  if (!fits(r, refreshes, period)) return said('script', r.cpuMean, have)
+  const late = lateBy(r, refreshes, period),
+    spare = spareOf(0, FRAME_MARGIN_MS),
+    room = delay * period - late - r.cpu - r.gpu
+  if (lacks(room, spare)) return said('serial', r.cpu + r.gpu + late + spare, delay * period)
+  for (let j = 1; j <= windows(period); j++)
+    if (windowNeed(r, j, room, period, FRAME_MARGIN_MS) > j * refreshes) {
+      const need = chained(r, j) + spareOf(j, FRAME_MARGIN_MS)
+      return said('chained', need, j * refreshes * period + room, j)
+    }
+  return said(lateShare !== null && lateShare > 0 ? 'late' : 'kept', null, null)
 }

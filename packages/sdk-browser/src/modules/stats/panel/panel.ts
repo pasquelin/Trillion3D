@@ -132,9 +132,11 @@ function observeFrame(
  *  page's, the readers' state, the panel's fault and the instruments the build lacks, what the
  *  viewer asked (`asked.every` `null`: no cadence chosen, the panel's own) and the time reader's
  *  options in force (`timed`), and the instruments' windows of the last minute as the engine gave
- *  them, each time window with the options its reader was opened with (`StatsKeptWindows`). */
+ *  them, each time window with the options its reader was opened with (`StatsKeptWindows`) — its
+ *  `cadence` the loop's counts and pace (`TimeWindow.cadence`). Schema 2: a frame's `bound` names
+ *  what was counted (`FrameBound`) where 1 said `pacing` for whatever neither processor held. */
 export interface StatsInstrumentsReport extends StatsKeptWindows {
-  readonly schema: 'trillion3d-stats/1'
+  readonly schema: 'trillion3d-stats/2'
   readonly url: string | null
   readonly world: ReturnType<StatsCollector['world']>
   readonly readers: ReturnType<StatsCollector['readers']>
@@ -173,7 +175,7 @@ export interface StatsInstruments {
 function reportOf(collector: StatsCollector, fault: string | null): StatsInstrumentsReport {
   const readers = collector.readers()
   return {
-    schema: 'trillion3d-stats/1',
+    schema: 'trillion3d-stats/2',
     url: globalThis.location?.href ?? null,
     world: collector.world(),
     readers,

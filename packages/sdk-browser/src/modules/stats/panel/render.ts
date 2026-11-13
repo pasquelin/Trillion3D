@@ -15,6 +15,8 @@ import type { ImageStrip } from './strip.ts'
 import { renderTools } from './tools.ts'
 
 type Summary = StatsReport['summary']
+/** The pace at the window's last frame (`TimeWindow.cadence.pace`). */
+type PaceWindow = NonNullable<NonNullable<Summary['details']['cadence']>['pace']>
 
 /** What the viewer asked beyond the panel's own reading, as the header's tag says it: the still
  *  pose measured, the GPU's sampling chosen, the display paused. */
@@ -95,23 +97,110 @@ function renderScreen(
   setTitle(line, [word(key, 'hint'), shares.join(' · ')].filter(Boolean).join(' '))
 }
 
+/** The lines whose value is a time (`timeText`), the saving's among them. */
+type TimeLine = Exclude<SummaryLine, 'screen' | 'bound' | 'leftOut' | 'still'>
+
 /** The time of each time line but the saving's, by line. */
-type LineTimes = Readonly<
-  Record<Exclude<SummaryLine, 'screen' | 'bound' | 'toNext' | 'still'>, number | null>
->
+type LineTimes = Readonly<Record<Exclude<TimeLine, 'toNext'>, number | null>>
 
 /** A time line's value: its milliseconds (`times`); the saving that lands an image one refresh
  *  sooner with the rate it buys; none where it was not measured. */
-function timeText(
-  id: Exclude<SummaryLine, 'screen' | 'bound' | 'still'>,
-  s: Summary,
-  times: LineTimes,
-  { labelOf }: PanelWords,
-) {
+function timeText(id: TimeLine, s: Summary, times: LineTimes, { labelOf }: PanelWords) {
   if (id !== 'toNext') return times[id] === null ? null : `${format(times[id], 'ms')} ms`
   if (s.toNextRefreshMs === null) return null
   const rate = s.rateAtNextRefresh === null ? '—' : String(Math.round(s.rateAtNextRefresh))
   return `${format(s.toNextRefreshMs, 'ms')} ms → ${rate} ${labelOf('unit.fps')}`
+}
+
+/** The pace's refusal of one refresh fewer, where the pace bound the frame
+ *  (`TimeWindow.cadence.pace.refusal`). */
+const paceRefusal = ({ bound, cadence }: Summary['details']) =>
+  bound === 'pace' ? (cadence?.pace?.refusal ?? null) : null
+
+/** What bound the frame (`details.bound`), the pace's rule beside it where the pace did. */
+function boundText({ labelOf }: PanelWords, s: Summary) {
+  const { bound } = s.details,
+    refusal = paceRefusal(s.details)
+  if (!bound) return null
+  return refusal
+    ? `${labelOf('bound.pace')} · ${labelOf(`paceRule.${refusal.rule}`)}`
+    : labelOf(`bound.${bound}`)
+}
+
+/** The refreshes skipped per image drawn (`leftOut`) and what left the most out (`leftOutBy`). */
+function leftOutText({ labelOf }: PanelWords, s: Summary) {
+  if (s.leftOut === null) return null
+  const count = fill(labelOf('summary.leftOutValue'), { n: s.leftOut.toFixed(1) })
+  return s.leftOutBy ? `${count} · ${labelOf(`bound.${s.leftOutBy}`)}` : count
+}
+
+/** A summary line's value but the screen's and the still's. */
+function lineText(
+  id: Exclude<SummaryLine, 'screen' | 'still'>,
+  s: Summary,
+  times: LineTimes,
+  words: PanelWords,
+) {
+  if (id === 'bound') return boundText(words, s)
+  if (id === 'leftOut') return leftOutText(words, s)
+  return timeText(id, s, times, words)
+}
+
+/** The pace's rule said with its numbers (`paceRule.<rule>`), where the pace bound the frame. */
+function ruleDetails({ word }: PanelWords, s: Summary) {
+  const refusal = paceRefusal(s.details),
+    share = s.details.cadence?.pace?.lateShare ?? null
+  if (!refusal) return []
+  return [
+    fill(word(`paceRule.${refusal.rule}`, 'hint'), {
+      need: format(refusal.needMs, 'ms'),
+      have: format(refusal.haveMs, 'ms'),
+      n: refusal.refreshes,
+      delay: refusal.delay,
+      frames: refusal.frames ?? '—',
+      share: share === null ? '—' : Math.round(share * 100),
+    }),
+  ]
+}
+
+/** The pace as it stood at the window's last frame (`detail.pace`). */
+function paceDetail(labelOf: PanelWords['labelOf'], pace: PaceWindow) {
+  const { reading, lateShare } = pace
+  return fill(labelOf('detail.pace'), {
+    spacing: pace.spacing.toFixed(2),
+    low: pace.spacingLow.toFixed(2),
+    high: pace.spacingHigh.toFixed(2),
+    delay: pace.delay,
+    share: lateShare === null ? '—' : Math.round(lateShare * 100),
+    gpu: format(reading.gpu, 'ms'),
+    gpuMean: format(reading.gpuMean, 'ms'),
+    cpu: format(reading.cpu, 'ms'),
+    cpuMean: format(reading.cpuMean, 'ms'),
+  })
+}
+
+/** What the refreshes skipped line's hint adds: the ticks read, drawn and given none, those left
+ *  out by cause, the submits held, the device's answer, the pace (`TimeWindow.cadence`). */
+function cadenceDetails({ labelOf }: PanelWords, s: Summary) {
+  const c = s.details.cadence
+  if (!c) return []
+  const parts = [
+    fill(labelOf('detail.ticks'), { ticks: c.ticks, drawn: c.drawn, missed: c.missed }),
+    fill(labelOf('detail.leftOut'), c.leftOut),
+  ]
+  if (c.heldSubmits > 0)
+    parts.push(
+      fill(labelOf('detail.heldSubmits'), { n: c.heldSubmits, ms: format(c.heldSubmitMs, 'ms') }),
+    )
+  if (c.answerMs)
+    parts.push(
+      fill(labelOf('detail.answer'), {
+        ms: format(c.answerMs.mean, 'ms'),
+        late: format(c.answerLateMs?.mean ?? null, 'ms'),
+      }),
+    )
+  if (c.pace) parts.push(paceDetail(labelOf, c.pace))
+  return parts
 }
 
 /** A clock's step in microseconds, to a tenth. */
@@ -160,7 +249,9 @@ function detailsOf(words: PanelWords, id: SummaryLine, s: Summary): string[] {
     return parts
   }
   if (id === 'gpuIdle' && idle) return [detailText({ n: idle.n, boundMs: idle.boundMs })]
-  if (id === 'bound' && bound) return [words.word(`bound.${bound}`, 'hint')]
+  if (id === 'bound' && bound)
+    return [words.word(`bound.${bound}`, 'hint'), ...ruleDetails(words, s)]
+  if (id === 'leftOut') return cadenceDetails(words, s)
   return []
 }
 
@@ -205,13 +296,9 @@ function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetM
         line,
         s.held ? `${word(key, 'hint')} ${word('summary.stillValue', 'hint')}` : word(key, 'hint'),
       )
-    } else if (id === 'bound') {
-      // What held the frame: the instrument's own answer (`details.bound`), the Overview's too.
-      const { bound } = s.details
-      putValue(value, bound ? labelOf(`bound.${bound}`) : null)
-      setTitle(line, hintOf(words, id, s))
     } else {
-      putValue(value, timeText(id, s, times, words))
+      // What held the frame is the instrument's own answer (`details.bound`), the Overview's too.
+      putValue(value, lineText(id, s, times, words))
       setTitle(line, hintOf(words, id, s))
     }
   }

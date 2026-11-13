@@ -70,8 +70,32 @@ export const whyWindow = (images: WhyImage[]): WhyWindow => ({
   progress: { sinceChange: 3, forgetting: 12, images: 3, needed: 16 },
 })
 
+/** The loop's counts of a window of four ticks at every refresh, three drawn, none left out: the
+ *  device answers 9.9 ms after a submit, the pace at every refresh. */
+const everyRefresh = (): TimeWindow['cadence'] => ({
+  ticks: 4,
+  missed: 0,
+  drawn: 3,
+  leftOut: { drain: 0, saturated: 0, pace: 0, cap: 0, measuring: 0 },
+  heldSubmits: 0,
+  heldSubmitMs: null,
+  answerMs: stat(9.9, 0.005),
+  answerLateMs: stat(0.4, 0.105),
+  pace: {
+    spacing: 1,
+    spacingLow: 1,
+    spacingHigh: 1,
+    delay: 1,
+    lateShare: 0,
+    slotted: true,
+    alone: true,
+    reading: { gpuMean: 9.5, gpu: 9.8, cpuMean: 1.5, cpu: 1.7, work: 9.5 },
+    refusal: null,
+  },
+})
+
 /** A time window of a 60 Hz display, its frame GPU 9.5 ms, its CPU's instrument 0.05 ms, no
- *  image. */
+ *  image, an image every refresh (`everyRefresh`). */
 const timeWindow = (): TimeWindow => ({
   frames: { from: 0, to: 9 },
   quantumNs: 100_000,
@@ -83,7 +107,7 @@ const timeWindow = (): TimeWindow => ({
     cpuMs: stat(1.5, 0.01),
     held: 1,
     refreshes: 1,
-    bound: 'pacing',
+    bound: 'display',
     waitMs: 7.2,
     toNextRefreshMs: null,
     rateAtNextRefresh: null,
@@ -101,6 +125,7 @@ const timeWindow = (): TimeWindow => ({
     sampledFrames: 1,
     droppedSamples: 0,
   },
+  cadence: everyRefresh(),
 })
 
 /** The view modes the world offers: `overdraw` the engine does not offer, `xray` its session
