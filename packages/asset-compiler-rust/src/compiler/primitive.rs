@@ -145,6 +145,7 @@ fn build_primitive(
     // What the merged layers take of it, when one may take it.
     let taken = inputs.merged.and_then(|merged| merged.get(&old).copied());
     let dag = DagInputs {
+        deformation,
         taken,
         shaping,
         root_pages: build.root_pages,
@@ -240,7 +241,7 @@ pub(crate) fn compile_primitive(
     )?;
     announce(inputs.progress, (mesh, primitive), &mut dag, &carrying);
     let parents = carrying.parents(old, dag.parents);
-    let reach = crate::geometry_page::deform::reach(&deformation, &source.positions[..]);
+    let reach = crate::geometry_page::deform::reach(&deformation, &dag.joint_balls);
     // The voxels sample the triangles their seed's ranks index: a baked mesh's, kept for them.
     let mut voxel_seed = dag.voxel_seed;
     if !voxel_seed.groups.is_empty() {

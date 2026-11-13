@@ -34,12 +34,13 @@ pub unsafe extern "C" fn deform_reach(
         _ => {
             let entries = vertex_count as usize * influences as usize;
             let joints: &[u32] = view(joints, entries);
-            let weights = view(weights, entries);
+            let weights: &[f32] = view(weights, entries);
             // The encoder's bound, on every joint a vertex names, weighted or not.
             if joints.iter().any(|&joint| joint > MAX_SKIN_JOINT) {
                 return 1;
             }
-            joint_balls(positions, joints, weights, influences as usize)
+            let rows = (joints, weights, influences as usize);
+            joint_balls(positions, 0..vertex_count, |v| v as usize, rows)
         }
     };
     let radii: Vec<f64> = match target_count {
