@@ -9,6 +9,7 @@ import type {
   TimeStat,
   TimeWindow,
 } from '../../diagnostic/frameTime.ts'
+import { countedCause } from '../../diagnostic/frameWindow.ts'
 import {
   MEMORY_KINDS,
   SCENE_ROWS,
@@ -98,6 +99,9 @@ interface StatsSummaryDetails {
   /** What set the median interval (`FrameWindow.bound`): the one answer to what limits the frame,
    *  which the panel's "Limited by" and the details window's Overview both say. */
   readonly bound: FrameBound | null
+  /** What spaced the images, counted (`TimeWindow.cadence`): the ticks left out by cause, the
+   *  submits held, the device's answer, the pace and its rule. */
+  readonly cadence: TimeWindow['cadence']
   readonly quantumNs: number | null
   readonly cpuClockMs: number | null
   readonly sampledFrames: number | null
@@ -118,9 +122,15 @@ interface StatsSummary {
   readonly gpuNowMs: number | null
   /** The mean main-thread time of a frame over the window. */
   readonly cpuMs: number | null
-  /** The mean interval less the busier processor's mean: time waiting for the next refresh, so
-   *  `frameMs` = max(`cpuMs`, `gpuMs`) + `waitMs` (`FrameWindow.waitMs`). */
+  /** The mean interval less the busier processor's mean, so `frameMs` = max(`cpuMs`, `gpuMs`) +
+   *  `waitMs` (`FrameWindow.waitMs`): a difference, said as one; what spaced the images is
+   *  counted (`leftOut`). */
   readonly waitMs: number | null
+  /** The display refreshes that drew no image per image drawn over the window — the ticks the loop
+   *  left out and those the browser never gave —, and what left the most of them out
+   *  (`countedCause`); null without a count. */
+  readonly leftOut: number | null
+  readonly leftOutBy: FrameBound | null
   /** What the processor that holds the frame must give up for one refresh fewer, and the rate
    *  that buys (`FrameWindow.toNextRefreshMs`); null at one refresh or when no processor holds it. */
   readonly toNextRefreshMs: number | null
@@ -564,6 +574,7 @@ function detailsOf({ time, gpu }: StatsWindow): StatsSummaryDetails {
     heldFrames: frame?.held ?? null,
     stutters: frame?.stutters ?? null,
     bound: frame?.bound ?? null,
+    cadence: time?.cadence ?? null,
     quantumNs: time?.quantumNs ?? null,
     cpuClockMs: time?.cpuClockMs ?? null,
     sampledFrames: gpu?.sampledFrames ?? null,
@@ -571,13 +582,26 @@ function detailsOf({ time, gpu }: StatsWindow): StatsSummaryDetails {
   }
 }
 
+/** The refreshes that drew no image per image drawn (`StatsSummary.leftOut`), and what left the
+ *  most out (`countedCause`); nulls without a count or a drawn image. */
+function leftOutOf(cadence: TimeWindow['cadence']) {
+  if (!cadence || cadence.drawn === 0) return { leftOut: null, leftOutBy: null }
+  const { drain, saturated, pace, cap } = cadence.leftOut
+  return {
+    leftOut: (drain + saturated + pace + cap + cadence.missed) / cadence.drawn,
+    leftOutBy: countedCause(cadence),
+  }
+}
+
 /** The summary's figures from the instrument's window: the rate and its mean interval, the
- *  median and 95th percentile said apart, the processors' means, and the interval explained. */
+ *  median and 95th percentile said apart, the processors' means, the interval explained, and the
+ *  refreshes left out. */
 function timeFigures(span: StatsWindow) {
   const { time, gpu } = span
   const frame = time?.frame
   const gpuMs = gpu?.frame?.mean ?? null
   return {
+    ...leftOutOf(time?.cadence ?? null),
     fps: frame?.rate ?? null,
     frameMs: frame?.intervalMs?.mean ?? null,
     frameP50Ms: frame?.intervalMs?.p50 ?? null,

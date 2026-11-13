@@ -13,7 +13,8 @@ import { buildTools, type ToolsBlock } from './tools.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** The lines of the summary block, in order, each always laid out: `still` says a still view, a
- *  dash while an image is drawn. */
+ *  dash while an image is drawn; `leftOut`, the refreshes skipped per image and what left the most
+ *  out, its hint the loop's counts and the pace (`TimeWindow.cadence`). */
 export const SUMMARY_LINES = [
   'still',
   'frame',
@@ -23,6 +24,7 @@ export const SUMMARY_LINES = [
   'toNext',
   'gpuIdle',
   'bound',
+  'leftOut',
   'screen',
 ] as const
 export type SummaryLine = (typeof SUMMARY_LINES)[number]

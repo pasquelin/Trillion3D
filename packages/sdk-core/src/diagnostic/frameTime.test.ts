@@ -23,8 +23,9 @@ test("the boss's image: a GPU of 16.93 ms takes 3 refreshes, and 0.26 ms less la
   assert.equal(image.toNextRefreshMs!.toFixed(2), '0.26')
 })
 
-test('a processor inside the refreshes before the last does not hold the frame: pacing', () => {
-  // 3 refreshes for 6 ms of GPU and 3 of CPU: what held it is neither clock's work.
+test('a processor inside the refreshes before the last does not hold the frame, and an image alone names nothing else', () => {
+  // 3 refreshes for 6 ms of GPU and 3 of CPU: what held it is neither clock's work, and an image
+  // carries no count of what left its refreshes out — never the display's cadence by default.
   const paced = explainFrame({
     intervalMs: 3 * REFRESH,
     refreshMs: REFRESH,
@@ -32,7 +33,7 @@ test('a processor inside the refreshes before the last does not hold the frame: 
     gpuMs: 6,
     held: false,
   })
-  assert.equal(paced.bound, 'pacing')
+  assert.equal(paced.bound, null)
   assert.equal(paced.toNextRefreshMs, null)
   const unknown = explainFrame({
     intervalMs: 3 * REFRESH,
@@ -72,6 +73,6 @@ test('a held frame is bound by nothing, and one refresh by the display', () => {
     gpuMs: 5,
     held: false,
   })
-  assert.equal(fast.bound, 'pacing')
+  assert.equal(fast.bound, 'display', "an image every refresh: the display's own rate")
   assert.equal(fast.toNextRefreshMs, null, 'no refresh to save under one')
 })

@@ -52,6 +52,7 @@ const WINDOW: TimeWindow = {
     sampledFrames: 3,
     droppedSamples: 0,
   },
+  cadence: null,
 }
 
 test('the stats report reads the frame time of the engine, its rate beside its mean frame', async (t) => {
