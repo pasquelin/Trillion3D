@@ -79,7 +79,9 @@ fn spOcclusionInTile(pick:SpOcclusionPick,local:vec2u)->vec2i{
 /** The mean and the deviation of the texel picked and of the eight round it that lie in the workgroup's tile, each weighed by how far
  *  the surface its cell stands for lies on the pixel's surface \`s\` — the young history's one edge weight (\`edgeWeight\`: its distance to
  *  the pixel's plane over the depth, its normal's), as the pick weighs its texels —: a floor's neighbourhood holds the floor's texels, not
- *  the dark ones of an object standing on it, nor a texel that shows no lit surface. */
+ *  the dark ones of an object standing on it, nor a texel that shows no lit surface. A texel whose weight is under the least the pick
+ *  rebuilds a pixel from (\`SP_OCCLUSION_MIN_WEIGHT\`) stands for another surface and weighs nothing: a deviation grows as the root of a
+ *  share, and three texels of a foot half a metre up at ten metres, at 2^-12.5 each, spread a floor's box by 0.0065 of nothing. */
 fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u,s:SpSurface)->array<vec4f,2>{
  let inTile=spOcclusionInTile(pick,local);
  let centre=spOcclusionTexel(pick.cell);
@@ -95,6 +97,7 @@ fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u,s:SpSurface)->array<vec4f,2>
   let other=spSurfaceAt(spOcclusionPixel(vec2u(cell)));
   if(!other.lit){continue;}
   let w=edgeWeight(SP_PLANE_SCALE,abs(dot(other.P-s.P,s.N))/depth,1.0-saturate(fastAcos(saturate(dot(other.N,s.N)))));
+  if(w<SP_OCCLUSION_MIN_WEIGHT){continue;}
   let value=spOcclusionTexel(pick.cell+offset);
   sum+=w*value;
   square+=w*value*value;
