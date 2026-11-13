@@ -301,6 +301,27 @@ test('the temporal pass sets a pixel’s words aside where its light’s or its 
   )
 })
 
+test('an occlusion kept in no history counts no image: with its temporal filter off the pixel is set aside, its occlusion young', () => {
+  const pixelOf = (flags: number) =>
+    temporalPixel(
+      {
+        fresh: [1, 1, 1, 0.01],
+        occlusion: [0, 1, 0, 0.6],
+        hood: [[0, 1, 0, 0.6], [0.2, 0.2, 0.2, 0.2]],
+        kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
+      },
+      flags,
+    )
+  const kept = pixelOf(F.temporal | F.occlusion | F.occlusionTemporal)
+  assert.deepEqual([kept.occlusionFrames, kept.aside], [LONGEST, false], 'kept in time: settled')
+  const raw = pixelOf(F.temporal | F.occlusion)
+  assert.deepEqual(
+    [raw.frames, raw.occlusionFrames, raw.aside],
+    [LONGEST, 0, true],
+    'this image’s alone: no image held, set aside for the filter',
+  )
+})
+
 test('the bit is read by `spAside` alone: every count of the word and its deviation read the same with it up', () => {
   const code = (words.spFramesOf(3, 0.5, 6) | words.spDeviationOf(0.2)) >>> 0
   const up = (code | SP_ASIDE) >>> 0
