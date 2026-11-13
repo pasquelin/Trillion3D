@@ -7,8 +7,9 @@ import type { BenchReport } from '../report/merge.ts'
 import { spread } from '../report/summary.ts'
 import type { TruthRecord } from './record.ts'
 
-/** A capture a play took, under its camera's name (`shotName`). */
-export type Capture = { shot: string; path: string }
+/** A capture a play took, under its camera's name (`shotName`): along a segment, the frame it is
+ *  of, and the world's poses there (`../capture/poses.ts`) — none in a run file older than them. */
+export type Capture = { shot: string; path: string; frame?: number; poses?: string }
 
 /** A camera whose truth the engine refused, with the failure as it named it (`takeTruth`). */
 export type TruthRefusal = { shot: string; refused: string }

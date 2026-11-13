@@ -18,6 +18,7 @@ import { runShots } from './trackFrames.ts'
 import { depthShots, shotFrames } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { cameraRecord } from '../truth/depthView.ts'
+import { posesDigest } from '../capture/poses.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
@@ -82,10 +83,13 @@ export async function playScenario(options: BenchOptions, stem: string) {
       if (!captured || !current) return null
       const shot = shotName(segment.name, frame)
       const { width, height } = current
+      // The world the image is of, read before the capture: a reference takes no step of it.
+      const poses = posesDigest(world)
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
             segment: segment.name,
             shot,
+            poses,
             ...(options.ghost && {
               camera: cameraRecord(world.camera, width / height, options.reference.factor),
             }),
@@ -93,7 +97,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
           })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
-      taken.push({ shot, path: capture.path })
+      taken.push({ shot, path: capture.path, frame, poses })
       return capture
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames; the
