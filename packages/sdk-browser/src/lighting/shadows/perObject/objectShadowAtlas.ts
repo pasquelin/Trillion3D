@@ -1,4 +1,5 @@
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -39,13 +40,13 @@ interface Held {
   array: GPUTextureView
 }
 const held = new WeakMap<object, Held>()
-/** The packing order, reused. */
+/** The packing order, reused: it names the last frame's subjects until a session's close. */
 const order: {
   subject: ObjectShadowSubject
   index: number
   resolutionX: number
   resolutionY: number
-}[] = []
+}[] = frameRecord([])
 
 /** One texture of `count` atlases, `TRANSLUCENT_SHADOW_TARGETS` layers each: a single sampled texture for the readers, one view a layer for the targets. */
 function makeAtlases(device: GPUDevice, side: number, count: number): Held {

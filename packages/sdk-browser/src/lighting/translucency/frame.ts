@@ -1,4 +1,5 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   TRANSLUCENCY_VOLUME_RULES,
@@ -45,11 +46,12 @@ const resolved = {} as TranslucencyVolumeValues
 const settingsOf = (rt: WebgpuPagesRuntime) =>
   resolveSettingsStamped(TRANSLUCENCY_VOLUME_RULES, rt.context, resolved)
 
-/** The camera's axes this image places the cascades by: written here, never allocated. */
+/** The camera's axes this image places the cascades by: written here, never allocated; its eye the
+ *  last image's camera's until a session's close. */
 const forward = new Float64Array(3)
 const right = new Float64Array(3)
 const up = new Float64Array(3)
-const view: { -readonly [K in keyof CascadeView]: CascadeView[K] } = {
+const view: { -readonly [K in keyof CascadeView]: CascadeView[K] } = frameRecord({
   eye: forward,
   forward,
   right,
@@ -57,7 +59,7 @@ const view: { -readonly [K in keyof CascadeView]: CascadeView[K] } = {
   scaleX: 1,
   scaleY: 1,
   perspective: true,
-}
+})
 
 /** What the image tells the volume's passes, rewritten each image — nothing is allocated — and let go when the image is encoded: no
  *  GPU object is held past it. */
