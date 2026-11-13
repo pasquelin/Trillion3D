@@ -310,12 +310,13 @@ const VSM_TIGHT_BOX_WGSL = wgslBlock(
 }`,
 )
 
-/** A cluster's tight box where it has one (`vsmTightBox`): a skin's cluster that wears no offset, no
+/** A cluster's tight box where it has one (`vsmTightBox`): a skin's cluster that deforms now — one at
+ *  rest, cached as any still caster, weighs none and costs one test —, that wears no offset, no
  *  displacement and no voxels, of a placement of its own; in a session that draws copies of models'
  *  instances, none (`copies`), each copy's cluster bounded as its whole box is. */
 const tightText = (copies: boolean) => `
  var tightBox=array<vec4f,2>(vec4f(0.0),vec4f(1.0));
- let tightened=${copies ? 'false' : `!worldPlaced(w)&&record.wpo==0u&&!tessellated&&(record.flags&${FLAG_VOXEL}u)==0u&&vsmTightBox(w,lo,hi,reach,high,low,axes,&tightBox)`};`
+ let tightened=${copies ? 'false' : `(flags&VSM_RENDER_CAND_DEFORMING)!=0u&&!worldPlaced(w)&&record.wpo==0u&&!tessellated&&(record.flags&${FLAG_VOXEL}u)==0u&&vsmTightBox(w,lo,hi,reach,high,low,axes,&tightBox)`};`
 
 /** The binding of the placements' records in the candidates of a session that draws copies of
  *  models' instances that fade (`copyCullWgsl.ts`): a session that draws none binds none. */
