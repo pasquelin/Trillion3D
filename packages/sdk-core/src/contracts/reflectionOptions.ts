@@ -140,7 +140,7 @@ import {
  * reconstruction reads (the level's count times the scale, at most 64). A global bias on every surface's roughness
  * (`reflectionSmoothBias`, 0.1, 0: none; DEVIATION, declared: the reference's default is none. Measured on long-district's pane of roughness 0.05: its lobe, one ray a pixel, frays every edge it mirrors and washes out a
  * facade's bars wherever the history is short; at 0.1 the bars show, the still image's drift falls from 0.17 % to 0.02 %, the cost stays within the noise, a lacquered floor of 0.03 holds as well, and a map of gloss between 0.02 and
- * 0.046 draws one width) pulls the smoother lobes of the rays toward a mirror, a smoothstep up to the bias. The accumulation, the lights' highlights, traced translucency and the hit lighting's later bounces read the material's roughness.
+ * 0.046 draws one width) pulls the smoother lobes of the rays toward a mirror, a smoothstep up to the bias; the accumulation and the last filter read the lobe so traced. The lights' highlights, traced translucency and the hit lighting's later bounces read the material's roughness.
  *
  * THE LOOK of the light a surface reflects, two art-direction knobs of the final composite (`reflectionContrast`, from 0.001 to 1, 1 by default;
  * `reflectionSpecularScale`, 0 or more, 1 by default: neither is physically correct, both are best left at 1): the light a pixel reflects, the rays' answer
@@ -431,7 +431,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  reference has none, 0: none): above 0, a roughness under the bias is pulled toward a mirror
      *  by a smoothstep (a roughness at or over the bias is kept), so 1 makes the lobes of every
      *  surface sharper; it applies to the lobe that is traced, its tile test, its rays, its
-     *  reconstruction and its filter alike, not to the accumulation, the lights' highlights, traced
+     *  reconstruction, its accumulation and its filter alike, not to the lights' highlights, traced
      *  translucency or the hit lighting's later bounces. Takes a finite number of at least 0.
      *  @defaultValue 0.1 */
     reflectionSmoothBias: nonNegative('reflectionSmoothBias', 0.1),
@@ -451,9 +451,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  the radius of the reconstruction keeps the surface's own roughness. Takes a finite number
      *  above 0. @defaultValue 1 */
     reflectionReconstructionRoughnessScale: positive('reflectionReconstructionRoughnessScale', 1),
-    /** Whether a last filter blurs a pixel whose history is short by the pixels round it, across
-     *  the surface (on by default; it is a part of the temporal pass, so it does nothing while
-     *  reflectionTemporal is off). @defaultValue true */
+    /** Whether a last filter blurs a pixel whose history is young or noisy by the pixels round it,
+     *  across the surface (on by default; it is a part of the temporal pass, so it does nothing
+     *  while reflectionTemporal is off). @defaultValue true */
     reflectionBilateralFilter: flag('reflectionBilateralFilter', true),
     /** Pixels: the most that filter reaches (8 by default); within it, the footprint on the screen
      *  of the lobe a pixel traces, or, while its history is young, this radius over the square root
