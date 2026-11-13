@@ -1,5 +1,5 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { drawnFor, postedTask } from '../scheduling.ts'
+import { drawnFor, drawsLoopFrame, postedTask } from '../scheduling.ts'
 
 /**
  * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
@@ -69,9 +69,11 @@ export function createExplorerFrameScheduler(inputs: {
     answer.catch(() => {})
     consumed = consumed.then(() => answer.then(() => void inFlight--, fail))
   }
-  /** A frame drawn, its feedback asked where a slot is free. */
+  const renderInTick = () => inputs.render(false)
+  const renderAfterUpdate = () => inputs.render(true)
+  /** A frame drawn as the loop's (`drawsLoopFrame`), its feedback asked where a slot is free. */
   const drawFrame = (afterUpdate: boolean) => {
-    inputs.render(afterUpdate)
+    drawsLoopFrame(afterUpdate ? renderAfterUpdate : renderInTick)
     if (inFlight < FRAMES_IN_FLIGHT) ask()
   }
   const drawAfterUpdate = () => drawFrame(true)

@@ -309,8 +309,8 @@ export function backendTiming(rt: WebgpuPagesRuntime) {
     cpuStep(step, ms) {
       hostCpuStep(rt, step, ms)
     },
-    frameCpuMs(ms) {
-      rt.views.main.scale.noteCpu(ms)
+    frameCpuMs(ms, leadMs) {
+      rt.views.main.scale.noteCpu(leadMs)
       rt.timing.logFrame?.(ms, rt.views.main.scale.frameIntervalMs)
       fileFrameTimeOf(rt, ms)
     },

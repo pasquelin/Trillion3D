@@ -1,4 +1,5 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
+import { loopTickInto } from '../scheduling.ts'
 import type { CameraPose } from '../../../../sdk-core/src/contracts/base.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { emitExplorerFrameDiagnostic } from '../../diagnostic/world/frameDiagnostic.ts'
@@ -41,9 +42,12 @@ export function createExplorerRender(session: ExplorerRenderSession, inputs: Inp
   const { scope, diagnosticChannel, diagnose } = session
   const { check, followCells, guides, state, engine, lookAtTarget, setPose } = inputs
   const { streaming, frameBudget, drawFrame, fillMetrics, metricsScratch, profiler } = inputs
+  /** The tick the loop's frame was given for, ms; NaN for a frame drawn outside the loop. */
+  const tick = new Float64Array(1)
   const render = (pose?: CameraPose): FrameMetrics => {
     check()
     const frameNumber = ++state.frame
+    loopTickInto(tick)
     const start = cpuNow()
     if (pose) setPose(pose)
     guides?.follow() // no integration: it spends none of the budget
@@ -64,7 +68,14 @@ export function createExplorerRender(session: ExplorerRenderSession, inputs: Inp
     const stream = fillMetrics()
     const frameEnd = cpuNow()
     metricsScratch.cpuFrameMs = frameEnd - start
-    engine.frameCpuMs(metricsScratch.cpuFrameMs)
+    // The frame's lead, from its tick to its script's end: the loop's frame begins after the
+    // callbacks before its own — after its tick's rendering update where it is drawn after it —,
+    // and its work with it; a frame outside the loop leads by its script.
+    const fromTick = frameEnd - tick[0]
+    engine.frameCpuMs(
+      metricsScratch.cpuFrameMs,
+      fromTick > metricsScratch.cpuFrameMs ? fromTick : metricsScratch.cpuFrameMs,
+    )
     if (debugMode()) profiler.record(metricsScratch) // the frame report is a debug tool
     const { pageIdByUrl, streamer } = inputs
     emitExplorerFrameDiagnostic({

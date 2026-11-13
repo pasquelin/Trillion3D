@@ -1,6 +1,7 @@
 // A frame of `createExplorerRender`: the engine's error is the caller's, the followed guides move
 // once before it draws within the frame's budget, and the frame report files only in debug mode.
-// The triangles a frame submitted are the engine's own count, `totalSubmittedTriangles`.
+// The triangles a frame submitted are the engine's own count, `totalSubmittedTriangles`. The loop's
+// frame files its lead from its tick, a frame outside the loop its script.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerRender } from './render.ts'
@@ -9,6 +10,8 @@ import { createDiagnosticChannel } from '../../diagnostic/events/channel.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { setDebugMode } from '../../session/host/debugMode.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
+import { drawnFor, drawsLoopFrame } from '../scheduling.ts'
 
 /** A minimal set of inputs for `createExplorerRender`: mute draw, diagnostic off, audit
  *  off (debug mode off). Only the engine count varies. */
@@ -18,12 +21,13 @@ function harness(options: {
   fails?: boolean
   drawFails?: boolean
   recorded?: unknown[]
+  filed?: number[][]
 }) {
   const note = (step: string) => void options.order?.push(step)
   const engine = {
     id: 'test-backend',
     cpuStep() {},
-    frameCpuMs() {},
+    frameCpuMs: (...ms: number[]) => void options.filed?.push(ms),
   } as unknown as Engine
   const metricsScratch = { drawCalls: 0, totalSubmittedTriangles: null } as unknown as FrameMetrics
   const session = {
@@ -94,4 +98,18 @@ test('a frame is filed into the frame report only in debug mode', (t) => {
   setDebugMode(true)
   render()
   assert.equal(recorded.length, 1, 'in debug mode, the frame is filed')
+})
+
+// The pace's CPU reading and the device account's start are the frame's lead from its tick: the
+// loop's frame — drawn in its tick's callback after those before it, or in a task after the tick's
+// rendering update — begins its work past them. A frame outside the loop leads by its script, the
+// clock's frame time long past as a browser holds it between two updates.
+test('the loop’s frame files its lead from its tick, a frame outside the loop its script', () => {
+  const filed: number[][] = []
+  const { render } = harness({ filed })
+  drawsLoopFrame(() => drawnFor(cpuNow() - 40, render))
+  drawnFor(cpuNow() - 40, render)
+  const [[script, lead], [aside, asideLead]] = filed
+  assert.ok(lead >= 40 + script, `the loop's frame began 40 ms past its tick: ${lead} ms`)
+  assert.equal(asideLead, aside, 'a frame outside the loop leads by its script')
 })

@@ -154,8 +154,8 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * `scale`, a few frames late, null where the timer read none, the time of its visibility
  * passes and the time of its shadow raster's (`NO_TIMING` where there is none to fit); `edge`, the cut's
  * edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
- * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
- * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
+ * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU lead
+ * of the engine's image just drawn, from the loop's tick (`../schedule/render.ts`); `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples; `timesEvery`, whether it wants every
  * image's rather than one in twelve (`../framePace.ts` `timesEvery`); `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame

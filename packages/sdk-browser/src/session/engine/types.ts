@@ -141,8 +141,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   cpuStep(step: HostCpuStep, ms: number): void
   /** The host's share of the frame ended: the bounds it just sampled belong to this frame. */
   cpuFrameEnd(): void
-  /** The frame's CPU time, the number the stats corner shows (`FrameMetrics.cpuFrameMs`). */
-  frameCpuMs(ms: number): void
+  /** The frame's CPU time, the number the stats corner shows (`FrameMetrics.cpuFrameMs`), and its
+   *  lead, `leadMs`, from the loop's tick to its script's end — its script alone outside the loop
+   *  (`../../frame/schedule/render.ts`): the pace's CPU reading, the device account's start's. */
+  frameCpuMs(ms: number, leadMs: number): void
   /** What the transparent occlusion test rejected, and the depth it rejected against: the proof
    *  that no removed cluster would have written a pixel. */
   transparentOcclusionAudit(): Promise<
