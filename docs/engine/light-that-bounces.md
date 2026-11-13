@@ -157,7 +157,7 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
   bounce the light of steady ones.
 - Ray marched through global distance field from where screen lost it (two biases back) to range
-  radiance cache is trusted (`spLocalReach`); hit gives surface cache final light at point
+  radiance cache is trusted (`spLocalReachBiased`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
 - Radiance cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
   distance = ray end; never for a ray march stopped. Of the eight probes round the point, those on
@@ -165,6 +165,13 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   the wall. Each read as standing in the surface's plane: parallax correction balances only between
   probes on both sides of a point, and one side alone would brighten or darken by up to half. A
   probe the cell does not hold is left out, the others' weights renormalised.
+- The level a probe's rays trace to and read is drawn by the probe's number this image
+  (`spCacheDither`: its tile's blue noise, under 0.99), one for the reach, the read, the lobes it
+  leaves in the cache and its marks (made at nothing and at 0.99, so both levels are marked where a
+  level's edge fades). Where two levels share the answer each image's probes take one or the other
+  by its share and the pixels' history averages them. Drawn at nothing, a probe took the finer
+  level to its very edge: there its rays traced twice as far and read cells twice as wide, a line of
+  light round the eye at each level's edge that moved with it.
 - `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
   cache (`demandSurfaceCache`) as reflections do.
 

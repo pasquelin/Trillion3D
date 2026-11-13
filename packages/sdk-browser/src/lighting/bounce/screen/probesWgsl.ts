@@ -5,6 +5,7 @@ import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
 import { SURFACE_MODEL_MASK, MODEL_FLAG } from '../../../materials/surface/surfaceModelWord.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { CACHE_WORDS_WGSL } from '../cache/cacheWordsWgsl.ts'
+import { CACHE_DITHER_MOST } from '../gridWgsl.ts'
 import { PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.ts'
 
 /**
@@ -161,7 +162,8 @@ fn spProbeOrDead(atlas:vec2u)->SpProbe{
 
 /**
  * THE RANGE THE SCREEN IS TRUSTED TO, and the scene is traced over: the distance the radiance cache asks to be traced before it
- * is read (`spLocalReach`, `CacheCoverage.minTrace`: twice the diagonal of the cell of the finest level that covers the point),
+ * is read (`spLocalReachBiased`, `CacheCoverage.minTrace`: twice the diagonal of the cell of the level that covers the point, drawn
+ * by `random` where two levels share it: a probe's rays draw it with `spCacheDither`),
  * or the scene's limit where the cache is not read or covers none. A kernel names the bounce grid (`bounce`) beside this block.
  */
 export const spReach = wgslBlock(
@@ -171,6 +173,23 @@ export const spReach = wgslBlock(
  if(!spFlag(SP_FLAG_CACHE)){return spMaxTrace();}
  let cover=cacheCoverageBiased(P,bias,random);
  return select(spMaxTrace(),min(spMaxTrace(),cover.minTrace),cover.valid);
-}
-fn spLocalReach(P:vec3f)->f32{return spLocalReachBiased(P,0u,0.0);}`,
+}`,
+)
+
+/**
+ * THE NUMBER THE RADIANCE CACHE'S LEVEL OF A PROBE IS DRAWN WITH this image (`spCacheDither`, the `random` of `cacheCoverage`): the
+ * scalar blue noise of the tile the probe stands in (`spProbeTile`), one for all its rays — the reach they trace before the cache
+ * (`spLocalReachBiased`), the cache they read (`spCacheGatherFacing`, `spCacheGather`) and the lobes they leave in it —, so that where two
+ * levels share the answer (a level's edge, fading over a cell) each image's probes take one or the other by its share and the
+ * pixels' history averages them. Drawn at nothing, a probe took the finer level up to its very edge and the coarser past it: at
+ * the edge its rays traced twice as far and read cells twice as wide, a line of light round the eye at each level's edge, moving
+ * with it. Held under `SP_CACHE_DITHER_MOST` (the mask holds one): a level whole inside the cube is always read, and the cells a probe may
+ * read are the ones it marks (`MARK_PROBES_SHADER`: drawn at nothing and at that most). A kernel names the probes' pixels (`probePixels`)
+ * and the blue noise beside it.
+ */
+export const SP_CACHE_DITHER = wgslBlock(
+  'SP_CACHE_DITHER',
+  [],
+  `const SP_CACHE_DITHER_MOST:f32=${CACHE_DITHER_MOST};
+fn spCacheDither(index:u32)->f32{return min(blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.mode.w),SP_CACHE_DITHER_MOST);}`,
 )

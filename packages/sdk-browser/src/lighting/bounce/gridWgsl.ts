@@ -7,6 +7,10 @@ import { BOUNCE_GRID, BOUNCE_LEVEL } from './uniform.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /** The levels' uniform's types (`BounceGrid`, `BounceLevel`) and the count of levels the declared uniform holds (a cache uses `counts.y` of them). */
+/** The most the number a level is drawn with by (`cacheCoverage`'s `random`) reaches where a screen probe draws it (`spCacheDither`), and
+ *  the number its mark is made at besides nothing (`MARK_PROBES_SHADER`): under one, so that a level whole inside its cube is always read. */
+export const CACHE_DITHER_MOST = 0.99
+
 export const BOUNCE_GRID_STRUCTS_WGSL = wgslBlock(
   'BOUNCE_GRID_STRUCTS_WGSL',
   [],
