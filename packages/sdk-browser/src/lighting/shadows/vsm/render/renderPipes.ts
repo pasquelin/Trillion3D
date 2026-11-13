@@ -7,7 +7,7 @@ import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graph
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo, voxelWpo } from '../../../../visibility/shader/wpoSets.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
-import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
+import { heldPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBindings.ts'
 import {
@@ -17,7 +17,7 @@ import {
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
 import type { UniformSlots } from '../../../../session/memory/pools.ts'
-import { vsmComputePipe } from '../passKit.ts'
+import { vsmComputePipe, vsmProgramPipe } from '../passKit.ts'
 import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import {
   vsmBindGroupLayoutEntries,
@@ -281,9 +281,10 @@ function makeRaster(
   return { layout1, tiers }
 }
 
-/** Each device's raster pipelines, by the raster's text, made once a device. */
+/** Each device's raster pipelines, by the raster's text, made once a device and kept while a
+ *  render context holds them (`heldPipelines`): the text holds the session's cutouts and offsets. */
 const rasters = oncePerDevice((device: GPUDevice) =>
-  preparedPipelines(
+  heldPipelines(
     (source: RasterSource) => makeRaster(device, source),
     ({ code }) => code,
   ),
@@ -343,7 +344,7 @@ export function vsmSoftwarePipes(
     ],
   ]
   const pipe = (entry: string) =>
-    vsmComputePipe(device, `${RENDER_LABEL}.${entry}`, code, entry, groups)
+    vsmProgramPipe(device, `${RENDER_LABEL}.${entry}`, code, entry, groups)
   return {
     all: pipe(VSM_RENDER_SOFTWARE_ENTRY),
     ...(merged ? {} : { static: pipe(VSM_RENDER_SOFTWARE_STATIC_ENTRY) }),
