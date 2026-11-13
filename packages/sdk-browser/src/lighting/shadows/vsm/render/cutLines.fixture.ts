@@ -8,6 +8,14 @@ import { cutAt, cutsOf, type Cut } from '../../../../../../../bench/dawn/passes/
 import { withoutComments } from '../../../../../../math/src/wgsl/comments.fixture.ts'
 import { topLevelNames, unbalanced, unresolvedNames } from '../../../../gpu/core/wgslNames.fixture.ts'
 
+/** `code` without its cut lines (`cutsOf`), each a line of its own: the text the program shipped
+ *  before it carried them, byte for byte — what a pin of its text compares. */
+export const withoutCutLines = (code: string) =>
+  code
+    .split('\n')
+    .filter((line) => !cutsOf(line).length)
+    .join('\n')
+
 const DECLARED = /\b(?:let|var|const)\s+(\w+)/g
 
 /** The names a block's text declares with `let`, `var` or `const`. */
