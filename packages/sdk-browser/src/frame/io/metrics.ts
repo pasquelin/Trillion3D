@@ -64,6 +64,7 @@ import { disposeSampledDebug } from '../../lighting/manyLightsSampled/debug/fram
 import { disposeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import { disposeSubsurfaceDebug } from '../../lighting/subsurface/visualize.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
+import { restFrameRecords } from '../frameRecord.ts'
 
 /** Geometry bytes beside the page pool: the float pool's three lists. */
 export function vertexBytesOf(
@@ -433,6 +434,8 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
         closing = cache?.dispose()
       },
       () => device && destroyAllRetired(device),
+      // What the frames wrote in place at the modules' top names this session no more.
+      restFrameRecords,
       ({ diag }) => diag.drainTraceNow(),
     ]),
   )

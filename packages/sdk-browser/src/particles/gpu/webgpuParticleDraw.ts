@@ -22,6 +22,7 @@ import type { Placement } from './arenas.ts'
 import type { Range } from './arenaSpace.ts'
 import { headAt } from './arena.ts'
 import { drawGroup, drawLayout } from './drawGroups.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What the draw keeps in a pool's step state: its place in its arena (`Placement`), its words, its
  *  group with the depth and its arena's stamp it was made on (none: made again at the next
@@ -47,7 +48,7 @@ export type DrawState = PictureHold &
     vertices: number
   }
 
-const drawTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
 const drawTargets: GPURenderPassColorAttachment[] = [drawTarget]
 const DRAW_PASS: GPURenderPassDescriptor = {
   label: PARTICLE_DRAW_PASS,
