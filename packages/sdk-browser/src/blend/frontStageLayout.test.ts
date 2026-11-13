@@ -5,17 +5,19 @@
 // group's four storage textures, beside which the lit front layer's tile mask was a fifth.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blendFrontShader } from './frontStageWgsl.ts'
+import { blendFrontShader, blendFrontSplitShader } from './frontStageWgsl.ts'
 import { readByRadianceMark } from './radianceMarkStage.ts'
 import { BLEND_SHADERS } from '../gpu/core/engineShaders.blend.fixture.ts'
 
-/** Each front stage's text by a name: every output, plain and cutting the water's surface, and the
- *  shipped ones with graphs and the view's plane (`BLEND_SHADERS`). */
+/** Each front stage's text by a name: every output, plain and cutting the water's surface, the lit
+ *  layer drawn in two passes, and the shipped ones with graphs and the view's plane (`BLEND_SHADERS`). */
 const TEXTS: [string, string][] = [
   ...([0, 1, 2, 3] as const).flatMap((outputs): [string, string][] => [
     [`front ${outputs}`, blendFrontShader(outputs)],
     [`front ${outputs} cut`, blendFrontShader(outputs, undefined, [], undefined, true)],
   ]),
+  ['front 3 split', blendFrontSplitShader()],
+  ['front 3 split cut', blendFrontSplitShader(undefined, [], undefined, true)],
   ...Object.entries(BLEND_SHADERS).filter(([name]) => name.startsWith('FRONT_STAGE')),
 ]
 
