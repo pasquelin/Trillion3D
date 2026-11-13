@@ -61,6 +61,27 @@ test('a body that stops in the middle fails after a wait; one that keeps coming 
   assert.equal((rest.error as DOMException | undefined)?.name, 'TimeoutError')
 })
 
+test("a long body's waits are each taken off by their own end: none piles onto one signal", async (t) => {
+  const time = activityWaits(t)
+  let body!: ReadableStreamDefaultController<Uint8Array>
+  t.mock.method(globalThis, 'fetch', async () => {
+    const stream = new ReadableStream<Uint8Array>({ start: (control) => void (body = control) })
+    return new Response(stream, { status: 200 })
+  })
+  const bytes = watched((await checked(URL_, undefined, 1)).arrayBuffer())
+  for (let chunk = 0; chunk < 3; chunk++) {
+    body.enqueue(new Uint8Array([chunk]))
+    await turn()
+    await time.elapse()
+  }
+  body.close()
+  await turn()
+  assert.deepEqual([bytes.settled, bytes.error], [true, undefined])
+  assert.ok(time.ends.length > 3, 'a wait armed again after each one a byte came in')
+  assert.equal(new Set(time.ends).size, time.ends.length, 'each wait its own end')
+  assert.ok(time.ends.at(-1)!.aborted, 'the last one taken off as the body ends')
+})
+
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {
   const time = activityWaits(t)
   t.mock.method(globalThis, 'fetch', silentFetch)
