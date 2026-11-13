@@ -11,11 +11,12 @@ import { near } from '../../../../math/src/float/near.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { codeStepOf, quantizationError } from './colorSpaceWgsl.ts'
+import { codeStepOf } from './colorSpaceWgsl.ts'
 import {
   GUIDE_FORMATS as FORMATS,
   type GuideFormat,
   gridStepAt as stepAt,
+  guideErrorOf,
 } from './guide.fixture.ts'
 import { REJECT_SHADING_STRIDE } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
@@ -164,7 +165,6 @@ test('the 16-bit program keeps the shading history in 32 bits — read, blended 
 })
 
 test('the history’s error the rejection widens by is its store’s step in the measurement space, and in 16 bits the program’s own rounding besides', () => {
-  const rounding = 10 * 2 ** -11
   for (const format of FORMATS)
     for (const half of [false, true]) {
       const { guideError } = shaderRun<{ guideError: (m: number[]) => number[] }>(
@@ -174,14 +174,7 @@ test('the history’s error the rejection widens by is its store’s step in the
         { vec3h: builtins.vec3f },
       )
       const m = [0.0025, 0.25, 0.81]
-      // A code's distance for the ten-bit channels; for a half float at most `2^-10` of the value.
-      const step = Math.fround(codeStepOf(format)),
-        relative = quantizationError(format)
-      const expected = m.map((v) =>
-        format === 'rgb10a2unorm'
-          ? step * (2 * Math.sqrt(v) + step) + (half ? rounding * v : 0)
-          : Math.fround(relative * (2 + relative) + (half ? rounding : 0)) * v,
-      )
+      const expected = m.map((v) => guideErrorOf(format, v, half))
       // To the nine digits the shader's literals are written with: a share of each value.
       const error = guideError(m)
       for (const [at, value] of expected.entries())
