@@ -46,10 +46,9 @@ test("a record's hook run twice gives its row back once: the other wearer keeps 
 })
 
 test("a record the page lets go of, never disposed — a closed world's —, gives its row back as it is collected", async () => {
+  // Whichever row it takes — the other tests' records let go free theirs as they are collected.
   const row = (() => holdSubsurfaceProfile(record(), { meanFreePathDistance: 0.47 }))()
-  assert.equal(row, registeredSubsurfaceProfiles().profiles.length, 'the last row')
-  assert.ok(
-    await collectUntil(() => registeredSubsurfaceProfiles().profiles.length < row, 20, 5),
-    'its row freed, the table shrunk past it',
-  )
+  const worn = () => registeredSubsurfaceProfiles().profiles[row - 1]?.meanFreePathDistance
+  assert.equal(worn(), 0.47)
+  assert.ok(await collectUntil(() => worn() !== 0.47, 20, 5), 'its row freed')
 })
