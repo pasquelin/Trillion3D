@@ -51,8 +51,16 @@ own instrument, today's: `bench/dawn/`, and its Node browser's file reads and wo
 `bench/kit/` (`fileFetch.ts`, `worker.ts`, `workerBoot.ts`, `answers.ts`). A site page given by its
 path loads its assets beside itself, as before. The in-browser compiler's module
 (`trillion3d-compiler.wasm`) is built, never committed: an export has none. A frame begins once the
-files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`), the
-same frame seeing the same answers on every play; a page's script that waits on its world's own time
+files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`), and
+the device's — programs compiled aside, maps, work done (`bench/dawn/machine/deviceAnswers.ts`,
+`BENCH_DEVICE_ANSWERS` past 120 s; a `BENCH_FED` run lets its frames in flight overlap instead)
+—, the same frame seeing the same answers on every play. A ghost run's worlds play on the engine's
+deterministic mode (`fixedTimeStep` of the display's 8.33 ms, `BENCH_FIXED_STEP_MS`, said on the
+play's first lines), paused while the bench's clock stands (`bench/dawn/capture/stand.ts`): a
+cell's merge, a geometry turned static, the distance field's updates and the frame's main-thread
+budget then read its frames, never the wall clock; a path drawn at another rate is refused
+(`BENCH_GHOST_STEP`).
+A page's script that waits on its world's own time
 (`await` of a few seconds through `world.onFrame`) runs to its end once its loads have landed, at a
 running clock, a counted and printed number of frames the same at every play, refused by name past
 1200 (`bench/dawn/page/pageScript.ts`). `BENCH_QUALITY` pins the preset over the page's (a preset's name, or `auto`: the

@@ -17,6 +17,7 @@ import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { finishScript } from '../page/pageScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 import { qualityLevels, type PlayQuality } from './benchQuality.ts'
+import { GHOST_STEP_MS } from './ghostOptions.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -42,6 +43,15 @@ export async function openPlay(options: BenchOptions) {
     // A ghost's reference keeps its depth where a window's mask reads it: the engine's depth
     // targets watched from before its session makes them.
     if (options.ghost) watchDepth()
+  }
+  // A ghost run's worlds are made on the engine's deterministic mode, its step the display's
+  // (`GHOST_STEP_MS`, `../page/benchWorld.ts`), and stand while the bench's clock does
+  // (`../capture/stand.ts`): two plays draw one image at each frame.
+  if (options.ghost !== null) {
+    process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS)
+    console.error(
+      `[bench] deterministic mode: the world lives ${GHOST_STEP_MS.toFixed(2)} ms a frame (fixedTimeStep), standing while the bench's clock stands; every answer of the device lands before the next frame`,
+    )
   }
   const opened = performance.now()
   const ran = await runPage(options.file, options.engine.root, page.scripts)

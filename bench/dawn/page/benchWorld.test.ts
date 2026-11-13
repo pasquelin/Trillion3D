@@ -38,3 +38,18 @@ test('the settings BENCH_WORLD names hold over the page’s and the levels; a gr
     message: 'BENCH_WORLD: the world has no setting group nothing',
   })
 })
+
+test('a run that asks the deterministic mode makes the world on its step, a page’s own step holding over it', () => {
+  const asked: Record<string, unknown>[] = []
+  const keep = (_target: unknown, options: Record<string, unknown>) => (
+    asked.push(options),
+    make(_target, options)
+  )
+  benchWorld(keep, ['view', {}], { BENCH_FIXED_STEP_MS: String(1000 / 120) })
+  benchWorld(keep, ['view', { fixedTimeStep: 20 }], { BENCH_FIXED_STEP_MS: '8' })
+  benchWorld(keep, ['view', {}], {})
+  assert.deepEqual(
+    asked.map(({ fixedTimeStep }) => fixedTimeStep),
+    [1000 / 120, 20, undefined],
+  )
+})
