@@ -327,7 +327,7 @@ function projectionContext(
 const hairLightIds: string[] = []
 
 /** The lights of the context as the translucent object shadows read them, refilled by each image that has any. */
-const translucentLights: { light: ProjectedLight['light']; mapId: number }[] = []
+const translucentLights: { light: ProjectedLight['light']; mapId: number }[] = frameRecord([])
 
 /** The shadows laid into the masks beside the projection (`MaskContributor`), refilled by each image. */
 const contributors: MaskContributor[] = []

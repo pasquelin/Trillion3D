@@ -22,6 +22,7 @@ import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { vsmNinthStorage } from '../resources.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /**
  * The draw distances the casters take (`VsmRenderScene.drawDistance`): the view's factor, the
@@ -69,12 +70,12 @@ function followShadowSettings(rt: WebgpuPagesRuntime) {
 const shadows = {} as ShadowValues
 /** The light store before any plan's note: no light, its counts unknown. */
 const NO_LIGHTS: VsmMovedLights = { slotOf: () => -1, revision: [], membersEpoch: Number.NaN }
-const moves: VsmShadowMoves = {
+const moves: VsmShadowMoves = frameRecord({
   lights: NO_LIGHTS,
   settings: Number.NaN,
   casters: true,
   texels: Number.NaN,
-}
+})
 const mapSettings = {
   ...{ shadows, frame: 0, sceneFrame: 0 },
   ...{ dof: noDofBias(), firstPerson: { active: false } },

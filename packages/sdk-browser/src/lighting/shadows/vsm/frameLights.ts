@@ -30,17 +30,21 @@ import type { VsmMapIds } from './mapIds.ts'
 import type { VsmFrameState } from './frameState.ts'
 import type { VsmFrameLight, VsmLightAllocation } from './frameSetup.ts'
 import { cascadeMapCount } from './frame/vsmDense.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 // The frame's suns and their clipmaps, its local lights and their setups, side by side.
-const suns: SceneLight[] = []
-const clipmaps: VsmClipmap[] = []
-const locals: SceneLight[] = []
-const setups: VsmLocalLightSetup[] = []
+const suns: SceneLight[] = frameRecord([])
+const clipmaps: VsmClipmap[] = frameRecord([])
+const locals: SceneLight[] = frameRecord([])
+const setups: VsmLocalLightSetup[] = frameRecord([])
 // The plan's lights, rebuilt in place: a plan lives until its frame ends. Its records are held
 // across frames (`allocationRecords`), each rewritten whole when a light takes it.
-const allocationScratch: VsmLightAllocation[] = []
-const allocationRecords: VsmLightAllocation[] = []
-const lightIds = { ids: undefined as unknown as VsmMapIds, allocations: allocationScratch }
+const allocationScratch: VsmLightAllocation[] = frameRecord([])
+const allocationRecords: VsmLightAllocation[] = frameRecord([])
+const lightIds = frameRecord({
+  ids: undefined as unknown as VsmMapIds,
+  allocations: allocationScratch,
+})
 // The local lights' input and views, rewritten for each light: the setup keeps neither. One input a
 // kind, each holding what its kind's maps are cut by.
 const localViews: ReturnType<typeof vsmLocalViewData>[] = []

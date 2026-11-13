@@ -30,6 +30,7 @@ import { allocateFrameLights } from './frameLights.ts'
 import { uploadFilterableHistory, uploadNextMaps, uploadProjectionData } from './frameUploads.ts'
 import { vsmShadowed } from './seenLights.ts'
 import { recordOcclusionView } from './occlusion/occlusionView.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** One scene light handed to the frame. */
 export interface VsmFrameLight {
@@ -102,9 +103,9 @@ export interface VsmFramePlan {
 }
 
 // The frame's light lists of `planVirtualShadowFrame`, emptied at each call.
-const castingScratch: VsmFrameLight[] = []
+const castingScratch: VsmFrameLight[] = frameRecord([])
 // The plan's channel order and its suns' first-person clipmaps, rebuilt in place by each call.
-const projectedScratch: VsmLightAllocation[] = []
+const projectedScratch: VsmLightAllocation[] = frameRecord([])
 const firstPersonScratch = new Map<string, number>()
 
 /** Packs every map's table into the page table's blocks (`tableBlocks.ts`) — the suns' first, then the
