@@ -3,6 +3,9 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { CAMERA_MOTION_WGSL } from './nearestSurfaceWgsl.ts'
 import { TILE_CLAMP_WGSL } from './tileWgsl.ts'
 import { CLOSEST_TEXEL_WGSL, REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
+import { TRANSLUCENCY_WGSL, layersRead } from './translucencyWgsl.ts'
+import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
+import { DISTORTION_SCALE } from '../../blend/distortionFudge.ts'
 
 /**
  * The reprojection vector of render texel `n`, the velocity dilated (`dilatedVector`): the velocity
@@ -22,6 +25,67 @@ fn dilatedVector(n:vec2i)->vec2f{
  let word=textureLoad(vectors,q,0).r;
  if(hasOwnMotion(word)||all(offset==vec2i(0))){return decodeVector(word);}
  return cameraOnlyMotion(screenOfTexel(n),textureLoad(depth,q,0));
+}`,
+)
+
+/** How far apart, in render pixels on an axis, the layers' own motion must be from the scene's
+ *  behind them for a pixel to follow it: a 64th, past the motion's rounding in the vectors' codec
+ *  and in the layers' half floats at the speeds where it matters. */
+export const LAYER_APART = 1 / 64
+
+/**
+ * THE VECTOR A PIXEL'S HISTORY FOLLOWS (`followedVector`) at render texel `n`, read by the passes
+ * that bind beside the dilated vector's textures the image `current`, the translucency
+ * `translucency`, the layers' motion `layerMotion` and the distortion's offsets
+ * `distortionOffsets`: the reprojection, which writes it in the field the history update reads, and
+ * the shading rejection, which brings its histories along it. One rule:
+ * - the scene a pixel shows is the one at `seen`: through a refracting layer, the texel the
+ *   distortion's offsets moved the pixel to (`refractedTexel`, as `distortedScene` reads it), else
+ *   the pixel's own; its vector is the dilated one there (`dilatedVector`);
+ * - where the layers' light holds more than half of the pixel's perceptual luma
+ *   (`translucencyRatio`) and the nearest layer over it drew a motion of its own more than
+ *   `LAYER_APART` from the scene's (`layerMotionAt`), the history follows the layer (`layered`);
+ *   where the layer's light holds less, it follows the scene and the layer's motion is told apart
+ *   (`astray`: the shading rejection reads the light the layers add sharp there, and lifts no clamp
+ *   by its share).
+ * In an image where neither the camera nor a placement moved, the uniform's layers' words are 0
+ * (`TaaView.layers`, `writeLayers`): the vector is the dilated one at the pixel, read as before,
+ * nothing else loaded. A particle draws no motion of its own: under one, the scene's.
+ */
+export const FOLLOWED_VECTOR_WGSL = wgslBlock(
+  'FOLLOWED_VECTOR_WGSL',
+  [DILATED_VECTOR_WGSL, TRANSLUCENCY_WGSL, layersRead(true, '').uses, layersRead(false, '').uses],
+  `
+struct TaaFollowed{vector:vec2f,seen:vec2i,layered:bool,astray:bool}
+fn refractedTexel(n:vec2i)->vec2i{
+ let o=textureLoad(distortionOffsets,n,0);
+ let moved=vec2f(n)+0.5+(o.rg-o.ba)*(view.render.xy/${DISTORTION_SCALE}.0);
+ if(any(moved<vec2f(0.5))||any(moved>view.render.xy-vec2f(0.5))){return n;}
+ return vec2i(floor(moved));
+}
+fn layerMotionAt(n:vec2i)->vec3f{
+ let m=textureLoad(layerMotion,n,0).rg;
+ if(m.x>=${NO_LAYER_MOTION}.0){return vec3f(0.0);}
+ return vec3f(screenVelocity(m),1.0);
+}
+fn layersShareAt(n:vec2i)->f32{
+ var lay:vec4f;
+ if(view.resurrection.z>0.0){lay=${layersRead(true, 'n').text};}else{lay=${layersRead(false, 'n').text};}
+ return translucencyRatio(textureLoad(current,n,0).rgb,lay);
+}
+fn followedVector(n:vec2i)->TaaFollowed{
+ if(view.layers.x==0.0&&view.layers.y==0.0){return TaaFollowed(dilatedVector(n),n,false,false);}
+ var seen=n;
+ if(view.layers.y!=0.0){seen=refractedTexel(n);}
+ let behind=dilatedVector(seen);
+ if(view.layers.x!=0.0){
+  let own=layerMotionAt(n);
+  if(own.z!=0.0&&any(abs(pixelVelocity(own.xy-behind))>vec2f(${wgslF32(LAYER_APART)}))){
+   let holds=layersShareAt(n)>0.5;
+   return TaaFollowed(select(behind,own.xy,holds),seen,holds,!holds);
+  }
+ }
+ return TaaFollowed(behind,seen,false,false);
 }`,
 )
 

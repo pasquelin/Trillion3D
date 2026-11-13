@@ -231,7 +231,9 @@ const rejectionBindingsText = (guideFormat: GPUTextureFormat) => {
 @group(0) @binding(${B.field}) var fieldOut:texture_storage_2d_array<${FIELD_FORMAT},write>;
 @group(0) @binding(${B.prevFlicker}) var prevFlicker:texture_2d<f32>;
 @group(0) @binding(${B.measuredLuma}) var measuredLuma:texture_2d<f32>;
-@group(0) @binding(${B.flickerOut}) var flickerOut:texture_storage_2d<${FLICKER_FORMAT},write>;`
+@group(0) @binding(${B.flickerOut}) var flickerOut:texture_storage_2d<${FLICKER_FORMAT},write>;
+@group(0) @binding(${B.layerMotion}) var layerMotion:texture_2d<f32>;
+@group(0) @binding(${B.distortion}) var distortionOffsets:texture_2d<f32>;`
 }
 
 /** The thin geometry detection's history relaxation weight, which the
