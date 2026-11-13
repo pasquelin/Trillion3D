@@ -2,10 +2,12 @@
 //! each vertex of every page, at the position it decodes to, lies in the ball of every joint that
 //! moves it (`drawn_balls`) — one a coarser level's solve placed, one a coarse grid moved, one the
 //! skinned weld kept —, where the balls of the source's rest positions miss some.
+use crate::compiler::pages::record::encode_page;
 use crate::compiler::primitive::climb::Assembly;
 use crate::compiler::primitive::dag::{build_dag_primitive, DagInputs};
 use crate::compiler::primitive::MeshShaping;
 use crate::dag::{InputRules, SkinnedWeld};
+use crate::support::perf::JobPhases;
 use crate::tests::fixtures::grid_indices;
 use std::sync::Mutex;
 use trillion3d_math::vector::vec3::point;
@@ -41,11 +43,10 @@ fn bowl() -> (Vec<f32>, Vec<u32>) {
 /// A skin of `vertices` vertices, each moved by one joint, `joint` of it, at full weight: a joint
 /// that moves one vertex has that point for its rest ball, so any vertex drawn off it shows.
 fn one_joint_each(vertices: usize, joint: impl Fn(usize) -> u32) -> Deformation {
+    let joints = (0..vertices).flat_map(|v| [joint(v), 0, 0, 0]);
+    let weights = (0..vertices).flat_map(|_| [1.0, 0.0, 0.0, 0.0]);
     Deformation {
-        skin: Some((
-            (0..vertices).flat_map(|v| [joint(v), 0, 0, 0]).collect(),
-            (0..vertices).flat_map(|_| [1.0, 0.0, 0.0, 0.0]).collect(),
-        )),
+        skin: Some((joints.collect(), weights.collect())),
         influences: 4,
         targets: Vec::new(),
         soft_source: None,
@@ -79,8 +80,7 @@ fn build(
     let carried: Vec<&Attribute> = bones.iter().collect();
     let pages = Mutex::new(Vec::new());
     let encode = |slice: &[u32], pos: &[f32], carried: &[&_], origin: &[u32], grid| {
-        let deformed = (deformation, origin);
-        let page = crate::compiler::pages::record::encode_page(slice, (pos, carried), deformed, grid);
+        let page = encode_page(slice, (pos, carried), (deformation, origin), grid);
         if let Ok((_, bytes)) = &page {
             pages.lock().expect("pages").push(bytes.clone());
         }
@@ -103,7 +103,7 @@ fn build(
         collides: false,
         traced: Default::default(),
     };
-    let pool = crate::support::perf::JobPhases::default().pool(threads).expect("pool");
+    let pool = JobPhases::default().pool(threads).expect("pool");
     let arrays = (positions, &carried[..], triangles);
     let built = pool.install(|| {
         build_dag_primitive(&o, arrays, inputs, Assembly::default(), &encode)
@@ -148,7 +148,8 @@ fn outside(pages: &[Vec<u8>], balls: &[[f64; 4]]) -> usize {
 fn source_balls(positions: &[f32], d: &Deformation) -> Vec<[f64; 4]> {
     let (joints, weights) = d.skin.as_ref().expect("a skin");
     let vertices = 0..(positions.len() / 3) as u32;
-    joint_balls(positions, vertices, |v| v as usize, (joints, weights, d.influences))
+    let rows = (&joints[..], &weights[..], d.influences);
+    joint_balls(positions, vertices, |v| v as usize, rows)
 }
 
 /// Every float of `balls`, as bits.
@@ -166,13 +167,16 @@ fn a_solved_vertex_of_a_coarser_level_lies_in_the_balls_of_its_joints() {
     let positions = PageGrid::at(FINE).decoded(&positions);
     let deformation = one_joint_each(SIDE * SIDE, |v| v as u32);
     let mesh = (&positions[..], &triangles[..]);
-    let paged = build("solved", mesh, &deformation, (true, FINE, InputRules::default(), 8));
-    assert!(paged.levels.iter().any(|&level| level > 0), "a coarser level");
-    let source = source_balls(&positions, &deformation);
-    assert!(outside(&paged.pages, &source) > 0, "a placed vertex off its source's ball");
+    let how = |threads| (true, FINE, InputRules::default(), threads);
+    let paged = build("solved", mesh, &deformation, how(8));
+    let coarser = paged.levels.iter().any(|&level| level > 0);
+    assert!(coarser, "a coarser level");
+    let missed = outside(&paged.pages, &source_balls(&positions, &deformation));
+    assert!(missed > 0, "a placed vertex off its source's ball");
     assert_eq!(outside(&paged.pages, &paged.balls), 0);
-    let serial = build("serial", mesh, &deformation, (true, FINE, InputRules::default(), 1));
-    assert_eq!(bits(&serial.balls), bits(&paged.balls), "one thread and eight");
+    let serial = build("serial", mesh, &deformation, how(1));
+    let (one, eight) = (bits(&serial.balls), bits(&paged.balls));
+    assert_eq!(one, eight, "one thread and eight");
 }
 
 // Behaviour: on a grid coarser than the mesh — cells of 4 cm, the vertices 10 cm apart — every
@@ -183,9 +187,10 @@ fn a_coarse_grid_keeps_every_decoded_vertex_in_the_balls_of_its_joints() {
     let (positions, triangles) = bowl();
     let deformation = one_joint_each(SIDE * SIDE, |v| v as u32);
     let mesh = (&positions[..], &triangles[..]);
-    let paged = build("coarse", mesh, &deformation, (false, COARSE, InputRules::default(), 8));
-    let source = source_balls(&positions, &deformation);
-    assert!(outside(&paged.pages, &source) > 0, "a vertex the grid moved off its ball");
+    let how = (false, COARSE, InputRules::default(), 8);
+    let paged = build("coarse", mesh, &deformation, how);
+    let missed = outside(&paged.pages, &source_balls(&positions, &deformation));
+    assert!(missed > 0, "a vertex the grid moved off its ball");
     assert_eq!(outside(&paged.pages, &paged.balls), 0);
 }
 
@@ -208,14 +213,16 @@ fn a_welded_corner_draws_its_vertex_in_the_balls_of_its_joints() {
     }
     let positions = PageGrid::at(FINE).decoded(&positions);
     let mut triangles = grid_indices(SEAM, SIDE - 1, |x, z| (z * SIDE + x) as u32);
-    triangles.extend(grid_indices(SIDE - 1 - SEAM, SIDE - 1, |x, z| match x {
+    let right = |x: usize, z: usize| match x {
         0 => (count + z) as u32,
         x => (seam(z) + x) as u32,
-    }));
-    let deformation = one_joint_each(count + SIDE, |v| match v.checked_sub(count) {
+    };
+    triangles.extend(grid_indices(SIDE - 1 - SEAM, SIDE - 1, right));
+    let joint = |v: usize| match v.checked_sub(count) {
         Some(z) => seam(z) as u32,
         None => v as u32,
-    });
+    };
+    let deformation = one_joint_each(count + SIDE, joint);
     let input = InputRules {
         skinned_weld: SkinnedWeld {
             position: 0.01,
@@ -228,7 +235,7 @@ fn a_welded_corner_draws_its_vertex_in_the_balls_of_its_joints() {
     assert_eq!(outside(&paged.pages, &paged.balls), 0);
     let source = source_balls(&positions, &deformation);
     for z in 0..SIDE {
-        assert!(source[seam(z)][3] > 0.0, "the source's ball holds the copy");
-        assert_eq!(paged.balls[seam(z)][3], 0.0, "the ball holds the vertex drawn alone");
+        assert!(source[seam(z)][3] > 0.0, "the source holds the copy");
+        assert_eq!(paged.balls[seam(z)][3], 0.0, "the drawn vertex alone");
     }
 }
