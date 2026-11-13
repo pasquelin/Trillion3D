@@ -13,6 +13,7 @@
  */
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
 import {
   crossVector3,
   distanceVector3,
@@ -264,6 +265,6 @@ export function evenedMasses(asset: RagdollAsset) {
     ratios[k] = ratios[part.parent] * clamp(ratio, MASS_RATIO[0], MASS_RATIO[1])
   })
   const total = parts.reduce((all, part) => all + part.mass, 0)
-  const unit = total / ratios.reduce((all, ratio) => all + ratio, 0)
+  const unit = total / sum(ratios)
   return ratios.map((ratio) => ratio * unit)
 }
