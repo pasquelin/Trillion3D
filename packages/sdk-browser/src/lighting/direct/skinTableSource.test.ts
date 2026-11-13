@@ -33,8 +33,8 @@ test('a read that failed is said to its session once, and asked again by the nex
 })
 
 test('a session that asks while another read is in flight is drawn again when it lands', async () => {
-  let land!: (bytes: Uint8Array) => void
-  const slow = () => new Promise<Uint8Array>((resolve) => (land = resolve))
+  let land!: (bytes: Uint8Array<ArrayBuffer>) => void
+  const slow = () => new Promise<Uint8Array<ArrayBuffer>>((resolve) => (land = resolve))
   const [first, second] = [session(), session()]
   askSkinTable(first.asker, slow)
   askSkinTable(second.asker, slow)
