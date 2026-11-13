@@ -1,4 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { weakValues } from '../../../../sdk-core/src/runtime/weakValues.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
@@ -33,12 +34,16 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
  * displaced surface and, made only for the images that draw some (`tessellationWanted`), the one that
  * solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`). A scene whose surfaces' offsets move
  * vertices (`wpo`) has a program that places a pixel's triangle on them, and a layout that binds the
- * records of those surfaces.
+ * records of those surfaces. Each is kept while a stage holds it (`weakValues`): a set of offsets
+ * the session let go takes its program with it.
  */
-const velocityPrograms = new WeakMap<GPUDevice, Map<string, ReturnType<typeof makeProgram>>>()
+const velocityPrograms = new WeakMap<
+  GPUDevice,
+  ReturnType<typeof weakValues<string, ReturnType<typeof makeProgram>>>
+>()
 function velocityProgram(device: GPUDevice, wpo: WpoSet) {
   let byDevice = velocityPrograms.get(device)
-  if (!byDevice) velocityPrograms.set(device, (byDevice = new Map()))
+  if (!byDevice) velocityPrograms.set(device, (byDevice = weakValues()))
   const key = wpo.programs.length ? wpoKey(wpo) : ''
   let made = byDevice.get(key)
   if (!made) byDevice.set(key, (made = makeProgram(device, wpo)))
