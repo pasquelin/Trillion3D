@@ -1,15 +1,18 @@
-// A view wearing one streamed texture, every tile it reads resident, never held under a barrier at
-// each of its frames: the barrier drew its quiet round of two images though nothing was asked,
-// those images voided the view's final image (`beginNoiseImage`), the next frame drew it again, the
-// next barrier voided it again. A reference's hold — a barrier between its frames — drew `noiseFinal`,
-// `texturesPending`, `texturesPending` for 1200 frames on ragdoll-wall-slide (#1598). A barrier at a
-// pose its view converged and holds since now draws no image of its own (`convergedStill`).
+// A barrier at a pose its view converged and holds since draws no image of its own
+// (`convergedStill`), whose quiet round would void the view's final image (`beginNoiseImage`): a
+// view wearing one streamed texture, every tile it reads resident, holds though it waits for its
+// pages at every frame, and a reference's hold — a barrier between its frames — holds it within a
+// few frames. A pose that moved since is converged again: a revision moved, a tile another seat
+// served, a setting written, a tile the view's own image landed, a size in the targets the dynamic
+// resolution moved; and so is another view's. On a device lost while it settles, the barrier draws
+// nothing more and is refused.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settlePose } from './converge.ts'
 import { createTileCounters } from './counters.ts'
 import { establishedRt, keptImage } from '../../frame/loop/hold.fixture.ts'
 import { heldImage, holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { advanceImageNumber } from '../../frame/loop/imageNumber.ts'
 import { HOLD_SIGNATURE_VALUES } from '../../frame/loop/signature.ts'
 import { createViewHold } from '../../frame/view/viewRevision.ts'
 import { referenceCapture } from '../../frame/reference/referenceCapture.ts'
@@ -46,10 +49,8 @@ function streamedView() {
   })
   const drawn = { ordinary: 0, barrier: 0 }
   const image = () => {
-    if (holdWebgpuFrame(rt, device)) {
-      if (rt.run.frameHeld && !rt.run.heldEmpty) rt.run.frame++
-      return
-    }
+    // A frame held: its number moves as the frame entry moves it.
+    if (holdWebgpuFrame(rt, device)) return advanceImageNumber(rt.run, true, null)
     if (rt.run.textureConverging) drawn.barrier++
     else {
       drawn.ordinary++
@@ -175,6 +176,19 @@ test('a barrier whose image of the view landed a tile converges the pose it chan
   view.pass.serves = 1
   await view.settle()
   assert.equal(view.drawn.barrier, 4)
+  unforce()
+})
+
+test('a barrier converges again a pose whose forced images the dynamic resolution drew at another size', async () => {
+  const view = streamedView()
+  // A measurement forces the draws: the view's image is drawn again at the scale the dynamic
+  // resolution asks.
+  const unforce = view.rt.timing.forced.ask(1)
+  await convergedHeld(view)
+  // Its images since drawn at another size in the targets (`drawFrameAt`), which no revision says.
+  view.rt.gpu.targetSize[0] = 3
+  await view.settle()
+  assert.equal(view.drawn.barrier, 4, 'every pixel heard at that size')
   unforce()
 })
 
