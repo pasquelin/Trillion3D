@@ -52,9 +52,10 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
     request: view.requestAnimationFrame.bind(view),
     cancel: view.cancelAnimationFrame.bind(view),
     render: (afterUpdate) => {
-      if (held(runtime, captures)) return
-      // A frame drawn after its tick's rendering update dates its image there again.
+      // A frame drawn after its tick's rendering update dates its image there again, held or not:
+      // a loop held since its tick draws none, the date left as a held tick's frame leaves it.
       if (afterUpdate) runtime.engine.beginsAfterUpdate()
+      if (held(runtime, captures)) return
       // Before its first image, a frame the engine holds to measure the display draws nothing.
       if (!runtime.engine.holdsFrame()) drawFrame(loop, follow)
     },
