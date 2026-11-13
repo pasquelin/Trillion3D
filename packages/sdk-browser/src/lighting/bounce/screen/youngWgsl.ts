@@ -144,8 +144,8 @@ const SP_YOUNG_OWN = `fn spYoungOwn(own:SpHeld,frames:f32,occlusionFrames:f32,li
 /** What a neighbour adds to a pixel's sums. */
 const SP_YOUNG_TAP = `/** What the neighbour \`tap\`, \`reach\` pixels away, adds to the sums of the pixel of point \`P\`, normal \`N\` and kind \`foliage\` at the depth
  *  \`depth\`: its light where it lies within the light's footprint \`light\` and its material leaves some, its occlusion where it lies within the
- *  occlusion's \`shade\` (its amount against the \`hood\` the pixel's own occlusion neighbourhood held this image, its mean in \`x\`, its
- *  deviation in \`y\`: 2^(−(difference / deviation)²), from the first image; none where the mean is zero, no neighbourhood held), each by its
+ *  occlusion's \`shade\` (its amount against the \`hood\` of the pixel, its reference in \`x\` — its own history, or its neighbourhood's mean at its first image —, its
+ *  deviation in \`y\`: 2^(−(difference / deviation)²), from the first image; none where the reference is zero, nothing held), each by its
  *  plane, its normal against the footprint's half angle, the square of how young the footprint is and its own history's samples; a neighbour
  *  on no lit surface, that holds nothing or of the other kind adds nothing. */
 fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:SpYoungFootprint,shade:SpYoungFootprint,hood:vec2f)->SpYoungSums{
@@ -191,10 +191,13 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  var material=vec3f(1.0);
  if(light.young>0.0){material=spMaterialOf(at);}
  var sums=spYoungOwn(own,frames,occlusionFrames,light,shade,material);
- // The occlusion its neighbours must agree with: the mean and the deviation of the amount of the pixel's own neighbourhood this image (a
- // step of the word at least), nine samples where its history may hold one; a mean of zero where none was taken — a pixel that holds
- // nothing, which takes its neighbours whole.
- let hood=vec2f(spHoodMeanHeld(own.shading.y),max(spDeviationHeld(own.shading.y),SP_YOUNG_LEAST));
+ // The occlusion its neighbours must agree with, a reference that holds still from one image to the next: the pixel's own history where
+ // it holds an image of its own before this one, the mean of its own neighbourhood this image only at its first (no history, or one cut
+ // whole: nine samples where it holds one); and the deviation of that neighbourhood (a step of the word at least). A mean of zero where
+ // none was taken — a pixel that holds nothing, which takes its neighbours whole. Held to one image's neighbourhood at every age, the
+ // neighbours a young pixel took changed with that image's noise: a dark grain on the road along a passing car.
+ let reference=select(spHoodMeanHeld(own.shading.y),mine.w,occlusionFrames>0.0);
+ let hood=vec2f(reference,max(spDeviationHeld(own.shading.y),SP_YOUNG_LEAST));
  // The disc turned by the pixel's blue noise this image: the neighbours read differ from pixel to pixel and from image to image.
  let seed=vec2u(blueNoiseVec2(vec2u(at),sp.frames.x)*65535.0);
  let size=vec2i(sp.size.xy);
@@ -299,8 +302,9 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  * turned by the pixel's blue noise this image, as many as the shorter history asks, each weighed by its plane — 2^(−5000 · (its distance to
  * the pixel's plane over the depth)²), the occlusion texels' own test (`SP_PLANE_SCALE`) —, by its normal — (1 − angle / half angle)² —, by
  * its kind (the pixels with backface diffuse light apart), by the square of how young the footprint is and by the samples its own history
- * holds (its frames plus one, as the pixel's own weigh); its occlusion's amount, from the first image, by how far it lies from the mean of
- * the pixel's own occlusion neighbourhood this image over that neighbourhood's deviation, 2^(−(difference / deviation)²) (`spHoodMeanHeld`,
+ * holds (its frames plus one, as the pixel's own weigh); its occlusion's amount, from the first image, by how far it lies from a reference
+ * that holds still — the pixel's own history where it holds an image of its own before this one, the mean of its own occlusion
+ * neighbourhood this image at its first — over that neighbourhood's deviation, 2^(−(difference / deviation)²) (`spHoodMeanHeld`,
  * `spDeviationHeld`, which the temporal pass keeps wherever the occlusion is young): a settled neighbour weighs its eleven images, and one
  * whose occlusion the pixel's does not share — the open sky of the road round a car, for a pixel the wheel just uncovered in its contact
  * shadow — would set the pixel's occlusion in place of its own, lighter, for every image the count takes to grow. The material's

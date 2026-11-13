@@ -41,6 +41,20 @@ test('a pixel the wheel just uncovered in its contact shadow keeps its shadow fr
   near(seen.occlusion, 0.6, 'its contact shadow, as its settled neighbours under the car hold it', 0.01)
 })
 
+test('a young pixel that holds a history is held to it, not to one image’s neighbourhood: the neighbours it takes keep still as its 3 × 3 swings', () => {
+  // Its occlusion holds three images, 0.6; its neighbours settled at 0.5 (left, above) and 0.7 (right, below); its 3 × 3 of this image
+  // swings with the image's noise, 0.5 then 0.7, a deviation of 0.1. Held to that mean, it took 0.53 then 0.67: a grain image after image.
+  const other = (t: number[]) => {
+    const settled = t[0]! > AT[0]! || t[1]! > AT[1]! ? 0.7 : 0.5
+    return { light: 1, occlusion: settled, frames: LONGEST, occlusionFrames: LONGEST }
+  }
+  const seen = [0.5, 0.7].map(
+    (hood) => filterField({ light: 1, occlusion: 0.6, frames: 3, hood, deviation: 0.1 }, other).occlusion!,
+  )
+  near(seen[0], 0.6, 'its own history among both halves', 0.01)
+  near(seen[1], seen[0]!, 'the same at the next image', 1e-6)
+})
+
 test('a neighbour two deviations off the pixel’s neighbourhood weighs a sixteenth: 2^(−(difference / deviation)²)', () => {
   // Sixteen neighbours at 0.8 against a neighbourhood of 0.4 ± 0.2, the pixel's own sample 0.4: a sixteenth each, as much as its own.
   const seen = filterField({ light: 1, occlusion: 0.4, frames: 0, hood: 0.4, deviation: 0.2 }, { light: 1, occlusion: 0.8, frames: 0 })
@@ -81,10 +95,10 @@ test('a pixel that holds nothing takes its four words from its neighbours, its r
   near(seen.rough, 0.25, 'rough specular', 0.01)
 })
 
-test('from its first image on, an occlusion far from the mean of the pixel’s neighbourhood over its deviation weighs nothing', () => {
+test('from its first image on, an occlusion far from the pixel’s reference over its neighbourhood’s deviation weighs nothing', () => {
   const other = { light: 1, occlusion: 0.3, frames: 0 }
   const held = filterField({ light: 1, occlusion: 0.9, frames: 2, deviation: 0.05 }, { ...other, frames: 2 })
-  near(held.occlusion, 0.9, 'two frames: 0.6 away is twelve deviations, nothing', 5e-3)
+  near(held.occlusion, 0.9, 'two frames: 0.6 from its history is twelve deviations, nothing', 5e-3)
   const young = filterField({ light: 1, occlusion: 0.9, frames: 0, deviation: 0.05 }, other)
   near(young.occlusion, 0.9, 'no frame: the same, where it took (0.9 + 16 · 0.3) / 17 until its second', 5e-3)
 })

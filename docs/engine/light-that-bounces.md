@@ -201,12 +201,17 @@ history, the young history's filter's words laid over it where the temporal pass
   the pixel's blue noise; a neighbour weighs 2^(−5000 · (distance to the pixel's plane / depth)²) ·
   (1 − angle / half angle)², half angle a radian at no image down to 0.35 at the longest, same kind
   only, times (1 − n / 8)² and its own history's images plus one; its occlusion's amount, from the
-  first image, also 2^(−((amount − mean) / deviation)²), mean and deviation those of the pixel's
-  own 3 × 3 occlusion this image, which the temporal pass keeps beside the counts wherever the
-  occlusion is young (a pixel with no history first): a settled neighbour weighs its 11 images, and
-  the open sky of the road round a car, taken by a pixel the wheel just uncovered in its contact
-  shadow, printed a lighter disc for every image its count took to grow. The
-  material's occlusion is taken out of each light and the pixel's put back; the light averaged
+  first image, also 2^(−((amount − reference) / deviation)²).
+  - The reference holds still: the pixel's own occlusion history where it holds an image of its
+    own, the mean of its own 3 × 3 this image only at its first. The deviation is that 3 × 3's;
+    the temporal pass keeps both beside the counts wherever the occlusion is young.
+  - A settled neighbour weighs its 11 images. A pixel the wheel just uncovered in its contact shadow
+    took the open sky of the road round the car, and printed a lighter disc for every image its
+    count took to grow.
+  - Held to one image's 3 × 3 at every age, the neighbours a young pixel took changed with that
+    image's noise: a dark grain on the road along a passing car.
+
+  The material's occlusion is taken out of each light and the pixel's put back; the light averaged
   tonemapped. The result is never written back: the history keeps its own samples. A lit pixel that
   read nothing and holds nothing takes its neighbours' four words (no black hole), and keeps them as
   its history — it has no sample of its own — so a still one counts up, settles and costs nothing.
