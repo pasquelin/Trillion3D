@@ -20,23 +20,25 @@ const FAILURE_SAID_MS = 1000
 
 /** What a failed frame says — on the console, to the page as an uncaught error is, so its own
  *  watcher can name it, and as a failure the view survived (`degraded`) —, once while the same
- *  failure repeats until a frame draws whole (`drawn`): a frame that fails at every tick says it
- *  once. Another is said no sooner than `FAILURE_SAID_MS` after the last one said, the last that
- *  came meanwhile then: one whose words change at every frame is said at that pace, and the last
- *  failure is never left unsaid. The loop goes on. */
+ *  failure keeps coming, again once it comes back after `FAILURE_SAID_MS` without it: a frame, or
+ *  a feedback, that fails at every tick says it once. Another failure is said no sooner than
+ *  `FAILURE_SAID_MS` after the last one said, the last that came meanwhile then — unless a newer
+ *  one was said first: one whose words change at every frame is said at that pace, in order, and
+ *  the last is never left unsaid. The loop goes on. */
 function frameFailures(view: Window, events: ExplorerEmitters) {
   let last: string | undefined,
+    seenAt = -Infinity,
     saidAt = -Infinity,
     owed: { error: unknown } | undefined,
     owing: ReturnType<typeof setTimeout> | undefined
-  const sayOwed = () => {
-    const { error } = owed!
+  const settle = () => {
+    clearTimeout(owing)
     owing = owed = undefined
-    if (String(error) !== last) say(error)
   }
   function say(error: unknown) {
+    settle()
     const said = (last = String(error))
-    saidAt = performance.now()
+    seenAt = saidAt = performance.now()
     console.error('[trillion3d] A frame failed; the next one draws again', error)
     view.reportError?.(error)
     events.emit({
@@ -53,21 +55,15 @@ function frameFailures(view: Window, events: ExplorerEmitters) {
   }
   return {
     fail(error: unknown) {
-      if (String(error) === last) return
-      const wait = saidAt + FAILURE_SAID_MS - performance.now()
+      const now = performance.now()
+      if (String(error) === last && now - seenAt < FAILURE_SAID_MS) return void (seenAt = now)
+      const wait = saidAt + FAILURE_SAID_MS - now
       if (wait <= 0) return say(error)
       owed = { error }
-      owing ??= setTimeout(sayOwed, wait)
-    },
-    /** A frame drawn whole: the failure said last is said again should it come back. */
-    drawn() {
-      last = undefined
+      owing ??= setTimeout(() => say(owed!.error), wait)
     },
     /** The loop is over: a failure owed goes unsaid, and no timer holds the view. */
-    dispose() {
-      clearTimeout(owing)
-      owing = owed = undefined
-    },
+    dispose: settle,
   }
 }
 
@@ -91,12 +87,7 @@ function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
 
 /** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
  *  is on its way, or the engine holds it to measure the display. */
-function loopScheduler(
-  loop: LoopWiring,
-  captures: Captures,
-  follow: () => boolean,
-  drawn: () => void,
-) {
+function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boolean) {
   const { view, runtime, fail } = loop
   return createExplorerFrameScheduler({
     request: view.requestAnimationFrame.bind(view),
@@ -104,9 +95,7 @@ function loopScheduler(
     render: () => {
       if (held(runtime, captures)) return
       // Before its first image, a frame the engine holds to measure the display draws nothing.
-      if (runtime.engine.holdsFrame()) return
-      drawFrame(loop, follow)
-      drawn()
+      if (!runtime.engine.holdsFrame()) drawFrame(loop, follow)
     },
     // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
     // would not draw anyway — a capture, a family on its way — is not the engine's to leave out.
@@ -154,7 +143,7 @@ export function startInteractiveExplorer(
   const failures = frameFailures(view, events)
   const captures: Captures = { count: 0 }
   const loop: LoopWiring = { original, runtime, explorer, view, fail: failures.fail }
-  const scheduler = loopScheduler(loop, captures, follow, failures.drawn)
+  const scheduler = loopScheduler(loop, captures, follow)
   const invalidate = scheduler.invalidate
   const resizing = interactiveResize({ ...loop, scheduler }, follow)
   const abort = () => explorer.dispose()

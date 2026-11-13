@@ -55,8 +55,9 @@ test('a failure whose words change at every frame is said once a second, the las
   assert.equal(drawn, 6, 'every frame drawn')
 })
 
-test('a failure that comes back after a frame drew whole is said again', (t) => {
+test('a failure that comes back after a second without it is said again, never while it keeps coming', (t) => {
   const logged = t.mock.method(console, 'error', () => {})
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   let now = 0
   t.mock.method(performance, 'now', () => now)
   const frames = frameQueue()
@@ -70,5 +71,39 @@ test('a failure that comes back after a frame drew whole is said again', (t) => 
   }
   start(explorer, queued(frames), { config: { pixelRatio: 1, onFrame() {} } })
   for (let frame = 0; frame < 3; frame++, now += 2000) assert.ok(frames.run())
-  assert.equal(logged.mock.callCount(), 2, 'failed, drawn whole, failed again: said twice')
+  assert.equal(logged.mock.callCount(), 2, 'failed, two seconds without, failed again: said twice')
+  for (let frame = 0, at = 4016; frame < 6; frame++, at += 16) {
+    now = at
+    assert.ok(frames.run())
+  }
+  t.mock.timers.tick(1000)
+  assert.equal(logged.mock.callCount(), 2, 'failing every other frame: not again, then nor after')
+})
+
+test('a failure owed goes unsaid once a newer one is said before it, the order kept', (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const frames = frameQueue()
+  let drawn = 0
+  const explorer = {
+    render() {
+      if (++drawn > 1) throw new Error(`failure ${'ABC'[drawn - 2]}`)
+      return {}
+    },
+    resize() {},
+  }
+  start(explorer, queued(frames), { config: { pixelRatio: 1, onFrame() {} } })
+  for (const at of [0, 990, 1005]) {
+    now = at
+    assert.ok(frames.run())
+  }
+  t.mock.timers.tick(1000)
+  const said = logged.mock.calls.map((call) => String(call.arguments[1]))
+  assert.deepEqual(
+    said,
+    ['Error: failure A', 'Error: failure C'],
+    'B, outrun by C, never said after it',
+  )
 })
