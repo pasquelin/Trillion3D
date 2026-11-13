@@ -14,6 +14,8 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -148,25 +150,11 @@ export function createPostMaterials(device: GPUDevice) {
   const kit = deviceKit(device)
   /** The states of each material, one for every time the call names it: a material added again that may not be blended draws twice. */
   const states = new Map<Material, MaterialState[]>()
-  /** Each program's module and its pipelines by format, kept while the program is — its graph's
-   *  (`postProgramOf`) —: an edit's program goes with the graph it was compiled of. */
-  const pipelines = new WeakMap<
-    PostProgram,
-    {
-      readonly module: GPUShaderModule
-      readonly byFormat: Map<GPUTextureFormat, ReturnType<typeof preparedPipeline>>
-    }
-  >()
-  const pipelineOf = (program: PostProgram, format: GPUTextureFormat) => {
-    let made = pipelines.get(program)
-    if (!made) {
-      const module = device.createShaderModule({ label: POST_MATERIAL_PASS, code: program.wgsl })
-      pipelines.set(program, (made = { module, byFormat: new Map() }))
-    }
-    const { module, byFormat } = made
-    let pipeline = byFormat.get(format)
-    if (!pipeline) {
-      pipeline = preparedPipeline(
+  /** A program's pipelines by format, of its one module. */
+  const formatsOf = (program: PostProgram) => {
+    const module = device.createShaderModule({ label: POST_MATERIAL_PASS, code: program.wgsl })
+    return preparedPipelines((format: GPUTextureFormat) =>
+      preparedPipeline(
         device,
         fullscreenDescriptor(
           device,
@@ -176,11 +164,14 @@ export function createPostMaterials(device: GPUDevice) {
           [{ format }],
           POST_MATERIAL_PASS,
         ),
-      )
-      byFormat.set(format, pipeline)
-    }
-    return pipeline
+      ),
+    )
   }
+  /** Each program's, kept while the program is — its graph's (`postProgramOf`) —: an edit's program
+   *  goes with the graph it was compiled of. */
+  const pipelines = new WeakMap<PostProgram, ReturnType<typeof formatsOf>>()
+  const pipelineOf = (program: PostProgram, format: GPUTextureFormat) =>
+    entryOf(pipelines, program, formatsOf).of(format)
   /** The pair of targets of each format and extent: locations that differ in either keep their own, so none is made again at each image. */
   const images = new Map<string, { pair: ReturnType<typeof sizedImage>[]; used: number }>()
   /** The count of the calls made; a pair unused for `STALE` calls (an extent the image left) is given back when another is made. */

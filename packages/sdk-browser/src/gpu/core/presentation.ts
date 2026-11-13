@@ -59,7 +59,7 @@ function canvasHold(
     },
     /** Whether no presenter configured the canvas since this one did: its withdrawal is this one's. */
     get last() {
-      return configured && configuredLast.get(canvas) === serial
+      return configuredLast.get(canvas) === serial
     },
     get shown() {
       return shown
