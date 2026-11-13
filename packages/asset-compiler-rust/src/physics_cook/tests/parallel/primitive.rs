@@ -28,6 +28,7 @@ fn primitive(
             &o,
             (pos, &[], triangles),
             DagInputs {
+                deformation: &Default::default(),
                 taken: None,
                 shaping: crate::compiler::primitive::MeshShaping::default(),
                 root_pages: 1,
