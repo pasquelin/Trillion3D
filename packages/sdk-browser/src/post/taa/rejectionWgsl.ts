@@ -237,6 +237,9 @@ const rejectionBindingsText = (guideFormat: GPUTextureFormat) => {
 @group(0) @binding(${B.distortion}) var distortionOffsets:texture_2d<f32>;`
 }
 
+/** The render pixels an image the motion view shows in full red (\`analysisView\`). */
+const MOTION_SHOWN_FULL = 16
+
 /** The thin geometry detection's history relaxation weight, which the
  *  shading rejection and the flicker measure (`flickerMeasureWgsl.ts`) read from a texture `thin`,
  *  the resurrection switch and the helpers the stages share. */
@@ -245,7 +248,9 @@ const rejectionHelpersText =
 fn relaxationOf(c:vec2i)->f32{return f32(measureByte(textureLoad(thin,c,0).r)>>${THIN_MASK_BITS.shift}u)/${THIN_MASK_BITS.most}.0;}
 override RESURRECTION:bool=false;
 /** The words of analysis view \`mode\` (\`FIRST_ANALYSIS_VIEW\`) of texel \`c\`, its reprojection word
- *  \`word\`, its flicker error and count, and its rejection's three stages. */
+ *  \`word\`, its flicker error and count, and its rejection's three stages; the motion's, in red how far
+ *  the vector its history follows moves it (\`followedVector\`, the one the history update reads), in
+ *  full from \`MOTION_SHOWN_FULL\` render pixels an image. */
 fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,raw:f32,rejected:f32)->vec3f{
  let bit=vec3u(${REPROJECT_BITS.disoccluded}u,${REPROJECT_BITS.filled}u,${REPROJECT_BITS.offScreen}u);
  if(mode==${FIRST_ANALYSIS_VIEW}u){return vec3f(saturate(cellError*8.0),cellCount,0.0);}
@@ -259,7 +264,7 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
   let weight=f32(mask>>${THIN_MASK_BITS.shift}u)/${THIN_MASK_BITS.most}.0;
   return vec3f(weight,f32(mask&${THIN_MASK_BITS.clusterHole}u),f32(coverage>>${THIN_COVERAGE_BITS.shift}u)/${THIN_COVERAGE_BITS.most}.0);
  }
- return vec3f(f32(textureLoad(marks,c,0).b)/255.0,select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
+ return vec3f(saturate(length(pixelVelocity(followedVector(c).vector))/${MOTION_SHOWN_FULL}.0),select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
 }`
 
 /** What the rejection does where the layers over a texel drew a motion apart from the one its
