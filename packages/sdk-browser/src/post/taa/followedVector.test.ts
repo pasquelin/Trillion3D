@@ -193,14 +193,25 @@ test('the motion view shows how far the vector the history follows moves a pixel
   assert.ok(motion([0, 0, 0, 0]) < 0.01, 'where nothing moves, the still background')
 })
 
-test('the vector followed reads the translucency at the texel itself, the layers drawn at the image size alone drawing a motion', () => {
-  // The layers' motion pass draws nothing where the layers are drawn smaller (`drawLayerMotion`), so
-  // a program that is not of those layers compiles no bilinear read of them, the reprojection's included.
+test('the vector followed reads the translucency as its program reads it everywhere: at the texel itself, or through the size the layers were drawn at', () => {
+  const share = (read: string) =>
+    `fn layersShareAt(n:vec2i)->f32{return translucencyRatio(textureLoad(current,n,0).rgb,${read});}`
+  // A program of the layers the image's size compiles no bilinear read of them, the reprojection's
+  // included: the layers' motion is drawn only then (`drawLayerMotion`).
   for (const text of [
     wgslSource(reprojectShader('rgba16float')),
     wgslSource(rejectShadingShader('rgba8unorm')),
   ]) {
     assert.doesNotMatch(text, /reducedLayersAt/)
-    assert.match(text, /fn layersShareAt\(n:vec2i\)->f32\{return translucencyRatio\(textureLoad\(current,n,0\)\.rgb,loadHeld\(translucency,n\)\);\}/)
+    assert.ok(text.includes(share('loadHeld(translucency,n)')))
   }
+  // A program of the layers drawn smaller reads them through that size, a render texel's centre
+  // taken there, never a texel of the smaller layers at a render texel's place.
+  const reduced = wgslSource(rejectShadingShader('rgba8unorm', false, undefined, true))
+  assert.ok(
+    reduced.includes(
+      share('reducedLayersAt(translucency,vec2f(n)+0.5,view.render.xy,view.resurrection.zw)'),
+    ),
+  )
+  assert.doesNotMatch(reduced, /loadHeld\(translucency,/)
 })

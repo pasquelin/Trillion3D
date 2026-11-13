@@ -3,7 +3,7 @@ import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
 import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
 import { COLOR_SPACES_WGSL, DITHER_WGSL } from './colorSpaceWgsl.ts'
 import { CATMULL_ROM_TAPS_WGSL } from './historyWgsl.ts'
-import { FOLLOWED_VECTOR_WGSL } from './reprojectHelpersWgsl.ts'
+import { DILATED_VECTOR_WGSL } from './reprojectHelpersWgsl.ts'
 import { ANALYSIS_GRID_WGSL } from './analysisGridWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
 
@@ -35,7 +35,7 @@ export const ANALYSIS_HISTORIES_WGSL = wgslBlock(
   'ANALYSIS_HISTORIES_WGSL',
   [
     ANALYSIS_GRID_WGSL,
-    FOLLOWED_VECTOR_WGSL,
+    DILATED_VECTOR_WGSL,
     CATMULL_ROM_TAPS_WGSL,
     COLOR_SPACES_WGSL,
     DITHER_WGSL,

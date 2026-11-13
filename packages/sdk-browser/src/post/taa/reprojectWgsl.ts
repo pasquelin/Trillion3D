@@ -20,7 +20,7 @@ import { DEPTH_WGSL } from './depthWgsl.ts'
 import { HOLE_FILL_WGSL, OCCLUDER_WORD_WGSL, RESTART_MARK, TEXEL_TILE } from './velocityWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
-import { FOLLOWED_VECTOR_WGSL, REPROJECT_HELPERS_TEXT } from './reprojectHelpersWgsl.ts'
+import { followedVectorWgsl, REPROJECT_HELPERS_TEXT } from './reprojectHelpersWgsl.ts'
 
 /** The reprojection pass's bindings. */
 export const REPROJECT_BINDINGS = {
@@ -254,7 +254,8 @@ ${reprojectKernelTail(colorFormat, lumaForm)}`,
       LUMA_601_WGSL,
       TAA_VIEW_WGSL,
       DEPTH_WGSL,
-      FOLLOWED_VECTOR_WGSL,
+      // The layers the image's size: the layers' motion is drawn only then (`drawLayerMotion`).
+      followedVectorWgsl(false),
       HOLE_FILL_WGSL,
       REPROJECTION_FIELD_WGSL,
       OCCLUDER_WORD_WGSL,
