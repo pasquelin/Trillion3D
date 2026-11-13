@@ -53,12 +53,6 @@ export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
  * - an opaque slot's: the same states and stages, its mask test compiled out (`VIS_UNMASKED`): it
  *   neither reads the page nor cuts; none under a diagnostic variant of the raster stage, which
  *   imposes its one stage on every draw;
- * - a voxel slot's: the same states, the voxel module's stages (`visVoxelShader`), which trace the
- *   bricks and write their depth; the one-sided pipelines alone have one — a voxel row draws by
- *   one side (`FLAG_BACK`) —, and every variant but the one that draws no fragment keeps it: a view
- *   shows the voxels' own shape, the x-ray view the boxes. Its module is made — cutting at the
- *   view's plane where the project switch is on (`Clipping`) — the first time a frame holds a
- *   voxel row (`askVoxelTwin`): a scene without voxels compiles none.
  * - on a device without the 64-bit word, an opaque or a cutout slot's of coplanar layer 0 (past the
  *   kinds, `BIN_KINDS`): the same states, the stage that writes no depth (`VIS_OWN_DEPTH_FRAGMENT`)
  *   — a row of layer 0 has no coplanar units (`slotOf`), so the rasterizer's own depth stands for
@@ -66,7 +60,8 @@ export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
  *   before it runs. The cutout one only where no surface of the module moves its depth
  *   (`maskMovesDepth`), the module's every layer-0 cutout slot then writing its key: a
  *   `pixelDepthOffset` row draws in a cutout slot and writes its own.
- * A slot without its twin draws with the pipeline itself.
+ * A slot without its twin draws with the pipeline itself. A voxel slot's twin is a session's own
+ * (`VoxelTwins`).
  */
 const twins = new WeakMap<GPURenderPipeline, Array<GPURenderPipeline | undefined>>()
 /** `pipeline`'s twin of `kind`, on coplanar layer 0 (`firstLayer`) its own-depth one where made. */
@@ -74,28 +69,38 @@ export const twinOf = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer = 
   const held = twins.get(pipeline)
   return (firstLayer ? held?.[BIN_KINDS + kind] : undefined) ?? held?.[kind]
 }
-/** A session's voxel twins still to make, by the pipeline each twins, until asked (`askVoxelTwin`):
- *  the session's own, held in its state — a recipe reads its device, its clipping and its surfaces'
- *  offsets —, where the pipeline is the device's, which every session drawing the same module
- *  shares: a table of the module's would hold the last session to build it, and its world, as long
- *  as the device. */
-export type VoxelRecipes = Map<GPURenderPipeline, () => Promise<GPURenderPipeline>>
+/**
+ * A session's voxel twins, by the pipeline each twins: the same states, the voxel module's stages
+ * (`visVoxelShader`), which trace the bricks and write their depth; the one-sided pipelines alone
+ * have one — a voxel row draws by one side (`FLAG_BACK`) —, and every variant but the one that draws
+ * no fragment keeps it: a view shows the voxels' own shape, the x-ray view the boxes. Its recipe is
+ * compiled — its module cutting at the view's plane where the project switch is on (`Clipping`),
+ * moving a brick by the session's surfaces' offsets — the first time a frame holds a voxel row
+ * (`askVoxelTwin`): a scene without voxels compiles none.
+ *
+ * The session's own, held in its state and made anew at each of its preparations, where the
+ * pipeline is the device's, which every session drawing the same module shares: another session's
+ * twin is never one it reads nor one it resets, and a compile that lands after a new preparation
+ * lands in the one that asked it; and none outlives the session, where a table of the module's held
+ * the last session to build it, and its world, as long as the device.
+ */
+export type VoxelTwins = Map<GPURenderPipeline, VoxelTwin>
+/** A voxel twin: its recipe until it is asked, the pipeline once it landed. */
+type VoxelTwin = { recipe?: () => Promise<GPURenderPipeline>; made?: GPURenderPipeline }
 /** Voxel twins made so far: a slot walk keyed on it draws them once they land (`drawVis`). */
 let voxelTwinsMade = 0
 export const voxelTwinCount = () => voxelTwinsMade
-/** `pipeline`'s voxel twin, its compile started the first time the session of `recipes` asks it:
- *  none until it lands. */
-export function askVoxelTwin(recipes: VoxelRecipes | undefined, pipeline: GPURenderPipeline) {
-  const made = twinOf(pipeline, BIN_KIND.VOXEL)
-  const recipe = recipes?.get(pipeline)
-  if (made || !recipe) return made
-  recipes!.delete(pipeline)
+/** `pipeline`'s voxel twin of the session of `voxels`, its compile started the first time it asks
+ *  it: none until it lands. */
+export function askVoxelTwin(voxels: VoxelTwins | undefined, pipeline: GPURenderPipeline) {
+  const twin = voxels?.get(pipeline)
+  const recipe = twin?.recipe
+  if (!recipe) return twin?.made
+  twin.recipe = undefined
   // A refused compile leaves the slot undrawn, as the scene's other refusals do.
   recipe().then(
     (voxel) => {
-      const held = twins.get(pipeline) ?? []
-      held[BIN_KIND.VOXEL] = voxel
-      twins.set(pipeline, held)
+      twin.made = voxel
       voxelTwinsMade++
     },
     () => undefined,
@@ -169,7 +174,7 @@ function voxelPipeline(build: VisBuild, module: GPUShaderModule, primitive: GPUP
 async function visPipeline(
   build: VisBuild,
   [cullMode, frontFace]: [GPUCullMode, GPUFrontFace],
-  recipes: VoxelRecipes,
+  voxels: VoxelTwins,
 ) {
   const { device, layout, module } = build
   const primitive: GPUPrimitiveState = { topology: 'triangle-list', cullMode, frontFace }
@@ -196,7 +201,8 @@ async function visPipeline(
   build.ownDepth.forEach((kind, i) => (held[BIN_KINDS + kind] = ownDepth[i]))
   twins.set(pipeline, held)
   const voxelModule = cullMode === 'none' ? undefined : build.voxelModule
-  if (voxelModule) recipes.set(pipeline, () => voxelPipeline(build, voxelModule(), primitive))
+  if (voxelModule)
+    voxels.set(pipeline, { recipe: () => voxelPipeline(build, voxelModule(), primitive) })
   return pipeline
 }
 
@@ -216,10 +222,10 @@ export function createWebgpuVisibilityRasterPipelines(
 ) {
   return scoped(device, async () => {
     const build = visBuild(device, visModule, bindGroupLayout, variant, clipping, wpo, depthMoves)
-    const voxelRecipes: VoxelRecipes = new Map()
+    const voxelTwins: VoxelTwins = new Map()
     const [back, none, front] = await Promise.all(
-      LAYER_CULLS.map((cull) => visPipeline(build, cull, voxelRecipes)),
+      LAYER_CULLS.map((cull) => visPipeline(build, cull, voxelTwins)),
     )
-    return { visPipelineBack: back, visPipelineNone: none, visPipelineFront: front, voxelRecipes }
+    return { visPipelineBack: back, visPipelineNone: none, visPipelineFront: front, voxelTwins }
   })
 }

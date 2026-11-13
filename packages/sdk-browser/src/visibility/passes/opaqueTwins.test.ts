@@ -27,6 +27,8 @@ import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
+import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
 const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false) => {
@@ -184,7 +186,7 @@ test('the project switch picks the raster’s modules once: the voxel twins’ t
       clipping,
     )
     // The voxel twins' module is made at the first ask.
-    askVoxelTwin(raster.voxelRecipes, raster.visPipelineFront)
+    askVoxelTwin(raster.voxelTwins, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.filter((code) => code.includes('vis_vs') || code.includes('VisVoxelIn'))
   }
@@ -245,7 +247,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
       undefined,
       wpo,
     )
-    askVoxelTwin(raster.voxelRecipes, raster.visPipelineFront)
+    askVoxelTwin(raster.voxelTwins, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.find((code) => code.includes('VisVoxelIn'))!
   }
@@ -275,9 +277,39 @@ test("a session's voxel recipes go with it, though the pipeline they twin is the
     return { pipeline: raster.visPipelineFront, surfaces: new WeakRef(wpo) }
   })()
   assert.ok(await collectUntil(() => !surfaces.deref()), "its surfaces' offsets let go")
+  assert.ok(pipeline, 'the pipeline itself kept')
+})
+
+test('two sessions drawing one module on one device each keep their own voxel twin', async () => {
+  const { device } = fakeDevice()
+  const session = async () => {
+    const own = claimGpuDevice(device, deviceOwner()).device
+    const shaders = await createWebgpuVisibilityShaders(own, 7)
+    return createWebgpuVisibilityRasterPipelines(own, shaders.visModule, shaders.visBindGroupLayout)
+  }
+  const turns = async () => {
+    for (let turn = 0; turn < 4; turn++) await new Promise((resolve) => setImmediate(resolve))
+  }
+  const first = await session()
+  askVoxelTwin(first.voxelTwins, first.visPipelineFront)
+  await turns()
+  const twin = askVoxelTwin(first.voxelTwins, first.visPipelineFront)
+  assert.ok(twin, "the first session's twin landed")
+  const second = await session()
+  assert.equal(second.visPipelineFront, first.visPipelineFront, "the device's one pipeline")
   assert.equal(
-    askVoxelTwin(undefined, pipeline),
+    askVoxelTwin(first.voxelTwins, first.visPipelineFront),
+    twin,
+    'the first keeps its twin',
+  )
+  assert.equal(
+    askVoxelTwin(second.voxelTwins, second.visPipelineFront),
     undefined,
-    'a session that holds no recipe asks none',
+    'the second asks its own',
+  )
+  await turns()
+  assert.ok(
+    askVoxelTwin(second.voxelTwins, second.visPipelineFront),
+    'and draws with it once landed',
   )
 })
