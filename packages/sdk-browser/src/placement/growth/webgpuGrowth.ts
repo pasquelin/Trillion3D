@@ -51,8 +51,12 @@ export const webgpuPlacementApi = (rt: WebgpuPagesRuntime) => ({
     void updateWebgpuPlacements(rt, rows, from, to),
   updatePlacementRuns: (rows: PlacementRows, pairs: ArrayLike<number>, runs: number) =>
     void updateWebgpuPlacementRuns(rt, rows, pairs, runs),
-  followPlacements: (rows: PlacementRows, moves: ArrayLike<number>, count: number) =>
-    followWebgpuPlacements(rt, rows, moves, count),
+  followPlacements: (
+    rows: PlacementRows,
+    moves: ArrayLike<number>,
+    count: number,
+    from?: PlacementRows,
+  ) => followWebgpuPlacements(rt, rows, moves, count, from),
   growsInPlace: () => webgpuGrowsInPlace(rt),
   growPlacements: (from: PlacementRows, to: PlacementRows) => growWebgpuPlacements(rt, from, to),
 })

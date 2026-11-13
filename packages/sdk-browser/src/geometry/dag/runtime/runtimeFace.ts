@@ -103,6 +103,7 @@ type PosesFace = JoinedObject &
     | 'keepPosesOf'
     | 'posesMoving'
     | 'composedPlacement'
+    | 'unlinked'
     | 'treeFollowed'
     | 'treeParented'
     | 'groupOf'
@@ -116,9 +117,13 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
   return joined({
     keepPoses: () => live() && frames.previous.keep(),
     posesDrawn: () => frames.previous.drawn(),
-    followPoses: (pairs, count) => void (live() && frames.previous.follow(pairs, count)),
+    followPoses: (pairs, count, weak) =>
+      void (live() && frames.previous.follow(pairs, count, weak)),
     poses: frames.previous,
-    keepPosesOf: (older) => frames.previous.adopt(older.poses),
+    keepPosesOf(older) {
+      frames.previous.adopt(older.poses)
+      for (const w of older.unlinked.take()) rewritePlacement(run, w)
+    },
     get posesMoving() {
       return frames.previous.moving
     },
@@ -126,6 +131,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
       if (!composed && live()) rewritePlacement(run, w)
       run.tree?.touch(w)
     },
+    unlinked: run.unlinked,
     // A tree asleep in the room is followed once it wakes: its kernels compiled from the first.
     treeFollowed: !!laidTree(packed),
     get treeParented() {

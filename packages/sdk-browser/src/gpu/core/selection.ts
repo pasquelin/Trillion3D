@@ -173,20 +173,26 @@ export type GpuSelection = JoinedObject & {
   /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
    *  held — -1, one new to its slot —, `count` pairs: each takes as its previous pose the one the
    *  other held at the last drawn frame, a newcomer its own
-   *  (`../../geometry/dag/previousPoses.ts`, `follow`). */
-  followPoses(pairs: Int32Array, count: number): void
+   *  (`../../geometry/dag/previousPoses.ts`, `follow`); `weak`, each only where nothing was named
+   *  of it since that frame (`../../geometry/dag/poseFollows.ts`). */
+  followPoses(pairs: Int32Array, count: number, weak?: boolean): void
   /** Whether a pose moved since the kept poses were copied. */
   readonly posesMoving: boolean
   /** The kept poses' table, the placements it holds, and what it copies from and into, which the
    *  cut that replaces this one takes (`../../geometry/dag/previousPoses.ts`, `adopt`). */
   readonly poses: { readonly table: RecordTexture; readonly count: number; readonly kept: Kept }
   /** The poses `older`, the cut this one replaces, kept of the placements both hold, taken as this
-   *  cut's: the velocity measures from the poses the last drawn frame drew across the swap. */
+   *  cut's: the velocity measures from the poses the last drawn frame drew across the swap; and the
+   *  placements it unlinked and did not write yet (`unlinked`), written by this one. */
   keepPosesOf(older: GpuSelection): void
   /** Placement `world` is posed on the GPU by its parent from now on, or no longer
    *  (`../../placement/compose/gpuCompose.ts`): its tree group opens while it is; unlinked, the pose the
-   *  host holds is written again over the one its parent composed. */
+   *  host holds is written again over the one its parent composed, as the next cut syncs its tables
+   *  — after the frame's kept poses read the composed one (`runtime/runtimeWorlds.ts`). */
   composedPlacement(world: number, composed: boolean): void
+  /** The placements unlinked since its last cut, their host poses not written yet: the cut that
+   *  replaces it takes them (`keepPosesOf`). */
+  readonly unlinked: { take(): Int32Array }
   /** Whether its cut follows a placement tree (`../../geometry/dag/tree/treeFollow.ts`), or one
    *  asleep in its room that it follows once woken: what the kernel writing the tree's leaves is
    *  compiled for, no frame waiting for them (`../../placement/roots/rootPasses.ts`). */

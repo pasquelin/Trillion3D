@@ -55,10 +55,12 @@ function writeAppended(resources: DagResources, added: DagAppended) {
   for (let w = w0; w < w1; w++) writePrimitiveWords(frameData, packed, w)
   frames.writeRows(w0, w1)
   // The appended placements' worlds, one range, and their exact translations, they alone; then the
-  // poses the previous image drew them at, the same: they were drawn at none before.
+  // poses the previous image drew them at, the same: they were drawn at none before — each takes
+  // its own again as the first frame that draws it posed it, where a parent composes it since.
   frames.writeWorlds(packed.worlds, w0, w1)
   const appended = new Int32Array(w1 - w0)
   for (let k = 0; k < appended.length; k++) appended[k] = w0 + k
   frames.writeWorldOrigins(appended)
   frames.previous.born(w0, w1 - w0)
+  frames.previous.arrive(w0, w1)
 }
