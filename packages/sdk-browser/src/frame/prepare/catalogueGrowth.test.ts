@@ -67,7 +67,8 @@ function session(held: number) {
       ...{ uniquePages: census.unitWidths.size, homeBytes: 0, rootPages: 0, pageBytes: 0 },
     },
   }
-  return { setup, rt: { setup } as unknown as WebgpuPagesRuntime, reads }
+  // No census yet: the records the growth brings are counted by none (`ShadeCensus.count`).
+  return { setup, rt: { setup, vis: {} } as unknown as WebgpuPagesRuntime, reads }
 }
 
 for (const held of [100, 20_000]) {
