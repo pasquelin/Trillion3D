@@ -146,7 +146,7 @@ test('a `>` closing a template list is a token of its own before `=` or `>`, a c
   assert.deepEqual(tokens('p:ptr<function,array<u32,4>>').slice(-3), ['4', '>', '>'])
   assert.deepEqual(tokens('return a<b&&c>=d;'), ['return', 'a', '<', 'b', '&&', 'c', '>=', 'd', ';'])
   assert.deepEqual(tokens('if(a<b){x=c>=d;}').slice(-4), ['>=', 'd', ';', '}'])
-  assert.deepEqual(tokens('g((a<b),(c>=d))').slice(-4), ['c', '>=', 'd', ')'])
+  assert.deepEqual(tokens('g((a<b),(c>=d))').slice(-5), ['c', '>=', 'd', ')', ')'])
   const { f } = shaderRun<{ f: (a: number, b: number) => number[] }>(
     `fn f(a:f32,b:f32)->vec4f{
  var x:array<f32,2>=array<f32,2>(1.0,2.0);
