@@ -13,8 +13,9 @@ type Read = { radiance: number[]; moment: number; count: number; valid: boolean;
 const SIZE: Vec2 = [64, 32]
 /** The depth of the points the tests read, in metres from the eye. */
 const DEPTH = 10
-/** A history texel as the stand-ins below tell it: its grey radiance, whether it holds, its moment, its count, its depth. */
-type Texel = [number, number, number, number, number]
+/** A history texel as the stand-ins below tell it: its grey radiance, whether it holds, its moment, its count, its depth, and, where
+ *  it is not grey, its colour. */
+type Texel = [number, number, number, number, number, number[]?]
 /** The history the tests write: texel (x, y) of radiance 1 + x + y / 100, moment 0.5, seven images, at the depth `DEPTH`. */
 const field = ([x, y]: number[]): Texel => [1 + x + y / 100, 1, 0.5, 7, DEPTH]
 
@@ -39,7 +40,7 @@ function readAt(S: Vec2, surface = false, texel: (at: number[]) => Texel = field
     historyIn: {},
     textureLoad: (_: object, at: number[]) => (loads.push([at[0], at[1]]), texel(at)),
     historyValid: (t: Texel) => t[1] > 0,
-    texelRadiance: (t: Texel) => [t[0], t[0], t[0]],
+    texelRadiance: (t: Texel) => t[5] ?? [t[0], t[0], t[0]],
     historyMoment: (t: Texel) => t[2],
     historyCount: (t: Texel) => t[3],
     historyDepth: (t: Texel) => t[4],
@@ -96,7 +97,7 @@ test('read sharp, half a texel off, the hit’s history passes 1.25 √½ of hal
   assert.equal(read.sharp, true)
 })
 
-test('read sharp off both axes, twelve texels; where one of them holds no history, the four bilinearly; where the lobes sum below zero, the centre tap alone', () => {
+test('read sharp off both axes, twelve texels; where one of them holds no history, the four bilinearly; a channel its lobes sum below zero floored at zero, the others the Catmull-Rom’s', () => {
   assert.equal(readAt([33.3, 10.8], false, field, true).loads.length, 12)
   assert.equal(readAt([33.3, 10.8], false, field, false).loads.length, 4)
   // Texel (31, 10), the left tap's, holds none: the bilinear read, its four texels after the cross's.
@@ -105,8 +106,15 @@ test('read sharp off both axes, twelve texels; where one of them holds no histor
   true)
   assert.equal(hole.read.sharp, false)
   assert.deepEqual(hole.read.radiance, readAt([33.3, 10.8]).read.radiance)
-  // Inner texels of 0.01, outer ones of 10: 2 · 9/16 · 0.01 − 2 · 10/16 < 0, so the centre tap, the inner two halved.
-  const inner = (at: number[]): Texel => [at[0] === 32 || at[0] === 33 ? 0.01 : 10, 1, 0.5, 7, 10]
+  // Half a texel off along x, on the centres along y: the taps −1/16, 9/16, 9/16, −1/16 over texels 31 to 34. Red 0.01 within and 10
+  // without: 2 · 9/16 · 0.01 − 2 · 10/16 < 0, floored at zero — where the centre tap alone took the bilinear read's 0.01 and kept the
+  // long law; green and blue 5 within and 1 without: 2 · 9/16 · 5 − 2 · 1/16 = 5.5, the lobes' own, kept.
+  const inner = (at: number[]): Texel => {
+    const within = at[0] === 32 || at[0] === 33
+    return [0, 1, 0.5, 7, DEPTH, within ? [0.01, 5, 5] : [10, 1, 1]]
+  }
   const spike = readAt([33, 10.5], false, inner, true)
-  assert.ok(Math.abs(spike.read.radiance[0] - 0.01) < 1e-12, `${spike.read.radiance}`)
+  assert.equal(spike.read.sharp, true)
+  assert.equal(spike.read.radiance[0], 0, `${spike.read.radiance}`)
+  for (const k of [1, 2]) assert.ok(Math.abs(spike.read.radiance[k]! - 5.5) < 1e-12, `${spike.read.radiance}`)
 })
