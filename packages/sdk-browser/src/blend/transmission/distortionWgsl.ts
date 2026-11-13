@@ -1,14 +1,10 @@
 import { WORLD_AT_WGSL } from '../../lighting/deferred/worldAtWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
-import { DISTORTION_FUDGE } from '../distortionFudge.ts'
+import { DISTORTION_FUDGE, DISTORTION_SCALE } from '../distortionFudge.ts'
 import { DISTORTION_BINDINGS, DISTORTION_GROUP } from '../stagePipelines.ts'
 import { VSM_CM_PER_UNIT } from '../../lighting/shadows/vsm/constants.ts'
 
-/** The precision scale of the stored offsets: written four times larger and divided back at the
- *  application, so the half-float target keeps more bits of the small offsets. The temporal pass
- *  divides them back alike (`refractedTexel`, `../../post/taa/reprojectHelpersWgsl.ts`). */
-export const DISTORTION_SCALE = 4
 
 /**
  * The distortion of a refracting fragment, in the blend module (`transmitWgsl.ts`): its
