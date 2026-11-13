@@ -47,6 +47,12 @@ export function markLayerMotionDrawn(rt: WebgpuPagesRuntime) {
   if (made) made.drawnAt = rt.run.frame
 }
 
+/** The layers' motion target the temporal pass binds: the view's, once made, whether this image's pass
+ *  drew it or not — the uniform says when it is followed (`layerMotionThisImage`) —, so the groups that
+ *  name it stay as they were from one image to the next; none before it is made or once given back. */
+export const layerMotionTarget = (rt: WebgpuPagesRuntime) =>
+  heldLayerMotion.get(rt.gpu)?.targetView
+
 /** The layers' motion this image's pass drew whole, which the temporal pass follows; none else. */
 export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
   const made = heldLayerMotion.get(rt.gpu)
