@@ -37,7 +37,7 @@ export type RecordedEvent = {
 /** A control of the page's panel pressed by its name ahead of frame `frame` of a segment, as a
  *  person presses it (`pressControl`, `bench/kit/controls.ts`): a button alone, a setting with the
  *  `value` it takes. The page's own code runs, under the bench's clock. */
-export type Press = { frame: number; control: string; value?: Value }
+type Press = { frame: number; control: string; value?: Value }
 /** A segment: `frames` frames of one situation. `measure: false` plays it unmeasured (a way in). */
 export type Segment = {
   name: string

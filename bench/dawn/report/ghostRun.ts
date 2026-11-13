@@ -32,7 +32,7 @@ const KEPT_FRAMES = 4
 
 /** A number of the ghost measure: each play's, their median, and the most they differ by (`null`
  *  with one play). */
-export interface GhostNumber {
+interface GhostNumber {
   plays: (number | null)[]
   median: number
   spread: number | null
@@ -40,7 +40,7 @@ export interface GhostNumber {
 
 /** What a run's thresholds came to: set from this run where the path had none, else held to,
  *  each failure named, and lowered where asked (`--ghost-tighten`) and held. */
-export interface GhostThresholds {
+interface GhostThresholds {
   file: string
   set: boolean
   tightened: boolean
@@ -69,7 +69,7 @@ export const thresholdsFile = (page: string, path: string) =>
 
 /** Each number of each play by its name — a path's `<segment>.frame…` and `<segment>.window…`, a
  *  still view's `<segment>.still…` (`ghostNumbers`) —, and across the plays their median and spread. */
-export function ghostNumbersOf(paths: readonly GhostPath[], stills: readonly GhostStill[]) {
+function ghostNumbersOf(paths: readonly GhostPath[], stills: readonly GhostStill[]) {
   const named = new Map<string, (number | null)[]>()
   const put = (segment: string, at: number, plays: number, numbers: Record<string, number>) => {
     for (const [name, value] of Object.entries(numbers)) {
@@ -98,7 +98,7 @@ export function ghostNumbersOf(paths: readonly GhostPath[], stills: readonly Gho
 
 /** `report` held to the thresholds in `file`: set from it where there are none, else checked —
  *  each failure named — and lowered where `tighten` asks and it holds; a limit never rises. */
-export function holdThresholds(
+function holdThresholds(
   report: GhostReport,
   file: string,
   tighten: boolean,
