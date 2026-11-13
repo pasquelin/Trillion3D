@@ -11,10 +11,22 @@ type Vec2 = [number, number]
 type Read = { radiance: number[]; moment: number; count: number; valid: boolean; sharp: boolean }
 
 const SIZE: Vec2 = [64, 32]
+/** The depth of the points the tests read, in metres from the eye. */
+const DEPTH = 10
 /** A history texel as the stand-ins below tell it: its grey radiance, whether it holds, its moment, its count, its depth. */
 type Texel = [number, number, number, number, number]
-/** The history the tests write: texel (x, y) of radiance 1 + x + y / 100, moment 0.5, seven images, at a depth of 10. */
-const field = ([x, y]: number[]): Texel => [1 + x + y / 100, 1, 0.5, 7, 10]
+/** The history the tests write: texel (x, y) of radiance 1 + x + y / 100, moment 0.5, seven images, at the depth `DEPTH`. */
+const field = ([x, y]: number[]): Texel => [1 + x + y / 100, 1, 0.5, 7, DEPTH]
+
+/** The view the reads run under, every word the read's text takes as the frame writes it (`viewWrite.ts`): the last image's drawn
+ *  size, no jitter, the setting's twelve images, its clamp, its history threshold of 3 % and its range, and a perspective's slab —
+ *  a device depth `z` lies `1 / z` metres away (`reflectionLinearOfDevice`: its `A` none, its `B` one). */
+const VIEW = {
+  radiance: [...SIZE, 0, 0],
+  jitter: [0, 0, 0, 0],
+  denoise: [12, 1, 0.03, 10],
+  slab: [0.01, 0, 1, 1],
+}
 
 /** The history read at `S` (pixels of the last image, a texel's centre at its index and a half), from the surface (`surface`)
  *  or the hit, over the texels `texel` gives, sharp where `sharp`; and the texels loaded. */
@@ -23,7 +35,7 @@ function readAt(S: Vec2, surface = false, texel: (at: number[]) => Texel = field
   const { temporalHistory } = shaderRun<{
     temporalHistory: (...args: unknown[]) => Read
   }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalHistory'], {
-    reflectionView: { radiance: [...SIZE, 0, 0], jitter: [0, 0, 0, 0], denoise: [12, 1, 0.03, 10] },
+    reflectionView: VIEW,
     historyIn: {},
     textureLoad: (_: object, at: number[]) => (loads.push([at[0], at[1]]), texel(at)),
     historyValid: (t: Texel) => t[1] > 0,
@@ -32,10 +44,10 @@ function readAt(S: Vec2, surface = false, texel: (at: number[]) => Texel = field
     historyCount: (t: Texel) => t[3],
     historyDepth: (t: Texel) => t[4],
     reflectionDenoised: (c: number[]) => c,
-    reflectionLinearDepth: () => 10,
   })
-  // The clip position, `w` one, whose device position is the pixel `S`.
-  const clip = [(S[0] / SIZE[0]) * 2 - 1, 1 - (S[1] / SIZE[1]) * 2, 0.5, 1]
+  // The clip position of the point at `DEPTH` whose device position is the pixel `S`: `w` its depth, its device depth 1 / `DEPTH`.
+  const ndc = [(S[0] / SIZE[0]) * 2 - 1, 1 - (S[1] / SIZE[1]) * 2]
+  const clip = [ndc[0] * DEPTH, ndc[1] * DEPTH, 1, DEPTH]
   const read = temporalHistory(clip, [0, 0, 0], surface, [0, 0, 1], [0, 0, 1], 0.5, sharp)
   return { read, loads }
 }
@@ -55,7 +67,7 @@ test('a still view’s point, within 1/256 of a pixel of a texel’s centre, rea
   // Read sharp, the same one texel.
   assert.deepEqual(readAt([20.5 + 1e-4, 10.5], false, field, true).loads, [[20, 10]])
   // The surface's history refuses a texel whose depth is not the surface's, alone as among four.
-  const far = readAt([20.5, 10.5], true, (at) => [...field(at).slice(0, 4), 20] as Texel)
+  const far = readAt([20.5, 10.5], true, (at) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel)
   assert.equal(far.read.valid, false)
 })
 
