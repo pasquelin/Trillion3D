@@ -1,8 +1,10 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { frameRecord } from '../frameRecord.ts'
 
-/** The roots the layout resizes over, read synchronously by `worldOfRoot`: one closure for all. */
-let roots: WebgpuPagesRuntime['layout']['selectionRoots']
-const worldOfRoot = (rank: number) => roots[rank].world.elements
+/** The roots the layout resizes over, read synchronously by `worldOfRoot`: one closure for all,
+ *  let go at a session's close. */
+const read = frameRecord({ roots: [] as WebgpuPagesRuntime['layout']['selectionRoots'] })
+const worldOfRoot = (rank: number) => read.roots[rank].world.elements
 
 /**
  * The placements' mobility state sized for the placements the session holds, once an image before
@@ -15,6 +17,6 @@ export function followPlacementMobility(rt: WebgpuPagesRuntime) {
   const { lights, layout } = rt,
     { selectionRoots } = layout
   if (!lights.pageLayout) return
-  roots = selectionRoots
+  read.roots = selectionRoots
   lights.mobility.ensure(selectionRoots.length, worldOfRoot)
 }
