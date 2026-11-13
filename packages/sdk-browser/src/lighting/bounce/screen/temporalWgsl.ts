@@ -72,8 +72,6 @@ export const temporalEntries = (bentNormal: boolean, integrate: number, gi = fal
 const SP_OCCLUSION_HOOD = `/** The texels a side of the workgroup's tile of occlusion, which the neighbourhood is taken in: the workgroup's pixels over the
  *  downsample, and a texel of border either side. */
 const SP_TILE_SIDE:i32=i32(SP_GROUP/SP_OCCLUSION_DOWNSAMPLE)+2;
-/** The images the mean of the three by three is worth, which a history taken to it counts (\`SP_TEMPORAL\`). */
-const SP_HOOD_IMAGES:f32=4.0;
 /** Where the texel picked lies in the workgroup's tile, for the pixel \`local\` of the workgroup. */
 fn spOcclusionInTile(pick:SpOcclusionPick,local:vec2u)->vec2i{
  if(SP_OCCLUSION_DOWNSAMPLE==1u){return vec2i(local)+vec2i(1);}
@@ -397,24 +395,18 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    let spread=hood[1]*sp.occlusion.w;
    let unclamped=historyOcclusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
-   let moved=abs(historyOcclusion.w-unclamped);
+   // A history the clamp moved holds this image's neighbourhood, not its images: past a dead zone of the box's own spread (and a step of
+   // the word), which the micro-clamps of a still view's noise stay under, how far it moved cuts the occlusion's count, wholly at twice that.
    // Where a mover stands over or beside the pixel — the fast update at its most: a tenth of its probes' rays at least on moving
-   // surfaces —, a history the box moved holds an occluder that moved on: it is taken to the box's mean (this image's three by three, nine
-   // texels on the pixel's surface), all of it once the box moved it half its spread past a step of the word, and counts the images the
-   // mean is worth (\`SP_HOOD_IMAGES\`). Held at the box's edge with all its images, the darkness a wheel left on the still road under a
-   // moving body crept back an eleventh an image; cut to none, the occlusion showed this image's few rays, a speckle round every car.
-   // Elsewhere a history the clamp moved holds this image's neighbourhood, not its images: past a dead zone of the box's own spread
-   // (and a step of the word), which the micro-clamps of a still view's noise stay under, how far it moved cuts the occlusion's count,
-   // wholly at twice that; a far mover a few rays in a hundred see moves no occluder of the pixel (cut there past a step, a still view's
-   // micro-clamps rose its flicker from 0.513 % to 0.597 %).
-   if(sp.motion.z>0.0&&fast>=sp.motion.z){
-    let taken=saturate((moved-1.0/255.0)/(0.5*spread.w+1.0/255.0));
-    historyOcclusion=mix(historyOcclusion,hood[0],taken);
-    occlusionFrames=mix(occlusionFrames,min(occlusionFrames,SP_HOOD_IMAGES),taken);
-   }else{
-    let dead=spread.w+1.0/255.0;
-    occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((moved-dead)/dead)));
-   }
+   // surfaces — the zone is the word's step alone: a history the box moves there holds an occluder that moved on, and goes at once; the
+   // young history's filter smooths this image's few rays over the pixel's surface. With the whole zone, the darkness a wheel left on the
+   // still road under a moving body, up to twice the box's deviation off, was held at the box's edge with all its images and crept back an
+   // eleventh an image; taken to the box's mean and counted as its four images, it stayed a wedge behind each contact for six images, sharp
+   // where the three by three straddled the contact's edge. A far mover a few rays in a hundred see (a wheel turning over the roofs) moves
+   // no occluder of the pixel: the zone whole there, as at a still view, whose micro-clamps a step alone cut (0.513 % → 0.597 % flicker).
+   let stirred=sp.motion.z>0.0&&fast>=sp.motion.z;
+   let dead=select(spread.w,0.0,stirred)+1.0/255.0;
+   occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
   }
   let share=spShareOf(frames,longest,trusted);
   light=mix(history,light,share);
@@ -458,7 +450,7 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * probe's reading nor a history keeps nothing (its occlusion is zero: the lighting takes the sky light's irradiance). THE LIGHT THAT
  * CHANGED: the history's light against the short memory beside it — the luminance the integration left the pixel the image before and this
  * image's — over the noise the pixel's light shows (`spLightChanged`, kept in `SCREEN_PROBE_FORMATS.short`): where two images agree on a
- * change past it the history is taken to the last image's luminance (its light, rough specular and back by the same factor), where this
+ * change past it the history is taken to this image's light at the last image's luminance (its light, rough specular and back), where this
  * image alone lies far past it to this image's light, and the frames it holds are cut as far, to `(1 − sp.motion.z)` of the longest at the
  * most. Any change is followed within two images, whatever made it, and a light no change reached keeps its long history, bit for bit:
  * the fast update the reference cuts by (the share of the light that moves, the alpha the integration left) cut every history near a
@@ -469,9 +461,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
  * followed, not ghosted. How far the clamp moved it cuts its count, past a dead zone of the box's spread and a step of the word that a
- * still view's noise stays under; where a mover stands over or beside the pixel (the fast update at its most) it is taken to the box's
- * mean instead, all of it from half the box's spread, counted as the mean's four images (`SP_HOOD_IMAGES`), so that the darkness a wheel
- * leaves on the still road under a moving body goes at the first image it is gone, with no image's few rays shown. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
+ * still view's noise stays under; where a mover stands over or beside the pixel (the fast update at its most) past the step alone, so
+ * that the darkness a wheel leaves on the still road under a moving body goes at the first image it is gone, the young history's filter
+ * smoothing that image's few rays over the pixel's surface. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
  * never cut by a change of the light (`spShareOf` of each count, the same rule where the new sample is no reading); an occlusion kept in no history (`screenProbeOcclusionTemporal` off) counts as the
  * light does, so that a still view's raw search is shown as before and the young history's filter takes it where the light is cut. The pixel's normal with its kind, the frames its light now holds with the amount of fast
  * update and the frames its occlusion holds, the device depth it showed (whatever its surface) and its light's short memory are kept for the next image, its light, rough specular, back and occlusion in the

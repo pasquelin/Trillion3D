@@ -1,7 +1,7 @@
 // The occlusion's count cut by how far the clamp moved its history (`temporalWgsl.ts`): a history the box pulled far is young and the young
 // history's filter takes it; a still view's micro-clamps stay under the dead zone, its count whole at every image; where a mover stands
-// over or beside the pixel a history the box moved is taken to the box's mean, and the darkness a wheel left under a moving body goes at
-// once, counted as the mean's images, never this image's few rays alone.
+// over or beside the pixel the zone is a step of the word, and the darkness a wheel left under a moving body goes at once, the young
+// history's filter smoothing that image's few rays in space.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
@@ -68,10 +68,10 @@ test('a wheel rolling under a moving body: the darkness its contact left on the 
     Math.abs(pixel.occlusion - 0.6) < 3e-3,
     `the wheel gone: the road under the body (${pixel.occlusion})`,
   )
-  // Taken to the box's mean, nine texels of this image, it counts the four images the mean is worth: cut to none, this image's few rays
-  // showed alone, a speckle round every car.
-  assert.equal(pixel.occlusionFrames, 4, 'the mean’s four images')
-  // Then the road under the body as it is: inside the box, its count grows again image after image (four bits of a code: 5.33, 6.67, 8).
+  // Its images cut: taken to the box's mean and counted as its four images, it stayed a wedge behind each contact for six images, sharp
+  // where the three by three straddled the contact's edge. The young history's filter takes this image's few rays.
+  assert.equal(pixel.occlusionFrames, 0, 'its images cut')
+  // Then the road under the body as it is: inside the box, its count grows again image after image (four bits of a code: 1.33, 2.67, 4).
   for (let image = 1; image <= 3; image++) {
     const before = pixel.occlusionFrames
     pixel = underBody(pixel.occlusion, { frames: before })
@@ -96,18 +96,4 @@ test('a still view keeps the dead zone of its noise — nothing moves, a far mov
     assert.ok(Math.abs(pixel.occlusion - (0.45 + 0.15 / 11)) < 3e-3, `${view}: ${pixel.occlusion}`)
     assert.equal(pixel.occlusionFrames, LONGEST, `${view}: its count whole`)
   }
-})
-
-test('near a mover a history the box moved by a sliver goes a share of the way to the mean, as far as it moved, and keeps most of its images', () => {
-  // The box 0.6 ± 0.15 moves the history 0.43 by 0.02 to its edge: a fifth of half the spread past a step of the word, so a fifth of the
-  // way on to the mean (0.48) and a fifth of the way down to the mean's four images (8.8, coded 8.67). Cut to none past a step, as it was,
-  // every micro-clamp near a car showed this image's few rays alone.
-  const sliver = underBody(0.43)
-  const taken = (0.02 - 1 / 255) / (0.075 + 1 / 255)
-  const history = 0.45 + taken * 0.15
-  assert.ok(
-    Math.abs(sliver.occlusion - (history + (0.6 - history) / (LONGEST - taken * 6 + 1))) < 3e-3,
-    `${sliver.occlusion}`,
-  )
-  assert.ok(Math.abs(sliver.occlusionFrames - (LONGEST - taken * 6)) <= 1 / 3 + 1e-9, `${sliver.occlusionFrames} images`)
 })
