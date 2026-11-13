@@ -12,7 +12,9 @@ the setting fades the shapes in or out over `visualizeLightShapeFadeDuration` se
 least `0`): they fade in later the nearer they are to the eye, up to `visualizeLightShapeMaxDelay`
 seconds (`2.5`, at least `0`) for a shape at the eye, within `visualizeLightShapeMaxDelayDistance`
 centimetres of it (`4000`, at least `100`), so the far ones appear first, and they fade out
-together. A fade of `0` seconds is instant.
+together. A fade of `0` seconds is instant. A fade that has run its length is over: a duration or a
+delay written after it shapes the next switch's fade, and neither brings back shapes faded out nor
+dims shapes faded in.
 
 ```js
 const world = createWorld('viewer', { visualizeLightShape: true }) // the shapes fade in as the scene opens

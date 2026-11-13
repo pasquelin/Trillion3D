@@ -6,7 +6,10 @@ update for every render scale. The pass runs on every frame drawn; history reset
 
 A still view is drawn until every history pixel holds its most samples, 16 at the display's
 resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), then held (`taaConverging`,
-`frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing.
+`frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
+sway with a moving clock is not still (`imageStill`): its history converges on nothing while that
+clock runs, and each of its images is drawn for the clock (`graphsAnimated`), not for the history
+(`offsetsMoving`); the clock stood, the history converges on the still images.
 
 The level (`off`, `low`, `medium`, `high`, `max`, `taa/levels.ts`) sets the kernel, flicker rejection,
 spatial anti-aliaser, history resolution, resurrection and reprojection by a field. Flicker rejection,
