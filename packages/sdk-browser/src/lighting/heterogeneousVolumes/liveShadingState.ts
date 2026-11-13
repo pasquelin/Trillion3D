@@ -13,6 +13,7 @@ import {
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import { type CompiledGraph, compileGraph } from '../../materials/graph/compile.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { createVolumeImage } from './liveShadingGpu.ts'
@@ -84,7 +85,9 @@ export interface SceneState {
   readonly holders: Set<object>
   /** The image the last view let go in, for the keeping delay of the part that stays (`dropIdleScene`). */
   idleSince?: number
-  programs: Map<string, Program>
+  /** The programs of each compiled graph, held weakly — kept while its graph is, an edit's going
+   *  with the graph it was compiled of —, by what else decides each. */
+  programs: WeakMap<CompiledGraph, Map<string, Program>>
   sparse?: SparseVolumes
   reading?: Promise<void>
   failed: boolean
@@ -168,7 +171,7 @@ export const sceneOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
         owner: rt,
         device,
         holders: new Set(),
-        programs: new Map(),
+        programs: new WeakMap(),
         failed: false,
         closed: false,
         uploads: new Map(),
@@ -308,6 +311,8 @@ export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph |
   return isRefusal(made) ? undefined : made
 }
 
+const newPrograms = () => new Map<string, Program>()
+
 /** The program of a graph, its pipelines asked off the frame the first time. */
 export function programOf(
   held: State,
@@ -318,8 +323,9 @@ export function programOf(
   holdout: boolean,
   variant: HvVariant = 'plain',
 ): Program {
-  const key = `${compiled.key}:${beer}:${holdout}:${variant}`
-  let program = held.scene.programs.get(key)
+  const key = `${beer}:${holdout}:${variant}`
+  const programs = entryOf(held.scene.programs, compiled, newPrograms)
+  let program = programs.get(key)
   if (program) return program
   const sparse = sparseSlotsOf(compiled).length
   // A graph that reads more sparse volumes than the stage may sample textures for gets a program with no pipeline: nothing is drawn.
@@ -335,14 +341,14 @@ export function programOf(
       ),
     )
     program = { compiled, variant, layout: device.createBindGroupLayout({ entries: [] }) }
-    held.scene.programs.set(key, program)
+    programs.set(key, program)
     return program
   }
   const layout = device.createBindGroupLayout({
     entries: liveShadingLayoutEntries(sparse, compiled.uses.textures, beer, holdout, variant),
   })
   program = { compiled, variant, layout }
-  held.scene.programs.set(key, program)
+  programs.set(key, program)
   const module = device.createShaderModule({
     label: 'Trillion3D heterogeneous volume',
     code: liveShadingProgram(compiled, beer, holdout, variant),
