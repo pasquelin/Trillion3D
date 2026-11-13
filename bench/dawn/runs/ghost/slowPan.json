@@ -1,0 +1,39 @@
+{
+  "name": "slowPan",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "slowPan start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false,
+      "press": [{ "frame": 0, "control": "slowPan" }]
+    },
+    {
+      "name": "slowPan start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    },
+    {
+      "name": "slowPan",
+      "frames": 2400,
+      "capture": true,
+      "shots": { "windows": [120, 1200, 2300], "every": 160 }
+    },
+    {
+      "name": "slowPan end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "slowPan end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    }
+  ]
+}

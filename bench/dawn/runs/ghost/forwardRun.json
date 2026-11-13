@@ -1,0 +1,39 @@
+{
+  "name": "forwardRun",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "forwardRun start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false,
+      "press": [{ "frame": 0, "control": "forwardRun" }]
+    },
+    {
+      "name": "forwardRun start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    },
+    {
+      "name": "forwardRun",
+      "frames": 2700,
+      "capture": true,
+      "shots": { "windows": [120, 1350, 2580], "every": 180 }
+    },
+    {
+      "name": "forwardRun end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "forwardRun end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    }
+  ]
+}
