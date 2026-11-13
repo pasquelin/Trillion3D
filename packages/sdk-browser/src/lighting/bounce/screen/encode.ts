@@ -221,8 +221,8 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
 
 /** The integration of the probes the pixels read: where the tiles are classified, the tiles of cells (pixels, or one in each two by two block where the integration is downsampled) classified
  *  by the most complete mode their pixels need (a tile with no lit pixel cleared), then the integration of the tiles of each mode, dispatched over the workgroups the classification counted;
- *  else one integration over every cell. For the closure `closure` past the first the tiles classified are its overflow tiles, the dispatch of the classification the closure tiles' own
- *  (`ScreenProbeIntegrateTileClassificationBuildLists`, `PERMUTATION_OVERFLOW_TILE`, `LumenScreenProbeGather.cpp:1533-1570`); where its region is not there, none. */
+ *  else one integration over every cell. For the closure `closure` past the first the tiles classified are its overflow tiles, the dispatch of the classification the closure tiles' own;
+ *  where its region is not there, none. */
 function integratePixels(
   pass: GPUComputePassEncoder,
   run: ScreenProbeRun,
@@ -312,7 +312,7 @@ export function resetYoungTiles(
 }
 
 /** The short-range occlusion of the pixels of the closure `closure`: the first closure's over the view, the pass through the scene's triangles where this image has it, else the horizon search; the closures
- *  past the first over their overflow tiles (`closureTilesOf`, `LumenScreenSpaceBentNormal.cpp:455-545`, `LumenShortRangeAOHardwareRayTracing.cpp:175-290`), the pass through the triangles where its overflow pass is compiled, else the horizon search's;
+ *  past the first over their overflow tiles (`closureTilesOf`), the pass through the triangles where its overflow pass is compiled, else the horizon search's;
  *  where the closure's region of the closure tiles is not there yet, none. */
 function searchOcclusion(
   pass: GPUComputePassEncoder,
@@ -362,10 +362,10 @@ function searchOcclusion(
 
 /** The pixels of the closure `closure` (0 the first): the short-range occlusion is searched, the probes they read integrated, the texel each reads of that integration picked where it is downsampled, the temporal pass blends
  *  the light with its history, writing what the lighting reads, and the young history's filter writes over it where the history is young, over the tiles the temporal pass listed.
- *  A closure past the first is the reference's overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
- *  the overflow tiles of the closure tiles (`LumenScreenProbeGather.cpp:1533-1570, 1620-1680`), and only the pixels that hold the closure are lit (`SurfaceBuffer.closureNormals` is cleared where they hold none). The
- *  texel picks and the temporal pass are over the view for every closure, as the reference dispatches its temporal reprojection (`:1933-1950`: the tile dispatch of the overflow is compiled out, the dispatch is the view's
- *  with a layer for each closure) and as its integration where the tiles are not classified (`:1688-1740`); a pixel that holds no closure is not lit and its layer is cleared. */
+ *  A closure past the first is the overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
+ *  the overflow tiles of the closure tiles, and only the pixels that hold the closure are lit (`SurfaceBuffer.closureNormals` is cleared where they hold none). The
+ *  texel picks, the temporal pass and the young history's filter are over the view for every closure (the view's dispatch, with a layer of the
+ *  words for each closure), as the integration where the tiles are not classified; a pixel that holds no closure is not lit and its layer is cleared. */
 function shadePixels(pass: GPUComputePassEncoder, run: ScreenProbeRun, cast: CastRun, closure = 0) {
   const { geometry: g } = run.resources
   const { kernels } = run

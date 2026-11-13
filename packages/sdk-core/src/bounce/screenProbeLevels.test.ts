@@ -132,7 +132,7 @@ test('each level holds its own row of the table, and true and false are the defa
     ],
     ['off', false],
   )
-  // The presets below the top write the levels the reference's scalability levels run (`BaseScalability.ini`, `GlobalIlluminationQuality`): the lowest lights nothing, its bounce off too;
+  // The presets below the top write the levels of the global illumination's quality rows: the lowest lights nothing, its bounce off too;
   // the medium one gathers by the irradiance field over the high level; the cinematic preset writes the level of its name.
   assert.deepEqual(
     Object.values(SCREEN_PROBE_PRESET_LEVELS).map((preset) => preset.screenProbes),
