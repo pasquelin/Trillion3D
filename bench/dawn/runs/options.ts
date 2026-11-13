@@ -10,6 +10,8 @@ import { readScenario } from './scenario.ts'
 import { capturedShots, defaultTruthDir } from '../truth/record.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS, truthTimeoutS } from '../truth/settings.ts'
 import { defaultGhostDir, GHOST_OPTIONS, ghostMode, ghostScenario } from './ghostOptions.ts'
+import { namesOverride, readOverride } from './worldOverride.ts'
+import { readViews } from '../capture/views.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
  *  no value. */
@@ -38,6 +40,8 @@ export const OPTIONS = {
   least: { type: 'string', default: String(DEFAULT_LEAST_MS) },
   'dissect-segment': { type: 'string' },
   'dissect-cut': { type: 'string' },
+  world: { type: 'string' },
+  views: { type: 'string' },
   'child-report': { type: 'string' },
   truth: { type: 'boolean', default: false },
   'truth-dir': { type: 'string' },
@@ -46,7 +50,7 @@ export const OPTIONS = {
 } satisfies ParseArgsOptionsConfig
 
 const AB_USAGE =
-  'usage: node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> | --ab <setting>[=<A>,<B>]'
+  "usage: node bench/dawn/run.ts <page> --ab <checkout, commit or '{override}' A> <… B> | --ab <setting>[=<A>,<B>]"
 
 /** `--ab A B` is two values: the second goes to `--ab-b`, so it is no page. A first value that names
  *  a setting is one value, flipped inside one play (`--ab-switch`, `abSwitch.ts`) — refused by name
@@ -56,7 +60,7 @@ const abArgs = (args: string[]) => {
   if (args.some((arg) => arg.startsWith('--ab='))) throw new Error(AB_USAGE)
   if (at < 0) return args
   const [a, b] = [args[at + 1], args[at + 2]]
-  if (a && namesAbSetting(a)) {
+  if (a && !namesOverride(a) && namesAbSetting(a)) {
     const checkout = [a, b].find((word) => word && holdsEngine(word))
     if (checkout)
       throw new Error(
@@ -85,6 +89,10 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error('BENCH_AB: --ab-images takes images: --no-capture asks for none')
   refuseTruthRuns(values)
   const ghost = ghostMode(values)
+  if (values.world && values.ab)
+    throw new Error(
+      "usage: --world is one play's override; an A/B's sides name their own: --ab '{}' '{…}'",
+    )
   if (values['dissect-cut'] && !values.dissect)
     throw new Error('usage: --dissect-cut names the cut of a --dissect run')
   if (values.ab && values.dissect)
@@ -171,6 +179,12 @@ export function benchOptions(args = process.argv.slice(2)) {
     dissectSegment: values['dissect-segment'],
     /** The cut whose module a dissect cuts (`--dissect-cut`), where the pass runs several. */
     dissectCut: values['dissect-cut'],
+    /** The world's settings written over the page's own once its script has run (`--world`,
+     *  `worldOverride.ts`), none where not asked. */
+    world: values.world === undefined ? null : readOverride(values.world),
+    /** The views each capture is taken in besides the one the play draws (`--views`,
+     *  `../capture/views.ts`). */
+    views: readViews(values.views),
     childReport: values['child-report'],
   }
 }

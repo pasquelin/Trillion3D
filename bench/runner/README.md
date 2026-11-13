@@ -26,6 +26,8 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]
     node bench/dawn/run.ts <page> --ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05]
     node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
+    node bench/dawn/run.ts <page> --world '{"indirectLight":{…}}' [--views beauty,no-temporal-aa,…]   # the page's settings overridden
+    node bench/dawn/run.ts <page> --ab '{}' '{"indirectLight":{…}}' [--ab-images --views …]   # two overrides: rounds, or images
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
     BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost      # a path's references
@@ -191,7 +193,19 @@ and left out of the verdict where it stays so; one that held a frame empty, drew
 whole is left out too, said by why. At each captured pose, the two sides' held images are compared
 pixel by pixel. A setting's name that is also a checkout, or followed by one, is refused by name;
 `--ab benchPlantCost=off,<pass label>` plants a known GPU cost into the passes so labelled, the
-bench's own proof that the A/B finds a cost where it lies. The proofs,
+bench's own proof that the A/B finds a cost where it lies. `--world '<json>'` writes the world's
+settings over the page's own once its script has run, before the warm-up, what they open anew
+loaded at a standing clock — an object of the world's accessors (`{"indirectLight":{…}}`), each
+setting checked to be its family's (`BENCH_WORLD_OVERRIDE`), a member with no setter refused
+(`BENCH_SCENARIO`); a family written whole sets its other settings back to their level, so an
+override names the page's own settings of that family it keeps (`bench/dawn/runs/worldOverride.ts`).
+A side of `--ab` that is such an object is that override on the run's engine: `--ab '{}' '{…}'`
+times the two in rounds, `--ab-images` plays each once with its images. `--views
+beauty,no-temporal-aa,indirect-diffuse,lighting` takes every capture again in each view asked, the
+clock standing (`world.diagnostic.mode`, `bench/dawn/capture/views.ts`, `BENCH_VIEW` for one the
+engine draws not), at the scenario's planned frames (`shots`) as a ghost run takes them: both sides
+of an A/B take the same views at the same frames. The override and the views are said on the run's
+first lines and in its report (`What the plays read`). The proofs,
 their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 

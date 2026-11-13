@@ -11,18 +11,31 @@ import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { playChild } from '../runs/playChild.ts'
 import { frozenScenario, sidePage } from '../runs/runInputs.ts'
+import { namesOverride, readOverride } from '../runs/worldOverride.ts'
 import { benchEngine, engineName } from '../page/engineRoot.ts'
 import { instrumentLines } from '../page/instrumentReads.ts'
 import { ms } from './reportText.ts'
 
-/** The sides of an A/B named `sides`, the run's files under `stem`: each side's engine and page,
- *  the scenario every play reads, and the lines the report says them in. */
+/** The sides of an A/B named `sides`, the run's files under `stem`: each side's engine, override and
+ *  page, the scenario every play reads, and the lines the report says them in. A side is a
+ *  checkout, a commit exported for the run, or the world's settings written over the page's own on
+ *  the run's engine (`--ab '{}' '{"indirectLight":{…}}'`, `../runs/worldOverride.ts`). */
 export function abSides(options: BenchOptions, sides: readonly [string, string], stem: string) {
-  // Each side a checkout, or a commit exported for the run; `--dirty` is a checkout's alone.
-  const engines = sides.map((side) => benchEngine(side, { dirty: options.dirtyOk, dirtyOk: false }))
+  // `--dirty` is a checkout's alone.
+  const engines = sides.map((side) =>
+    namesOverride(side)
+      ? options.engine
+      : benchEngine(side, { dirty: options.dirtyOk, dirtyOk: false }),
+  )
+  const overrides = sides.map((side) => (namesOverride(side) ? readOverride(side) : null))
   const pages = engines.map((engine) => sidePage(options.pageArg, engine))
   const scenario = frozenScenario(options.scenario, options.scenarioArg, stem)
   const inputs = [
+    ...overrides.flatMap((override, k) =>
+      override
+        ? [`${'AB'[k]} world override after the page's script: ${JSON.stringify(override)}`]
+        : [],
+    ),
     ...pages.map(({ line }, k) => `${'AB'[k]} ${line}`),
     `Both: ${scenario.line}`,
     // What the instrument reads of each side's engine from the bench's own tree.
@@ -30,7 +43,8 @@ export function abSides(options: BenchOptions, sides: readonly [string, string],
       instrumentLines(engine, false).map((line) => `${'AB'[k]} ${line}`),
     ),
   ]
-  return { engines, pages, scenario: scenario.file, inputs }
+  for (const line of inputs) console.error(`[bench] ${line}`)
+  return { engines, overrides, pages, scenario: scenario.file, inputs }
 }
 
 /** The sides `abSides` gives. */
@@ -47,7 +61,8 @@ export async function playSide(
   images = false,
 ) {
   const page = sides.pages[k],
-    { root } = sides.engines[k]
+    { root } = sides.engines[k],
+    override = sides.overrides[k]
   page.check()
   const played = await playChild(
     [
@@ -56,6 +71,7 @@ export async function playSide(
       sides.scenario,
       '--engine',
       root,
+      ...(override ? ['--world', JSON.stringify(override)] : []),
       ...childArgs(process.argv.slice(2)),
       ...(images ? [] : ['--no-capture']),
     ],
