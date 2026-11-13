@@ -15,6 +15,7 @@ import {
   dropLink,
   NONE,
   touchRows,
+  type Handed,
   type PoseComposer,
   type PoseFrame,
   type PoseState,
@@ -113,21 +114,12 @@ export function createWorldPoses({
     touchRows(state, owner, from, to)
   return joined({
     touch: (batch: Batch, row: number) => touchRange(batch, row, row),
-    /** Every row of `model`'s meshes written from the model as it stands, outside a frame's walk
-     *  (`writeModel` with no composer): the CPU's, whole; a link the session holds for them is let
-     *  go at the next walk and made again. */
-    writeModel(models: WorldModels, model: LoadedModel, shown: boolean) {
-      writeModel(state, { seats: NO_SEATS, models, composer: undefined }, model, shown, false)
-      state.moved.add(model)
-    },
+    ...modelWrites(state),
     touchRange,
-    /** `model` destroyed: its rows hidden unread (`WorldModels.unplace`), sent before the next
-     *  frame; a link the session holds for them let go. */
-    forgetModel(models: WorldModels, model: LoadedModel) {
-      modelRowsWritten(state, model, models.unplace(model))
-      dropLink(state, model)
-    },
-    writeSeat: (mesh: Mesh, seat: Seat, shown: boolean) => writeSeat(state, mesh, seat, shown),
+    /** `mesh` written into the rows of `seat` it is drawn from — `handed` over from others, its
+     *  instances followed there (`poseSeat.ts`) —, and into those it moves to. */
+    writeSeat: (mesh: Mesh, seat: Seat, shown: boolean, handed?: Handed) =>
+      writeSeat(state, mesh, seat, shown, handed),
     /** `seat`, a row `mesh` moves to, written at its pose, hidden, the placements written since the
      *  last frame left to the row it is drawn from (`poseSeat.ts`). */
     writeHidden: (mesh: Mesh, seat: Seat) => writeHidden(state, mesh, seat),
@@ -164,6 +156,25 @@ export function createWorldPoses({
     /** A session about to open reads every row as written (`settleRows`). */
     settle: () => settleRows(state),
   })
+}
+
+/** The writes of a world's models outside a frame's walk (`createWorldPoses`). */
+function modelWrites(state: PoseState) {
+  return {
+    /** Every row of `model`'s meshes written from the model as it stands, outside a frame's walk
+     *  (`writeModel` with no composer): the CPU's, whole; a link the session holds for them is let
+     *  go at the next walk and made again. */
+    writeModel(models: WorldModels, model: LoadedModel, shown: boolean) {
+      writeModel(state, { seats: NO_SEATS, models, composer: undefined }, model, shown, false)
+      state.moved.add(model)
+    },
+    /** `model` destroyed: its rows hidden unread (`WorldModels.unplace`), sent before the next
+     *  frame; a link the session holds for them let go. */
+    forgetModel(models: WorldModels, model: LoadedModel) {
+      modelRowsWritten(state, model, models.unplace(model))
+      dropLink(state, model)
+    },
+  }
 }
 
 /** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes

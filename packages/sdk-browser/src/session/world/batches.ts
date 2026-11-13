@@ -137,9 +137,10 @@ export function createWorldBatches(
     join: (seated: (mesh: Mesh) => void, grow?: PlacementGrowth) =>
       joinBatches(state, seated, grow),
     /** Hands each moving mesh over to the newest row it moved to that draws, `dt` after the last
-     *  call (`seats.ts`, `handOver`), `seated` told; true while one waits on a frame. */
+     *  call (`seats.ts`, `handOver`), `seated` told with the seat it leaves; true while one waits
+     *  on a frame. */
     handOver: (
-      seated: (mesh: Mesh) => void,
+      seated: (mesh: Mesh, left?: Seat) => void,
       resident: PlacementGrowth['sourceResident'],
       dt: number,
       asked?: EngineSceneUpdates['sourceAsked'],

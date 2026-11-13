@@ -4,6 +4,7 @@ import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import type { HeldMoves, RowFollowSend } from './poseState.ts'
+import type { Seat } from '../batches.ts'
 
 /**
  * THE SLOT EACH INSTANCE HELD (#1598).
@@ -401,4 +402,33 @@ export function sendSlotMoves(
     rowMoves[2 * i + 1] = from === NEWCOMER ? NEWCOMER : base + from
   }
   follow(rows, rowMoves, count)
+}
+
+/** No slot moved: an object written as it stood, or one of a single row. */
+export const IN_PLACE: SlotMoves = { pairs: new Int32Array(0), count: 0 }
+
+/**
+ * The `slots` slots of an object handed over to the rows of `to` from those of `from` (`../seats.ts`,
+ * `handOver`), told to `follow`: slot `s`, now at row `to.row + s`, holds the instance row
+ * `from.row + s` held — the one the last drawn frame drew there —, or, where `moves` says it took
+ * another's in the same write, the row of that one, or none for a newcomer. Rows the session holds
+ * alone: the caller says so.
+ */
+export function sendSeatMoves(
+  follow: RowFollowSend,
+  to: Seat,
+  from: Seat,
+  moves: SlotMoves,
+  slots: number,
+) {
+  rowMoves = resized(rowMoves, slots * 2)
+  for (let s = 0; s < slots; s++) {
+    rowMoves[2 * s] = to.row + s
+    rowMoves[2 * s + 1] = from.row + s
+  }
+  for (let i = 0; i < moves.count; i++) {
+    const was = moves.pairs[2 * i + 1]
+    rowMoves[2 * moves.pairs[2 * i] + 1] = was === NEWCOMER ? NEWCOMER : from.row + was
+  }
+  follow(to.batch.rows!, rowMoves, slots, from.batch.rows!)
 }
