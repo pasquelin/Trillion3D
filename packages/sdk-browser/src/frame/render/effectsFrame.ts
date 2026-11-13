@@ -46,17 +46,17 @@ export function askEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice, held: 
  *  image allocates none. */
 export const resolveFrame = frameRecord({} as ResolveFrame)
 /** The camera those passes read, and what they know of the temporal pass, rewritten by each image. */
-const resolveCamera = {
+const resolveCamera = frameRecord({
   projection: [] as ArrayLike<number>,
   perspective: true,
   near: 0,
   exposure: 1,
-}
+})
 const jitter: [number, number] = [0, 0]
 /** The slots the frame's rank is taken in, the noise's clock (`noiseFrame`) modulo them: a pass's noise turns
  *  through eight patterns, whether the image is accumulated in time or not, and a view at rest holds the canonical one. */
 const FRAME_SLOTS = 8
-const resolveTemporal: ResolveTemporal = { active: false, cut: false, jitter, slot: 0 }
+const resolveTemporal: ResolveTemporal = frameRecord({ active: false, cut: false, jitter, slot: 0 })
 
 /** What the passes before the temporal pass know of its accumulation of this image: whether it runs
  *  and its motion is measured, so they may stabilise what they make; whether its history describes
