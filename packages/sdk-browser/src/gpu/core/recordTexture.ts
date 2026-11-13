@@ -5,8 +5,8 @@ import { grownByCopy } from './tableGrowth.ts'
 
 import {
   heldRecords,
+  placeTexelAt,
   recordExtent,
-  texelAt,
   texelPieces,
   type PieceVisit,
   type RecordLayout,
@@ -95,12 +95,18 @@ function recordWriter(
 }
 
 /** The copies of a record table's texels (`copyTexels`): one copy's descriptors are held and filled
- *  again at each piece like a write's, the encoder reads them when called. */
+ *  again at each piece like a write's, the encoder reads them when called — a copy to other texels
+ *  than its own (`from !== at`) its own two, nothing made per copy. */
 function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
   const origin = [0, 0, 0],
     extent = [0, 0, 1],
     copyFrom: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin },
     copyTo: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin }
+  const sourceOrigin = [0, 0, 0],
+    targetOrigin = [0, 0, 0],
+    span = [0, 1, 1],
+    copySource: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin: sourceOrigin },
+    copyTarget: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin: targetOrigin }
   let copying: GPUCommandEncoder | undefined
   const copyPiece: PieceVisit = (x, y, layer, width, rows) => {
     origin[0] = x
@@ -130,15 +136,16 @@ function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
       copying = undefined
       return
     }
+    copySource.texture = table.texture
+    copyTarget.texture = to.texture
     for (let t = 0; t < count;) {
-      const source = texelAt(layout, field, from + t),
-        target = texelAt(layout, field, at + t),
-        width = Math.min(count - t, source.left, target.left)
-      encoder.copyTextureToTexture(
-        { texture: table.texture, origin: source.origin },
-        { texture: to.texture, origin: target.origin },
-        [width, 1, 1],
+      const width = Math.min(
+        count - t,
+        placeTexelAt(layout, field, from + t, sourceOrigin),
+        placeTexelAt(layout, field, at + t, targetOrigin),
       )
+      span[0] = width
+      encoder.copyTextureToTexture(copySource, copyTarget, span)
       t += width
     }
   }
