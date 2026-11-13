@@ -70,7 +70,9 @@ export class Translator {
       inner.push(token)
     }
   }
-  private declare(name: string, type: Type) {
+  // Not named `declare`: the loader that strips the types reads that word after `private` as a
+  // modifier and refuses the module.
+  private define(name: string, type: Type) {
     this.scopes[this.scopes.length - 1].set(name, type)
   }
   private typeOfName(name: string): Type {
@@ -99,7 +101,7 @@ export class Translator {
         depth += DEPTH[token] ?? 0
         type.push(token)
       }
-      this.declare(param, typeOf(type, this.types.aliases))
+      this.define(param, typeOf(type, this.types.aliases))
       if (this.peek() === ',') this.next()
     }
     let returned = ''
@@ -186,12 +188,12 @@ export class Translator {
       const declared = typeOf(type.slice(1), this.types.aliases)
       if (this.peek() === end) {
         text = `let ${name}=${zeroOf(type.slice(1))}`
-        this.declare(name, declared)
+        this.define(name, declared)
       } else {
         this.next()
         const value = this.expression()
         text = `let ${name}=$cp(${value.js})`
-        this.declare(name, declared || concrete(value.type))
+        this.define(name, declared || concrete(value.type))
       }
     } else {
       const target = this.expression(),
