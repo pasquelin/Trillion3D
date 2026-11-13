@@ -165,6 +165,38 @@ type Parts = ReturnType<typeof openParts>
 /** What the page's registry reads of a residency (`devicePages.ts`). */
 type Registered = Parameters<typeof holdsTexture>[1]
 
+/** The seats holding each slot of each kind (`slotHolders`). */
+type SlotsHeld = Record<Kind, Holders>
+
+/** The slot's source, the leaving seat's, becomes a holder's: its texels are the same; the leaving
+ *  seat's cache read from no more. */
+function handOver({ atlasOf, sources }: Parts, kind: Kind, slot: number, held: Map<Seat, Source>) {
+  const entry = atlasOf(kind).textures[slot]
+  sources.letGo(entry)
+  entry.source = held.values().next().value!
+  sources.hold(entry)
+}
+
+/** Every slot of a texture of `disposed` given back, whoever holds it: each holder told. */
+function dropDisposed(
+  { atlases, growth }: Parts,
+  holders: SlotsHeld,
+  registered: Registered,
+  disposed: Set<Texture>,
+) {
+  for (const texture of disposed)
+    for (const atlas of atlases)
+      atlas.textures.forEach((entry, slot) => {
+        if (slot === 0 || entry.retired || entry.texture !== texture) return
+        const held = holders[atlas.kind].get(slot)
+        holders[atlas.kind].delete(slot)
+        letGoTexture(texture, registered)
+        growth.release(atlas.kind, slot)
+        for (const seat of held?.keys() ?? []) seat.hooks.onDisposed?.(atlas.kind, texture, slot)
+      })
+  disposed.clear()
+}
+
 /**
  * The seats holding each slot, each with the source it drew it from: a slot taken (`take`) or
  * appended (`append`) is held, given back once no seat holds it (`release`), its source handed to a
@@ -173,8 +205,8 @@ type Registered = Parameters<typeof holdsTexture>[1]
  * too is said to the seat once (`heldApart`).
  */
 function slotHolders(parts: Parts, seats: ReadonlySet<Seat>, registered: Registered) {
-  const { atlases, atlasOf, growth, sources } = parts
-  const holders: Record<Kind, Holders> = { color: new Map(), data: new Map() }
+  const { atlasOf, growth } = parts
+  const holders: SlotsHeld = { color: new Map(), data: new Map() }
   function hold(seat: Seat, kind: Kind, slot: number, source: Source) {
     let held = holders[kind].get(slot)
     if (!held) holders[kind].set(slot, (held = new Map()))
@@ -186,21 +218,13 @@ function slotHolders(parts: Parts, seats: ReadonlySet<Seat>, registered: Registe
     const apart = heldApart(texture, registered)
     if (apart) seat.hooks.onHeldApart?.(texture, apart)
   }
-  /** The slot's source, the leaving seat's, becomes a holder's: its texels are the same; the
-   *  leaving seat's cache read from no more. */
-  function handOver(kind: Kind, slot: number, held: Map<Seat, Source>) {
-    const entry = atlasOf(kind).textures[slot]
-    sources.letGo(entry)
-    entry.source = held.values().next().value!
-    sources.hold(entry)
-  }
   function release(seat: Seat, kind: Kind, slot: number) {
     const held = holders[kind].get(slot),
       source = held?.get(seat)
     if (!held || !source || !held.delete(seat)) return false
     const entry = atlasOf(kind).textures[slot]
     if (held.size) {
-      if (entry.source === source) handOver(kind, slot, held)
+      if (entry.source === source) handOver(parts, kind, slot, held)
       return false
     }
     holders[kind].delete(slot)
@@ -234,20 +258,7 @@ function slotHolders(parts: Parts, seats: ReadonlySet<Seat>, registered: Registe
           else if (held.has(seat)) release(seat, kind, slot)
     },
     /** Every slot of a texture disposed given back, whoever holds it: each holder told. */
-    dropDisposed(disposed: Set<Texture>) {
-      for (const texture of disposed)
-        for (const atlas of atlases)
-          atlas.textures.forEach((entry, slot) => {
-            if (slot === 0 || entry.retired || entry.texture !== texture) return
-            const held = holders[atlas.kind].get(slot)
-            holders[atlas.kind].delete(slot)
-            letGoTexture(texture, registered)
-            growth.release(atlas.kind, slot)
-            for (const seat of held?.keys() ?? [])
-              seat.hooks.onDisposed?.(atlas.kind, texture, slot)
-          })
-      disposed.clear()
-    },
+    dropDisposed: (disposed: Set<Texture>) => dropDisposed(parts, holders, registered, disposed),
   }
 }
 
