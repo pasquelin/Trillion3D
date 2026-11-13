@@ -23,7 +23,7 @@ test('the writer is a module a device takes, with an amount or the bent normalâ€
 
 test('the irradiance is pi times the mean radiance, the bent normal the normal times the openness, and a pixel nothing answered has zero words', () => {
   const code = indirectWordsProgram(false)
-  assert.match(code, /packSharedLight\(irradiance\*inverse\*PI\*bitcast<f32>\(source\.z\),0\.5\)/)
+  assert.match(code, /packLight\(irradiance\*inverse\*PI\*bitcast<f32>\(source\.z\)\)/)
   assert.match(code, /let bent=spBentPack\(N\*max\(openness\*inverse,1\.0\/255\.0\)\);/)
   assert.match(code, /if\(total<=1e-6\)\{textureStore\(wordsOut,at,vec4u\(0u\)\);return;\}/)
 })

@@ -36,7 +36,7 @@ const VIEW = {
 function shipped(texel: (at: number[]) => Texel = field, view: object = VIEW) {
   const loads: number[][] = []
   const run = shaderRun<{
-    temporalHistory: (screen: number[], seen: number[], expect: object) => Read
+    temporalHistory: (screen: number[], expect: object) => Read
     temporalPlaneOf: (P: number[], N: number[]) => Plane
     temporalPlaneDepth: (plane: Plane, at: number[]) => number
   }>(
@@ -57,11 +57,10 @@ function shipped(texel: (at: number[]) => Texel = field, view: object = VIEW) {
   return { ...run, loads }
 }
 
-/** A surface's history read at `S` (pixels of the last image), the last image having drawn its point at `seen` (`S` unless named), its
- *  texels expected at `depth`, within 3 %. */
-function readAt(S: Vec2, depth = DEPTH, texel: (at: number[]) => Texel = field, seen: Vec2 = S) {
+/** A surface's history read at `S` (pixels of the last image), its texels expected at `depth`, within 3 %. */
+function readAt(S: Vec2, depth = DEPTH, texel: (at: number[]) => Texel = field) {
   const run = shipped(texel)
-  const read = run.temporalHistory(S, seen, { depth, plane: NO_PLANE, mirror: false, threshold: 0.03 })
+  const read = run.temporalHistory(S, { depth, plane: NO_PLANE, mirror: false, threshold: 0.03 })
   return { read, loads: run.loads }
 }
 
@@ -74,18 +73,6 @@ test('a still view’s point, within 1/256 of a pixel of a texel’s centre, rea
   assert.equal(far.read.valid, false)
   // A hundredth of a pixel off is no still view's point: its four texels.
   assert.equal(readAt([20.51, 10.5]).loads.length, 4)
-})
-
-test('a still view’s point whose texel holds another surface (an edge the change of jitter moved it across) reads the four round where the last image drew it: a read at rest still', () => {
-  // The last image drew the point on the corner of texels (19, 9) to (20, 10), half a texel up and left; (20, 10) held the facade behind.
-  const behind = (at: number[]): Texel =>
-    at[0] === 20 && at[1] === 10 ? ([...field(at).slice(0, 4), 2 * DEPTH] as Texel) : field(at)
-  const { read, loads } = readAt([20.5, 10.5], DEPTH, behind, [20, 10])
-  assert.equal(loads.length, 5, 'its own texel, then the four')
-  // The three that hold its surface, a quarter each: (19, 9), (20, 9) and (19, 10).
-  const kept = (20.09 + 21.09 + 20.1) / 3
-  assert.ok(Math.abs(read.radiance[0]! - kept) < 1e-9, `${read.radiance}`)
-  assert.deepEqual([read.valid, read.still], [true, true])
 })
 
 test('a point a third of a pixel off a texel’s centre reads its four texels, weighed as they lie', () => {
@@ -162,7 +149,7 @@ test('a hit’s history keeps a texel where its depth is the mirror’s plane’
   const read = (sill: (at: number[]) => boolean) => {
     const run = shipped(texel(sill), view)
     const plane = run.temporalPlaneOf([0, 0, 0], [0, 1, 0])
-    return run.temporalHistory([32.2, 18.8], [32.2, 18.8], { depth: 0, plane, mirror: true, threshold: 0.03 })
+    return run.temporalHistory([32.2, 18.8], { depth: 0, plane, mirror: true, threshold: 0.03 })
   }
   // The floor's four texels kept, though its depth changes by a third from one row to the next.
   assert.deepEqual([read(() => false).valid, read(() => false).count], [true, 7], 'the floor at a grazing view')
@@ -174,7 +161,6 @@ test('a hit’s history keeps a texel where its depth is the mirror’s plane’
   const deeper = (at: number[]): Texel => [1, 1, 0, 7, floor(at) + 1]
   const run = shipped(deeper, view)
   const plane = run.temporalPlaneOf([0, 0, 0], [0, 1, 0])
-  const at: Vec2 = [32.2, 18.8]
-  assert.equal(run.temporalHistory(at, at, { depth: 1, plane, mirror: true, threshold: 0.03 }).valid, true)
-  assert.equal(run.temporalHistory(at, at, { depth: 0, plane, mirror: true, threshold: 0.03 }).valid, false)
+  assert.equal(run.temporalHistory([32.2, 18.8], { depth: 1, plane, mirror: true, threshold: 0.03 }).valid, true)
+  assert.equal(run.temporalHistory([32.2, 18.8], { depth: 0, plane, mirror: true, threshold: 0.03 }).valid, false)
 })

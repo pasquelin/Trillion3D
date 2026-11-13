@@ -4,7 +4,7 @@ import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { lambertDiffuse } from '../../../../../math/src/wgsl/lighting.ts'
 import { PIXEL_MODEL } from '../../../materials/surface/pixelModel.ts'
 import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
-import { unpackSharedLight } from '../../../gpu/core/smallFloatWgsl.ts'
+import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { DEFERRED_BINDINGS } from '../../deferred/bindings.ts'
 import { VIEW_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
@@ -37,7 +37,7 @@ export const screenFoliageStatement = (cut: { thin: boolean; models: boolean }) 
 
 const SCREEN_INDIRECT_DEPS = [
   lambertDiffuse,
-  unpackSharedLight,
+  unpackLight,
   SP_BENT_WGSL,
   VIEW_WGSL,
   PI,
@@ -93,10 +93,10 @@ const screenIndirectText = (
 ${screenShortRangeGiReads(closures)}fn screenOcclusionOf(word:vec4u)->f32{return select(0.0,max(spBentUnpack(word.w).w,1.0/255.0),word.w!=0u);}
 fn screenIndirectAt(coord:vec2i)->vec4f{
  let word=screenWordsAt(coord);
- return vec4f(unpackSharedLight(word.x),screenOcclusionOf(word));
+ return vec4f(unpackLight(word.x),screenOcclusionOf(word));
 }
-fn screenRoughAt(coord:vec2i)->vec3f{return unpackSharedLight(screenWordsAt(coord).y);}
-fn screenBackAt(coord:vec2i)->vec3f{return unpackSharedLight(screenWordsAt(coord).z);}
+fn screenRoughAt(coord:vec2i)->vec3f{return unpackLight(screenWordsAt(coord).y);}
+fn screenBackAt(coord:vec2i)->vec3f{return unpackLight(screenWordsAt(coord).z);}
 /** The share of the cone of angle \`arc0\` that the cone of angle \`arc1\` covers, their axes \`between\` apart (an approximation, smooth). */
 fn screenConeIntersection(arc0:f32,arc1:f32,between:f32)->f32{
  let difference=abs(arc0-arc1);

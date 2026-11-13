@@ -59,9 +59,7 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   reads the last image's history inside the last image's drawn size alone
  *   (`ReflectionView.radiance.xy`, its bilinear footprint held within it, so no texel past it bleeds
  *   in), texels without a history left out; none kept, none. A point within `REFLECTION_STILL_READ` of a texel's centre
- *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four, a read at rest; where that texel
- *   holds another surface (an edge the change of jitter moves the pixel across), the four round where the last image drew the point,
- *   still a read at rest. A near mirror's hit whose motion
+ *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four. A near mirror's hit whose motion
  *   is known — still, or moving on the screen, its motion mirrored across the mirror's plane (`temporalHitMotion`) — has its history
  *   read where its image stood; any other hit's, where a still hit's image would stand. A still image (`reflectionImageStill`, the
  *   engine's own stillness of the image) reads no neighbour: its hit's image lies where its mirror's point does, whatever the curvature.
@@ -75,14 +73,12 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   where the surface has none. The farther the clamp moved it, `length(|Δ| / max(extent, 0.1))` — the
  *   0.1 of its pre-exposed space, this image's pre-exposure divided out (`REFLECTION_CLAMP_FLOOR`) —, the
  *   less it is trusted, `0.75 · saturate(1 − d) + 0.25`. The history's second moment of luminance is
- *   carried for the next image as it is, by the same share of the two histories. A history read at rest is held no nearer the window's
- *   centre than `REFLECTION_REST_DEVIATIONS` of its own deviation, the one its second moment gives: the centre swings by no more image
- *   after image, and a converged history must not follow it; a light that changes by more is held, and let go, at once.
+ *   carried for the next image as it is, by the same share of the two histories.
  * - BLEND: the count of the history chosen (the surface's past 0.5 of it) times that
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
  *   resolution the short law, two lerped to the setting's by the lobe's roughness over `REFLECTION_MIRROR_ROUGHNESS`
- *   (`reflectionHistoryLaw`); a history read at rest, a still view's one texel, which softens nothing, the setting's and
- *   `REFLECTION_STILL_IMAGES` more, a true mirror's but —; a mirror's lobe's, whichever history it carries, no more than its hit's read can hold: within half a pixel of the
+ *   (`reflectionHistoryLaw`), but for a near mirror's known hit's history read at rest, a still view's one texel, which softens nothing:
+ *   the setting's —; a mirror's lobe's, whichever history it carries, no more than its hit's read can hold: within half a pixel of the
  *   curved image whose place the incidence leaves unknown (`temporalCurvedRead`). The resolved value taken at one over that count, in
  *   light tonemapped by the denoiser's scale times the roughness over a mirror's: linear for a mirror, which keeps a highlight's energy,
  *   the denoiser's space for a rough lobe (`temporalBlend`). What is stored is made finite and held above zero.
@@ -238,15 +234,22 @@ fn temporalExpected(expect:TemporalExpect,texel:vec2f)->f32{
  let plane=temporalPlaneDepth(expect.plane,pixelToNdc(texel+vec2f(0.5),reflectionView.radiance.xy));
  return select(0.0,plane+expect.depth,plane>0.0);
 }
-/** The history at \`screen\`, pixels of the last image, its four texels bilinearly, each kept where it holds what the read expects
- *  (\`temporalKeeps\`, \`temporalExpected\`). */
-fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
+/** The history at \`screen\`, pixels of the last image, its texels kept where they hold what the read expects (\`temporalKeeps\`,
+ *  \`temporalExpected\`). A point within \`REFLECTION_STILL_READ\` of a texel's centre, a still view's, reads that texel alone; any other its
+ *  four, bilinearly. */
+fn temporalHistory(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  var held=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
  let size=reflectionView.radiance.xy;
  if(any(screen<vec2f(0.0))||any(screen>size)){return held;}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
  let corner=vec2i(floor(at));
  let f=at-floor(at);
+ let nearest=round(at);
+ if(all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){
+  let t=textureLoad(historyIn,vec2i(nearest),0);
+  if(!temporalKeeps(t,temporalExpected(expect,nearest),expect.threshold)){return held;}
+  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true);
+ }
  var sum=vec3f(0.0);
  var moment=0.0;
  var weights=0.0;
@@ -266,25 +269,6 @@ fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  }
  if(!kept){return held;}
  return TemporalHistory(sum/weights,moment/weights,count/weights,true,false);
-}
-/** The history at \`screen\`, pixels of the last image, its texels kept where they hold what the read expects. A point within
- *  \`REFLECTION_STILL_READ\` of a texel's centre, a still view's, reads that texel alone, a read at rest; where that texel holds another
- *  surface — an edge the change of jitter moves the pixel across, a window's frame one image and its glass the next —, the four round
- *  \`seen\`, where the last image drew the point (the jitter left in), still a read at rest: such a pixel lost its history at every image.
- *  Any other point reads its four, bilinearly. */
-fn temporalHistory(screen:vec2f,seen:vec2f,expect:TemporalExpect)->TemporalHistory{
- let size=reflectionView.radiance.xy;
- if(any(screen<vec2f(0.0))||any(screen>size)){return TemporalHistory(vec3f(0.0),0.0,0.0,false,false);}
- let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
- let nearest=round(at);
- if(!all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){return temporalBilinear(screen,expect);}
- let t=textureLoad(historyIn,vec2i(nearest),0);
- if(temporalKeeps(t,temporalExpected(expect,nearest),expect.threshold)){
-  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true);
- }
- var other=temporalBilinear(seen,expect);
- other.still=other.valid;
- return other;
 }
 /** The point the reflection at \`P\`, seen from \`V\`, seems to lie at, its ray's hit \`hit\` metres on: the hit's distance on beyond \`P\`
  *  along the pixel's view ray, where a flat mirror shows its hit — the hit's image across the mirror's plane —, under either projection.
@@ -408,18 +392,18 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
 fn temporalNearMirror(rough:f32)->bool{
  return all(reflectionBlock()==vec2u(1u))&&rough>0.0&&rough<REFLECTION_MIRROR_ROUGHNESS;
 }
-/** The images a pixel's history holds at most, \`rough\` the roughness of the lobe it traces, \`still\` whether the history it carries was
- *  read at rest — a still view's one texel, from its surface or its hit (\`TemporalHistory.still\`): the setting's and
- *  \`REFLECTION_STILL_IMAGES\` more, a read that softens nothing, its images averaging noise alone, which the box at rest lets go of
- *  where the light changes (\`REFLECTION_REST_DEVIATIONS\`). Else the law (\`reflectionHistoryLaw\`): at full resolution two lerped up to
- *  the setting's by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\`, a block of pixels a ray the setting's; a true mirror's (a roughness
- *  of zero) whatever it is read from. In motion every
+/** The images a pixel's history holds at most, \`rough\` the roughness of the lobe it traces, \`still\` whether the history it carries is
+ *  the one read from its hit, a hit whose motion is known (\`temporalHitMotion\`), read at rest — a still view's one texel
+ *  (\`TemporalHistory.still\`): the setting's. At full resolution the short law (\`reflectionHistoryLaw\`), two lerped up to the setting's
+ *  by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\`, for a history read from the surface, which a mirror's reflection moves unlike,
+ *  from a hit whose motion is not known, or read between texels, and for a true mirror's (a roughness of zero) whatever it is read from;
+ *  a near mirror's history read at rest, the setting's: a read that softens nothing, its images averaging noise alone. In motion every
  *  history is resampled, each image softening what it holds, and the short law holds: a sharper kernel keeps more of the noise at every
  *  frequency it keeps more of the content at, so no longer law read through it stays as near the reference as the short one read
  *  bilinearly for every share of noise (\`docs/engine/light-that-bounces.md\`). */
 fn temporalMostImages(rough:f32,still:bool)->f32{
- if(still&&rough>0.0){return reflectionView.denoise.x+REFLECTION_STILL_IMAGES;}
- return reflectionHistoryLaw(rough,all(reflectionBlock()==vec2u(1u)));
+ let full=all(reflectionBlock()==vec2u(1u));
+ return select(reflectionHistoryLaw(rough,full),reflectionView.denoise.x,still&&full&&rough>0.0);
 }
 /** The history \`kept\` and this image's \`now\`, both in the denoiser's space, blended at the share \`share\` of the latter, in light
  *  tonemapped by the denoiser's scale times the lobe's roughness \`rough\` over \`REFLECTION_MIRROR_ROUGHNESS\` (whole past it): a rough
@@ -463,9 +447,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   // Whether the motion of a near mirror's hit is known: still, or followed on the screen.
   var known=false;
   // The most images a mirror's hit's read can hold (\`temporalCurvedRead\`): none bound but on a curved mirror in motion.
-  var held=reflectionView.denoise.x+REFLECTION_STILL_IMAGES;
-  // Where the last image drew a point: its device position less the change of jitter \`stillPast\` puts back.
-  let swap=stillPast(vec4f(0.0,0.0,0.0,1.0));
+  var held=reflectionView.denoise.x;
   // The dominant-direction factor of the lobe it traces, r its roughness: s·(√s + r), s = 1 − r
   // (Lagarde & de Rousiers 2014).
   let s=saturate(1.0-top.w);
@@ -492,14 +474,13 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    if(read.valid){
     let kept=select(widened,threshold,measured);
     let expect=TemporalExpect(depth-reflectionLinearDepth(camera),temporalPlaneOf(P,mirror.normal),true,kept);
-    fromHit=temporalHistory(ndcToPixel(read.past-own.xy,size),ndcToPixel(read.past-swap-own.xy,size),expect);
+    fromHit=temporalHistory(ndcToPixel(read.past-own.xy,size),expect);
    }
   }
   var fromSurface=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
   if(camera.w>0.0){
    let expect=TemporalExpect(depth,TemporalPlane(vec3f(0.0),0.0),false,widened);
-   let past=stillPast(camera)-own.xy;
-   fromSurface=temporalHistory(ndcToPixel(past,size),ndcToPixel(past-swap,size),expect);
+   fromSurface=temporalHistory(ndcToPixel(stillPast(camera)-own.xy,size),expect);
   }
   if(fromSurface.valid||fromHit.valid){
    let reconstructed=any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
@@ -513,24 +494,19 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let history=mix(hitY,surfaceY,alpha);
    // The history's second moment, by the share of the history chosen: carried into the moment it stores as it is.
    let heldMoment=mix(fromHit.moment,fromSurface.moment,alpha);
-   // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries; read at rest or not.
-   let surfaceChosen=alpha>0.5;
-   let rest=select(fromHit.still,fromSurface.still,surfaceChosen);
-   // At rest the box reaches the history's own scatter (\`REFLECTION_REST_DEVIATIONS\` of the deviation its second moment gives) round the
-   // window's centre, which swings by no more image after image: a converged history is not pulled by a still pixel's noise.
-   let heldLuminance=luminance(fromYcocg(history));
-   let scatter=select(0.0,REFLECTION_REST_DEVIATIONS*sqrt(max(heldMoment-heldLuminance*heldLuminance,0.0)),rest);
-   let extent=max(window.extent*select(1.0,2.0,reconstructed),vec3f(scatter));
+   let extent=window.extent*select(1.0,2.0,reconstructed);
    // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness.
    let mirrorShare=1.0-saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
-   let lo=min(mix(window.centre-extent,window.low,mirrorShare),window.centre-vec3f(scatter));
-   let hi=max(mix(window.centre+extent,window.high,mirrorShare),window.centre+vec3f(scatter));
+   let lo=mix(window.centre-extent,window.low,mirrorShare);
+   let hi=mix(window.centre+extent,window.high,mirrorShare);
    let clamped=mix(clamp(hitY,lo,hi),clamp(surfaceY,lo,hi),alpha);
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
+   // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries.
+   let surfaceChosen=alpha>0.5;
    let chosen=select(fromHit.count,fromSurface.count,surfaceChosen);
    // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser.
-   let most=min(temporalMostImages(top.w,rest),held);
+   let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);
    count=accumulationCount(chosen*trust,1.0,most);
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    moment=mix(heldMoment,moment,fresh);

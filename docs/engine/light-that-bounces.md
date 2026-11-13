@@ -171,43 +171,14 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), each
 accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
 reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
-short-range occlusion found, beside its amount. The three lights are each nine bits a channel over one
-exponent (`packSharedLight`), rounded either way by the image's blue noise: a history blended into
-itself and rounded at every image keeps its mean within a few tenths of a percent, where the 11-11-10
-word's rounding alone moved a still pixel by a percent an image. Lighting's one binding (`screenIndirect`) reads that
+short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
 history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
 
-- A still view reads a pixel's history texel for texel: the change of sub-pixel jitter taken out,
-  within 1/256 of a pixel of a texel's centre (`spReproject`, a still read). Where that texel kept
-  another surface — an edge the jitter moves the pixel across, a window's frame one image and its
-  glass the next, a facade's corner against the sky —, the history is read where the last image drew
-  the point: the texels round it that kept the pixel's surface, bilinearly. Such a pixel lost its
-  history at every image and showed one image's noise, the swarm of a still view's edges.
 - Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
   engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
   above zero: a moved occluder is followed by the clamp, not by a cut history).
-- The light lets go where it changed (`spLightHeld`): a reading's count is cut by how far its light
-  history lies outside the range of the fresh light of the 3 × 3 round the pixel, over that range's
-  width (a thirty-second of the light at least): none within half a width, all from a whole width,
-  the new image then taken whole. The fast update cuts the count only while the probes see the light move; the images
-  it took meanwhile — a passing wheel's darkness — were kept at a young history's share after it and
-  left stamps on a still road for twenty images. Held, a darkness or a light put out goes at once,
-  while a still pixel's noise, which the range spans, moves nothing.
-- At rest a pixel's history counts on past the longest, up to 127 images more (`stillImages`, seven
-  bits of its frames word): a still read, no light that moves (no fast update, none held), the
-  light's and the occlusion's frames both at the longest after their holds. Each new image enters at
-  one over all the history then holds — the light, the rough specular, the back, the occlusion —, so a
-  still pixel's light is the mean of its last 137 images and an image moves it by its own scatter over
-  138: under a tenth of a percent for a light whose images scatter by a tenth, where ten images left a
-  tenth of the scatter an image and the 11-11-10 word's rounding a percent. Past that count the nine-bit
-  words' rounding, not the noise, bounds the mean. Lets go: the light's hold above takes its share of
-  all the images, those past the longest first; a motion of the camera or of the surface, a light that moves, a frame
-  cut by the fast update or by the occlusion's clamp, all of them — the change is let go at once, and in
-  motion the history is the longest, as it was. Cost: no byte more (the count rides in the frames word);
-  the 3 × 3 range of the fresh light, eight neighbours' light and rough specular, read at every pixel
-  with a history (12 bytes each, from the cache the workgroup shares).
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
@@ -321,14 +292,7 @@ depth, never its lobe's normal, which a normal map may turn edge-on), its thresh
 surface's. An occluder's or another surface's texel there is refused, and a pixel left with no history
 is young. Where the surface keeps no history the hit's is taken alone, never weighed against that one's
 black. A point within 1/256 of a pixel of a texel's centre (a still view) reads that texel alone, one
-load, not four, a read at rest; where that texel holds another surface (an edge the change of jitter
-moves the pixel across), the four round where the last image drew the point, still at rest — such a
-pixel lost its history at every image. Any other point reads its four, bilinearly. A history read at
-rest (a true mirror's but) holds the setting's images and 127 more (`REFLECTION_STILL_IMAGES`, the
-screen probes' own; the half floats hold their mean), and its box reaches three of its own deviations
-round the window's centre (`REFLECTION_REST_DEVIATIONS`, the deviation its second moment gives): the
-centre swings by no more image after image, so a still pixel converges to its mean, while a light that
-changes by more is held, its count cut, at once. History holds `reflectionMaxFramesAccumulated` images;
+load, not four; any other its four, bilinearly. History holds `reflectionMaxFramesAccumulated` images;
 at full resolution the short law, two widening to it with the traced top-layer roughness over 0.05
 (`reflectionHistoryLaw`). A near mirror's (0 < r < 0.05) hit whose motion
 is known (`temporalHitMotion`: still — its pixel's vector moves by the camera alone, or its ray met
