@@ -7,6 +7,7 @@ import {
   vsmVisualizeSunsWgsl,
 } from '../../lighting/shadows/vsm/projection/visualizeWgsl.ts'
 import { vsmDenoiseWgsl } from '../../lighting/shadows/vsm/denoise/denoiseWgsl.ts'
+import { vsmPenumbraWgsl } from '../../lighting/shadows/vsm/denoise/penumbraWgsl.ts'
 import {
   vsmDenoiseMarkWgsl,
   vsmDenoiseTilesWgsl,
@@ -195,6 +196,8 @@ export function vsmVariants() {
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)
     variants[`VSM_DENOISE_TILES_${kind.toUpperCase()}`] = vsmDenoiseTilesWgsl(kind)
   variants.VSM_DENOISE_MARK = vsmDenoiseMarkWgsl()
+  // The penumbra of the suns of no ray, on the suns' denoise bindings.
+  variants.VSM_PENUMBRA = vsmPenumbraWgsl()
   variants.VSM_VISUALIZE_SUNS = vsmVisualizeSunsWgsl(layout)
   variants.VSM_VISUALIZE_LOCALS = vsmVisualizeLocalsWgsl(layout)
   variants.VSM_VISUALIZE_PER_LIGHT = vsmVisualizePerLightWgsl(layout)
