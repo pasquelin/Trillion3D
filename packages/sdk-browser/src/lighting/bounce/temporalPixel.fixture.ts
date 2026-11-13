@@ -1,11 +1,12 @@
 // The screen probes' temporal pass run for one pixel on the shipped text: every read the pixel makes stubbed — its surface, the
-// integration's light, this image's occlusion and its neighbourhood, the history reprojected and what it kept —, the words it stores
-// caught by texture and read back.
+// integration's light, this image's occlusion and its neighbourhood, the history reprojected and what it kept, its light's short memory
+// among it —, the words it stores caught by texture and read back.
 
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
-import { SP_ASIDE, SP_BENT_WGSL, SP_HOLD_SHIFT, spHistory } from './screen/historyWgsl.ts'
+import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 
@@ -13,17 +14,29 @@ import { temporalShader } from './screen/temporalWgsl.ts'
 export const LONGEST = 10
 
 /** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
- *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
- *  (the light's frames, the fast update, the occlusion's frames) and the images its light is still held for after the fast update —, none
- *  for a pixel with no history; `around` the integration's light at a texel round the pixel's (its own unless named); `clamp` the scale of
- *  the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts
+ *  (the light's frames, the fast update, the occlusion's frames) and its light's short memory (`short`: the luminance the last image read
+ *  and the noise; unless named, its own light's luminance with a noise of all of it, so that no change of its light is ever seen) —, none
+ *  for a pixel with no history; `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1
+ *  unless named). */
 export type TemporalPixel = {
   fresh: number[]
   occlusion: number[]
   hood: number[][]
-  kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number }
-  around?: (texel: number[]) => number[]
+  kept?: { light: number[]; occlusion: number[]; counts: number[]; short?: number[] }
   clamp?: number
+}
+
+/** The luminance of a light, the shaders' weights. */
+export const luminanceOf = (c: number[]) =>
+  SRGB_LUMINANCE[0] * c[0]! + SRGB_LUMINANCE[1] * c[1]! + SRGB_LUMINANCE[2] * c[2]!
+
+/** A half float's sixteen bits, its value. */
+const half = (bits: number) => {
+  const exponent = (bits >> 10) & 31,
+    mantissa = bits & 1023
+  const magnitude = exponent === 0 ? mantissa * 2 ** -24 : (1 + mantissa / 1024) * 2 ** (exponent - 15)
+  return bits & 0x8000 ? -magnitude : magnitude
 }
 
 /** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold, the mean
@@ -61,6 +74,7 @@ export function temporalPixel(
   const historyOut = {},
     shadingOut = {},
     keptDepthOut = {},
+    shortOut = {},
     lightIn = {}
   // The marks of the 8 × 8 tiles of the image, and their list.
   const youngMarks = new Array<number>(64).fill(0)
@@ -81,6 +95,7 @@ export function temporalPixel(
       historyOut,
       shadingOut,
       keptDepthOut,
+      shortOut,
       youngMarks,
       youngTiles,
       lightIn,
@@ -96,16 +111,12 @@ export function temporalPixel(
         rough: [0, 0, 0],
         back: [0, 0, 0],
         occlusion: kept?.occlusion ?? [0, 0, 0, 0],
+        memory: kept ? (kept.short ?? [luminanceOf(kept.light), 1]) : [0, 0],
         held: kept ? 1 : 0,
       }),
-      spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.hold ?? 0],
+      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
       blueNoiseScalar: () => 0.5,
-      textureLoad: (texture: object, at: number[]) =>
-        texture !== lightIn
-          ? [0, 0, 0, 0]
-          : at[0] === 10 && at[1] === 10
-            ? pixel.fresh
-            : (pixel.around?.(at) ?? pixel.fresh),
+      textureLoad: (texture: object) => (texture !== lightIn ? [0, 0, 0, 0] : pixel.fresh),
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
     },
@@ -113,6 +124,7 @@ export function temporalPixel(
   temporal([10, 10, 0], 0)
   const word = stores.get(historyOut)!
   const shading = stores.get(shadingOut)!
+  const memory = stores.get(shortOut)![0]!
   return {
     stores,
     word,
@@ -127,8 +139,9 @@ export function temporalPixel(
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
     hoodMean: words.spHoodMeanHeld(shading[1]),
     deviation: words.spDeviationHeld(shading[1]),
-    /** The fast update's amount it holds for the next image, and the images its light is still held for after it. */
+    /** The fast update's amount it holds for the next image. */
     fastHeld: words.spFastHeld(shading[1]),
-    hold: shading[1]! >>> SP_HOLD_SHIFT,
+    /** The light's short memory it leaves the next image: the luminance it read and the noise. */
+    memory: [half(memory & 0xffff), half(memory >>> 16)],
   }
 }
