@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
 import { Mat } from './shaderRunMatrix.fixture.ts'
-import { zeroOf } from './shaderRunStructs.fixture.ts'
+import { structMembers, zeroOf } from './shaderRunStructs.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { VSM_RENDER_OUT_WGSL } from '../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
 
 test('a component is assigned in place, a value held by two names is two values', () => {
   const { f } = shaderRun<{ f: (s: Record<string, number>) => unknown }>(
@@ -156,6 +158,25 @@ test('a `>` closing a template list is a token of its own before `=` or `>`, a c
     {},
   )
   assert.deepEqual([f(2, 1), f(1, 2)], [[5, 6, 1, 0], [5, 6, 0, 0]])
+})
+
+// A block comment is no token, as in WGSL. The tokens read its words, and a structure whose body
+// holds one — the shadow raster's fragment input, its members told by `/** */` comments — had a
+// member made of them, of no type.
+test('a block comment is skipped as WGSL skips it: between tokens, over lines, nested, inside a structure', () => {
+  assert.deepEqual(tokens('a/* b */+/** c\n *  d */b'), ['a', '+', 'b'])
+  assert.deepEqual(tokens('a/* b /* c */ d */-b// e'), ['a', '-', 'b'])
+  const out = structMembers(wgslProgram('', [VSM_RENDER_OUT_WGSL])).of('VsmRenderOut')!
+  assert.deepEqual(
+    out.map((member) => member.key),
+    ['position', 'row', 'uv', 'window', 'clip', 'masked'],
+  )
+  const { f } = shaderRun<{ f: () => unknown }>(
+    'struct S{\n a:f32,\n /** A pair. */\n b:vec2u,\n}\nfn f()->S{var s:S;return s;}',
+    ['f'],
+    {},
+  )
+  assert.deepEqual(f(), { a: 0, b: [0, 0] })
 })
 
 // The runner, all doubles, made an integer of a quotient only at a return, an index or a constructor:

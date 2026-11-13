@@ -1,8 +1,11 @@
 // The WGSL tokens `shaderRun` (`shaderRun.fixture.ts`) translates: numbers, names and operators, the
 // blanks and comments skipped, a JavaScript reserved word renamed.
-/** A token, or what it skips: blanks and `//` comments. */
+import { commentEnd } from '../../../../math/src/wgsl/comments.ts'
+
+/** A token, or what it skips: blanks, and a comment's opening, line or block, the comment read to
+ *  its end by the reader the assembler skips them with (`commentEnd`: a block one nests in WGSL). */
 const TOKEN =
-  /\s+|\/\/[^\n]*|((?:0x[\da-f]+|\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)[uif]?|[A-Za-z_]\w*|&&|\|\||<=|>=|==|!=|>>|<<|\+\+|--|[-+*/%|&^]=|->|[-+*/%<>=!&|^~(){}[\];,.:@])/giy
+  /\s+|\/[/*]|((?:0x[\da-f]+|\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)[uif]?|[A-Za-z_]\w*|&&|\|\||<=|>=|==|!=|>>|<<|\+\+|--|[-+*/%|&^]=|->|[-+*/%<>=!&|^~(){}[\];,.:@])/giy
 const JS_RESERVED = new Set(['in', 'new', 'this', 'class', 'delete', 'typeof', 'void', 'with'])
 const NAME = /^\$?[A-Za-z_]\w*$/
 /** An assignment's or an initialiser's token: an expression ends there. */
@@ -15,6 +18,7 @@ export function tokens(text: string) {
   for (let match; TOKEN.lastIndex < text.length;) {
     if (!(match = TOKEN.exec(text))) throw new Error(`WGSL token at ${text.slice(TOKEN.lastIndex)}`)
     if (match[1]) out.push(JS_RESERVED.has(match[1]) ? `$${match[1]}` : match[1])
+    else if (match[0][0] === '/') TOKEN.lastIndex = commentEnd(text, match.index)
   }
   return templateEnds(out)
 }
