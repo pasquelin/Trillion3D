@@ -99,7 +99,7 @@ ${cameraCut(shape, 'levels')} let at=queueEntry(src,s);
  if(entry==NO_INDEX){return;}
  let w=${shape.asking ? 'readAsking(flagAt(at+1u))' : 'flagAt(at+1u)'};${shape.views ? '\n descentView=flagAt(at+2u);' : ''}
  let index=entry&ENTRY_INDEX;let tests=(entry&ENTRY_TEST)!=0u;${shape.asking ? 'askedRoot=index;' : ''}
- // Past the nodes, a member a kept group of the tree deposited; past the placements' own nodes, a
+${cameraCut(shape, 'entry keep: if(index==w&&tests&&w==0x7fffffffu){atomicOr(&out.overflow,1u);}')} // Past the nodes, a member a kept group of the tree deposited; past the placements' own nodes, a
  // cell of the tree (\`placementTreeWgsl.ts\`).
  if(index>=cutView.nodeCount){testMember(dst,index-cutView.nodeCount);return;}
  if(hasTree()&&index>=cutView.cellBase){
@@ -136,7 +136,7 @@ ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&o
 fn openNode(dst:u32,index:u32,w:u32){
  let node=nodeAt(index);deformReach=reachOf(w);
  var held=0u;
- for(var k=0u;k<node.childCount;k++){
+${cameraCut(shape, 'open keep: if(node.childCount==0xffffffffu&&w==index){atomicOr(&out.overflow,1u);}')} for(var k=0u;k<node.childCount;k++){
   if(testNode(dst,node.firstChild+k,w)){held|=1u<<(k%32u);}
   if(held!=0u&&(k%32u==31u||k+1u==node.childCount)){
    if(withinBudget(nodeTotalWord(CUT_POST),cutView.nodeBudget,1u)!=0u){postNode(node.firstChild+k-k%32u,w,held);}
