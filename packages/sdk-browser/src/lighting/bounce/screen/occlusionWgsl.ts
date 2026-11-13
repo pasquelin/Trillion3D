@@ -260,11 +260,13 @@ ${
   horizon1=spHorizonCos(centre-offset,s.P,V,depth,invForeground,low1,horizon1);
  }`
 }
+ // @cut horizons -> SpSlice(vec2f(horizon0+horizon1,span),vec3f(0.0),light) keep: ;
  let h0=-fastAcos(horizon1);
  let h1=fastAcos(horizon0);
  let arc0=(cosNormal+2.0*h0*sinNormal-cos(2.0*h0-angle))/4.0;
  let arc1=(cosNormal+2.0*h1*sinNormal-cos(2.0*h1-angle))/4.0;
  let arcs=span*vec2f(arc0+arc1,angle*sinNormal+cosNormal);
+ // @cut arcs -> SpSlice(arcs,vec3f(0.0),light) keep: ;
  ${shape.bentNormal ? 'return SpSlice(arcs,spBentSlice(h0,h1,angle,sinNormal,cs,sn,span,V,right,up,back),light);' : 'return SpSlice(arcs,vec3f(0.0),light);'}
 }`
 
@@ -310,6 +312,7 @@ fn spSliceArcs(phi:f32,centre:vec2f,s:SpSurface,V:vec3f,right:vec3f,up:vec3f,bac
  let cosNormal=saturate(dot(projected,V)/span);
  let angle=sign(dot(orthogonal,projected))*fastAcos(cosNormal);
  let sinNormal=sin(angle);
+ // @cut slice -> SpSlice(vec2f(span*cosNormal,span*sinNormal+angle),vec3f(0.0),vec3f(0.0)) keep: ;
 ${shape.bitmask ? SP_SLICE_BITMASK_WGSL : spSliceHorizons(shape)}`
 
 /**
@@ -377,6 +380,7 @@ ${
 }
   stored=select(s.N,normalize(bent),dot(bent,bent)>1e-12)*visibility;
  }
+ // @cut searched keep: if(visibility+stored.x+bent.y+gathered.z<-1e30){textureStore(occlusionOut,vec2i(id.xy),${shape.bentNormal ? 'vec4u(1u)' : 'vec4f(1.0)'});}
  ${shape.gi ? 'textureStore(giOut,vec2i(id.xy),vec4f(gathered*(PI/sp.occlusion.x),0.0));\n ' : ''}${shape.bentNormal ? 'textureStore(occlusionOut,vec2i(id.xy),vec4u(spBentPack(stored),0u,0u,0u));' : 'textureStore(occlusionOut,vec2i(id.xy),vec4f(round(saturate(visibility)*255.0)/255.0,0.0,0.0,0.0));'}
 }`
 
