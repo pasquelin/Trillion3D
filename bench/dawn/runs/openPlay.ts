@@ -14,6 +14,7 @@ import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
+import { finishScript } from '../page/pageScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
@@ -42,7 +43,8 @@ export async function openPlay(options: BenchOptions) {
     if (options.ghost) watchDepth()
   }
   const opened = performance.now()
-  const [world] = await runPage(options.file, options.engine.root, page.scripts)
+  const ran = await runPage(options.file, options.engine.root, page.scripts)
+  const [world] = ran.worlds
   if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
   if (options.scale !== 'page') world.renderScale = Number(options.scale)
   // The quality the page runs at. Under 'auto' a browser runs the hardware benchmark before the first image where none is kept for the
@@ -109,6 +111,9 @@ export async function openPlay(options: BenchOptions) {
   clock.frozen = true
   await warmUp(rig, clock, options.timeoutS * 500, 8)
   await settleLoading(rig, clock, options.timeoutS * 500)
+  // A script that waits on its world's own time ends as the clock runs, a number of frames the same
+  // at every play (`finishScript`): the instant every play starts from is that many frames on.
+  await finishScript(rig, clock, ran.script, options.name)
   await runFrames(rig, clock, options.warm)
   const machine = await machineFor(
     gpu,
