@@ -81,7 +81,6 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(values.screenProbeSkipUnlitHits, F.skipUnlitHits) |
     flagIf(image.cache && settings.cache.skyVisibility, F.cacheSky) |
     flagIf(settings.backfaceDiffuse, F.backfaceDiffuse) |
-    flagIf(values.screenProbeRejectBasedOnNormal, F.rejectNormal) |
     flagIf(values.screenProbeShortRangeAOApplyDuringIntegration, F.occlusionInIntegration) |
     flagIf(settings.temporalFilterProbes && image.history, F.probeTemporal) |
     flagIf(values.screenProbeMaterialAO, F.materialAo) |

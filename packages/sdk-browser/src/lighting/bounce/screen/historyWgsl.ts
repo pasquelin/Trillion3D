@@ -111,8 +111,8 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
  * names the four texels round it with the weight each deserves: bilinear, and nil where the texel's own depth is not the expected one within
  * the threshold — `sp.scene.y`, `sp.scene.w` for a pixel with backface diffuse light — of it times a share from a half to one and a half by `noise`,
  * divided by the share of its normal facing the eye (from a tenth to one) — the pixel there is another surface —, where the texel has backface
- * diffuse light and the pixel does not, or the other way round, where the setting asks it (`SP_FLAG_REJECT_NORMAL`) where its normal lies
- * further from `N` than the angle whose cosine is `sp.scene.z`, or where its weight is under `historyMinWeight`. The frames codes of the four
+ * diffuse light and the pixel does not, or the other way round, where its normal lies further from `N` than the angle whose cosine is
+ * `sp.scene.z` (another surface's: a wheel or a bumper stood there the image before), or where its weight is under `historyMinWeight`. The frames codes of the four
  * texels come with it. A point the image did not show, or no history at all (`SP_FLAG_TEMPORAL` down), has none.
  */
 export const spHistory = (shading: number, depth: number, vectors: number) =>
@@ -159,7 +159,7 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
    // A device depth of zero is a texel that kept no surface, whatever depth the view's far end gives it.
    if(device>0.0&&abs(reflectionLinearOfDevice(device)-expected)<threshold){
     let kept=textureLoad(shadingIn,t,0);
-    if((!spFlag(SP_FLAG_REJECT_NORMAL)||dot(spShadingNormal(kept.x),N)>=sp.scene.z)&&spShadingFoliage(kept.x)==foliage){
+    if(dot(spShadingNormal(kept.x),N)>=sp.scene.z&&spShadingFoliage(kept.x)==foliage){
      out.weights[i]=blend[i];
      out.codes[i]=kept.y;
     }

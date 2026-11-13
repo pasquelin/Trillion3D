@@ -247,10 +247,8 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
       "The relative depth difference past which a pixel's history is another surface's and is dropped (raised at the grazing angles of the surface): lower removes ghosting, raises flicker.",
     screenProbeHistoryDistanceThresholdForFoliage:
       "screenProbeHistoryDistanceThreshold for the pixels with backface diffuse light (thin double-sided sheets that transmit light and subsurface materials) alone: foliage has many edges and discontinuities, so a larger threshold keeps more of its history. A history texel of the other kind (a sheet's against a solid surface's) is dropped whatever the threshold.",
-    screenProbeRejectBasedOnNormal:
-      "Whether a pixel's history is also dropped where the surface kept there faces another way than the pixel's (past screenProbeNormalThreshold): it removes the streaks a moving object leaves on the ground under it, and reads nothing more: the normal is in the word the history test already loads.",
     screenProbeNormalThreshold:
-      "The angle, in degrees, past which a history texel's normal is another surface's (with screenProbeRejectBasedOnNormal on).",
+      "The angle, in degrees, past which a history texel's normal is another surface's: its history is dropped, so a moving object leaves no streak of light on the ground under it.",
     screenProbeRelativeSpeedThreshold:
       "The speed difference, over the probe's depth (a metre at least), from which the end of a ray counts as moving against its probe.",
     screenProbeFastUpdateFraction:
