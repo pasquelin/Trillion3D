@@ -42,6 +42,9 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
   return {
     name,
     measured: of[0].measured,
+    /** A still view, its captures held to one another, never to a reference: none for a run file
+     *  older than it. */
+    stand: of[0].stand ?? false,
     plays: of.length,
     gpuMs: gpu,
     spread: relative,

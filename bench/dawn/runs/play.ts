@@ -14,7 +14,8 @@ import type { BenchOptions } from './options.ts'
 import { openPlay } from './openPlay.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
-import { runTrack } from './trackFrames.ts'
+import { runShots } from './trackFrames.ts'
+import { shotFrames } from './shots.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
@@ -62,6 +63,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
     player.begin(segment)
     census = null
     const { track } = segment
+    // The frames captured along the segment — a path's shots, a ghost plan's frames —, or none
+    // but its last; a reference play draws none of a still view, held to no reference.
+    const along = shotFrames(segment, options.ghost !== null)
+    const captured = captures && !!segment.capture && !(options.truth && segment.stand)
     // The camera's image now — its last frame's, or image `frame`'s of a path —, its truth in a truth
     // run; none where the segment is not captured. Each capture is kept under its camera's name
     // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
@@ -70,7 +75,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const shoot = async (frame?: number) => {
       const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
         .current
-      if (!captures || !segment.capture || !current) return null
+      if (!captured || !current) return null
       const shot = shotName(segment.name, frame)
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, { segment: segment.name, shot })
@@ -79,17 +84,20 @@ export async function playScenario(options: BenchOptions, stem: string) {
       taken.push({ shot, path: capture.path })
       return capture
     }
-    // A parity path is drawn at its own rate, and its captures are taken among its frames.
+    // A parity path is drawn at its own rate, and its captures are taken among its frames; the
+    // world's clock stands through a still view (`stand`).
     clock.step = track ? 1000 / track.fps : REFRESH_MS
+    clock.frozen = segment.stand === true
     // The device's GPU use read through the segment, the bench's own frames included (`watchGpu`),
     // each reading begun between two frames.
     const gauge = watchGpu()
     const measured = { ...rig, between: gauge.between }
-    const played = track
-      ? await runTrack(
+    const played = along
+      ? await runShots(
           measured,
           clock,
-          captures && segment.capture ? track : { ...track, shots: [] },
+          segment.frames,
+          captured ? along : [],
           (i) => player.step(segment, i),
           (i) => shoot(i),
         )
@@ -97,23 +105,24 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const frames =
       played?.frames ??
       (await runFrames(measured, clock, segment.frames, (i) => player.step(segment, i)))
+    clock.frozen = false
     player.end(segment)
     const busy = gauge.stop()
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
     const shots = (played?.shots ?? []).filter((shot) => shot !== null)
     // A capture the path asked for and the canvas could not give is no silent gap in the comparison;
     // a truth the engine refused by name is said in the report.
-    const missed = track && captures && segment.capture ? track.shots.length - shots.length : 0
+    const missed = along && captured ? along.length - shots.length : 0
     if (missed !== refused.length)
-      throw new Error(
-        `BENCH_PARITY: ${label}: ${shots.length} of ${track!.shots.length} captures taken`,
-      )
-    const image = track ? (shots[0] ?? null) : await shoot()
+      throw new Error(`BENCH_SHOTS: ${label}: ${shots.length} of ${along!.length} captures taken`)
+    const image = along ? (shots[0] ?? null) : await shoot()
     const numbers = roundNumbers(frames)
     const bench = benchPasses(frames)
     segments.push({
       name: label,
       measured: segment.measure !== false,
+      /** A still view: its captures are held to one another, never to a reference. */
+      stand: segment.stand === true,
       gauge: busy,
       numbers,
       passes: passTimes(frames),

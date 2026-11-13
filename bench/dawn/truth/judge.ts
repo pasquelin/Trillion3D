@@ -76,13 +76,14 @@ export function judgeShots(
 }
 
 /** `report` with each segment's `truth`: its cameras held to `truths` (`judgeShots`), none for a
- *  segment that captures nothing. A variant's segment is held to its camera's truth. */
+ *  segment that captures nothing nor for a still view, which has none. A variant's segment is held
+ *  to its camera's truth. */
 export function withTruth(report: BenchReport, truths: ReadonlyMap<string, TruthRecord>) {
   return {
     ...report,
     segments: report.segments.map((segment) => ({
       ...segment,
-      truth: judgeShots(segment.captures, truths),
+      truth: segment.stand ? [] : judgeShots(segment.captures, truths),
     })),
   }
 }
