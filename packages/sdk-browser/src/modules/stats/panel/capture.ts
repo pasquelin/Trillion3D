@@ -257,7 +257,9 @@ function followImages<T>(
       kept.push(one)
       told(metrics)
       maker.take(one, metrics)
-      if (asked === 'last') ((asLast = true), last())
+      if (asked !== 'last') return
+      asLast = true
+      last()
     })
     if (signal?.aborted) return aborted()
     signal?.addEventListener('abort', aborted)
