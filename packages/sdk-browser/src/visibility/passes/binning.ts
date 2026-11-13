@@ -12,10 +12,10 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What the steps of a pass's binning read, set before each binning and read only by its steps:
  *  nothing allocated on a replayed frame. */
-const running = {
+const running = frameRecord({
   rt: undefined as WebgpuPagesRuntime | undefined,
   pass: 0 as RasterPass,
-}
+})
 const decodeInputs = frameRecord({} as DecodeInputs)
 const binInputs = frameRecord({} as BinInputs)
 

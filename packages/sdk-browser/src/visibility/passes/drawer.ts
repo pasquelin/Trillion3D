@@ -9,14 +9,14 @@ const idsTarget = heldColour({
   storeOp: 'store',
   clearValue: { r: 0, g: 0, b: 0, a: 0 },
 })
-const idsTargets = [idsTarget]
+const idsTargets = frameRecord([idsTarget])
 const NO_TARGETS: GPURenderPassColorAttachment[] = []
-const drawnDepth: GPURenderPassDepthStencilAttachment = {
+const drawnDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as never,
   depthLoadOp: 'clear',
   depthStoreOp: 'store',
   depthClearValue: DEPTH_CLEAR,
-}
+})
 const readDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as never,
   depthReadOnly: true,
