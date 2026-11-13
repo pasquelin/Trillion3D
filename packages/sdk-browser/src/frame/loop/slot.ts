@@ -349,7 +349,10 @@ function setAside(rt: WebgpuPagesRuntime) {
 
 /** The owed image copied into the run's own texture (`keepOf`), from the display it was composed
  *  into — composed there again first where it went to the canvas alone (`freshDisplay`), read in
- *  the owed image's state. Whether a display held it. */
+ *  the owed image's state. Whether a display held it. The copy rewrites the texture the last image
+ *  set aside went on the canvas from, which the canvas's record would still name as the canvas's
+ *  (`canvasRecord` `holds`, by identity): told, it holds no image known, and the image now set
+ *  aside is put on the canvas at its slot, not taken for the one it shows. */
 function keepAside(
   rt: WebgpuPagesRuntime,
   owed: OwedImage,
@@ -371,6 +374,8 @@ function keepAside(
       source.height,
     ])
     device.queue.submit([encoder.finish()])
+    // At an image's door: nothing of an image is encoded yet, no canvas texture taken.
+    gpu.presenter?.submitted(keep)
     return true
   } finally {
     gpu.canvasOnly = canvasOnly
