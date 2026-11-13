@@ -10,6 +10,8 @@ import { REFLECTION_BILATERAL_WGSL, REFLECTION_FILTER_RADIUS_WGSL } from './bila
 const PERSPECTIVE = [0.001, 0, 0, 1]
 const ORTHOGRAPHIC = [0.001, 0, 0, 0]
 
+/** The hits the radii below read. */
+const hitsRead: number[] = []
 /** The radius of the pixel (32, 16), 10 m deep, whose lobe has the roughness `rough` and whose ray met the scene `hit` metres on,
  *  `young` whether its history is, under the projection `slab`, the setting's radius 8. */
 const radius = (rough: number, hit: number, young: boolean, slab = PERSPECTIVE) =>
@@ -19,7 +21,7 @@ const radius = (rough: number, hit: number, young: boolean, slab = PERSPECTIVE) 
     reflectionView: { slab, spread: [8, 8, 0, 2] },
     temporalIn: {},
     textureLoad: () => [0, 0],
-    freshHit: () => hit,
+    freshHit: () => (hitsRead.push(hit), hit),
   }).bilateralRadius([32, 16], { top: rough }, 10, young)
 const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`)
@@ -38,6 +40,10 @@ test('a young history is filtered over a pixel at least, a true mirror over none
   near(radius(0.05, 10, true), 3.75, 'a footprint past a pixel')
   near(radius(0, 20, true), 0, 'a young mirror')
   near(radius(0, 20, false), 0, 'a settled mirror')
+  // A mirror reads no hit, even under an orthographic projection, where a lobe's footprint has no bound.
+  hitsRead.length = 0
+  near(radius(0, 20, true, ORTHOGRAPHIC), 0, 'an orthographic mirror')
+  assert.equal(hitsRead.length, 0)
 })
 
 test('one rule of a last filter’s radius, the reflections’ and the traced translucency’s: a lobe’s term, a pixel at least while young, the setting’s at most, none for a true mirror', () => {
