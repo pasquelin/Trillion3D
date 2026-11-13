@@ -218,25 +218,34 @@ history, the young history's filter's words laid over it where the temporal pass
 - Near what moves, no setting (`spPreBlur`): where the fast update runs, for the images the light is
   held after it, or where the short memory sees a change, the fresh light (with its rough specular
   and back) and occlusion are pre-blurred: the pixel and eight neighbours on a spiral over a quarter
-  of a probe tile (8 pixels at `high`), turned
-  by the pixel's noise, each weighed by the occlusion's edge weight (distance to the pixel's plane
-  over the depth, normal angle; same kind, lit, read). The history accumulates the pre-blurred light
-  and is held to its box: its mean ± 2 deviations of the mean (the channel's deviation over the root
-  of the effective count; a sixteenth of the light at least), its images cut by how far it lay
-  outside (none within half a half-width past the edge, all from a whole one). This replaces the
-  fast update's cut to one image and the hold there; they remain the floor where the pre-blur holds
-  less than the weight of the pixel and one neighbour.
+  of a probe tile (8 pixels at `high`), turned by the pixel's noise, each weighed by the occlusion's
+  edge weight (distance to the pixel's plane over the depth, normal angle; same kind, lit, read) and
+  by a bell of its occlusion's amount around the pixel's 3 × 3 mean, in the 3 × 3 deviation (a
+  thirty-second at least): its own side of an occluder's edge, either way. The history accumulates
+  the pre-blurred light and is held to its box: its mean ± 2 deviations of the mean (the channel's
+  deviation over the root of the effective count; a sixteenth of the light at least), its images cut
+  by how far it lay outside (none within half a half-width past the edge, all from a whole one).
+  This replaces the fast update's cut to one image and the hold there; they remain the floor where
+  the pre-blur holds less than the weight of the pixel and one neighbour.
   - Kept at a half (the fast update at its most), the history showed the wheels' earlier places
     under a moving body: three wheels. Given way wholly (`screenProbeMaxFastUpdate` 1), the raw short
     history showed blotches a probe tile wide behind the car.
   - Over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
-    box and kept a soft lobe of it.
+    box and kept a soft lobe of it. Without the stop, a road pixel the darkness just left took the
+    live darkness a few pixels away into its box's centre and kept a short dark smear behind the
+    trailing wheel.
+  - Two footprints: the box stays this narrow one; where the history is left under two images (its
+    light's or its occlusion's), the value shown is a second, wide pre-blur — sixteen neighbours over
+    a probe tile over the root of the images it keeps plus one, the same weights and stop. Over the
+    quarter tile alone one image's few rays showed as grain at the edges of the dark band under a
+    moving body.
   - The occlusion there takes its pre-blur as its fresh sample and is held to its box the same way
     (a thirty-second at least, each of its four numbers), its count cut by how far its amount lay
     outside, in place of the 3 × 3 clamp: round a wheel's contact that box's mean, or this image's
     few rays where it cut the history whole, showed as a dark speckle.
   - Cost: per pixel near a mover, eight neighbours' surface (normals, flags, depth), integrated
-    texel and occlusion texel, about 60 operations each. Nothing else reads them.
+    texel and occlusion texel, about 60 operations each; sixteen more where its history is cut under
+    two images. Nothing else reads them.
 - The light's short memory, no setting, a cut beside the fast update's for a change no mover
   explains (`spLightChanged`; one `r32uint` a pixel and a turn, `SCREEN_PROBE_FORMATS.short`): the
   luminance the integration left the pixel the image before and the noise it read with, two half
