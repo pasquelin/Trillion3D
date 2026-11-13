@@ -132,10 +132,7 @@ test("every rule the pace's law refuses one refresh fewer by, and every count of
     kept: true,
   } satisfies Record<PaceRule, true>
   const said = ['ticks', 'leftOut', 'heldSubmits', 'answer', 'pace'].map((one) => `detail.${one}`)
-  assert.deepEqual(
-    wordless([...Object.keys(rules).map((rule) => `paceRule.${rule}`), ...said]),
-    [],
-  )
+  assert.deepEqual(wordless([...Object.keys(rules).map((rule) => `paceRule.${rule}`), ...said]), [])
   assert.deepEqual(wordless(['summary.leftOutValue']), [])
 })
 

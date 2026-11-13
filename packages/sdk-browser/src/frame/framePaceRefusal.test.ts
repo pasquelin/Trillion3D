@@ -23,7 +23,7 @@ const reading = (gpuMean: number, gpu: number, cpuMean: number, cpu: number): Re
   gpuHighAt: 0,
 })
 
-test("the ragdoll page paced at three refreshes: its GPU read high refuses two, never CPU + GPU", () => {
+test('the ragdoll page paced at three refreshes: its GPU read high refuses two, never CPU + GPU', () => {
   // GPU 14.9 ms on average and 19.6 ms high (the second costliest of the pace's two seconds), CPU
   // 2.4 ms and 3 ms high. One frame's CPU then GPU, 22.6 ms and the margin, fit the three refreshes
   // an image every two is shown after (25 ms); the next frame, begun two refreshes on, waits for

@@ -31,14 +31,7 @@ export const finiteOrNull = (value: number | null | undefined) =>
  *  in `cadence.pace.refusal`), the `drain` of the device after an image shown late, the device
  *  `saturated` with two images, the page's frame `cap`, the `browser` giving no tick. */
 export type FrameBound =
-  | 'gpu'
-  | 'cpu'
-  | 'display'
-  | 'pace'
-  | 'drain'
-  | 'saturated'
-  | 'cap'
-  | 'browser'
+  'gpu' | 'cpu' | 'display' | 'pace' | 'drain' | 'saturated' | 'cap' | 'browser'
 
 /** An image's interval, explained (`explainFrame`). */
 export interface FrameExplained {
