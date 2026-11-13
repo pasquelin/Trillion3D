@@ -14,6 +14,12 @@ import { truthRefusals, truthSection } from '../truth/truthText.ts'
 import { ghostSection } from './ghostText.ts'
 import type { GhostBlock } from './ghostRun.ts'
 
+/** A segment's census as its table cell: objects · clusters · triangles, `—` where none was read. */
+const drawnScene = (census: Record<string, number> | undefined) =>
+  census
+    ? [census.objects, census.clusters, census.triangles].map((n) => n ?? '—').join(' · ')
+    : '—'
+
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
 const range = (s: Spread | null) => (s ? `${ms(s.median)} (${ms(s.min)}–${ms(s.max)})` : '—')
@@ -87,7 +93,7 @@ function slowText(report: BenchReport) {
 }
 
 export function reportText(
-  report: BenchReport & { ghost?: GhostBlock | null },
+  report: BenchReport & { ghost?: GhostBlock | null; anchor?: string | null },
   insights?: Insights,
 ) {
   const { bench } = report
@@ -102,7 +108,8 @@ export function reportText(
   const measured = report.segments.filter((segment) => segment.measured)
   const engine = report.engine as Record<string, unknown>
   const lines = [
-    `# GPU bench — ${bench.page}, scenario ${bench.scenario}${bench.switches.length ? ` (${bench.switches.join(', ')})` : ''}`,
+    // A ghost run's anchor verdict first (`ghostAnchor.ts`): the look its images were held to.
+    `# GPU bench — ${bench.page}, scenario ${bench.scenario}${bench.switches.length ? ` (${bench.switches.join(', ')})` : ''}${report.anchor ? ` — ${report.anchor}` : ''}`,
     '',
     `${bench.title} · engine ${bench.engine} at ${bench.commit.slice(0, 10)} “${bench.subject}”${bench.dirty ? ` with ${bench.dirty} UNCOMMITTED files` : ''} · ${bench.date} · ${bench.gpu} · Node ${bench.node} (Dawn, no browser)`,
     `Profile ${bench.profile}${bench.featuresOff.length ? ` without ${bench.featuresOff.join(', ')}` : ''}: ` +
@@ -131,6 +138,7 @@ export function reportText(
         'drew',
         'held empty (answer)',
         'programs asked',
+        'scene drawn (objects · clusters · triangles)',
       ],
       report.segments.map((s) => [
         (s.measured ? s.name : `${s.name} (unmeasured)`) + (heldEmpty(s) ? ' HELD EMPTY' : ''),
@@ -155,6 +163,8 @@ export function reportText(
         programsOf(s)
           .map((labels) => (labels ? labels.length : '?'))
           .join(' · '),
+        // What the engine drew at the segment's end: a frame time is never read without it.
+        drawnScene(s.census),
       ]),
     ),
     '',
