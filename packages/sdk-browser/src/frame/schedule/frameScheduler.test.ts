@@ -101,13 +101,24 @@ test('a frame that throws is said and the next one draws again', async () => {
   assert.deepEqual([renders, errors.length], [2, 1], 'drawn again, nothing more said')
 })
 
-test('a failure said that throws leaves the feedbacks after it consumed, and asked again', async () => {
+test('a watcher that throws is thrown off the loop, which goes on drawing and asking', async (t) => {
+  const thrown: unknown[] = []
+  t.mock.method(globalThis, 'queueMicrotask', (task: () => void) => {
+    try {
+      task()
+    } catch (error) {
+      thrown.push(error)
+    }
+  })
   const frames = frameQueue()
-  let asked = 0
+  let asked = 0,
+    renders = 0
   createExplorerFrameScheduler({
     request: frames.request,
     cancel: frames.cancel,
-    render() {},
+    render() {
+      if (++renders === 1) throw Error('Scene node node-351 was destroyed')
+    },
     pending: async () => {
       if (++asked === 1) throw Error('device lost')
     },
@@ -119,5 +130,11 @@ test('a failure said that throws leaves the feedbacks after it consumed, and ask
     assert.ok(frames.run())
     await new Promise(setImmediate)
   }
-  assert.equal(asked, 6, 'every frame asks its feedback')
+  assert.equal(asked, 5, 'every frame drawn asks its feedback')
+  assert.equal(renders, 6, 'the frame after a failed one draws')
+  assert.equal(
+    thrown.length,
+    2,
+    "the watcher's throw on the frame and on the feedback, each its own",
+  )
 })

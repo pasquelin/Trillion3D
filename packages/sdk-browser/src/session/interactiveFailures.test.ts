@@ -31,8 +31,9 @@ test('a frame that throws is said once on the console and to the page, and the l
   assert.equal(reported.length, 1)
 })
 
-test('a failure whose words change at every frame is said once a second, never at the display pace', (t) => {
+test('a failure whose words change at every frame is said once a second, the last one owed said then', (t) => {
   const logged = t.mock.method(console, 'error', () => {})
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   let now = 0
   t.mock.method(performance, 'now', () => now)
   const frames = frameQueue()
@@ -47,8 +48,27 @@ test('a failure whose words change at every frame is said once a second, never a
   start(explorer, queued(frames), { config: { pixelRatio: 1, onFrame() {} } })
   for (let frame = 0; frame < 5; frame++, now += 16) assert.ok(frames.run())
   assert.equal(logged.mock.callCount(), 1, 'five failures in a second, one said')
-  now += 1000
-  assert.ok(frames.run())
-  assert.equal(logged.mock.callCount(), 2, 'the next one, a second after')
-  assert.equal(drawn, 7, 'every frame drawn')
+  now = 1000
+  t.mock.timers.tick(1000)
+  assert.equal(logged.mock.callCount(), 2, 'the last of them, a second after')
+  assert.match(String(logged.mock.calls[1].arguments[1]), /node-6 was destroyed/)
+  assert.equal(drawn, 6, 'every frame drawn')
+})
+
+test('a failure that comes back after a frame drew whole is said again', (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const frames = frameQueue()
+  let drawn = 0
+  const explorer = {
+    render() {
+      if (++drawn % 2 === 0) throw new Error('WEBGPU_LOST')
+      return {}
+    },
+    resize() {},
+  }
+  start(explorer, queued(frames), { config: { pixelRatio: 1, onFrame() {} } })
+  for (let frame = 0; frame < 3; frame++, now += 2000) assert.ok(frames.run())
+  assert.equal(logged.mock.callCount(), 2, 'failed, drawn whole, failed again: said twice')
 })

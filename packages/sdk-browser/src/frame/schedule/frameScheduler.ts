@@ -42,8 +42,17 @@ export function createExplorerFrameScheduler(inputs: {
     if (disposed || frame !== undefined) return
     frame = inputs.request(draw)
   }
+  /** `error` said; what the saying throws is its own, thrown off the loop as an uncaught error is,
+   *  which goes on. */
   const told = (error: unknown) => {
-    if (!disposed) inputs.error(error)
+    if (disposed) return
+    try {
+      inputs.error(error)
+    } catch (thrown) {
+      queueMicrotask(() => {
+        throw thrown
+      })
+    }
   }
   const answered = () => void inFlight--
   const failed = (error: unknown) => {
@@ -55,8 +64,7 @@ export function createExplorerFrameScheduler(inputs: {
     const answer = inputs.pending()
     // Handled now, consumed behind the feedbacks asked before it: a failure is said in turn too.
     answer.catch(() => {})
-    // A failure said that throws leaves the chain whole: the feedbacks after it are still consumed.
-    consumed = consumed.then(() => answer.then(answered, failed)).catch(() => {})
+    consumed = consumed.then(() => answer.then(answered, failed))
   }
   function draw() {
     frame = undefined
