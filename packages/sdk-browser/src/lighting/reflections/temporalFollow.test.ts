@@ -9,13 +9,13 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 
 type Motion = { known: boolean; shift: number[] }
 
 const SIZE = [64, 32]
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-/** The last view, the camera moved: everything a tenth of the screen's half width further right. */
-const MOVED = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.1, 0, 0, 1])
+/** A view through the identity shifted by `x`, `y` and `z` in device position and depth. */
+const shifted = (x: number, y = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]
 const codec = shaderRun<{
   encodeOwnVector: (v: number[], own: boolean) => number
   withDepthStep: (word: number, step: number) => number
@@ -37,41 +37,55 @@ const hitAt = (hit: number) => along(P, mirrored, hit)
 const image = (X: number[]) => along(X, N, -2 * dot(along(X, P, -1), N))
 
 interface Scene {
-  /** The words at the pane's pixel (still by default) and at the hit's (still), the depth seen at the hit's pixel (the hit's own),
-   *  the last view (the identity), the surface (the opaque one). */
+  /** The words at the pane's pixel (still by default) and at the hit's (still), the depth seen at the hit's pixel (the hit's own;
+   *  far beyond anything at every other pixel), the last view (the identity; its jitter none) and this one's jitter (none), the
+   *  surface (the opaque one). */
   mirror?: number
   words?: number[]
   seen?: number
-  last?: Mat
+  last?: number[]
+  jitter?: number[]
   layer?: number
 }
-const motion = (hit: number, scene: Scene = {}) =>
-  shaderRun<{
+const motion = (hit: number, scene: Scene = {}) => {
+  const [jx, jy, lx, ly] = scene.jitter ?? [0, 0, 0, 0]
+  const last = (scene.last ?? shifted(0)).map((v, k) => v + (k === 12 ? lx : k === 13 ? ly : 0))
+  // The hit's pixel on this image's screen, where the depth seen there is its own.
+  const H = hitAt(hit)
+  const S = [
+    Math.floor(((H[0] + jx + 1) / 2) * SIZE[0]),
+    Math.floor(((1 - H[1] - jy) / 2) * SIZE[1]),
+  ]
+  return shaderRun<{
     temporalHitMotion: (coord: number[], P: number[], V: number[], N: number[], hit: number) => Motion
   }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalHitMotion'], {
     REFLECTION_LAYER: scene.layer ?? 0,
     reflectionView: {
-      viewProj: IDENTITY,
-      radianceViewProj: scene.last ?? IDENTITY,
-      jitter: [0, 0, 0, 0],
+      viewProj: new Mat(shifted(jx, jy)),
+      radianceViewProj: new Mat(last),
+      radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), last)]),
+      radiance: [...SIZE, 0, 0],
+      jitter: [jx, jy, lx, ly],
       denoise: [12, 1, 0.03, 10],
       slab: [0.001, 0, 0, 0],
     },
-    view: { viewport: [SIZE[0], SIZE[1], 1 / SIZE[0], 1 / SIZE[1]], inverseViewProjection: IDENTITY },
+    view: { viewport: [SIZE[0], SIZE[1], 1 / SIZE[0], 1 / SIZE[1]] },
     reflectionViewport: () => SIZE,
     temporalVectors: {
       size: SIZE,
       load: ([x, y]: number[]) =>
         x === 32 && y === 16 ? [scene.mirror ?? STILL, 0, 0, 0] : (scene.words ?? [STILL, 0, 0, 0]),
     },
-    surfaceDepthAt: () => scene.seen ?? hitAt(hit)[2],
+    surfaceDepthAt: (_: number, at: number[]) =>
+      at[0] === S[0] && at[1] === S[1] ? (scene.seen ?? H[2]) : 99,
   }).temporalHitMotion([32, 16], P, V, N, hit)
+}
 
 const near = (a: number[], b: number[], what: string) =>
   a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 1e-4, `${what}: ${a} against ${b}`))
 
 test('a still hit is known under a moving camera, its image unshifted; so is a ray that met nothing', () => {
-  for (const last of [IDENTITY, MOVED]) {
+  for (const last of [shifted(0), shifted(0.1, 0, 0.25)]) {
     const still = motion(0.25, { last })
     assert.equal(still.known, true)
     near(still.shift, [0, 0, 0], 'still')
@@ -80,18 +94,24 @@ test('a still hit is known under a moving camera, its image unshifted; so is a r
   assert.equal(motion(655).known, true)
 })
 
-test('a hit the screen shows moving is followed: its image moved by its motion mirrored across the pane, whether the camera moved or not', () => {
-  // The hit moved by Δ since the last image: its vector the device positions' difference, its depth step the depths'.
-  const delta = [0.02, 0.01, 0.05]
+test('a hit the screen shows moving is followed: its image moved by its motion mirrored across the pane, whether the camera moved or not, along the screen or in depth, whatever the jitter of either image', () => {
+  // The hit moved by Δ since the last image: its vector the device positions' difference, its depth step the depths', both drawn
+  // without a jitter — the camera's motion (a tenth right, a quarter deeper) in each.
+  const delta = [0.02, 0.01, 0.0625]
   const expected = along(image(hitAt(0.25)), image(along(hitAt(0.25), delta, -1)), -1)
-  for (const [last, camera] of [
-    [IDENTITY, 0],
-    [MOVED, 0.1],
+  for (const [camera, jitter] of [
+    [0, [0, 0, 0, 0]],
+    [0.1, [0, 0, 0, 0]],
+    [0.1, [0.01, -0.02, -0.03, 0.01]],
   ] as const) {
     const vector = codec.encodeOwnVector([delta[0] - camera, delta[1]], true)
-    const followed = motion(0.25, { last, words: [vector, codec.withDepthStep(0, delta[2]), 0, 0] })
+    const followed = motion(0.25, {
+      last: shifted(camera, 0, 2.5 * camera),
+      jitter: [...jitter],
+      words: [vector, codec.withDepthStep(0, delta[2] - 2.5 * camera), 0, 0],
+    })
     assert.equal(followed.known, true)
-    near(followed.shift, expected, `the camera moved ${camera}`)
+    near(followed.shift, expected, `the camera moved ${camera}, the jitters ${jitter}`)
   }
 })
 
