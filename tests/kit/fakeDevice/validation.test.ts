@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from './fakeDevice.ts'
 import { BACKEND } from './fakeRecords.ts'
+import { assertRefused } from '../gpuErrors.ts'
 
 const T = () => GPUTextureUsage,
   B = () => GPUBufferUsage
@@ -23,7 +24,7 @@ const chain = (device: GPUDevice, mipLevelCount = 1) =>
 test('an sRGB view of a storage texture names its usage: inherited, storage binding is refused', () => {
   for (const device of [fakeDevice().device, fakeDevice(BACKEND).device]) {
     const texture = chain(device)
-    assert.throws(
+    assertRefused(
       () => texture.createView({ format: 'rgba8unorm-srgb' }),
       /includes StorageBinding, incompatible with the format/,
     )
@@ -37,13 +38,13 @@ test('a texture holds a usage its format takes, sRGB twins as views, a chain its
   const make = (d: Partial<GPUTextureDescriptor>) =>
     device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: T().TEXTURE_BINDING, ...d })
   const storage = T().STORAGE_BINDING
-  assert.throws(() => make({ format: 'rgba8unorm-srgb', usage: storage }), /StorageBinding/)
-  assert.throws(() => make({ format: 'depth32float', usage: storage }), /StorageBinding/)
-  assert.throws(() => make({ format: 'rgba8snorm', usage: T().RENDER_ATTACHMENT }), /RenderAtt/)
-  assert.throws(() => make({ viewFormats: ['bgra8unorm'] }), /by more than -srgb/)
-  assert.throws(() => make({ mipLevelCount: 4 }), /past the full chain \(3\)/)
-  assert.throws(() => make({ size: [0, 4] }), /an empty side/)
-  assert.throws(() => make({ usage: 0 }), /usage is 0/)
+  assertRefused(() => make({ format: 'rgba8unorm-srgb', usage: storage }), /StorageBinding/)
+  assertRefused(() => make({ format: 'depth32float', usage: storage }), /StorageBinding/)
+  assertRefused(() => make({ format: 'rgba8snorm', usage: T().RENDER_ATTACHMENT }), /RenderAtt/)
+  assertRefused(() => make({ viewFormats: ['bgra8unorm'] }), /by more than -srgb/)
+  assertRefused(() => make({ mipLevelCount: 4 }), /past the full chain \(3\)/)
+  assertRefused(() => make({ size: [0, 4] }), /an empty side/)
+  assertRefused(() => make({ usage: 0 }), /usage is 0/)
   make({ format: 'rgba8unorm', usage: storage | T().RENDER_ATTACHMENT, mipLevelCount: 3 })
   make({ format: 'depth32float', usage: T().RENDER_ATTACHMENT, viewFormats: [] })
   make({ viewFormats: ['rgba8unorm-srgb'] })
@@ -52,20 +53,20 @@ test('a texture holds a usage its format takes, sRGB twins as views, a chain its
 test("a view reads a format the texture lists, within the texture's usage, mips and layers", () => {
   const { device } = fakeDevice()
   const texture = chain(device, 3)
-  assert.throws(() => texture.createView({ format: 'bgra8unorm' }), /nor one of its viewFormats/)
-  assert.throws(
+  assertRefused(() => texture.createView({ format: 'bgra8unorm' }), /nor one of its viewFormats/)
+  assertRefused(
     () => texture.createView({ usage: T().RENDER_ATTACHMENT }),
     /not within the texture's/,
   )
-  assert.throws(() => texture.createView({ baseMipLevel: 2, mipLevelCount: 2 }), /mips 2\+2 past/)
+  assertRefused(() => texture.createView({ baseMipLevel: 2, mipLevelCount: 2 }), /mips 2\+2 past/)
   texture.createView({ baseMipLevel: 2, mipLevelCount: 1 })
   const layered = device.createTexture({
     size: [4, 4, 2],
     format: 'r32float',
     usage: T().TEXTURE_BINDING,
   })
-  assert.throws(() => layered.createView({ baseArrayLayer: 2 }), /layers 2\+0 past/)
-  assert.throws(() => layered.createView({ dimension: 'cube' }), /layers 0\+6 past/)
+  assertRefused(() => layered.createView({ baseArrayLayer: 2 }), /layers 2\+0 past/)
+  assertRefused(() => layered.createView({ dimension: 'cube' }), /layers 0\+6 past/)
   layered.createView({ dimension: '2d', baseArrayLayer: 1 })
 })
 
@@ -93,11 +94,11 @@ test('a group binds each entry with a resource of its kind, usage, format and al
         { binding: 2, resource: sampled as GPUTextureView },
       ],
     })
-  assert.throws(() => group({ buffer: storage }, level, srgb), /lacks Uniform/)
-  assert.throws(() => group({ buffer: uniform, offset: 128 }, level, srgb), /not aligned to 256/)
-  assert.throws(() => group({ buffer: uniform }, srgb, srgb), /lacks StorageBinding/)
-  assert.throws(() => group({ buffer: uniform }, texture.createView(), srgb), /of 2 mips/)
-  assert.throws(() => group({ buffer: uniform }, level, device.createSampler()), /a sampler bound/)
+  assertRefused(() => group({ buffer: storage }, level, srgb), /lacks Uniform/)
+  assertRefused(() => group({ buffer: uniform, offset: 128 }, level, srgb), /not aligned to 256/)
+  assertRefused(() => group({ buffer: uniform }, srgb, srgb), /lacks StorageBinding/)
+  assertRefused(() => group({ buffer: uniform }, texture.createView(), srgb), /of 2 mips/)
+  assertRefused(() => group({ buffer: uniform }, level, device.createSampler()), /a sampler bound/)
   group({ buffer: uniform, offset: 256 }, level, srgb)
 })
 
@@ -121,18 +122,18 @@ test('a group names each binding of its layout once and no other, refused in the
       })),
     })
   // The count first, as the device checks it.
-  assert.throws(() => group(0, 2, 17), /Number of entries \(3\) did not match the expected .*\(2\)/)
-  assert.throws(() => group(0), /Number of entries \(1\) did not match/)
-  assert.throws(() => group(0, 17), /in entries\[1\], binding index 17 not present in the bind/)
-  assert.throws(() => group(0, 0), /in entries\[1\], binding index 0 already used by a previous/)
+  assertRefused(() => group(0, 2, 17), /Number of entries \(3\) did not match the expected .*\(2\)/)
+  assertRefused(() => group(0), /Number of entries \(1\) did not match/)
+  assertRefused(() => group(0, 17), /in entries\[1\], binding index 17 not present in the bind/)
+  assertRefused(() => group(0, 0), /in entries\[1\], binding index 0 already used by a previous/)
   group(2, 0)
 })
 
 test('a buffer maps for copies alone, whole words when mapped at creation', () => {
   const { device } = fakeDevice()
   const read = B().MAP_READ
-  assert.throws(() => device.createBuffer({ size: 8, usage: read | B().STORAGE }), /MapRead/)
-  assert.throws(
+  assertRefused(() => device.createBuffer({ size: 8, usage: read | B().STORAGE }), /MapRead/)
+  assertRefused(
     () => device.createBuffer({ size: 6, usage: B().STORAGE, mappedAtCreation: true }),
     /mappedAtCreation with a size of 6/,
   )
@@ -145,8 +146,8 @@ test('a copy reads COPY_SRC into COPY_DST, rows 256-byte aligned; a write moves 
   const source = device.createBuffer({ size: 1024, usage: B().COPY_SRC }),
     target = device.createBuffer({ size: 1024, usage: B().COPY_DST | B().MAP_READ })
   const encoder = device.createCommandEncoder()
-  assert.throws(() => encoder.copyBufferToBuffer(target, 0, source, 0, 16), /lacks CopySrc/)
-  assert.throws(() => encoder.copyBufferToBuffer(source, 0, target, 0, 6), /size 6 is not/)
+  assertRefused(() => encoder.copyBufferToBuffer(target, 0, source, 0, 16), /lacks CopySrc/)
+  assertRefused(() => encoder.copyBufferToBuffer(source, 0, target, 0, 6), /size 6 is not/)
   encoder.copyBufferToBuffer(source, 0, target, 0, 16)
   const texture = device.createTexture({
     size: [8, 2],
@@ -155,10 +156,10 @@ test('a copy reads COPY_SRC into COPY_DST, rows 256-byte aligned; a write moves 
   })
   const copy = (bytesPerRow: number) =>
     encoder.copyTextureToBuffer({ texture }, { buffer: target, bytesPerRow }, [8, 2])
-  assert.throws(() => copy(32), /bytesPerRow 32 is not a multiple of 256/)
+  assertRefused(() => copy(32), /bytesPerRow 32 is not a multiple of 256/)
   copy(256)
-  assert.throws(() => device.queue.writeBuffer(target, 2, new Uint8Array(4)), /offset 2 is not/)
-  assert.throws(() => device.queue.writeBuffer(target, 0, new Uint8Array(6)), /size 6 is not/)
+  assertRefused(() => device.queue.writeBuffer(target, 2, new Uint8Array(4)), /offset 2 is not/)
+  assertRefused(() => device.queue.writeBuffer(target, 0, new Uint8Array(6)), /size 6 is not/)
   device.queue.writeBuffer(target, 0, new Uint8Array(8))
 })
 
@@ -169,12 +170,12 @@ test('a resolve reads queries of its set into QUERY_RESOLVE at a multiple of 256
   const encoder = f.device.createCommandEncoder()
   const resolve = (first: number, count: number, offset: number, into = destination) =>
     encoder.resolveQuerySet(set, first, count, into, offset)
-  assert.throws(() => resolve(4, 0, 0), /first query 4 exceeds the 4 queries/)
-  assert.throws(() => resolve(3, 2, 0), /query range \(first 3, count 2\) exceeds the 4 queries/)
-  assert.throws(() => resolve(0, 4, 256), /256\+32 past the buffer's 272 bytes/)
-  assert.throws(() => resolve(0, 2, 16), /offset 16 is not a multiple of 256/)
+  assertRefused(() => resolve(4, 0, 0), /first query 4 exceeds the 4 queries/)
+  assertRefused(() => resolve(3, 2, 0), /query range \(first 3, count 2\) exceeds the 4 queries/)
+  assertRefused(() => resolve(0, 4, 256), /256\+32 past the buffer's 272 bytes/)
+  assertRefused(() => resolve(0, 2, 16), /offset 16 is not a multiple of 256/)
   const plain = f.device.createBuffer({ size: 256, usage: B().COPY_SRC })
-  assert.throws(() => resolve(0, 2, 0, plain), /lacks QueryResolve/)
+  assertRefused(() => resolve(0, 2, 0, plain), /lacks QueryResolve/)
   assert.deepEqual(f.resolves, [], 'none refused is recorded')
   resolve(0, 4, 0)
   resolve(2, 2, 256)
@@ -194,9 +195,9 @@ test('a pipeline layout binds no more a stage than the limits: their defaults, o
     sampled = { texture: {} }
   const { device } = fakeDevice()
   const [compute, fragment] = [GPUShaderStage.COMPUTE, GPUShaderStage.FRAGMENT]
-  assert.throws(() => layout(device, storage, 9, compute), /storage buffers in the Compute/)
-  assert.throws(() => layout(device, stored, 5, fragment), /storage textures in the Fragment/)
-  assert.throws(() => layout(device, sampled, 17, fragment), /sampled textures in the Fragment/)
+  assertRefused(() => layout(device, storage, 9, compute), /storage buffers in the Compute/)
+  assertRefused(() => layout(device, stored, 5, fragment), /storage textures in the Fragment/)
+  assertRefused(() => layout(device, sampled, 17, fragment), /sampled textures in the Fragment/)
   layout(device, storage, 8, compute)
   layout(device, stored, 4, fragment)
   layout(device, sampled, 16, fragment)
@@ -204,7 +205,7 @@ test('a pipeline layout binds no more a stage than the limits: their defaults, o
   layout(granted, storage, 10, compute)
   // Split over two groups, the count is the pipeline layout's.
   const half = device.createBindGroupLayout(stage(storage, 5, compute))
-  assert.throws(
+  assertRefused(
     () => device.createPipelineLayout({ bindGroupLayouts: [half, half] }),
     /storage buffers in the Compute stage \(10\)/,
   )
