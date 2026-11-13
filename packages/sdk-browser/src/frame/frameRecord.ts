@@ -9,9 +9,11 @@
  * Every such record is made by `frameRecord`, which keeps what it and the parts it holds — a plain
  * object or a list its module made — held when the module loaded; a session's close
  * (`disposeWebgpuPages`) puts every one back as it was then (`restFrameRecords`): a field written
- * since reads undefined again, a field it had takes its first value back, a list its first length
- * and slots, a map or a set is empty. A frame writes what it reads of a record before it reads it,
- * the page's first frame included, so a record at rest changes no image.
+ * since that names an object reads undefined again — a number, a flag or a text names nothing and
+ * is left, where an `undefined` would box every fraction a frame writes there after (`names`) —, a
+ * field it had takes its first value back, a list its first length and slots, a map or a set is
+ * empty. A frame writes what it reads of a record before it reads it, the page's first frame
+ * included, so a record at rest changes no image.
  */
 
 /** How each record and part goes back to its first state, in the order they were kept. */
@@ -31,6 +33,10 @@ export function frameRecord<T extends object>(record: T): T {
 export function restFrameRecords() {
   for (const rest of rests) rest()
 }
+
+/** Whether `value` can name what a session made: an object or a function. */
+const names = (value: unknown) =>
+  (typeof value === 'object' && value !== null) || typeof value === 'function'
 
 /** A part of a record its module made: a plain object or a list, which a frame may write too. */
 const isPart = (value: unknown): value is object =>
@@ -62,7 +68,7 @@ function restOf(part: object): () => void {
   const fields = part as Record<string, unknown>,
     first = { ...fields }
   return () => {
-    for (const key in fields) if (!(key in first)) fields[key] = undefined
+    for (const key in fields) if (!(key in first) && names(fields[key])) fields[key] = undefined
     Object.assign(fields, first)
   }
 }

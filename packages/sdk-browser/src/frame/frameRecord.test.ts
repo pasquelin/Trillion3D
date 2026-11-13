@@ -11,7 +11,7 @@ test('a record at rest names nothing a frame wrote since its module made it', ()
   record.count = 3
   restFrameRecords()
   assert.equal(record.view, undefined)
-  assert.equal(record.count, undefined)
+  assert.equal(record.count, 3, 'a number names nothing: left, never an undefined that would box')
   assert.ok('view' in record, 'the field stays, its value let go: the shape a frame reads is kept')
 })
 
