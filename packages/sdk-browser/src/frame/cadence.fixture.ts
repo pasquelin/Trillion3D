@@ -5,7 +5,7 @@ import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 
 /** Images whose work the device runs at most: a frame is drawn once one of them is done, as the
- *  loop admits its frames (`loop/interactiveFrame.ts` `deviceSaturated`). */
+ *  loop admits its frames (`loop/deviceAccount.ts` `saturated`). */
 const QUEUED = 2
 /** Images a GPU time arrives late. */
 export const LAG = 2
