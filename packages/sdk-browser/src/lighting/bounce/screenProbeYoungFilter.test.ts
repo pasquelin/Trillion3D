@@ -189,10 +189,14 @@ test('a neighbour whose normal lies half the half angle away weighs a quarter: (
   near(seen.light, blend([[1, 1], [0.25, 16 * 0.25]], 1), 'sixteen neighbours at a quarter each', 0.01)
 })
 
-test('a pixel that holds its own keeps its rough specular word as written: it is its lobe’s', () => {
-  const own = { light: 1, occlusion: 0.9, frames: 0, rough: 0.5 }
-  const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 })
-  assert.equal(seen.stored![1], written(own).word[1])
+test('a young pixel’s rough specular is filtered with its light: the diffuse light over pi of a dark rough road, never left at its own one image', () => {
+  const other = { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 }
+  // At its first image: its one sample and sixteen neighbours of one each, tonemapped as its light.
+  const first = filterField({ light: 1, occlusion: 0.9, frames: 0, rough: 0.5 }, other)
+  near(first.rough, blend([[0.5, 1], [0.25, 16]], 1), 'its first image', 0.01)
+  // With two images of its own: its three samples against six neighbours at (1 − 2 / 8)² each, tonemapped at three quarters.
+  const young = filterField({ light: 1, occlusion: 0.9, frames: 2, rough: 0.5 }, other)
+  near(young.rough, blend([[0.5, 3], [0.25, 6 * 0.5625]], 0.75), 'two images of its own', 0.01)
 })
 
 test('a tap that lands left of the image’s first column is off the image, not folded onto it', () => {

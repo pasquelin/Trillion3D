@@ -217,7 +217,10 @@ history, the young history's filter's words laid over it where the temporal pass
     image's noise: a dark grain on the road along a passing car.
 
   The material's occlusion is taken out of each light and the pixel's put back; the light averaged
-  tonemapped. The result is never written back: the history keeps its own samples. A lit pixel that
+  tonemapped. The rough specular, whose history is blended at the light's share, is filtered with
+  the light: past the roughness the probes sample (a dark rough road's) it is the diffuse light
+  over pi, up to half that surface's light at a grazing view, and kept as written it showed a young history's grain under
+  and behind every moving car beside the filtered diffuse. The result is never written back: the history keeps its own samples. A lit pixel that
   read nothing and holds nothing takes its neighbours' four words (no black hole), and keeps them as
   its history — it has no sample of its own — so a still one counts up, settles and costs nothing.
 - One bit of the pixel's frames word (`SP_ASIDE`), written by the temporal pass where a count is
