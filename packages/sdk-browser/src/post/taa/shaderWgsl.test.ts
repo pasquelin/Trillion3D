@@ -9,6 +9,7 @@ import { VELOCITY_BINDINGS, velocityShader } from './nearestVelocityWgsl.ts'
 import { SURFACE_VELOCITY_BINDINGS, SURFACE_VELOCITY_WGSL } from './surfaceVelocityWgsl.ts'
 import { VELOCITY_INPUT_BINDINGS } from './nearestSurfaceWgsl.ts'
 import { velocityInputEntries } from './inputs.ts'
+import { FULL_PRECISION, HALF_PRECISION, type Precision } from './colorSpaceWgsl.ts'
 
 /** The history update, the one of every frame. */
 const TAA_SHADER = taaResolveShader()
@@ -187,5 +188,39 @@ test('the bilinear read of smaller translucency is compiled only by the reduced 
   assert.match(
     reduced[0],
     /reducedLayersAt\(translucency,quadCentre\(c\),view\.render\.xy,view\.resurrection\.zw\)/,
+  )
+})
+
+// WGSL leaves the rounding of a conversion to a narrower float to the device: the update hands the
+// history's store a value of the store's own bits, so every device holds the same colour.
+test('the colour history is rounded into its format and handed to its store with the format’s bits alone, in 16 bits where the format is narrower than a half', () => {
+  const stored = (format: GPUTextureFormat, precision: Precision) =>
+    / color=vec4[fh]\(clamp\((.*?),vec3[fh]\(0\.0\),/.exec(
+      wgslSource(taaResolveShader(false, format, { precision })),
+    )?.[1]
+  const halfMasks = 'vec3u\\(0xffffe000u,0xffffe000u,0xffffe000u\\)'
+  const smallMasks = 'vec3u\\(0xfffe0000u,0xfffe0000u,0xfffc0000u\\)'
+  assert.match(
+    stored('rgba16float', FULL_PRECISION)!,
+    new RegExp(
+      `^cutToFloat\\(ditherFloat\\(color\\.rgb,random,vec3f\\([^)]*\\)\\),${halfMasks}\\)$`,
+    ),
+  )
+  assert.match(
+    stored('rg11b10ufloat', FULL_PRECISION)!,
+    new RegExp(
+      `^cutToFloat\\(ditherFloat\\(color\\.rgb,random,vec3f\\([^)]*\\)\\),${smallMasks}\\)$`,
+    ),
+  )
+  // A half float is its own store's value: nothing to cut.
+  assert.match(
+    stored('rgba16float', HALF_PRECISION)!,
+    /^ditherFloatH\(color\.rgb,random,vec3h\(vec3f\([^)]*\)\)\)$/,
+  )
+  assert.match(
+    stored('rg11b10ufloat', HALF_PRECISION)!,
+    new RegExp(
+      `^vec3h\\(cutToFloat\\(vec3f\\(ditherFloatH\\(color\\.rgb,random,vec3h\\(vec3f\\([^)]*\\)\\)\\)\\),${smallMasks}\\)\\)$`,
+    ),
   )
 })

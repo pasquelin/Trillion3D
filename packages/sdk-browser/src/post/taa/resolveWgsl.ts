@@ -5,9 +5,9 @@ import { HALF_MAX, MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import {
+  ditherIntoFloat,
   FULL_PRECISION,
   LARGEST_SCENE_COLOR,
-  quantizationErrorsOf,
   type Precision,
 } from './colorSpaceWgsl.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -258,7 +258,8 @@ const updateWeightsText = ({ p }: UpdateText) => {
  // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The kernel, the history held to its box, the validity, and the blend dithered to the history's format. */
+/** The kernel, the history held to its box, the validity, and the blend rounded stochastically
+ *  into the history's format as every device stores it (`ditherIntoFloat`). */
 const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
   const { F, V3, V4, S } = p
   return `${kernelText(filtered, p)}
@@ -281,7 +282,7 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  // @cut blend keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  // One draw a pixel.
  let random=${F}(frameRandom(hp,u32(view.jitter.w)).x);
- color=${V4}(clamp(ditherFloat${S}(color.rgb,random,${V3}(${quantizationErrorsOf(historyFormat)})),${V3}(0.0),${V3}(${F}(min(${wgslF32(MAX_10_BIT_FLOAT)},${wgslF32(HALF_MAX)})))),color.a);
+ color=${V4}(clamp(${ditherIntoFloat('color.rgb', 'random', historyFormat, p)},${V3}(0.0),${V3}(${F}(min(${wgslF32(MAX_10_BIT_FLOAT)},${wgslF32(HALF_MAX)})))),color.a);
  // @cut dither keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
