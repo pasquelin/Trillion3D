@@ -7,7 +7,16 @@ order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after i
 A tick is what the browser gives the page, held half a second: a display that falls to 60 Hz and a
 browser that gives every other refresh of 120 Hz are one 60-Hz tick, a display back at 120 Hz is
 followed the same, and the schedule is taken anew once; a hidden page, a tick late or run twice,
-or a script that outlasts its tick move nothing. The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
+or a script that outlasts its tick move nothing.
+A browser that gives the page fewer ticks than the display refreshes — a battery saver's every
+other refresh — leaves its frames to begin on those ticks alone: a frame that costs more than a
+tick is begun one and two ticks apart in turn, as many images a second as the cost allows on them,
+evenly. Where the display still refreshes between those ticks, an image whose work ends before the
+refresh between two ticks is shown a refresh sooner than one whose work ends after it: the delay
+alternates between two refreshes next to each other, in a pattern that repeats with the gaps. This
+is a limit: the page cannot tell that display from one that shows it at its ticks alone, where the
+delay is one, and one delay on both would cost 6 to 7.5 % of the images and a tick of latency; the
+rate is kept. The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
 copy end on the device — no compositor deadline before that vsync, the copy within the margin; a
 device proof that sees images a tick late on time by this rule says the margin is too short. Each
 copy is a quarter of it, and the device runs it before the next frame's work: a run of more than
