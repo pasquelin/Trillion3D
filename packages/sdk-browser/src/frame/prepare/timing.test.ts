@@ -57,6 +57,7 @@ async function observed(
   const view = { every: 2, timing: { lastGpuFrameMs: beside } }
   const rt = {
     timing: createWebgpuTimingState(),
+    run: {},
     views: { main, active: main, persistent: beside ? [view] : [] },
     diag: { traceEnabled: false, engineDiagnostic() {} },
     bounce: {},
