@@ -1,5 +1,6 @@
 import type { Job, StreamContext } from './types.ts'
 import { manifestEntryBytes } from './manifestTables.ts'
+import { PAGE_REQUEST_CANCELLED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** How a streamer's jobs end and its pages leave the catalogue: a page `forget` asks to drop
  *  while a job holds it leaves when that job ends (`end`), unless `keep` takes it back first. */
@@ -7,7 +8,7 @@ export function createQueueEnds(
   context: StreamContext,
   pages: { drop(url: string): void; tables(bytes: number): void },
 ) {
-  const { jobs, state, catalog, failures, abortError, store } = context
+  const { jobs, state, catalog, failures, store } = context
   /** Pages `forget` asked to drop while a job held them. */
   const forgotten = new Set<string>()
   /** A page leaves the catalogue with its bytes, and with its failure unless its wait runs:
@@ -37,7 +38,7 @@ export function createQueueEnds(
       forgotten.add(url)
       if (job.state !== 'waiting') return
       end(url, job)
-      job.reject(abortError())
+      job.reject(PAGE_REQUEST_CANCELLED)
     },
     keep: (url: string) => forgotten.delete(url),
     /** Whether `forget` asked `url` to leave while a job held it. */

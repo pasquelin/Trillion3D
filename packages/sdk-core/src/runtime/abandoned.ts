@@ -11,3 +11,6 @@ export const ABANDONED = new DOMException('Abandoned: its owner let it go', 'Abo
 
 /** What a closed session was reading or waiting for. */
 export const SESSION_CLOSED_REASON = new DOMException('The session closed', 'AbortError')
+
+/** What a page streamer refuses its requests with once it is let go or cancels them. */
+export const PAGE_REQUEST_CANCELLED = new DOMException('Page request cancelled', 'AbortError')
