@@ -15,6 +15,7 @@ import { rayTracingLanding } from '../../lighting/rays/sceneTrace/runtimeRays.ts
 import {
   convergeBound,
   convergedBefore,
+  drawnAtSize,
   texturesConverged,
   drainsAgain,
   type ConvergedPose,
@@ -49,22 +50,26 @@ function settleImage(rt: WebgpuPagesRuntime, draw: () => void) {
  *  other pixels. */
 const convergedPoses = new WeakMap<object, ConvergedPose>()
 
-/** Keeps what a convergence that ended on a quiet round of `phases` leaves of the view's pose. */
+/** Keeps what a convergence that ended on a quiet round of `phases` leaves of the view's pose, the
+ *  size its images were drawn at copied (`gpu.targetSize` is written in place). */
 const keepConverged = (rt: WebgpuPagesRuntime, textures: WebgpuTileStreamer, phases: number) =>
   convergedPoses.set(rt.run.gate.hold, {
     frame: rt.run.frame,
     served: textures.residency.tally.served,
     phases,
+    width: rt.gpu.targetSize[0],
+    height: rt.gpu.targetSize[1],
   })
 
 /**
  * Whether the view's pose is the one its last convergence heard (`convergedBefore`), read by an
  * image of the view as it stands, which `draw` draws — the camera, the scene and the settings the
  * page wrote since read by its entry —: that image is the one its hold holds (`heldImage`: held,
- * or drawn again only for a measurement's forced draw) and served no tile. Its barrier then draws
- * no round of its own: it would hear nothing new, and its images, drawn on a settled view, would
- * void the final image (`beginNoiseImage`) the next frame draws again, which the next barrier voids
- * again: a view that waits for its pages at every frame, or a reference's hold, would never hold.
+ * or drawn again only for a measurement's forced draw), served no tile, and is at the size the
+ * convergence drew at (`drawnAtSize`). Its barrier then draws no round of its own: it would hear
+ * nothing new, and its images, drawn on a settled view, would void the final image
+ * (`beginNoiseImage`) the next frame draws again, which the next barrier voids again: a view that
+ * waits for its pages at every frame, or a reference's hold, would never hold.
  */
 function convergedStill(
   rt: WebgpuPagesRuntime,
@@ -75,9 +80,9 @@ function convergedStill(
   const { run } = rt,
     { tally } = textures.residency,
     was = convergedPoses.get(run.gate.hold)
-  if (!convergedBefore(was, run.gate.hold.noise, tally.served, phases)) return false
+  if (!was || !convergedBefore(was, run.gate.hold.noise, tally.served, phases)) return false
   draw()
-  return heldImage(run) && tally.served === was!.served
+  return heldImage(run) && tally.served === was.served && drawnAtSize(was, rt.gpu.targetSize)
 }
 
 /**
