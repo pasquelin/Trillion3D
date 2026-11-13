@@ -49,7 +49,7 @@ const asPose = (values: ArrayLike<number>) => Array.from(Float32Array.from(value
  * device's worlds' table and the poses the last drawn frame drew (`createPreviousPoses`):
  * - `show(locals, count)` writes the locals to the first slots and draws `count` of them, as a page
  *   writes `instanceMatrix.array` then `count`;
- * - `frame(drawn)` runs a frame as the engine does: the world's write, which tells the follows to
+ * - `frame(drawn, grown)` runs a frame as the engine does, its cut grown after the write where told: the world's write, which tells the follows to
  *   the engine (`told`, then `followWebgpuPlacements`); the kept poses as the frame opens (`keep`);
  *   drawn, the frame's poses sent to the worlds' table and the newcomers posed (`posed`) — held,
  *   none of that;
@@ -86,7 +86,7 @@ function lookout(capacity: number) {
   const poses = createWorldPoses()
   poses.writeSeat(mesh, seat, true)
   send()
-  const previous = createPreviousPoses(gpu.device, worlds, capacity)
+  let previous = createPreviousPoses(gpu.device, worlds, capacity)
   const rt = {
     run: {
       gpuSelection: {
@@ -114,9 +114,16 @@ function lookout(capacity: number) {
       field.rotation.y = radians
       poses.moved(field)
     },
-    frame(drawn = true) {
+    frame(drawn = true, grown = false) {
       told.length = 0
       poses.apply(scene, seats, noModels(), () => {}, undefined, follow)
+      // A cut grown between the write and the frame's open: a new one over the same ranks takes
+      // the old one's kept poses and follows (`runtime/runtimeFace.ts`, `keepPosesOf`).
+      if (grown) {
+        const older = previous
+        previous = createPreviousPoses(gpu.device, worlds, capacity)
+        previous.adopt(older)
+      }
       previous.keep()
       if (!drawn) return
       previous.drawn()
@@ -252,8 +259,13 @@ test('copies of a model compacted name, in each mesh’s rows, the copy whose in
   const poses = createWorldPoses()
   const told: [PlacementRows, number[]][] = []
   const apply = () =>
-    poses.apply(scene, new Map(), models, () => {}, undefined, (on, moves, count) =>
-      told.push([on, Array.from(moves).slice(0, count * 2)]),
+    poses.apply(
+      scene,
+      new Map(),
+      models,
+      () => {},
+      undefined,
+      (on, moves, count) => told.push([on, Array.from(moves).slice(0, count * 2)]),
     )
   poses.moved(grass)
   apply()
@@ -266,4 +278,15 @@ test('copies of a model compacted name, in each mesh’s rows, the copy whose in
   apply()
   const first = placementIndex(grass)
   assert.deepEqual(told, [[rows, [first, first + 1, first + 1, first + 2]]])
+})
+
+test('a cut grown in the frame a list was compacted: each box still follows its own former pose', () => {
+  const lit = lookout(8)
+  lit.show([box(1), box(2), box(3), box(4)])
+  lit.frame()
+  const drawn = [0, 1, 2, 3].map(lit.poseAt)
+  // Box 1 leaves the list: boxes 2, 3 and 4 move up a slot, in the image the scene's cut grows.
+  lit.show([box(2), box(3), box(4)], 3)
+  lit.frame(true, true)
+  assert.deepEqual([0, 1, 2].map(lit.previousAt), [drawn[1], drawn[2], drawn[3]])
 })

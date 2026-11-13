@@ -128,6 +128,28 @@ function dueNewcomers(f: Follows) {
   return n
 }
 
+/**
+ * The follows `older` — those of the cut this one replaces — holds of its first `n` placements,
+ * taken as `f`'s: a cut replaces another only as its growth, which keeps each placement at its rank
+ * (`previousPoses.ts`, `adopt`), so a follow named before the swap and not copied yet still names
+ * its source here, at the same drawn frame. A scene streaming in grows its cut image after image:
+ * without them, every instance that took another slot in those images moved by the gap between two
+ * instances.
+ */
+function adoptFollows(f: Follows, older: Follows, n: number) {
+  f.source.set(older.source.subarray(0, n))
+  f.stamp.set(older.stamp.subarray(0, n))
+  f.epoch = older.epoch
+  const runs: [ChangedRuns, ChangedRuns][] = [
+    [older.noted, f.noted],
+    [older.fresh, f.fresh],
+  ]
+  for (const [from, into] of runs) {
+    const taken = from.take()
+    for (let i = 0; i < taken.length && taken[i] < n; i++) into.mark(taken[i])
+  }
+}
+
 /** The poses of the `n` increasing placements of `ranks`, `n` at least one, copied in `encoder`
  *  from the worlds' table to `table` at the same placements: a run of consecutive ones one copy,
  *  never a placement between two runs. */
@@ -174,6 +196,14 @@ export function createPoseFollows(
     /** A frame was drawn: the follows named before it are a drawn frame's from now on. */
     drawn() {
       if (follows) follows.epoch++
+    },
+    /** The follows held, for the cut that replaces this one to take (`adopt`). */
+    held: () => follows,
+    /** The follows `older` holds of the placements both cuts hold, `n` of them, taken as these
+     *  (`adoptFollows`). */
+    adopt(older: Follows | undefined, n: number) {
+      if (older && n > 0)
+        adoptFollows((follows ??= createFollows(count)), older, Math.min(n, count))
     },
     /** Whether follows wait for the next frame's open. */
     pending: () => !!follows?.noted.count,
