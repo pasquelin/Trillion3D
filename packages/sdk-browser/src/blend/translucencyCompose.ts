@@ -259,7 +259,10 @@ const loadedColour = (): GPURenderPassColorAttachment => ({
  *  each image: no image allocates one. */
 const composeColour = frameRecord([[loadedColour()], [loadedColour(), loadedColour()]])
 /** The compose pass's descriptor, held: its attachments are those of the views composed onto. */
-const COMPOSE: GPURenderPassDescriptor = { label: TRANSLUCENCY_COMPOSE_PASS, colorAttachments: [] }
+const COMPOSE: GPURenderPassDescriptor = frameRecord({
+  label: TRANSLUCENCY_COMPOSE_PASS,
+  colorAttachments: [],
+})
 /** The late composition's, over a cleared image of its own. */
 const lateTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] })
 const LATE: GPURenderPassDescriptor = frameRecord({
