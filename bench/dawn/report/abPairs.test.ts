@@ -12,7 +12,8 @@ const image = (reds: number[]) => ({
 })
 
 test('two images are apart by their pixels with a colour channel apart, past 3 levels, and the worst', () => {
-  assert.deepEqual(pixelsApart(image([0, 1, 5, 9]), image([0, 0, 0, 0])), {
+  // 3 levels apart is not past them.
+  assert.deepEqual(pixelsApart(image([0, 3, 5, 9]), image([0, 0, 0, 0])), {
     differing: 3,
     over3: 2,
     worst: 9,
