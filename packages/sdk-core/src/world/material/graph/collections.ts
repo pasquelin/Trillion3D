@@ -13,21 +13,30 @@ interface Reader {
 /** The collection of a name, if one is made, and the graphs that read that name. */
 interface Channel {
   collection?: ParameterCollection
-  readonly readers: Reader[]
+  readonly readers: Set<Reader>
 }
 
 /** The channels by collection name: a graph may read a collection made after it. */
 const channels = new Map<string, Channel>()
 /** Each graph's reader of each collection it reads, by collection name. */
 const readers = new WeakMap<GraphStore, Map<string, Reader>>()
+/** A graph collected takes its reader out of its channel: a collection never written again holds
+ *  none of the graphs a page made and let go. */
+const gone = new FinalizationRegistry<{ channel: Channel; reader: Reader }>(({ channel, reader }) =>
+  channel.readers.delete(reader),
+)
 
 /** The name of the parameter a graph takes the value of `name` of the collection `collection`
  *  under: its compiled slot and its key in the graph's values (`GraphStore.values`). */
 export const collectionSlot = (collection: string, name: string) => `@${collection}/${name}`
 
+/** How many graphs' readers the collection named `name` holds.
+ *  @internal */
+export const collectionReaders = (name: string) => channels.get(name)?.readers.size ?? 0
+
 const channelOf = (name: string) => {
   let channel = channels.get(name)
-  if (!channel) channels.set(name, (channel = { readers: [] }))
+  if (!channel) channels.set(name, (channel = { readers: new Set() }))
   return channel
 }
 
@@ -127,18 +136,12 @@ export class ParameterCollection {
     if (channel?.collection === this) channel.collection = undefined
   }
 
-  /** Writes `name` (every parameter where none is given) to every graph that reads it, the graphs
-   *  nobody holds any more dropped in place: nothing is made by a write. */
+  /** Writes `name` (every parameter where none is given) to every graph that reads it: nothing is
+   *  made by a write. */
   private tell(name?: string) {
-    const held = channelOf(this.name).readers
-    let kept = 0
-    for (const reader of held) {
-      if (!reader.graph.deref()) continue
-      held[kept++] = reader
+    for (const reader of channelOf(this.name).readers)
       if (name === undefined) for (const read of reader.names) give(reader, this, read)
       else if (reader.names.has(name)) give(reader, this, name)
-    }
-    held.length = kept
   }
 }
 
@@ -151,8 +154,10 @@ export function followCollection(graph: GraphStore, collection: string, name: st
   if (!held) readers.set(graph, (held = new Map()))
   let reader = held.get(collection)
   if (!reader) {
+    const channel = channelOf(collection)
     held.set(collection, (reader = { graph: new WeakRef(graph), names: new Set() }))
-    channelOf(collection).readers.push(reader)
+    channel.readers.add(reader)
+    gone.register(graph, { channel, reader })
   }
   reader.names.add(name)
   const made = channels.get(collection)?.collection
