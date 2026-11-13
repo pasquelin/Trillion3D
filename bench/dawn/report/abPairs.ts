@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { firstDiffering } from '../capture/phase.ts'
+import { censusMoves, censusText, type Census } from '../ghost/census.ts'
 
 /** A capture as the pairs read it (`Capture`). */
 type Shot = { shot: string; path: string; phase?: string }
@@ -63,6 +64,34 @@ export const pairRows = (pairs: ReturnType<typeof abPairs>) =>
     phases.a,
     phases.differs ? phases.b : '=',
   ])
+
+/** A play as the census check reads it: its segments and what each drew at its end. */
+type Drawn = { segments: readonly { name: string; census?: Census }[] }
+
+/**
+ * What each side drew, segment by segment (`../ghost/census.ts`): the lines a report says — a frame
+ * time or an image of an A/B is never read without the scene each side drew — and the segments
+ * whose census moved from A to B. Two sides that both draw the page's scene draw one census.
+ */
+export function sideCensus(a: Drawn, b: Drawn) {
+  const lines = ['## What each side drew', '']
+  const moved: string[] = []
+  for (const segment of a.segments) {
+    const other = b.segments.find(({ name }) => name === segment.name)
+    const words = segment.census && other?.census ? censusMoves(segment.census, other.census) : []
+    lines.push(`- ${segment.name}: A ${censusText(segment.census)}; B ${censusText(other?.census)}`)
+    if (words.length) moved.push(`${segment.name}: ${words.join(', ')}`)
+  }
+  return { lines: [...lines, ''], moved }
+}
+
+/** Refuses by name sides that drew two scenes (`BENCH_AB_CENSUS`), their report written first. */
+export function refuseAbCensus(moved: readonly string[]) {
+  if (moved.length)
+    throw new Error(
+      `BENCH_AB_CENSUS: the two sides drew two scenes in ${moved.length} segments:\n${moved.join('\n')}`,
+    )
+}
 
 /** Refuses by name sides drawn at two phases: the count, and the first pair with its first index. */
 export function refuseAbPhases(pairs: ReturnType<typeof abPairs>) {
