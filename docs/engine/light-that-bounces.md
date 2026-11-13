@@ -229,10 +229,21 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
 
 Screen's answer to a ray = last lit image at the texel hit lands in, one level-0 point
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
-Full-resolution traced pixel accumulates history over two images when a mirror, widening to
-`reflectionMaxFramesAccumulated` with top-layer roughness over 0.05. Rays, resolve and filter read that
-roughness pulled toward a mirror under `reflectionSmoothBias` (0.1, a declared deviation: the reference has
-none; 0 turns it off), the accumulation as the material gives it. A pixel whose lobe casts no ray
+Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
+factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
+a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). History read
+from the hit holds `reflectionMaxFramesAccumulated` images; at full resolution one read from the
+surface, and a true mirror's (roughness 0) whichever, two, widening to it with top-layer roughness
+over 0.05 (`temporalMostImages`): the temporal anti-aliasing refuses a reflection that moves unlike its
+surface, so a near mirror's noise is averaged here or nowhere. A reflected object's own motion is
+unknown: its history is read where a still one's would lie, held to the neighbourhood by the clamp.
+Last filter (`bilateralRadius`) runs on a noisy pixel or a young one (fewer images than
+`reflectionBilateralDisocclusionFrames`), over its lobe's footprint on screen: hit distance × 3 r²
+over a pixel at depth plus hit distance, held to `reflectionBilateralRadius`, a pixel at least while
+young, none for a true mirror; a settled pixel whose footprint is under a pixel keeps its own. Rays,
+resolve and filter read top-layer roughness pulled toward a mirror under `reflectionSmoothBias` (0.1,
+a declared deviation: the reference has none; 0 turns it off), the accumulation as the material gives
+it. A pixel whose lobe casts no ray
 (rougher than `reflectionMaxRoughnessToTrace`) reflects surroundings through its lobe and, where
 screen probes read it, their rough specular, which opaque resolve adds (`resolvedIndirect`), and
 lobe share in the band where its ray gives way (`reflectionRoughnessFadeLength`), resolve reading
