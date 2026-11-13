@@ -7,6 +7,8 @@ import assert from 'node:assert/strict'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 import {
   classIdentity,
+  classLetGo,
+  classStands,
   forgetGraphClassWearer,
   graphClassKey,
   graphClassOf,
@@ -16,7 +18,8 @@ import { disposeVis } from '../../frame/io/drops.ts'
 import { settledRt } from '../../frame/loop/hold.fixture.ts'
 import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
+import { sessionHandle, sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
+import { pipelinesKept } from '../../gpu/core/pipelineCache.ts'
 import { buildComputePipeline } from '../../lighting/deferred/fullscreen.ts'
 
 /** A stand-in for the program of `name`: the classes read only its text (`compiled.key`). */
@@ -76,9 +79,14 @@ test("a world's end gives back the keys of the classes it alone wore", () => {
   forgetGraphClassWearer(other)
 })
 
-test("a class whose key another class takes lets its device's pipelines go", async () => {
+// A class no world wears is let go two censuses on (`LET_GO`): no set holds its pipelines any more,
+// the device keeps them a while (`lingerPipelines`), so the shape given back — an edit undone, a
+// world opened again — finds them made. Where they went only once another class took the key: an
+// edit left the last shape's pipelines held for as long as no new class came.
+test('a class no world wears is let go two censuses on: its pipelines held no more, found again unmade', async () => {
   const { device, computePipelines } = fakeDevice()
   const { device: handle } = sessionHandle(device, '@t3d:classes')
+  const shared = sharedGpuDevice(handle)
   const code = '@compute @workgroup_size(1) fn main() {}'
   const describe = () => ({
     layout: 'auto' as const,
@@ -87,14 +95,21 @@ test("a class whose key another class takes lets its device's pipelines go", asy
   const key = graphClassKey(program('a class edited away'), 8)!
   const made = graphClassOf(key)!
   await buildComputePipeline(handle, describe(), made)
-  await buildComputePipeline(handle, describe(), made)
-  assert.equal(computePipelines.length, 1, 'kept while the class stands')
   const wearer = {}
-  censuses(wearer, [])
-  for (let at = 0; graphClassOf(key) === made && at < 64; at++)
-    releaseGraphClasses([graphClassKey(program(`an edit, ${at}`), 8)!], wearer)
-  assert.notEqual(graphClassOf(key), made, 'its key taken by another class')
+  releaseGraphClasses([key], wearer)
+  const { held } = pipelinesKept(shared)
+  // Worn by none from the next census on: released, then let go two censuses later.
+  censuses(wearer, [], 2)
+  assert.ok(!classLetGo(key) && pipelinesKept(shared).held === held, 'a census after: kept')
+  censuses(wearer, [], 1)
+  assert.ok(classLetGo(key), 'let go')
+  assert.equal(classStands(key, made), false, 'out of every set of its pipelines')
+  assert.deepEqual(pipelinesKept(shared), { kept: 1, held: held - 1 }, 'kept a while, by none')
+  // The shape given back: its class again, its pipeline found made.
+  assert.equal(graphClassKey(program('a class edited away'), 8), key)
+  assert.ok(!classLetGo(key) && classStands(key, made), 'in use once more')
   await buildComputePipeline(handle, describe(), made)
-  assert.equal(computePipelines.length, 2, 'its pipeline let go: compiled again')
+  assert.equal(computePipelines.length, 1, 'compiled once')
+  assert.equal(pipelinesKept(shared).held, held, 'held again')
   forgetGraphClassWearer(wearer)
 })
