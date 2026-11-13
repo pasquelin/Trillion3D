@@ -83,6 +83,10 @@ export const blendItemWords = (copies: boolean | undefined) =>
 export const ITEM_FLAGS_WORD = ITEM.flags
 /** The material word's place in a record. */
 export const ITEM_MATERIAL_WORD = ITEM.material
+/** The deformation word's place in a record, none where the item is not deformed. */
+export const ITEM_DEFORM_WORD = ITEM.deform
+/** The offset word's place in a record, none where no offset moves its vertices. */
+export const ITEM_WPO_WORD = ITEM.wpo
 
 /** Atlas tables the record cites: each texture's slot, per atlas, and the atlases; the session's
  *  GPU deformation, whose record an item of a deformed placement names (#357); the material
