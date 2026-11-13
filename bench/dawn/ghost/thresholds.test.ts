@@ -85,7 +85,7 @@ test('a number above its limit fails by name, value and limit; one not measured 
 
 test('a limit never rises: a better run lowers it, a worse one leaves it', () => {
   let thresholds = baselineThresholds(run({ a: 0.3, b: 0.3 }))
-  const sequence = [
+  const sequence: Record<string, number>[] = [
     { a: 0.5, b: 0.5 },
     { a: 0.2, b: 0.4 },
     { a: 0.25, b: 0.1 },
