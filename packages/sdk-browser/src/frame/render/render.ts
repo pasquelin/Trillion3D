@@ -6,7 +6,7 @@ import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChan
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
-import { releaseHeld } from '../loop/slot.ts'
+import { sendHeldAside } from '../loop/slot.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
@@ -61,8 +61,9 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   )
     return void captureDrawing(capture)
   // A frame that holds its submit for its last image's slot is sent before any other image
-  // begins: nothing reaches the device ahead of its work (`../loop/slot.ts`).
-  releaseHeld(rt)
+  // begins: nothing reaches the device ahead of its work, the image it waited for set aside for
+  // its own slot (`../loop/slot.ts` `sendHeldAside`).
+  sendHeldAside(rt)
   const main = isMainImage(rt)
   const gpuDevice = enterImage(rt, camera, aspect)
   // The poses the last drawn frame drew are kept as the main view's image opens the frame, held or
