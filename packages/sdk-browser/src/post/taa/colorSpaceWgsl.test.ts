@@ -5,7 +5,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { TRANSLUCENCY_WGSL } from './translucencyWgsl.ts'
-import { codeStepOf, DITHER_WGSL, ditherIntoFloat, sceneColorWgsl } from './colorSpaceWgsl.ts'
+import {
+  codeStepOf,
+  DITHER_INTO_FLOAT_WGSL,
+  DITHER_WGSL,
+  ditherIntoFloat,
+  sceneColorWgsl,
+} from './colorSpaceWgsl.ts'
 import { close, type Vec } from './taaBuiltins.fixture.ts'
 
 test('the temporal passes read how much of the colour the translucency makes, from the composed colour and the layers', () => {
@@ -190,7 +196,7 @@ test('a colour rounded into a float target is handed to it with the target’s b
     const text = `fn into(c:vec3f,e:f32)->vec3f{return ${ditherIntoFloat('c', 'e', format)};}`
     const { into } = shaderRun<{
       into: (colour: Vec, draw: number) => Vec
-    }>(wgslProgram(text, [DITHER_WGSL]), ['into'], {})
+    }>(wgslProgram(text, [DITHER_INTO_FLOAT_WGSL]), ['into'], {})
     const draws = 1024
     for (const colour of [
       [0.3, 17.25, 3],

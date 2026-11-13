@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { ndcToUv, uvToNdc } from '../../../../../math/src/wgsl/projection.ts'
 import { HALF_MAX } from '../../../../../math/src/constants.ts'
-import { DITHER_WGSL, ditherIntoFloat } from '../../taa/colorSpaceWgsl.ts'
+import { DITHER_INTO_FLOAT_WGSL, ditherIntoFloat } from '../../taa/colorSpaceWgsl.ts'
 import { CATMULL_ROM_TAPS_WGSL } from '../../taa/historyWgsl.ts'
 import { NEAREST_CORNER_WGSL } from '../../taa/nearestCornerWgsl.ts'
 import { VECTOR_CODEC_WGSL } from '../../taa/velocityWgsl.ts'
@@ -194,5 +194,5 @@ fn temporalSetup(@builtin(global_invocation_id) gid:vec3u){
  textureStore(colorOut,h,vec4f(rgb,alpha));
  textureStore(cocOut,h,vec4f(select(0.0,blended.coc,blended.coc==blended.coc),0.0,0.0,0.0));
 }`,
-    [TEMPORAL_READS_WGSL, SAMPLE_WINDOW_WGSL, DITHER_WGSL, uvToNdc],
+    [TEMPORAL_READS_WGSL, SAMPLE_WINDOW_WGSL, DITHER_INTO_FLOAT_WGSL, uvToNdc],
   )

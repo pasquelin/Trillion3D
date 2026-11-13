@@ -4,6 +4,7 @@ import { TAA_VIEW_WGSL } from './bindingsWgsl.ts'
 import {
   codeStepOf,
   COLOR_SPACES_WGSL,
+  DITHER_INTO_FLOAT_WGSL,
   DITHER_WGSL,
   ditherIntoFloat,
   isNormalizedFormat,
@@ -44,7 +45,11 @@ import {
 export const guideKeptWgsl = (format: GPUTextureFormat) =>
   wgslBlock(
     `TAA_GUIDE_KEPT_${format}`,
-    [TAA_VIEW_WGSL, COLOR_SPACES_WGSL, DITHER_WGSL],
+    [
+      TAA_VIEW_WGSL,
+      COLOR_SPACES_WGSL,
+      isNormalizedFormat(format) ? DITHER_WGSL : DITHER_INTO_FLOAT_WGSL,
+    ],
     `
 fn keptGuide(input:vec3f,history:vec3f,taken:f32,g:vec2i)->vec3f{
  let held=addPerception(perceptualToLinear(history),1.0);

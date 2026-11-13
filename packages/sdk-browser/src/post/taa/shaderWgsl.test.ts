@@ -9,7 +9,7 @@ import { VELOCITY_BINDINGS, velocityShader } from './nearestVelocityWgsl.ts'
 import { SURFACE_VELOCITY_BINDINGS, SURFACE_VELOCITY_WGSL } from './surfaceVelocityWgsl.ts'
 import { VELOCITY_INPUT_BINDINGS } from './nearestSurfaceWgsl.ts'
 import { velocityInputEntries } from './inputs.ts'
-import { DITHER_WGSL, FULL_PRECISION, HALF_PRECISION } from './colorSpaceWgsl.ts'
+import { DITHER_INTO_FLOAT_WGSL, FULL_PRECISION, HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { fromHalf, toHalf as toHalfBits } from '../../../../math/src/float/half.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
@@ -238,7 +238,7 @@ test('the colour a 16-bit history update hands its store is one, whether the dev
   for (const format of STORED_FORMATS) {
     const program = wgslProgram(
       `fn stored(c:vec3f,e:f32)->vec3h{return ${historyColorWgsl('c', 'e', format, HALF_PRECISION)};}`,
-      [DITHER_WGSL],
+      [DITHER_INTO_FLOAT_WGSL],
     )
     const storedBy = (toHalf: (value: number) => number) =>
       shaderRun<{ stored: (colour: number[], draw: number) => number[] }>(program, ['stored'], {

@@ -7,7 +7,7 @@ import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
 import { ndcToUv, uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import {
   COLOR_SPACES_WGSL,
-  DITHER_WGSL,
+  DITHER_INTO_FLOAT_WGSL,
   FULL_PRECISION,
   colorSpacesWgsl,
   sceneColorWgsl,
@@ -28,7 +28,7 @@ export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,
       colorSpacesWgsl(p),
-      DITHER_WGSL,
+      DITHER_INTO_FLOAT_WGSL,
       sceneColorWgsl(shape.color),
       historyReadWgsl(p),
       HISTORY_WEIGHTS_WGSL,
