@@ -60,6 +60,13 @@ test('in motion the history holds the longest, as it did: no image past it', () 
   assert.ok(run.every((pixel) => pixel.still === 0 && pixel.frames === LONGEST))
 })
 
+test('a history three quarters of a width outside the fresh light round it loses half its images, those past the longest first', () => {
+  // The range 0.6 to 1 (a width of 0.4), the history 1.3: half of its 137 images, the longest ten and 58.5 past them, and this one.
+  const [pixel] = images(1, true, { light: 1.3, counts: [LONGEST, 0, LONGEST, 127] }, 0.8)
+  assert.equal(pixel.frames, LONGEST)
+  assert.ok(pixel.still >= 58 && pixel.still <= 61, `${pixel.still}`)
+})
+
 test('a light put out is let go at once, the images held past the longest with it', () => {
   const rest = images(160, true, settled).at(-1)!
   assert.equal(rest.still, 127)
