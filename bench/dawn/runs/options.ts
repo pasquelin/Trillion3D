@@ -37,6 +37,7 @@ export const OPTIONS = {
   rounds: { type: 'string', default: '6' },
   least: { type: 'string', default: String(DEFAULT_LEAST_MS) },
   'dissect-segment': { type: 'string' },
+  'dissect-cut': { type: 'string' },
   'child-report': { type: 'string' },
   truth: { type: 'boolean', default: false },
   'truth-dir': { type: 'string' },
@@ -84,6 +85,8 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error('BENCH_AB: --ab-images takes images: --no-capture asks for none')
   refuseTruthRuns(values)
   const ghost = ghostMode(values)
+  if (values['dissect-cut'] && !values.dissect)
+    throw new Error('usage: --dissect-cut names the cut of a --dissect run')
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
   refuseAbSwitchRuns(values, args)
@@ -166,6 +169,8 @@ export function benchOptions(args = process.argv.slice(2)) {
      *  finds in its own tree (`runInputs.ts`, `sidePage`). */
     pageArg: page,
     dissectSegment: values['dissect-segment'],
+    /** The cut whose module a dissect cuts (`--dissect-cut`), where the pass runs several. */
+    dissectCut: values['dissect-cut'],
     childReport: values['child-report'],
   }
 }

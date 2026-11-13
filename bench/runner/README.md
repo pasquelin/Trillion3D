@@ -23,7 +23,7 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
     node bench/dawn/run.ts <page> --engine <commit> …     # a commit, exported for the run alone
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
-    node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>]
+    node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]
     node bench/dawn/run.ts <page> --ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05]
     node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
@@ -170,7 +170,10 @@ adds a pass's launch: they give the shares of the steps inside a pass, never its
 `--dissect <pass>` takes a pass's shader apart by itself: a shader holds `// @cut <name> keep:
 <statement>` lines (`bench/dawn/passes/shaderCuts.ts`); the bench makes one variant per cut, in
 memory, stopped there, plays each on the frame, and tells the cost of each step between two plays of
-the shader whole (their drift is the noise floor). `--ab` plays two engines — checkouts or commits —
+the shader whole (their drift is the noise floor). It cuts the module the pass sets most; where the
+pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
+hold that name (the one set most of those), refused by name where none does (`BENCH_DISSECT_CUT`,
+the modules' cuts said). `--ab` plays two engines — checkouts or commits —
 on the bench's own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
 and a verdict: gain, loss, or noise. A round where either side held a frame of a segment empty (its
 report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its

@@ -3,7 +3,7 @@
 //   node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
 //     [--switch trillion3dXOld=1]… [--scale 0.5|page] [--profile desktop|mobile]
 //     [--display 4112x2294@2] [--features-off subgroups,shader-f16] [--cpu-profile] [--warm 120]
-//     [--engine <checkout | commit>] [--dirty] [--recalibrate] [--dissect <pass label> [--dissect-segment <name>]]
+//     [--engine <checkout | commit>] [--dirty] [--recalibrate] [--dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]]
 //     [--ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05] | --ab-images]
 //     [--ab <setting>[=<A>,<B>] [--ab-rounds 2]]
 //     [--truth [--truth-dir <dir>] | --truth-from <dir>]
