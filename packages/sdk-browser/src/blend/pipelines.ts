@@ -385,7 +385,7 @@ function blendProgramSetup(
     waterSeparate,
     world,
     offsets,
-    front: createFrontStages(base.device, base.layout, clipping, graphs, offsets, world),
+    front: createFrontStages(base.device, clipping, graphs, offsets, world),
     radianceMark: createRadianceMarkStage(base.device, clipping, graphs, offsets),
     objectShadow: createObjectShadowStage(base.device, clipping, graphs, offsets, world),
     transmitted: [],

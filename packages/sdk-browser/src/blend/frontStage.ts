@@ -1,11 +1,10 @@
-import { preparedPipeline, type PreparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { FRONT_OUTPUTS, type FrontOutputs } from '../lighting/reflections/frontLayer.ts'
 import { frontTileLayout } from '../lighting/reflections/frontTiles.ts'
 import { fragmentTargets } from '../gpu/core/fragmentOutputs.ts'
 import { stageDescriptors, type FrontStagePipelines } from './stagePipelines.ts'
+import { radianceMarkBlendLayout, stageOfCulls } from './radianceMarkStage.ts'
 import { blendFrontShader, blendReflects } from './frontStageWgsl.ts'
 import { hasLightingLobes } from '../materials/surface/physicalLobes.ts'
-import { cullOf } from './plan/planCull.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import type { Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
@@ -23,35 +22,14 @@ export function frontStageOf(items: readonly BlendedSurface[]): FrontOutputs {
   return items.some((item) => hasLightingLobes(item.surface)) ? 2 : 1
 }
 
-/** A stage's three culls behind one envelope (`FrontStagePipelines`): `describe` is called once, at the first ask or prepare, and each
- *  descriptor is made a prepared pipeline; a rank picks its cull's. Nothing is described nor compiled before. */
-export function stageOfCulls(
-  device: GPUDevice,
-  describe: () => GPURenderPipelineDescriptor[],
-): FrontStagePipelines {
-  let culls: PreparedPipeline<GPURenderPipeline>[] | undefined
-  const made = () =>
-    (culls ??= describe().map((descriptor) => preparedPipeline(device, descriptor)))
-  return {
-    get ready() {
-      return !!culls && culls.every((cull) => cull.ready)
-    },
-    ask() {
-      for (const cull of made()) cull.ask()
-    },
-    start() {
-      for (const cull of made()) cull.start()
-    },
-    prepare: () => Promise.all(made().map((cull) => cull.prepare())),
-    at: (rank) => made()[cullOf(rank)].get(),
-  }
-}
-
 /**
- * The front stages of a device's blend layout, one set of three culls for each `FrontOutputs`, its
- * module of its own (`blendFrontShader`): what every blend program's front pass draws with, whatever its
- * lights' key. Their depth is tested near or equal and written unbiased (`stageDescriptors`) — the
- * nearest fragment that covers or reflects is the one kept —, on the blend group alone. Nothing is described nor compiled
+ * The front stages of a device, one set of three culls for each `FrontOutputs`, its module of its own
+ * (`blendFrontShader`): what every blend program's front pass draws with, whatever its lights' key.
+ * Their depth is tested near or equal and written unbiased (`stageDescriptors`) — the nearest
+ * fragment that covers or reflects is the one kept —, on the items' group (`radianceMarkBlendLayout`:
+ * of the blend group what a stage that lights nothing reads), then the lit front layer's tile mask
+ * or the water's cut groups: the blend group's four storage textures and the mask would be five, past
+ * the four a device at WebGPU's defaults grants a stage. Nothing is described nor compiled
  * before its first ask: prepare's, for what the scene's transparents reach (`prepare`), or a frame's that
  * reaches another (`ask`), off the frame, the frames held until it lands. A scene without a transparent
  * never asks one. A rank of any blending mode draws its cull's. `clipping`, how their modules cut
@@ -60,7 +38,6 @@ export function stageOfCulls(
  */
 export function createFrontStages(
   device: GPUDevice,
-  layout: GPUBindGroupLayout,
   clipping?: Clipping,
   graphs: readonly SurfaceProgram[] = [],
   offsets: WpoSet = NO_WPO,
@@ -80,7 +57,7 @@ export function createFrontStages(
         targets: fragmentTargets(FRONT_OUTPUTS[outputs]),
       }
       // The pass that lights the layer marks the tiles it writes (`FrontTiles`), through a group of its own.
-      return stageDescriptors(device, module, layout, fragment, true, [
+      return stageDescriptors(device, module, radianceMarkBlendLayout(device), fragment, true, [
         ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),
         ...(cut ? [waterTableLayout(device)] : []),
       ])

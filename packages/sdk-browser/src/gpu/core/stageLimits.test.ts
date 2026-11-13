@@ -195,13 +195,13 @@ function waterGraph() {
 test("the stages that read the water's exclusion volumes hold the eight storage buffers WebGPU guarantees a fragment stage", async () => {
   // The water's three passes, the front's cut stage of every output and the object shadow's, in a world that holds a volume: the
   // table a texture, past the blend group's eight none. Granted past WebGPU's defaults here, counts of their own: the sampled
-  // textures (the water's passes are counted against them, `blend/water/waterFit.test.ts`), the storage textures (the lit front
-  // layer's tile mark is a fifth) and a vertex stage's ninth storage buffer; the fragment stage holds WebGPU's eight, the blends'
-  // edge bounds not granted, every other limit WebGPU's.
+  // textures (the water's passes are counted against them, `blend/water/waterFit.test.ts`) and a vertex stage's ninth storage
+  // buffer; the fragment stage holds WebGPU's eight, the blends' edge bounds not granted, every other limit WebGPU's — the four
+  // storage textures among them: the front stages draw on the items' group (`radianceMarkBlendLayout`), so the lit front layer's
+  // tile mask is their first, where beside the blend group's four it was a fifth.
   const { device, pipelineLayouts: layouts } = fakeDevice({
     limits: {
       maxSampledTexturesPerShaderStage: 64,
-      maxStorageTexturesPerShaderStage: 8,
       maxStorageBuffersPerShaderStage: 9,
       maxStorageBuffersInFragmentStage: 8,
     },
@@ -210,7 +210,7 @@ test("the stages that read the water's exclusion volumes hold the eight storage 
   const { full } = blendLayoutsFor(device, false)
   const module = device.createShaderModule({ code: BLEND_SHADERS.BLEND_WATER_EXCLUSION })
   await createWaterPipelines(device, module, full, true, true, world).prepare()
-  const front = createFrontStages(device, full, undefined, [], NO_WPO, world)
+  const front = createFrontStages(device, undefined, [], NO_WPO, world)
   for (const outputs of [0, 1, 2, 3] as const) await front(outputs, true).prepare()
   await createObjectShadowStage(device, undefined, waterGraph(), NO_WPO, world).prepare()
   assert.equal(stageCounts(layouts, 'Fragment').maxStorageBuffersPerShaderStage, 8)
