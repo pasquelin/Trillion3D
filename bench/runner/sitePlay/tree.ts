@@ -68,13 +68,14 @@ function siteEngine(site: string): EngineIdentity {
 /** The engine sources of the commit `ref` of this repository, out of git (`git archive`, no
  *  checkout made) into `into`: the packages, the bench's kit the site's kit reads, and the third
  *  parties' notices where the commit has them. */
-function commitEngine(ref: string, into: string): EngineRoot {
+export function commitEngine(ref: string, into: string): EngineRoot {
   const commit = git(REPOSITORY_ROOT, 'rev-parse', '--verify', `${ref}^{commit}`)
   const tar = `${into}.tar`
   const notices = gitSays(REPOSITORY_ROOT, 'cat-file', '-e', `${commit}:THIRD_PARTY_NOTICES.md`)
   const parts = ['packages', 'bench/kit', ...(notices === null ? [] : ['THIRD_PARTY_NOTICES.md'])]
-  git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
+  // The archive is written beside `into`, in a folder a first play has not made yet.
   mkdirSync(into, { recursive: true })
+  git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
   execFileSync('tar', ['-xf', tar, '-C', into])
   rmSync(tar)
   if (!holdsEngine(into)) throw new Error(`SITE_PLAY_ENGINE: the commit ${commit} holds no engine`)
