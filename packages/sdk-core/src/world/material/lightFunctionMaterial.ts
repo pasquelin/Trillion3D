@@ -1,4 +1,5 @@
 import type { Material } from './material.ts'
+import { weakValues } from '../../runtime/weakValues.ts'
 
 /** The kind name of a material of the light function domain (`material.lightFunction`). */
 export const LIGHT_FUNCTION_MATERIAL_KIND = 'lightFunction'
@@ -15,8 +16,7 @@ export const LIGHT_FUNCTION_MATERIAL_KIND = 'lightFunction'
  * weakly: a light that wears one holds it (`lightFunctionSettings.ts`), and one nothing holds — a
  * closed world's, never disposed — is let go, its id with it.
  */
-const ALIVE = new Map<string, WeakRef<Material>>()
-const gone = new FinalizationRegistry<string>((id) => ALIVE.delete(id))
+const ALIVE = weakValues<string, Material>()
 const IDS = new WeakMap<Material, string>()
 let made = 0
 
@@ -32,8 +32,7 @@ export function lightFunctionIdOf(material: Material): string {
   let id = IDS.get(material)
   if (id === undefined) {
     IDS.set(material, (id = `lightFunction${++made}`))
-    ALIVE.set(id, new WeakRef(material))
-    gone.register(material, id)
+    ALIVE.set(id, material)
   }
   return id
 }
@@ -46,4 +45,4 @@ export function forgetLightFunctionMaterial(material: Material) {
 }
 
 /** The live light function material of `id`, if any. */
-export const lightFunctionMaterialOf = (id: string) => ALIVE.get(id)?.deref()
+export const lightFunctionMaterialOf = (id: string) => ALIVE.get(id)
