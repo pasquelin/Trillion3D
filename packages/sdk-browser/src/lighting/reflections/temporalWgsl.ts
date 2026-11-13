@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { ndcToPixel, pixelToNdc, slabPerspective } from '../../../../math/src/wgsl/projection.ts'
+import { ndcToPixel, pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
 import { makeFinite, makeFinite3 } from '../../../../math/src/wgsl/integer.ts'
 import { REFLECTION_HISTORY_FORMAT } from './grids.ts'
@@ -42,7 +42,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   the history distance threshold of the reprojected one, jittered by the image's noise and widened as
  *   the surface turns edge-on; and, for a lobe narrow enough that its direction matters more than the
  *   surface's motion (its dominant-direction factor past ½), one reprojected from the hit, the point the
- *   reflection seems to lie at — along the pixel's view ray, its depth plus the hit's distance —, its
+ *   reflection seems to lie at — the hit's distance on beyond the surface along the pixel's view ray, the
+ *   hit's image across a flat mirror's plane, under either projection —, its
  *   texels taken whatever their depth (a reflected point has no depth of its own to test). Either
  *   reads the last image's history inside the last image's drawn size alone
  *   (`ReflectionView.radiance.xy`, its bilinear footprint held within it, so no texel past it bleeds
@@ -81,7 +82,6 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     SURFACE_PAST_WGSL,
     STILL_PAST_WGSL,
     REFLECTION_VECTORS_WGSL,
-    slabPerspective,
     interleavedGradientNoise,
     makeFinite,
     makeFinite3,
@@ -200,12 +200,11 @@ fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)-
  if(!kept){return held;}
  return TemporalHistory(sum/weights,moment/weights,count/weights,true);
 }
-/** The point the reflection at \`P\`, seen from \`V\`, seems to lie at, \`hit\` beyond it: along the pixel's
- *  view ray, its depth plus the hit's distance. */
-fn temporalHitPoint(P:vec3f,V:vec3f,hit:f32)->vec3f{
- if(!slabPerspective(reflectionView.slab)){return P-V*hit;}
- return P-V*hit*distance(view.camera.xyz,P)/(reflectionView.viewProj*vec4f(P,1.0)).w;
-}
+/** The point the reflection at \`P\`, seen from \`V\`, seems to lie at, its ray's hit \`hit\` metres on: the hit's distance on beyond \`P\`
+ *  along the pixel's view ray, where a flat mirror shows its hit — the hit's image across the mirror's plane —, under either projection.
+ *  Not at the depth plus the hit's distance: that point lies further by the hit's distance times 1 / cos θ − 1, θ the pixel's angle off
+ *  the view's axis, and a moving eye would read its history beside the reflection's. */
+fn temporalHitPoint(P:vec3f,V:vec3f,hit:f32)->vec3f{return P-V*hit;}
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${BORDER}));
