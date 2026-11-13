@@ -261,7 +261,7 @@ export function evenedMasses(asset: RagdollAsset) {
   parts.forEach((part, k) => {
     if (part.parent < 0) return
     const ratio = part.mass / parts[part.parent].mass
-    ratios[k] = ratios[part.parent] * Math.min(Math.max(ratio, MASS_RATIO[0]), MASS_RATIO[1])
+    ratios[k] = ratios[part.parent] * clamp(ratio, MASS_RATIO[0], MASS_RATIO[1])
   })
   const total = parts.reduce((all, part) => all + part.mass, 0)
   const unit = total / ratios.reduce((all, ratio) => all + ratio, 0)
