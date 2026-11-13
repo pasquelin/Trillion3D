@@ -16,7 +16,10 @@ const NONE = [0, 0, 0, 0, 0, 0]
 test('a skin’s posed box is written in its six sections, again when it changes, zeros for none', () => {
   const { rt, upload, posed, writes } = rootWordsTwin(ROOTS)
   const boxes: (number[] | undefined)[] = [undefined, [-1, -2, -3, 1, 2, 3], undefined, undefined]
+  // A session's deformation, as the words read it: its tracks (`rests`), no root playing one, and
+  // the posed box of each root.
   const deformation = {
+    tracks: { named: () => undefined },
     posedBoxOf(rank: number, out: Float32Array, o: number) {
       const box = boxes[rank]
       if (box) out.set(box, o)
