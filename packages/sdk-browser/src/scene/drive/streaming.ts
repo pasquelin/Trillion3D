@@ -7,7 +7,7 @@ import type { Engine } from '../../session/engine/types.ts'
 import type { SessionState } from '../../frame/schedule/sessionState.ts'
 import type { ExplorerSession } from '../../session/session.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
-import { SESSION_CLOSED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { SESSION_CLOSED_REASON } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 type Inputs = {
   streamer: PageStreaming
@@ -114,7 +114,7 @@ export function createExplorerStreaming(session: ExplorerSession, inputs: Inputs
     /** Settles once the reads the last frame asked have, either way; none when it asked none. */
     pending: () => (reads.length ? Promise.all(reads) : undefined),
     /** Every read let go: the session closed. */
-    stop: () => asks.drop(SESSION_CLOSED),
+    stop: () => asks.drop(SESSION_CLOSED_REASON),
     get error() {
       return streamingError
     },
