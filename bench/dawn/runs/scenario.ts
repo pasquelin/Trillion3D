@@ -13,6 +13,7 @@ import {
   type ParityTrack,
 } from './parityScenario.ts'
 import type { BenchBrowser } from '../page/dom.ts'
+import { pressControl, type Value } from '../../kit/controls.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
 
@@ -32,6 +33,10 @@ export type RecordedEvent = {
   button?: number
   deltaY?: number
 }
+/** A control of the page's panel pressed by its name ahead of frame `frame` of a segment, as a
+ *  person presses it (`pressControl`, `bench/kit/controls.ts`): a button alone, a setting with the
+ *  `value` it takes. The page's own code runs, under the bench's clock. */
+export type Press = { frame: number; control: string; value?: Value }
 /** A segment: `frames` frames of one situation. `measure: false` plays it unmeasured (a way in). */
 export type Segment = {
   name: string
@@ -44,6 +49,8 @@ export type Segment = {
   wheel?: { deltaY: number; every?: number }
   camera?: { from: Pose; to?: Pose }
   events?: RecordedEvent[]
+  /** The page's controls pressed by their names, each ahead of its frame. */
+  press?: Press[]
   /** Settings the world takes as the segment begins, each by the name of its public accessor (`world.shadows = …`); `null` inside one gives that setting back to the preset. */
   world?: Record<string, unknown>
   /** A path of the parity file: the camera and the clip's time of each image, posed from its rows (`parityScenario.ts`). */
@@ -191,6 +198,8 @@ export function createPlayer(browser: BenchBrowser, world: World) {
         })
       }
       for (const event of segment.events ?? []) if (event.frame === i) replay(event)
+      for (const { frame, control, value } of segment.press ?? [])
+        if (frame === i) pressControl(control, value)
     },
     end(segment: Segment) {
       for (const code of segment.hold ?? []) key('keyup', code)
