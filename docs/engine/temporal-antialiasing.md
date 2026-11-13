@@ -454,44 +454,57 @@ behind it. A pixel's history follows what its colour mostly is:
   and closest depth are read there, and the parallax test looks its occluders up where that surface
   left its word, at that texel less its vector;
 - the motion the nearest layer over the pixel drew (`TaaInputs.layerMotion`, `rg16float` in render
-  pixels), where that layer's light holds more than half of the pixel's perceptual luma
-  (`translucencyRatio`) and its motion stands more than a 64th of a pixel apart from the scene's:
-  the parallax test is then passed and no jacobian kept;
-- where the layer's light holds less, the scene's; the layer is then astray, and the shading
+  pixels), where the layers' light holds more than half of the pixel's perceptual luma
+  (`translucencyRatio`) and that motion stands apart from the scene's — past a 64th of a pixel, or
+  past the step of the half float it is stored in at that speed, `2^-10` of it: the parallax test is
+  then passed and no jacobian kept;
+- where the layers' light holds less, the scene's; the layer is then astray, and the shading
   rejection reads the light the layers add sharp by its share of the colour (`layeredInput`) and
-  lifts the clamp no further than that share's complement (`layeredLift`).
+  lifts the clamp no further than that share's complement (`layeredLift`), in branches the uniform's
+  word holds — an image whose layers' motion is not followed evaluates none of it;
+- where no layer drew a motion — a particle, a deformed or offset layer, none at all —, the scene's
+  and nothing more, as on a still image.
 
 The reprojection writes the vector in the field the history update reads; the shading analysis
 brings its histories along the same (`historyPlace`), and the `taa-motion` view shows in red how far
-it moves the pixel, in full from 16 render pixels an image. The uniform says which this image follows
-(`TaaView.layers`, `writeLayers`): the refraction where the distortion was drawn, the layers' motion
-where its pass drew it whole, both only on an image the velocity stage finds not still
-(`Velocity.still`: the camera, a placement, a deformation or the resources moved). On a still image
-both are 0 and every pass reads the dilated vector at the pixel, nothing more loaded.
+it moves the pixel at the grid texel's closest render texel, in full from 16 render pixels an image.
+The uniform says which this image follows (`TaaView.layers`, `writeLayers`): the refraction where the
+distortion was drawn, the layers' motion where its pass drew it whole, both only on an image the
+velocity stage finds not still (`Velocity.still`: the camera, a placement, a deformation, an offset
+that reads a moving clock or the resources moved). On a still image both are 0 and every pass reads
+the dilated vector at the pixel, nothing more loaded.
 
 The layers' motion pass (`drawLayerMotion`, `layerMotion.ts`, `layerMotionWgsl.ts`) runs after the
-responsiveness marks, on an image where the temporal pass runs with a history, the layers are drawn
-at the image's size and the image is not still — a layer standing over a moving scene gives the
-history its own motion, none. Each blend program that does not sort its layers per pixel draws again,
-where a layer's opacity reaches a half, the step its fragment's point took since the last image, in
-render pixels, `y` down, without jitter (`fsBlendMoved`, `fsTransmitMoved`): the point taken to the
-last image's clip space by its item's matrix — the last view-projection times the world it stood at
-then times the inverse of its world now (`writeLayerMotions`), read at the item's rank the vertex
-carries in its fourth flat word (`ITEM_WORD`) — and to this one's by the view-projection. The target
-(`rg16float`) is cleared to none (`NO_LAYER_MOTION`) and blended so the nearest covering layer's motion
-stays. A motion the pass cannot tell is none: a deformed or offset item, one the history's image did
-not draw, a particle (the pools draw no motion), a layer sorted per pixel. There the history follows
-the scene and the layers' light is astray: the reactive mask of what moves with no vector of its own,
-by the share of the colour the layers add, none where no layer adds light.
+responsiveness marks, once an image, in the draw whose translucency the temporal pass reads, on an
+image where that pass runs with a history, the layers are drawn at the image's size and the image is
+not still — a layer standing over a moving scene gives the history its own motion, none. Each blend
+program that does not sort its layers per pixel draws the layers of that draw's colour view again,
+wherever a layer's opacity is above none, the step its fragment's point took since the last image,
+in render pixels, `y` down, without jitter (`fsBlendMoved`, `fsTransmitMoved`): the point taken to
+where it stood by its item's matrix — the world it stood at then times the inverse of its world now
+(`writeLayerMotions`), read at the item's rank the vertex carries in its fourth flat word
+(`ITEM_WORD`) —, to the last image's clip space by its view-projection, held once in the view's
+uniform, and to this one's by this one's. Only the items whose matrix changed are written to the
+queue: a camera moving over layers that stand writes none. The target is cleared to none
+(`NO_LAYER_MOTION`) and blended so the nearest covering layer's motion stays; whether the history
+follows it is the share rule above alone. A motion the pass cannot tell is none: a deformed or
+offset item, one the history's image did not draw, a particle (the pools draw no motion). A program
+that sorts its layers per pixel draws none — its vertex stage carries the primitive's order in that
+word —, nor do the layers drawn smaller. The motion pipelines are started by every image that draws
+layers under the temporal pass and never waited for: an image that finds one still compiling follows
+no layer's motion.
 
-The target, 4 bytes a pixel at the targets' size, is counted in the frame's targets
-(`gpu.targetBytes`) and funded as it is made; one the budget refuses is not made, and the image
-follows the scene alone. It is freed with the frame's targets and once no layer is drawn or the
-temporal pass is off. Cost on a moving image: each layer's vertices and fragments drawn once more,
-each covered pixel writing 4 bytes blended; 64 bytes an item uploaded; in the reprojection, 4 bytes
-a texel for the layer's motion, 16 for the translucency and the image where that motion stands
-apart, 8 for the distortion's offsets where the refraction is followed — and
-again at the closest texel of each grid texel in the shading rejection.
+The target, 4 bytes a pixel at the targets' size, is one of the frame's targets: their plan counts it
+while the temporal pass runs over layers that draw a motion (`programsMoved`), funded with them before
+the pools, and `gpu.targetBytes` as it is made. It is bound whenever it is made, so the analysis's
+groups stay from a moving image to a still one, and given back with the frame's targets and once no
+layer is drawn, the temporal pass is off or the layers are drawn smaller. Cost on a moving image: each
+layer's vertices and fragments drawn once more, the target cleared and each covered pixel writing 4
+bytes blended (6.03 MB cleared and stored at 1497×1007); 144 bytes of view and 64 bytes for each item
+whose matrix changed; in the reprojection, 4 bytes a texel for the layer's motion, 16 for the
+translucency and the image where that motion stands apart, 8 for the distortion's offsets where the
+refraction is followed — and again at the closest texel of each grid texel in the shading rejection.
+At rest: none of it, the rejection's share array of zeros and a uniform test or two a texel.
 
 Open: a reflection on a pane moves like the reflected scene, which neither motion describes; a
-particle and a deformed layer are astray, not followed; the layers drawn smaller draw no motion.
+particle and a deformed layer follow the scene, with no motion of their own drawn.
