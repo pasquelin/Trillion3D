@@ -22,8 +22,9 @@ import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
  * frame entry of the view as the engine's does (`renderWebgpuPages`): held — a still frame is an
  * image of the view's number —, or drawn and ended as the hold fixture ends one (`keptImage`: a
  * barrier's image and a forced one are kept by none), the pass of an ordinary image landing the
- * tiles `pass.serves` names. `settle` is the barrier of a flush (`settlePose`), drawing by `image`;
- * `drawn` counts the images drawn, the barrier's own (`textureConverging`) apart.
+ * tiles `pass.serves` names. `settle` is the barrier of a flush (`settlePose`), drawing by `image`,
+ * `settleBy` the one drawing by `draw`; `drawn` counts the images drawn, the barrier's own
+ * (`textureConverging`) apart.
  */
 function streamedView() {
   const counters = createTileCounters()
@@ -60,8 +61,9 @@ function streamedView() {
     keptImage(rt)
   }
   const gpu = { queue: { onSubmittedWorkDone: async () => {} } } as unknown as GPUDevice
-  const settle = () => settlePose(rt, gpu, false, image)
-  return { rt, tally, pass, image, settle, drawn }
+  const settleBy = (draw: () => void) => settlePose(rt, gpu, false, draw)
+  const settle = () => settleBy(image)
+  return { rt, tally, pass, image, settle, settleBy, drawn }
 }
 
 /** The view converged by a first barrier, then held: a frame held, its barrier converging, the
@@ -189,4 +191,19 @@ test("a view's barrier never takes another view's convergence for its own", asyn
   Object.assign(side.hold.noise, { final: true, anchor })
   await view.settle()
   assert.equal(view.drawn.barrier, 4, 'its own pixels heard')
+})
+
+test('a barrier whose device is lost while it settles asks no image more and is refused as the loss', async () => {
+  const view = streamedView()
+  let asked = 0
+  // The flush's own draw (`flush.ts`, `redraw`), which draws nothing on a lost device; the device
+  // lost as the barrier's first image is drawn.
+  const redraw = () => {
+    asked++
+    if (view.rt.run.lost) return
+    view.image()
+    view.rt.run.lost = true
+  }
+  await assert.rejects(view.settleBy(redraw), /WEBGPU_LOST/)
+  assert.equal(asked, 1, 'no image asked of the lost device')
 })
