@@ -23,6 +23,31 @@ export const texturesConverged = (
   reading: boolean,
 ) => quiet >= Math.max(phases, ROWS_HEARD) && (!pending || !reading)
 
+/** What a convergence that ended on a quiet round (`texturesConverged`) leaves of its view's pose: the image number after its last image
+ *  (`frame`), the tiles every seat had served by then (`served`, the residency's tally) and the jitter phases its round heard. */
+export type ConvergedPose = { frame: number; served: number; phases: number }
+
+/**
+ * THE SETTLED POSE: true when a barrier finds the textures of its view converged already (`was`, the view's last convergence): the image after
+ * that convergence was the view's final image and is the one it still holds — the noise's clock final at it (`noise`, `beginNoiseImage`), which
+ * an image the hold drew since for a reason of its own voids —, no seat served a tile since (`served`), and the barrier asks no jitter phase
+ * the convergence did not hear (`phases`). Every pixel of that pose was heard: a barrier that drew its round again would hear nothing new. A
+ * pose that moved since — a revision, a term, a tile landed by this seat — drew an image for it, which voided the final image, and its own final
+ * image is a later one; a tile another seat landed moves no revision of this view, and is counted. Such a pose, and one a view came to hold
+ * with no convergence — its ordinary images hear one pixel in 256 —, is converged.
+ */
+export const convergedBefore = (
+  was: ConvergedPose | undefined,
+  noise: { final: boolean; anchor: number },
+  served: number,
+  phases: number,
+) =>
+  !!was &&
+  noise.final &&
+  noise.anchor === was.frame &&
+  served === was.served &&
+  phases <= was.phases
+
 /** True while the drain draws one more image: a page made or unmade resident after the last image
  *  (`seen`, `now`: the pool's residency revision), which no shadow map saw yet — the pages it
  *  stales are drawn again within the barrier; or shadows unsettled. */

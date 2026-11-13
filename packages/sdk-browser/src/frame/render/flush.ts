@@ -168,8 +168,9 @@ async function settleFlushed(
   // a coarse level will change when its tile arrives. `render` only admits a byte budget per
   // image; the barrier converges the rest here, outside the measured loop, then drains the shadow
   // maps, and starts again as long as a drain redrew something (`settlePose`): a drained pose is
-  // a pose served as well as the pool can give, whose shadow describes the image.
-  await settlePose(rt, gpuDevice, pictured)
+  // a pose served as well as the pool can give, whose shadow describes the image. Its images are
+  // the view as it stands (`redraw`).
+  await settlePose(rt, gpuDevice, pictured, redraw)
   await services.bootstrapState.ensure()
   await services.residency.pending
   if (run.coverageBudgetEvent) {
