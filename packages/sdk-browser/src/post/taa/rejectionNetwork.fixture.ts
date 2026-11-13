@@ -67,18 +67,6 @@ export const operatorsOf = <T = Operators>(
     laneRow: row,
     workgroupBarrier: () => {},
     workgroupUniformLoad: (pointer: { get(): Texel }) => pointer.get(),
-    // The structures and the alias the text declares by name (of any width), all empty at the start:
-    // the measure's (`Measured`), the flicker measure's (`Flicker`), the network's.
-    $zero: (type: string) =>
-      type === 'Measured'
-        ? { blend: [], clampBlend: [], plain: [], raw: [] }
-        : type === 'Flicker'
-          ? { error: [], count: [] }
-          : type.startsWith('Box')
-            ? { lo: [], hi: [] }
-            : type.startsWith('Statistics')
-              ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
-              : [],
     ...scope,
   })
 
