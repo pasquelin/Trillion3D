@@ -578,7 +578,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'view.taa-motion': word(
     'TAA motion',
-    'The motion the accumulation sees — red: moving for the flicker measure, green: a pixel animation, blue: the reprojection edge (white: flat motion).',
+    'The motion the accumulation follows — red: how far the followed vector moves the pixel (full at 16 render pixels), green: a pixel animation, blue: the reprojection edge (white: flat motion).',
   ),
   'view.taa-thin': word(
     'TAA thin geometry',
