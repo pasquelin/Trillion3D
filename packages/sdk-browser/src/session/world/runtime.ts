@@ -290,7 +290,6 @@ function askedRender(
 
 /** The world let go: its modules, its session and what tracks it, its contents, and its scene's links. */
 function disposeRuntime({ inputs, state, contents, track }: WorldRuntimeParts) {
-  state.disposed = true
   state.ending.abort(ABANDONED)
   inputs.modules.dispose()
   state.explorer?.dispose()
