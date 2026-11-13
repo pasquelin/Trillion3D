@@ -26,7 +26,7 @@
 // anything else a commit of this repository, its engine and the bench's kit exported out of git
 // under `.mesure/engine/` for the run alone, which no one writes while it plays, removed when the
 // run ends (`page/engineRoot.ts` `benchEngine`); the report names that commit.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../core/paths.ts'
 import { playChild } from './runs/playChild.ts'
@@ -51,6 +51,7 @@ import { withTruth } from './truth/judge.ts'
 import { ghostBlock, ghostFails, judgedSegments, thresholdsFile } from './report/ghostRun.ts'
 import { judgeThreads } from './ghost/judgePool.ts'
 import { REFRESH_MS } from './capture/frames.ts'
+import { anchorFile, holdRunToAnchor, rewriteAnchor, seenOf } from './report/ghostAnchor.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
@@ -135,6 +136,28 @@ const inputs = [
   ),
 ]
 for (const line of inputs) console.error(`[bench] ${line}`)
+// The path's anchor (`report/ghostAnchor.ts`): written again from the references when asked, and
+// nothing played; else every ghost run's images are held to it before any is judged.
+const anchorRun = options.ghost
+  ? {
+      file: anchorFile(options.name, options.scenario.name),
+      page: options.name,
+      path: options.scenario.name,
+      commit: [...(truths?.values() ?? [])][0]?.commit ?? options.engine.commit,
+      live: options.ghost === 'aa',
+      setsThresholds:
+        options.ghost === 'judged' && !existsSync(thresholdsFile(options.name, options.scenario.name)),
+    }
+  : null
+if (anchorRun && options.ghostAnchorWrite) {
+  for (const line of rewriteAnchor(anchorRun, seenOf(truths!.values()), `${stem}-anchor`))
+    console.error(`[bench] ${line}`)
+  process.exit(0)
+}
+if (anchorRun)
+  console.error(
+    `[bench] anchor: ${existsSync(anchorRun.file) ? anchorRun.file : `none for this path (${anchorRun.file}): its images will be held to nothing`}`,
+  )
 const args = withScenario(
   withEngine(process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'), options.engine.root),
   scenario.file,
@@ -161,6 +184,21 @@ const { plays, replayed } = await repeatPlays(
 // The plays that ran a segment slow and were played again, and what is still slow in the last.
 const mergedPlays = mergePlays(plays, { replayed, slow: slowSegments(plays) })
 const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : mergedPlays
+// The images a ghost run judges by, held to its path's anchor before any is judged: the references
+// it read, or its first play's captures — the references it drew, an A/A's live images
+// (`BENCH_GHOST_ANCHOR`).
+const firstPlay = () =>
+  judgedSegments(merged).flatMap(({ captures }) =>
+    (captures[0] ?? []).map(({ shot, path, census }) => ({ shot, image: path, census })),
+  )
+const anchorLine = anchorRun
+  ? holdRunToAnchor(
+      anchorRun,
+      truths ? seenOf(truths.values()) : firstPlay(),
+      `${stem}-anchor`,
+    )
+  : null
+if (anchorLine) console.error(`[bench] ${anchorLine}`)
 // A ghost run's plays held to their references, or to each other; its kept frames beside the report.
 // The plays are over and the judging runs on the CPU's threads (`judgeThreads`), said on a line a
 // script can wait for. The bench lock is held until it ends: the judge takes every core but one,
@@ -194,9 +232,9 @@ releaseLock()
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
 // One JSON and one Markdown a run: the plays' own files were its intermediates.
-writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, ghost, insights, inputs }, null, 1))
+writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, ghost, anchor: anchorLine, insights, inputs }, null, 1))
 const text = [
-  reportText({ ...merged, ghost }, insights),
+  reportText({ ...merged, ghost, anchor: anchorLine }, insights),
   '## What the plays read',
   '',
   ...inputs.map((line) => `- ${line}`),

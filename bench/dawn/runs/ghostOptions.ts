@@ -20,7 +20,20 @@ export const GHOST_OPTIONS = {
   'ghost-every': { type: 'string' },
   'ghost-tighten': { type: 'boolean', default: false },
   'step-ms': { type: 'string' },
+  'ghost-anchor': { type: 'string' },
 } satisfies ParseArgsOptionsConfig
+
+/** Whether the run writes its path's anchor again (`--ghost-anchor write`, `../report/ghostAnchor.ts`):
+ *  from the references a `--ghost-from` run reads, and nothing else — a change of look is anchored
+ *  by asking it, never by a run. */
+export function readAnchorAsk(text: string | undefined, mode: GhostMode) {
+  if (text === undefined) return false
+  if (text !== 'write' || mode !== 'judged')
+    throw new Error(
+      `BENCH_GHOST_ANCHOR: --ghost-anchor write, with --ghost-from <references>: the anchor is made from references (given ${JSON.stringify(text)})`,
+    )
+  return true
+}
 
 /**
  * The display intervals a live ghost play's world lives a frame (`--step-ms`, #1598): the page's
@@ -82,7 +95,13 @@ const asked = (values: Values, names: readonly string[]) =>
  */
 export function ghostMode(values: Values, env: NodeJS.ProcessEnv = process.env): GhostMode {
   const modes = asked(values, Object.keys(MODES))
-  const overrides = asked(values, ['ghost-windows', 'ghost-every', 'ghost-tighten', 'step-ms'])
+  const overrides = asked(values, [
+    'ghost-windows',
+    'ghost-every',
+    'ghost-tighten',
+    'step-ms',
+    'ghost-anchor',
+  ])
   if (!modes.length) {
     if (overrides.length)
       throw new Error(
