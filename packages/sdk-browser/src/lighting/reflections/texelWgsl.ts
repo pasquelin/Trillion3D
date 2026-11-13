@@ -70,7 +70,19 @@ fn historyMoment(t:vec4u)->f32{return bitcast<f32>(t.z);}
 fn historyCount(t:vec4u)->f32{return bitcast<f32>(t.w);}
 fn reflectionToneScale()->f32{return select(0.0,view.preExposure.x/reflectionView.denoise.w,reflectionView.denoise.w>0.0);}
 fn reflectionDenoised(c:vec3f)->vec3f{return c/(1.0+luminance(c)*reflectionToneScale());}
-fn reflectionLinear(d:vec3f)->vec3f{return d/max(1.0-luminance(d)*reflectionToneScale(),REFLECTION_EPSILON);}
+/** A radiance \`d\` of the denoiser's space turned back, the space holding no luminance past \`most\`, the brightest its rays bring
+ *  back: a radiance of \`most\` lies at t = most·s / (1 + most·s) of the space's pole (s the tone scale), and a value at or past it — a
+ *  resample's lobes may overshoot the brightest texel they weigh — turns back to a luminance of \`most\` exactly, its colour kept, never
+ *  divided by the pole: the bound holds by construction, whatever reads it. */
+fn reflectionLinearUnder(d:vec3f,most:f32)->vec3f{
+ let s=reflectionToneScale();
+ let t=luminance(d)*s;
+ let top=most*s/(1.0+most*s);
+ let k=select(1.0,top/t,t>top);
+ return d*k/(1.0-t*k);
+}
+/** A radiance of the reflections' denoiser turned back under the ceiling of their rays (\`ReflectionView.light.x\`, \`reflectionClampRay\`). */
+fn reflectionLinear(d:vec3f)->vec3f{return reflectionLinearUnder(d,reflectionView.light.x);}
 /** The images a history of a lobe of roughness \`rough\` holds at most where it does not follow what a mirror shows (\`temporalMostImages\`):
  *  the setting's \`frames\`, lerped down to two as the roughness falls under \`REFLECTION_MIRROR_ROUGHNESS\` — never past the setting's: a
  *  setting of one image holds one. */
