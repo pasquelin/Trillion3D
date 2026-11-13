@@ -41,6 +41,8 @@ test('the temporal pass reads the history where the light came from and at the f
   assert.match(text, /eye-V\*resolved\.a/)
   assert.match(text, /abs\(past\.x-depth\)>=depth\*threshold/)
   assert.match(text, /clamp\(hitY,lo,hi\),clamp\(surfaceY,lo,hi\),alpha/)
+  // The hit's history alone where the front surface's holds none: never weighed against that one's black.
+  assert.match(text, /if\(fromSurface\.valid&&length\(window\.centre-hitY\)>/)
 })
 
 test('the spatial pass filters after the temporal one, by depth, normal and luminance, where the history is short or noisy, over a radius of a pixel or more by the reflections’ one rule: a pixel at least while young, none for a true mirror', () => {
