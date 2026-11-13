@@ -36,8 +36,6 @@ const MANTISSA_BITS: Partial<Record<GPUTextureFormat, readonly [number, number, 
   rg11b10ufloat: [6, 6, 5],
 }
 const mantissaBitsOf = (format: GPUTextureFormat) => MANTISSA_BITS[format] ?? [23, 23, 23]
-/** The mantissa bits of a half float, the 16-bit programs' own values. */
-const HALF_MANTISSA_BITS = 10
 /** The rounding step of the coarsest channel of `format`, `2^-bits`: relative to its value for a
  *  float, what a stochastic rounding into it moves a channel by (`ditherFloat`); absolute for a
  *  normalised one, a hair under the distance between two of its codes (`codeStepOf`), so a value
@@ -121,7 +119,7 @@ export const LUMA_TO_CHANNEL = 3
  * ones where the device grants `shader-f16` (§ 25.11 of the WebGPU specification) and the
  * execution asks it (`TaaExecution.half`). `F`, `V2`, `V3`, `V4` the scalar and vector types; `S` the
  * suffix of the helpers' names written for it — none for 32 bits, so a 16-bit program may hold both
- * sets; `enable` the directive it needs. One text makes both (`colorSpacesWgsl`, `ditherWgsl`, …);
+ * sets; `enable` the directive it needs. One text makes both (`colorSpacesWgsl`, …);
  * the 16-bit set adds `safeRcpH`, the 32-bit `safeRcp` being the maths library's.
  */
 export interface Precision {
@@ -207,38 +205,11 @@ fn ditherFloat(c:vec3f,e:f32,error:vec3f)->vec3f{
 }
 fn cutToFloat(c:vec3f,mask:vec3u)->vec3f{return bitcast<vec3f>(bitcast<vec3u>(c)&mask);}`,
 )
-/** The WGSL of the colour `c` rounded stochastically by the draw `e` into a float target of
- *  `format`, as every device stores it: dithered for a rounding toward zero (`ditherFloat`), then cut
- *  toward zero to the format's bits here (`cutToFloat`) — WGSL leaves the rounding of a conversion to
- *  a narrower float to the device, so the store is handed a value it holds as it is. In 16 bits
- *  (`p`, `ditherFloatH`), a half float is its own target's value already, a narrower format's is cut
- *  through 32 bits (exact both ways: its bits are fewer than a half's). */
-export const ditherIntoFloat = (
-  c: string,
-  e: string,
-  format: GPUTextureFormat,
-  p: Precision = FULL_PRECISION,
-) => {
-  if (p !== HALF_PRECISION)
-    return `cutToFloat(ditherFloat(${c},${e},${quantizationErrorsOf(format)}),${mantissaMasksOf(format)})`
-  const dithered = `ditherFloatH(${c},${e},vec3h(${quantizationErrorsOf(format)}))`
-  return minOf(mantissaBitsOf(format)) >= HALF_MANTISSA_BITS
-    ? dithered
-    : `vec3h(cutToFloat(vec3f(${dithered}),${mantissaMasksOf(format)}))`
-}
-/** The float target's in 16 bits (`ditherFloatH`): a half's power of two below it keeps its sign and
- *  exponent, its ten mantissa bits cleared, read through the word two halves make. A normalised
- *  target is rounded in 32 bits alone (the shading history's, `guideWgsl.ts`). */
-const DITHER_HALF_WGSL = wgslBlock(
-  'DITHER_HALF_WGSL',
-  [F16_WGSL, DITHER_WGSL],
-  `
-fn halfExponentOf(x:vec3h)->vec3h{
- let rg=unpack2x16float(pack2x16float(vec2f(x.rg))&0xfc00fc00u);
- let b=unpack2x16float(pack2x16float(vec2f(f32(x.b),0.0))&0xfc00u);
- return vec3h(vec2h(rg),f16(b.x));
-}
-fn ditherFloatH(c:vec3h,e:f16,error:vec3h)->vec3h{return c+halfExponentOf(c*error)*e;}`,
-)
-/** The dither helpers in precision `p`, their names suffixed by `p.S`; `frameRandom` stays 32-bit. */
-export const ditherWgsl = (p: Precision) => (p === HALF_PRECISION ? DITHER_HALF_WGSL : DITHER_WGSL)
+/** The WGSL of the colour `c`, a `vec3f`, rounded stochastically by the draw `e` into a float target
+ *  of `format`, as every device stores it: dithered for a rounding toward zero (`ditherFloat`), then
+ *  cut toward zero to the format's bits here (`cutToFloat`) — WGSL leaves the rounding of a conversion
+ *  to a narrower float to the device, so the store is handed a value it holds as it is. In 32 bits
+ *  whatever the program's precision: a 16-bit add would round by the device too, and the cut value
+ *  converts to a half exactly (its bits are no more than a half's). */
+export const ditherIntoFloat = (c: string, e: string, format: GPUTextureFormat) =>
+  `cutToFloat(ditherFloat(${c},${e},${quantizationErrorsOf(format)}),${mantissaMasksOf(format)})`

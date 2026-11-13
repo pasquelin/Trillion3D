@@ -283,10 +283,26 @@ const updateWeightsText = ({ p }: UpdateText) => {
  // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
+/** The WGSL of the history's colour `c`, a `vec3f`, rounded by the draw `e` into `historyFormat`
+ *  and held within the largest small float, in the precision `p`'s type: rounded and cut in 32 bits
+ *  (`ditherIntoFloat`), so the store — and a 16-bit program's conversion before it — takes a value
+ *  it holds as it is, and no rounding is left to the device. */
+export const historyColorWgsl = (
+  c: string,
+  e: string,
+  historyFormat: GPUTextureFormat,
+  { V3 }: Precision,
+) =>
+  `${V3}(clamp(${ditherIntoFloat(c, e, historyFormat)},vec3f(0.0),vec3f(${wgslF32(Math.min(MAX_10_BIT_FLOAT, HALF_MAX))})))`
+
 /** The kernel, the history held to its box, the validity, and the blend rounded stochastically
- *  into the history's format as every device stores it (`ditherIntoFloat`). */
+ *  into the history's format as every device stores it (`historyColorWgsl`): in 16 bits, the blend's
+ *  colour is made again in 32 bits from its two weights, which are 32-bit already. */
 const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
-  const { F, V3, V4, S } = p
+  const { F, V4, S } = p
+  const colour = S
+    ? 'vec3f(blended.rgb)*(wh*blendScale)+vec3f(filtered.rgb)*(wc*blendScale)'
+    : 'color.rgb'
   return `${kernelText(filtered, p)}
  // @cut kernel keep: if(f32(filtered.x)+f32(filtered.y)+f32(filtered.z)+f32(lo.x)+f32(hi.y)+f32(total)+f32(past.color.x)+f32(past.tag.x)+f32(prevWeight)+f32(currentWeight)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  let clamped=clamp(past.color,lo,hi);
@@ -306,8 +322,8 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  var color=blended*whScaled+filtered*wcScaled;
  // @cut blend keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  // One draw a pixel.
- let random=${F}(frameRandom(hp,u32(view.jitter.w)).x);
- color=${V4}(clamp(${ditherIntoFloat('color.rgb', 'random', historyFormat, p)},${V3}(0.0),${V3}(${F}(min(${wgslF32(MAX_10_BIT_FLOAT)},${wgslF32(HALF_MAX)})))),color.a);
+ let random=frameRandom(hp,u32(view.jitter.w)).x;
+ color=${V4}(${historyColorWgsl(colour, 'random', historyFormat, p)},color.a);
  // @cut dither keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
