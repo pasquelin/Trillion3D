@@ -15,7 +15,7 @@ import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
-import { YOUNG_BINDINGS } from './youngWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from './youngWgsl.ts'
 import { rayFogBindEntries } from '../../reflections/rayFog.ts'
 import {
   TRACE_SCENE_BINDINGS,
@@ -374,7 +374,6 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       keptDepthOut: r.keptDepth[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
-      display: r.display,
       ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
       ...(features.shortRangeGi && {
         giNew: r.shortRangeGi,
@@ -385,9 +384,10 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   )
 }
 
-/** The young history's filter's group: what the temporal pass wrote this turn, the words the lighting reads, the young tiles and the material's occlusion. */
+/** The young history's filter's group: what the temporal pass wrote this turn, the filtered words, the history's other turn the words are set
+ *  aside in, the young tiles and the material's occlusion. */
 function youngGroup(g: GroupParts, kernels: ScreenProbeKernels) {
-  const { device, r, inputs, turn, common, surface } = g
+  const { device, r, inputs, turn, last, common, surface } = g
   return groupOf(
     device,
     kernels.young,
@@ -396,7 +396,8 @@ function youngGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       words: r.history[turn],
       shading: r.shading[turn],
       keptDepth: r.keptDepth[turn],
-      display: r.display,
+      filtered: r.youngWords,
+      aside: r.history[last],
       ...buffers({ tiles: r.young, marks: r.youngMarks }),
       base: inputs.base,
       flags: surface.flags,
@@ -406,12 +407,36 @@ function youngGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   )
 }
 
-/** The pixels: the short-range occlusion, the integration of the probes, the temporal pass and the young history's filter. */
+/** The groups of the copy of the words set aside over the young tiles: `scatter`, this turn's filtered words over this turn's history, which
+ *  the lighting reads; `restore`, at the image after, the words set aside (in its turn's texture) back over the last turn's history, which its
+ *  temporal pass reads — the shading of the turn that set them aside saying where, its list not yet emptied. */
+function youngCopyGroups(g: GroupParts, kernels: ScreenProbeKernels) {
+  const { device, r, turn, last, common } = g
+  const copy = (shading: GPUTextureView, source: GPUTextureView, target: GPUTextureView) =>
+    groupOf(
+      device,
+      kernels.youngCopy,
+      namedEntries(YOUNG_COPY_BINDINGS.at, {
+        ...common,
+        shading,
+        source,
+        target,
+        ...buffers({ tiles: r.young }),
+      }),
+    )
+  return {
+    scatter: copy(r.shading[turn], r.youngWords, r.history[turn]),
+    restore: copy(r.shading[last], r.history[turn], r.history[last]),
+  }
+}
+
+/** The pixels: the short-range occlusion, the integration of the probes, the temporal pass, the young history's filter and its copies. */
 export function pixelGroups(g: GroupParts, kernels: ScreenProbeKernels) {
   return {
     occlusion: occlusionGroup(g, kernels),
     ...integrationGroups(g, kernels),
     temporal: temporalGroup(g, kernels),
     young: youngGroup(g, kernels),
+    ...youngCopyGroups(g, kernels),
   }
 }

@@ -16,29 +16,42 @@ import { BOUNCED_OCCLUSION } from './indirectWgsl.ts'
 import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 
 /** The young history's filter's bindings: the uniform, what the temporal pass wrote this image (the words, the shading and the depths), the
- *  words the lighting reads, the young tiles' list and marks, the base colour, the flags and the material's occlusion, and the blue noise. */
+ *  filtered words written (`filtered`) and the history's words set aside (`aside`, the history's other turn, free once the temporal pass read
+ *  it), the young tiles' list and marks, the base colour, the flags and the material's occlusion, and the blue noise. */
 export const YOUNG_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   words: [1, 'uint'],
   shading: [2, 'uint'],
   keptDepth: [3, 'float'],
-  display: [4, { store: F.history }],
-  tiles: [5, 'buffer-read'],
-  marks: [6, 'buffer'],
-  base: [7, 'float'],
-  flags: [8, 'uint'],
-  emissiveAo: [9, 'float'],
-  blue: [10, 'float'],
+  filtered: [4, { store: F.history }],
+  aside: [5, { store: F.history }],
+  tiles: [6, 'buffer-read'],
+  marks: [7, 'buffer'],
+  base: [8, 'float'],
+  flags: [9, 'uint'],
+  emissiveAo: [10, 'float'],
+  blue: [11, 'float'],
 })
 
 const B = YOUNG_BINDINGS.at
 
+/** The copy of the words set aside's bindings: the uniform, the shading word that says which pixels hold them, the words copied and the ones
+ *  written, the young tiles' list. */
+export const YOUNG_COPY_BINDINGS = bindingTable({
+  params: [0, 'uniform'],
+  shading: [1, 'uint'],
+  source: [2, 'uint'],
+  target: [3, { store: F.history }],
+  tiles: [4, 'buffer-read'],
+})
+
 /**
  * THE YOUNG TILES (`spYoungMark`, `spYoungSettled`): the tiles of `PIXEL_TILE_SIDE` pixels a side (`SP_GROUP`, the temporal pass's
- * workgroup) that hold a pixel whose history is young — its light's or its occlusion's frames under `spYoungSettled`, the young frames held
- * to the longest history —, listed once each by the temporal pass (the first pixel to set the tile's mark, `marks` of group 0, appends it to
- * the list) and run by the young history's filter, which clears the marks of the tiles it runs for the next image: a tile not listed was not
- * marked. A tile's mark is its rank in the image's tiles, row after row.
+ * workgroup) that hold a pixel whose words are set aside (`spAside`: its light's or its occlusion's frames under `spYoungSettled`, the
+ * young frames held to the longest history), listed once each by the temporal pass (the first pixel to set the tile's mark, `marks` of
+ * group 0, appends it to the list) and run by the young history's filter, which clears the marks of the tiles it runs for the next image: a
+ * tile not listed was not marked. A tile's mark is its rank in the image's tiles, row after row (`spYoungMark`, the tiles a row
+ * `spYoungRow`); a pixel's tile is `spPixelTile`. Each integer quotient is a whole number of its own, as the shader divides it.
  */
 export const spYoungTiles = (marks: number) =>
   wgslBlock(
@@ -46,7 +59,9 @@ export const spYoungTiles = (marks: number) =>
     [],
     `@group(0) @binding(${marks}) var<storage,read_write> youngMarks:array<atomic<u32>>;
 const SP_YOUNG_FRAMES:f32=${C.youngFrames}.0;
-fn spYoungMark(tile:vec2u)->u32{return tile.y*((sp.size.x+SP_GROUP-1u)/SP_GROUP)+tile.x;}
+fn spYoungRow()->u32{return (sp.size.x+SP_GROUP-1u)/SP_GROUP;}
+fn spPixelTile(pixel:vec2u)->vec2u{return vec2u(pixel.x/SP_GROUP,pixel.y/SP_GROUP);}
+fn spYoungMark(tile:vec2u)->u32{return tile.y*spYoungRow()+tile.x;}
 fn spYoungSettled()->f32{return min(SP_YOUNG_FRAMES,f32(sp.counts.x));}`,
   )
 
@@ -202,34 +217,51 @@ const spYoungDirection = (bentNormal: boolean) =>
     ? `fn spYoungDirection(sum:vec3f,N:vec3f,mine:vec4f,held:bool)->vec3f{return select(N,normalize(sum),dot(sum,sum)>1e-8);}`
     : `fn spYoungDirection(sum:vec3f,N:vec3f,mine:vec4f,held:bool)->vec3f{return select(N,mine.xyz,held);}`
 
-/** The pass over the young tiles: a workgroup a tile of the list, its mark cleared, each pixel whose history is young given the words its
- *  filter makes; a pixel on no lit surface, or whose history and occlusion are both settled, keeps the words the temporal pass wrote. */
-const SP_YOUNG_ENTRY = `@group(0) @binding(${B.display}) var displayOut:texture_storage_2d<${F.history},write>;
+/** The tile of the list a workgroup runs (`spListedTile`), from its rank in the dispatch; none past the list's count. */
+const SP_LISTED_TILE = wgslBlock(
+  'SP_LISTED_TILE',
+  [],
+  `struct SpListedTile{tile:vec2u,listed:bool,}
+fn spListedTile(wg:vec3u,groups:vec3u)->SpListedTile{
+ let index=flatIndex(wg,groups,1u);
+ if(index>=youngTiles.count){return SpListedTile(vec2u(0u),false);}
+ let entry=youngTiles.entries[index];
+ return SpListedTile(vec2u(entry&0xffffu,entry>>16u),true);
+}`,
+)
+
+/** The pass over the young tiles: a workgroup a tile of the list, its mark cleared; each pixel whose words are set aside (`spAside`, the
+ *  one bit the temporal pass wrote) keeps its history's words aside and is given the words its filter makes; any other keeps the words
+ *  the temporal pass wrote, and is not read past its shading word. */
+const SP_YOUNG_ENTRY = `@group(0) @binding(${B.filtered}) var filteredOut:texture_storage_2d<${F.history},write>;
+@group(0) @binding(${B.aside}) var asideOut:texture_storage_2d<${F.history},write>;
 @compute @workgroup_size(SP_GROUP,SP_GROUP)
 fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
- let index=flatIndex(wg,groups,1u);
- if(index>=youngTiles.count){return;}
- let entry=youngTiles.entries[index];
- let tile=vec2u(entry&0xffffu,entry>>16u);
- if(all(local.xy==vec2u(0u))){atomicStore(&youngMarks[spYoungMark(tile)],0u);}
- let id=tile*SP_GROUP+local.xy;
+ let listed=spListedTile(wg,groups);
+ if(!listed.listed){return;}
+ if(all(local.xy==vec2u(0u))){atomicStore(&youngMarks[spYoungMark(listed.tile)],0u);}
+ let id=listed.tile*SP_GROUP+local.xy;
  if(any(id>=sp.size.xy)){return;}
  let at=vec2i(id);
- let own=spHeldAt(at);
- let frames=spFramesHeld(own.shading.y);
- let occlusionFrames=spOcclusionFramesHeld(own.shading.y);
- if(own.shading.x==0u||min(frames,occlusionFrames)>=spYoungSettled()){return;}
- textureStore(displayOut,at,spYoungFiltered(at,own,frames,occlusionFrames));
+ let shading=textureLoad(shadingIn,at,0).xy;
+ if(!spAside(shading.y)){return;}
+ let own=SpHeld(textureLoad(wordsIn,at,0),shading,spKeptDepth(at));
+ textureStore(asideOut,at,own.word);
+ textureStore(filteredOut,at,spYoungFiltered(at,own,spFramesHeld(shading.y),spOcclusionFramesHeld(shading.y)));
 }`
 
 /**
- * THE YOUNG HISTORY'S FILTER, after the temporal pass (`youngFilter`): the words the lighting reads (`ScreenProbeView.indirect`) of a pixel
- * whose history is young, made of its neighbours' as much as its history is short — never written back into the history, whose samples stay
- * its own. The temporal pass writes every pixel's words as they are and lists the tiles that hold a young one (`spYoungTiles`); this pass runs
- * those alone, so a settled image costs it nothing but the temporal pass's one more store a pixel.
+ * THE YOUNG HISTORY'S FILTER, after the temporal pass (`youngFilter`): the words the lighting reads (`ScreenProbeView.indirect`, the
+ * history of this turn) of a pixel whose history is young, made of its neighbours' as much as its history is short — never fed back into
+ * the history, whose samples stay its own. The temporal pass writes every pixel's history and sets aside the words of a young one
+ * (`spAside`), listing its tile (`spYoungTiles`); this pass runs the listed tiles alone: for each pixel set aside it writes the history's
+ * words into the history's other turn (`aside`, read by no one once the temporal pass has read it) and the filtered words into a texture of
+ * their own (`filtered`); the copy (`youngCopy`) then lays the filtered words over the history the lighting reads, and, at the next image,
+ * before its temporal pass, lays the words set aside back. A settled image runs none of the three: the lighting reads the history as the
+ * temporal pass wrote it, bit for bit, no more loaded nor stored a pixel.
  *
- * A pixel whose light and occlusion are both settled (`spYoungSettled` frames: eight, or the longest history where that is shorter) keeps its
- * words bit for bit. Else each of the two, where its own count is young, is the mean of the pixel's history and its neighbours' over a
+ * A pixel whose light and occlusion are both settled (`spYoungSettled` frames: eight, or the longest history where that is shorter) is not
+ * set aside. Else each of the two, where its own count is young, is the mean of the pixel's history and its neighbours' over a
  * footprint that shrinks as the count grows (`spYoungFootprint`, the light's frames for the light, the back and, for a pixel that holds
  * nothing, the rough specular; the occlusion's for the occlusion): the neighbours on the reflections' stratified disc (`reflectionReuseTap`)
  * turned by the pixel's blue noise this image, as many as the shorter history asks, each weighed by its plane — 2^(−5000 · (its distance to
@@ -256,6 +288,7 @@ const SP_YOUNG = (bentNormal: boolean) =>
       ditherLight,
       makeFinite3,
       listWgsl({ name: 'youngTiles', group: 0, binding: B.tiles, entry: 'u32', append: false }),
+      SP_LISTED_TILE,
     ],
     [
       '/** The least amount an occlusion word holds, and the least share of light a material leaves that the filter reads back. */\nconst SP_YOUNG_LEAST:f32=1.0/255.0;',
@@ -268,13 +301,14 @@ const SP_YOUNG = (bentNormal: boolean) =>
     ].join('\n'),
   )
 
-/** The young history's filter's program, with the occlusion's bent normal where `bentNormal`. */
-export const youngShader = (samples: readonly [number, number], bentNormal: boolean) =>
+/** The young history's filter's program, with the occlusion's bent normal where `bentNormal`: it reads no probe, so no level's samples of a
+ *  tile change its text. */
+export const youngShader = (bentNormal: boolean) =>
   wgslProgram(
     `${spParams(B.params)}
 ${wgslConsts({ SP_GROUP: PIXEL_TILE_SIDE })}`,
     [
-      spCommon(samples),
+      spCommon([1, 1]),
       spHistoryShading(B.shading),
       spHistoryDepth(B.keptDepth),
       spYoungTiles(B.marks),
@@ -282,3 +316,41 @@ ${wgslConsts({ SP_GROUP: PIXEL_TILE_SIDE })}`,
       SP_YOUNG(bentNormal),
     ],
   )
+
+const K = YOUNG_COPY_BINDINGS.at
+
+/**
+ * THE COPY OF THE WORDS SET ASIDE (`youngCopy`), over the young tiles' list: each pixel whose shading word sets its words aside (`spAside`)
+ * takes the words of `source` into `target`, any other is left as it is. Run twice with the same list: after the young history's filter,
+ * the filtered words over the history the lighting reads (the shading of this turn); at the next image, before its temporal pass, the
+ * history's words set aside back over that history, which the temporal pass then reads as it was written (the shading of the last turn,
+ * the list not yet emptied). Every pixel a listed tile holds is copied where its bit is up, within the textures (a tile the last image listed
+ * may reach past this image's edge).
+ */
+const SP_YOUNG_COPY = wgslBlock(
+  'SP_YOUNG_COPY',
+  [
+    listWgsl({ name: 'youngTiles', group: 0, binding: K.tiles, entry: 'u32', append: false }),
+    SP_LISTED_TILE,
+  ],
+  `@group(0) @binding(${K.source}) var copyIn:texture_2d<u32>;
+@group(0) @binding(${K.target}) var copyOut:texture_storage_2d<${F.history},write>;
+@compute @workgroup_size(SP_GROUP,SP_GROUP)
+fn youngCopy(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
+ let listed=spListedTile(wg,groups);
+ if(!listed.listed){return;}
+ let id=listed.tile*SP_GROUP+local.xy;
+ if(any(id>=textureDimensions(copyOut))){return;}
+ let at=vec2i(id);
+ if(!spAside(textureLoad(shadingIn,at,0).y)){return;}
+ textureStore(copyOut,at,textureLoad(copyIn,at,0));
+}`,
+)
+
+/** The copy of the words set aside's program. */
+export const youngCopyShader = () =>
+  wgslProgram(`${spParams(K.params)}\n${wgslConsts({ SP_GROUP: PIXEL_TILE_SIDE })}`, [
+    spCommon([1, 1]),
+    spHistoryShading(K.shading),
+    SP_YOUNG_COPY,
+  ])
