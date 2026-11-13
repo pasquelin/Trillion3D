@@ -318,6 +318,14 @@ export function sendHeldAside(rt: WebgpuPagesRuntime) {
   else releaseHeld(rt)
 }
 
+/** An image begun between two ticks and drawn — its view not held — goes on the canvas in its own
+ *  encode, before its submit: the image set aside for it (`sendHeldAside`) goes on first, as the
+ *  door put it (`release`), never after it, over it. */
+export function releaseAside(rt: WebgpuPagesRuntime) {
+  const { owed } = rt.run
+  if (owed?.aside && Number.isFinite(owed.due)) mainView(rt, releaseOwed)
+}
+
 /** The owed image set aside (`keepAside`), else put on the canvas now; the frame held behind it
  *  sent, whatever either threw. Under the main view's state. */
 function setAside(rt: WebgpuPagesRuntime) {

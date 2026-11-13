@@ -6,7 +6,7 @@ import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChan
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
-import { sendHeldAside } from '../loop/slot.ts'
+import { releaseAside, sendHeldAside } from '../loop/slot.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
@@ -86,6 +86,9 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   // The frame's number moves once, whatever happens, after the passes have encoded: every pass of an image reads the number its hold's decision took.
   try {
     if (held) return
+    // Drawn: the image set aside goes on the canvas before this one takes it in its encode, never
+    // over it (`../loop/slot.ts` `releaseAside`).
+    releaseAside(rt)
     // Drawn: the next frame keeps the poses this one draws at.
     run.gpuSelection?.posesDrawn()
     drawFrameInputs(rt, gpuDevice, pixelError, cam)
