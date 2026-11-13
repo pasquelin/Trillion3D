@@ -228,15 +228,6 @@ test('the rejection’s analysis stages are worked out only while a view shows t
       ) => { blend: number[]; clampBlend: number[]; plain: number[]; raw: number[] }
     }>(tileOf(), x, row, PROGRAM, ['measureRejection'], {
       view: { params: [0, 0, 0, shown ? FIRST_ANALYSIS_VIEW : 0] },
-      // The structures the measure declares, empty at the start (the fixture's own, and `Measured`).
-      $zero: (type: string) =>
-        type === 'Measured'
-          ? { blend: [], clampBlend: [], plain: [], raw: [] }
-          : type.startsWith('Box')
-            ? { lo: [], hi: [] }
-            : type.startsWith('Statistics')
-              ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
-              : [],
     })
     return measureRejection(
       column(x),

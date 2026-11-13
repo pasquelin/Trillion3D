@@ -9,8 +9,9 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  * The colour spaces the temporal passes measure and store in, and the noise they dither with.
  *
  * - The perceptual space: `x / (x + 0.17)` of a linear exposed colour, per channel — the render-resolution
- *   history kept for the shading analysis is stored in it, eight bits a channel, so its rounding
- *   falls along a curve close to the display's (`linearToPerceptual`, `perceptualToLinear`).
+ *   history kept for the shading analysis is stored in it, ten bits a channel or half floats
+ *   (`guideWgsl.ts`), so its rounding falls along a curve close to the display's
+ *   (`linearToPerceptual`, `perceptualToLinear`).
  * - The measurement space: the perceptual space squared, a curve close to the display's tone curve kept
  *   linear in the shadows, where every rejection is measured (`measureOf` a channel,
  *   `linearToMeasure` a colour), and its luma, the mean of its three channels (`measureLuma`).
@@ -35,15 +36,22 @@ const MANTISSA_BITS: Partial<Record<GPUTextureFormat, readonly [number, number, 
   rg11b10ufloat: [6, 6, 5],
 }
 const mantissaBitsOf = (format: GPUTextureFormat) => MANTISSA_BITS[format] ?? [23, 23, 23]
-/** The rounding step of the coarsest channel of `format`, relative to its value for a float,
- *  absolute for a normalised one: what a stochastic rounding into it moves a channel by
- *  (`ditherUnorm`, `ditherFloat`). */
+/** The rounding step of the coarsest channel of `format`, `2^-bits`: relative to its value for a
+ *  float, what a stochastic rounding into it moves a channel by (`ditherFloat`); absolute for a
+ *  normalised one, a hair under the distance between two of its codes (`codeStepOf`), so a value
+ *  moved by half of it still rounds to its own code (the rejection's words, `rejectionWgsl.ts`). */
 export const quantizationError = (format: GPUTextureFormat) => 0.5 ** minOf(mantissaBitsOf(format))
 /** The same, channel by channel, as a WGSL `vec3f`. */
 export const quantizationErrorsOf = (format: GPUTextureFormat) =>
   `vec3f(${mantissaBitsOf(format)
     .map((bits) => wgslF32(0.5 ** bits))
     .join(',')})`
+/** Whether `format` stores normalised channels, whose codes are evenly spaced over [0, 1]. */
+export const isNormalizedFormat = (format: GPUTextureFormat) => format.endsWith('unorm')
+/** The distance between two codes of the coarsest channel of a normalised `format`,
+ *  `1/(2^bits − 1)`: what a stochastic rounding into it moves a channel by (`ditherUnorm`). */
+export const codeStepOf = (format: GPUTextureFormat) =>
+  1 / (2 ** minOf(mantissaBitsOf(format)) - 1)
 
 /** The words a pixel of the scene colour the shading rejection hands the history update takes in
  *  its buffer (`sceneColorWgsl`): four half floats in two, whatever the history's colour format.
@@ -166,11 +174,12 @@ export const colorSpacesWgsl = (p: Precision) =>
 /**
  * The noise the passes dither and decide by:
  * - `interleavedGradientNoise`, of a pixel position at frame `frame`;
- * - `frameRandom`, a 16-bit draw in [0, 1) of a pixel and the image's rank among eight, from the
- *   3D integer hash (`rand3dPcg16`);
+ * - `frameRandom`, a 16-bit draw in [0, 1) of a pixel and a slot — the image's rank among eight
+ *   (`view.jitter.w`), or its unbounded rank (`view.jitter.z`) where a texel must never meet a draw
+ *   again —, from the 3D integer hash (`rand3dPcg16`);
  * - `ditherUnorm`, a unit channel rounded stochastically in its target: moved by its step times the
- *   draw less a half, so the target's rounding averages to the value (`step`, `quantizationError` of
- *   its target's format);
+ *   draw less a half, so the target's rounding to the nearest code averages to the value (`step`,
+ *   the distance between two codes of its target's format, `codeStepOf`);
  * - `ditherFloat`, the same for a float target that rounds toward zero, `error` the `2^-bits` of each
  *   channel's mantissa (`quantizationErrorsOf`): the step is the value's own power of two below
  *   `value · 2^-bits`, added times the draw.
@@ -186,13 +195,13 @@ fn ditherFloat(c:vec3f,e:f32,error:vec3f)->vec3f{
  return c+size*e;
 }`,
 )
-/** The same two in 16 bits (`ditherUnormH`, `ditherFloatH`): a half's power of two below it keeps its
- *  sign and exponent, its ten mantissa bits cleared, read through the word two halves make. */
+/** The float target's in 16 bits (`ditherFloatH`): a half's power of two below it keeps its sign and
+ *  exponent, its ten mantissa bits cleared, read through the word two halves make. A normalised
+ *  target is rounded in 32 bits alone (the shading history's, `guideWgsl.ts`). */
 const DITHER_HALF_WGSL = wgslBlock(
   'DITHER_HALF_WGSL',
   [F16_WGSL, DITHER_WGSL],
   `
-fn ditherUnormH(c:vec3h,e:f16,step:f16)->vec3h{return c+vec3h(step)*(e-0.5);}
 fn halfExponentOf(x:vec3h)->vec3h{
  let rg=unpack2x16float(pack2x16float(vec2f(x.rg))&0xfc00fc00u);
  let b=unpack2x16float(pack2x16float(vec2f(f32(x.b),0.0))&0xfc00u);

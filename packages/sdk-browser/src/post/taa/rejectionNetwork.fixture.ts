@@ -66,15 +66,101 @@ export const operatorsOf = <T = Operators>(
     laneRow: row,
     workgroupBarrier: () => {},
     workgroupUniformLoad: (pointer: { get(): Texel }) => pointer.get(),
-    // The structures and the alias the text declares by name (of any width), all empty at the start.
+    // The structures and the alias the text declares by name (of any width), all empty at the start:
+    // the measure's (`Measured`), the network's.
     $zero: (type: string) =>
-      type.startsWith('Box')
-        ? { lo: [], hi: [] }
-        : type.startsWith('Statistics')
-          ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
-          : [],
+      type === 'Measured'
+        ? { blend: [], clampBlend: [], plain: [], raw: [] }
+        : type.startsWith('Box')
+          ? { lo: [], hi: [] }
+          : type.startsWith('Statistics')
+            ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
+            : [],
     ...scope,
   })
+
+/** A cell no lane has written: zero in every channel. */
+const BLANK: Texel = [0, 0, 0, 0]
+/** The cells of one value of an exchange: the tile's texels. */
+const SLOT = TILE * TILE
+/** Thrown at a lane's barrier past the memory a run knows: the rest of its run is not the
+ *  workgroup's. */
+const AHEAD = Symbol('ahead')
+
+/** A workgroup memory whose reads of a cell are `read`'s, a cell never written blank, and whose
+ *  writes go to `write`: the program reads and writes its cells alone (`network[i]`). */
+const memoryOf = (
+  read: (at: number) => Texel | undefined,
+  write: (at: number, value: Texel) => void,
+) =>
+  new Proxy<Texel[]>([], {
+    get: (target, at) =>
+      typeof at === 'string' ? (read(Number(at)) ?? BLANK) : Reflect.get(target, at),
+    set: (_, at, value: Texel) => (write(Number(at), value), true),
+  })
+
+/**
+ * What `call` gives each lane of the tile when the lanes run the functions `names` of `program`
+ * together, as a workgroup does: a lane's read after a barrier sees what every lane wrote before it.
+ * A run in JavaScript cannot wait at a barrier, so the tile is run again for each one: a run knows
+ * the memory after each barrier up to the last one known, keeps what the lanes write after that one
+ * (the memory after the next) and stops each lane at the next; the run in which no lane reaches a
+ * barrier past the memory known is the workgroup's. `scope` adds what the program names beyond the
+ * lane's (`operatorsOf`).
+ */
+export function inLockstep<F, T>(
+  program: WgslSource,
+  names: string[],
+  scope: object,
+  call: (functions: F, x: number, row: number) => T,
+): T[] {
+  const after: Texel[][] = [[]]
+  for (;;) {
+    const known = after.length
+    const next = [...after[known - 1]]
+    let passed = 0,
+      ahead = false
+    const network = memoryOf(
+      (at) => after[passed][at],
+      (at, value) => {
+        if (passed === known - 1) next[at] = value
+      },
+    )
+    const barrier = () => {
+      if (++passed === known) throw AHEAD
+    }
+    const found: T[] = []
+    for (const { x, row } of LANES) {
+      passed = 0
+      try {
+        const run = operatorsOf<F>(network, x, row, program, names, {
+          ...scope,
+          workgroupBarrier: barrier,
+        })
+        found.push(call(run, x, row))
+      } catch (stop) {
+        if (stop !== AHEAD) throw stop
+        ahead = true
+      }
+    }
+    if (!ahead) return found
+    after.push(next)
+  }
+}
+
+/** The functions `names` of `program` as a lane runs them over a uniform tile: every cell of the
+ *  memory holds, at each exchange, what the lane shares — on a tile whose texels are all alike, every
+ *  lane runs alike and reads its own values all around. */
+export const onUniformTile = <F>(program: WgslSource, names: string[], scope: object) => {
+  const shared: Texel[] = []
+  const network = memoryOf(
+    (at) => shared[Math.floor(at / SLOT)],
+    (at, value) => {
+      shared[Math.floor(at / SLOT)] = value
+    },
+  )
+  return operatorsOf<F>(network, 0, 0, program, names, scope)
+}
 
 /** What `operator` gives each texel of the tile, every lane running it over its column. */
 export function overTile<T>(operator: (operators: Operators, column: Column) => T[]) {
