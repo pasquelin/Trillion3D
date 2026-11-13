@@ -49,7 +49,7 @@ export const quantizationErrorsOf = (format: GPUTextureFormat) =>
 /** The bits of a 32-bit float each channel of a float `format` keeps — the sign, the exponent and
  *  the mantissa's leading bits —, as a WGSL `vec3u`: a value ANDed with it is cut toward zero to
  *  one the target holds exactly in its normal range, so its store converts nothing. */
-export const mantissaMasksOf = (format: GPUTextureFormat) =>
+const mantissaMasksOf = (format: GPUTextureFormat) =>
   `vec3u(${mantissaBitsOf(format)
     .map((bits) => `0x${((0xffffffff << (23 - bits)) >>> 0).toString(16)}u`)
     .join(',')})`
@@ -190,7 +190,9 @@ export const colorSpacesWgsl = (p: Precision) =>
  *   the distance between two codes of its target's format, `codeStepOf`);
  * - `ditherFloat`, the same for a float target that rounds toward zero, `error` the `2^-bits` of each
  *   channel's mantissa (`quantizationErrorsOf`): the step is the value's own power of two below
- *   `value · 2^-bits`, added times the draw.
+ *   `value · 2^-bits`, added times the draw;
+ * - `cutToFloat`, a value cut toward zero to the bits a float target keeps (`mask`,
+ *   `mantissaMasksOf`): the target then holds it exactly in its normal range (`ditherIntoFloat`).
  */
 export const DITHER_WGSL = wgslBlock(
   'DITHER_WGSL',
@@ -201,8 +203,15 @@ fn ditherUnorm(c:vec3f,e:f32,step:f32)->vec3f{return c+vec3f(step)*(e-0.5);}
 fn ditherFloat(c:vec3f,e:f32,error:vec3f)->vec3f{
  let size=bitcast<vec3f>(bitcast<vec3u>(c*error)&vec3u(0xff800000u));
  return c+size*e;
-}`,
+}
+fn cutToFloat(c:vec3f,mask:vec3u)->vec3f{return bitcast<vec3f>(bitcast<vec3u>(c)&mask);}`,
 )
+/** The WGSL of the colour `c` rounded stochastically by the draw `e` into a float target of
+ *  `format`, as every device stores it: dithered for a rounding toward zero (`ditherFloat`), then cut
+ *  toward zero to the format's bits here (`cutToFloat`) — WGSL leaves the rounding of a conversion to
+ *  a narrower float to the device, so the store is handed a value it holds as it is. */
+export const ditherIntoFloat = (c: string, e: string, format: GPUTextureFormat) =>
+  `cutToFloat(ditherFloat(${c},${e},${quantizationErrorsOf(format)}),${mantissaMasksOf(format)})`
 /** The float target's in 16 bits (`ditherFloatH`): a half's power of two below it keeps its sign and
  *  exponent, its ten mantissa bits cleared, read through the word two halves make. A normalised
  *  target is rounded in 32 bits alone (the shading history's, `guideWgsl.ts`). */

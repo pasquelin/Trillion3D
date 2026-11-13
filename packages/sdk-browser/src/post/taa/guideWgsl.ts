@@ -5,12 +5,11 @@ import {
   codeStepOf,
   COLOR_SPACES_WGSL,
   DITHER_WGSL,
+  ditherIntoFloat,
   HALF_PRECISION,
   isNormalizedFormat,
-  mantissaMasksOf,
   type Precision,
   quantizationError,
-  quantizationErrorsOf,
 } from './colorSpaceWgsl.ts'
 
 /**
@@ -24,7 +23,7 @@ import {
  * space of offset one, then rounded stochastically onto the store's grid — a normalised channel's
  * codes, `1/(2^bits − 1)` apart (`codeStepOf`), by `ditherUnorm` for a store that rounds to the nearest
  * code; a half float's, its own power of two, by `ditherFloat` and cut toward zero to its ten bits
- * of mantissa here (`mantissaMasksOf`), so its store holds the value as it is, whatever rounding
+ * of mantissa here (`ditherIntoFloat`), so its store holds the value as it is, whatever rounding
  * the device's conversion to half floats makes.
  * Two choices make the history reach the input and stay by it:
  * - In 32 bits whatever the program's precision: the least move of the history in an image is the
@@ -55,7 +54,7 @@ fn keptGuide(input:vec3f,history:vec3f,taken:f32,g:vec2i)->vec3f{
  return ${
    isNormalizedFormat(format)
      ? `ditherUnorm(blended,draw,${wgslF32(codeStepOf(format))})`
-     : `bitcast<vec3f>(bitcast<vec3u>(ditherFloat(blended,draw,${quantizationErrorsOf(format)}))&${mantissaMasksOf(format)})`
+     : ditherIntoFloat('blended', 'draw', format)
  };
 }`,
   )
