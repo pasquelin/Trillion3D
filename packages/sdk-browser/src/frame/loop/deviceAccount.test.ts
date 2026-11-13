@@ -139,6 +139,23 @@ test('an image the GPU timer read running past its end moves it and the images b
   assert.deepEqual(Array.from(a.ends), ends, 'a reading under the high one moves no end')
 })
 
+test('an image queued behind a run the account does not know begins at its own ready, unfiled: answers on the ticks behind unspaced first images leave one image on the device at 60 Hz, not two', () => {
+  const a = createDeviceAccount(),
+    period = 1000 / 60,
+    costs = { cpu: 1.7, gpu: 16.1, gpuMean: 16.1 },
+    running: number[] = []
+  for (let t = 0; t < 16; t++) {
+    // Image k ends 17.8 ms on, answered half a millisecond past the tick after: awaited at k + 2.
+    // Images 0 and 1 placed while the pace spaces nothing; each taken behind one awaited.
+    const awaited = Math.min(t, 2)
+    readDevice(a, awaited, t * period, period, t >= 3, costs)
+    if (t >= 10) running.push(a.running)
+    deviceTook(a, t * period, UNTIMED, awaited > 0)
+  }
+  assert.deepEqual(running, [1, 1, 1, 1, 1, 1], 'the image before ended by the account, on its way')
+  assert.ok(Math.abs(a.lateness - (2 * period - 17.8)) < 1e-9, `lateness ${a.lateness}`)
+})
+
 test('images the account never took, or more than it keeps, are on the device till their answers', () => {
   const a = createDeviceAccount()
   readDevice(a, 2, 0, P, true, COSTS)
