@@ -106,6 +106,7 @@ test('the young history’s one law: the weighted tonemap and back, the fade, th
   }>(wgslModule(...Object.values(law)), Object.keys(law), {})
   near(run.weightedTonemap([1, 1, 1], 2)[0], 1 / 3, 'c / (1 + heavy · L)', 1e-6)
   near(run.weightedUntonemap([1 / 3, 1 / 3, 1 / 3], 2)[0], 1, 'and back', 1e-5)
+  near(run.weightedUntonemap([1, 1, 1], 1)[0], 1e4, 'held off the pole, at a ten-thousandth', 1)
   assert.deepEqual([0, 2, 8, 10].map((n) => run.youngShare(n, 8)), [1, 0.75, 0, 0])
   near(run.youngRadius(16, 3), 8, 'the tile over √(n + 1)', 1e-6)
   assert.deepEqual([0, 1, 3, 7].map((n) => run.youngTaps(16, 4, n)), [16, 8, 4, 4])
