@@ -208,9 +208,10 @@ const updatePastText = ({ p }: UpdateText) => {
  // The speed the weight clamp reads: the vector's span over the history's size, twice the history pixels slid.
  let speed=${F}(length(vector*view.viewport.xy));
  let offScreen=view.params.x!=0.0||max(abs(prevScreen.x),abs(prevScreen.y))>=1.0;
- // The frame to resurrect from, where the analysis found it holds the history better: on the grid
- // of 2×2 only for a texel whose own word restarts it, a kept texel keeping the last image's.
- let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));
+ // The frame to resurrect from, where the analysis found it holds the history better: every texel
+ // of a resurrected grid texel, whose words are that frame's — on the grid of 2×2 the analysis
+ // resurrects only a quad whose texels restart alike (\`quadRestartsAlike\`).
+ let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;
  let disoccluded=!offScreen&&isRestarted(word);
  // A disoccluded pixel restarts its history, unless the frame it is resurrected from holds it.
  let restarts=offScreen||(disoccluded&&!resurrected);
@@ -306,7 +307,8 @@ ${half ? halfText(wave, p) : ''}}`
  * The history pixel's centre falls at `ppco = uv · render + jitter` in the jittered render grid, in
  * pixel coordinates; the render texel it lies in gives the analysis it reads: the reprojection
  * vector (hole-filled, `reprojectWgsl.ts`) and word — whether the texel restarts —, the shading
- * rejection at the texel's centre (`analysisAt`: its grid's, bilinear where the grid's step is two)
+ * rejection at the texel's centre (`analysisAt`: its grid's, bilinear where the grid's step is two,
+ * never across the edge of a resurrected quad)
  * — the low frequency rejection, how far the clamp is lifted, how far the validity drops, whether
  * the pixel is resurrected (`rejectionBits.ts`) — and the
  * spatial anti-aliaser's offset and noise filtering (`spatialAntiAliasingWgsl.ts`; none, the neutral
@@ -320,7 +322,9 @@ ${half ? halfText(wave, p) : ''}}`
  * screen's edge, disoccluded where the reprojection's word restarts the texel; it is not
  * read where it is wholly rejected or off screen. Where the texel's bits say the pixel is
  * resurrected (`REJECTION_BITS.resurrected`), the vector is the reprojection to the frame it is
- * resurrected from and the history that frame's, its light brought to this image's.
+ * resurrected from and the history that frame's, its light brought to this image's: the words it
+ * applies are measured of the history it takes (with the field, the least trust of its two
+ * texels'), never more trust than that history's own.
  *
  * The kernel centre moves by the anti-aliaser's offset as far as the history is rejected
  * (`saturate(1 − 4·rejection)`, in full off screen or disoccluded and not resurrected). The weights,
