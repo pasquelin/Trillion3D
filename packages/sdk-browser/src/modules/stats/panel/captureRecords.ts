@@ -39,7 +39,7 @@ function file<T extends { image: number }>(
 }
 
 /** The world's readers a capture keeps while it runs: the frame's time, every image timed and a
- *  still view drawn (`drawStill`: each image kept is drawn, read in the frame that presents it),
+ *  still view drawn (`drawStill`: each image kept is drawn, read as it goes on the canvas),
  *  and why each image was; none the world lacks; the capture refused as the world refuses either
  *  (the one opened closed). Read every `READ_EVERY_MS` into one book, so no row of an image kept
  *  passes out of a reader's last 512 before it is filed: an image is kept (`want`) in the task

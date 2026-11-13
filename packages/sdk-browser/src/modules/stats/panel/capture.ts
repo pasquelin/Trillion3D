@@ -5,14 +5,16 @@ import {
 } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { StatsSource } from '../collect.ts'
 import { unprofiledOnFrame } from '../profile.ts'
+import { hearImagesShown } from '../../../frame/loop/imageShown.ts'
 import { openReaders, recordsOf } from './captureRecords.ts'
 
 /**
  * THE CAPTURE OF A WORLD'S IMAGES WITH THEIR RECORDS, which the snap (`snap.ts`), the series
- * (`series.ts`) and the record (`record.ts`) are made of: the images drawn, each kept in the frame
- * that presents it (a picture at a definition, a video's frame), each with its record — its stamp
- * (`#image · mm:ss.mmm`), its metrics, its time and why as the world's own readers file them while
- * the capture runs (`captureRecords.ts`) —, then one zip of them (`captureZip.ts`).
+ * (`series.ts`) and the record (`record.ts`) are made of: the images drawn, each kept in its frame
+ * and made in the task that puts it on the canvas (a picture at a definition, a video's frame),
+ * each with its record — its stamp (`#image · mm:ss.mmm`), its metrics, its time and why as the
+ * world's own readers file them while the capture runs (`captureRecords.ts`) —, then one zip of
+ * them (`captureZip.ts`).
  */
 
 /** The definitions a capture is taken at: the height of its pictures, the view's aspect kept, or
@@ -42,8 +44,8 @@ export interface CaptureRun {
 }
 
 /** How long a capture waits for a drawn image before it ends (a stall), ms, counted in steps of
- *  `QUIET_STEP_MS`; for the frame after its last image at most (`followImages`); how often it
- *  tells. */
+ *  `QUIET_STEP_MS`; for the frame after its last image, and the slots of the images it kept, at
+ *  most (`followImages`); how often it tells. */
 export const IMAGE_WAIT_MS = 5_000
 const QUIET_STEP_MS = 1_000,
   NEXT_FRAME_WAIT_MS = 250,
@@ -116,19 +118,31 @@ export function cadence({ everyMs, forMs, most, busy }: Cadence) {
   return pick
 }
 
+/** An image's stamp: its number and its time in the world (`FrameMetrics`). */
+export type Stamp = Pick<FrameMetrics, 'image' | 'imageAtMs'>
+
+/** What a capture makes of an image it kept (a picture, a video's frame), once that image is on
+ *  the canvas, which holds it then (`followImages`): handed its stamp and the canvas. */
+export type Keep<T> = (stamp: Stamp, canvas: HTMLCanvasElement) => T
+
+/** Why an image kept has no picture: it never went on the canvas while the capture ran. */
+export const NOT_SHOWN = 'the image never went on the canvas while the capture ran'
+
 /** An image a capture kept: its metrics (a copy: the world writes its own in place, its views'
  *  too), its time (`atMs`, `clockAt`), the canvas's size at it, and what the capture made of it
- *  (`made`). */
+ *  once it was on the canvas (`made`, `Keep`) — `null` where it never went there while the capture
+ *  ran (`NOT_SHOWN`): an image drawn after it went first, or the capture ended before its slot. */
 export interface KeptImage<T> {
   readonly metrics: FrameMetrics
   readonly atMs: number
   readonly canvas: { readonly width: number; readonly height: number }
-  readonly made: T
+  made: T | null
 }
 
-/** The image `metrics` describe kept, as `KeptImage` says: its metrics written as JSON in the
- *  frame's task — the least work there, and what its record writes —, read back once asked. */
-function keptImage<T>(metrics: FrameMetrics, canvas: HTMLCanvasElement, made: T): KeptImage<T> {
+/** The image `metrics` describe kept, as `KeptImage` says, nothing made of it yet: its metrics
+ *  written as JSON in the frame's task — the least work there, and what its record writes —, read
+ *  back once asked. */
+function keptImage<T>(metrics: FrameMetrics, canvas: HTMLCanvasElement): KeptImage<T> {
   const text = JSON.stringify(metrics)
   let read: FrameMetrics | undefined
   return {
@@ -137,34 +151,50 @@ function keptImage<T>(metrics: FrameMetrics, canvas: HTMLCanvasElement, made: T)
     },
     atMs: clockAt(metrics),
     canvas: pictureOfCanvas('native', canvas),
-    made,
+    made: null,
   }
 }
 
+/** What a capture does with each image it keeps: `kept`, in the frame's task, its metrics fresh
+ *  (its records asked, its progress told); `keep` once it is on the canvas. */
+interface Keeper<T> {
+  readonly kept: (metrics: FrameMetrics) => void
+  readonly keep: Keep<T>
+}
+
 /**
- * The images `world` draws while `pick` takes them, each kept (`KeptImage`) and made by `keep` in
- * the frame's own task — the image of that exact frame, the one its metrics describe, still on the
- * canvas —; a held frame presents none and is not offered. Ends when `pick` says so, at the frame
- * after the last one kept (`'last'`, `signal` aborted: that frame makes the last row whole; within
- * `NEXT_FRAME_WAIT_MS`, else without it), or with what was kept once no image came for
- * `IMAGE_WAIT_MS` (`stalled`); refused when none was kept
- * (stopped: `signal`'s reason; else `CAPTURE_NO_IMAGE`), with no canvas, or as `keep` throws.
+ * The images `world` draws while `pick` takes them, each kept (`KeptImage`, `kept`) in its frame's
+ * task and made by `keep` in the task that puts it on the canvas, the canvas holding it then: its
+ * frame's own where it went there with its frame, else its slot's, a tick or more on, the loop
+ * telling it (`../../../frame/loop/imageShown.ts`) — the image its metrics describe either way,
+ * never the one before it nor the blank read of a task that put none there. One a frame drawn after
+ * it went on the canvas before is made nothing. A held frame presents none and is not offered.
+ * Ends when `pick` says so (`'stop'`), or at the frame after the last one kept (`'last'`, `signal`
+ * aborted: that frame makes the last row whole), once every image kept is on the canvas — within
+ * `NEXT_FRAME_WAIT_MS`, else without what did not come —, or with what was kept once no image came
+ * for `IMAGE_WAIT_MS` (`stalled`); refused when none was kept (stopped: `signal`'s reason; else
+ * `CAPTURE_NO_IMAGE`), with no canvas, or as `keep` throws.
  */
 function followImages<T>(
   world: StatsSource,
   pick: Picker,
-  keep: (metrics: FrameMetrics, canvas: HTMLCanvasElement) => T,
+  { kept: told, keep }: Keeper<T>,
   signal?: AbortSignal,
 ): Promise<{ kept: KeptImage<T>[]; stalled: boolean }> {
   const { canvas } = world
   if (!canvas) return Promise.reject(new Error('CAPTURE_NO_CANVAS: the world shows no canvas'))
   return new Promise((resolve, reject) => {
     const kept: KeptImage<T>[] = []
-    let ending = false,
+    // `ending`: 0 while it runs, 1 once its last image is kept, 2 from the frame after.
+    let done = false,
+      ending = 0,
       quiet = 0,
       nextFrame: ReturnType<typeof setTimeout> | undefined
     const finish = (how: 'ended' | 'stalled' | { error: unknown }) => {
+      if (done) return
+      done = true
       stop()
+      maker.stop()
       clearInterval(watch)
       clearTimeout(nextFrame)
       signal?.removeEventListener('abort', aborted)
@@ -173,9 +203,12 @@ function followImages<T>(
       else if (signal?.aborted) reject(signal.reason)
       else reject(new Error(`CAPTURE_NO_IMAGE: no image drawn in ${IMAGE_WAIT_MS / 1000} s`))
     }
+    // Ended once the frame after the last one kept came and none waits for its slot.
+    const settle = () => void (ending === 2 && !maker.waits() && finish('ended'))
+    const maker = madeOnCanvas(canvas, keep, (error) => finish({ error }), settle)
     const last = () => {
-      if (ending) return
-      ending = true
+      if (ending || done) return
+      ending = 1
       nextFrame = setTimeout(() => finish('ended'), NEXT_FRAME_WAIT_MS)
       world.invalidate?.()
     }
@@ -184,23 +217,68 @@ function followImages<T>(
       if (++quiet * QUIET_STEP_MS >= IMAGE_WAIT_MS) finish('stalled')
     }, QUIET_STEP_MS)
     const stop = unprofiledOnFrame(world)(({ metrics }) => {
-      if (ending) return finish('ended')
+      if (ending) return ((ending = 2), settle())
       if (metrics.frameHeld || HELD_FRAME_VERDICTS.has(metrics.frameVerdict!)) return
       quiet = 0
       const asked = pick(metrics, kept.length)
-      if (asked === 'stop') return finish('ended')
+      if (asked === 'stop') return (last(), (ending = 2), settle())
       if (asked === 'skip') return
-      try {
-        kept.push(keptImage(metrics, canvas, keep(metrics, canvas)))
-      } catch (error) {
-        return finish({ error })
-      }
+      const one = keptImage<T>(metrics, canvas)
+      kept.push(one)
+      told(metrics)
+      maker.take(one, metrics)
       if (asked === 'last') last()
     })
     if (signal?.aborted) return aborted()
     signal?.addEventListener('abort', aborted)
     world.invalidate?.()
   })
+}
+
+/**
+ * What makes each image a capture keeps (`keep`) once it is on `canvas` (`followImages`): at once,
+ * in its frame's task, where it went there with its frame (`take`); else held for its slot, where
+ * the loop puts it, as it tells it (`../../../frame/loop/imageShown.ts`) — one a frame drawn after
+ * it went there before is made nothing —, `heard` told after each; `failed` as `keep` throws, never
+ * the loop's tick it runs in. `waits`: whether one kept still waits for its slot.
+ */
+function madeOnCanvas<T>(
+  canvas: HTMLCanvasElement,
+  keep: Keep<T>,
+  failed: (error: unknown) => void,
+  heard: () => void,
+) {
+  const waiting: [KeptImage<T>, Stamp][] = []
+  const make = (one: KeptImage<T>, stamp: Stamp) => {
+    try {
+      one.made = keep(stamp, canvas)
+    } catch (error) {
+      // The capture ends on it: nothing more is made.
+      waiting.length = 0
+      failed(error)
+    }
+  }
+  const slots = hearImagesShown(canvas, (image) => {
+    // The images held for their slot up to `image`, in order: its own is on the canvas now; one
+    // before it never went there, a frame drawn after it put on first.
+    while (waiting.length > 0 && waiting[0][1].image! <= image) {
+      const [one, stamp] = waiting.shift()!
+      if (stamp.image === image) make(one, stamp)
+    }
+    heard()
+  })
+  return {
+    /** `one`, kept in the frame `metrics` describe: made now, or at its slot (a copy of its
+     *  stamp kept: the world writes its metrics in place). */
+    take(one: KeptImage<T>, metrics: FrameMetrics) {
+      const { image } = metrics
+      if (image != null && slots.waits(image))
+        waiting.push([one, { image, imageAtMs: metrics.imageAtMs }])
+      else make(one, metrics)
+    },
+    waits: () => waiting.length > 0,
+    stop: slots.stop,
+  }
 }
 
 /** `progress` told of each image kept (`kept`), at most every `TELL_EVERY_MS` of the world's
@@ -232,15 +310,15 @@ function telling(progress: Progress | undefined) {
 const spanOf = (taken: readonly KeptImage<unknown>[]) => taken.at(-1)!.atMs - taken[0].atMs
 
 /**
- * The images `world` draws while `pick` takes them, each made by `keep` in its frame's own task
- * (`followImages`), with the records of each (`recordsOf`), and where it was cut (`pick`'s cut, or
- * the stall): the world's readers open only until the records are in, never while what the capture
- * makes of them is still being made; run as `CaptureRun` says.
+ * The images `world` draws while `pick` takes them, each made by `keep` in the task that puts it on
+ * the canvas (`followImages`), with the records of each (`recordsOf`), and where it was cut
+ * (`pick`'s cut, or the stall): the world's readers open only until the records are in, never
+ * while what the capture makes of them is still being made; run as `CaptureRun` says.
  */
 export async function capture<T>(
   world: StatsSource,
   pick: Picker,
-  keep: (metrics: FrameMetrics, canvas: HTMLCanvasElement) => T,
+  keep: Keep<T>,
   { signal, progress, ended }: CaptureRun = {},
 ) {
   const readers = await openReaders(world).catch((error) => {
@@ -249,17 +327,10 @@ export async function capture<T>(
   })
   try {
     const tell = telling(progress)
-    const { kept: taken, stalled } = await followImages(
-      world,
-      pick,
-      (metrics, canvas) => {
-        readers.want(metrics)
-        const made = keep(metrics, canvas)
-        tell.kept(metrics)
-        return made
-      },
-      signal,
-    ).finally(() => (tell.ended(), ended?.()))
+    const kept = (metrics: FrameMetrics) => (readers.want(metrics), tell.kept(metrics))
+    const { kept: taken, stalled } = await followImages(world, pick, { kept, keep }, signal).finally(
+      () => (tell.ended(), ended?.()),
+    )
     const stall = stalled && { kept: taken.length, sinceMs: spanOf(taken), by: 'stall' as const }
     const cut: CaptureCut | null = pick.cut ?? (stall || null)
     return { taken, cut, records: await recordsOf(readers, taken) }
