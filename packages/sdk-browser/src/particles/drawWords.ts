@@ -130,19 +130,15 @@ function writeTurnedAxes(out: Float32Array, q: Float64Array) {
   }
 }
 
-/** The words last written and their view as unsigned integers; and each words' view, made once
- *  for them: two draws' words written in turn — two worlds' — make none an image. */
-let viewed: Float32Array | undefined,
-  uints: Uint32Array = new Uint32Array(0)
+/** Each words' view as unsigned integers, made once for them and held while they are: two draws'
+ *  words written in turn — two worlds' — make none an image, and none outlives its draw's state. */
 const views = new WeakMap<Float32Array, Uint32Array>()
 
 /** `out`'s words as unsigned integers. */
 function uintsOf(out: Float32Array) {
-  if (viewed === out) return uints
   let view = views.get(out)
   if (!view) views.set(out, (view = new Uint32Array(out.buffer, out.byteOffset, out.length)))
-  viewed = out
-  return (uints = view)
+  return view
 }
 
 /** Where a pool lies in its arena (`gpu/arena.ts`), as its draw's state holds it: its member, its
