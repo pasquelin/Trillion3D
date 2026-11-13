@@ -5,6 +5,7 @@ import {
   type FieldPiece,
   type GrassField,
 } from './grassPieces.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * WHAT A TERRAIN'S GRASS LOOKS AT IN A FRAME ITS TERRAIN WORKED (`grassField.ts`): the standing
@@ -80,10 +81,10 @@ export function letGo(field: GrassField) {
 
 /** The nearest piece wanted so far and its distance: a search's own, emptied as it begins, its
  *  piece let go as it returns — one record, read in one synchronous call. */
-const best: { piece: FieldPiece | undefined; distance: number } = {
+const best: { piece: FieldPiece | undefined; distance: number } = frameRecord({
   piece: undefined,
   distance: Infinity,
-}
+})
 
 /** `best` made `piece` where it is wanted — its variety not left out, not grown or grown before a
  *  write of its component — within its grow band of an eye, and nearer than `best`. */
