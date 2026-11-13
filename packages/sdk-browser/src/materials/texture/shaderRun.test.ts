@@ -157,3 +157,42 @@ test('a `>` closing a template list is a token of its own before `=` or `>`, a c
   )
   assert.deepEqual([f(2, 1), f(1, 2)], [[5, 6, 1, 0], [5, 6, 0, 0]])
 })
+
+// The runner, all doubles, made an integer of a quotient only at a return, an index or a constructor:
+// `pixel/vec2u(SP_GROUP)` inside an expression gave fractions where WGSL truncates (974ce715c6). The
+// operands' types — parameters, locals, literals, casts, module values, members — tell it now.
+test('a division or a remainder of integers truncates toward zero wherever it stands, by its operands’ types; a float one does not', () => {
+  type V = number[]
+  const run = shaderRun<{
+    f: (a: number, b: number, c: number) => V
+    g: (p: V, q: V) => V
+    h: (a: number, b: number) => V
+    k: (a: number) => V
+    tile: (pixel: V) => V
+    rows: () => number
+  }>(
+    `const SP_GROUP=8u;
+struct Sp{size:vec2u}
+@group(0) @binding(0) var<uniform> sp:Sp;
+fn half(v:u32)->f32{return f32(v);}
+fn f(a:u32,b:u32,c:u32)->vec4f{return vec4f(f32((a/b)*c),f32(c+a/b),half(a/b),f32((a-4u*b)/b));}
+fn g(p:vec2u,q:vec2i)->vec4f{let s=vec2u(2u,4u);return vec4f(vec2f(p/s),vec2f(q/vec2i(2,-2)));}
+fn h(a:i32,b:i32)->vec2f{return vec2f(f32(u32(a)/u32(b))+0.5,f32(a)/f32(b));}
+fn k(a:i32)->vec3f{let x=a/2;var y:i32=a;y/=2;return vec3f(f32(x)+0.5,f32(y%(-4))+0.5,f32(u32(a)%2u));}
+fn tile(pixel:vec2u)->vec2f{return vec2f(pixel/vec2u(SP_GROUP));}
+fn rows()->f32{return f32((sp.size.x+SP_GROUP-1u)/SP_GROUP)+0.5;}`,
+    ['f', 'g', 'h', 'k', 'tile', 'rows'],
+    { sp: { size: [18, 9] } },
+  )
+  // `u32`: inside a product, a sum and a call; a difference below zero wraps before it is divided.
+  assert.deepEqual(run.f(7, 2, 3), [9, 6, 3, 2147483647])
+  // Vectors: `vec2u` by `vec2u`, `vec2i` toward zero on either side of it.
+  assert.deepEqual(run.g([7, 9], [-7, 7]), [3, 2, -3, -3])
+  // A cast to `u32` divides as one; a division of `f32` keeps its fraction.
+  assert.deepEqual(run.h(7, 2), [3.5, 3.5])
+  // A local of an `i32` quotient, an assigned quotient, a remainder of the dividend's sign, a `u32`'s.
+  assert.deepEqual(run.k(-7), [-2.5, -2.5, 1])
+  // A module's constant and a binding's member: the screen probes' tiles and rows.
+  assert.deepEqual(run.tile([17, 9]), [2, 1])
+  assert.equal(run.rows(), 3.5)
+})
