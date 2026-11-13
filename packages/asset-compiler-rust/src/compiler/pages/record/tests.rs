@@ -72,3 +72,45 @@ fn a_cluster_that_descends_from_no_source_triangle_records_no_start() {
     let none = page_record((1, &cluster(NO_SOURCE_RANK)), bounds, json!({}));
     assert!(none.get("start").is_none(), "{none}");
 }
+
+// Behaviour: a mesh drawn through skins of five and of three joints names the joints of the fewer;
+// a mesh no node draws through a skin names none.
+#[test]
+fn a_mesh_drawn_through_skins_has_the_joints_of_the_fewest() {
+    let g = json!({
+        "nodes": [{"mesh": 0, "skin": 0}, {"mesh": 0, "skin": 1}, {"mesh": 1}],
+        "skins": [{"joints": [1, 2, 3, 4, 5]}, {"joints": [6, 7, 8]}],
+    });
+    assert_eq!(deform::skin_joints(&g), BTreeMap::from([(0, 3)]));
+}
+
+// Behaviour: a weight on a joint the skin does not have is left out — joint 0, weight 0, the GPU's
+// blend then weighing its vertex by the joints it has — and told by name: the skin's joints, the
+// highest joint named past them, the weights that went. A skin whose joints are all its own, a mesh
+// no skin draws and a soft body are left as read.
+#[test]
+fn a_weight_on_a_joint_the_skin_does_not_have_is_left_out_and_told() {
+    let skin = || Deformation {
+        skin: Some((
+            vec![0, 2, 5, 7, 1, 1, 0, 0],
+            vec![0.5, 0.25, 0.25, 0.0, 1.0, 0.0, 0.0, 0.0],
+        )),
+        influences: 4,
+        targets: Vec::new(),
+        soft_source: None,
+    };
+    let mut read = skin();
+    let told = deform::unknown_joints(&mut read, Some(2)).expect("told");
+    let named = json!({"code": deform::SKIN_JOINT_UNKNOWN, "joints": 2, "joint": 7, "weights": 2});
+    assert_eq!(told, named);
+    let left = (vec![0, 0, 0, 0, 1, 1, 0, 0], vec![0.5, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]);
+    assert_eq!(read.skin, Some(left));
+    for (joints, soft) in [(Some(8), None), (None, None), (Some(2), Some("cloth"))] {
+        let mut kept = Deformation {
+            soft_source: soft,
+            ..skin()
+        };
+        assert_eq!(deform::unknown_joints(&mut kept, joints), None);
+        assert_eq!(kept.skin, skin().skin);
+    }
+}

@@ -36,6 +36,7 @@ pub(super) fn compile_primitives(
     let mesh_scales = mesh_scales_of(g, chosen, &world, &stands_for)?;
     let voxelized = o.voxelize()?.meshes(g, o.hlod()?, assignments)?;
     let skinned = crate::physics_cook::skinned_meshes(g, chosen);
+    let skin_joints = crate::compiler::pages::record::deform::skin_joints(g);
     let merged = merged_of((o, g), (chosen, assignments), &stands_for)?;
     let plan = AssemblyPlan::of(g, jobs)?;
     let sources = fallback_jobs(jobs, &stands_for);
@@ -49,6 +50,7 @@ pub(super) fn compile_primitives(
         mesh_map,
         voxelized: &voxelized,
         skinned: &skinned,
+        skin_joints: &skin_joints,
         merged: merged.as_ref(),
         fallbacks: &no_fallbacks,
         mesh_builds,
