@@ -110,6 +110,10 @@ function acceptedSet(
   return set
 }
 
+/** The first of the two slots of each kind of program a registry keeps, one with the atlas a vertex
+ *  stage reads and one without: a kind added has its own, the record's type says it. */
+const KIND_SLOTS: Readonly<Record<ProgramKind, number>> = { resolve: 0, blend: 2 }
+
 /** An output a raster cannot evaluate, kept with the program entries told of it: each that asks — a
  *  world's copy of the material among them — says it, once (`sayRefusal`). */
 type Refused = { readonly error: unknown; readonly told: WeakSet<SurfaceProgram> }
@@ -125,7 +129,7 @@ type Refused = { readonly error: unknown; readonly told: WeakSet<SurfaceProgram>
  * cache let go and no material wears takes its raster programs with it.
  */
 export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
-  /** By compiled program, by kind and by whether a vertex stage may read the atlas: 4 slots. */
+  /** By compiled program, by kind and by whether a vertex stage may read the atlas (`KIND_SLOTS`). */
   const built = new WeakMap<CompiledGraph, (RasterProgram | Refused | null | undefined)[]>()
   const make = (program: SurfaceProgram, textures: boolean): RasterProgram | Refused | null => {
     const found = program.compiled.outputs.find((o) => o.name === output)
@@ -150,7 +154,7 @@ export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
     if (!rules.kinds.includes(program.kind)) return undefined
     let slots = built.get(program.compiled)
     if (!slots) built.set(program.compiled, (slots = []))
-    const at = (program.kind === 'blend' ? 2 : 0) + (textures ? 1 : 0)
+    const at = KIND_SLOTS[program.kind] + (textures ? 1 : 0)
     let made = slots[at]
     if (made === undefined) slots[at] = made = make(program, textures)
     else if (made && 'told' in made && !made.told.has(program)) {
