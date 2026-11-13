@@ -3,6 +3,7 @@ import { Frame3, frameAround, intoFrame, outOfFrame } from '../../../../../math/
 import { weightedTonemap, weightedUntonemap } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { directionVisibility } from '../../../../../math/src/wgsl/lighting.ts'
 import { INVERSE_PI, PI, TWO_PI } from '../../../../../math/src/wgsl/constants.ts'
+import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { equalAreaDecode, equalAreaEncode } from '../../../../../math/src/wgsl/octahedral.ts'
 import {
   bilinear1,
@@ -95,16 +96,18 @@ fn spPickProbes(pixel:vec2u,offset:vec2f,s:SpSurface,depth:f32)->SpPicked{
   valid=dot(weights,vec4f(1.0))>=SP_MIN_WEIGHT;
  }
  weights=select(vec4f(0.0),weights/max(dot(weights,vec4f(1.0)),SP_MIN_WEIGHT),valid);
- if(spFlag(SP_FLAG_STOCHASTIC)&&valid){
-  var draw=min(blueNoiseScalar(pixel,sp.frames.y),0.99)*dot(weights,vec4f(1.0));
-  var picked=0u;
-  for(var corner=0u;corner<3u;corner++){
-   if(draw>=weights[corner]){draw-=weights[corner];picked=corner+1u;}else{break;}
-  }
-  let only=atlas[picked];
-  return SpPicked(array<vec2u,4>(only,only,only,only),vec4f(1.0,0.0,0.0,0.0),true);
- }
  return SpPicked(atlas,weights,valid);
+}
+/** The stochastic interpolation's one probe of the four \`picked\` (valid), drawn by the pixel's blue noise by their weights, weighed whole. */
+fn spPickOne(picked:SpPicked,pixel:vec2u)->SpPicked{
+ var atlas=picked.atlas;
+ var draw=min(blueNoiseScalar(pixel,sp.frames.y),0.99)*dot(picked.weights,vec4f(1.0));
+ var one=0u;
+ for(var corner=0u;corner<3u;corner++){
+  if(draw>=picked.weights[corner]){draw-=picked.weights[corner];one=corner+1u;}else{break;}
+ }
+ let only=atlas[one];
+ return SpPicked(array<vec2u,4>(only,only,only,only),vec4f(1.0,0.0,0.0,0.0),true);
 }`,
 )
 
@@ -500,7 +503,8 @@ const integrateDeclarations = (
 @group(0) @binding(${at.gather}) var probeGather:texture_2d<f32>;
 @group(0) @binding(${at.base}) var sceneBase:texture_2d<f32>;
 @group(0) @binding(${at.emissiveAo}) var emissiveAo:texture_2d<f32>;
-const SP_JITTER_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.jitterPlaneWeightScale};`
+const SP_JITTER_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.jitterPlaneWeightScale};
+const SP_PROBES_DISAGREE:f32=0.125;`
 
 /** The offset the pixel reads its probes from. */
 const INTEGRATE_JITTER_WGSL = `/** The offset the pixel reads its probes from: the noise's jitter, kept where the jittered pixel is on the pixel's own plane. */
@@ -550,13 +554,45 @@ const integrateEntry = (
   at: IntegrateBindings,
 ) => `/** What the probes give a lit pixel: its diffuse light in \`light.rgb\` and the share of it that moves in \`light.a\` (zero where no probe weighs), its rough specular and its back. */
 struct SpIntegrated{light:vec4f,rough:u32,back:u32,}
-fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
- let depth=spDepthOf(s.P);
- let picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
- if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u);}
+/** The luminance of the light probe \`atlas\` gives along the normal \`N\`: its octahedral irradiance's texel there, or its constant harmonic. */
+fn spProbeLuminance(atlas:vec2u,N:vec3f)->f32{
+ if(spFlag(SP_FLAG_OCTAHEDRAL)){
+  let border=SP_OCT_SIDE+2u;
+  return luminance(textureLoad(probeIrradiance,vec2i(floor(vec2f(atlas*border)+equalAreaEncode(N)*f32(SP_OCT_SIDE)+vec2f(1.0))),0).rgb);
+ }
+ return luminance(textureLoad(probeIrradiance,spCoefficientTexel(atlas,0u),0).rgb);
+}
+/** Whether a pixel of normal \`N\` reads the four probes \`picked\` where the stochastic interpolation would draw one: where the fast update cuts
+ *  its history (the share of the four's rays that move, by their weights, past the fifth the fast update takes for nothing) and the four
+ *  disagree (their luminance along the normal spread past \`SP_PROBES_DISAGREE\` of its mean, by their weights). */
+fn spReadsFour(picked:SpPicked,N:vec3f)->bool{
  var places=picked.atlas;
  var moving=0.0;
- for(var corner=0u;corner<4u;corner++){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
+ for(var corner=0u;corner<4u;corner++){
+  if(picked.weights[corner]>0.0){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
+ }
+ if(sp.motion.z<=0.0||saturate(moving*sp.motion.y)<=0.2){return false;}
+ var y=vec4f(0.0);
+ for(var corner=0u;corner<4u;corner++){
+  if(picked.weights[corner]>0.0){y[corner]=spProbeLuminance(places[corner],N);}
+ }
+ let mean=dot(picked.weights,y);
+ let spread=dot(picked.weights,y*y)-mean*mean;
+ return spread>mean*mean*SP_PROBES_DISAGREE*SP_PROBES_DISAGREE;
+}
+fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
+ let depth=spDepthOf(s.P);
+ var picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
+ if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u);}
+ // The stochastic interpolation draws one probe of the four, which the history averages over its images; where the fast update cuts the
+ // history and the four disagree the draw's noise would show at a half — a speckle of dark and light probes along every border under a
+ // moving car —: there the four are read.
+ if(spFlag(SP_FLAG_STOCHASTIC)&&!spReadsFour(picked,s.N)){picked=spPickOne(picked,pixel);}
+ var places=picked.atlas;
+ var moving=0.0;
+ for(var corner=0u;corner<4u;corner++){
+  if(picked.weights[corner]>0.0){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
+ }
  let ao=min(sky.w,spPickedExtraAo(picked,s.N));
  // With the bent normal the diffuse light is read at the normal turned toward it by as much as the occlusion shuts the sky: the surface's own where it shuts none.
  let lit=${at.bentNormal ? 'normalize(mix(sky.xyz,s.N,ao))' : 's.N'};
@@ -578,7 +614,9 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  * whose weight falls under the minimum takes the best adaptive probe of its tile (`spAdaptiveWeight`) where one is better; the
  * weights are then normalised, those of a gentler plane where the first leave none, and a pixel with none reads nothing (its
  * alpha is zero: the temporal pass leans on its history). With the stochastic interpolation one probe of the four is drawn by
- * the pixel's blue noise, weighed whole. The alpha of a pixel that reads probes is the share of the light that moves (`probeMoving` of
+ * the pixel's blue noise, weighed whole (`spPickOne`), the history averaging the draws over its images; where the fast update cuts that
+ * history and the four disagree (`spReadsFour`: their luminance along the normal, `spProbeLuminance`, spread past an eighth of its mean)
+ * the four are read: drawn there, a pixel between the dark probes under a moving car and the lit ones round it showed either, at a half. The alpha of a pixel that reads probes is the share of the light that moves (`probeMoving` of
  * the probes it reads, by their weights), a four-thousandth at least. The light, the rough specular and the back leave it as the
  * 11-11-10 targets they are written to hold them, and the alpha as an eight-bit one (`SP_STORED`). The probe's light is its nine coefficients, interpolated
  * and evaluated once at the pixel's normal (`irradianceShader`), or its octahedral irradiance map, read bilinearly at it; it is the pixel's diffuse light
@@ -603,6 +641,8 @@ export const spIntegrate = (at: IntegrateBindings) =>
       spExtraAoWgsl(at.extraAo),
       BOUNCED_OCCLUSION,
       SURFACE_EMISSIVE_AO_WGSL,
+      luminance,
+      equalAreaEncode,
     ],
     [
       integrateDeclarations(at),
