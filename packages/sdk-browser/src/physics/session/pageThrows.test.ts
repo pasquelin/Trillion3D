@@ -32,9 +32,6 @@ function crates(world: World, count: number, decorative = false) {
 const idsOf = (world: World, meshes: Mesh[]) =>
   meshes.map((mesh) => world.physics.session()!.engineIdOf(mesh))
 
-/** The platform's `reportError` — Node has none — replaced for `t`'s life by a list of what it is
- *  handed; the engine's console line muted and counted (`said`). */
-
 test('a leave handler that reads the name of a side gone throws in the tick that brings the world to rest: reported once, the body’s next handler and the tick’s later records told, and the world rests — a still view asks no frame', async (t) => {
   const report = reportsIn(t)
   const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })

@@ -5,7 +5,7 @@ import { ARRIVAL_QUEUE_BATCH } from '../../session/engine/common.ts'
 import { createViewAsks } from './viewAsks.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { SessionState } from '../../frame/schedule/sessionState.ts'
-import type { ExplorerSession } from '../../session/session.ts'
+import { sayDegraded, type ExplorerSession } from '../../session/session.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 import { SESSION_CLOSED_REASON } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
@@ -28,23 +28,20 @@ export function streamFailed(
   { failedPages, givenUp }: { failedPages: number; givenUp: boolean },
   detail: string,
 ) {
-  const { scope, emit, diagnose } = session
   const coverageReady = engine?.metrics().coverageReady
-  const code = 'PAGE_STREAM_FAILED'
-  emit({ eventVersion: 1, type: 'degraded', audience: 'diagnostic', recovered: true, code, detail })
-  diagnose(
-    'coverage-streaming-failed',
-    'Page load failed; its geometry is left out once given up',
-    {
+  sayDegraded(session, 'PAGE_STREAM_FAILED', detail, {
+    phase: 'coverage-streaming-failed',
+    message: 'Page load failed; its geometry is left out once given up',
+    context: {
       kind: 'error',
       version: 1,
       error: detail,
       failedPages,
       givenUp,
       coverageReady: coverageReady ?? null,
-      scope,
+      scope: session.scope,
     },
-  )
+  })
 }
 
 /**
