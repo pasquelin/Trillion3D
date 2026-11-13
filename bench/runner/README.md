@@ -229,9 +229,14 @@ record says its `framesToHold` and seconds. The run refuses a play whose world d
 reference's or the first play's at any capture (`BENCH_GHOST_POSES`): the bench's proof it plays a
 path the same twice, the physics worker included. A reference is the instant it is taken at: its
 capture draws no frame of the world, and the reference play says each capture's poses before and
-after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). The report's ghost section
-gives, per frame, the LDR-FLIP mean, 95th percentile and worst pixel against the reference and the
-mean inside the mask
+after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). Once the live plays are over, the
+run gives the bench lock back and prints `[bench] gpu free: …` — the line a script waits for to
+hand the GPU on — and judges on the CPU's threads (`bench/dawn/ghost/judgePool.ts`, every core but
+one, `BENCH_JUDGE_THREADS` to say fewer), each capture's pictures decoded and read by LDR-FLIP once,
+its reference once for every play, its mask once, the numbers the same bit for bit on any count of
+threads, each capture said as it is judged (`[bench] ghost judged <shot>, <k> of <n>, …`). The
+report's ghost section gives, per frame, the LDR-FLIP mean, 95th percentile and worst pixel against
+the reference and the mean inside the mask
 of what the frame uncovered (window's first frame); per path, `frame.<n>.<mean|p95|worst>` spreads
 over the frames, `window.<mean|worst>.<k>` the error inside each window's mask k frames later, the
 still views' `still.over<3|10|25>` (share of pixels whose second difference passes those levels);

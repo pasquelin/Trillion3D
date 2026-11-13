@@ -16,16 +16,15 @@ import {
   type GhostReport,
 } from '../ghost/thresholds.ts'
 import {
-  aaFloor,
   aaFloorOf,
-  judgeGhostPath,
-  judgeStill,
+  judgeGhost,
   type AaCapture,
   type AaFloor,
   type GhostPath,
   type GhostSegment,
   type GhostStill,
 } from './ghostJudge.ts'
+import { judgeThreads } from '../ghost/judgePool.ts'
 import { poseMismatches, refuseOtherWorlds } from '../truth/samePoses.ts'
 import { shotName, type TruthRecord } from '../truth/record.ts'
 import { spread } from './summary.ts'
@@ -128,37 +127,32 @@ export type GhostRun = {
   tighten: boolean
 }
 
+/** The segments of `report` a ghost run judges: those a play captured. */
+export const judgedSegments = (report: { segments: readonly GhostSegment[] }) =>
+  report.segments.filter(({ captures }) => captures.some((play) => play?.length))
+
 /**
  * The ghost block of `report`'s segments: held to `references` (`judged`), its plays refused by
  * name where one did not reach the references' world (`BENCH_GHOST_POSES`); or two live plays held
- * to each other (`aa`), a play of another world named in the block.
+ * to each other (`aa`), a play of another world named in the block. Its captures are judged on
+ * `threads` threads, each said by `say` as it is judged (`judgeGhost`).
  */
-export function ghostBlock(
+export async function ghostBlock(
   report: { segments: readonly GhostSegment[] },
   run: GhostRun,
   references: ReadonlyMap<string, TruthRecord> | null,
-): GhostBlock {
-  const segments = report.segments.filter(({ captures }) => captures.some((play) => play?.length))
+  { threads = judgeThreads(), say = (line: string) => console.error(line) } = {},
+): Promise<GhostBlock> {
+  const segments = judgedSegments(report)
   const held = run.mode === 'judged' ? references : null
   if (held) for (const { captures } of segments) refuseOtherWorlds(captures, held)
-  const paths = held
-    ? segments
-        .filter(({ stand }) => !stand)
-        .map((segment) =>
-          judgeGhostPath(segment, held, {
-            folder: run.folder,
-            name: shotName(segment.name),
-            count: KEPT_FRAMES,
-          }),
-        )
-    : []
-  const stills = segments.filter(({ stand }) => stand).map(judgeStill)
+  const keep = { folder: run.folder, name: shotName, count: KEPT_FRAMES }
+  const { paths, stills, aa } = await judgeGhost(segments, held, keep, { threads, say })
   const numbers = ghostNumbersOf(paths, stills)
   const medians = Object.fromEntries(
     Object.entries(numbers).map(([name, { median }]) => [name, median]),
   )
   const [first] = references?.values() ?? []
-  const aa = segments.flatMap(aaFloor)
   return {
     mode: run.mode,
     reference: first

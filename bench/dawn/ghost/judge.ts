@@ -6,11 +6,12 @@
 // here and handed back; a path keeps only the numbers (`JudgedFrame`), never a map a frame.
 import { mean, summaryOf } from '../../../packages/math/src/scalar/quantile.ts'
 import {
-  flipMap,
-  flipMean,
+  flipBetween,
+  flipImage,
   mapMeanIn,
   mapQuantile,
   mapWorst,
+  type FlipImage,
 } from '../../runner/references/flip.ts'
 
 /** An 8-bit RGBA picture, rows top first: what `decodePng` gives. */
@@ -34,7 +35,7 @@ export interface ShotError extends ShotNumbers {
 }
 
 /** Refuses a picture that is not of `reference`'s size. */
-function sameSize(reference: Picture, what: string, other: Picture) {
+export function sameSize(reference: Picture, what: string, other: Picture) {
   if (other.width !== reference.width || other.height !== reference.height)
     throw new Error(
       `BENCH_GHOST_SIZE: a ${what} of ${other.width}×${other.height} against a reference of ${reference.width}×${reference.height}`,
@@ -53,15 +54,28 @@ export function judgeShot(
     { width, height } = reference
   sameSize(reference, 'live picture', live)
   if (settled) sameSize(reference, 'settled picture', settled)
+  const read = (picture: Picture) => flipImage(picture.rgba, width, height)
+  return judgeRead(read(live), read(reference), { settled: settled && read(settled), mask })
+}
+
+/** `judgeShot` of pictures LDR-FLIP has read (`flipImage`): a reference read once for every play
+ *  held to it, a play's picture read once for the reference and for the plays held to it. */
+export function judgeRead(
+  live: FlipImage,
+  reference: FlipImage,
+  options: { settled?: FlipImage; mask?: Uint8Array | null } = {},
+): ShotError {
+  const { settled, mask } = options,
+    { width, height } = reference
   if (mask && mask.length !== width * height)
     throw new Error(`BENCH_GHOST_SIZE: a mask of ${mask.length} pixels on ${width}×${height}`)
-  const map = flipMap(reference.rgba, live.rgba, width, height)
+  const map = flipBetween(reference, live)
   return {
     mean: mean(map),
     p95: mapQuantile(map, 0.95),
     worst: mapWorst(map),
     inMask: mask ? mapMeanIn(map, mask) : null,
-    settledMean: settled ? flipMean(reference.rgba, settled.rgba, width, height) : null,
+    settledMean: settled ? mean(flipBetween(reference, settled)) : null,
     map,
   }
 }

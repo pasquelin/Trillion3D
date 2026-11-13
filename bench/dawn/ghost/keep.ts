@@ -83,6 +83,9 @@ export interface HeldMap {
   mean: number
   map: Float32Array
   mask: Uint8Array | null
+  /** The frame's live picture and its reference, where offered: what a kept frame shows, never
+   *  decoded again. */
+  pictures?: { live: Picture; reference: Picture }
 }
 
 /** The maps and masks of the `count` worst frames of a path as it plays (`worseFirst`): a map
@@ -96,9 +99,15 @@ export class WorstMaps {
     this.count = count
   }
 
-  /** Frame `frame`'s error and mask: held while it is among the worst. */
-  offer(frame: number, error: ShotError, mask: Uint8Array | null = null) {
-    this.kept.push({ frame, mean: error.mean, map: error.map, mask })
+  /** Frame `frame`'s error and mask, and its pictures where given: held while it is among the
+   *  worst. */
+  offer(
+    frame: number,
+    error: ShotError,
+    mask: Uint8Array | null = null,
+    pictures?: HeldMap['pictures'],
+  ) {
+    this.kept.push({ frame, mean: error.mean, map: error.map, mask, ...(pictures && { pictures }) })
     this.kept.sort(worseFirst)
     if (this.kept.length > this.count) this.kept.pop()
   }

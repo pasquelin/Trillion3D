@@ -3,24 +3,16 @@
 // window's first frame read over the eight after it (`../ghost/windows.ts`), the worst frames of
 // the first play kept as pictures (`../ghost/keep.ts`); each still view's frames held to one
 // another (`../ghost/flicker.ts`); and, with two plays or more, what they differ by — pixels, and
-// the image error of each play's capture held to the first's (the A/A floor). One frame decoded at
-// a time: a path holds no map a frame.
-import { readFileSync } from 'node:fs'
-import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
+// the image error of each play's capture held to the first's (the A/A floor). Every capture is
+// judged once, on the judge's threads (`../ghost/judgePool.ts`): each picture decoded and read once,
+// a reference once for every play, a mask once; each capture said as it is judged.
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
-import {
-  judgePath,
-  judgeShot,
-  type JudgedFrame,
-  type PathError,
-  type Picture,
-} from '../ghost/judge.ts'
-import { disocclusionMask } from '../ghost/disocclusion.ts'
+import { judgePath, type JudgedFrame, type PathError } from '../ghost/judge.ts'
+import type { CaptureJob, CaptureResult, DepthRecord } from '../ghost/judgeJob.ts'
+import { judgeInOrder } from '../ghost/judgePool.ts'
 import { DisocclusionWindows, type WindowErrors } from '../ghost/windows.ts'
-import { stillFlicker, type FlickerShares } from '../ghost/flicker.ts'
+import { FlickerCounts, type FlickerShares } from '../ghost/flicker.ts'
 import { keepWorst, WorstMaps } from '../ghost/keep.ts'
-import { readDepthView } from '../truth/depthView.ts'
 import type { Capture } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
 
@@ -46,8 +38,6 @@ export interface GhostStill {
   plays: FlickerShares[]
 }
 
-const picture = (path: string): Picture => decodePng(readFileSync(path))
-
 /** Each play's captures of `segment`, in frame order: every play captured the same frames. */
 function framesOf(segment: GhostSegment) {
   const plays = segment.captures.map((play) =>
@@ -70,81 +60,9 @@ function referenceOf(references: ReadonlyMap<string, TruthRecord>, shot: string)
   return record
 }
 
-/** The disocclusion mask of frame `frame` against the frame before it, both references keeping
- *  their depth (a window's first frame); `null` elsewhere. */
-function maskOf(now: TruthRecord, before: TruthRecord | undefined, size: Picture) {
-  if (!now.depth || !now.camera || !before?.depth || !before.camera) return null
-  const { width, height } = size
-  return disocclusionMask(
-    readDepthView(now.depth, now.camera, width, height),
-    readDepthView(before.depth, before.camera, width, height),
-  )
-}
-
-/**
- * `segment`'s captures held to `references`, frame by frame, every play at once so each reference
- * is decoded once: per play the per-frame numbers, the path's spread and its windows, a window
- * opened where a frame's reference and the one before keep their depth. The `count` worst frames
- * of the first play are kept under `folder`, its live picture, the reference, the error map and the
- * mask (`keepWorst`).
- */
-export function judgeGhostPath(
-  segment: GhostSegment,
-  references: ReadonlyMap<string, TruthRecord>,
-  keep: { folder: string; name: string; count: number },
-): GhostPath {
-  const plays = framesOf(segment)
-  const windows = plays.map(() => new DisocclusionWindows())
-  const judged: JudgedFrame[][] = plays.map(() => [])
-  const worst = new WorstMaps(keep.count)
-  let before: { frame: number; record: TruthRecord } | null = null
-  for (const [at, { shot, frame = at }] of (plays[0] ?? []).entries()) {
-    const record = referenceOf(references, shot)
-    const reference = picture(record.image)
-    const previous = before?.frame === frame - 1 ? before.record : undefined
-    const mask = maskOf(record, previous, reference)
-    plays.forEach((play, p) => {
-      const { map, ...error } = judgeShot(picture(play[at].path), reference, { mask })
-      windows[p].add(frame, map, mask)
-      if (p === 0) worst.offer(frame, { ...error, map }, mask)
-      judged[p].push({ frame, error })
-    })
-    before = { frame, record }
-  }
-  const kept = keepWorst(
-    keep.folder,
-    keep.name,
-    worst.held().map(({ frame, map, mask }) => {
-      const capture = plays[0].find((each) => each.frame === frame)!
-      const reference = picture(referenceOf(references, capture.shot).image)
-      return { frame, live: picture(capture.path), reference, map, mask }
-    }),
-    keep.count,
-  )
-  return {
-    segment: segment.name,
-    plays: judged.map((frames, p) => ({
-      frames,
-      path: judgePath(frames),
-      windows: windows[p].result(),
-    })),
-    kept,
-  }
-}
-
-/** A still view's flicker in each play: its frames decoded one at a time, in order. */
-export function judgeStill(segment: GhostSegment): GhostStill {
-  return {
-    segment: segment.name,
-    plays: framesOf(segment).map((play) =>
-      stillFlicker(
-        (function* () {
-          for (const { path } of play) yield picture(path)
-        })(),
-      ),
-    ),
-  }
-}
+/** A reference's depth, where its record keeps one (a window's first frame, the frame before it). */
+const depthOf = (record: TruthRecord | undefined): DepthRecord | null =>
+  record?.depth && record.camera ? { depth: record.depth, camera: record.camera } : null
 
 /** What one capture of the plays past the first differs from the first play's by, each play's in
  *  turn: its pixels that differ, and the image error of its picture held to the first's
@@ -156,28 +74,130 @@ export interface AaCapture {
   p95: number[]
 }
 
-/** What two plays of one path differ by, a capture at a time: per camera, each play past the
- *  first held to the first — 0 expected, the floor any other difference stands on. A picture equal
- *  to the first's has no error map to draw: its error is 0. */
-export function aaFloor(segment: GhostSegment): AaCapture[] {
+/** How a judged capture is read back: its segment's, and its frame. */
+type Reader = (result: CaptureResult, frame: number) => void
+
+/**
+ * The capture jobs of `segment` (`CaptureJob`) and the reader of their results: a moving segment
+ * held to `references` (`judged`) — per play its frames, its windows, the first play's worst frames
+ * kept under `keep` — or a still view's flicker; with two plays or more, the A/A floor (`aa`).
+ * `finish` gives the segment's path or still, once its last capture is read.
+ */
+function segmentJudge(
+  segment: GhostSegment,
+  references: ReadonlyMap<string, TruthRecord> | null,
+  keep: { folder: string; name: string; count: number },
+  aa: AaCapture[],
+) {
   const plays = framesOf(segment)
-  if (plays.length < 2) return []
-  return plays[0].map(({ shot, path }, at) => {
-    const first = picture(path)
-    const held = plays.slice(1).map((play) => {
-      const other = picture(play[at].path)
-      const { differentPixels } = compareImages(first.rgba, other.rgba, { alpha: false })
-      if (differentPixels === 0) return { differing: 0, mean: 0, p95: 0 }
-      const { mean, p95 } = judgeShot(other, first)
-      return { differing: differentPixels, mean, p95 }
-    })
+  // A still view is held to itself, never to a reference.
+  const held = segment.stand ? null : references
+  const judged = held !== null
+  const windows = plays.map(() => new DisocclusionWindows())
+  const frames: JudgedFrame[][] = plays.map(() => [])
+  const flicker = plays.map(() => new FlickerCounts())
+  const worst = new WorstMaps(keep.count)
+  let before: { frame: number; record: TruthRecord } | null = null
+  // A capture's frame, its place in the segment where a run file older than frames names none.
+  const frameAt = (at: number) => plays[0][at].frame ?? at
+  const jobs = (plays[0] ?? []).map(({ shot }, at): CaptureJob => {
+    const frame = frameAt(at)
+    const lives = plays.map((play) => play[at].path)
+    if (!held) return { shot, lives, pictures: !!segment.stand }
+    const record = referenceOf(held, shot)
+    const now = depthOf(record),
+      then = depthOf(before?.frame === frame - 1 ? before.record : undefined)
+    before = { frame, record }
     return {
       shot,
-      differing: held.map(({ differing }) => differing),
-      mean: held.map(({ mean }) => mean),
-      p95: held.map(({ p95 }) => p95),
+      lives,
+      reference: { image: record.image, ...(now && then && { depths: { now, before: then } }) },
     }
   })
+  const read: Reader = (result, frame) => {
+    if (judged)
+      result.judged.forEach(({ map, ...error }, p) => {
+        windows[p].add(frame, map, result.mask)
+        if (p === 0) worst.offer(frame, { ...error, map }, result.mask, result.kept ?? undefined)
+        frames[p].push({ frame, error })
+      })
+    if (segment.stand) result.pictures!.forEach((picture, p) => flicker[p].add(picture))
+    if (plays.length > 1)
+      aa.push({
+        shot: result.shot,
+        differing: result.aa.map(({ differing }) => differing),
+        mean: result.aa.map(({ mean }) => mean),
+        p95: result.aa.map(({ p95 }) => p95),
+      })
+  }
+  const finish = (): GhostPath | GhostStill | null => {
+    if (segment.stand)
+      return { segment: segment.name, plays: flicker.map((counts) => counts.result()) }
+    if (!judged) return null
+    const kept = keepWorst(
+      keep.folder,
+      keep.name,
+      worst.held().map(({ frame, map, mask, pictures }) => ({ frame, ...pictures!, map, mask })),
+      keep.count,
+    )
+    return {
+      segment: segment.name,
+      plays: frames.map((judgedFrames, p) => ({
+        frames: judgedFrames,
+        path: judgePath(judgedFrames),
+        windows: windows[p].result(),
+      })),
+      kept,
+    }
+  }
+  return { jobs, frames: jobs.map((_, at) => frameAt(at)), read, finish }
+}
+
+/** What the judge says of a capture as it is judged: its place, each play's mean against the
+ *  reference, each play past the first's against the first's, the seconds since the judge began. */
+function judgedLine(result: CaptureResult, at: number, total: number, started: number) {
+  const means = (values: number[]) => values.map((value) => value.toFixed(4)).join(' ')
+  return [
+    `[bench] ghost judged ${result.shot}, ${at + 1} of ${total}`,
+    ...(result.judged.length ? [`plays ${means(result.judged.map(({ mean }) => mean))}`] : []),
+    ...(result.aa.length ? [`A/A ${means(result.aa.map(({ mean }) => mean))}`] : []),
+    `${((performance.now() - started) / 1000).toFixed(1)} s`,
+  ].join(', ')
+}
+
+/**
+ * `segments` judged: the moving ones held to `references` where given (`GhostPath`), the still
+ * views to themselves (`GhostStill`), and the A/A floor of each capture with two plays or more —
+ * every capture on `threads` threads, said by `say` as it is judged, in the captures' order.
+ */
+export async function judgeGhost(
+  segments: readonly GhostSegment[],
+  references: ReadonlyMap<string, TruthRecord> | null,
+  keep: { folder: string; name: (segment: string) => string; count: number },
+  { threads, say }: { threads: number; say: (line: string) => void },
+) {
+  const aa: AaCapture[] = []
+  const judges = segments.map((segment) =>
+    segmentJudge(segment, references, { ...keep, name: keep.name(segment.name) }, aa),
+  )
+  const order = judges.flatMap((judge) => judge.jobs.map((job, k) => ({ judge, job, k })))
+  const started = performance.now()
+  await judgeInOrder(
+    order.map(({ job }) => job),
+    threads,
+    (result, at) => {
+      const { judge, k } = order[at]
+      judge.read(result, judge.frames[k])
+      say(judgedLine(result, at, order.length, started))
+    },
+  )
+  const found = judges.map((judge) => judge.finish())
+  return {
+    paths: found.filter((one): one is GhostPath => !!one && 'kept' in one),
+    stills: found.filter((one): one is GhostStill => !!one && !('kept' in one)),
+    aa,
+    captures: order.length,
+  }
 }
 
 /** The floor of a measure, one number of the plays' captures held to the first (`AaCapture`): its
