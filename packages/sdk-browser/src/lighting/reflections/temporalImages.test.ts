@@ -57,6 +57,8 @@ interface Run {
   turn?: number
   /** The most of the 3 × 3 resolved round the pixel, in red (the box's own bound, 0.6, by default). */
   high?: number
+  /** The device depth the mirror moved by itself since the last image (`temporalOwnDepth`, none by default). */
+  ownDepth?: number
 }
 const unit = (a: number[]) => a.map((v) => v / Math.hypot(...a))
 
@@ -66,7 +68,7 @@ const unit = (a: number[]) => a.map((v) => v / Math.hypot(...a))
 function stored(rough: number, hit: number, surface: number, run: Run = {}) {
   const { moved = false, known = true, shift = [0, 0, 0], loads = [] } = run
   const { missing = () => false, occluded = () => false, straight = false, bias = 0 } = run
-  const { nearer = 0.5, still = false, reads = [], facing = 1, turn = 0, high = 0.6 } = run
+  const { nearer = 0.5, still = false, reads = [], facing = 1, turn = 0, high = 0.6, ownDepth = 0 } = run
   const HISTORY = {}
   const texel = ([x]: number[]): Texel => [
     x! <= 18 ? hit : surface,
@@ -105,7 +107,7 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
     ),
     interleavedGradientNoise: () => 0.5,
     temporalOwnMotion: () => [0, 0],
-    temporalOwnDepth: () => 0,
+    temporalOwnDepth: () => ownDepth,
     temporalIn: {},
     textureLoad: (texture: object, at: number[]) =>
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at)) : [0, 0, 0, 0],
@@ -260,4 +262,9 @@ test('a mirror’s history is held within the least and the most of the 3 × 3 r
   assert.ok(stored(0, 2.5, 3, { high: 2 }).light[0]! <= 2)
   // A lobe of 0.05: the mean ± the extent, 0.6, as before: 0.6 + (0.5 − 0.6) / 3.75.
   near(stored(0.05, 1.5, 2.5, { high: 2 }).light[0]!, 0.6 - 0.1 / 3.75, 'a rough lobe')
+})
+
+test('a mirror that moved by itself in depth holds its hit’s texels to its plane where the last image held it: its own step moves what is expected', () => {
+  // The mirror a unit of depth nearer since the last image, every texel holding it at 9: the hit's kept, at the centre, 0.5.
+  near(stored(0.02, 0.5, 0.9, { ownDepth: 1, nearer: 0.9, occluded: () => true }).light[0]!, 0.5, 'its step')
 })
