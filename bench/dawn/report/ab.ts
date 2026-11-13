@@ -9,36 +9,15 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
 import { compare, type Comparison } from './abStats.ts'
-import { childArgs } from '../runs/childArgs.ts'
 import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
-import { playChild } from '../runs/playChild.ts'
-import { benchEngine, engineName } from '../page/engineRoot.ts'
+import { engineName } from '../page/engineRoot.ts'
+import { abSides, playSide } from './abSides.ts'
 import { heldAny, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { judgeShots } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
 import { truthSection } from '../truth/truthText.ts'
-
-/** One play of `root`'s engine on `page`: its numbers. A verdict reads times, so no image is taken, none left behind
- *  — unless `report` names where the play's images go (`abImages`). */
-function play(options: BenchOptions, page: string, root: string, report: string, images = false) {
-  return playChild(
-    [
-      page,
-      '--scenario',
-      options.scenarioArg,
-      '--engine',
-      root,
-      ...childArgs(process.argv.slice(2)),
-      ...(images ? [] : ['--no-capture']),
-    ],
-    {},
-    report,
-    `BENCH_AB: a play of ${root}`,
-    options.timeoutS,
-  )
-}
 
 /** A segment's comparison, or why it has none — a verdict lost on one segment is not the others' —;
  *  the rounds it read, and the plays of each side, A's then B's, that held a frame of it empty,
@@ -160,10 +139,11 @@ export async function abTest(
     throw new Error(`BENCH_AB: the scenario ${options.scenario.name} measures no segment`)
   const out = measureOutput('bench-gpu')
   mkdirSync(out, { recursive: true })
-  // Each side a checkout, or a commit exported for the run; `--dirty` is a checkout's alone.
-  const engines = sides.map((side) => benchEngine(side, { dirty: options.dirtyOk, dirtyOk: false }))
+  const stem = join(out, `${stamp()}-ab-${options.name}`)
+  // Each side's engine and page, the one scenario every play reads (`abSides`).
+  const played = abSides(options, sides, stem)
+  const { engines } = played
   const [a, b] = engines.map(({ root }) => root)
-  const page = options.file
   const plays = { a: [] as BenchPlay[], b: [] as BenchPlay[] }
   // A play that fails ends the rounds, not the verdict: the rounds both sides finished are kept.
   let stopped = ''
@@ -171,17 +151,12 @@ export async function abTest(
     // The order flips every round: neither side always runs first on a cold GPU.
     for (const side of round % 2 ? (['b', 'a'] as const) : (['a', 'b'] as const)) {
       console.error(`ab: round ${round + 1}/${rounds}, ${side.toUpperCase()}`)
+      const report = join(out, `${stamp()}-ab-${side}${round + 1}.json`)
       try {
-        plays[side].push(
-          await play(
-            options,
-            page,
-            side === 'a' ? a : b,
-            join(out, `${stamp()}-ab-${side}${round + 1}.json`),
-            !!truths,
-          ),
-        )
+        plays[side].push(await playSide(options, played, side === 'a' ? 0 : 1, report, !!truths))
       } catch (error) {
+        // A page that moved while the run played ends it: the rounds would measure the edit.
+        if ((error as Error).message.startsWith('BENCH_INPUT_MOVED')) throw error
         stopped = `round ${round + 1} stopped: ${(error as Error).message}`
         break rounds
       }
@@ -193,12 +168,15 @@ export async function abTest(
   const results = compareRounds(plays.a, plays.b, least)
   const judged = truths ? sideTruths(plays, truths) : []
   const named: [string, string] = [engineName(engines[0]), engineName(engines[1])]
-  const text = [abText(options, named, results, done, least, stopped), ...judged].join('\n')
-  const stem = join(out, `${stamp()}-ab-${options.name}`)
+  const text = [
+    abText(options, named, results, done, least, stopped, played.inputs),
+    ...judged,
+  ].join('\n')
   writeFileSync(`${stem}.md`, text)
+  const inputs = played.inputs
   writeFileSync(
     `${stem}.json`,
-    JSON.stringify({ sides: [a, b], engines, rounds: done, stopped, least, results }, null, 1),
+    JSON.stringify({ sides: [a, b], engines, inputs, rounds: done, stopped, least, results }, null, 1),
   )
   return { stem, text, results }
 }
@@ -213,12 +191,14 @@ export function abText(
   rounds: number,
   least: number,
   stopped: string,
+  inputs: readonly string[] = [],
 ) {
   return [
     `# A/B — ${options.name}, scenario ${options.scenario.name}`,
     '',
     `A: ${sides[0]}`,
     `B: ${sides[1]}`,
+    ...inputs,
     ...(stopped ? [`STOPPED EARLY — ${stopped}`, ''] : []),
     `${rounds} rounds played, the two sides alternating; a segment's verdict reads the difference B − A (negative: B is faster) of each round where neither side held a frame of the segment empty, read none of its frames whole or drew none of it — \`rounds\`: those read, of those played, and the plays of each side that held one (\`held\`), read no frame whole (\`no whole frame\`, their doubts say why) or drew none, its still image held (\`drew none\`), their rounds left out —, its mean and 95 % interval. A gain or a loss needs an interval holding no zero and a mean past ${ms(least, 3)} ms; else noise.`,
     '',
@@ -250,50 +230,4 @@ export function abText(
     ),
     '',
   ].join('\n')
-}
-
-/**
- * `--ab-images`: one play of each engine, its images kept — the same scenario, the clock frozen while the
- * pages load (`settleLoading`) and the same frames asked for on both sides, so the two sides' images
- * are the same views, to the extent the engines are deterministic (a noise or a dither the two seed alike) — in `<dir>/a` and `<dir>/b`, under the same names. The pairs are read by
- * `.mesure/chef/abImages.ts`. The frame times of the two plays are listed, one play each: a gain
- * is read by the rounds (`abTest`), not by these.
- */
-export async function abImages(options: BenchOptions, sides: [string, string]) {
-  if (options.noCapture || options.cpuProfile)
-    throw new Error('BENCH_AB: --ab-images takes images: not with --no-capture or --cpu-profile')
-  if (!options.scenario.segments.some((segment) => segment.capture))
-    throw new Error(`BENCH_AB: the scenario ${options.scenario.name} captures no segment`)
-  const engines = sides.map((side) => benchEngine(side, { dirty: options.dirtyOk, dirtyOk: false }))
-  const dir = join(measureOutput('bench-gpu'), `${stamp()}-ab-images-${options.name}`)
-  const plays = new Map<string, BenchPlay>()
-  for (const [k, side] of (['a', 'b'] as const).entries()) {
-    const { root } = engines[k]
-    mkdirSync(join(dir, side), { recursive: true })
-    console.error(`ab-images: ${side.toUpperCase()}`)
-    // The images are named after the report: `play-<segment>.png` in the side's folder, the same on both.
-    const done = await play(options, options.file, root, join(dir, side, 'play.json'), true)
-    plays.set(side, done)
-  }
-  const rows = plays.get('a')!.segments.map((segment) => {
-    const other = plays.get('b')!.segments.find((s) => s.name === segment.name)
-    return [
-      segment.name,
-      ms(segment.numbers.gpuMs?.median ?? Number.NaN),
-      ms(other?.numbers.gpuMs?.median ?? Number.NaN),
-    ]
-  })
-  const text = [
-    `# A/B images — ${options.name}, scenario ${options.scenario.name}`,
-    '',
-    `A: ${engineName(engines[0])}`,
-    `B: ${engineName(engines[1])}`,
-    '',
-    table(['segment', 'A ms', 'B ms'], rows),
-    '',
-    `Images: ${dir}/a and ${dir}/b. Compare: node .mesure/chef/abImages.ts ${dir}/a ${dir}/b`,
-    '',
-  ].join('\n')
-  writeFileSync(`${dir}/ab-images.md`, text)
-  return { dir, text }
 }

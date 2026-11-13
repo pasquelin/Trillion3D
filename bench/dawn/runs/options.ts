@@ -162,6 +162,9 @@ export function benchOptions(args = process.argv.slice(2)) {
     rounds,
     least,
     scenarioArg: values.scenario,
+    /** The page as the run names it — a bench scene's name, or a path —, which each side of an A/B
+     *  finds in its own tree (`runInputs.ts`, `sidePage`). */
+    pageArg: page,
     dissectSegment: values['dissect-segment'],
     childReport: values['child-report'],
   }
