@@ -1,7 +1,7 @@
 import { wholeBuffer } from '../../gpu/core/computeBindings.ts'
-import { CLIP_BLOCK } from './clipmapBlock.ts'
+import { CLIP_BLOCKS_BYTES } from './clipmapBlock.ts'
 import { CULL_BLOCK } from './cullWgsl.ts'
-import { MIP_BLOCK } from './mipWgsl.ts'
+import { MIP_BLOCKS_BYTES } from './mipWgsl.ts'
 import type { GlobalPipelines } from './globalPipelines.ts'
 import type { GlobalResources } from './globalResources.ts'
 
@@ -113,7 +113,7 @@ function cacheGroups(
     own: cache === 'static' ? tables.static : tables.full,
     below: cache === 'full' && tables.combined ? tables.static : tables.unusedRead,
     combined: cache === 'full' && tables.combined ? tables.combined : undefined,
-    clip: { buffer: res.blocks, size: CLIP_BLOCK.words * 4 },
+    clip: { buffer: res.blocks, size: CLIP_BLOCKS_BYTES },
     atlas: res.textured ? view(res.atlasTexture) : wholeBuffer(res.atlas),
   }
   return { ...composeGroups(binds), ...coverageGroups(binds) }
@@ -122,7 +122,7 @@ function cacheGroups(
 /** The groups of the list passes: each binds, as its arguments, a buffer that none of its dispatches
  *  is made by — the arguments of the updates, those of the return, a buffer unused. */
 function listGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalResources) {
-  const clip = { buffer: res.blocks, size: CLIP_BLOCK.words * 4 }
+  const clip = { buffer: res.blocks, size: CLIP_BLOCKS_BYTES }
   const make = (args: GPUBuffer, label: string) =>
     device.createBindGroup({
       label,
@@ -143,7 +143,7 @@ function listGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalRe
 
 /** The mip's groups: the first reads the page tables and writes the mip, the next two alternate. */
 function mipGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalResources) {
-  const block = { buffer: res.mipBlocks, size: MIP_BLOCK.words * 4 }
+  const block = { buffer: res.mipBlocks, size: MIP_BLOCKS_BYTES }
   const make = (from: GPUTexture, to: GPUTexture, label: string) =>
     device.createBindGroup({
       label,
@@ -174,7 +174,7 @@ export function createGlobalGroups(
   res: GlobalResources,
 ) {
   const { layouts } = pipelines
-  const clip = { buffer: res.blocks, size: CLIP_BLOCK.words * 4 }
+  const clip = { buffer: res.blocks, size: CLIP_BLOCKS_BYTES }
   const objects = res.objects!
   return {
     cull: device.createBindGroup({

@@ -2,6 +2,7 @@ import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR,
+  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS,
   GLOBAL_DISTANCE_FIELD_PAGE_GROUP_NUM,
   GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION,
   GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS,
@@ -11,9 +12,15 @@ import { ATLAS_OFFSET_WGSL } from './atlasFetchWgsl.ts'
 import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL } from './clipmapBlock.ts'
 
 /**
- * WHAT THE PASSES OF THE GLOBAL DISTANCE FIELD SHARE: the clipmap's block, the words of a page table
- * and of a page tile, the way a page of the grid finds its place in the page table and its cell of the
- * culling grid its header, and the walk of the placements of that cell (`objectTileWalk`).
+ * WHAT THE PASSES OF THE GLOBAL DISTANCE FIELD SHARE: the blocks of the clipmaps a pass updates, the
+ * words of a page table and of a page tile, the way a page of the grid finds its place in the page
+ * table and its cell of the culling grid its header, and the walk of the placements of that cell
+ * (`objectTileWalk`).
+ *
+ * A pass binds the blocks of every clipmap it updates as one array (`clips`, by their rank in the
+ * pass), and one dispatch of each stage serves them all: a thread takes the block of its clipmap as
+ * `clip`, which every function below reads — a tile of the lists the clipmaps share names its
+ * clipmap's rank in its top byte (`packRankTile`, `takeTile`).
  *
  * A page table holds a word for each page of a clipmap, the clipmaps one above the other: the page's
  * index in the atlas in the low 24 bits, the top bit set where it carries coverage, all ones where no page
@@ -28,13 +35,16 @@ const COMMON = {
   GDF_PAGE_GROUPS: GLOBAL_DISTANCE_FIELD_PAGE_GROUP_NUM,
   GDF_FREE_ALLOCATOR: CONTROL.freeAllocator,
   GDF_RETURN_ALLOCATOR: CONTROL.returnAllocator,
+  GDF_PAGE_TILES: CONTROL.pageTiles,
+  GDF_CELL_TILES: CONTROL.cellTiles,
+  GDF_COMPOSED_TILES: CONTROL.composedTiles,
   CULL_FACTOR: GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR,
   FLAG_PARENT: CLIP_FLAG_PARENT,
 }
 
 const CLIP_STRUCT_WGSL = wgslBlock('CLIP_STRUCT_WGSL', [], `\n${CLIP_BLOCK.wgsl}`)
 
-/** The shared declarations, the clipmap's block bound at `binding` of `group`. */
+/** The shared declarations, the blocks of the pass's clipmaps bound at `binding` of `group`. */
 export function clipmapCommonWgsl(group: number, binding: number) {
   return wgslBlock(
     `CLIPMAP_COMMON_WGSL ${group} ${binding}`,
@@ -44,7 +54,8 @@ ${wgslConsts(COMMON)}
 const GDF_INVALID_PAGE=0xFFFFFFFFu;
 const GDF_COVERAGE_BIT=0x80000000u;
 const GDF_PAGE_BORDER=0.5;
-@group(${group}) @binding(${binding}) var<uniform> clip:DfClip;
+@group(${group}) @binding(${binding}) var<uniform> clips:array<DfClip,${GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS}>;
+var<private> clip:DfClip;
 struct GdfPage{index:u32,valid:bool,coverage:bool}
 fn packGdfPage(p:GdfPage)->u32{
  if(!p.valid){return GDF_INVALID_PAGE;}
@@ -55,6 +66,13 @@ fn unpackGdfPage(packed:u32)->GdfPage{
 }
 fn unpackTile(packed:u32)->vec3u{return vec3u(packed&0xFFu,(packed>>8u)&0xFFu,(packed>>16u)&0xFFu);}
 fn packTile(grid:vec3u)->u32{return grid.x|(grid.y<<8u)|(grid.z<<16u);}
+/** A tile of the lists a pass's clipmaps share: the tile, its clipmap's rank in the pass in the top byte. */
+fn packRankTile(grid:vec3u,rank:u32)->u32{return packTile(grid)|(rank<<24u);}
+/** The tile of the list word \`packed\`, its clipmap's block taken as \`clip\`. */
+fn takeTile(packed:u32)->vec3u{
+ clip=clips[packed>>24u];
+ return unpackTile(packed);
+}
 fn pageTableCoord(grid:vec3u)->vec3i{
  let centre=vec3f(grid)*clip.pageToPageScale+clip.pageToPageBias;
  let uv=fract(centre*clip.uvAddMul.w+clip.uvAddMul.xyz);
