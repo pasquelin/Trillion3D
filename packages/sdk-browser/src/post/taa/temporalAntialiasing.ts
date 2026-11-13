@@ -144,12 +144,12 @@ async function createTargets(
  * as `run` executes it (the pass's `execution` by default), and the resolve where the history is
  * larger than the display, which writes the half-size image when `half`. Returns the image
  * composition reads: the written colour, half-size image and display layers. A frame whose blends
- * carry no responsiveness or translucency reads the `standIns`.
+ * carry no responsiveness, translucency, layers' motion or distortion reads the `standIns`.
  */
 function createTaaEncoding(
   { analysis, update, history }: Pick<Targets, 'analysis' | 'update' | 'history'>,
   execution: TaaExecution,
-  standIns: { responsive: GPUTextureView; translucency: GPUTextureView },
+  standIns: Omit<ReturnType<typeof createStandIns>, 'destroy'>,
 ) {
   // The analysis, the update and the resolve follow one another: one compute pass unless timed.
   const steps = new ComputeRun()
