@@ -2,10 +2,11 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { drawnFor, drawsLoopFrame, postedTask } from '../scheduling.ts'
 
 /**
- * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
+ * Frames whose feedback the loop asks at once: the readback slots the cut alternates between
  * (`DAG_READBACK_SLOTS`), one number. Frame n+1 is encoded while the GPU still runs frame n, so a
- * frame costs max(CPU, GPU) rather than their sum. Two: the CPU of one frame hides behind the GPU of the one before, a third would
- * hide nothing more and only age the input and every feedback by one frame.
+ * frame costs max(CPU, GPU) rather than their sum. Two: the CPU of one frame hides behind the GPU
+ * of the one before. The loop may begin a third or a fourth while answers are on their way
+ * (`../loop/deviceAccount.ts` `saturated`): those ask no feedback.
  */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
 
