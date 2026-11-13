@@ -27,6 +27,9 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
+    BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost      # a path's references
+    BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost-from <dir> [--ghost-tighten]
+    BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost-aa   # two plays, one world
     pnpm run test:gpu                  # the GPU proofs on Dawn (bench/dawn/proofs.ts)
     pnpm run test:chrome               # the proofs Dawn cannot run, in Chrome
 
@@ -158,6 +161,39 @@ truths before any play, refuses one drawn for another page, scenario, display or
 per camera the mean LDR-FLIP of each play against its truth, their median and the spread between plays
 (the A/A spread a change must pass; n/a with one play), beside the truth's commit: judge a change
 against the truth of its base commit, drawn on the same display and `--features-off`.
+
+**The ghost measure** (#1598: `bench/dawn/runs/shots.ts`, `report/ghostRun.ts`, the judge
+`bench/dawn/ghost/`): how much the live image keeps a memory of what moved. A path is played twice at
+a fixed step and seed. `--ghost` plays it once in the engine's reference mode at the play's own
+quality (`BENCH_QUALITY`, required by every ghost run, so the two plays draw one level) and settings
+(`BENCH_WORLD`), render scale 1, 64 samples a pixel, no history of the image: at each frame its plan
+captures, the world stands and the reference of that instant is written with its record — the
+world's poses (`capture/poses.ts`), the camera, and at each window's first frame and the one before
+it the engine's opaque depth in metres (`capture/depth.ts`, read from its target at 32 bits, no
+engine change) — under `.mesure/ghost/<page>-<scenario>/<display>/<commit>`, kept and reused by
+every later live play of the path on that display. `--ghost-from <dir>` plays it live
+(`--repeat`, `--scale page`) and holds each captured frame to the reference of the same instant;
+`--ghost-aa` holds two live plays to each other. A path is a scenario (`bench/dawn/runs/ghost/`,
+the mission's eight): a page's control pressed by its name at a frame (`press`: the page's own
+code runs, `bench/kit/controls.ts`), a camera turned (`camera.turns`), a still view whose world's
+clock stands (`stand`, its frames captured each, never held to a reference) settled then captured
+at the path's start and end, and the moving segment's plan (`shots`): windows of ten frames — the
+one before a disocclusion, its own and the eight after — and one frame every so many, both
+overridden by `--ghost-windows` and `--ghost-every`. A reference costs about
+`(H + 64) · t₁ + r` (the frames the view takes to hold, its samples, one frame's time at scale 1,
+the read back): the plans hold some 45 a path, about a quarter of an hour at 3131 × 2107; each
+record says its `framesToHold` and seconds. The run refuses a play whose world differs from the
+reference's or the first play's at any capture (`BENCH_GHOST_POSES`): the bench's proof it plays a
+path the same twice, the physics worker included. The report's ghost section gives, per frame, the
+LDR-FLIP mean, 95th percentile and worst pixel against the reference and the mean inside the mask
+of what the frame uncovered (window's first frame); per path, `frame.<n>.<mean|p95|worst>` spreads
+over the frames, `window.<mean|worst>.<k>` the error inside each window's mask k frames later, the
+still views' `still.over<3|10|25>` (share of pixels whose second difference passes those levels);
+each number per play, its median and spread; the first play's four worst frames kept as pictures
+(live, reference, error on a fixed scale, mask) beside the report; the A/A floor, the pixels two
+plays differ by (0 expected). The medians are held to the path's thresholds
+(`bench/dawn/runs/ghost/<page>-<scenario>.thresholds.json`), set by its first judged run, then
+failing the run by name where passed; `--ghost-tighten` lowers them to a better run, never raises.
 
 The tools beside it, each a command of its own under the same lock:
 
