@@ -101,19 +101,26 @@ const IDLE_SHARE = 0.05
 /**
  * Waits until every worker this thread started is idle — no message exchanged and under
  * `IDLE_SHARE` of the time busy over `quietMs` — or `maxMs` passed; at once when no message went
- * either way since they were last idle. Resolves to the time waited, ms.
+ * either way since they were last idle. Resolves to the time waited, ms. `whole`: a deterministic
+ * play's wait (#1598), which a worker still busy at `maxMs` ends by name (`BENCH_WORKERS`) rather
+ * than let it answer inside a frame on a slow play and before it on a fast one.
  */
-export async function settleWorkers(quietMs = 2, maxMs = 50) {
+export async function settleWorkers(quietMs = 2, maxMs = 50, whole = false) {
   if (!live.size || workerMessages() === settled) return 0
   const start = performance.now()
   let heard = workerMessages(),
-    spent = busy()
+    spent = busy(),
+    idle = false
   while (performance.now() - start < maxMs) {
     await sleep(quietMs)
     const [nowHeard, nowSpent] = [workerMessages(), busy()]
-    if (nowHeard === heard && nowSpent - spent < IDLE_SHARE * quietMs) break
+    if ((idle = nowHeard === heard && nowSpent - spent < IDLE_SHARE * quietMs)) break
     ;[heard, spent] = [nowHeard, nowSpent]
   }
+  if (whole && !idle)
+    throw new Error(
+      `BENCH_WORKERS: ${live.size} workers still busy ${(maxMs / 1000).toFixed(1)} s after the frame that asked them`,
+    )
   settled = workerMessages()
   return performance.now() - start
 }

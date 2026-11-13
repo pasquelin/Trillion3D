@@ -14,9 +14,32 @@ function standIn() {
   class GPUBuffer {}
   Object.assign(GPUBuffer.prototype, { mapAsync: ask })
   class GPUDevice {}
-  Object.assign(GPUDevice.prototype, { createComputePipelineAsync: ask })
-  return { g: { GPUBuffer, GPUDevice }, settle }
+  Object.assign(GPUDevice.prototype, {
+    createComputePipelineAsync: ask,
+    createRenderPipelineAsync: ask,
+  })
+  class GPUQueue {}
+  Object.assign(GPUQueue.prototype, { onSubmittedWorkDone: ask })
+  return { g: { GPUBuffer, GPUDevice, GPUQueue }, settle }
 }
+
+test('every ask of an answer is counted: both compiles, a map, the work done (#1598)', async () => {
+  const { g, settle } = standIn()
+  const answers = countDeviceAnswers(g)
+  const asks = [
+    [g.GPUDevice, 'createComputePipelineAsync'],
+    [g.GPUDevice, 'createRenderPipelineAsync'],
+    [g.GPUBuffer, 'mapAsync'],
+    [g.GPUQueue, 'onSubmittedWorkDone'],
+  ] as const
+  const made = asks.map(([type, name]) =>
+    (type.prototype as unknown as Record<string, () => Promise<unknown>>)[name](),
+  )
+  assert.deepEqual([answers.owed(), answers.asked()], [4, 4])
+  for (const answer of settle) answer(true)
+  await Promise.all(made)
+  assert.deepEqual([answers.owed(), answers.asked()], [0, 4], 'asked stays: the asks ever made')
+})
 
 test('an answer is owed from its ask to its settling, and the engine hears it as given', async () => {
   const { g, settle } = standIn()

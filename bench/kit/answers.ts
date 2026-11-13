@@ -33,9 +33,11 @@ function stuck(mostMs: number) {
  * Waits, in rounds, until no file read is in flight and the workers are idle: a round waits for
  * the reads in flight to land, gives them their turns, then waits for the workers; the wait ends
  * with the first round that began no read — a read that a landed one or a worker's answer asked
- * is waited for too. Throws BENCH_READS, naming this thread's reads, past `mostMs`.
+ * is waited for too. Throws BENCH_READS, naming this thread's reads, past `mostMs`. `whole`: a
+ * deterministic play's wait (#1598), which waits for the workers as long as for the reads, and
+ * ends by name past it (`settleWorkers`), where a timed play gives them 50 ms a round.
  */
-export async function settleAnswers(mostMs = ANSWERS_MOST_MS) {
+export async function settleAnswers(mostMs = ANSWERS_MOST_MS, whole = false) {
   const start = performance.now()
   const over = () => performance.now() - start > mostMs
   for (;;) {
@@ -45,7 +47,8 @@ export async function settleAnswers(mostMs = ANSWERS_MOST_MS) {
       await sleep(1)
     }
     for (let i = 0; i < LANDING_TURNS; i++) await turn()
-    await settleWorkers()
+    if (whole) await settleWorkers(2, Math.max(0, mostMs - (performance.now() - start)), true)
+    else await settleWorkers()
     if (readsInFlight() === 0 && readsBegun() === begun) return
     if (over()) throw stuck(mostMs)
   }
