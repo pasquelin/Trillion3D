@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { readGpuImage } from './readback.ts'
 import { dropCaptureRing } from './heldReadback.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const capturing = () => {
   const gpu = fakeDevice(),
@@ -50,4 +51,16 @@ test("a closing session's device lets its capture ring go at once, no timer hold
   assert.equal(gpu.destroyed.length, 1, 'its idle timer stopped: nothing destroyed twice')
   await readGpuImage(device, {} as GPUTexture, 8, 4)
   assert.equal(made().length, 2, 'a capture after makes one again')
+})
+
+test('a capture landing after its session let the ring go restarts no timer over the device', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const device = await (async () => {
+    const { device } = capturing()
+    const landing = readGpuImage(device, {} as GPUTexture, 8, 4)
+    dropCaptureRing(device)
+    await landing.catch(() => {})
+    return new WeakRef(device)
+  })()
+  assert.ok(await collectUntil(() => !device.deref()), 'no idle timer of the dropped ring names it')
 })
