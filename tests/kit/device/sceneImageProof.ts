@@ -19,6 +19,7 @@ import type {
   EngineContext,
 } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 import type { SceneEnvironment } from '../../../packages/sdk-core/src/scene/core/environment.ts'
+import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
 /** Renders a frame in an animation frame of the page, as a page draws, one at which no compile is in
@@ -128,7 +129,8 @@ export function countsStep(
  * drawn from the face-on camera (`image`); `options` complete the host context, its diagnostics go
  * to `events`. `release` gives back the engine, its canvas and the scene, and resolves with the
  * dispose; a preparation that fails releases them before it throws. `environment` is the scene's
- * (an exposure of one to read a pixel at the light it is lit with, not at the image's mean).
+ * (an exposure of one to read a pixel at the light it is lit with, not at the image's mean);
+ * `factory` builds the engine in place of the page raster's own (`engine`).
  */
 export async function sunlitEngine(
   scene: ScenePreparee,
@@ -137,16 +139,24 @@ export async function sunlitEngine(
   {
     images = 0,
     environment,
+    factory,
     ...options
-  }: Partial<EngineContext> & { images?: number; environment?: SceneEnvironment } = {},
+  }: Partial<EngineContext> & {
+    images?: number
+    environment?: SceneEnvironment
+    factory?: EngineFactory
+  } = {},
 ) {
   const sceneLights = createSceneLightStore()
   sceneLights.add(SUN)
   if (environment) sceneLights.setEnvironment(environment)
-  const { backend, canvas } = engine(scene, device, (e) => events.push(e), {
-    sceneLights,
-    ...options,
-  })
+  const { backend, canvas } = engine(
+    scene,
+    device,
+    (e) => events.push(e),
+    { sceneLights, ...options },
+    factory,
+  )
   const released = () => release(backend, canvas, scene)
   try {
     await backend.prepare()
