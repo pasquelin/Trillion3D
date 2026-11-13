@@ -123,14 +123,16 @@ fn spYoungAdd(a:SpYoungSums,b:SpYoungSums)->SpYoungSums{
  return SpYoungSums(a.light+b.light,a.back+b.back,a.rough+b.rough,a.lit+b.lit,a.sky+b.sky,a.shade+b.shade);
 }`
 
-/** What a pixel's own history adds to its sums: as many samples as it holds, of its light where its light is young and its material leaves
- *  some (`material`), of its occlusion where its occlusion is young; none where it holds nothing (its neighbours stand for it whole). */
+/** What a pixel's own history adds to its sums: as many samples as it holds, of its light (its back and its rough specular with it) where
+ *  its light is young and its material leaves some (`material`), of its occlusion where its occlusion is young; none where it holds nothing
+ *  (its neighbours stand for it whole). */
 const SP_YOUNG_OWN = `fn spYoungOwn(own:SpHeld,frames:f32,occlusionFrames:f32,light:SpYoungFootprint,shade:SpYoungFootprint,material:vec3f)->SpYoungSums{
  var sums=SpYoungSums(vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0,vec4f(0.0),0.0);
  if(own.word.w==0u){return sums;}
  if(light.young>0.0&&all(material>=vec3f(SP_YOUNG_LEAST))){
   sums.light=(frames+1.0)*spYoungTonemap(unpackLight(own.word.x)/material,light.young);
   sums.back=(frames+1.0)*spYoungTonemap(unpackLight(own.word.z),light.young);
+  sums.rough=(frames+1.0)*spYoungTonemap(unpackLight(own.word.y),light.young);
   sums.lit=frames+1.0;
  }
  if(shade.young>0.0){
@@ -212,8 +214,10 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  if(light.young>0.0&&sums.lit>0.0){
   word.x=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.light/sums.lit,light.young)*material),vec3f(0.0)),dither));
   word.z=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither));
-  // A pixel that holds nothing takes its neighbours' rough specular too; one that holds its own keeps it, which is its lobe's.
-  if(!held){word.y=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither));}
+  // The rough specular is young with the light, its history blended at the light's share: filtered as the light is. Past the roughness the probes
+  // sample (a rough road's) it is the diffuse light over pi, up to half the light of a dark rough surface; kept as written, it showed a young history's
+  // grain under and behind every moving car beside the filtered diffuse.
+  word.y=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither));
  }
  if(shade.young>0.0&&sums.shade>0.0){
   let sky=sums.sky/sums.shade;
@@ -297,8 +301,8 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  *
  * A pixel whose light and occlusion are both settled (`spYoungSettled` frames: eight, or the longest history where that is shorter) is not
  * set aside. Else each of the two, where its own count is young, is the mean of the pixel's history and its neighbours' over a
- * footprint that shrinks as the count grows (`spYoungFootprint`, the light's frames for the light, the back and, for a pixel that holds
- * nothing, the rough specular; the occlusion's for the occlusion): the neighbours on the reflections' stratified disc (`reflectionReuseTap`)
+ * footprint that shrinks as the count grows (`spYoungFootprint`, the light's frames for the light, the back and the rough specular; the
+ * occlusion's for the occlusion): the neighbours on the reflections' stratified disc (`reflectionReuseTap`)
  * turned by the pixel's blue noise this image, as many as the shorter history asks, each weighed by its plane — 2^(−5000 · (its distance to
  * the pixel's plane over the depth)²), the occlusion texels' own test (`SP_PLANE_SCALE`) —, by its normal — (1 − angle / half angle)² —, by
  * its kind (the pixels with backface diffuse light apart), by the square of how young the footprint is and by the samples its own history
@@ -310,8 +314,9 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  * shadow — would set the pixel's occlusion in place of its own, lighter, for every image the count takes to grow. The material's
  * occlusion, which the integration put the irradiance under, is taken out of each sample before and the pixel's put back after
  * (`spMaterialOf`), so that no texture's detail is shared; the light is averaged tonemapped by how young it is (`spYoungTonemap`); the open sky's direction, with
- * the bent normal, is the weighed sum's, unit. A rough specular is the pixel's lobe's: it is kept, but where the pixel holds nothing.
- * The words are packed as the temporal pass packs them, dithered by the same blue noise.
+ * the bent normal, is the weighed sum's, unit. The rough specular, whose history the temporal pass blends at the light's share, is
+ * filtered with the light: past the roughness the probes sample it is the diffuse light over pi (a rough road's), else its lobe in the
+ * probes' radiance, which the neighbours on the pixel's plane and normal share. The words are packed as the temporal pass packs them, dithered by the same blue noise.
  */
 const SP_YOUNG = (bentNormal: boolean) =>
   wgslBlock(
