@@ -97,6 +97,7 @@ export function updateWebgpuPlacementRuns(
     if (reseated) {
       mobility.reseat(rank)
       rt.vis.coplanar?.seated(rank)
+      arrives(rt, rank)
     }
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
@@ -133,8 +134,19 @@ export function updateWebgpuPlacementRuns(
 }
 
 /** The placements of the pairs `followWebgpuPlacements` hands the cut: a scratch, grown, never made
- *  per call. */
+ *  per call; and the one pair `arrives` hands it. */
 let followed = new Int32Array(16)
+const arrival = new Int32Array(2)
+
+/** Placement `rank`, whose row was seated on another mesh, is new there: its previous pose is its
+ *  own once the frame posed it (`GpuSelection.followPoses`, a newcomer), never the pose the row's
+ *  former owner was drawn at — a row a mesh takes from another, or takes again after another, as
+ *  a scene streams in and its meshes change rows. */
+function arrives(rt: WebgpuPagesRuntime, rank: number) {
+  arrival[0] = rank
+  arrival[1] = -1
+  rt.run.gpuSelection?.followPoses(arrival, 1)
+}
 
 /**
  * Rows `moves[2i]` of `rows` hold, since the last send, the instance row `moves[2i + 1]` held — -1,
