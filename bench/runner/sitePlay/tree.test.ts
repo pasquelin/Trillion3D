@@ -63,7 +63,7 @@ test("the runtime's workers, pages and resources are the ones the site's build n
   })
 })
 
-test("a site build that no longer names a piece is refused by what it lacks", () => {
+test('a site build that no longer names a piece is refused by what it lacks', () => {
   const noResources = SITE_BUILD.replace(/'[\w/]+\.(?:wasm|bin)',\n/g, '')
   assert.throws(() => runtimePlan(noResources), /names no resources: its shape changed/)
   const noWorkers = SITE_BUILD.replace(/^\s*\w+: sdk\('[^']+'\),\n/gm, '')

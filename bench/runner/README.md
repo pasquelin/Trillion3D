@@ -502,7 +502,7 @@ so the GPU is timed on every image, as when a viewer opens Details.
   moved (`viewMoved`), 300 s at most; `turn[:<seconds>]` turns the view a full turn in its first
   second by a pointer drag (one canvas height on an orbit, two on a person's head, in strokes that
   stay on the canvas with the pointer lock refused meanwhile; another camera needs `--turn <canvas
-  heights>`), read 2 s by default; `idle[:<seconds>]` does nothing. Each path begins with the panel's
+heights>`), read 2 s by default; `idle[:<seconds>]` does nothing. Each path begins with the panel's
   reset (↺): its windows hold that path alone.
 - **Passes.** Every path in turn, `--passes` times (3), all in the one page load (`--reload` loads the
   page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,

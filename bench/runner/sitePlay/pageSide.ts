@@ -159,8 +159,7 @@ export function pathRead() {
 }
 
 /** The panel's report, as its JSON button saves it. */
-export const reportText = () =>
-  JSON.stringify((globalThis as Globals).__workbench!.report, null, 2)
+export const reportText = () => JSON.stringify((globalThis as Globals).__workbench!.report, null, 2)
 
 /** The series of the path, once its pictures are taken and sent: their count, where it was cut;
  *  `null` with none asked. */
