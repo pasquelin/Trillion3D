@@ -83,7 +83,7 @@ export function projectsOnePass(
  * Whether a one pass projects this frame. The one `variant` names, where its local lights' pipeline is compiled — one that is not is
  * swapped in (`compiledOrSwapped`: the first image waits for it, a later one is drawn without it and its landing draws the view again),
  * no frame held for it — and the suns' beside it, read alone (the pass asks it whatever the path). While the variant of the capsules'
- * layers or of the strands' shadow compiles, the plain one, which the open makes with the set (`vsmProjectionPipeline`), and
+ * layers or of the strands' shadow compiles, the plain one, which the open makes with the set (`vsmProjectionStages`), and
  * `variant` turned to it (`capsule` and `hair` off): the lamps are lit from the packed mask without those shadows for one compile,
  * never dark. The frame entries start the variants the last projection named (`startOnePassVariants`).
  */

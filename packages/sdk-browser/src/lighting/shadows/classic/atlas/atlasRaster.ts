@@ -58,6 +58,8 @@ import {
   vsmAtlasBinWgsl,
 } from './atlasBinWgsl.ts'
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 
 const LABEL = `${RENDER_LABEL}.atlas`
 /** The labels of the atlas's draws, sort and copy out in a view pass's first raster call and in its
@@ -178,8 +180,8 @@ function casterTiers(device: GPUDevice, module: GPUShaderModule, layout: GPUPipe
   })
 }
 
-/** The copy in's group layout and its pipelines for `layout`, a layer each (`ATLAS_STATIC`): the cached depths copied into the tiles. */
-function copyInPipes(device: GPUDevice, layout: VsmLayout) {
+/** The copy in's group layout and its pipelines over the copy's text `code`, a layer each (`ATLAS_STATIC`): the cached depths copied into the tiles. */
+function copyInPipes(device: GPUDevice, code: string) {
   const copyGroup = device.createBindGroupLayout({
     label: `${LABEL}.copy`,
     entries: [
@@ -187,10 +189,7 @@ function copyInPipes(device: GPUDevice, layout: VsmLayout) {
       ...vsmBindGroupLayoutEntries(atlasCopySpecs('read'), GPUShaderStage.FRAGMENT),
     ],
   })
-  const copyModule = device.createShaderModule({
-    label: `${LABEL}.copyIn`,
-    code: vsmAtlasCopyInWgsl(layout),
-  })
+  const copyModule = device.createShaderModule({ label: `${LABEL}.copyIn`, code })
   const copyLayout = device.createPipelineLayout({ bindGroupLayouts: [copyGroup] })
   const copyIn = [0, 1].map((layer) =>
     preparedPipeline(device, {
@@ -210,34 +209,90 @@ function copyInPipes(device: GPUDevice, layout: VsmLayout) {
   return { copyGroup, copyIn }
 }
 
-/** The atlas's pipelines for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's (`held`). */
+/** What the atlas's render pipelines are made of: the shadow page group (`pageLayout`, the device's one), the casters' text
+ *  and the copy in's. */
+interface AtlasSource {
+  pageLayout: GPUBindGroupLayout
+  rasterCode: string
+  copyCode: string
+}
+
+/** The atlas's layouts and render pipelines — the casters' group 1 and a pipeline a tier, the copy in's group and a pipeline a
+ *  layer —, made once a device and texts: every atlas of a layout and of the session's graphs binds the same ones, so a set made
+ *  again finds them as they were asked or compiled, and what asks them ahead of the frame that binds them (`atlasStages`) asks
+ *  those. */
+const atlasPipes = oncePerDevice((device: GPUDevice) =>
+  preparedPipelines(
+    ({ pageLayout, rasterCode, copyCode }: AtlasSource) => {
+      const raster1 = device.createBindGroupLayout({
+        label: `${LABEL}.raster1`,
+        entries: [
+          computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
+          ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
+          ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
+          computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
+        ],
+      })
+      const rasterModule = device.createShaderModule({ label: `${LABEL}.raster`, code: rasterCode })
+      const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
+      const tiers = casterTiers(device, rasterModule, rasterLayout)
+      return { raster1, tiers, ...copyInPipes(device, copyCode) }
+    },
+    ({ rasterCode, copyCode }) => `${rasterCode}\n${copyCode}`,
+  ),
+)
+
+/** The atlas's pipelines of `device` for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's
+ *  (`held`): the device's ones (`atlasPipes`). */
+const atlasPipesOf = (
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  held: GraphRasters,
+) =>
+  atlasPipes(device).of({
+    pageLayout,
+    rasterCode: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+    copyCode: vsmAtlasCopyInWgsl(layout),
+  })
+
+/**
+ * The pipelines a classic frame's atlas binds over `layout` (`atlasCompiled`) — the copy in of each of its `layers`, the copy out,
+ * the second sort's three over `buckets` texture layers, the casters' of each of `tiers` —, the ones every atlas of that layout and
+ * of the session's graphs (`held`) binds: what the plan of a set asks of the device with the rest of its frame's pipelines, all at
+ * once, before a frame binds them (`../../vsm/frame/vsmPlan.ts`).
+ */
+export function atlasStages(
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  held: GraphRasters,
+  { layers, buckets, tiers }: { layers: number; buckets: number; tiers: readonly number[] },
+) {
+  const pipes = atlasPipesOf(device, layout, pageLayout, held)
+  return [
+    ...pipes.copyIn.slice(0, layers),
+    copyOutPipeOf(device, layout, layers).prepared,
+    ...sortPipesOf(device, buckets, layers).map((pipe) => pipe.prepared),
+    ...tiers.map((t) => pipes.tiers[t]),
+  ].filter((stage) => stage !== undefined)
+}
+
+/** The atlas for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's (`held`): the device's
+ *  pipelines for them (`atlasPipesOf`), and the atlas's own sort, copy out and texture. */
 export function createAtlasRaster(
   device: GPUDevice,
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters = NO_RASTERS,
 ): AtlasRaster {
-  const raster1 = device.createBindGroupLayout({
-    label: `${LABEL}.raster1`,
-    entries: [
-      computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
-      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
-      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
-      computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
-    ],
-  })
-  const rasterModule = device.createShaderModule({
-    label: `${LABEL}.raster`,
-    code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
-  })
-  const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
-  const { copyGroup, copyIn } = copyInPipes(device, layout)
+  const { raster1, tiers, copyGroup, copyIn } = atlasPipesOf(device, layout, pageLayout, held)
   const atlas: AtlasRaster = {
     device,
     layout,
     raster1,
     copyGroup,
-    tiers: casterTiers(device, rasterModule, rasterLayout),
+    tiers,
     sort: new Map(),
     copyIn,
     copyOut: new Map(),
@@ -252,52 +307,58 @@ export function createAtlasRaster(
   return atlas
 }
 
-/** The copy out's pipe for `layers` layers, made the first time it is asked. */
+/** The copy out's pipe of `device` for `layout` and `layers` layers: the device's one for that text and those layers
+ *  (`vsmComputePipe`). */
+const copyOutPipeOf = (device: GPUDevice, layout: VsmLayout, layers: number) =>
+  vsmComputePipe(
+    device,
+    `${LABEL}.copyOut`,
+    vsmAtlasCopyOutWgsl(layout),
+    'vsmAtlasCopyOut',
+    [
+      [
+        computeBufferEntry(ATLAS_COPY_ATLAS_BINDING, 'read-only-storage'),
+        ...vsmBindGroupLayoutEntries(atlasCopySpecs('atomic'), COMPUTE),
+      ],
+      [computeTextureEntry(0, 'depth', '2d-array')],
+    ],
+    { ATLAS_LAYERS: layers },
+  )
+
+/** The copy out's pipe of `atlas` for `layers` layers (`copyOutPipeOf`), found once. */
 function copyOutPipe(atlas: AtlasRaster, layers: number) {
   let pipe = atlas.copyOut.get(layers)
-  if (!pipe) {
-    pipe = vsmComputePipe(
-      atlas.device,
-      `${LABEL}.copyOut`,
-      vsmAtlasCopyOutWgsl(atlas.layout),
-      'vsmAtlasCopyOut',
-      [
-        [
-          computeBufferEntry(ATLAS_COPY_ATLAS_BINDING, 'read-only-storage'),
-          ...vsmBindGroupLayoutEntries(atlasCopySpecs('atomic'), COMPUTE),
-        ],
-        [computeTextureEntry(0, 'depth', '2d-array')],
-      ],
-      { ATLAS_LAYERS: layers },
-    )
-    atlas.copyOut.set(layers, pipe)
-  }
+  if (!pipe) atlas.copyOut.set(layers, (pipe = copyOutPipeOf(atlas.device, atlas.layout, layers)))
   return pipe
 }
 
-/** The second sort's three pipes (count, offsets, scatter) for `buckets` texture layers of `layers` a page, made the first time they are asked. */
+/** The second sort's three pipes (count, offsets, scatter) of `device` for `buckets` texture layers of `layers` a page: the
+ *  device's ones for those counts (`vsmComputePipe`). */
+function sortPipesOf(device: GPUDevice, buckets: number, layers: number) {
+  const code = vsmAtlasBinWgsl()
+  const groups = [
+    [
+      computeBufferEntry(ATLAS_BIN_ATLAS_BINDING, 'read-only-storage'),
+      computeBufferEntry(1, 'read-only-storage'),
+      computeBufferEntry(2, 'read-only-storage'),
+      computeBufferEntry(3, 'storage'),
+      computeBufferEntry(4, 'storage'),
+      computeBufferEntry(5, 'storage'),
+    ],
+  ]
+  return [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY].map((entry) =>
+    vsmComputePipe(device, `${LABEL}.${entry}`, code, entry, groups, {
+      ATLAS_BUCKETS: buckets,
+      ATLAS_LAYERS: layers,
+    }),
+  )
+}
+
+/** The second sort's pipes of `atlas` for `buckets` texture layers of `layers` a page (`sortPipesOf`), found once. */
 function sortPipes(atlas: AtlasRaster, buckets: number, layers: number) {
-  let pipes = atlas.sort.get(buckets * 4 + layers)
-  if (!pipes) {
-    const code = vsmAtlasBinWgsl()
-    const groups = [
-      [
-        computeBufferEntry(ATLAS_BIN_ATLAS_BINDING, 'read-only-storage'),
-        computeBufferEntry(1, 'read-only-storage'),
-        computeBufferEntry(2, 'read-only-storage'),
-        computeBufferEntry(3, 'storage'),
-        computeBufferEntry(4, 'storage'),
-        computeBufferEntry(5, 'storage'),
-      ],
-    ]
-    pipes = [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY].map((entry) =>
-      vsmComputePipe(atlas.device, `${LABEL}.${entry}`, code, entry, groups, {
-        ATLAS_BUCKETS: buckets,
-        ATLAS_LAYERS: layers,
-      }),
-    )
-    atlas.sort.set(buckets * 4 + layers, pipes)
-  }
+  const key = buckets * 4 + layers
+  let pipes = atlas.sort.get(key)
+  if (!pipes) atlas.sort.set(key, (pipes = sortPipesOf(atlas.device, buckets, layers)))
   return pipes
 }
 
