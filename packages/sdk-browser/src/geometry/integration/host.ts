@@ -1,7 +1,7 @@
 import { PAGE_INTEGRATION_PROTOCOL } from '../../../../sdk-core/src/page/integrationContracts.ts'
 import { createPageIntegrationLane } from './lane.ts'
 import { createWorkerLatch } from '../pages/workerLatch.ts'
-import { createPageIntegrationRunner } from './task.ts'
+import { createPageIntegrationRunner, PAGE_SPECS_KEPT } from './task.ts'
 import type { PageIntegrationAnswer } from '../../../../sdk-core/src/page/integrationContracts.ts'
 
 /** What a planned arrival returns to the main thread: integers, already in the record's order. */
@@ -21,8 +21,13 @@ export type ArrivalPlan = {
 const counters = { plans: 0, offThread: 0, planMs: 0 }
 /** Fallback: the same task, the same function, run on the main thread. */
 const inline = createPageIntegrationRunner()
-const inlineKnown = new Set<string>()
+/** The addresses whose card the lane was sent, the latest as many as it keeps (`PAGE_SPECS_KEPT`):
+ *  one it let go since is refused, and sent its card again. */
 let laneKnown = new Set<string>()
+const laneSent = (url: string) => {
+  laneKnown.add(url)
+  if (laneKnown.size > PAGE_SPECS_KEPT) laneKnown.delete(laneKnown.values().next().value!)
+}
 /** The integration lane, serving once its startup probe succeeded (`createWorkerLatch`): until
  *  it answered, and always if it does not, the plan is made on the main thread. */
 const lane = createWorkerLatch(createPageIntegrationLane, (made) => made.start())
@@ -47,8 +52,7 @@ const read = (answer: PageIntegrationAnswer, offThread: boolean): ArrivalPlan | 
  * waiting for its plan calls.
  */
 export function planArrivalHere(url: string, words: number, specs: Int32Array | undefined) {
-  const send = !inlineKnown.has(url)
-  if (send && specs) inlineKnown.add(url)
+  const send = !inline.knows(url)
   return read(
     inline.run({
       protocol: PAGE_INTEGRATION_PROTOCOL,
@@ -87,7 +91,7 @@ export function planArrival(
   // plan: the inline fallback says so at once rather than sending a message for a refusal.
   if (!open || (!specs && !laneKnown.has(url))) return planArrivalHere(url, words, specs)
   const send = !laneKnown.has(url)
-  if (send && specs) laneKnown.add(url)
+  if (send && specs) laneSent(url)
   const sent = open.submit(url, words, send && specs ? (specs.slice().buffer as ArrayBuffer) : null)
   return sent.then((answer) => {
     // A vanished worker, or a worker without the record, loses nothing: the bytes stayed
@@ -112,7 +116,7 @@ export function pageIntegrationStats() {
 export function releasePageIntegration() {
   lane.release()
   laneKnown = new Set()
-  inlineKnown.clear()
+  inline.forget()
   counters.plans = 0
   counters.offThread = 0
   counters.planMs = 0
