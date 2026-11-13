@@ -94,12 +94,9 @@ every shadow laid before the denoise, whatever `shadowDenoise` says (`vsm/denois
 `vsm.denoise` on the tiles of `vsm.denoise.tiles`): its half width across the light the mean occluder distance of the
 shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
 pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
-layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares (a thread a
-tile, no atomic), and on each listed tile its window — the share, the occluder's distance and the depth of the 24 × 24
-texels its taps reach — read once into the group's memory; on its pixels, from that window, 17 shares, with the
-distance and depth of the shadowed ones and their normals from the image, then 16 depths and the share and normal of
-each tap within the disk, the taps that round to the pixel itself weighed once: about 1300 operations at most; two
-scratch layers a sun.
+layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
+pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
+depths and normals, about 1300 operations; two scratch layers a sun.
 
 ## The prefiltered distant shadow
 
