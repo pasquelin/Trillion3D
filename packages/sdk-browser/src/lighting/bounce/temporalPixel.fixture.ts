@@ -5,7 +5,7 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
-import { SP_ASIDE, SP_BENT_WGSL, SP_REGROWS, spHistory } from './screen/historyWgsl.ts'
+import { SP_ASIDE, SP_BENT_WGSL, SP_HOLD_SHIFT, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 
@@ -14,14 +14,14 @@ export const LONGEST = 10
 
 /** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
  *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
- *  (the light's frames, the fast update, the occlusion's frames) and whether its light's count regrows from a cut of the fast update —, none
+ *  (the light's frames, the fast update, the occlusion's frames) and the images its light is still held for after the fast update —, none
  *  for a pixel with no history; `around` the integration's light at a texel round the pixel's (its own unless named); `clamp` the scale of
  *  the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
   occlusion: number[]
   hood: number[][]
-  kept?: { light: number[]; occlusion: number[]; counts: number[]; regrows?: boolean }
+  kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number }
   around?: (texel: number[]) => number[]
   clamp?: number
 }
@@ -98,7 +98,7 @@ export function temporalPixel(
         occlusion: kept?.occlusion ?? [0, 0, 0, 0],
         held: kept ? 1 : 0,
       }),
-      spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.regrows ? 1 : 0],
+      spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.hold ?? 0],
       blueNoiseScalar: () => 0.5,
       textureLoad: (texture: object, at: number[]) =>
         texture !== lightIn
@@ -127,8 +127,8 @@ export function temporalPixel(
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
     hoodMean: words.spHoodMeanHeld(shading[1]),
     deviation: words.spDeviationHeld(shading[1]),
-    /** The fast update's amount it holds for the next image, and whether its light's count regrows. */
+    /** The fast update's amount it holds for the next image, and the images its light is still held for after it. */
     fastHeld: words.spFastHeld(shading[1]),
-    regrows: (shading[1]! & SP_REGROWS) !== 0,
+    hold: shading[1]! >>> SP_HOLD_SHIFT,
   }
 }
