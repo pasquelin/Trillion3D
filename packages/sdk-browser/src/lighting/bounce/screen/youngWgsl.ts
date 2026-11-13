@@ -263,14 +263,18 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  let shading=textureLoad(shadingIn,at,0).xy;
  if(!spAside(shading.y)){return;}
  let own=SpHeld(textureLoad(wordsIn,at,0),shading,spKeptDepth(at));
- textureStore(asideOut,at,own.word);
  let frames=spFramesHeld(shading.y);
  let occlusionFrames=spOcclusionFramesHeld(shading.y);
  if(spFlag(SP_FLAG_HISTORY_VIEW)){
+  textureStore(asideOut,at,own.word);
   textureStore(filteredOut,at,spHistoryFramesWord(own.shading,frames,occlusionFrames));
   return;
  }
- textureStore(filteredOut,at,spYoungFiltered(at,own,frames,occlusionFrames));
+ let filtered=spYoungFiltered(at,own,frames,occlusionFrames);
+ // A pixel that holds nothing (no probe weighed it, no history) has no sample of its own to keep: its neighbours' words become its history,
+ // which it counts from, so that a still one settles and is filtered no more — where, holding nothing again at every image, it was.
+ textureStore(asideOut,at,select(own.word,filtered,own.word.w==0u));
+ textureStore(filteredOut,at,filtered);
 }`
 
 /**

@@ -240,3 +240,12 @@ test('where the young history’s words are not held, the temporal pass sets no 
   )
   assert.equal(viewed.aside, false, 'nor under the view of the history’s frames')
 })
+
+test('a pixel that holds nothing keeps its neighbours’ words as its history, so that a still one counts and settles; one that holds its own keeps its own', () => {
+  const empty = filterField({ light: 0, occlusion: 0, frames: 0, none: true }, { light: 0.5, occlusion: 0.5, frames: 0 })
+  assert.ok(empty.stored![3] !== 0, 'filled from its neighbours')
+  assert.deepEqual(empty.setAside, empty.stored, 'and that is the history laid back')
+  const own = { light: 1, occlusion: 0.9, frames: 0 }
+  const held = filterField(own, { light: 0.5, occlusion: 0.5, frames: 0 })
+  assert.deepEqual(held.setAside, written(own).word, 'its own samples, never its neighbours’')
+})
