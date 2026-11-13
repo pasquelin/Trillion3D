@@ -8,10 +8,12 @@
  * limb the body lacks — no thigh with a calf, no upper arm with a forearm — is a person's share of
  * its height (`RAGDOLL_PROPORTIONS`), and a body with no head is as tall as its capsules. Where its
  * soles stand from its root part — under it (`stand`), ahead of it along its front (`toe`) — is
- * read from the same rest, and so are the pairs of its parts its make keeps apart (`pairsApart`).
- * Once a make: nothing here runs per frame.
+ * read from the same rest, and so are the pairs of its parts its make keeps apart (`pairsApart`);
+ * its parts' masses as the module evens them (`evenedMasses`) are read from its asset alone. Once
+ * a make: nothing here runs per frame.
  */
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import {
   crossVector3,
@@ -246,4 +248,24 @@ export function measureBody(body: Body): RagdollBodyMeasures {
     stand: dotVector3(body.rest[0].p, body.up) - low,
     toe: toeOf(body, frontOf(body)),
   }
+}
+
+/** The least and the most a part's mass is of its parent's once Jolt evens them. */
+const MASS_RATIO = [0.8, 1.2] as const
+
+/** Each part's mass as the module runs `asset`'s, kg — evened along the chain from its root
+ *  (`RagdollSettings::Stabilize`): its ratio to the root's the product of each part-to-parent
+ *  ratio along its chain, each held within `MASS_RATIO`, the total mass kept. What a body's centre
+ *  of mass is weighed by, as the simulation weighs it. */
+export function evenedMasses(asset: RagdollAsset) {
+  const { parts } = asset
+  const ratios = parts.map(() => 1)
+  parts.forEach((part, k) => {
+    if (part.parent < 0) return
+    const ratio = part.mass / parts[part.parent].mass
+    ratios[k] = ratios[part.parent] * clamp(ratio, MASS_RATIO[0], MASS_RATIO[1])
+  })
+  const total = parts.reduce((all, part) => all + part.mass, 0)
+  const unit = total / sum(ratios)
+  return ratios.map((ratio) => ratio * unit)
 }
