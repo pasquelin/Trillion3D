@@ -5,6 +5,8 @@
 // after it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { within } from '../../placement/append/classMove.fixture.ts'
+import { flushWebgpuPages } from '../render/flush.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
@@ -64,6 +66,17 @@ test('an image begun between two ticks while a frame holds its submit sends that
   assert.ok(Number.isFinite(rt.run.owed?.due), 'the image owed still waits for its slot')
   assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at its slot, refresh 2')
   assert.equal(tick(3, true).length, 1, 'the held frame’s image at its slot, refresh 3')
+})
+
+test('a wait for pages while a frame holds its submit sends that frame first and sets the image owed aside, as a page render does: never on the canvas at once', async () => {
+  const { rt, takes, received } = await holding()
+  const flushing = flushWebgpuPages(rt, { image: false })
+  // As the flush begins, before anything of it is awaited.
+  assert.ok(!holdsImage(rt), 'the held frame sent')
+  assert.deepEqual(received, ['held'], 'its work alone, nothing on the canvas')
+  assert.equal(takes.length, 0)
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'the image owed still waits for its slot')
+  await within(flushing, 'the flush')
 })
 
 // Two in a row, a frame drawn and held between them: the second image set aside goes into the
