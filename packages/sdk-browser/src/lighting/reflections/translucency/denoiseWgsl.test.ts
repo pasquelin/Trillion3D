@@ -43,9 +43,13 @@ test('the temporal pass reads the history where the light came from and at the f
   assert.match(text, /clamp\(hitY,lo,hi\),clamp\(surfaceY,lo,hi\),alpha/)
 })
 
-test('the spatial pass filters after the temporal one, by depth, normal and luminance, where the history is short or noisy', () => {
+test('the spatial pass filters after the temporal one, by depth, normal and luminance, where the history is short or noisy, over a radius of a pixel or more by the reflections’ one rule: a pixel at least while young, none for a true mirror', () => {
   const text = code(RTT_SPATIAL_ENTRY)
-  assert.match(text, /noisy\|\|disocclusion>0\.01\)&&radius>1\.0/)
+  assert.match(text, /noisy\|\|young\)&&radius>=1\.0/)
+  assert.match(
+    text,
+    /let radius=reflectionFilterRadius\(reflectionView\.spread\.y\*saturate\(rough\*8\.0\),rough,young\);/,
+  )
   assert.match(text, /let w=level\*across\*near;/)
   assert.match(text, /reflectionReuseTap\(k,taps,seed\)/)
 })
