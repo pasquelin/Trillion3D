@@ -106,8 +106,12 @@ export type Shot = {
   after: number
   refresh: number | null
   due: number
-  /** Whether its GPU time is filed through the engine's timer cadence. */
+  /** Whether its GPU time is filed through the engine's timer cadence, and the timer's round it
+   *  opened in (`prepare/timing.ts` `beginTimingFrame`), -1 for none. */
   sampled: boolean
+  round: number
+  /** Whether its frame was drawn in a task after its tick's rendering update (`tickInOrder`). */
+  posted: boolean
   /** Whether its frame held its submit, and how long past its CPU time it was sent, ms. */
   held: boolean
   heldMs: number
@@ -143,6 +147,8 @@ export const shotOf = (
   refresh,
   due: NaN,
   sampled: false,
+  round: -1,
+  posted: false,
   held: false,
   heldMs: 0,
   cpuEnd: NaN,
