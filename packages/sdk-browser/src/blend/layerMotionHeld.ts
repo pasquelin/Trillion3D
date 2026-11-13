@@ -26,11 +26,36 @@ export interface LayerMotion {
 /** Each view's (`rt.gpu`) layers' motion. */
 export const heldLayerMotion = new WeakMap<object, LayerMotion>()
 
-/** Whether the frame's targets count the layers' motion target (`frameTargetAllocation`): the temporal
- *  pass runs over layers whose programs draw a motion — none that sorts its layers per pixel. Funded
- *  with them before the pools, as the responsiveness target is. */
-export const programsMoved = (rt: WebgpuPagesRuntime) =>
-  rt.blendState.blendGpu.length > 0 && taaWanted(rt.gpu) && !rt.vis.blendPipelines?.oit
+/** The render size, per view (`rt.gpu`), at which the budget refused a plan of the frame's targets that
+ *  counted the layers' motion target (`dropLayerMotion`). */
+const droppedAt = new WeakMap<object, { width: number; height: number }>()
+
+/** Whether the frame's targets at the render size `width`×`height` (the targets' own by default) count
+ *  the layers' motion target (`frameTargetAllocation`), and so whether its pass may make it there: the
+ *  temporal pass runs over layers whose programs draw a motion — none that sorts its layers per pixel —,
+ *  and the budget did not refuse a plan holding it at that size. Funded with them before the pools, as
+ *  the responsiveness target is. */
+export function programsMoved(
+  rt: WebgpuPagesRuntime,
+  width = rt.gpu.allocatedSize[0],
+  height = rt.gpu.allocatedSize[1],
+) {
+  if (rt.blendState.blendGpu.length === 0 || !taaWanted(rt.gpu) || rt.vis.blendPipelines?.oit)
+    return false
+  const dropped = droppedAt.get(rt.gpu)
+  return !dropped || dropped.width !== width || dropped.height !== height
+}
+
+/** Takes the layers' motion target out of the plan of the frame's targets at the render size
+ *  `width`×`height`, where the budget refused a plan that counted it: true where it did — the size is
+ *  asked again without it, and the images drawn there follow no layer's motion, the scene's vector
+ *  alone (`TaaView.layers` 0) —, false where the plan held none, the refusal then the plan's own. A
+ *  plan of another size counts it again. */
+export function dropLayerMotion(rt: WebgpuPagesRuntime, width: number, height: number) {
+  if (!programsMoved(rt, width, height)) return false
+  droppedAt.set(rt.gpu, { width, height })
+  return true
+}
 
 /** The target given back and its bytes taken out of the frame's targets. */
 export function releaseLayerMotionTarget(rt: WebgpuPagesRuntime, made: LayerMotion) {
@@ -59,14 +84,14 @@ export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
   return made?.drawnAt === rt.run.frame ? made.targetView : undefined
 }
 
-/** Frees the target where no layer is drawn, the temporal pass is off or the layers are drawn smaller
- *  (`apart`, which draws no motion): it lives only while a page has layers at the image's size composed
- *  before it. Asked by the draw the temporal pass reads, whether that pass runs or not, and by the
- *  temporal pass for an image with no layer. */
+/** Frees the target where the frame's targets count none (`programsMoved`: no layer drawn, the temporal
+ *  pass off, the budget refusing it at this size) or the layers are drawn smaller (`apart`, which draws
+ *  no motion): it lives only while a page has layers at the image's size composed before it. Asked by
+ *  the draw the temporal pass reads, whether that pass runs or not, and by the temporal pass for an
+ *  image with no layer. */
 export function retireLayerMotion(rt: WebgpuPagesRuntime, apart = false) {
   const made = heldLayerMotion.get(rt.gpu)
-  if (made && (apart || !taaWanted(rt.gpu) || rt.blendState.blendGpu.length === 0))
-    releaseLayerMotionTarget(rt, made)
+  if (made && (apart || !programsMoved(rt))) releaseLayerMotionTarget(rt, made)
 }
 
 /** Frees the target with the frame's targets, whose bytes are then counted again from none
