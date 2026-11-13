@@ -3,7 +3,7 @@ import { runtime } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { buildTargets, makeTargets, targetsFit } from './targets.ts'
+import { buildTargets, makeTargets, targetsFit, targetsHold } from './targets.ts'
 import { emptySet, releaseSet, tradeSet } from './targetsSet.ts'
 import { frameTargetAllocation } from './targetAllocation.ts'
 import { dropLayerMotion } from '../../blend/layerMotionHeld.ts'
@@ -224,7 +224,8 @@ test("the layers' motion target is a member of the frame's target set: built bes
 
 // The set holds the target exactly where its plan counts it (`programsMoved`): a need that comes or
 // goes — the temporal pass turned, the first layer, the programs' sorting — asks the set again
-// (`targetsHold`), never a target made or freed within a frame.
+// (`targetsFit`), never a target made or freed within a frame; the set in place, which holds all a
+// frame draws into, is drawn in meanwhile (`targetsHold`).
 test("frame targets whose layers' motion target is not the one their plan counts are asked again", () => {
   const { rt } = runtime()
   const scaled = {
@@ -255,6 +256,7 @@ test("frame targets whose layers' motion target is not the one their plan counts
   assert.equal(targetsFit(rt, scaled), true, 'none counted, none held')
   rt.gpu.temporalLevel = 'max'
   assert.equal(targetsFit(rt, scaled), false, 'counted now, none held: asked again')
+  assert.equal(targetsHold(rt, true), true, 'the set in place drawn in meanwhile')
   rt.gpu.layerMotion = { texture: {}, view: {}, drawnAt: -1 } as never
   assert.equal(targetsFit(rt, scaled), true, 'counted and held')
   assert.equal(dropLayerMotion(rt, 32, 16), true)

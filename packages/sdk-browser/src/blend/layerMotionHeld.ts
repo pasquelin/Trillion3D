@@ -54,7 +54,7 @@ const droppedAt = new WeakMap<object, { width: number; height: number }>()
 
 /** Whether the plan of the frame's targets at the render size `width`×`height` (the targets' own by
  *  default) counts the layers' motion target (`frameTargetAllocation`), and so whether the set made
- *  of it holds one (`buildTargets`, `targetsHold`): the temporal pass runs over layers whose programs
+ *  of it holds one (`buildTargets`, `targetsFit`): the temporal pass runs over layers whose programs
  *  draw a motion — none that sorts its layers per pixel —, and the budget did not refuse a plan
  *  holding it at that size. Funded with them before the pools, as the responsiveness target is. */
 export function programsMoved(
