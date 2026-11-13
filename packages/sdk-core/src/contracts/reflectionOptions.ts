@@ -395,7 +395,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  least 1. @defaultValue 12 */
     reflectionMaxFramesAccumulated: count('reflectionMaxFramesAccumulated', 12, 1),
     /** The width of the clamp that pulls the history back to the pixels round it, in standard
-     *  deviations (1 by default). @defaultValue 1 */
+     *  deviations (1 by default): of those pixels, and, where the history is read at rest (a still
+     *  view's one texel), of the pixel's own noise at their light where that is wider.
+     *  @defaultValue 1 */
     reflectionNeighborhoodClampScale: number('reflectionNeighborhoodClampScale', 1, ANY_NUMBER),
     /** The directions a lobe's rays are drawn from before the sequence repeats (1024 by default).
      *  Takes a whole number of at least 1. @defaultValue 1024 */
