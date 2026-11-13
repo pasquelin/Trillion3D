@@ -376,7 +376,7 @@ fn vsmRenderCullViews(cand:VsmRenderCandidate,k:u32,firstView:u32,viewCount:u32,
  // A map none of whose views has a page to draw in the caster's layer is left out, but for a caster that
  // changed its cache state: it redraws the stale pages of both layers.
  if((mapLayers&layerBit)==0u&&!transitioned){return;}
- // @cut layer keep: if(cand.c.x+cand.l.y+cand.a0.x+cand.a1.y+cand.a2.z+cand.inst.w+center.z+shiftedToClip[3].x+f32(cand.flags^cand.viewBits^layerBit^mapId)<-1e30){records[0]=vec4u(k);}`
+ // @cut layer keep: if(cand.c.x+cand.l.y+cand.a0.x+cand.a1.y+cand.a2.z+cand.inst.w+center.z+shiftedToClip[3].x+select(0.0,1.0,useCover)+f32(cand.flags^cand.viewBits^layerBit^mapId)<-1e30){records[0]=vec4u(k);}`
 
 /** The bit of the record's word that says the window's pages were matched by the primary request mark
  *  too (`vsmRecordMarkPrimary`): a caster in the inner band of a prefiltered level; none otherwise. */
