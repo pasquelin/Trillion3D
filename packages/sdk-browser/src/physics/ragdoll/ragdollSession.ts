@@ -15,10 +15,28 @@ import { frameMade, type Made } from './ragdollMade.ts'
 import { dropMade, makeMade, type RagdollParts } from './ragdollMake.ts'
 import { createRagdollStates } from './ragdollStates.ts'
 
+/** The live ragdolls a walk visits, copied (`liveRagdolls.copyInto`): one a visit disposes or
+ *  makes stays walked. Never two walks at once: a visit makes or disposes, and walks nothing. */
+const walked: (RagdollHandle | undefined)[] = []
+
+/** `visit` over every live ragdoll, the copy emptied after whatever threw: a ragdoll let go — a
+ *  closed world's — is not held there. */
+function walkLive(visit: (ragdoll: RagdollHandle) => void) {
+  const n = liveRagdolls.copyInto(walked, 0)
+  try {
+    for (let i = 0; i < n; i++) visit(walked[i]!)
+  } finally {
+    walked.fill(undefined, 0, n)
+  }
+}
+
+/** A ragdoll whose root is destroyed goes with it: no bone of it is left to pose. */
+const goneWithRoot = (r: RagdollHandle) => {
+  if (!r.model._alive) r.dispose()
+}
+
 /** The ragdolls of the session `c` (`SessionRagdolls`). */
 export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
-  // The live ragdolls a reconcile walks, copied (`liveRagdolls.copyInto`), and emptied after.
-  const live: (RagdollHandle | undefined)[] = []
   const made = new Map<RagdollHandle, Made>(),
     list: Made[] = []
   const ids = createSimulatedIds<Made>()
@@ -32,28 +50,21 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
     made.delete(m.ragdoll)
     list.splice(list.indexOf(m), 1)
   }
+  const adopt = (r: RagdollHandle) => {
+    const m = !made.has(r) && wanted(r) ? makeMade(c, ids, r) : null
+    if (!m) return
+    made.set(r, m)
+    list.push(m)
+  }
   return {
     reconcile() {
-      const n = liveRagdolls.copyInto(live, 0)
-      try {
-        // A ragdoll whose root is destroyed goes with it: no bone of it is left to pose.
-        for (let i = 0; i < n; i++) if (!live[i]!.model._alive) live[i]!.dispose()
-        for (let i = list.length - 1; i >= 0; i--) {
-          const m = list[i]
-          if (!wanted(m.ragdoll)) drop(m, false)
-          else if (m.remakes !== m.ragdoll._remakes) drop(m, true)
-        }
-        for (let i = 0; i < n; i++) {
-          const r = live[i]!
-          const m = !made.has(r) && wanted(r) ? makeMade(c, ids, r) : null
-          if (!m) continue
-          made.set(r, m)
-          list.push(m)
-        }
-      } finally {
-        // Its slots emptied whatever threw: a ragdoll let go is not held there.
-        live.fill(undefined, 0, n)
+      walkLive(goneWithRoot)
+      for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i]
+        if (!wanted(m.ragdoll)) drop(m, false)
+        else if (m.remakes !== m.ragdoll._remakes) drop(m, true)
       }
+      walkLive(adopt)
     },
     frame(t, waiting, steps, seconds, eye, reach) {
       if (!list.length) return false
