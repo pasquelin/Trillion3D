@@ -36,14 +36,16 @@ test('a play is refused on battery unless asked, and with the driver past its ga
   const battery = machineRefusals(reading('Battery Power', 18, 2), asked)
   assert.equal(battery.length, 1)
   assert.match(battery[0], /^SITE_PLAY_ON_BATTERY/)
-  assert.deepEqual(machineRefusals(reading('Battery Power', 18, 2), { ...asked, onBattery: true }), [])
+  const allowed = { ...asked, onBattery: true }
+  assert.deepEqual(machineRefusals(reading('Battery Power', 18, 2), allowed), [])
   const held = machineRefusals(reading('AC Power', 30, 2), asked)
   assert.equal(held.length, 1)
   assert.match(held[0], /^SITE_PLAY_DRIVER_HELD: the GPU driver holds 28\.0 GB above its use/)
 })
 
 test('the gap is the allocation above the use, its bound itself allowed, and lifted by off', () => {
-  assert.deepEqual(machineRefusals(reading('AC Power', 30, 6), asked), [], '24 GB: the bound itself')
+  const bound = machineRefusals(reading('AC Power', 30, 6), asked)
+  assert.deepEqual(bound, [], '24 GB: the bound itself')
   assert.equal(machineRefusals(reading('AC Power', 30.1, 6), asked).length, 1)
   assert.deepEqual(machineRefusals(reading('AC Power', 60, 1), { ...asked, allocGapGb: null }), [])
   assert.deepEqual(machineRefusals({ power: null, driver: null }, asked), [], 'unread: no refusal')

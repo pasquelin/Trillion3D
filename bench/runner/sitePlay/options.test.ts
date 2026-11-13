@@ -13,7 +13,7 @@ const read = (...argv: string[]) =>
     isDirectory: (path) => path === '/checkout',
   })
 
-test("by default a play is the boss's: the site's runtime, 3 passes in one load, his display", () => {
+test("by default a play is the boss's: the site's runtime, 3 passes, his display", () => {
   const options = read('--page', 'long-district')
   assert.equal(options.page, 'long-district')
   assert.deepEqual(options.engine, { kind: 'site' })
@@ -28,8 +28,8 @@ test("by default a play is the boss's: the site's runtime, 3 passes in one load,
 })
 
 test('a page is named by its id, its file or its path', () => {
-  for (const name of ['ragdoll-wall-slide', 'ragdoll-wall-slide.html', 'examples/ragdoll-wall-slide.html'])
-    assert.equal(read('--page', name).page, 'ragdoll-wall-slide')
+  for (const name of ['wall-slide', 'wall-slide.html', 'examples/wall-slide.html'])
+    assert.equal(read('--page', name).page, 'wall-slide')
   assert.throws(() => read('--page', 'a page?'), /names no example page/)
   assert.throws(() => read(), /--page <example> is required/)
 })
@@ -77,7 +77,7 @@ test('the engine is the site, a checkout (its changes refused unless asked) or a
   assert.throws(() => read('--page', 'p', '--engine', 'a b;c'), /no checkout nor commit/)
 })
 
-test('pictures are views and a cadence asked together, at the panel\'s definition', () => {
+test("pictures are views and a cadence asked together, at the panel's definition", () => {
   const options = read('--page', 'p', '--view', 'shadows,taa-motion', '--series', '100,3000')
   assert.deepEqual(options.pictures, {
     views: ['shadows', 'taa-motion'],
@@ -85,7 +85,7 @@ test('pictures are views and a cadence asked together, at the panel\'s definitio
     forMs: 3000,
     definition: 720,
   })
-  const native = read('--page', 'p', '--view', 'shadows', '--series', '50,1000', '--definition', 'native')
+  const native = read('--page', 'p', '--view', 'v', '--series', '5,10', '--definition', 'native')
   assert.equal(native.pictures?.definition, 'native')
   assert.equal(read('--page', 'p', '--view', 'v', '--series', '1,1', '--passes', '0').passes, 0)
   assert.throws(() => read('--page', 'p', '--view', 'shadows'), /go together/)
@@ -113,7 +113,8 @@ test('the machine refusals are lifted by name, the lock and the turn asked', () 
     ...['--page', 'p', '--on-battery', '--alloc-gap', 'off', '--lock', '/m/.loop/gpu.lock'],
     ...['--turn', '2', '--reload', '--isolation', 'off', '--warm', '0'],
   )
-  assert.deepEqual([options.onBattery, options.allocGapGb, options.lock], [true, null, '/m/.loop/gpu.lock'])
+  assert.deepEqual([options.onBattery, options.allocGapGb], [true, null])
+  assert.equal(options.lock, '/m/.loop/gpu.lock')
   assert.deepEqual([options.turnHeights, options.reload, options.isolation], [2, true, false])
   assert.equal(options.warmSeconds, 0)
   assert.equal(read('--page', 'p', '--alloc-gap', '30').allocGapGb, 30)
