@@ -14,5 +14,11 @@ test('colour bytes per sample follow WebGPU: each cost aligned to its own alignm
   const blend = ['rgba16float', 'r32uint', 'rg8unorm', 'rgba8unorm', 'rgba8unorm'] as const
   assert.equal(colorBytesPerSample([...blend, 'r8unorm']), 31)
   assert.equal(colorBytesPerSample([...blend, 'rgba8unorm']), 38)
-  assert.throws(() => colorBytesPerSample(['rgba32float']), /no colour byte cost/)
+  // A format no device renders to without a feature has no cost: a target of it is refused.
+  assert.throws(() => colorBytesPerSample(['rgba8snorm']), /no colour byte cost/)
+  // The front pass of the lit front layer: its covering depth, flags, normal, lobes and base colour.
+  assert.equal(
+    colorBytesPerSample(['r32float', 'r32uint', 'rgba16float', 'rgba32uint', 'rgba16float']),
+    40,
+  )
 })
