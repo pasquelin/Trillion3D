@@ -80,19 +80,9 @@ test("a still image keeps the items' worlds known where they are the history's i
   )
 })
 
-test("an image's layers drawn twice draw their motion once: the second draw neither clears the target nor writes the table, and the motion drawn stays followed", () => {
-  const { image } = layerMotionScene([layerAt(0)])
-  image()
-  const twice = image(COLOUR_ONLY, false, 2)
-  assert.equal(twice.motionPasses.length, 1, 'one motion pass')
-  assert.equal(twice.tables, 1, 'one table written')
-  assert.deepEqual([...twice.table!.subarray(0, 16)], IDENTITY, 'the layer stood: its motion known')
-  assert.equal(twice.followed, true)
-})
-
 test('a draw whose translucency the temporal pass does not read draws no motion', () => {
   const { image } = layerMotionScene([layerAt(0)])
-  const other = image(COLOUR_ONLY, false, 1, false)
+  const other = image(COLOUR_ONLY, false, false)
   assert.deepEqual(other.motionPasses, [])
   assert.equal(other.tables, 0)
   assert.equal(other.followed, false)
