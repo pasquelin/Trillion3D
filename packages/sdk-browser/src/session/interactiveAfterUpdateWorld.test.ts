@@ -3,8 +3,9 @@
 // session over the kit's mock device (`createWorld`): its loop asks its display frames of a window
 // the test runs, at the clock's time; the engine's runtime is kept (`MeasuredWorldOptions.engine`).
 // The gate's measured inputs are set as the slot's units set them
-// (`../frame/loop/slot.fixture.ts`): a measured refresh, images a refresh later, a lead past it. A tick then posts its frame,
-// none of it run in the tick. What the page does before that task keeps its behaviour:
+// (`../frame/loop/slot.fixture.ts`): a measured refresh, images a refresh later, a lead past it.
+// A tick then posts its frame, none of it run in the tick. What the page does before that task
+// keeps its behaviour:
 // - a canvas box changed is drawn by that frame;
 // - a capture, taken aside, and a wait for pages, the engine's flush, resolve; the owed frame is
 //   drawn once at most — none where they hold the loop as its task runs, its date then put back as
