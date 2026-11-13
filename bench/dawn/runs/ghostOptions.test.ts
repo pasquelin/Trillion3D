@@ -7,7 +7,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { benchOptions } from './options.ts'
-import { GHOST_STEP_MS, ghostScenario } from './ghostOptions.ts'
+import { GHOST_STEP_MS, ghostScenario, stridePathRefusal } from './ghostOptions.ts'
+import { imagesPlayed } from './shots.ts'
 import type { Scenario } from './scenario.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS } from '../truth/settings.ts'
 import { capturedShots } from '../truth/record.ts'
@@ -155,4 +156,27 @@ test('a ghost run refuses a path drawn at another rate than the step its worlds 
   })
   assert.equal(ghostScenario(scenario({ fps: 120 }), 'aa', {}).segments.length, 2)
   assert.equal(GHOST_STEP_MS, 1000 / 120)
+})
+
+// Mutants, each red here: `--step-ms` still a ghost run's alone (`ghostMode` listing it among a
+// plan's overrides); a segment counted in images, not display frames (`imagesPlayed` reading no
+// stride); a parity path taken at a step it does not keep (`stridePathRefusal` reading no stride).
+test('a plain play lives several display intervals a frame as a live ghost play does, a reference never', (t) => {
+  const plain = (...more: string[]) => benchOptions([page, '--dirty', ...more]).stride
+  assert.equal(plain(), 1)
+  assert.equal(plain('--step-ms', '25'), 3)
+  assert.equal(plain('--step-ms', '25', '--view', 'taa-motion'), 3)
+  assert.throws(() => plain('--step-ms', '20'), /^Error: BENCH_GHOST_STEP: --step-ms 20/)
+  atQuality(t, 'fine')
+  const ghost = (...more: string[]) =>
+    benchOptions([page, '--scenario', scenarioFile(t), '--dirty', '--step-ms', '25', ...more])
+  assert.equal(ghost('--ghost-aa').stride, 3)
+  assert.throws(() => ghost('--ghost'), /references are drawn at the display's step/)
+  // A scenario counts the display's frames: a segment of 3 at 25 ms is one image.
+  assert.deepEqual([1, 3, 4, 40].map((frames) => imagesPlayed(frames, 3)), [1, 1, 2, 14])
+  assert.equal(imagesPlayed(40, 1), 40)
+  const path = [{ name: 'still' }, { name: 'walk', track: {} }]
+  assert.match(stridePathRefusal(3, path) ?? '', /^BENCH_GHOST_STEP: .* walk is a parity path/)
+  assert.equal(stridePathRefusal(1, path), null)
+  assert.equal(stridePathRefusal(3, [{ name: 'still' }]), null)
 })

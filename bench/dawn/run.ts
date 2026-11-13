@@ -9,7 +9,7 @@
 //     [--truth [--truth-dir <dir>] | --truth-from <dir>]
 //     [--ghost [--truth-dir <dir>] | --ghost-from <dir> [--ghost-tighten] | --ghost-aa]
 //     [--ghost-windows 120,900] [--ghost-every 90]          (BENCH_QUALITY=<preset> set)
-//     [--view <mode> [--view-clock fixed|real] [--view-log <images>]]
+//     [--view <mode> [--view-clock fixed|real] [--view-log <images>]] [--step-ms 25]
 // `--truth` plays the scenario once in the engine's reference mode at the truth's preset and maxima
 // (`truth/settings.ts`) and writes each captured camera's truth image and record under
 // `--truth-dir` (`.mesure/truth/<page>-<scenario>/<commit>` by default); `--truth-from` holds the
@@ -146,9 +146,9 @@ const inputs = [
         `drawn in the view ${options.view} from the first frame, on the ${options.viewClock === 'real' ? "page's clock" : 'fixed step'}`,
       ]
     : []),
-  ...(options.ghostStride > 1
+  ...(options.stride > 1
     ? [
-        `ghost step: ${(REFRESH_MS * options.ghostStride).toFixed(2)} ms a frame, every ${options.ghostStride}th frame of the scenario's ${REFRESH_MS.toFixed(2)} ms ones, captured at the plan's instants that fall on them and named by their instant`,
+        `step: ${(REFRESH_MS * options.stride).toFixed(2)} ms a frame, every ${options.stride}th frame of the scenario's ${REFRESH_MS.toFixed(2)} ms ones, captured at the instants that fall on them and named by their instant`,
       ]
     : []),
   page.line,

@@ -36,12 +36,15 @@ export function readAnchorAsk(text: string | undefined, mode: GhostMode) {
 }
 
 /**
- * The display intervals a live ghost play's world lives a frame (`--step-ms`, #1598): the page's
- * real spacing — an image every 25 ms on a 120 Hz display is 3 —, 1 the display's own. A scenario
- * is written in the display's frames: a play at 3 draws every third of them, the same instants
- * (the camera at the same place, the world at the same time), each capture named by its instant, so
- * its references — of instants, a still pose at the world's time with no history — are the
- * display's play's, at the instants they share. References are drawn at the display's step alone.
+ * The display intervals a live play's world lives a frame (`--step-ms`, #1598): the page's real
+ * spacing — an image every 25 ms on a 120 Hz display is 3 —, 1 the display's own. A live ghost
+ * play's, or a plain play's, with or without a view: either lives it on the fixed step
+ * (`BENCH_FIXED_STEP_MS`, `../capture/views.ts` `fixedStepAsked`). A scenario is written in the
+ * display's frames: a play at 3 draws every third of them, the same instants (the camera at the
+ * same place, the world at the same time) — a segment of 3 frames is one image —, each capture
+ * named by its instant, so a ghost's references — of instants, a still pose at the world's time
+ * with no history — are the display's play's, at the instants they share. References are drawn at
+ * the display's step alone.
  */
 export function readStride(text: string | undefined, mode: GhostMode) {
   if (text === undefined) return 1
@@ -55,6 +58,19 @@ export function readStride(text: string | undefined, mode: GhostMode) {
       `BENCH_GHOST_STEP: references are drawn at the display's step, of instants every live step shares; --step-ms goes with --ghost-from or --ghost-aa`,
     )
   return stride
+}
+
+/** Why a play at `stride` display intervals a frame cannot play `segments`, `null` where it can: a
+ *  parity path is drawn at a rate of its own, its frames one each (`play.ts`), which a world living
+ *  several intervals a frame on the fixed step would not keep. */
+export function stridePathRefusal(
+  stride: number,
+  segments: readonly { name: string; track?: unknown }[],
+) {
+  const path = stride > 1 ? segments.find(({ track }) => track) : undefined
+  return path
+    ? `BENCH_GHOST_STEP: --step-ms spaces the scenario's display frames; ${path.name} is a parity path, drawn at its own rate`
+    : null
 }
 
 /** What a ghost run does: draws the reference, is held to one, or holds two live plays to each
@@ -95,13 +111,8 @@ const asked = (values: Values, names: readonly string[]) =>
  */
 export function ghostMode(values: Values, env: NodeJS.ProcessEnv = process.env): GhostMode {
   const modes = asked(values, Object.keys(MODES))
-  const overrides = asked(values, [
-    'ghost-windows',
-    'ghost-every',
-    'ghost-tighten',
-    'step-ms',
-    'ghost-anchor',
-  ])
+  // A play's step (`--step-ms`, `readStride`) is any live play's, a ghost's or not.
+  const overrides = asked(values, ['ghost-windows', 'ghost-every', 'ghost-tighten', 'ghost-anchor'])
   if (!modes.length) {
     if (overrides.length)
       throw new Error(

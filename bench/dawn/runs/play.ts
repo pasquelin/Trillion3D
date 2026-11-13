@@ -15,7 +15,7 @@ import { openPlay } from './openPlay.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
 import { runShots } from './trackFrames.ts'
-import { depthShots, shotFrames, strided } from './shots.ts'
+import { depthShots, imagesPlayed, shotFrames, strided } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
@@ -74,12 +74,12 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // The frames captured along the segment — a path's shots, a ghost plan's frames, the plan's
     // too where views are asked —, or none but its last; a reference play draws none of a still
     // view, held to no reference.
-    // A live ghost play at several display intervals a frame draws every `stride`-th frame of the
-    // scenario's, the same instants, and captures those of its plan that fall on them, each named
-    // by its instant (`readStride`).
-    const stride = track ? 1 : options.ghostStride
+    // A live play at several display intervals a frame — a ghost's or not — draws every
+    // `stride`-th frame of the scenario's, the same instants, and captures those of its plan that
+    // fall on them, each named by its instant (`readStride`).
+    const stride = track ? 1 : options.stride
     const along = strided(shotFrames(segment, options.ghost !== null || options.view !== null), stride)
-    const played = Math.ceil(segment.frames / stride)
+    const played = imagesPlayed(segment.frames, stride)
     const captured = captures && !!segment.capture && !(options.truth && segment.stand)
     // The frames whose reference keeps its depth: a window's first and the one before it.
     const depthAt = options.ghost && segment.shots ? depthShots(segment.shots) : new Set<number>()
