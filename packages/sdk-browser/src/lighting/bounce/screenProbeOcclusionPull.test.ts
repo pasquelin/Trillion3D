@@ -1,5 +1,6 @@
 // The occlusion's count cut by how far the clamp moved its history (`temporalWgsl.ts`): a history the box pulled far is young and the young
-// history's filter takes it; a still view's micro-clamps stay under the dead zone, its count whole at every image.
+// history's filter takes it; a still view's micro-clamps stay under the dead zone, its count whole at every image; where motion was seen
+// the zone is a step of the word, and the darkness a wheel left under a moving body goes at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
@@ -37,4 +38,57 @@ test('a still view’s noise never cuts the occlusion’s count: 64 images whose
     held = pixel.occlusion
     frames = pixel.occlusionFrames
   }
+})
+
+/** A road pixel under a car's body (a share `moving` of the light it reads moves: a half, the fast update at its most) or, with `hold`, the
+ *  images after it, whose occlusion history held `held` over ten images, under a fresh occlusion of 0.6 whose box is 0.6 ± 0.15. */
+const underBody = (held: number, { moving = 0.5, hold = 0, frames = LONGEST } = {}) =>
+  temporalPixel({
+    fresh: [1, 1, 1, moving],
+    occlusion: [0, 1, 0, 0.6],
+    hood: [
+      [0, 1, 0, 0.6],
+      [0.15, 0.15, 0.15, 0.15],
+    ],
+    kept: {
+      light: [1, 1, 1],
+      occlusion: [0, 1, 0, held],
+      counts: [moving > 0.1 ? 1 : LONGEST, moving > 0.1 ? 0.9 : 0, frames],
+      hold,
+    },
+  })
+
+test('a wheel rolling under a moving body: the darkness its contact left on the still road goes at the first image it is gone', () => {
+  // The front wheel stood on the pixel: its history holds the contact's 0.35, a deviation and two thirds under the box the body alone leaves.
+  // Under a still view's dead zone it was held at the box's edge with all its images (0.46), then crept up an eleventh an image.
+  let pixel = underBody(0.35)
+  assert.ok(
+    Math.abs(pixel.occlusion - 0.6) < 3e-3,
+    `the wheel gone: the road under the body (${pixel.occlusion})`,
+  )
+  assert.equal(pixel.occlusionFrames, 0, 'its images cut')
+  // Then the road under the body as it is: inside the box, its count grows again image after image (four bits of a code: 1.33, 2.67, 4).
+  for (let image = 1; image <= 3; image++) {
+    const before = pixel.occlusionFrames
+    pixel = underBody(pixel.occlusion, { frames: before })
+    assert.ok(
+      pixel.occlusionFrames > before,
+      `image ${image}: no image cut (${before} → ${pixel.occlusionFrames})`,
+    )
+  }
+  // The road beside the wheel, whose history the box holds: its ten images whole, no more grain than before near the car.
+  const beside = underBody(0.6)
+  assert.equal(beside.occlusionFrames, LONGEST, 'the road the wheel never darkened keeps its count')
+  // Behind the car, in the images the light is held for after the fast update: the wheel's darkness goes alike.
+  const behind = underBody(0.35, { moving: 0.004, hold: 3 })
+  assert.ok(Math.abs(behind.occlusion - 0.6) < 3e-3, `behind the car (${behind.occlusion})`)
+})
+
+test('a still view keeps the dead zone of its noise: the same history where no motion was seen for seven images, bit for bit as before', () => {
+  const still = underBody(0.35, { moving: 0.004 })
+  assert.ok(
+    Math.abs(still.occlusion - (0.45 + 0.15 / 11)) < 3e-3,
+    `held at the box's edge, an eleventh blended: ${still.occlusion}`,
+  )
+  assert.equal(still.occlusionFrames, LONGEST, 'its count whole')
 })
