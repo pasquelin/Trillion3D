@@ -174,7 +174,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     screenProbeClearHistoryEveryFrame:
       "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut, every pixel shown through the young history's filter (its neighbours' mean, never its raw noise).",
     screenProbeMaxFramesAccumulated:
-      "The frames a pixel's history holds at most, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the frames held.",
+      "The frames a pixel's history holds at most in motion, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the frames held. At rest (the camera and the pixel's surface still, no light moving in its probes' rays, the fresh light round it holding its history) the history counts on up to 127 images more, so a still pixel averages its last 137 images at the default; a light that changes there cuts those images at once.",
     screenProbeMaxRayDirections:
       "The directions a probe's rays turn through before they come round, from 1: each image traces each texel of the probe's octahedron through one of this many points of it, so that the history averages them. Should follow screenProbeMaxFramesAccumulated.",
     screenProbeTemporalFilterProbes:
