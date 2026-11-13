@@ -31,12 +31,15 @@ image. A paced image goes on the canvas `ceil(s) − 1` ticks
 after its frame began — `ceil(s)` where shown a tick later —, not as its work ends — composed onto
 it then where nothing else draws on it —, so each image is shown after the one before by the ticks
 its frame began after the last one's, the time the world stepped; an image whose work runs past is
-shown as it ends. A frame whose image waits for a later tick's slot is drawn — its script, the
-host's `beforeFrame` and `onFrame` with it — in a task right after the browser's rendering update
-that follows its tick, at its tick's time: the image the tick put on the canvas is handed to the
-display in that update, never once a long script ends past the next vsync, where it would show a
-refresh late and the image after it never. A frame whose image goes on the canvas with it is drawn
-in its tick. A frame's lead runs from its tick to its script's end — the callbacks before its own
+shown as it ends. A frame whose image waits for a later tick's slot, and whose lead read high
+passes the refresh, is drawn — its script, the host's `beforeFrame` and `onFrame` with it — in a
+task right after the browser's rendering update that follows its tick, at its tick's time: the
+image the tick put on the canvas is handed to the display in that update, never once a long script
+ends past the next vsync, where it would show a refresh late and the image after it never. What
+that task puts on the canvas is handed by the next tick's update: no image it draws is on the
+display before then. That task is one message on one channel the loop opens once, posted only for
+such a frame; nothing else is made per frame. Any other frame is drawn in its tick: a lead within
+the refresh hands the tick's image in time, and the task would only begin the frame's work later. A frame's lead runs from its tick to its script's end — the callbacks before its own
 and, drawn after the update, that update in it —: the pace spaces its images by it, read high. The
 loop keeps its own account of the device: a paced image ends its lead and its GPU time read high
 after its frame's tick, once the device ran the image before it by its mean.
