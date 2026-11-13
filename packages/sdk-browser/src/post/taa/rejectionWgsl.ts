@@ -516,7 +516,8 @@ const entryText = (
  *   32 bits, the image blended with the history the pixel keeps at the rejection's blend factor — at
  *   least the factor a whole history takes the image at, in full where the history is rejected or
  *   disoccluded —, rounded stochastically onto the grid of `guideFormat` (`HistoryFormats.guide`) by
- *   a draw of the grid texel and the noise clock's index, beside the reprojection edge. The clamp's
+ *   a draw of the grid texel and the image's draw index (`view.draws.x`), beside the reprojection
+ *   edge. The clamp's
  *   lift: none where disoccluded and not resurrected, else the least of the clamp's lift, the
  *   reprojection edge and the kept history's edges over the 3×3; the validity's drop as far as the
  *   clamp holds; the bits the passes after it read (`REJECTION_BITS`): whether the frame to
