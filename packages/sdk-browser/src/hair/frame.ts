@@ -143,7 +143,12 @@ const deepSettings: { -readonly [K in keyof HairDeepShadowSettings]: HairDeepSha
   densityScale: 0,
   depthBiasScale: 0,
 }
-const deepShadow = { settings: deepSettings, lights: [] as ReturnType<typeof deepShadowLights> }
+/** The deep shadows' record, refilled by each image: its lights are the session's until its close
+ *  puts it back (`frameRecord`). */
+const deepShadow = frameRecord({
+  settings: deepSettings,
+  lights: [] as ReturnType<typeof deepShadowLights>,
+})
 
 /** The deep shadows of the frame for the view of `cam`: the lights that draw one and the settings; none
  *  where no light does or the voxels give the transmittance and the shadow alone. */

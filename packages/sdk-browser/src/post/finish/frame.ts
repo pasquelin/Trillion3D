@@ -38,8 +38,9 @@ import { askToneTable, toneMoving } from './toneFrame.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
-/** What the finishing's uniform is written from, refilled at each image. */
-const written: FinishInput = {
+/** What the finishing's uniform is written from, refilled at each image: the session's settings
+ *  and sizes until its close puts it back (`frameRecord`). */
+const written = frameRecord<FinishInput>({
   settings: {} as ExposureValues,
   film: {} as FilmValues,
   vignette: 0,
@@ -48,7 +49,7 @@ const written: FinishInput = {
   size: [0, 0],
   grain: false,
   frame: 0,
-}
+})
 /** What the frame's passes share, refilled at each image: an image allocates none. */
 const shared = frameRecord({} as PostFrame)
 /** The Gaussian blur settings of the view, read again by each call into one object. */
