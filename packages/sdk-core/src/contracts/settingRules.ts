@@ -549,8 +549,14 @@ export function trackSettings<T extends object>(options: T, over?: object) {
  *  What a derived value is held against. */
 export const settingsRevision = (options: object) => revisions.get(options)?.written ?? NaN
 
-/** What a stamped object was last read from: its rules, its options and the epoch. */
-type Stamp = { rules: SettingRules | undefined; options: object | undefined; epoch: number }
+/** What a stamped object was last read from: its rules, its options and the epoch. The options are
+ *  held weakly: a reader's object lives as long as its module, and the context it was last read from
+ *  is a session's, which a disposed world gives up. */
+type Stamp = {
+  rules: SettingRules | undefined
+  options: WeakRef<object> | undefined
+  epoch: number
+}
 const stamps = new WeakMap<object, Stamp>()
 
 /** One setting's value, whatever its kind. */
@@ -591,7 +597,7 @@ function readStamped<T extends SettingRules>(
   into: SettingValues<T>,
 ) {
   const stamp = stamps.get(into)
-  if (stamp?.rules === rules && stamp.options === options && stamp.epoch === settingsEpoch)
+  if (stamp?.rules === rules && stamp.options?.deref() === options && stamp.epoch === settingsEpoch)
     return false
   // `into` is about to be overwritten: no stamp may vouch for it until it is read whole (a refusal
   // midway, or a reading of a context not tracked, leaves it as no stamped reading).
@@ -600,9 +606,9 @@ function readStamped<T extends SettingRules>(
   if (!revisions.has(options)) return true
   if (stamp) {
     stamp.rules = rules
-    stamp.options = options
+    if (stamp.options?.deref() !== options) stamp.options = new WeakRef(options)
     stamp.epoch = settingsEpoch
-  } else stamps.set(into, { rules, options, epoch: settingsEpoch })
+  } else stamps.set(into, { rules, options: new WeakRef(options), epoch: settingsEpoch })
   return true
 }
 
@@ -635,8 +641,8 @@ export function settingsDiffer<T extends SettingRules>(
 }
 
 /** The epoch each used reading last agreed with a reading now, and the context that reading was of
- *  (`readingDiffers`). */
-const agreed = new WeakMap<object, { epoch: number; options: object | undefined }>()
+ *  (`readingDiffers`), held weakly as its stamp holds it — the same reference. */
+const agreed = new WeakMap<object, { epoch: number; options: WeakRef<object> | undefined }>()
 
 /** `settingsDiffer` of a `used` written from a reading, and asked of the reading now
  *  (`resolveSettingsStamped`). Two readings that agree agree until a write comes, or until the
