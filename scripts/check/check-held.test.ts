@@ -120,7 +120,8 @@ test('a write the baseline names passes, one it does not fails, and a name nothi
 
 // What a factory called at a module's top keeps in its own scope lives as long as the page: the
 // closures it returns writing an object there are reported under the module state the call made —
-// never what they keep weakly, by a weak table or by a `frameRecord` it makes, nor numbers.
+// never what they keep weakly, by a weak table or by a `frameRecord` it makes, nor numbers; a table
+// a record holds is no part its rest clears.
 const made = `import { frameRecord } from './frame/frameRecord.ts'
 function remembering() {
   let last: object | undefined
@@ -147,10 +148,26 @@ function recorded() {
     pass.view = view
   }
 }
+function tabled() {
+  const cache = new Map<string, object>()
+  frameRecord({ cache: cache, view: undefined as object | undefined })
+  return (seen: object) => {
+    cache.set('a', seen)
+  }
+}
 export const remember = remembering() // held binding
 export const count = counting()
 export const weak = weakly()
 export const record = recorded()
+export const table = tabled() // held record
+function shortly() {
+  const view = { at: undefined as object | undefined }
+  frameRecord({ view })
+  return (seen: object) => {
+    view.at = seen
+  }
+}
+export const short = shortly()
 `
 
 test('a factory a module calls keeps its writes as the module state it made', () => {

@@ -183,25 +183,30 @@ const isRecordCall = (node: ts.CallExpression) =>
  *  each record, and each object named in it at any depth — a part its rest walks (`frameRecord.ts`). */
 function frameRecords(checker: ts.TypeChecker, files: readonly ts.SourceFile[]) {
   const kept = new Set<ts.VariableDeclaration>()
-  const keep = (node: ts.Node): void => {
-    if (ts.isIdentifier(node)) {
-      // A part it holds, a module's or a factory's own (`skyPass`'s descriptor).
-      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration
-      if (declaration && ts.isVariableDeclaration(declaration) && !kept.has(declaration)) {
-        kept.add(declaration)
-        if (declaration.initializer) keep(declaration.initializer)
-      }
+  // The record itself, whatever it is, and what it holds that its rest walks: a plain object or a
+  // list, never a table — `frameRecord` clears a table that is the record, not one a part holds.
+  const keep = (node: ts.Node, nested: boolean): void => {
+    if (ts.isIdentifier(node) || ts.isShorthandPropertyAssignment(node)) {
+      // A part it holds, a module's, an import's or a factory's own (`skyPass`'s descriptor), named
+      // as a value or in short (`{ attachment }`).
+      const declaration = ts.isIdentifier(node)
+        ? declarationOf(checker, node)
+        : checker.getShorthandAssignmentValueSymbol(node)?.valueDeclaration
+      if (!declaration || !ts.isVariableDeclaration(declaration) || kept.has(declaration)) return
+      if (nested && TABLES.has(valueType(checker, declaration.name).name ?? '')) return
+      kept.add(declaration)
+      if (declaration.initializer) keep(declaration.initializer, true)
       return
     }
     // A part is a value the record holds — never what a call or a function makes of one, nor what a
     // spread copies out of one: the record holds the copy, which its rest walks, not the source.
     if (ts.isCallExpression(node) && !isRecordCall(node)) return
     if (ts.isFunctionLike(node) || ts.isSpreadAssignment(node) || ts.isSpreadElement(node)) return
-    ts.forEachChild(node, keep)
+    ts.forEachChild(node, (child) => keep(child, true))
   }
   const visit = (node: ts.Node): void => {
     if (!ts.isCallExpression(node) || !isRecordCall(node)) return ts.forEachChild(node, visit)
-    node.arguments.forEach(keep)
+    for (const argument of node.arguments) keep(argument, false)
     // The record itself: the module variable its call, under a cast or not, makes.
     let made: ts.Node = node.parent
     while (
@@ -217,6 +222,9 @@ function frameRecords(checker: ts.TypeChecker, files: readonly ts.SourceFile[]) 
 }
 
 const LIST_ADDS = new Set(['push', 'unshift', 'splice', 'fill'])
+
+/** The tables a record's rest clears only where one is the record itself. */
+const TABLES = new Set(['Map', 'Set', 'WeakMap', 'WeakSet'])
 
 /** Whether `method` called on `target` keeps its arguments: a `Map`'s `set`, a `Set`'s `add`, the
  *  additions of a list or of whatever else takes them by those names — never a `WeakMap`'s nor a
