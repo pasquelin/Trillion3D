@@ -41,6 +41,9 @@ export type QueueOptions = {
   streamingSlots: () => number
   getCache: () => GpuPageCache | undefined
   getFrame: () => number
+  /** Whether the session's image clock is the world's (`EngineContext.worldImageClock`): the
+   *  installs are then paced on no wall clock (`createFrameGate`). */
+  standing?: boolean
   isLost: () => boolean
   /** The root cover's pins, followed before each update (`pinUpdater.ts`). */
   updatePins: () => void
@@ -198,7 +201,7 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
     limits: limitsOf(o.settings),
     pressure: createPoolPressure(),
     /** The engine's frames, which pace the installs (`createFrameGate`). */
-    gate: createFrameGate(),
+    gate: createFrameGate(o.standing),
   }
 }
 

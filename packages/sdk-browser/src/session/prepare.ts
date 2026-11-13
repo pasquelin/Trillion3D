@@ -17,6 +17,7 @@ import { sessionFrameBudget, type FrameClock } from '../geometry/integration/fra
 import { sessionFamilies } from './familyUse.ts'
 import { loadEngineCode, webgpuEngine } from './engine/factory.ts'
 import type { ExplorerSession } from './session.ts'
+import { standServed } from '../geometry/streaming/served.ts'
 import type { ViewCamera } from '../camera/world.ts'
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 
@@ -190,6 +191,8 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   // The frame's one main-thread clock: cells, arrivals, the engine's row records and texture tiles;
   // on a fixed time step, one that stands within a frame (`sessionFrameBudget`).
   const frameBudget = sessionFrameBudget(options.fixedTimeStep)
+  // So do the reads served from memory, while the session is open (`standServed`).
+  if (options.fixedTimeStep !== undefined && signal) standServed(signal)
   await engineCode // the engine is built once its code and the SDK module have arrived
   const { viewport, context, engine, hostBytes } = await prepareExplorerEngine(session, {
     ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
