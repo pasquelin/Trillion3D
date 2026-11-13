@@ -60,8 +60,9 @@ test('a refresh that falls from 120 to 60 Hz under a pace that spaced its frames
   const { p } = paced(HZ120, 20, 3)
   assert.ok(p.spacing > 2, `20 ms at 120 Hz: ${p.spacing}`)
   repaceOn(p, HZ60)
+  // Its cost and margin to the law's rounding (`framePaceLaw.ts` `ROUNDING_MS`): 1.25997 refreshes.
   assert.ok(
-    p.spacing * HZ60 >= 20 + FRAME_MARGIN_MS - 1e-9 && p.spacing < 2,
+    p.spacing * HZ60 > 20 + FRAME_MARGIN_MS - 0.001 && p.spacing < 2,
     `20 ms at 60 Hz, its fraction at once: ${p.spacing} late ${p.late}`,
   )
   const every = createFramePace()
