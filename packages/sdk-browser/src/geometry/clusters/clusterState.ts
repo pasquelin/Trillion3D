@@ -58,6 +58,7 @@ export function createClusterState(
     setRefusedFlag: flags.setRefusedFlag,
     offsetOf: flags.offsetOf,
     residentPages: flags.residentPages,
+    flaggedPages: flags.flaggedPages,
     residency: flags.residency,
     /**
      * Age of what the cluster records hold of the surfaces: advanced when a surface's record or the

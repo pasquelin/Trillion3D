@@ -32,10 +32,17 @@ export function createClusterPageState(
       const rec = recordOf(at)
       return rec ? slotWords(pageAddress(rec)) : -1
     },
-    /** The pages whose flag is up — resident, or given up for good —, each once, as the changes a
-     *  cut with nothing resident reads to reach the pool's state: those instances, never the
-     *  catalogue. */
+    /** The resident pages: the instances in the pool, never the catalogue. */
     residentPages(): ResidencyChanges {
+      const pages = new Int32Array(flags.size)
+      let count = 0
+      flags.forEach((key) => void (pages[count++] = key))
+      return { pages, count }
+    },
+    /** The pages either flag is up for — resident, or given up for good —, each once: the changes
+     *  a cut with nothing resident reads to reach the pool's state (`PageResidency`, both flags),
+     *  those instances, never the catalogue. */
+    flaggedPages(): ResidencyChanges {
       const pages = new Int32Array(flags.size + refused.size)
       let count = 0
       flags.forEach((key) => void (pages[count++] = key))
