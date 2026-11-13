@@ -118,3 +118,12 @@ test('several changed reference files read each candidate once', () => {
   })
   assert.deepEqual(reads.toSorted(), Object.keys(sources).toSorted())
 })
+
+// Behaviour: what an engine module keeps is read where an engine source changed, never for a script
+// or a test helper alone.
+test('the held-state gate follows the engine sources', () => {
+  const engine = 'packages/sdk-browser/src/frame/frameRecord.ts'
+  assert.ok(changedSteps([engine], [engine], 0).includes('check:held'))
+  const script = 'scripts/check/check-held.ts'
+  assert.ok(!changedSteps([script], [script], 0).includes('check:held'))
+})

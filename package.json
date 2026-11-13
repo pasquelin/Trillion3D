@@ -112,6 +112,7 @@
     "check:webgpu-only": "node scripts/check/check-webgpu-only.ts",
     "check:tools-types": "tsc -p tsconfig.tools.json --noEmit",
     "check:joined": "node scripts/check/check-joined-spreads.ts",
+    "check:held": "node scripts/check/check-held.ts",
     "proof:package": "node scripts/release/prove-installed-package.ts",
     "perf:core": "node --experimental-strip-types --test --test-concurrency=1 bench/perf/core/*.perf.ts",
     "perf:all": "node --experimental-strip-types --test --test-concurrency=1 bench/perf/*/*.perf.ts && node bench/perf/aggregate.ts",

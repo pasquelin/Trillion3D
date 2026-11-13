@@ -78,7 +78,13 @@
   a frame writes in place at a module's top is made by `frameRecord` (`frame/frameRecord.ts`):
   between two frames it still names what the last one drew with, and a session's close puts it
   back as its module made it, so a disposed world is not reached through it
-  (`tests/gpu/world/dispose.gpu.ts`).
+  (`tests/gpu/world/dispose.gpu.ts`). Whatever else a module keeps between two calls — a binding,
+  a record, a table — outlives every session that wrote it: an object a function writes there is
+  let go at a session's close, held weakly or by its owner (a root holds what animates it,
+  `rootHeldList`; a manifest the bytes it serves, `served.releaseWith`), or bounded and
+  device-wide by design; `pnpm run check:held` reads every such write of the engine's sources,
+  through a local alias too, and names each one in `scripts/check/check-held-baseline.json` with
+  why it may stay.
 - **The jitter stays in the image**: the cut reads it only in the render matrix its boxes are
   projected with and the frustum planes of that matrix (a box the raster covers in the half pixel it
   moves is never rejected before it), never in a level of detail or a request; the stochastic terms
