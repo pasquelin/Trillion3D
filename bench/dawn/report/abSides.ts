@@ -21,6 +21,12 @@ import { ms } from './reportText.ts'
  *  checkout, a commit exported for the run, or the world's settings written over the page's own on
  *  the run's engine (`--ab '{}' '{"indirectLight":{…}}'`, `../runs/worldOverride.ts`). */
 export function abSides(options: BenchOptions, sides: readonly [string, string], stem: string) {
+  // Two engines, or two overrides of one: an override side settles its loading again after the
+  // page's script, which an engine side does not, so a mix is not played alike (#1598).
+  if (namesOverride(sides[0]) !== namesOverride(sides[1]))
+    throw new Error(
+      "BENCH_AB: an A/B is of two engines or of two overrides of one ('{}' for the page's own), not a mix",
+    )
   // `--dirty` is a checkout's alone.
   const engines = sides.map((side) =>
     namesOverride(side)
