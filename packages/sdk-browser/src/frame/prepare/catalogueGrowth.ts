@@ -70,6 +70,9 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   takeHeldBytes(allPages, setup.sourceBytes)
   indexSourceBytes(allPages, setup.sourceBytes)
   for (const page of allPages) setup.allPages.push(page)
+  // The surfaces they wear counted by the census from now on: the classes they draw under are the
+  // session's, never let go while a record wears them (`ShadeCensus.count`).
+  rt.vis.shadeCensus?.count(allPages, 1)
   // What the pool lays out: the streaming pages the records add, and their widths.
   const { census } = setup
   const fresh = new Set<string>()
