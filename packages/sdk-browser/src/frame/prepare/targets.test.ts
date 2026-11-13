@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { makeTargets, targetsFit } from './targets.ts'
 import { frameTargetAllocation } from './targetAllocation.ts'
+import { dropLayerMotion } from '../../blend/layerMotionHeld.ts'
 import { requestFrameTargets } from './targetGrant.ts'
 import { frameSizeOf, type FrameSize } from '../backend/state/renderScale.ts'
 import { standardSurface } from '../../scene/host/graph/graph.fixture.ts'
@@ -139,6 +140,32 @@ test("the frame targets count the layers' motion while the temporal pass runs ov
   Object.assign(rt.vis, { blendPipelines: undefined })
   rt.blendState.blendGpu.length = 0
   assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'no layer, none')
+})
+
+// Counted in the plan, the target is made with the frame's targets, its bytes theirs once — as the
+// responsiveness target's —; at a size the budget refused it at, the plan and the targets hold none.
+test("the layers' motion target is made with the frame's targets whose plan counts it, and with none it does not", () => {
+  const { rt } = runtime()
+  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
+  Object.assign(rt, {
+    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
+    vis: { asIsShown: false },
+    capture: { capturing: false },
+  })
+  rt.gpu.temporalLevel = 'max'
+  const { device, textures } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
+  const made = () => {
+    const bytes = frameTargetAllocation(rt, native(64, 32))
+    textures.length = 0
+    makeTargets(rt, device, native(64, 32), bytes)
+    return { bytes, motion: textures.some(({ label }) => label === 'Trillion3D layers motion') }
+  }
+  const counted = made()
+  assert.ok(counted.motion, 'made with them')
+  assert.equal(dropLayerMotion(rt, 64, 32), true)
+  const dropped = made()
+  assert.ok(!dropped.motion, 'refused at this size: none made')
+  assert.equal(counted.bytes - dropped.bytes, 64 * 32 * 4, 'nor counted')
 })
 
 // Without a blend that carries a responsiveness into the temporal pass the frame targets hold no
