@@ -78,14 +78,13 @@ ${layerHead(prologue, `${out}(0.0${depth ? ',0.0' : ''})`)}
 `
 }
 
-/** What covers a pixel in the layers' motion pass: a layer whose opacity reaches a half, the one whose
- *  light the temporal pass may follow there (`followedVector`); a thin layer covers at one. */
-const COVERS = 0.5
-
 /** The layers' motion stage `fs<kind>Moved` (`drawLayerMotion`), in a program whose layers are not sorted
- *  per pixel: the motion the layer drew (`layerMotionOf`) at its fragment, covering the pixel where its
- *  opacity reaches `COVERS`, in the pass of its own which tests the depth as the responsiveness pass does —
- *  the pixel depth offset's where `depth` holds. A diagnostic view's covers by its colour's coverage. */
+ *  per pixel: the motion the layer drew (`layerMotionOf`) at its fragment, covering the pixel wherever
+ *  the layer is there at all (an opacity above none: a thin layer, or one that transmits, at one), the
+ *  nearest kept, in the pass of its own which tests the depth as the responsiveness pass does — the
+ *  pixel depth offset's where `depth` holds. Whether the history follows it is the temporal pass's one
+ *  rule, the share of the light the layers add (`followedVector`): a pane of little opacity whose
+ *  reflection holds the pixel is followed. A diagnostic view's covers by its colour's coverage. */
 const motionStageText = (
   kind: string,
   prologue: string,
@@ -95,14 +94,14 @@ const motionStageText = (
 ) => {
   const out = depth ? 'MovedDepth' : 'Moved'
   return `// The motion the layer drew, which the temporal pass may have the history follow (\`layerMotionOf\`), in the pass
-// of its own (\`drawLayerMotion\`), covering the pixel where its opacity reaches ${COVERS}.
+// of its own (\`drawLayerMotion\`), covering the pixel wherever its opacity is above none.
 ${layerEntry(`fs${kind}Moved`, out, shade.entry)}
 ${layerBody(`fs${kind}Moved`, out)}{
 ${layerHead(prologue, `${out}(vec4f(0.0)${depth ? ',0.0' : ''})`)}
  var opacity=${opacity};
  if((in.ids.y&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){opacity=blendDiagnosticOut(in,layer.s,deltas).color.a;}
  let motion=layerMotionOf(in.view,in.${ITEM_WORD});
- return ${out}(vec4f(motion,0.0,select(0.0,1.0,opacity>=${COVERS}))${depth ? ',blendPushedDepth(in,g)' : ''});
+ return ${out}(vec4f(motion,0.0,select(0.0,1.0,opacity>0.0))${depth ? ',blendPushedDepth(in,g)' : ''});
 }
 `
 }

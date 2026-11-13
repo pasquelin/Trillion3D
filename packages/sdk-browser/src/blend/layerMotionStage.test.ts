@@ -1,7 +1,8 @@
 // The layers' motion stage (`fsBlendMoved`, `layerStagesWgsl.ts`) in the shipped blend program: the
 // item's rank in the stage's fourth flat word (`ITEM_WORD`), the motion read at it (`layerMotionOf`),
-// the layer covering where its opacity reaches a half, its own group past every binding of the
-// reflections' group; none in a program that sorts its layers per pixel.
+// the layer covering wherever its opacity is above none — whether the history follows it is the
+// temporal pass's share rule alone —, its own group past every binding of the reflections' group;
+// none in a program that sorts its layers per pixel.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blendShader } from './shader.ts'
@@ -9,11 +10,13 @@ import { LAYER_MOTION_BINDINGS, LAYER_MOTION_GROUP, LAYER_MOTION_WGSL } from './
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
 
-test('the blend program draws the motion each layer drew, read at its item, covering from half its opacity', () => {
+test('the blend program draws the motion each layer drew, read at its item, covering wherever its opacity is above none', () => {
   const text = blendShader({})
   assert.match(text, /@fragment fn fsBlendMoved\(in:VSOut,@builtin\(front_facing\) front:bool\)->Moved/)
   assert.ok(text.includes('let motion=layerMotionOf(in.view,in.words.w);'))
-  assert.ok(text.includes('return Moved(vec4f(motion,0.0,select(0.0,1.0,opacity>=0.5)));'))
+  // A window of opacity 0.3 whose reflection adds 0.7 of the pixel's light covers it: the temporal
+  // pass follows its motion there (`followedVector.test.ts`, the cabin held at a share above a half).
+  assert.ok(text.includes('return Moved(vec4f(motion,0.0,select(0.0,1.0,opacity>0.0)));'))
   assert.ok(text.includes('out.words.w=slot.x&'), "the vertex stage hands over the item's rank")
   assert.match(text, /struct Moved\{@location\(0\) motion:vec4f,\}/)
   for (const [name, binding] of Object.entries(LAYER_MOTION_BINDINGS))
