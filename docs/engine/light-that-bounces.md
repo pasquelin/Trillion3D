@@ -187,8 +187,13 @@ history, the young history's filter's words laid over it where the temporal pass
 - The light held after what moved, no setting. For the 7 images after the fast update last ran
   (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
   word count them down whatever the hold does), the light's and rough specular's history is held to
-  the 3 × 3 of the fresh integration. The count is cut by how far that moved it: none within half
-  the range's width, all from a whole width.
+  the 3 × 3 of the fresh integration taken a probe's spacing apart, over the texels that read a
+  probe. The count is cut by how far that moved it: none within half the range's width, all from a
+  whole width.
+  - Taken over the next texels, which read the pixel's own probes with this image's noise over all
+    their footprint, a settled history lay outside the range in probe-wide patches (about an image
+    in eight: all four probes off the same way), was cut and restarted: clouds of the probes' noise
+    on the road for the images after every car. A spacing apart the texels read other probes.
   - The reference's clamp is off by default and holds only the images the probes see the motion.
     The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
     after n images.

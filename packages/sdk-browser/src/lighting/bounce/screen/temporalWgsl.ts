@@ -107,18 +107,26 @@ fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u,s:SpSurface)->array<vec4f,2>
  return array<vec4f,2>(mean,sqrt(max(square/taps-mean*mean,vec4f(0.0))));
 }`
 
-/** The lowest and the highest light and rough specular of the eight texels round the texel `at` of the integration (held in its texels: the ones past its edge are the edge's) and of the pixel's own
- *  `light` and `rough`, as the integration left them: a pixel that read no probe left zero, which counts. */
+/** The lowest and the highest light and rough specular of the eight texels a probe's spacing round the texel `at` of the integration
+ *  (`spFreshTile`, the probes' tile in its texels; held in its texels: the ones past its edge are the edge's) and of the pixel's own `light`
+ *  and `rough`, as the integration left them; a texel that read no probe holds no light of the probes and is passed. A probe's light is
+ *  this image's noise over all its footprint: the eight next texels read the probes the pixel reads, with that noise, and a history settled
+ *  through it lay outside their range in patches as wide as a probe — about an image in eight, all four probes off the same way —, its
+ *  count cut, its light restarted: a cloud of the probes' noise on the road for the images after every car. A spacing away the texels
+ *  read other probes, whose noise spans the history's. */
 const SP_LIGHT_RANGE = `fn spLightRange(at:vec2i,light:vec3f,rough:vec3f)->array<vec3f,4>{
  var low=light;
  var high=light;
  var lowRough=rough;
  var highRough=rough;
  let last=spFreshLast();
+ let spacing=spFreshTile();
  for(var k=0;k<9;k++){
   if(k==4){continue;}
-  let near=clamp(at+vec2i(k%3-1,k/3-1),vec2i(0),last);
-  let nearLight=textureLoad(lightIn,near,0).rgb;
+  let near=clamp(at+vec2i(k%3-1,k/3-1)*spacing,vec2i(0),last);
+  let read=textureLoad(lightIn,near,0);
+  if(read.a<=0.0){continue;}
+  let nearLight=read.rgb;
   let nearRough=unpackLight(textureLoad(roughIn,near,0).r);
   low=min(low,nearLight);
   high=max(high,nearLight);
@@ -212,12 +220,14 @@ ${
   integrate > 1
     ? `@group(0) @binding(${B.offsets}) var offsetsIn:texture_storage_2d<${F.offsets},read>;
 fn spFreshLast()->vec2i{return (vec2i(sp.size.xy)+vec2i(${integrate - 1}))/vec2i(${integrate})-vec2i(1);}
+fn spFreshTile()->i32{return max(i32(sp.size.z)/${integrate},1);}
 fn spFreshAt(at:vec2i)->SpFreshAt{
  let word=textureLoad(offsetsIn,at).r;
  let texel=downsampleBase(at,${integrate})+vec2i(i32(word&1u),i32((word>>1u)&1u));
  return SpFreshAt(clamp(texel,vec2i(0),spFreshLast()),(word&4u)!=0u);
 }`
     : `fn spFreshLast()->vec2i{return vec2i(sp.size.xy)-vec2i(1);}
+fn spFreshTile()->i32{return max(i32(sp.size.z),1);}
 fn spFreshAt(at:vec2i)->SpFreshAt{return SpFreshAt(at,true);}`
 }`,
   )
@@ -425,7 +435,8 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * nothing, up to `sp.motion.z` —, held at the most of the history's own, and cuts the frames it holds to what is left of it. After it,
  * for the images a history it cut to one image takes to settle (`spYoungSettled` less one, counted down in the frames word from the last
  * image it ran, `spHoldOf`, whatever the hold does), the history of the light and of the rough specular is held to the range of the eight
- * pixels round the pixel's integration (every one, those that read no probe included), its count cut by how far that moved it
+ * texels of the integration a probe's spacing round the pixel's (those that read a probe: `spLightRange`, over other probes, whose noise
+ * spans a settled history's where the next texels share the pixel's probes' noise), its count cut by how far that moved it
  * (`spLightHeld`: none within half the range's width, all from a whole one) — the reference's clamp of the fast update, off by its default
  * and held to the images the probes see the motion, left the darkness a passing car printed on the road at a young history's share,
  * 2 / (n + 1) after n images; held while the fast update ran, a near pixel took one image's noise; held till its count was whole, a
