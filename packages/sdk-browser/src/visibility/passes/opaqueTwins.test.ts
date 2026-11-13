@@ -26,6 +26,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
 const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false) => {
@@ -40,7 +41,8 @@ const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false
     undefined,
     depthMoves,
   )
-  return { device, raster, all: Object.values(raster) as Made[] }
+  const { visPipelineBack, visPipelineNone, visPipelineFront } = raster
+  return { device, raster, all: [visPipelineBack, visPipelineNone, visPipelineFront] as Made[] }
 }
 
 test("an occluder's twin is itself but for the opaque fragment stage", async () => {
@@ -182,7 +184,7 @@ test('the project switch picks the raster’s modules once: the voxel twins’ t
       clipping,
     )
     // The voxel twins' module is made at the first ask.
-    askVoxelTwin(raster.visPipelineFront)
+    askVoxelTwin(raster.voxelRecipes, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.filter((code) => code.includes('vis_vs') || code.includes('VisVoxelIn'))
   }
@@ -243,7 +245,7 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
       undefined,
       wpo,
     )
-    askVoxelTwin(raster.visPipelineFront)
+    askVoxelTwin(raster.voxelRecipes, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.find((code) => code.includes('VisVoxelIn'))!
   }
@@ -252,4 +254,30 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
   assert.match(moved, /@binding\(\d+\) var<storage, read> uvs/)
   const plain = await voxelModule()
   assert.ok(!plain.includes('materialGraphWord(page.material)') && !plain.includes('graphFrame'))
+})
+
+test("a session's voxel recipes go with it, though the pipeline they twin is the device's", async () => {
+  const kit = fakeDevice()
+  const { pipeline, surfaces } = await (async () => {
+    const g = material.graph('surface')
+    g.output('baseColor', g.constant(1, 0, 0))
+    g.output('worldPositionOffset', g.multiply(g.time(), g.constant(1, 0, 0)))
+    const wpo = voxelWpo(graphRastersOf([{ graph: g }]))
+    const raster = await createWebgpuVisibilityRasterPipelines(
+      kit.device,
+      {} as GPUShaderModule,
+      {} as GPUBindGroupLayout,
+      undefined,
+      undefined,
+      wpo,
+    )
+    // The device keeps the pipeline for the next session; the session's state goes.
+    return { pipeline: raster.visPipelineFront, surfaces: new WeakRef(wpo) }
+  })()
+  assert.ok(await collectUntil(() => !surfaces.deref()), "its surfaces' offsets let go")
+  assert.equal(
+    askVoxelTwin(undefined, pipeline),
+    undefined,
+    'a session that holds no recipe asks none',
+  )
 })

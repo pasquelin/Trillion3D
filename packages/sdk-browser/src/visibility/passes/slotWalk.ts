@@ -104,7 +104,12 @@ export function walkSlots(
         pipeline = visSlotPipeline(rt, s)
       if (!pipeline) continue
       // A voxel slot draws once its twin, asked now, landed: never its boxes as triangles.
-      if (pipelineOf && binKind(bin) === BIN_KIND.VOXEL && !askVoxelTwin(pipeline)) continue
+      if (
+        pipelineOf &&
+        binKind(bin) === BIN_KIND.VOXEL &&
+        !askVoxelTwin(vis.voxelRecipes, pipeline)
+      )
+        continue
       const group = visGroupFor(rt, device, s)
       if (!group) {
         walk.complete = false

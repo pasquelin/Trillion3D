@@ -74,17 +74,22 @@ export const twinOf = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer = 
   const held = twins.get(pipeline)
   return (firstLayer ? held?.[BIN_KINDS + kind] : undefined) ?? held?.[kind]
 }
-/** Each pipeline's voxel twin still to make, once asked (`askVoxelTwin`). */
-const voxelRecipes = new WeakMap<GPURenderPipeline, () => Promise<GPURenderPipeline>>()
+/** A session's voxel twins still to make, by the pipeline each twins, until asked (`askVoxelTwin`):
+ *  the session's own, held in its state — a recipe reads its device, its clipping and its surfaces'
+ *  offsets —, where the pipeline is the device's, which every session drawing the same module
+ *  shares: a table of the module's would hold the last session to build it, and its world, as long
+ *  as the device. */
+export type VoxelRecipes = Map<GPURenderPipeline, () => Promise<GPURenderPipeline>>
 /** Voxel twins made so far: a slot walk keyed on it draws them once they land (`drawVis`). */
 let voxelTwinsMade = 0
 export const voxelTwinCount = () => voxelTwinsMade
-/** `pipeline`'s voxel twin, its compile started the first time it is asked: none until it lands. */
-export function askVoxelTwin(pipeline: GPURenderPipeline) {
+/** `pipeline`'s voxel twin, its compile started the first time the session of `recipes` asks it:
+ *  none until it lands. */
+export function askVoxelTwin(recipes: VoxelRecipes | undefined, pipeline: GPURenderPipeline) {
   const made = twinOf(pipeline, BIN_KIND.VOXEL)
-  const recipe = voxelRecipes.get(pipeline)
+  const recipe = recipes?.get(pipeline)
   if (made || !recipe) return made
-  voxelRecipes.delete(pipeline)
+  recipes!.delete(pipeline)
   // A refused compile leaves the slot undrawn, as the scene's other refusals do.
   recipe().then(
     (voxel) => {
@@ -161,7 +166,11 @@ function voxelPipeline(build: VisBuild, module: GPUShaderModule, primitive: GPUP
 }
 
 /** The pipeline of a face mode, both halves', and its twins (above). */
-async function visPipeline(build: VisBuild, [cullMode, frontFace]: [GPUCullMode, GPUFrontFace]) {
+async function visPipeline(
+  build: VisBuild,
+  [cullMode, frontFace]: [GPUCullMode, GPUFrontFace],
+  recipes: VoxelRecipes,
+) {
   const { device, layout, module } = build
   const primitive: GPUPrimitiveState = { topology: 'triangle-list', cullMode, frontFace }
   const descriptor = (
@@ -187,7 +196,7 @@ async function visPipeline(build: VisBuild, [cullMode, frontFace]: [GPUCullMode,
   build.ownDepth.forEach((kind, i) => (held[BIN_KINDS + kind] = ownDepth[i]))
   twins.set(pipeline, held)
   const voxelModule = cullMode === 'none' ? undefined : build.voxelModule
-  if (voxelModule) voxelRecipes.set(pipeline, () => voxelPipeline(build, voxelModule(), primitive))
+  if (voxelModule) recipes.set(pipeline, () => voxelPipeline(build, voxelModule(), primitive))
   return pipeline
 }
 
@@ -207,9 +216,10 @@ export function createWebgpuVisibilityRasterPipelines(
 ) {
   return scoped(device, async () => {
     const build = visBuild(device, visModule, bindGroupLayout, variant, clipping, wpo, depthMoves)
+    const voxelRecipes: VoxelRecipes = new Map()
     const [back, none, front] = await Promise.all(
-      LAYER_CULLS.map((cull) => visPipeline(build, cull)),
+      LAYER_CULLS.map((cull) => visPipeline(build, cull, voxelRecipes)),
     )
-    return { visPipelineBack: back, visPipelineNone: none, visPipelineFront: front }
+    return { visPipelineBack: back, visPipelineNone: none, visPipelineFront: front, voxelRecipes }
   })
 }
