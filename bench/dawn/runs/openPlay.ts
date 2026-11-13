@@ -16,6 +16,7 @@ import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { finishScript } from '../page/pageScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
+import { askQuality, qualityLevels, type PlayQuality } from './benchQuality.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -50,19 +51,17 @@ export async function openPlay(options: BenchOptions) {
   // The quality the page runs at. Under 'auto' a browser runs the hardware benchmark before the first image where none is kept for the
   // adapter; the bench does the same, so it measures the levels the machine is given, and says them.
   type Hardware = { groups?: unknown; gpu?: unknown } | null
-  const quality = (
-    world as unknown as {
-      quality?: { preset?: unknown; hardware?: Hardware; benchmark?: () => Promise<Hardware> }
-    }
-  ).quality
-  // A comparison with another engine pins the preset its reference runs at (`BENCH_QUALITY`, e.g. `max`), over the page's and the benchmark's.
-  if (quality && process.env.BENCH_QUALITY) quality.preset = process.env.BENCH_QUALITY
+  type Quality = PlayQuality & { hardware?: Hardware; benchmark?: () => Promise<Hardware> }
+  const quality = (world as unknown as { quality?: Quality }).quality
+  // A comparison with another engine pins the preset its reference runs at (`BENCH_QUALITY`, e.g. `max`), over the page's and the benchmark's;
+  // a browser's levels pin groups over it (`BENCH_QUALITY_GROUPS`, `benchQuality.ts`).
+  if (quality) askQuality(quality, process.env)
   const found =
     quality?.preset === 'auto' && !quality.hardware && quality.benchmark
       ? await quality.benchmark()
       : (quality?.hardware ?? null)
   console.error(
-    `[bench] quality: preset ${JSON.stringify(quality?.preset)}, benchmark ${JSON.stringify(found ? { groups: found.groups, gpu: found.gpu } : null)}`,
+    `[bench] quality: preset ${JSON.stringify(quality?.preset)}, benchmark ${JSON.stringify(found ? { groups: found.groups, gpu: found.gpu } : null)}, levels ${JSON.stringify(quality ? qualityLevels(quality) : null)}`,
   )
   // Option variants played in this one load (`BENCH_VARIANTS`): every family and option checked, written and read back before any frame.
   const variants = readVariants()

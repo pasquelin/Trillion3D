@@ -179,5 +179,10 @@ test('a ghost’s reference is drawn at the play’s own quality and settings, 6
   assert.throws(() => checkTruth(drawn, truthSubject(ghost, { ...env, BENCH_WORLD: '{}' })), {
     message: /^BENCH_GHOST_WORLD/,
   })
+  // A browser's levels set over the preset are part of the quality: a play at others is refused.
+  const groups = { ...env, BENCH_QUALITY_GROUPS: '{"shadows":"max"}' }
+  assert.throws(() => checkTruth(drawn, truthSubject(ghost, groups)), {
+    message: /^BENCH_GHOST_QUALITY: .* this run plays "fine \{\\"shadows\\":\\"max\\"\}"/,
+  })
   assert.equal(truthSubject(options, env).quality, undefined, 'a truth is held at any quality')
 })
