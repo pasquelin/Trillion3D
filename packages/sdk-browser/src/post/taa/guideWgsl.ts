@@ -6,7 +6,6 @@ import {
   COLOR_SPACES_WGSL,
   DITHER_WGSL,
   ditherIntoFloat,
-  HALF_PRECISION,
   isNormalizedFormat,
   type Precision,
   quantizationError,
@@ -59,13 +58,6 @@ fn keptGuide(input:vec3f,history:vec3f,taken:f32,g:vec2i)->vec3f{
 }`,
   )
 
-/** The 16-bit program's own rounding of what the rejection compares, relative to the value compared
- *  (`guideError`): half a half float's step, 2^-11 of the value, at each of ten roundings — the
- *  input's and the history's measures rounded once each to 16 bits, the binomial 3×3 blur of each
- *  (its weights powers of two, so its products exact: its eight additions round by at most 3.5 of
- *  them, weighed), and the box's bound widened by the clamp error. */
-const HALF_COMPARISON_ROUNDING = 10 * (quantizationError('rgba16float') / 2)
-
 /**
  * How far the history the rejection compares, in the measurement space (`m`, the perceptual value
  * squared), may lie from the value it stands for: what the shading rejection widens its clamp by
@@ -80,18 +72,20 @@ const HALF_COMPARISON_ROUNDING = 10 * (quantizationError('rgba16float') / 2)
  *   at most `Σ wₖ s(2√aₖ + s) ≤ s(2√m + s)` (the weights sum to one, the root is concave): for a
  *   normalised store, `s` its codes' distance; for a half float, `s ≤ gₖ·2^-10`, so
  *   `m·2^-10(2 + 2^-10)`.
- * - In the 16-bit program, its own rounding of the comparison, `HALF_COMPARISON_ROUNDING` of `m`;
- *   none in 32 bits, whose ten roundings come to about a thousandth of the display's step.
+ * - Nothing for the program's own rounding, in 16 bits as in 32: the comparison is made in offsets
+ *   from the filtered input (`measureRejection`), which the box holds, so a rounding falls at an
+ *   offset's size, never at the colour's; what remains is the two measures' once each, half a half
+ *   float's step of `m` apiece — together the display's half step `Q` at most, within the display's
+ *   step the clamp is widened by besides.
  * A change of the shading past the display's step and this is still rejected; the share of the
- * history it keeps rises by this widening over the change.
+ * history it keeps rises by this widening over the change. `p`, the precision of `m`.
  */
 export const guideErrorWgsl = (format: GPUTextureFormat, p: Precision) => {
-  const rounding = p === HALF_PRECISION ? HALF_COMPARISON_ROUNDING : 0
   const relative = quantizationError(format)
   const step = wgslF32(codeStepOf(format))
   const error = isNormalizedFormat(format)
-    ? `${step}*(2.0*sqrt(m)+${step})${rounding ? `+${wgslF32(rounding)}*m` : ''}`
-    : `${wgslF32(relative * (2 + relative) + rounding)}*m`
+    ? `${step}*(2.0*sqrt(m)+${step})`
+    : `${wgslF32(relative * (2 + relative))}*m`
   return wgslBlock(
     `TAA_GUIDE_ERROR_${format}${p.S}`,
     [],

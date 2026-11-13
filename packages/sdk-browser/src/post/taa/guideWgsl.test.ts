@@ -189,7 +189,7 @@ test('the 16-bit program keeps the shading history and the resurrected frame’s
   }
 })
 
-test('the history’s error the rejection widens by is its store’s step in the measurement space, and in 16 bits the program’s own rounding besides', () => {
+test('the history’s error the rejection widens by is its store’s step in the measurement space, the same in 16 bits as in 32', () => {
   for (const format of FORMATS)
     for (const half of [false, true]) {
       const { guideError } = shaderRun<{ guideError: (m: number[]) => number[] }>(
@@ -199,7 +199,7 @@ test('the history’s error the rejection widens by is its store’s step in the
         { vec3h: builtins.vec3f },
       )
       const m = [0.0025, 0.25, 0.81]
-      const expected = m.map((v) => guideErrorOf(format, v, half))
+      const expected = m.map((v) => guideErrorOf(format, v))
       // To the nine digits the shader's literals are written with: a share of each value.
       const error = guideError(m)
       for (const [at, value] of expected.entries())

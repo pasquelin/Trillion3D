@@ -14,14 +14,13 @@ export const gridStepAt = (format: GuideFormat, v: number) =>
   format === 'rgb10a2unorm' ? codeStepOf(format) : 2 ** (Math.floor(Math.log2(v)) - 10)
 
 /** The error the rejection widens its clamp by for a history of `format` at `m` in the measurement
- *  space (`guideErrorWgsl`), as its literals hold it: a code's distance `s`, `s(2√m + s)`, for the
- *  ten-bit channels, at most `2^-10` of the value for a half float, `m·2^-10(2 + 2^-10)`; in the
- *  16-bit program (`half`), also its own rounding, ten of `2^-11` of `m`. */
-export const guideErrorOf = (format: GuideFormat, m: number, half = false) => {
-  const rounding = half ? 10 * 2 ** -11 : 0
+ *  space (`guideErrorWgsl`), as its literals hold it, in 16 bits as in 32: a code's distance `s`,
+ *  `s(2√m + s)`, for the ten-bit channels, at most `2^-10` of the value for a half float,
+ *  `m·2^-10(2 + 2^-10)`. */
+export const guideErrorOf = (format: GuideFormat, m: number) => {
   const step = Math.fround(codeStepOf(format)),
     relative = quantizationError(format)
   return format === 'rgb10a2unorm'
-    ? step * (2 * Math.sqrt(m) + step) + rounding * m
-    : Math.fround(relative * (2 + relative) + rounding) * m
+    ? step * (2 * Math.sqrt(m) + step)
+    : Math.fround(relative * (2 + relative)) * m
 }
