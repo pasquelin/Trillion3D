@@ -204,6 +204,12 @@ history, the young history's filter's words laid over it where the temporal pass
   - A pixel no moving light reached for 7 images is written bit for bit as before.
   - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
     sky tiles only), since the hold may read them.
+- The stochastic interpolation (the `high` level) draws one probe of the four by the pixel's blue
+  noise, which the history averages over its images. Where the fast update cuts that history (the
+  four's moving share past the fifth it takes for nothing) and the four disagree (their luminance
+  along the normal spread past an eighth of its mean: an octahedral texel or the constant harmonic
+  each), the four are read: drawn there, a pixel between the dark probes under a moving car and the
+  lit ones round it showed either at a half, a speckle along every border. Elsewhere one is drawn.
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
