@@ -41,6 +41,15 @@ export interface TaaInputs {
    *  (`RESPONSIVE_TARGET`, `../../blend/responsive.ts`): the nearest velocity reads it as
    *  the flags of the pixel; absent, none (the same 1×1 zero is bound). */
   responsive?: GPUTextureView
+  /** The motion the nearest layer over each pixel drew this image, in render pixels
+   *  (`LAYER_MOTION_FORMAT`, `reprojectHelpersWgsl.ts`), which the history follows where the layers'
+   *  light holds the pixel (`followedVector`); absent, none (a 1×1 of no motion is bound and
+   *  `TaaView.layers.x` is 0). */
+  layerMotion?: GPUTextureView
+  /** The offsets the refracting layers bent the opaque scene by this image
+   *  (`../../blend/distortion.ts`), which the history follows the scene seen through
+   *  (`refractedTexel`); absent, none (a 1×1 zero is bound and `TaaView.layers.y` is 0). */
+  distortion?: GPUTextureView
   /** Where the nearest velocity flattens the motion blur's motion, set by the frame when the blur
    *  asks for it (`../effects/motionBlur/motionBlurLayout.ts`); absent, the blur flattens its own. */
   flatten?: FusedFlatten

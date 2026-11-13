@@ -27,6 +27,14 @@ const T = TAA_VIEW.at,
   packed = new Float32Array(TAA_VIEW_BYTES / 4),
   packedWords = new Uint32Array(packed.buffer)
 
+/** What the layers over the image give the history to follow (`TaaView.layers`, `followedVector`):
+ *  whether they drew their own motion this image (`motion`, `TaaInputs.layerMotion`), whether the
+ *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`). */
+export interface TaaLayerTerms {
+  readonly motion: boolean
+  readonly refracted: boolean
+}
+
 /** What the pass's uniform says of its history (`writeTaaView`): its size and its size over the
  *  display's, whether the level reprojects by the field and the speed from which the field
  *  anti-aliases its dilation, whether this image may resurrect a pixel from the frame the
@@ -285,8 +293,9 @@ function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: Tempor
  * by default (`AnalysisWork`); the history's size and laws and what of the frame a pixel may be
  * resurrected from the uniform holds (`history`, `TaaHistoryTerms`: the display's size and no
  * resurrection by default), `pre` this image's pre-exposure, `translucencyDrawn` the size the translucency the image was composed
- * with was drawn at where it is smaller than the image (`shownTranslucencyDrawn`; none by default), and the grid the shading
- * analysis runs on (`shading`: by default the render-resolution histories' textures, at the step 1).
+ * with was drawn at where it is smaller than the image (`shownTranslucencyDrawn`; none by default), the grid the shading
+ * analysis runs on (`shading`: by default the render-resolution histories' textures, at the step 1), and what the layers give
+ * the history to follow (`layerTerms`, `writeLayers`; nothing by default).
  */
 export function writeTaaView(
   device: GPUDevice,
@@ -308,6 +317,7 @@ export function writeTaaView(
   pre = 1,
   translucencyDrawn?: ArrayLike<number>,
   shading?: ShadingGridTerms,
+  layerTerms?: TaaLayerTerms,
 ) {
   // Inverse of the view-projection WITHOUT jitter: the reprojected pixel is its unshifted centre,
   // with the depth read at the shifted sample. At a fixed camera, history is thus re-read exactly
@@ -346,5 +356,26 @@ export function writeTaaView(
   writeQuality(knobs, work, settings)
   packed[T.resurrection + 2] = translucencyDrawn?.[0] ?? 0
   packed[T.resurrection + 3] = translucencyDrawn?.[1] ?? 0
+  writeLayers(state, cam, moved, layerTerms)
   device.queue.writeBuffer(uniform, 0, packed)
+}
+
+/** Whether the camera of the history's image is `cam`'s: the same view-projection without jitter and
+ *  the same eye, word for word. */
+const cameraStood = ({ before }: TaaFrameState, cam: EngineCamera) =>
+  before.viewProjection.every((value, k) => value === cam.viewProjection[k]) &&
+  before.eye.every((value, k) => value === cam.eye[k])
+
+/** The layers' word (`TaaView.layers`): their own motion where they drew it this image; the
+ *  refraction where a refracting layer's distortion was drawn in an image whose camera or some
+ *  placement moved (`moved`). In an image where nothing moves every vector is none, the one the
+ *  refraction would take too, and both words stay 0: every pass reads what it read before. */
+function writeLayers(
+  state: TaaFrameState,
+  cam: EngineCamera,
+  moved: boolean,
+  terms: TaaLayerTerms | undefined,
+) {
+  packed[T.layers] = terms?.motion ? 1 : 0
+  packed[T.layers + 1] = terms?.refracted && (moved || !cameraStood(state, cam)) ? 1 : 0
 }

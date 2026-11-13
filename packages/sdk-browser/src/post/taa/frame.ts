@@ -36,6 +36,7 @@ import {
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
 import { writesResponsive } from '../../frame/prepare/responsiveTarget.ts'
+import { distortedThisImage } from '../../blend/distortion.ts'
 import { keepFrame, planFrame, type FrameSlices } from './historyFrames.ts'
 import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
 import { executionOf } from './waveOps.ts'
@@ -254,7 +255,7 @@ export function taaRenderProjection(rt: WebgpuPagesRuntime, cam: EngineCamera, o
   )
 }
 /** Writes into `inputs` the lit image and what the blends wrote beside it: the responsiveness they
- *  carry. */
+ *  carry, and the offsets the refracting layers bent the scene by where this image drew them. */
 function readSharedInputs(
   rt: WebgpuPagesRuntime,
   inputs: TaaInputs,
@@ -266,6 +267,8 @@ function readSharedInputs(
   inputs.reducedTranslucency = shownTranslucencyScaled(rt.gpu)
   // Bound where the blends wrote it; else the 1×1 zero: none (`writesResponsive`).
   inputs.responsive = writesResponsive(rt) ? responsive?.view : undefined
+  // Bound where this image drew them; else the 1×1 zero, which the uniform says is none.
+  inputs.distortion = distortedThisImage(rt)
 }
 
 /** The pass of the view this image is encoded for. */
@@ -354,7 +357,17 @@ function writeImageUniform(
     pre.now,
     shownTranslucencyDrawn(gpu, translucencyDrawn),
     temporal.shading,
+    layersOf(rt),
   )
+}
+
+/** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
+ *  the refraction where this image drew the distortion (`distortedThisImage`); the layers' own
+ *  motion is not drawn yet. */
+const layerTerms = { motion: false, refracted: false }
+const layersOf = (rt: WebgpuPagesRuntime) => {
+  layerTerms.refracted = distortedThisImage(rt) !== undefined
+  return layerTerms
 }
 
 /** Keeps what the next image reads of this one: its camera and frame, the number of
