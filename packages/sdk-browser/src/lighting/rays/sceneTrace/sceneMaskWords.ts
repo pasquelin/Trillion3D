@@ -96,7 +96,7 @@ function maskOfSeen(
 ): TracedMask | undefined {
   const { graph } = seen.row
   if (graph && !maskOf(graph)) return undefined
-  const { flags } = rowFlags(seen.row, attributed(!!surface.vertexColors), rt.vis.textures)
+  const { flags } = rowFlags(seen.row, attributed(!!surface.vertexColors), rt.vis.textures, false)
   // The texture set the map or the graph reads is the row's three flags, one bit each (0 to 7).
   const set = mapUvSetOf(flags) << TRACED_MASK_SET_SHIFT
   if (graph) {

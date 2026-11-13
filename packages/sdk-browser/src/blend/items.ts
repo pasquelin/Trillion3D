@@ -193,7 +193,7 @@ export function writeBlendItemRecord(
   ints[base + ITEM.vertexBase] = item.vertexBase ?? 0
   // What the table holds of its surface, written first where it moved: its record and summary.
   const seen = tables.materialTable.surface(mat, tables)
-  const { flags } = rowFlags(seen.row, item.geometry, tables.textures)
+  const { flags } = rowFlags(seen.row, item.geometry, tables.textures, false)
   // The code its layers write into the responsive target (`marksResponsive`).
   const responsiveCode = marksResponsive(mat) ? (flags >>> RESPONSIVE_SHIFT) & RESPONSIVE_MASK : 0
   const offset = itemOffsetRow(item)
