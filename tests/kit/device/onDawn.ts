@@ -8,6 +8,8 @@ import { takeBenchLock } from '../../../bench/dawn/runs/lock.ts'
 import { assertProofEntryPoint } from '../../../bench/dawn/proofs.ts'
 import { installBrowser } from '../../../bench/dawn/page/dom.ts'
 import { holdToProofProfile } from './proofProfile.ts'
+import { onGrantedDevices } from './grantedDevices.ts'
+import { fileDeviceErrors } from '../gpuErrors.ts'
 // The engine opens on the SDK module as it opens on its device: its lots and page codec run there.
 // Node cannot fetch the module by its URL, so the kit hands it the bytes the repository ships.
 import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
@@ -27,6 +29,9 @@ export function installProofGpu() {
   takeBenchLock(`GPU proof ${process.argv[1] ?? ''}`)
   installed = true
   holdToProofProfile(installDawn())
+  // Every device granted from now on files the errors it raises against the running proof, those
+  // nothing captured and those the engine's error scopes popped (`../gpuErrors.ts`).
+  onGrantedDevices(fileDeviceErrors)
   const browser = installBrowser(
     { width: 800, height: 600, ratio: 1 },
     pathToFileURL(`${process.cwd()}/`).href,

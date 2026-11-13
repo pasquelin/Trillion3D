@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { plant, stamp } from './fakeBuffers.ts'
 import { fakeDevice } from './fakeDevice.ts'
 import type { FakeBuffer } from './fakeRecords.ts'
+import { assertRefused } from '../gpuErrors.ts'
 
 /** The bytes `buffer` holds, as the device's copies and kernels read them. */
 const bytes = (buffer: GPUBuffer) => [...(buffer as unknown as FakeBuffer).data]
@@ -108,7 +109,7 @@ test('a resolve writes the slots a test laid in its query set, those it names al
   assert.deepEqual(words().slice(32), [2n, 3n], 'its second and third slots, at byte 256')
   assert.deepEqual(words().slice(0, 32), new Array(32).fill(0n), 'nothing before byte 256')
   const past = device.createCommandEncoder()
-  assert.throws(() => past.resolveQuerySet(set, 3, 2, destination, 0), /exceeds the 4 queries/)
+  assertRefused(() => past.resolveQuerySet(set, 3, 2, destination, 0), /exceeds the 4 queries/)
   // A set none laid in writes nothing: its destination is what a test planted.
   plant(destination, 0, [9n])
   const unlaid = device.createQuerySet({ type: 'timestamp', count: 4 })

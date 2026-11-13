@@ -115,6 +115,35 @@ function reachedBindings(text: string) {
   })
 }
 
+/** The layout entry kind a declared binding needs, as a device counts it against a stage's limits. */
+const entryKind = (d: DeclaredBinding): Omit<GPUBindGroupLayoutEntry, 'binding' | 'visibility'> =>
+  d.kind === 'buffer'
+    ? { buffer: { type: d.bufferType } }
+    : d.kind === 'sampler'
+      ? { sampler: { type: d.samplerType } }
+      : d.kind === 'storageTexture'
+        ? { storageTexture: { format: d.format as GPUTextureFormat, access: d.access } }
+        : { texture: { multisampled: d.multisampled } }
+
+/**
+ * The groups WebGPU makes for a pipeline whose layout is `'auto'`, of its `stages` (each a WGSL text and the entry point it
+ * runs): every binding an entry point reaches, seen by the stages that reach it, of the kind its declaration needs — what the
+ * device counts against its limits as it counts a layout it is handed.
+ */
+export function autoLayoutGroups(stages: readonly { code: string; entryPoint: string }[]) {
+  const groups: Map<number, GPUBindGroupLayoutEntry>[] = []
+  for (const { code, entryPoint } of stages)
+    for (const { stage, entry, used } of reachedBindings(code)) {
+      if (entry !== entryPoint) continue
+      for (const d of used) {
+        const group = (groups[d.group] ??= new Map())
+        const visibility = (group.get(d.binding)?.visibility ?? 0) | STAGE_BIT[stage]
+        group.set(d.binding, { binding: d.binding, visibility, ...entryKind(d) })
+      }
+    }
+  return Array.from(groups, (group) => ({ entries: group ? [...group.values()] : [] }))
+}
+
 /**
  * What a layout (the entries of each group) fails to give the bindings the entries of a WGSL text use: a binding missing, of another
  * kind, type, format or dimension, or not visible to the stage that uses it. One line each; none where the layout fits the text.
