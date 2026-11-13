@@ -198,12 +198,15 @@ test("the stages that read the water's exclusion volumes hold the eight storage 
   // textures (the water's passes are counted against them, `blend/water/waterFit.test.ts`) and a vertex stage's ninth storage
   // buffer; the fragment stage holds WebGPU's eight, the blends' edge bounds not granted, every other limit WebGPU's — the four
   // storage textures among them: the front stages draw on the items' group (`radianceMarkBlendLayout`), so the lit front layer's
-  // tile mask is their first, where beside the blend group's four it was a fifth.
+  // tile mask is their first, where beside the blend group's four it was a fifth. The colour bytes a sample are granted past the
+  // default 32 too: the water's shading with its sun apart writes 36 of them, the lit front layer 40, which the default device
+  // refuses (`stageLimitsFirstImage.test.ts`).
   const { device, pipelineLayouts: layouts } = fakeDevice({
     limits: {
       maxSampledTexturesPerShaderStage: 64,
       maxStorageBuffersPerShaderStage: 9,
       maxStorageBuffersInFragmentStage: 8,
+      maxColorAttachmentBytesPerSample: 64,
     },
   })
   const world = { exclusion: true, objectShadow: false }

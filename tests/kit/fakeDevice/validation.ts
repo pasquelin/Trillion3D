@@ -16,6 +16,11 @@ import { buffers, known, remember, resolve, samplers, textures, views } from './
 import { descriptorTaker, taking } from './takenArgs.ts'
 import { refusedBy } from '../gpuErrors.ts'
 import { noteGpuSite } from '../gpuSites.ts'
+import {
+  checkColorTargets,
+  checkComputePipelineLimits,
+  checkRenderPipelineLimits,
+} from './pipelineRules.ts'
 
 /**
  * The validation the kit's device applies (`fakeDevice`, through `asWebgpuDevice`), in this one
@@ -37,6 +42,8 @@ type TextureAt = GPUTexelCopyTextureInfo
 type BufferAt = GPUTexelCopyBufferInfo
 type Extent = GPUExtent3DStrict
 type Bytes = GPUAllowSharedBufferSource
+/** A device's limits as the kit reads them at a call. */
+type Limits = Record<string, number> | undefined
 /** A view's descriptor as the device takes it, before its check. */
 const takenView = descriptorTaker('createView')
 
@@ -59,8 +66,9 @@ function guard<A extends unknown[], C>(
   }
 }
 
-/** Checks every copy and attachment `encoder` takes, on its arguments as the device took them. */
-function guardEncoder(encoder: Owner, features: Features) {
+/** Checks every copy and attachment `encoder` takes, on its arguments as the device took them, its
+ *  passes' colour targets against `limits`. */
+function guardEncoder(encoder: Owner, features: Features, limits: () => Limits) {
   // Both overloads read as one, `(from, to, size?)` and `(from, fromOffset, to, toOffset, size?)`:
   // a size the second leaves out reaches the rule unchecked.
   guard(
@@ -104,14 +112,14 @@ function guardEncoder(encoder: Owner, features: Features) {
       checkResolve(set, first, count, known(buffers, destination), offset),
   )
   guard(encoder, 'beginRenderPass', (descriptor?: GPURenderPassDescriptor) => {
-    const attachments = [
-      ...[...(descriptor?.colorAttachments ?? [])].map((color) => color?.view),
-      descriptor?.depthStencilAttachment?.view,
-    ]
-    for (const view of attachments) {
+    const colours = [...(descriptor?.colorAttachments ?? [])].map((color) => color?.view)
+    for (const view of [...colours, descriptor?.depthStencilAttachment?.view]) {
       const info = known(views, view)
       if (info) checkAttachment(info, features)
     }
+    // A view the kit did not make holds no format it knows: no byte of it is counted.
+    const formats = colours.map((view) => known(views, view)?.format as GPUTextureFormat | undefined)
+    checkColorTargets('[RenderPass]', formats, limits())
   })
   taking(encoder)
 }
@@ -128,7 +136,7 @@ export function validating<T extends object>(device: T): T {
   const features: Features = {
     has: (name) => !!(owner.features as Features | undefined)?.has?.(name),
   }
-  const limits = () => owner.limits as Record<string, number> | undefined
+  const limits = () => owner.limits as Limits
   guard(owner, 'createBuffer', checkBuffer, (made, info) => remember(buffers, made, info))
   guard(
     owner,
@@ -164,16 +172,21 @@ export function validating<T extends object>(device: T): T {
     noteGpuSite(limits())
     checkPipelineLayout(d, limits())
   })
-  for (const name of [
-    'createRenderPipeline',
-    'createRenderPipelineAsync',
-    'createComputePipeline',
-    'createComputePipelineAsync',
-  ])
-    guard(owner, name, (d: Parameters<typeof checkPipelineShaders>[0]) => {
+  for (const name of ['createRenderPipeline', 'createRenderPipelineAsync'])
+    guard(owner, name, (d: Parameters<typeof checkRenderPipelineLimits>[0]) => {
       noteGpuSite(limits())
       checkPipelineShaders(d, limits())
+      checkRenderPipelineLimits(d, limits())
     })
+  for (const name of ['createComputePipeline', 'createComputePipelineAsync'])
+    guard(owner, name, (d: Parameters<typeof checkComputePipelineLimits>[0]) => {
+      noteGpuSite(limits())
+      checkPipelineShaders(d, limits())
+      checkComputePipelineLimits(d, limits())
+    })
+  guard(owner, 'createRenderBundleEncoder', (d: GPURenderBundleEncoderDescriptor) =>
+    checkColorTargets('[RenderBundleEncoder]', [...d.colorFormats], limits()),
+  )
   guard(owner, 'createBindGroup', (d: GPUBindGroupDescriptor) =>
     checkGroup(d, resolve, limits(), features),
   )
@@ -181,7 +194,7 @@ export function validating<T extends object>(device: T): T {
     owner,
     'createCommandEncoder',
     () => {},
-    (made) => made && guardEncoder(made as Owner, features),
+    (made) => made && guardEncoder(made as Owner, features, limits),
   )
   const queue = owner.queue as Owner | undefined
   if (queue && !validated.has(queue)) {
