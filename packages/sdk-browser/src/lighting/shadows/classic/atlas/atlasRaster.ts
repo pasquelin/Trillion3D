@@ -180,8 +180,8 @@ function casterTiers(device: GPUDevice, module: GPUShaderModule, layout: GPUPipe
   })
 }
 
-/** The copy in's group layout and its pipelines over the copy's text `code`, a layer each (`ATLAS_STATIC`): the cached depths copied into the tiles. */
-function copyInPipes(device: GPUDevice, code: string) {
+/** The copy in's group layout and its pipelines for `layout`, a layer each (`ATLAS_STATIC`): the cached depths copied into the tiles. */
+function copyInPipes(device: GPUDevice, layout: VsmLayout) {
   const copyGroup = device.createBindGroupLayout({
     label: `${LABEL}.copy`,
     entries: [
@@ -189,7 +189,10 @@ function copyInPipes(device: GPUDevice, code: string) {
       ...vsmBindGroupLayoutEntries(atlasCopySpecs('read'), GPUShaderStage.FRAGMENT),
     ],
   })
-  const copyModule = device.createShaderModule({ label: `${LABEL}.copyIn`, code })
+  const copyModule = device.createShaderModule({
+    label: `${LABEL}.copyIn`,
+    code: vsmAtlasCopyInWgsl(layout),
+  })
   const copyLayout = device.createPipelineLayout({ bindGroupLayouts: [copyGroup] })
   const copyIn = [0, 1].map((layer) =>
     preparedPipeline(device, {
@@ -209,21 +212,22 @@ function copyInPipes(device: GPUDevice, code: string) {
   return { copyGroup, copyIn }
 }
 
-/** What the atlas's render pipelines are made of: the shadow page group (`pageLayout`, the device's one), the casters' text
- *  and the copy in's. */
+/** What the atlas's render pipelines are made of: the shadow page group (`pageLayout`, the device's one), the set's layout
+ *  and the session's graphs (`held`, the casters' cutouts and offsets), which the casters' text and the copy in's are made of. */
 interface AtlasSource {
   pageLayout: GPUBindGroupLayout
-  rasterCode: string
-  copyCode: string
+  layout: VsmLayout
+  held: GraphRasters
 }
 
 /** The atlas's layouts and render pipelines — the casters' group 1 and a pipeline a tier, the copy in's group and a pipeline a
- *  layer —, made once a device and texts: every atlas of a layout and of the session's graphs binds the same ones, so a set made
- *  again finds them as they were asked or compiled, and what asks them ahead of the frame that binds them (`atlasStages`) asks
- *  those. */
+ *  layer —, made once a device and texts (the casters' and the copy in's, which key them): every atlas of a layout and of the
+ *  session's graphs binds the same ones, so a set made again finds them as they were asked or compiled, and what asks them
+ *  ahead of the frame that binds them (`atlasStages`) asks those. Each module is made from its generator, named at its call,
+ *  which the list of the engine's texts reads (`../../../../gpu/core/engineShaders.test.ts`). */
 const atlasPipes = oncePerDevice((device: GPUDevice) =>
   preparedPipelines(
-    ({ pageLayout, rasterCode, copyCode }: AtlasSource) => {
+    ({ pageLayout, layout, held }: AtlasSource) => {
       const raster1 = device.createBindGroupLayout({
         label: `${LABEL}.raster1`,
         entries: [
@@ -233,12 +237,16 @@ const atlasPipes = oncePerDevice((device: GPUDevice) =>
           computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
         ],
       })
-      const rasterModule = device.createShaderModule({ label: `${LABEL}.raster`, code: rasterCode })
+      const rasterModule = device.createShaderModule({
+        label: `${LABEL}.raster`,
+        code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+      })
       const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
       const tiers = casterTiers(device, rasterModule, rasterLayout)
-      return { raster1, tiers, ...copyInPipes(device, copyCode) }
+      return { raster1, tiers, ...copyInPipes(device, layout) }
     },
-    ({ rasterCode, copyCode }) => `${rasterCode}\n${copyCode}`,
+    ({ layout, held }) =>
+      `${vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held))}\n${vsmAtlasCopyInWgsl(layout)}`,
   ),
 )
 
@@ -249,12 +257,7 @@ const atlasPipesOf = (
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters,
-) =>
-  atlasPipes(device).of({
-    pageLayout,
-    rasterCode: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
-    copyCode: vsmAtlasCopyInWgsl(layout),
-  })
+) => atlasPipes(device).of({ pageLayout, layout, held })
 
 /**
  * The pipelines a classic frame's atlas binds over `layout` (`atlasCompiled`) — the copy in of each of its `layers`, the copy out,
