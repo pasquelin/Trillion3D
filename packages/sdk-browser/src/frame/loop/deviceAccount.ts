@@ -96,8 +96,12 @@ type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean'>
 /** The images taken since the last read placed, in turn: each begins once its script read high has
  *  run from its tick and, where the device still ran an image before it, once the device ran that
  *  one by its mean; it ends its GPU time read high on. Where the pace spaces no image on its
- *  reading (`spaced`), none is known: Infinity, for it and every image queued behind it. An image
- *  past those kept is not placed: the device's run of them is not known. */
+ *  reading (`spaced`), none is known: Infinity. An image queued behind a run the account does not
+ *  know — placed unspaced, before any GPU time was read, or past those kept — begins at its own
+ *  ready, the account's run of the device begun again from it: its end may come early, its answer
+ *  then past the answers' lateness, the device behind (`readDevice`); no lag of it is filed, its
+ *  idle start not known. Where answers come late every image is taken behind one awaited, and a run
+ *  never begun again would leave every later end unknown. */
 function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
   const known = spaced && costs.gpuMean > 0
   if (a.took - a.placed > KEPT) {
@@ -107,8 +111,9 @@ function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
   for (; a.placed < a.took; a.placed++) {
     const slot = a.placed % KEPT,
       ready = a.begun[slot] + costs.cpu,
-      begins = a.queued[slot] ? Math.max(ready, a.free) : ready
-    a.idle[slot] = begins === ready ? 1 : 0
+      after = a.queued[slot] ? a.free : -Infinity,
+      begins = after === Infinity ? ready : Math.max(ready, after)
+    a.idle[slot] = after <= ready ? 1 : 0
     a.starts[slot] = begins
     a.ends[slot] = known ? begins + costs.gpu : Infinity
     a.free = known ? begins + costs.gpuMean : Infinity
