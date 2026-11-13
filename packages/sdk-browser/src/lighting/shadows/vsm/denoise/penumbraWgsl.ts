@@ -19,11 +19,9 @@
  *
  * The taps are weighed by the plane of the pixel's surface and its normal (`DENOISE_GEOMETRY_WGSL`), so a penumbra never
  * spreads onto another surface. One filter pass and the copy of the listed tiles back into the mask, as the denoise's
- * (`denoisePass.ts`); a sun past `PENUMBRA_SUNS`, or of no disk, keeps its edge. Per listed tile, the share, the occluder's
- * distance and the depth of each texel of its window (`PN_SIDE` squared: the tile and the reach around it), read once into
- * the group's memory (`pnFill`), where every tap read its own. Per listed pixel, from that window: the search's `PN_SEARCH`
- * + 1 shares, and the distance and depth of each shadowed one, its normal from the image; the filter's `PN_TAPS` depths,
- * and the share of each tap within the disk, its normal from the image.
+ * (`denoisePass.ts`); a sun past `PENUMBRA_SUNS`, or of no disk, keeps its edge. Per listed pixel: the search's
+ * `PN_SEARCH` + 1 shares, and the distance, depth and normal of each shadowed one; the filter's `PN_TAPS` depths, and the
+ * share and normal of each tap within the disk.
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import {
@@ -39,8 +37,6 @@ export const PN_SEARCH = 16
 export const PN_TAPS = 16
 /** The most pixels the penumbra reaches from a pixel: a tile, the marks' reach (`dn.phase.w`, one tile). */
 export const PN_REACH = DENOISE_GROUP
-/** The side of the window of texels a tile's taps read (`pnFill`): the tile and the reach on each side. */
-export const PN_SIDE = DENOISE_GROUP + 2 * PN_REACH
 
 const PENUMBRA_WGSL = /* wgsl */ `${SUN_TEXELS_WGSL}
 const PN_SEARCH:u32=${PN_SEARCH}u;
@@ -77,47 +73,14 @@ fn pnGeometry(plane:f32,z:f32,n:vec3f,q:vec2i,zq:f32)->f32{
  let facing=pow(max(dot(n,dnNormalView(q)),0.0),DN_NORMAL_POWER);
  return exp(-dnPlaneError(plane,z,n,q,zq)*DN_DEPTH_SHARPNESS)*facing;
 }
-/** The pixels a tap stands from its pixel at most (\`dn.phase.x\`, the search's spiral and the filter's disk), and the side of
- *  the window a tile's taps read: the tile, and that reach on each side. */
-const PN_REACH:i32=${PN_REACH};
-const PN_SIDE:i32=${PN_SIDE};
-const PN_TEXELS:u32=${PN_SIDE * PN_SIDE}u;
-const PN_THREADS:u32=${DENOISE_GROUP * DENOISE_GROUP}u;
-/** The window of the group's tile, read once by its threads where each tap read its texel: its first texel, and the share,
- *  the occluder's distance and the depth of each of its texels, the sun's of the group's layer (\`pnFill\`). */
-var<private> pnFirst:vec2i=vec2i(0);
-var<workgroup> pnShares:array<f32,PN_TEXELS>;
-var<workgroup> pnDistances:array<f32,PN_TEXELS>;
-var<workgroup> pnDepths:array<f32,PN_TEXELS>;
-/** The thread \`index\`'s share of the window of the tile whose first pixel is \`tile\`, for the sun of \`layer\`: every
- *  texel is read clamped to the rect, as a tap is, so the slot of a tap's texel holds that texel. */
-fn pnFill(tile:vec2i,index:u32,layer:i32){
- pnFirst=tile-vec2i(PN_REACH);
- for(var k=index;k<PN_TEXELS;k+=PN_THREADS){
-  let s=i32(k);
-  let q=dnClampTo(pnFirst+vec2i(s%PN_SIDE,s/PN_SIDE));
-  pnShares[k]=dnLoad(q,layer).r;
-  pnDistances[k]=dnLoad(q,dn.extra.y+layer).r;
-  pnDepths[k]=textureLoad(dnDepth,q,0);
- }
-}
-/** The window's slot of the texel q: a tap's, in the rect and within the reach of the tile. */
-fn pnSlot(q:vec2i)->u32{
- let s=q-pnFirst;
- return u32(s.y*PN_SIDE+s.x);
-}
-fn pnShare(q:vec2i)->f32{return pnShares[pnSlot(q)];}
-fn pnDistance(q:vec2i)->f32{return pnDistances[pnSlot(q)];}
-fn pnDepth(q:vec2i)->f32{return pnDepths[pnSlot(q)];}
-/** Whether the pass spreads the sun of \`layer\`: the penumbra's own pass (not the copy), a sun of the uniform with a disk. */
-fn pnSpreads(layer:i32)->bool{return !(dn.phase.y>0.5)&&layer<PN_SUNS&&dn.suns[layer].w>0.0;}
-/** The share of the sun of \`layer\` at pixel p under the penumbra its disk spreads (\`PENUMBRA_WGSL\`), its tile's window
- *  read (\`pnFill\`); the copy pass's pixel as it reads it. */
+/** The share of the sun of \`layer\` at pixel p under the penumbra its disk spreads (\`PENUMBRA_WGSL\`); the copy pass's
+ *  pixel as it reads it. */
 fn pnSoften(p:vec2i,layer:i32)->vec4f{
  let c=dnLoad(p,layer);
- if(!pnSpreads(layer)){return c;}
+ if(dn.phase.y>0.5||layer>=PN_SUNS){return c;}
  let sun=dn.suns[layer];
- let depth=pnDepth(p);
+ if(!(sun.w>0.0)){return c;}
+ let depth=textureLoad(dnDepth,p,0);
  if(depth<=0.0){return c;}
  let z=dnViewZ(depth);
  let n=dnNormalView(p);
@@ -130,9 +93,9 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  for(var i=0u;i<=PN_SEARCH;i++){
   var q=p;
   if(i>0u){q=dnClampTo(p+pnSpiral(i-1u,PN_SEARCH,dn.phase.x,true));}
-  if(pnShare(q)>=1.0){continue;}
-  let d=pnDistance(q);
-  let qDepth=pnDepth(q);
+  if(dnLoad(q,layer).r>=1.0){continue;}
+  let d=dnLoad(q,dn.extra.y+layer).r;
+  let qDepth=textureLoad(dnDepth,q,0);
   if(!(d>0.0)||qDepth<=0.0){continue;}
   let zq=dnViewZ(qDepth);
   if(pnAcross(at,pnPoint(q,zq),l)>d*sun.w){continue;}
@@ -146,34 +109,27 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  let pixel=dn.scale.w*(dn.depthMap.z*z+dn.depthMap.w)/dn.scale.y;
  let reach=min(dn.phase.x,radius/(pixel*max(abs(dot(n,l)),PN_LEAST_COSINE)));
  if(reach<0.5){return c;}
- // The mask's texel is its red alone: the share.
- var sum=c.r;
+ var sum=c;
  var total=1.0;
  for(var i=0u;i<PN_TAPS;i++){
   let q=dnClampTo(p+pnSpiral(i,PN_TAPS,reach,false));
-  let qDepth=pnDepth(q);
+  let qDepth=textureLoad(dnDepth,q,0);
   if(qDepth<=0.0){continue;}
   let zq=dnViewZ(qDepth);
-  // A tap past the disk weighs nothing (its rim's weight 0, its surface's finite): its surface and share are not read.
+  // A tap past the disk weighs nothing (its rim's weight 0, its surface's finite): neither its surface nor its share is read.
   let rim=saturate(PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
   if(rim<=0.0){continue;}
   let w=pnGeometry(plane,z,n,q,zq)*rim;
-  sum+=pnShare(q)*w;
+  sum+=dnLoad(q,layer)*w;
   total+=w;
  }
- return vec4f(sum/total);
+ return sum/total;
 }
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
-fn vsmDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid:vec3u,@builtin(local_invocation_index) index:u32){
+fn vsmDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid:vec3u){
  let p=dnListPixel(wid,lid);
- let layer=i32(wid.z);
- // The window is read where the pass spreads the layer's sun, a condition of the group and the uniform alone: every
- // thread of the group meets the barrier, one of a group past the list or of a pixel past the rect too.
- if(pnSpreads(layer)){
-  pnFill(dnListPixel(wid,vec3u(0u)),index,layer);
-  workgroupBarrier();
- }
  if(!dnInRect(p)){return;}
+ let layer=i32(wid.z);
  dnStore(p,layer,pnSoften(p,layer));
 }
 `
