@@ -23,7 +23,7 @@ export const LIGHT_SHAPE_ENTRIES = {
 } as const
 export const LIGHT_SHAPE_FRAGMENT = 'lightShapeColour'
 
-/** The floats of the switch's block: the view-projection (clip from the world), then the toggle time and the time of the image, then the fade's inverse duration and the delay's inverse distance, the longest delay and the opacity at full. */
+/** The floats of the switch's block: the view-projection (clip from the world), then the toggle time, the time of the image and whether the shapes are drawn whole (a fade in over), then the fade's inverse duration and the delay's inverse distance, the longest delay and the opacity at full. */
 export const LIGHT_SHAPE_FADE_FLOATS = 24
 
 /** The floats of an instance's record. */
@@ -92,7 +92,8 @@ fn safeNormalize(v:vec3f)->vec3f{
  let far=length(P-view.camera.xyz)*100.0;
  let visualize=fade.toggle.x>0.0;
  let delay=select(0.0,saturate(1.0-far*fade.figures.y)*fade.figures.z,visualize);
- var alpha=saturate((fade.toggle.y-delay-abs(fade.toggle.x))*fade.figures.x);
+ // A fade in over is drawn whole (`toggle.z`), whatever its time: an instant one from its switch's image.
+ var alpha=select(saturate((fade.toggle.y-delay-abs(fade.toggle.x))*fade.figures.x),1.0,fade.toggle.z>0.0);
  alpha=select(1.0-alpha,alpha,visualize)*fade.figures.w;
  // The depth fade: nothing where the surface lies nearer the eye than the shape, the whole opacity a metre deeper.
  let z=textureLoad(sceneDepth,vec2i(pixel.xy),0);
