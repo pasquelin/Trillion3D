@@ -31,20 +31,27 @@ test('the blend and transmissive stages take every derivative before their cover
   const taking = [...STAGES.matchAll(/fn (\w+)\(/g)]
     .map(([, name]) => name)
     .filter((name) => DERIVATIVE.test(functionsOf(STAGES, [name])))
+  // The layers' motion stages share the responsiveness stages' head (`layerHead`): the derivatives
+  // and the gradients, then the coverage's return; after it, the motion read from the item's matrix
+  // takes none.
   assert.deepEqual(taking, [
     'blendGrads',
     'blendFragment',
     'fsBlendCoverageBody',
+    'fsBlendMovedBody',
     'fsBlendResponsiveBody',
     'transmitFragment',
     'fsTransmitCoverageBody',
+    'fsTransmitMovedBody',
     'fsTransmitResponsiveBody',
   ])
   for (const [stage, text] of [
     ['blendFragment', STAGES],
     ['fsBlendCoverageBody', STAGES],
+    ['fsBlendMovedBody', STAGES],
     ['fsBlendResponsiveBody', STAGES],
     ['transmitFragment', STAGES],
+    ['fsTransmitMovedBody', STAGES],
     ['fsTransmitResponsiveBody', STAGES],
     ['fsTransmitCoverageBody', STAGES],
     ['fsDistortion', STAGES],
