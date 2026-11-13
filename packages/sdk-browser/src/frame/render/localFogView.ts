@@ -19,17 +19,19 @@ import type { LocalFogTiling } from '../../lighting/fog/localTiling.ts'
 import { viewProj } from '../backend/helpers.ts'
 import { LIGHT_BUFFER_AT } from '../backend/state/lightBufferLayout.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The block this image writes (`LOCAL_FOG_FLOATS`), rewritten in place. */
 const block = new Float32Array(LOCAL_FOG_FLOATS)
 
-/** The view it is planned for, rewritten in place: where nothing is planned yet, no eye, no matrix. */
-const view: LocalFogView = {
+/** The view it is planned for, rewritten in place: where nothing is planned yet, no eye, no matrix.
+ *  It names the session's camera and target size until its close puts it back (`frameRecord`). */
+const view = frameRecord<LocalFogView>({
   eye: new Float64Array(3),
   viewProj: new Float64Array(16),
   near: 0,
   size: [0, 0],
-}
+})
 
 /** The words before the sky's rows — the header, the sun and the view — and the words of the volumes. */
 const HEAD_FLOATS = LOCAL_FOG_SLOT.sky * 4
