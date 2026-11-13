@@ -6,7 +6,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blendShader } from './shader.ts'
-import { LAYER_MOTION_BINDINGS, LAYER_MOTION_GROUP, LAYER_MOTION_WGSL } from './layerMotionWgsl.ts'
+import {
+  LAYER_MOTION_BINDINGS,
+  LAYER_MOTION_GROUP,
+  LAYER_MOTION_ITEMS,
+  LAYER_MOTION_UNIFORM_BYTES,
+  LAYER_MOTION_WGSL,
+} from './layerMotionWgsl.ts'
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
 
@@ -29,9 +35,18 @@ test('the blend program draws the motion each layer drew, read at its item, cove
 test("a layer's motion is the step between its point in the last image and in this one, none told where its matrix is zeros", () => {
   const text = wgslSource(LAYER_MOTION_WGSL)
   // The item's matrix takes the point to where it stood, the last image's view-projection to its clip
-  // space: one matrix an item, the view's once.
-  assert.ok(text.includes('struct LayerMotionView{now:mat4x4f,before:mat4x4f,render:vec4f}'))
-  assert.ok(text.includes('let before=layerMotionView.before*(layerMotions[item]*vec4f(world,1.0));'))
+  // space: one matrix an item, the view's once, all in one uniform — no storage buffer beside the
+  // eight the blends' fragment stage holds —, an item past what it holds told none.
+  assert.ok(
+    text.includes(
+      `struct LayerMotionView{now:mat4x4f,before:mat4x4f,render:vec4f,steps:array<mat4x4f,${LAYER_MOTION_ITEMS}>}`,
+    ),
+  )
+  assert.ok(text.includes(`var<uniform> layerMotionView:LayerMotionView;`))
+  assert.doesNotMatch(text, /var<storage/)
+  assert.ok(text.includes(`if(item>=${LAYER_MOTION_ITEMS}u){return vec2f(${NO_LAYER_MOTION}.0);}`))
+  assert.ok(text.includes('let before=layerMotionView.before*(layerMotionView.steps[item]*vec4f(world,1.0));'))
+  assert.ok(LAYER_MOTION_UNIFORM_BYTES <= 65536, 'within the uniform binding every device grants')
   assert.ok(text.includes(`if(before.w<=0.0){return vec2f(${NO_LAYER_MOTION}.0);}`))
   assert.ok(text.includes('let now=layerMotionView.now*vec4f(world,1.0);'))
   assert.ok(
