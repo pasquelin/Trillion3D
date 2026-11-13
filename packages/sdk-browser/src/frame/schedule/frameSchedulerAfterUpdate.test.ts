@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerFrameScheduler } from './frameScheduler.ts'
-import { frameStart } from '../scheduling.ts'
+import { drawnFor, frameStart, frameStartInto } from '../scheduling.ts'
 
 /** The tasks posted so far run: a few turns of the event loop. */
 async function tasksRun() {
@@ -73,6 +73,17 @@ test('a tick whose frame is still owed draws it first at its own tick’s time, 
     [1000, 1008.25],
     'each frame once, in order, at its own tick',
   )
+})
+
+test('a frame drawn for a tick reads that tick’s time through both readers, and the clock again after it', () => {
+  const slot = new Float64Array(1),
+    read: number[] = []
+  drawnFor(1000, () => {
+    frameStartInto(slot)
+    read.push(frameStart(), slot[0])
+  })
+  assert.deepEqual(read, [1000, 1000], 'the world’s frame grid and the engine read the tick')
+  assert.notEqual(frameStart(), 1000, 'no tick held once the frame is drawn')
 })
 
 test('a loop disposed before the task draws nothing owed, and a frame owed that throws stops the loop', async () => {
