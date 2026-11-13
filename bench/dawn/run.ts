@@ -35,6 +35,7 @@ import { takeBenchLock } from './runs/lock.ts'
 import { abTest } from './report/ab.ts'
 import { abImages } from './report/abSides.ts'
 import { frozenScenario, sidePage, withScenario } from './runs/runInputs.ts'
+import { instrumentLines } from './page/instrumentReads.ts'
 import { abPlay, abSwitchRun } from './runs/abPlay.ts'
 import { dissect } from './passes/dissect.ts'
 import { buildInsights } from './report/insights.ts'
@@ -110,7 +111,12 @@ const stem = join(out, `${stamp()}-${options.name}-${options.scenario.name}${var
 // scenario the run wrote once, and its page, checked unchanged around every play (`runInputs.ts`).
 const scenario = frozenScenario(options.scenario, options.scenarioArg, stem)
 const page = sidePage(options.pageArg, options.engine)
-const inputs = [page.line, scenario.line]
+// And what the instrument reads of the engine from the bench's own tree (`instrumentReads.ts`).
+const inputs = [
+  page.line,
+  scenario.line,
+  ...instrumentLines(options.engine, options.ghost !== null),
+]
 for (const line of inputs) console.error(`[bench] ${line}`)
 const args = withScenario(
   withEngine(process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'), options.engine.root),

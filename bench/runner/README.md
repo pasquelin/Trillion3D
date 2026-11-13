@@ -52,7 +52,12 @@ What the export does not hold is read from the checkout: `node_modules` by walki
 `.mesure/`; a bench scene's models and their caches (`tests/fixtures/scenes`, built by `pnpm run
 compile:caches`, never in git) through a link, so a scene plays the checkout's caches; the bench's
 own instrument, today's: `bench/dawn/`, and its Node browser's file reads and workers in
-`bench/kit/` (`fileFetch.ts`, `worker.ts`, `workerBoot.ts`, `answers.ts`). A site page given by its
+`bench/kit/` (`fileFetch.ts`, `worker.ts`, `workerBoot.ts`, `answers.ts`), with every engine module
+it imports by path, found by following its imports (`bench/dawn/page/instrumentReads.ts`: the
+ghost mask's projection, the pass labels and timing, the reader's cadence, the quality names). The
+report says those the bench's tree holds otherwise than the measured commit, and the tree's own
+changes to `bench/dawn/` and `bench/kit/`; a ghost run whose mask reads one of them is refused
+(`BENCH_INSTRUMENT_MOVED`): run the bench from a tree at that commit. A site page given by its
 path loads its assets beside itself, as before. The in-browser compiler's module
 (`trillion3d-compiler.wasm`) is built, never committed: an export has none. A frame begins once the
 files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`), and
