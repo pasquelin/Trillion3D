@@ -9,6 +9,8 @@ import { createFramePace, paceUntimed, renewUntimed } from './framePace.ts'
 import { choose, FRAME_MARGIN_MS, holds, refusalOf, stay } from './framePaceLaw.ts'
 import { createUntimed, keepUntimed, type Reading } from './framePaceWindow.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
+import { createScaleControl } from './scale/scaleControl.ts'
+import { run } from './cadence.fixture.ts'
 
 /** A reading of the pace's, ms: the GPU's mean and high, the CPU's mean and high, the device's own
  *  time beside an image. */
@@ -88,6 +90,16 @@ test('unread, or at most an image’s present, the law is exactly as it was: eve
             }
           }
   assert.equal(read, 7 * 4 * 3 * 2 * 2 * 3)
+})
+
+test('a pace whose work turns twice as heavy for good drops the gaps it read beside the old one as it reads the new', () => {
+  const control = createScaleControl(undefined)
+  const { at } = run(control, 3, () => 16.2)
+  for (let k = 0; k < 5; k++) control.untimed(0.6)
+  const kept = run(control, 2, () => 16.2, at)
+  assert.equal(control.pace.reading.untimed, 0.6, 'the same work: kept, whatever its age')
+  run(control, 3, () => 32.4, kept.at)
+  assert.ok(Number.isNaN(control.pace.reading.untimed), `read ${control.pace.reading.untimed}`)
 })
 
 /** The least spacing at delay 3 for the wall page at 120 Hz — 16.2 ms of GPU, 16.4 high, 3 ms of
