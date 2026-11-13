@@ -106,8 +106,15 @@ test('a ghost run drawn or judged in silence is refused by name', (t) => {
     ['--dissect', 'pass'],
     ['--cpu-profile'],
     ['--no-capture'],
+    ['--view', 'indirect-diffuse'],
+    ['--world', '{"indirectLight":{}}'],
   ])
     assert.throws(run('--ghost', ...beside), /^Error: BENCH_GHOST: --ghost plays alone, not with/)
+  for (const beside of [
+    ['--view', 'indirect-diffuse'],
+    ['--world', '{"indirectLight":{}}'],
+  ])
+    assert.throws(run('--ghost-from', 'out', ...beside), /^Error: BENCH_GHOST: --ghost-from plays alone/)
   assert.throws(run('--ghost-windows', '20'), /^Error: BENCH_GHOST: --ghost-windows go with/)
   assert.throws(
     run('--ghost', '--ghost-tighten'),
