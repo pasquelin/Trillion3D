@@ -162,7 +162,9 @@ fn reprojectHistories(@builtin(global_invocation_id) gid:vec3u){
  let screen=screenOfTexel(p);
  let prevScreen=screen-v;
  let offScreen=view.params.x!=0.0||any(prevScreen<vec2f(-1.0))||any(prevScreen>vec2f(1.0));
- let parallax=parallaxTest(screen,v,prevZ,zError,offScreen);
+ // The occluders are this image's surfaces, each scattered to its own last place: the surface the
+ // pixel shows left its word at \`seen\` less its vector, where the test reads it.
+ let parallax=parallaxTest(screenOfTexel(seen),v,prevZ,zError,offScreen);
  // A pixel that follows the layer over it shows that layer: the parallax of the scene behind says
  // nothing of its history.
  let disoccluded=parallax.disoccluded&&!followed.layered;
@@ -172,7 +174,9 @@ fn reprojectHistories(@builtin(global_invocation_id) gid:vec3u){
  *  then the scene colour and the LDR luma (`scenePackText`). */
 const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageForm) =>
   ` // Whether the point the texel's closest surface falls at in the frame a pixel may be resurrected
- // from lies off that frame's screen.
+ // from lies off that frame's screen: at the texel's own depth, the one the shading rejection writes
+ // a resurrected texel's field at (\`resurrectionField\`), so the bit and the field it lets through
+ // read one point.
  var resurrectionOff=false;
  if(RESURRECTION&&view.resurrection.x!=0.0){
   let there=resurrectionPoint(screen,closestDepthOf(p));
@@ -208,7 +212,9 @@ ${scenePackText(colorFormat, lumaForm)}
  *   0.9, and none (one) where the texel took no neighbour's velocity, whose vectors are not read;
  *   off the last screen or on a cut, the texel is marked off screen;
  * - the parallax disocclusion: the closest occluders scattered where they stood (`velocityWgsl.ts`)
- *   read on the 2×2 around the texel's last position, each weighing how close its depth lies to the
+ *   read on the 2×2 around the last position of the surface the texel shows (`seen` less its vector:
+ *   where that surface left its word, the history itself read at the texel's own place less it),
+ *   each weighing how close its depth lies to the
  *   texel's own last depth — within three pixel diameters at its depth and the texel's own depth
  *   error —; where the hole-filling velocity of the closest of them matches the texel's own, the
  *   test is passed by that match; disoccluded below a half. A disoccluded texel takes that velocity
