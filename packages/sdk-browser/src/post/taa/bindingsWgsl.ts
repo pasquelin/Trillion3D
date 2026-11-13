@@ -196,8 +196,10 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  * - `layers`: what the history may follow beside the opaque surface (`followedVector`,
  *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
  *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of
- *   a refracting layer (`y`, 1 or 0, `TaaInputs.distortion`); none in `zw`. Both 0 on an image the
- *   velocity stage found still (`Velocity.still`): every pass then reads the dilated vector alone.
+ *   a refracting layer (`y`, 1 or 0, `TaaInputs.distortion`), whether surfaces may move apart this
+ *   image (`z`, 1 or 0: the history update's box then leaves out another surface's samples,
+ *   `otherSurface`, `resolveWgsl.ts`); none in `w`. All 0 on an image the velocity stage found
+ *   still (`Velocity.still`): every pass then reads the dilated vector alone.
  */
 export const TAA_VIEW_WGSL = wgslBlock('TAA_VIEW_WGSL', [], TAA_VIEW.wgsl)
 

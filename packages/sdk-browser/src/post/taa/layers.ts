@@ -53,9 +53,13 @@ const PARTS = {
       .map((b) => `\n@group(0) @binding(${LAYER_BINDINGS[b]}) var ${b}:texture_2d<f32>;`)
       .join('') +
     `\n@group(0) @binding(${LAYER_OUTPUT_BINDINGS[n]}) var ${n}Out:texture_storage_2d<${FILTER_FORMAT},write>;`,
-  vars: (n, _, __, V4) => ` var ${n}=${V4}(0.0);var ${n}Lo=${V4}(1.0);var ${n}Hi=${V4}(0.0);\n`,
+  vars: (n, _, __, V4) =>
+    ` var ${n}=${V4}(0.0);var ${n}Lo=${V4}(1.0);var ${n}Hi=${V4}(0.0);var ${n}Centre=${V4}(0.0);\n`,
+  // A sample of another surface than the one the pixel follows boxes as the centre (`other`,
+  // `otherSurface`, `resolveWgsl.ts`): the kernel's first sample, held by `centre`.
   tap: (n, now, _, V4) =>
-    `  let ${n}At=${V4}(textureLoad(${now},at,0));${n}+=${n}At*weight;${n}Lo=min(${n}Lo,${n}At);${n}Hi=max(${n}Hi,${n}At);\n`,
+    `  let ${n}At=${V4}(textureLoad(${now},at,0));${n}+=${n}At*weight;let ${n}Boxed=mix(${n}At,${n}Centre,other);${n}Lo=min(${n}Lo,${n}Boxed);${n}Hi=max(${n}Hi,${n}Boxed);\n`,
+  centre: (n) => `  ${n}Centre=${n}At;\n`,
   scaled: (n) => ` ${n}=clamp(${n}/max(total,1e-4),${n}Lo,${n}Hi);\n`,
   kept: (n, _, history, V4) =>
     ` var ${n}Kept=${n};if(view.params.y!=0.0){${n}Kept=${n}Lo;if(any(${n}Lo!=${n}Hi)){${n}Kept=clamp(${V4}(textureSampleLevel(${history},historySampler,prevUv,0.0)),${n}Lo,${n}Hi);}}\n`,
