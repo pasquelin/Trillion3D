@@ -24,6 +24,7 @@ import { countBy } from '../../../../math/src/sequence/counts.ts'
 import { DRAW_DISTANCE_STRIDE } from '../dag/drawDistance.ts'
 import type { CellRows } from '../partition/cellDecode.ts'
 import type { WorldRootsHold } from './worldRoots.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** What places an actor's rows and parks them (`createCellPlacements`). */
 type ActorPlacer = {
@@ -120,7 +121,7 @@ const holdRows = (a: Actors, cell: number, priority?: number) => {
 
 /** Cell `cell`'s actor let go: its read let go, its rows parked and forgotten. */
 const releaseRows = (a: Actors, cell: number) => {
-  a.holding.get(cell)?.abort()
+  a.holding.get(cell)?.abort(ABANDONED)
   a.holding.delete(cell)
   parkRows(a, cell)
   a.unplaced.delete(cell)

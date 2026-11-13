@@ -3,6 +3,7 @@ import { behind } from '../../../gpu/core/behind.ts'
 import { resizeGpuPages, type GrownPages } from './resize.ts'
 import type { GpuPageContext } from './types.ts'
 import type { RootSlots } from './placement.ts'
+import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** Changes the pool size behind the loads in flight (`createGpuPageCache`, `resize`). */
 export function resizeBehind(
@@ -77,7 +78,7 @@ export function disposePageCache(context: GpuPageContext) {
     evictions: state.evictions,
   }))
   state.disposed = true
-  context.abort.abort()
+  context.abort.abort(ABANDONED)
   resident.clear()
   context.eviction.clear()
   return behind(state, () => {
