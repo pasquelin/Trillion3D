@@ -5,6 +5,7 @@ import { LEVEL_QUEUES } from './levelWgsl.ts'
 import { COUNTER } from './floorWgsl.ts'
 import { CAMERA_DESCENT, entryWords, postWords, type DescentShape } from './descentShape.ts'
 import { CAND_WORDS, POST_WORDS, flagSectionStartExpression } from '../flagSections.ts'
+import { DAG_HELD_WORDS_WGSL } from './heldWordsWgsl.ts'
 
 /** A views descent writes each entry's view beside its placement: the running entry's. */
 const viewFlag = (shape: DescentShape, at: string) =>
@@ -95,6 +96,12 @@ fn withinBudget(total:u32,cap:u32,count:u32)->u32{
  let before=atomicAdd(&work[total],count);
  return min(count,select(0u,cap-before,before<cap));
 }
+/** Where the level slot \`dst\` fills starts: behind the entries of the slot before it, as a level's
+ *  thread holds it for the slot it fills (\`heldAfter\`, \`heldWordsWgsl.ts\`), else read. */
+fn appendStart(dst:u32)->u32{
+ if(heldDst==dst){return heldAfter;}
+ return queueAfter((dst+${LEVEL_QUEUES - 1}u)%${LEVEL_QUEUES}u);
+}
 /** \`count\` entries from \`first\` for the level slot \`dst\` counts, read by placement \`w\` — a
  *  primitive's nodes are its placements' alike —, behind the entries of the level that appends
  *  them, its group count opened as it fills: a level past the first is dispatched on what the
@@ -104,7 +111,7 @@ fn withinBudget(total:u32,cap:u32,count:u32)->u32{
 fn queueAppend(dst:u32,first:u32,count:u32,w:u32){
  var kept=count;
  if(first<select(cutView.nodeCount,cutView.cellBase,hasTree())){kept=withinBudget(nodeTotalWord(cutPass()),cutView.nodeBudget,count);}
- let start=queueAfter((dst+${LEVEL_QUEUES - 1}u)%${LEVEL_QUEUES}u);
+ let start=appendStart(dst);
  let room=select(0u,queueEntries()-start,start<queueEntries());
  listAppend(queueCounter(dst),queueGroups(dst),${E}u*start,${E}u,room,0u,first,kept,w);
 }
@@ -221,7 +228,7 @@ fn resetGrid(groups:u32){atomicStore(&work[groups],0u);atomicStore(&work[groups+
 export const dagListsWgsl = (shape: DescentShape) =>
   wgslBlock(
     shape.views ? 'DAG_LISTS_VIEWS_WGSL' : 'DAG_LISTS_WGSL',
-    [OPEN_SLICE_WGSL, WORKGROUP_THREADS_WGSL, NO_INDEX],
+    [OPEN_SLICE_WGSL, WORKGROUP_THREADS_WGSL, NO_INDEX, DAG_HELD_WORDS_WGSL],
     listsLayoutWgsl(shape) +
       listAppendWgsl(shape) +
       listEntriesWgsl(shape) +
