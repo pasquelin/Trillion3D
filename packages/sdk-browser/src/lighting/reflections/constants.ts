@@ -36,6 +36,10 @@ export const REFLECTION_CONSTANTS = {
    *  smooth sky — has a width near zero, against which any history moved across the whole window and
    *  counted for a quarter of its images, image after image. */
   REFLECTION_CLAMP_FLOOR: 0.1,
+  /** How near a texel's centre, in pixels of the last image, a history is read at to take that texel alone (`temporalHistory`):
+   *  1/256, past the rounding of a still view's reprojection, the change of jitter taken out, and under any motion a history's
+   *  image shows. A still view reads one texel of each history, not four. */
+  REFLECTION_STILL_READ: 1 / 256,
   /** The floor of the reflections' normalised lengths, of a sum of upsample weights and of a hit's slab: under it, the value is none. Under math's
    *  `DIVISOR_FLOOR` (1e-20) on purpose: these values can fall between the two — an axis a hair
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
