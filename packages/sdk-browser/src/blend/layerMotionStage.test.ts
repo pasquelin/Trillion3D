@@ -28,7 +28,10 @@ test('the blend program draws the motion each layer drew, read at its item, cove
 
 test("a layer's motion is the step between its point in the last image and in this one, none told where its matrix is zeros", () => {
   const text = wgslSource(LAYER_MOTION_WGSL)
-  assert.ok(text.includes('let before=layerMotions[item]*vec4f(world,1.0);'))
+  // The item's matrix takes the point to where it stood, the last image's view-projection to its clip
+  // space: one matrix an item, the view's once.
+  assert.ok(text.includes('struct LayerMotionView{now:mat4x4f,before:mat4x4f,render:vec4f}'))
+  assert.ok(text.includes('let before=layerMotionView.before*(layerMotions[item]*vec4f(world,1.0));'))
   assert.ok(text.includes(`if(before.w<=0.0){return vec2f(${NO_LAYER_MOTION}.0);}`))
   assert.ok(text.includes('let now=layerMotionView.now*vec4f(world,1.0);'))
   assert.ok(

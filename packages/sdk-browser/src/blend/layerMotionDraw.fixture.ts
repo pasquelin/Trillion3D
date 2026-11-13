@@ -23,7 +23,7 @@ import { createGraphFrame } from '../frame/render/graphFrame.ts'
 import { createRootOffsets } from '../frame/render/rootOffsets.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 import { createTaaFrameState } from '../post/taa/frameState.ts'
-import { layerMotionThisImage } from './layerMotionHeld.ts'
+import { heldLayerMotion, layerMotionThisImage } from './layerMotionHeld.ts'
 import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { DrawViews } from './expand/expansionViews.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
@@ -106,7 +106,8 @@ export function layerMotionScene(
       depthView: {},
       responsive: { view: {} },
       targetSize: [8, 8],
-      allocatedSize: [8, 8],
+      // The targets allocated larger than this image draws at.
+      allocatedSize: [16, 16],
       targetBytes: 0,
       temporalLevel: 'high',
       temporal: { frame: temporal },
@@ -143,11 +144,9 @@ export function layerMotionScene(
     kit.writes
       .slice(from)
       .filter(({ buffer }) => (buffer as { label?: string }).label === 'Trillion3D layers motion items')
-  /** The last table the pass wrote since the write `from`, its floats: none where it wrote none. */
-  const tableWritten = (from: number) => {
-    const write = tableWrites(from).at(-1)
-    return write && new Float32Array(Uint8Array.from(write.data as Uint8Array).buffer)
-  }
+  /** The floats a buffer of the view's layers' motion holds: none before it is made. */
+  const held = (buffer: GPUBuffer | undefined) =>
+    buffer && new Float32Array((buffer as unknown as { data: Uint8Array }).data.slice().buffer)
 
   return {
     rt,
@@ -155,8 +154,9 @@ export function layerMotionScene(
     items,
     /** Draws the next image's layers with `views`, the velocity stage finding it `still` or not, as
      *  many times as `draws` says, each the draw the temporal pass reads where `motion`: the
-     *  drawIndirect offsets of each pass begun, the last table written and whether the temporal pass
-     *  follows the layers' motion. The temporal pass then keeps the image as the history's. */
+     *  drawIndirect offsets of each pass begun, the items' table and the view's uniform as the device
+     *  holds them, the table's writes this image, and whether the temporal pass follows the layers'
+     *  motion. The temporal pass then keeps the image as the history's. */
     image(views: DrawViews = COLOUR_ONLY, still = false, draws = 1, motion = true) {
       rt.run.frame++
       velocity.still = still
@@ -172,7 +172,8 @@ export function layerMotionScene(
       const result = {
         motionPasses: offsets(BLEND_LAYER_MOTION_PASS),
         colourPasses: offsets(TRANSPARENTS_PASS),
-        table: tableWritten(writes),
+        table: held(heldLayerMotion.get(rt.gpu)?.table),
+        view: held(heldLayerMotion.get(rt.gpu)?.view),
         tables: tableWrites(writes).length,
         followed: layerMotionThisImage(rt) !== undefined,
       }

@@ -26,61 +26,87 @@ import {
  * over a scene that moves gives the history a motion of its own too, none. A still image binds no
  * target, writes no byte and draws no pass: its vectors are all none.
  *
- * Each item's matrix takes its point in the world now to the last image's clip space
- * (`writeLayerMotions`): the last view-projection times the world the item was drawn at then times the
- * inverse of its world now — the last view-projection alone where it did not move —, zeros where its
- * motion is not the matrix's to tell (deformed, moved by an offset, not drawn in the last image), which
- * the pass writes as a motion unknown. One matrix an item, written for every item on an image that
- * draws the pass; the world each item stands at is kept for the next, as the history's image's where
- * that image drew the pass or was still (`LayerMotion.worldsAt`), every motion unknown else.
+ * Each item's matrix takes its point in the world now to where it stood in the last image's world
+ * (`writeLayerMotions`): the world the item was drawn at then times the inverse of its world now — the
+ * identity where it did not move —, zeros where its motion is not the matrix's to tell (deformed, moved
+ * by an offset, not drawn in the last image), which the pass writes as a motion unknown; the last
+ * image's view-projection is the view's, once (`LayerMotionView.before`). Only the span of items whose
+ * matrix changed is written to the queue: a camera that moves over layers that stand writes none. The
+ * world each item stands at is kept for the next image, as the history's image's where that image drew
+ * the pass or was still (`LayerMotion.worldsAt`), every motion unknown else.
  *
  * The target (`LAYER_MOTION_FORMAT`, four bytes a pixel at the targets' size) is counted in the frame's
  * targets (`gpu.targetBytes`) and funded as it is made (`fundFrameTargets`): one the budget refuses is
  * not made, and the image follows the scene's motion alone; it is freed with the frame's targets
  * (`disposeLayerMotion`) and once no layer is drawn or the temporal pass is off (`retireLayerMotion`).
  */
-/** The view uniform's words: the view-projection without jitter, then the render grid. */
+/** The view uniform's words: this image's view-projection without jitter, the last image's, then the
+ *  render grid. */
 const viewWords = new Float32Array(LAYER_MOTION_VIEW_BYTES / 4)
 
-/** Whether an item's world `now` is the one it was drawn at, `before`, word for word. */
-const sameWorld = (before: Float64Array | undefined, now: ArrayLike<number>) =>
-  !!before && before.every((value, k) => value === now[k])
+/** Whether an item's world `now` is the one it was drawn at, `drawn`, word for word. */
+function sameWorld(drawn: Float64Array, now: ArrayLike<number>) {
+  for (let k = 0; k < 16; k++) if (drawn[k] !== now[k]) return false
+  return true
+}
 
+const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+  ZEROS = new Float64Array(16)
 const world = new Float64Array(16),
   inverse = new Float64Array(16),
-  carried = new Float64Array(16),
-  motion = new Float64Array(16)
+  carried = new Float64Array(16)
+
+/** The items whose matrix `writeLayerMotions` changed: from `first` to before `past`, none where
+ *  `first` is not below `past`. */
+export interface ChangedSpan {
+  first: number
+  past: number
+}
 
 /**
  * Writes into `out`, sixteen floats an item in the order of `items`, the matrix that takes the item's
- * point in the world now to the last image's clip space: `before` (the last image's view-projection
- * without jitter) times the world the item was drawn at then (`drawnWorld`) times the inverse of its
- * world now; `before` alone where its world did not move; zeros where `unknown(i)` says the matrix
- * cannot tell its motion or the item was not drawn then. Keeps each item's world now as the one it
+ * point in the world now to where it stood when the last image drew it: the world it was drawn at then
+ * (`drawnWorld`) times the inverse of its world now; the identity where its world did not move; zeros
+ * where `unknown(i)` says the matrix cannot tell its motion or the item was not drawn then. `span`
+ * takes the items whose matrix is not the one `out` held. Keeps each item's world now as the one it
  * was drawn at.
  */
 export function writeLayerMotions(
   out: Float32Array,
   items: readonly Pick<BlendGpuItem, 'matrix'>[],
-  before: ArrayLike<number>,
   drawnWorld: WeakMap<object, Float64Array>,
   unknown: (i: number) => boolean,
+  span: ChangedSpan,
 ) {
+  span.first = items.length
+  span.past = 0
   for (let i = 0; i < items.length; i++) {
     const item = items[i]!,
       now = item.matrix.elements,
       drawn = drawnWorld.get(item),
       base = i * 16
-    if (unknown(i) || !drawn) out.fill(0, base, base + 16)
-    else if (sameWorld(drawn, now)) out.set(before, base)
-    else {
-      // A world with no inverse gives zeros (`invertMatrix4`), and so a motion unknown.
-      world.set(now)
-      invertMatrix4(inverse, world)
-      multiplyMatrix4(carried, drawn, inverse)
-      motion.set(before)
-      multiplyMatrix4(world, motion, carried)
-      out.set(world, base)
+    let matrix: Float64Array = ZEROS
+    if (!unknown(i) && drawn) {
+      if (sameWorld(drawn, now)) matrix = IDENTITY
+      else {
+        // A world with no inverse gives zeros (`invertMatrix4`), and so a motion unknown.
+        world.set(now)
+        invertMatrix4(inverse, world)
+        multiplyMatrix4(carried, drawn, inverse)
+        matrix = carried
+      }
+    }
+    let changed = false
+    for (let k = 0; k < 16; k++) {
+      const value = Math.fround(matrix[k]!)
+      if (out[base + k] !== value) {
+        out[base + k] = value
+        changed = true
+      }
+    }
+    if (changed) {
+      span.first = Math.min(span.first, i)
+      span.past = i + 1
     }
     if (drawn) drawn.set(now)
     else drawnWorld.set(item, Float64Array.from(now))
@@ -196,20 +222,47 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!target) return undefined
   const items = blendState.blendGpu
   const { packed } = tableOf(made, items.length)
-  const ints = blendState.itemInts,
-    words = blendState.itemWords
   // The worlds kept are the history's image's where it drew the pass or was still; else no motion is told.
-  const known = made.worldsAt === state.seen
-  writeLayerMotions(packed, items, state.before.viewProjection, made.drawnWorld, (i) => {
-    const base = i * words
-    return !known || ints[base + ITEM_DEFORM_WORD] !== 0 || ints[base + ITEM_WPO_WORD] !== 0
-  })
+  reading.known = made.worldsAt === state.seen
+  reading.ints = blendState.itemInts
+  reading.words = blendState.itemWords
+  writeLayerMotions(packed, items, made.drawnWorld, unknownAt, changed)
   made.worldsAt = run.frame
-  device.queue.writeBuffer(made.table!, 0, packed.buffer, 0, items.length * LAYER_MOTION_ITEM_BYTES)
+  if (changed.first < changed.past) {
+    const from = changed.first * LAYER_MOTION_ITEM_BYTES
+    const bytes = (changed.past - changed.first) * LAYER_MOTION_ITEM_BYTES
+    device.queue.writeBuffer(made.table!, from, packed.buffer, from, bytes)
+  }
   viewWords.set(cam.viewProjection)
+  viewWords.set(state.before.viewProjection, 16)
   const [width, height] = gpu.targetSize
-  viewWords.set([width, height, 1 / width, 1 / height], 16)
+  viewWords[32] = width
+  viewWords[33] = height
+  viewWords[34] = 1 / width
+  viewWords[35] = 1 / height
   device.queue.writeBuffer(made.view, 0, viewWords)
-  return { view: target, group: made.group! }
+  motionDrawn.view = target
+  motionDrawn.group = made.group!
+  return motionDrawn
+}
+
+/** What `unknownAt` reads of the image: whether the worlds kept are the history's image's, and the
+ *  items' words. */
+const reading = { known: false, ints: new Uint32Array(0) as ArrayLike<number>, words: 0 }
+/** Whether the matrix cannot tell item `i`'s motion: worlds not the history's image's, an item
+ *  deformed or moved by an offset. */
+const unknownAt = (i: number) => {
+  const base = i * reading.words
+  return (
+    !reading.known ||
+    reading.ints[base + ITEM_DEFORM_WORD] !== 0 ||
+    reading.ints[base + ITEM_WPO_WORD] !== 0
+  )
+}
+/** The items whose matrix this image changed, and what the pass draws with, rewritten by each image. */
+const changed: ChangedSpan = { first: 0, past: 0 }
+const motionDrawn = {
+  view: undefined as unknown as GPUTextureView,
+  group: undefined as unknown as GPUBindGroup,
 }
 

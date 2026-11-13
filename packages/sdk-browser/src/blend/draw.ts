@@ -464,12 +464,17 @@ function drawLayerMotion(
   const pass = encoder.beginRenderPass(MOVED)
   pass.setViewport(0, 0, target.size[0], target.size[1], 0, 1)
   pass.setBindGroup(LAYER_MOTION_GROUP, motion.group)
-  const waiting = { slots: 0 }
-  const encoded = drawBlendRuns(rt, device, pass, moved, { reflected: false, view, waiting })
+  motionWaiting.slots = 0
+  motionRuns.view = view
+  const encoded = drawBlendRuns(rt, device, pass, moved, motionRuns)
   pass.end()
-  if (waiting.slots === 0) markLayerMotionDrawn(rt)
+  if (motionWaiting.slots === 0) markLayerMotionDrawn(rt)
   return encoded
 }
+/** What the motion pass draws its runs with, rewritten by each image: no reflection read, the slots
+ *  whose pipeline is still compiling counted. */
+const motionWaiting = { slots: 0 }
+const motionRuns: BlendRuns = { reflected: false, view: 0, waiting: motionWaiting }
 
 /**
  * The alpha holdout (`holdout.ts`), the translucent layers drawn again from far to near into the target
