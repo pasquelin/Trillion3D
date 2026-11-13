@@ -241,12 +241,25 @@ const rejectionBindingsText = (guideFormat: GPUTextureFormat) => {
 /** The render pixels an image the motion view shows in full red (\`analysisView\`). */
 const MOTION_SHOWN_FULL = 16
 
+/** The least motion, render pixels an image, at which a depth edge's nearer surface is taken to
+ *  move on screen (`nearerMoves`): a still image's vectors are none. */
+const NEARER_MOVES_PX = 1 / 64
+
 /** The thin geometry detection's history relaxation weight, which the
  *  shading rejection and the flicker measure (`flickerMeasureWgsl.ts`) read from a texture `thin`,
  *  the resurrection switch and the helpers the stages share. */
 const rejectionHelpersText =
   () => `/** The thin geometry detection's history relaxation weight of texel \`c\`, in 127ths. */
 fn relaxationOf(c:vec2i)->f32{return f32(measureByte(textureLoad(thin,c,0).r)>>${THIN_MASK_BITS.shift}u)/${THIN_MASK_BITS.most}.0;}
+/** Whether a texel of reprojection word \`word\`, whose history follows \`vector\`, lies at a depth
+ *  edge whose nearer surface moves on screen — beside a nearer surface whose velocity it took
+ *  (\`besideNearer\`), that velocity more than \`NEARER_MOVES_PX\` render pixels an image —, however
+ *  slowly, the far surface behind moving alike or not: there the history the Catmull-Rom read
+ *  carries across the silhouette image after image is held to the box (\`keptEdge\`, #1598). */
+fn nearerMoves(word:u32,vector:vec2f)->bool{
+ let moved=pixelVelocity(vector);
+ return besideNearer(word)&&dot(moved,moved)>${wgslF32(NEARER_MOVES_PX * NEARER_MOVES_PX)};
+}
 override RESURRECTION:bool=false;
 /** The words of analysis view \`mode\` (\`FIRST_ANALYSIS_VIEW\`) of texel \`c\`, its reprojection word
  *  \`word\`, its flicker error and count, and its rejection's three stages; the motion's, in red how far
@@ -307,7 +320,7 @@ const entryHeadText = (
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
  var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
- var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;
+ var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;var nearMoves:array<bool,${rows}>;
  var relax:array<${F},${rows}>;`
 
 /** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
@@ -333,6 +346,7 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   // whose layers' motion is followed, a branch the uniform holds; none else.
   let followed=followedVector(closest[r]);
   back[r]=historyPlace(c,followed.vector);
+  nearMoves[r]=nearerMoves(word[r],followed.vector);
   if(view.layers.x!=0.0&&followed.astray&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],lay)')};}
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
@@ -455,11 +469,15 @@ const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(
 const outputsText = (
   rows: LaneRows,
   { F, V3, cast }: RejectionTypes,
-) => ` // The history each pixel keeps, its edges' 3×3 minimum, and the outputs.
+) => ` // The history each pixel keeps, its edges' 3×3 minimum, and the outputs. At a depth edge whose
+ // nearer surface moves on screen (\`nearerMoves\`), however slowly, the history's edge is none: the
+ // lift its 3×3 takes is none, and the history, which the Catmull-Rom read carries across the
+ // silhouette image after image, is held to its box — the pixels that straddle it keep both
+ // surfaces in theirs (#1598).
  var keptEdge:PxW1;
  for(var r=0;r<${rows};r++){
   if(resurrect[r]){guide[r]=other[r];}
-  keptEdge[r]=${cast(F, 'guide[r].a')};
+  keptEdge[r]=select(${cast(F, 'guide[r].a')},${F}(0.0),nearMoves[r]);
  }
  let historyEdge=min3x3W1(keptEdge);
  // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[${Math.min(2, rows - 1)}])+f32(historyEdge[${Math.min(3, rows - 1)}])+f32(guide[0].x)+f32(guide[${Math.min(3, rows - 1)}].y)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(8.0));}

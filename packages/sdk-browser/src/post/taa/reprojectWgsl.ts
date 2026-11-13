@@ -54,8 +54,10 @@ export const REPROJECTED_FORMAT: GPUTextureFormat = 'r32uint'
  *  jacobian and which only a diagnostic view reads (`rejectionWgsl.ts`), restarts: the pixel's material takes its motion vector
  *  for wrong (the level `full` of `RESPONSIVE_LEVELS`), so its history restarts as a disoccluded
  *  one's does and is never resurrected — where this image can resurrect a pixel at all
- *  (`view.resurrection.x`), the bit not set otherwise —, and off the screen of the frame a pixel
- *  may be resurrected from, where this image can resurrect one. */
+ *  (`view.resurrection.x`), the bit not set otherwise —, off the screen of the frame a pixel
+ *  may be resurrected from, where this image can resurrect one, and beside a nearer surface: the
+ *  texel's 3×3 holds a nearer one, whose velocity it took (the velocity pass's offset mark), its
+ *  colour the far surface's at that depth edge, whatever the two surfaces' motions. */
 export const REPROJECT_BITS = {
   offScreen: 1,
   disoccluded: 2,
@@ -63,20 +65,22 @@ export const REPROJECT_BITS = {
   filled: 8,
   restarts: 16,
   resurrectionOffScreen: 32,
+  nearer: 64,
 } as const
 
 /**
  * What the reprojection's word of a render texel says, for the passes that are handed the word:
  * whether the texel is a pixel animation (`isAnimated`), whether its history restarts (off the
  * last screen, disoccluded or asked to by its material: `isRestarted`), whether its material asks
- * it to (`asksRestart`: it is then never resurrected), and its reprojection edge
- * (`reprojectionEdge`).
+ * it to (`asksRestart`: it is then never resurrected), whether it lies beside a nearer surface
+ * (`besideNearer`), and its reprojection edge (`reprojectionEdge`).
  */
 export const REPROJECTED_FLAGS_WGSL = wgslBlock(
   'REPROJECTED_FLAGS_WGSL',
   [],
   `
 fn isAnimated(word:u32)->bool{return (word&${REPROJECT_BITS.animated}u)!=0u;}
+fn besideNearer(word:u32)->bool{return (word&${REPROJECT_BITS.nearer}u)!=0u;}
 fn asksRestart(word:u32)->bool{return (word&${REPROJECT_BITS.restarts}u)!=0u;}
 fn isRestarted(word:u32)->bool{return (word&${REPROJECT_BITS.offScreen | REPROJECT_BITS.disoccluded | REPROJECT_BITS.restarts}u)!=0u;}
 fn reprojectionEdge(word:u32)->f32{return f32((word>>8u)&0xffu)/255.0;}`,
@@ -182,7 +186,7 @@ const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageFor
   let there=resurrectionPoint(screen,closestDepthOf(p));
   resurrectionOff=any(abs(there.xy)>vec2f(1.0));
  }
- let bits=select(0u,${REPROJECT_BITS.offScreen}u,offScreen)|select(0u,${REPROJECT_BITS.disoccluded}u,disoccluded)|select(0u,${REPROJECT_BITS.animated}u,animated)|select(0u,${REPROJECT_BITS.filled}u,filled)|select(0u,${REPROJECT_BITS.restarts}u,(mark.a&${RESTART_MARK}u)!=0u&&view.resurrection.x!=0.0)|select(0u,${REPROJECT_BITS.resurrectionOffScreen}u,resurrectionOff);
+ let bits=select(0u,${REPROJECT_BITS.offScreen}u,offScreen)|select(0u,${REPROJECT_BITS.disoccluded}u,disoccluded)|select(0u,${REPROJECT_BITS.animated}u,animated)|select(0u,${REPROJECT_BITS.filled}u,filled)|select(0u,${REPROJECT_BITS.restarts}u,(mark.a&${RESTART_MARK}u)!=0u&&view.resurrection.x!=0.0)|select(0u,${REPROJECT_BITS.resurrectionOffScreen}u,resurrectionOff)|select(0u,${REPROJECT_BITS.nearer}u,hasOffset);
  // The coverage history is read only where the detection runs this image (\`view.quality.w\`), the one pass that reads the word's byte; else the byte is 0.
  var coverage=0u;
  if(view.quality.w!=0.0){

@@ -148,8 +148,9 @@ test('a pixel through a refracting pane that shows the pillar is not disoccluded
   // that motion, 1, holds the wall's (2 − 1), which the pillar's depth does not match.
   assert.equal(seen.word & REPROJECT_BITS.disoccluded, 0, `disoccluded (word ${seen.word})`)
   // Its edge is the pillar's neighbourhood's, read through its marks: the wall beside it moves 3
-  // pixels less, a whole edge (0).
-  assert.equal(seen.word, 0, 'no bit, the edge 0')
+  // pixels less, a whole edge (0); and the texel it shows took a nearer neighbour's velocity, a
+  // depth edge (`nearer`, the marks' offset bit).
+  assert.equal(seen.word, REPROJECT_BITS.nearer, 'beside a nearer surface, the edge 0')
   assert.equal(seen.vector, seen.encoded(device(4)), "the pillar's motion")
   assert.equal(seen.jacobian, undefined, 'a jacobian of its own kept')
 })
