@@ -149,10 +149,18 @@ export function createPreviousPoses(
     table,
     /** The placements it holds a pose of. */
     count,
-    /** The poses `older` holds of the placements both hold, taken at once (`adoptPoses`); every pose
-     *  is copied again at the next keep, whichever moved since. */
-    adopt(older: { table: RecordTexture; count: number }) {
+    /** The follows the instances that took another slot named here (`poseFollows.ts`). */
+    follows,
+    /** The poses `older` holds of the placements both hold, taken at once (`adoptPoses`), and the
+     *  follows it was told and has not copied yet; every pose is copied again at the next keep,
+     *  whichever moved since, its follows behind. */
+    adopt(older: {
+      table: RecordTexture
+      count: number
+      follows?: ReturnType<typeof createPoseFollows>
+    }) {
       adoptPoses(device, table, count, older)
+      follows.adopt(older.follows?.held(), older.count)
       moved.whole = true
     },
     /** Placement `w`, whose pose a send or a composition moved. */
