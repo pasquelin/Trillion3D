@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { DAG_SELECTION_SHADER } from './selectionShader.fixture.ts'
 import { COUNTER } from './floorWgsl.ts'
+import { LEVEL_LANES } from './levelWgsl.ts'
 
 /** The level read (slot 1, three entries from rank 4) and the slot it fills (2); its pass, the post's. */
 const SRC = 1,
@@ -21,7 +22,7 @@ const HELD_AFTER = 'if(heldDst==dst){return heldAfter;}'
 const HELD_PASS = 'if(heldPass!=NO_INDEX){return heldPass;}'
 
 type Kernel = {
-  levelStep(src: number, s: number): void
+  levelStep(src: number, thread: number, lid: number): void
   queueAppend(dst: number, first: number, count: number, w: number): void
   cutPass(): number
 }
@@ -55,7 +56,8 @@ function level(code: string) {
       }
     },
   })
-  for (let s = 0; s <= ENTRIES; s++) run.levelStep(SRC, s)
+  // Each entry's first lane (`LEVEL_LANES` threads an entry), the opening stood in.
+  for (let s = 0; s <= ENTRIES; s++) run.levelStep(SRC, s * LEVEL_LANES, (s * LEVEL_LANES) % 64)
   run.queueAppend(0, 900, 2, 7)
   return { work, flags, passes, loads }
 }
