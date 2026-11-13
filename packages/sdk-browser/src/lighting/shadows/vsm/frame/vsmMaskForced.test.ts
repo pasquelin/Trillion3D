@@ -36,3 +36,16 @@ test('the plan’s reserve between two frames of the forced window keeps the pac
   ensureMasks(device, vsm, 32, 32, OWN)
   assert.equal(ensureMask(device, vsm, 32, 32, OWN).locals, undefined, 'retired with the window')
 })
+
+// Suns of no ray keep their occluder's distance past their shares (`occluders`, `../projection/projectionEntryWgsl.ts`), which
+// the penumbra their disk spreads reads (`../denoise/penumbraWgsl.ts`): twice their layers, and the reserve asks the same.
+test('the suns’ array of suns of no ray holds an occluder’s layer past each sun’s; of suns that trace rays, their shares alone', () => {
+  const { device } = fakeDevice()
+  const vsm = { mask: undefined } as unknown as EngineVsm
+  const two = { ...OWN, suns: 2 }
+  const spread = ensureMask(device, vsm, 32, 32, { ...two, occluders: true }).suns
+  assert.equal(spread.depthOrArrayLayers, 4)
+  ensureMasks(device, vsm, 32, 32, { ...two, occluders: true })
+  assert.equal(vsm.mask?.suns, spread, 'the reserve keeps it')
+  assert.equal(ensureMask(device, vsm, 32, 32, two, true).suns.depthOrArrayLayers, 2, 'rays')
+})
