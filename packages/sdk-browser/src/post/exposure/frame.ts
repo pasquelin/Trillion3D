@@ -22,6 +22,7 @@ import { createExposureMeter } from './meter.ts'
 import { askExposurePrograms, exposureProgramsReady } from './meterPrograms.ts'
 import type { PreExposure } from './pre.ts'
 import type { MeterInput } from './meterRun.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The byte of the composition's view uniform that holds the scale it multiplies the image by: the
  *  exposure over the image's pre-exposure, the second word of `preExposure` (`VIEW_LAYOUT`). */
@@ -116,7 +117,7 @@ export function askMeter(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** What the image hands the meter, rewritten by each image: an image allocates none. */
-const meterInput = {} as MeterInput
+const meterInput = frameRecord({} as MeterInput)
 
 /** The world's time, in seconds, at the image: the one the material graphs read
  *  (`WebgpuRun.graphClocks`), taken once from the world's own clock (`EngineContext.worldClock`),

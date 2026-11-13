@@ -20,6 +20,7 @@ import { executionOf } from './waveOps.ts'
 import { reducedResurrects } from './reducedReach.ts'
 import { writeTaaView } from './view.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * THE VELOCITY STAGE OF THE IMAGE, once before the lighting: the motion of every render texel,
@@ -168,7 +169,7 @@ export function readVelocityInputs(rt: WebgpuPagesRuntime, inputs: VelocityInput
 }
 
 /** What the stage reads of the frame, rewritten by each image: an image allocates none. */
-const inputs = {} as VelocityInputs
+const inputs = frameRecord({} as VelocityInputs)
 
 /**
  * Draws the velocity stage of this image, before the lighting, in the image's encoder: the

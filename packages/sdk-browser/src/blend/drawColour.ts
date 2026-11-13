@@ -13,14 +13,15 @@ import {
 import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { layFeedback } from './translucencyResponsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 // THE BLEND PASS'S ATTACHMENTS (`drawBlendPass`), module-level objects refilled each
 // image, so that no image allocates one.
 
 /** The translucency target and the modulation target (`translucency.ts`), each cleared by the first
  *  pass that draws into it. */
-const translucencyColour = clearedAttachment(TRANSLUCENCY_CLEAR),
-  modulationColour = clearedAttachment(MODULATION_CLEAR)
+const translucencyColour = frameRecord(clearedAttachment(TRANSLUCENCY_CLEAR)),
+  modulationColour = frameRecord(clearedAttachment(MODULATION_CLEAR))
 /** The colour attachments of the blend passes that hold one target alone — under the dual blend, as
  *  WebGPU takes it, the translucency target; the modulation pass of a plan with no layer to draw in
  *  it (`drawBlendPass`). One array each, refilled each image (`dualAttachments`,

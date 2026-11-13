@@ -106,6 +106,7 @@ import { bindCasterInputs, casterDecode, ensureCasterFeed } from '../../casters/
 import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import { VSM_RENDER_RECORD_BYTES, vsmRecordCapacity } from '../constants.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What a frame's VSM steps read: the engine, the device, the encoder, the camera, the projection
  *  the raster drew this image with (the TAA jitter in it, `taaRenderProjection`: the depth the
@@ -558,7 +559,7 @@ interface ProjectionImage {
 }
 
 /** What the image's opaque projection is made of, the one record every image writes in place. */
-const projectionImage = {} as ProjectionImage
+const projectionImage = frameRecord({} as ProjectionImage)
 
 /** Whether a contributor lays its shadow into a local light's capsule layer in the one pass. */
 const laysOnePass = (c: MaskContributor) => !!c.onePassLayer

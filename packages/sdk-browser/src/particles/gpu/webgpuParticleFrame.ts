@@ -11,13 +11,14 @@ import { openTranslucency } from '../../blend/drawColour.ts'
 import { anyDrawn } from '../drawOrder.ts'
 import { holdoutOn, holdoutPassOn } from '../../frame/prepare/alphaHoldout.ts'
 import type { SeenView } from './webgpuParticles.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** True while one of the world's pools moves: the image changes, and is not held. */
 export const particlesMoved = (rt: WebgpuPagesRuntime) => anyMoving(rt.context.particles)
 
 /** What the step culls the pools against and collides them with (`SeenView`), rewritten at each
  *  image. */
-const seen: SeenView = { viewProj, eye: [0, 0, 0], time: 0 }
+const seen: SeenView = frameRecord({ viewProj, eye: [0, 0, 0], time: 0 })
 
 /** The world's pools on this image, stepped in the image's command buffer ahead of its
  *  transparent stage, which draws them into the translucency target (#755, `drawParticles`), once
