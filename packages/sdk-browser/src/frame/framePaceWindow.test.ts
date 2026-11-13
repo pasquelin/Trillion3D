@@ -69,7 +69,7 @@ test('a drift that begins at its steepest after costs that held reads its slope 
   // The pace grid's drift at 120 Hz, begun between two costs after two seconds of costs that held:
   // the line through the window, most of it before the rise, reads its slope some ten times low.
   const ring = createRing(),
-    trend = { slope: 0, every: 0 },
+    trend = { slope: 0, falls: false, every: 0 },
     begins = 2010,
     turn = (at: number) => (2 * Math.PI * Math.max(0, at - begins)) / 20000,
     misread: string[] = []
@@ -91,7 +91,7 @@ test('a step after costs that held reads no rise steeper than the step over half
   // left out as the costliest: a line from the costs before the step through the other would read
   // it a rise of 16 ms a second, which the costs to come would carry the 240 ms to the next pair.
   const ring = createRing(),
-    trend = { slope: 0, every: 0 },
+    trend = { slope: 0, falls: false, every: 0 },
     steep: string[] = []
   for (let pair = 0; pair * 240 <= 3000; pair++)
     for (const at of [pair * 240, pair * 240 + 20]) {
