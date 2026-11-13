@@ -216,6 +216,8 @@ test('the rejection’s analysis stages are worked out only while a view shows t
     Array.from({ length: LANE_ROWS_GUARANTEED }, (_, r) =>
       texelAt(seed + r, 3 * seed + r).slice(0, 3),
     )
+  /** The calls of the text's `minOf` a run made: a stand-in of the same minimum counts them. */
+  let minima = 0
   const measure = (shown: boolean, x: number, row: number) => {
     const { measureRejection } = operatorsOf<{
       measureRejection: (
@@ -229,7 +231,9 @@ test('the rejection’s analysis stages are worked out only while a view shows t
       ) => { blend: number[]; clampBlend: number[]; plain: number[]; raw: number[] }
     }>(tileOf(), x, row, PROGRAM, ['measureRejection'], {
       view: { params: [0, 0, 0, shown ? FIRST_ANALYSIS_VIEW : 0] },
+      minOf: (v: number[]) => (minima++, Math.min(v[0], v[1], v[2])),
     })
+    minima = 0
     return measureRejection(
       column(x),
       column(x + 7),
@@ -242,11 +246,16 @@ test('the rejection’s analysis stages are worked out only while a view shows t
   }
   for (const { x, row } of LANES.slice(0, 40)) {
     const on = measure(true, x, row),
+      onMinima = minima,
       off = measure(false, x, row)
     // Bit for bit: the rejection and the clamp's lift are the same whatever the view.
     assert.deepEqual(off.blend, on.blend, `blend at ${x}, ${row}`)
     assert.deepEqual(off.clampBlend, on.clampBlend, `clamp blend at ${x}, ${row}`)
-    assert.deepEqual([off.plain.length, off.raw.length], [0, 0], 'not worked out')
+    // With no view the stages are not worked out: the plain stage's minimum, one a row, is the one
+    // call the view adds, and both stages keep the zeros WGSL declares them with, where the view's
+    // run of the same texels writes some.
+    assert.equal(onMinima - minima, LANE_ROWS_GUARANTEED, `the plain stage at ${x}, ${row}`)
+    assert.ok([...off.plain, ...off.raw].every((value) => value === 0), 'not worked out')
     assert.ok(
       on.raw.some((value) => value > 0) || on.plain.some((value) => value > 0),
       'worked out',
