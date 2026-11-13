@@ -34,7 +34,7 @@ import { createReachSent, type ReachSent } from './ragdollReach.ts'
 import { writeStrikes } from './ragdollStrikes.ts'
 import type { RagdollPose } from './ragdollPose.ts'
 import { limitsInto, type RagdollRig } from './ragdollRig.ts'
-import type { RagdollHandle } from './ragdoll.ts'
+import type { RagdollHandle, RagdollSessionLink } from './ragdoll.ts'
 
 /** A ragdoll made in a session's module (`createMade`). */
 export interface Made {
@@ -77,6 +77,9 @@ export interface Made {
    *  first: a ragdoll whose limits never change holds none. */
   limited: number
   limits: Float32Array | null
+  /** The link its make handed its ragdoll (`RagdollHandle._session`): its drop lets go of the
+   *  ragdoll's state only while the ragdoll still holds it (`dropMade`). */
+  link: RagdollSessionLink | null
   /** The count of its parts' poses changed it last wrote at (`RagdollHandle._poseChanges`), and
    *  the poses it wrote (`POSE_TURNS` a part), made by the first: a ragdoll made holds none. */
   posed: number
@@ -125,7 +128,7 @@ export function createMade(
     tuned: -1,
     tune: new Float32Array(RAGDOLL_TUNING_COUNT),
     reachSent: createReachSent(),
-    ...{ limited: ragdoll._limits, limits: null, posed: 0, poses: null },
+    ...{ limited: ragdoll._limits, limits: null, link: null, posed: 0, poses: null },
     collided: ragdoll._collisions > 0 ? -1 : 0,
     ...{ filter: 0, collision: null, reading: null },
   }
