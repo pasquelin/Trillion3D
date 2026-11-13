@@ -17,8 +17,11 @@ import {
 } from '../ghost/thresholds.ts'
 import {
   aaFloor,
+  aaFloorOf,
   judgeGhostPath,
   judgeStill,
+  type AaCapture,
+  type AaFloor,
   type GhostPath,
   type GhostSegment,
   type GhostStill,
@@ -56,8 +59,11 @@ export interface GhostBlock {
   paths: GhostPath[]
   stills: GhostStill[]
   numbers: Record<string, GhostNumber>
-  /** Per camera, the pixels each play past the first differs by: the A/A floor. */
-  aa: { shot: string; differing: number[] }[]
+  /** Per camera, what each play past the first differs from the first's by: its pixels, and the
+   *  mean and 95th percentile of its image error. */
+  aa: AaCapture[]
+  /** Those over every camera, the A/A floor of the measure: `null` with one play. */
+  floor: AaFloor | null
   /** The captures of another world than the one held to (`poseMismatches`). */
   poses: string[]
   thresholds: GhostThresholds | null
@@ -152,6 +158,7 @@ export function ghostBlock(
     Object.entries(numbers).map(([name, { median }]) => [name, median]),
   )
   const [first] = references?.values() ?? []
+  const aa = segments.flatMap(aaFloor)
   return {
     mode: run.mode,
     reference: first
@@ -165,7 +172,8 @@ export function ghostBlock(
     paths,
     stills,
     numbers,
-    aa: segments.flatMap(aaFloor),
+    aa,
+    floor: aaFloorOf(aa),
     poses: segments.flatMap(({ captures }) => poseMismatches(captures)),
     thresholds: held
       ? holdThresholds(
