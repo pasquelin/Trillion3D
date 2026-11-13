@@ -19,12 +19,32 @@ import {
 } from './screenProbeYoung.fixture.ts'
 
 test('a pixel with no frame amid sixteen neighbours on its plane shows their light and occlusion, not its own noise', () => {
-  const seen = filterField({ light: 1, occlusion: 0.9, frames: 0 }, { light: 0.5, occlusion: 0.5, frames: 0 })
+  // Its one sample of occlusion, 0.9, is the noise of a neighbourhood whose mean this image is 0.5 (its deviation 0.2): the neighbours
+  // agree with that mean, not with the sample — held to the sample, 0.5 lies two deviations off and the mean would be 0.7.
+  const own = { light: 1, occlusion: 0.9, frames: 0, hood: 0.5, deviation: 0.2 }
+  const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 0 })
   near(seen.occlusion, (0.9 + 16 * 0.5) / 17, 'occlusion: its one sample among sixteen')
   assert.ok(Math.abs(seen.occlusion! - 0.5) <= 0.05, `0.5 within 0.05: ${seen.occlusion}`)
   near(seen.light, mean(1, 0.5, 1, 16), 'light, tonemapped', 0.02)
-  assert.deepEqual(seen.setAside, written({ light: 1, occlusion: 0.9, frames: 0 }).word, 'its history’s words set aside as written')
+  assert.deepEqual(seen.setAside, written(own).word, 'its history’s words set aside as written')
   assert.equal(seen.youngMarks[2 * 8 + 2], 0, 'the tile’s mark is cleared for the next image')
+})
+
+test('a pixel the wheel just uncovered in its contact shadow keeps its shadow from its first image, amid the settled open sky of the road round it', () => {
+  // The road under the car (nine taps, above and level with the pixel) is settled at 0.6, the open road round the car (seven, below) at
+  // 1, both of eleven images on the pixel's plane; the pixel's one sample is 0.62, its neighbourhood this image 0.6 ± 0.15. Taking every
+  // neighbour as it stands, by its images, it read (0.62 + 99 · 0.6 + 77)/177 = 0.77: a lighter disc for every image its count takes.
+  const shadow = { light: 0.5, occlusion: 0.6, frames: 1, occlusionFrames: LONGEST }
+  const open = { light: 0.5, occlusion: 1, frames: 1, occlusionFrames: LONGEST }
+  const own = { light: 0.5, occlusion: 0.62, frames: 0, hood: 0.6, deviation: 0.15 }
+  const seen = filterField(own, (t) => (t[1]! <= AT[1]! ? shadow : open))
+  near(seen.occlusion, 0.6, 'its contact shadow, as its settled neighbours under the car hold it', 0.01)
+})
+
+test('a neighbour two deviations off the pixel’s neighbourhood weighs a sixteenth: 2^(−(difference / deviation)²)', () => {
+  // Sixteen neighbours at 0.8 against a neighbourhood of 0.4 ± 0.2, the pixel's own sample 0.4: a sixteenth each, as much as its own.
+  const seen = filterField({ light: 1, occlusion: 0.4, frames: 0, hood: 0.4, deviation: 0.2 }, { light: 1, occlusion: 0.8, frames: 0 })
+  near(seen.occlusion, (0.4 + 0.8) / 2, 'its own sample and a sixteenth of sixteen', 0.005)
 })
 
 test('a neighbour off the pixel’s plane, of another kind or facing away gives nothing: the pixel at a depth step keeps its own', () => {
@@ -61,12 +81,12 @@ test('a pixel that holds nothing takes its four words from its neighbours, its r
   near(seen.rough, 0.25, 'rough specular', 0.01)
 })
 
-test('from its second frame on, an occlusion far from the pixel’s own over its neighbourhood’s deviation weighs nothing', () => {
+test('from its first image on, an occlusion far from the mean of the pixel’s neighbourhood over its deviation weighs nothing', () => {
   const other = { light: 1, occlusion: 0.3, frames: 0 }
   const held = filterField({ light: 1, occlusion: 0.9, frames: 2, deviation: 0.05 }, { ...other, frames: 2 })
   near(held.occlusion, 0.9, 'two frames: 0.6 away is twelve deviations, nothing', 5e-3)
   const young = filterField({ light: 1, occlusion: 0.9, frames: 0, deviation: 0.05 }, other)
-  near(young.occlusion, (0.9 + 16 * 0.3) / 17, 'no frame: no stop yet')
+  near(young.occlusion, 0.9, 'no frame: the same, where it took (0.9 + 16 · 0.3) / 17 until its second', 5e-3)
 })
 
 test('the material’s occlusion is taken out of every sample and the pixel’s own put back: no texture’s detail is shared', () => {
@@ -123,7 +143,7 @@ test('the light is averaged tonemapped by how young it is at the image’s expos
 })
 
 test('the open sky’s direction, with the bent normal, is its neighbours’ weighed sum; without it the pixel’s own', () => {
-  const own = { light: 1, occlusion: 0.9, frames: 0 }
+  const own = { light: 1, occlusion: 0.9, frames: 0, hood: 0.5, deviation: 0.2 }
   const tilted = { light: 0.5, occlusion: 0.5, frames: 0, sky: [0.6, 0.8, 0] }
   // Its own (0, 0.9, 0) and sixteen (0.3, 0.4, 0), each with its amount: (4.8, 7.3, 0) over 17, an amount of 8.9 / 17.
   const bent = filterField(own, tilted).sky!
@@ -135,7 +155,7 @@ test('the open sky’s direction, with the bent normal, is its neighbours’ wei
 })
 
 test('an occlusion younger than the light is read over the occlusion’s footprint, each neighbour by the images its occlusion holds', () => {
-  const own = { light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 0 }
+  const own = { light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 0, hood: 0.5, deviation: 0.2 }
   const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 8, occlusionFrames: 2 })
   assert.equal(seen.stored![0], written(own).word[0], 'the settled light kept as written')
   // Sixteen taps (the younger count's), each of three samples, against the pixel's one.

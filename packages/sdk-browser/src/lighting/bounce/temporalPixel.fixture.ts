@@ -24,15 +24,25 @@ export type TemporalPixel = {
   clamp?: number
 }
 
-/** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold. */
+/** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold, the mean
+ *  and the deviation of the occlusion's neighbourhood kept beside them. */
 const words = shaderRun<{
   spBentUnpack: (word: number) => number[]
   unpackLight: (word: number) => number[]
   spFramesHeld: (code: number) => number
   spOcclusionFramesHeld: (code: number) => number
+  spHoodMeanHeld: (code: number) => number
+  spDeviationHeld: (code: number) => number
 }>(
   wgslModule(SP_BENT_WGSL, unpackLight, spHistory(9, 10, 8)),
-  ['spBentUnpack', 'unpackLight', 'spFramesHeld', 'spOcclusionFramesHeld'],
+  [
+    'spBentUnpack',
+    'unpackLight',
+    'spFramesHeld',
+    'spOcclusionFramesHeld',
+    'spHoodMeanHeld',
+    'spDeviationHeld',
+  ],
   { sp: { counts: [LONGEST, 0, 0, 0] } },
 )
 
@@ -106,5 +116,7 @@ export function temporalPixel(
     occlusion: words.spBentUnpack(word[3])[3],
     frames: words.spFramesHeld(shading[1]),
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
+    hoodMean: words.spHoodMeanHeld(shading[1]),
+    deviation: words.spDeviationHeld(shading[1]),
   }
 }

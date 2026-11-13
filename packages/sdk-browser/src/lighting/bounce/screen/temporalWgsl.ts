@@ -327,8 +327,12 @@ const spTemporalFresh = (gi: boolean) => [spTemporalPixel(gi), spTemporalOwn].jo
 /** The temporal kernel from the blend: the history held, mixed with the fresh light and written. */
 const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   gi ? ' var gathered=select(vec3f(0.0),textureLoad(giNew,pick.cell).rgb,occluded);\n' : ''
-} // The deviation of the amount of the occlusion's neighbourhood, where it is taken: the young history's filter holds its neighbours' to it.
- var deviation=0.0;
+} // The occlusion's neighbourhood this image: the box the clamp holds a history to, and what the young history's filter holds a young pixel's
+ // neighbours to — taken where the clamp holds a history, and wherever the occlusion searched is young, a pixel with no history first of all,
+ // whose one sample is all it holds. Its mean and its deviation are kept beside the counts.
+ let hooded=(clamps&&kept.held>0.0)||(occluded&&spFlag(SP_FLAG_YOUNG_HISTORY)&&occlusionFrames<spYoungSettled());
+ var hood=array<vec4f,2>(vec4f(0.0),vec4f(0.0));
+ if(hooded){hood=spOcclusionHood(pick,local,s);}
  if(kept.held>0.0){
   var history=kept.light;
   var historyRough=kept.rough;
@@ -339,11 +343,9 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    historyRough=clamp(historyRough,range[2],range[3]);
   }
   if(clamps){
-   let hood=spOcclusionHood(pick,local,s);
    let spread=hood[1]*sp.occlusion.w;
    let unclamped=historyOcclusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
-   deviation=hood[1].w;
    // A history the clamp moved holds this image's neighbourhood, not its images: past a dead zone of the box's own spread (and a step of
    // the word), which the micro-clamps of a still view's noise stay under, how far it moved cuts the occlusion's count, wholly at twice that.
    let dead=spread.w+1.0/255.0;
@@ -371,7 +373,8 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   spBentPack(direction*clamp(occlusion.w,1.0/255.0,1.0)));
  // @cut pack keep: if(f32(word.x^word.y^word.z^word.w)+select(0.0,1.0,noHistory)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  textureStore(historyOut,at,select(word,vec4u(0u),noHistory));
- let code=spAsideOf(select(spFramesOf(frames,amount,occlusionFrames)|spDeviationOf(deviation),0u,noHistory));
+ let neighbourhood=select(0u,spDeviationOf(hood[1].w)|spHoodMeanOf(hood[0].w),hooded);
+ let code=spAsideOf(select(spFramesOf(frames,amount,occlusionFrames)|neighbourhood,0u,noHistory));
 ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0));\n' : ''} textureStore(shadingOut,at,vec4u(spShadingPack(s.N,s.foliage),code,0u,0u));
  textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
  spMarkYoung(id.xy,code);
@@ -402,7 +405,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * normal). Where the integration applied the occlusion to the light already (`screenProbeShortRangeAOApplyDuringIntegration`) the history keeps no
  * occlusion: its amount is one. A pixel on no lit surface keeps no light. Where the history is young the frames word sets the pixel's
  * words aside (`spAsideOf`, `SP_ASIDE`) and its tile is listed (`spMarkYoung`) for the young history's filter (`youngWgsl.ts`), which
- * alone writes over them; the deviation of the occlusion's neighbourhood is kept beside the frames (`spDeviationOf`).
+ * alone writes over them; the mean and the deviation of the amount of the occlusion's neighbourhood are kept beside the frames
+ * (`spHoodMeanOf`, `spDeviationOf`) wherever it is taken: where the clamp holds a history, and wherever the occlusion is young — a pixel
+ * with no history too, which the filter's neighbours must agree with from its first image.
  */
 const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
   wgslBlock(

@@ -97,12 +97,14 @@ test('an occlusion kept in no history counts as its light does: settled at rest,
   )
 })
 
-test('the bit is read by `spAside` alone: every count of the word and its deviation read the same with it up', () => {
-  const code = (words.spFramesOf(3, 0.5, 6) | words.spDeviationOf(0.2)) >>> 0
+test('the bit is read by `spAside` alone: every count of the word, its deviation and its neighbourhood’s mean read the same with it up', () => {
+  const code = (words.spFramesOf(3, 0.5, 6) | words.spDeviationOf(0.2) | words.spHoodMeanOf(1)) >>> 0
   const up = (code | SP_ASIDE) >>> 0
   assert.ok(words.spAside(up) && !words.spAside(code))
-  for (const read of ['spFramesHeld', 'spFastHeld', 'spOcclusionFramesHeld', 'spDeviationHeld'] as const)
+  for (const read of ['spFramesHeld', 'spFastHeld', 'spOcclusionFramesHeld', 'spDeviationHeld', 'spHoodMeanHeld'] as const)
     assert.equal(words[read](up), words[read](code), read)
+  assert.equal(words.spHoodMeanHeld(code), 1, 'the mean whole, past the deviation and the bit')
+  assert.equal(words.spHoodMeanHeld(words.spHoodMeanOf(0)), 1 / 255, 'a neighbourhood taken is never none')
 })
 
 test('the filter follows the bit, never the counts: a young pixel whose bit is down is left as the temporal pass wrote it, a settled one whose bit is up gives its own words', () => {
@@ -151,7 +153,7 @@ test('the lighting reads the filtered words where the bit is up and the history�
 })
 
 test('the temporal pass sets a young pixel’s words aside, stores no more than a settled one, and lists its tile once, the first to mark it', () => {
-  const young = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [] })
+  const young = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [[0, 1, 0, 0.9], [0, 0, 0, 0]] })
   assert.ok(young.aside)
   assert.equal(young.stores.size, 3, 'the history’s words, the shading and the depth')
   assert.deepEqual(young.youngTiles.entries, [1 | (1 << 16)], 'the tile (1, 1) of the pixel (10, 10)')
