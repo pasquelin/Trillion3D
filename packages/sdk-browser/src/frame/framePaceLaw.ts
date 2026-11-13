@@ -5,12 +5,14 @@ import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { TimeWindow } from '../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { Reading } from './framePaceWindow.ts'
 
-/** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`): its
- *  image's present among it. */
+/** What a run of frames queued on one another is given at its end beside its work to be shown on
+ *  time, ms (`FRAME_MARGIN`): the presents of the run among it (`spareOf`), and what a frame begun
+ *  on an idle device leaves before its slot (`framePace.ts` `wholeAt`). Never a frame's own: the
+ *  device's time an image is its work and its present (`leastIn`). */
 export const FRAME_MARGIN_MS = 1
 /** What an image's present takes the device, ms: the display colour copied onto the canvas, one
  *  full-screen pass. The margin holds the presents of four images queued on one another. */
-const PRESENT_MS = 0.25
+export const PRESENT_MS = 0.25
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
 /** Whether `room` ms falls short of `need` by more than `ROUNDING_MS`: a refresh measured a last
@@ -38,8 +40,11 @@ const chained = ({ gpu, gpuMean }: Reading, j: number) =>
  *  all, which the run's last image pays (seven of one refresh at 120 Hz: 2 ms). */
 const spareOf = (j: number, margin: number) => Math.max(margin, (j + 1) * PRESENT_MS)
 
-/** The windows of intervals bounded: past `period / (FRAME_MARGIN_MS − PRESENT_MS)` of them the
- *  margin each gives back beyond its present has paid what the spread asks. */
+/** The windows of intervals bounded: `period / (FRAME_MARGIN_MS − PRESENT_MS)` of them, the runs
+ *  whose spare a refresh pays. A frame gives back what its spacing leaves over its work, its
+ *  present and the noise of their reading (`leastIn`, `framePace.ts` `raise`); a longer run of
+ *  costs read high is one the device's answers see late (`framePace.ts` `overdue`), its frames late,
+ *  and the pace slows on them. */
 const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS - PRESENT_MS)
 
 /** The refreshes `j` intervals must span for a frame `j` into a run, begun on an idle device, to
@@ -84,7 +89,10 @@ function heldFrom(
 /**
  * The least spacing whose images are each shown `delay` refreshes after their frame began, with
  * `margin` ms to spare or the presents of a longer run (`spareOf`); Infinity where none. Its least
- * is its work and margin, 1 at least.
+ * is its work and its present (`presentOf`), 1 at least: what the device spends an image, the
+ * spread of the costs sized by the noise their reading is raised by (`framePace.ts` `raise`) and
+ * by the runs (`windowsFrom`) — never a constant a frame, which refused 16.1 ms at every second
+ * refresh of 120 Hz (16.1 + 1 > 16.67) where the device, its present among it, runs it in 16.35.
  *
  * - From `delay − 1` — a whole spacing, each image put on the canvas at the next frame's tick, before
  *   its work — to `delay`, each image put on the canvas the tick before the next frame can begin,
@@ -108,7 +116,7 @@ function leastIn(
   margin: number,
   slotted: boolean,
 ) {
-  const least = Math.max(1, (r.work + margin - ROUNDING_MS) / period)
+  const least = Math.max(1, (r.work + presentOf(margin) - ROUNDING_MS) / period)
   if (held) return heldIn(delay, least, r, period, margin, slotted)
   const n = delay - 1
   if (slotted && fits(r, n, period)) {
@@ -121,6 +129,10 @@ function leastIn(
   const room = delay * period - lateBy(r, delay, period) - r.cpu - r.gpu
   return windowsFrom(Math.max(least, delay), r, room, period, margin) <= delay ? delay : Infinity
 }
+
+/** What a frame's own throughput is given beside its work under `margin` (`leastIn`): its image's
+ *  present where a margin is asked, nothing where the schedule is weighed with none (`holds`). */
+const presentOf = (margin: number) => Math.min(margin, PRESENT_MS)
 
 /** Whether the script's mean holds an interval of `k` refreshes. */
 const fits = (r: Reading, k: number, period: number) =>
@@ -240,7 +252,7 @@ type Refusal = NonNullable<NonNullable<NonNullable<TimeWindow['cadence']>['pace'
  * (`refreshes + 1`, its images put on the canvas the tick before the next frame; `refreshes` itself
  * where they go with their frames, not `slotted`), the delay holding the most room, the earlier ones
  * less (`leastIn`'s checks in its order, the margin `FRAME_MARGIN_MS`): `mean`, the frames' mean work
- * and the margin pass those refreshes; `script`, the main thread's mean (`fits`); `serial`, the
+ * and its present pass those refreshes; `script`, the main thread's mean (`fits`); `serial`, the
  * frame's CPU read high then its GPU, in series, its late start (`lateBy`) and the margin pass the
  * delay's refreshes; `chained`, the GPU of `frames` frames in a row read high (`windowNeed`) and their
  * spare pass their refreshes and the room the first left. Where the law holds them, the pace keeps
@@ -267,7 +279,8 @@ export function refusalOf(
     needMs,
     haveMs,
   })
-  if (lacks(have, r.work + FRAME_MARGIN_MS)) return said('mean', r.work + FRAME_MARGIN_MS, have)
+  const own = r.work + presentOf(FRAME_MARGIN_MS)
+  if (lacks(have, own)) return said('mean', own, have)
   if (!fits(r, refreshes, period)) return said('script', r.cpuMean, have)
   const late = lateBy(r, refreshes, period),
     spare = spareOf(0, FRAME_MARGIN_MS),
