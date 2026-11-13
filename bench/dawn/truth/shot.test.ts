@@ -1,38 +1,51 @@
 // A camera's truth (`shot.ts`): a refusal of the engine by a reference's name is that camera's, said in
 // the report, no image written, the clock given back and the play going on; any other failure ends it.
+// A capture is an instant: a world it moved ends the play by name, its poses said before and after.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { takeTruth, watchTiles } from './shot.ts'
+import { takeTruth } from './shot.ts'
 import { truthRefusals } from './truthText.ts'
 
-/** A truth of the camera `still` whose capture the engine fails with `error`. */
-function refusedBy(t: TestContext, error: object, older: string[] = []) {
-  t.mock.method(console, 'error', () => {})
+/** A world in reference mode, its camera its one node: what a capture's poses are read on. */
+const referenceWorld = () => ({
+  reference: { samples: 16 },
+  diagnostic: { why: { open: async () => undefined } },
+  camera: { matrixWorld: { elements: new Float64Array(16) } },
+  scene: { traverse() {} },
+})
+
+/** A truth of the camera `still` whose capture the engine answers with `buffer`; what the bench
+ *  says meanwhile is kept (`said`). */
+function truthOf(
+  t: TestContext,
+  buffer: (world: ReturnType<typeof referenceWorld>) => Promise<unknown>,
+  older: string[] = [],
+) {
+  const said: string[] = []
+  t.mock.method(console, 'error', (line: unknown) => void said.push(String(line)))
   const dir = mkdtempSync(join(tmpdir(), 'truth-'))
   for (const name of older) writeFileSync(join(dir, name), 'an older run’s')
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const page = globalThis as { benchCapture?: unknown }
-  page.benchCapture = { buffer: () => Promise.reject(error) }
+  page.benchCapture = { buffer }
   t.after(() => delete page.benchCapture)
-  const world = {
-    reference: { samples: 16 },
-    diagnostic: { why: { open: async () => undefined } },
-    // The tiles' watch (`watchTiles`) hears its frames: none come.
-    onFrame: () => () => {},
-  }
   const clock = { frozen: false }
   const taken = takeTruth(
-    world as never,
+    referenceWorld() as never,
     { width: 2, height: 2 },
     clock as never,
     { truthDir: dir } as never,
     { segment: 'still', shot: 'still' },
   )
-  return { dir, clock, taken }
+  return { dir, clock, taken, said }
 }
+
+/** A truth of the camera `still` whose capture the engine fails with `error`. */
+const refusedBy = (t: TestContext, error: object, older: string[] = []) =>
+  truthOf(t, () => Promise.reject(error), older)
 
 test('a camera the engine refuses by a reference’s name resolves to its refusal, no image written, the clock given back', async (t) => {
   const { dir, clock, taken } = refusedBy(
@@ -65,39 +78,34 @@ test('a camera the engine refuses by a reference’s name resolves to its refusa
   )
 })
 
-/** What a tile watch (`watchTiles`) says of images whose metrics are `frames`, in turn. */
-function watched(frames: readonly object[]) {
-  let hook: ((frame: { metrics: object }) => void) | undefined
-  const world = { onFrame: (heard: typeof hook) => ((hook = heard), () => (hook = undefined)) }
-  const tiles = watchTiles(world as never)
-  for (const metrics of frames) hook!({ metrics })
-  tiles.off()
-  return JSON.parse(tiles.read()) as { missing: string[]; imagesThat: Record<string, number> }
+/** A capture that moves the world's one node, as a frame of the world drawn in it would. */
+const moving = (answer: () => Promise<unknown>) => (world: ReturnType<typeof referenceWorld>) => {
+  world.camera.matrixWorld.elements[12] = 1
+  return answer()
 }
 
-test('a tile watch counts what moved between two images that read it, and names a counter none read as missing', () => {
-  const none = { textureTilesServed: null, textureTilesEvicted: null, textureTilesRefused: null }
-  const still = watched([none, none, none])
-  assert.deepEqual(
-    still.imagesThat,
-    { served: 0, evicted: 0, refused: 0, pending: 0 },
-    'a world streaming no texture: nothing moved',
-  )
-  assert.equal(still.missing.length, 7)
-  const read = {
-    textureTilesServed: 3,
-    textureTilesEvicted: 0,
-    textureTilesRefused: 0,
-    textureTilesPending: 1,
+test('a capture that moved the world ends the play by name, drawn or refused, its poses said before and after it', async (t) => {
+  const drawn = () => Promise.resolve({ data: new Uint8Array(16) })
+  const refused = () => Promise.reject({ code: 'REFERENCE_NOT_HELD', message: 'no' })
+  for (const answer of [drawn, refused]) {
+    const { dir, clock, taken, said } = truthOf(t, moving(answer))
+    await assert.rejects(
+      taken,
+      /^Error: BENCH_TRUTH_MOVED: still: the world moved while its capture was drawn, its poses (0:\w{32}) before it and (?!\1)0:\w{32} after$/,
+    )
+    assert.ok(
+      said.some((line) =>
+        /^\[bench\] truth still: poses 0:\w{32} before its capture, 0:\w{32} after$/.test(line),
+      ),
+      'its poses said before and after it',
+    )
+    assert.deepEqual(readdirSync(dir), [], 'no image nor record of a world that moved')
+    assert.equal(clock.frozen, false)
   }
-  const after = { ...read, textureTilesServed: 4, textureTilesEvicted: 1, textureTilesPending: 0 }
-  const moving = watched([read, read, after])
-  assert.deepEqual(moving.imagesThat, { served: 1, evicted: 1, refused: 0, pending: 2 })
-  assert.deepEqual(moving.missing, [
-    'textureTilesRequested',
-    'textureTilesDeferred',
-    'textureTilesResident',
-  ])
+  // A capture that moved nothing says its poses alike, and goes on.
+  const { taken, said } = refusedBy(t, { code: 'REFERENCE_NOT_HELD', message: 'no' })
+  assert.ok('refused' in ((await taken) as object))
+  assert.ok(said.some((line) => /poses (0:\w{32}) before its capture, \1 after$/.test(line)))
 })
 
 test('any other failure of the capture ends the play, named: a capture busy, a canvas resized, a device lost', async (t) => {
