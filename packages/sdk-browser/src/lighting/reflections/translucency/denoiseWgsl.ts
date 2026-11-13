@@ -277,7 +277,7 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  textureStore(rttHistoryOut,pixel,rttStored(lighting,count));
  textureStore(rttPastOut,pixel,vec4f(reflectionLinearOfDevice(frontZ),max(makeFinite(moment),0.0),0.0,0.0));
 }
-/** The history a pixel stores of its accumulated \`lighting\` (the denoiser's space) and its \`count\`: neither an infinity nor a NaN reaches
+/** The history a pixel stores of its accumulated lighting (the denoiser's space) and its count: neither an infinity nor a NaN reaches
  *  it, the radiance made finite, then held above zero, and turned back under the most a path brings back (rtt.limits.y), the traced
  *  translucency's ceiling, never past it. */
 fn rttStored(lighting:vec3f,count:f32)->vec4f{
@@ -288,8 +288,8 @@ const SPATIAL_TEXT = `@group(0) @binding(${D.history}) var rttHistory:texture_2d
 @group(0) @binding(${D.past}) var rttPast:texture_2d<f32>;
 @group(0) @binding(${D.normals}) var rttNormals:texture_2d<f32>;
 @group(0) @binding(${D.finalRadiance}) var rttFinalRadiance:texture_storage_2d<${RTT_FINAL_FORMAT},write>;
-/** The spatial filter, after the temporal accumulation, on the reflections' young history's law (REFLECTION_YOUNG_FILTER_WGSL), at the pixel \`pixel\` whose history is \`held\` and its past
- *  \`past\` (its front depth, its luminance's second moment): a pixel whose history is young (its share, one at no image, none once it holds the images the accumulation's law holds, reflectionHistoryLaw) or noisy (the standard deviation of its luminance the second moment gives, past half
+/** The spatial filter, after the temporal accumulation, on the reflections' young history's law (REFLECTION_YOUNG_FILTER_WGSL), at the pixel whose history is held and its past
+ *  (its front depth, its luminance's second moment): a pixel whose history is young (its share, one at no image, none once it holds the images the accumulation's law holds, reflectionHistoryLaw) or noisy (the standard deviation of its luminance the second moment gives, past half
  *  its luminance) takes the mean of a disc of neighbours, each weighed by its edge against the pixel's plane and lobe (edgeWeight), its luminance against the pixel's spread, and a quiet pixel's by the square of its share; a converged, quiet pixel keeps its own. */
 fn rttSpatial(pixel:vec2i,held:vec4f,past:vec2f)->vec3f{
  let normal=textureLoad(rttNormals,pixel,0);
