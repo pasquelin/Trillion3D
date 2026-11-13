@@ -1,9 +1,9 @@
-// The layers' motion decided on the CPU (`layerMotion.ts`): drawn only on an image where the camera or
-// an item moved (`layersMoved`), each item's matrix taking its point in the world now to the last
-// image's clip space (`writeLayerMotions`), zeros where its motion is not the matrix's to tell.
+// The layers' motion decided on the CPU (`layerMotion.ts`): each item's matrix taking its point in the
+// world now to the last image's clip space (`writeLayerMotions`), zeros where its motion is not the
+// matrix's to tell.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layersMoved, writeLayerMotions } from './layerMotion.ts'
+import { writeLayerMotions } from './layerMotion.ts'
 
 /** A column-major translation. */
 const translation = (x: number, y: number, z: number) =>
@@ -20,19 +20,6 @@ const close = (actual: number[], expected: number[], what: string) =>
 
 /** A view-projection of the last image: a perspective-like matrix, its `w` the depth. */
 const BEFORE = Float64Array.from([0.8, 0, 0, 0, 0, 1.2, 0, 0, 0.1, -0.05, 0, 1, 0.3, -0.2, 0.05, 0])
-
-test('an image draws the motion only where the poses moved and an item was drawn elsewhere, or not drawn', () => {
-  const car = { matrix: { elements: translation(1, 0, 0) } },
-    shop = { matrix: { elements: translation(0, 0, 0) } }
-  const drawn = new WeakMap<object, Float64Array>()
-  assert.equal(layersMoved([car, shop], drawn, true), true, 'never drawn')
-  drawn.set(car, translation(1, 0, 0))
-  drawn.set(shop, translation(0, 0, 0))
-  assert.equal(layersMoved([car, shop], drawn, true), false, 'drawn where they stand')
-  car.matrix.elements = translation(1.25, 0, 0)
-  assert.equal(layersMoved([car, shop], drawn, true), true, 'the car moved')
-  assert.equal(layersMoved([car, shop], drawn, false), false, 'no pose moved this image')
-})
 
 test("each item's matrix takes its point now to the last image's clip space, zeros where it cannot tell", () => {
   const car = { matrix: { elements: translation(1, 0, 4) } },

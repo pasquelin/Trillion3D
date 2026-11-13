@@ -29,10 +29,13 @@ const T = TAA_VIEW.at,
 
 /** What the layers over the image give the history to follow (`TaaView.layers`, `followedVector`):
  *  whether they drew their own motion this image (`motion`, `TaaInputs.layerMotion`), whether the
- *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`). */
+ *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`), and
+ *  whether the image shows what the last one did (`still`, the velocity stage's verdict
+ *  `Velocity.still`: the camera, the placements, the deformations and the resources as they were). */
 export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
+  readonly still: boolean
 }
 
 /** What the pass's uniform says of its history (`writeTaaView`): its size and its size over the
@@ -356,26 +359,16 @@ export function writeTaaView(
   writeQuality(knobs, work, settings)
   packed[T.resurrection + 2] = translucencyDrawn?.[0] ?? 0
   packed[T.resurrection + 3] = translucencyDrawn?.[1] ?? 0
-  writeLayers(state, cam, moved, layerTerms)
+  writeLayers(layerTerms)
   device.queue.writeBuffer(uniform, 0, packed)
 }
 
-/** Whether the camera of the history's image is `cam`'s: the same view-projection without jitter and
- *  the same eye, word for word. */
-export const cameraStood = ({ before }: Pick<TaaFrameState, 'before'>, cam: EngineCamera) =>
-  before.viewProjection.every((value, k) => value === cam.viewProjection[k]) &&
-  before.eye.every((value, k) => value === cam.eye[k])
-
-/** The layers' word (`TaaView.layers`): their own motion where they drew it this image; the
- *  refraction where a refracting layer's distortion was drawn in an image whose camera or some
- *  placement moved (`moved`). In an image where nothing moves every vector is none, the one the
- *  refraction would take too, and both words stay 0: every pass reads what it read before. */
-function writeLayers(
-  state: TaaFrameState,
-  cam: EngineCamera,
-  moved: boolean,
-  terms: TaaLayerTerms | undefined,
-) {
-  packed[T.layers] = terms?.motion ? 1 : 0
-  packed[T.layers + 1] = terms?.refracted && (moved || !cameraStood(state, cam)) ? 1 : 0
+/** The layers' word (`TaaView.layers`), on an image that is not still (`TaaLayerTerms.still`): their
+ *  own motion where they drew it, the refraction where a refracting layer's distortion was drawn. On
+ *  a still image every vector is none, the one the layers would give too: both words are 0, and every
+ *  pass reads the dilated vector at the pixel alone. */
+function writeLayers(terms: TaaLayerTerms | undefined) {
+  const moving = !!terms && !terms.still
+  packed[T.layers] = moving && terms.motion ? 1 : 0
+  packed[T.layers + 1] = moving && terms.refracted ? 1 : 0
 }

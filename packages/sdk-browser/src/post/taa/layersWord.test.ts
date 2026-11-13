@@ -1,7 +1,7 @@
 // What the pass's uniform says the layers give the history to follow (`TaaView.layers`,
 // `writeLayers`): the layers' own motion where they drew it, the refraction where a refracting layer's
-// distortion was drawn in an image whose camera or some placement moved — never in an image where
-// nothing moves, so a still view reads what it read before.
+// distortion was drawn, on an image the velocity stage found not still (`Velocity.still`: the camera,
+// a placement, a deformation or the resources moved) — never on a still one, whose vectors are none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -11,24 +11,14 @@ import { createTaaFrameState } from './frameState.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 
-/** The layers' word the uniform holds for an image of camera `cam` after one of camera `before`,
- *  `moved` whether a placement moved, with the layers' `terms`. */
-function layersWord(
-  before: { viewProjection: number[]; eye: number[] },
-  cam: { viewProjection: number[]; eye: number[] },
-  moved: boolean,
-  terms: TaaLayerTerms | undefined,
-) {
+/** The layers' word the uniform holds for an image under a camera that stood, with the layers'
+ *  `terms`. */
+function layersWord(terms: TaaLayerTerms | undefined) {
   const { device, writes } = fakeDevice()
   const state = createTaaFrameState()
-  state.before = {
-    ...state.before,
-    viewProjection: Float64Array.from(before.viewProjection),
-    eye: Float64Array.from(before.eye),
-  }
   const camera = {
-    viewProjection: Float64Array.from(cam.viewProjection),
-    eye: Float64Array.from(cam.eye),
+    viewProjection: Float64Array.from(IDENTITY_MATRIX4),
+    eye: Float64Array.from([1, 2, 3]),
     projection: IDENTITY_MATRIX4,
   } as unknown as EngineCamera
   writeTaaView(
@@ -39,7 +29,7 @@ function layersWord(
     [8, 8],
     [8, 8],
     [8, 8],
-    moved,
+    false,
     false,
     false,
     null,
@@ -57,27 +47,22 @@ function layersWord(
   return [...u.subarray(TAA_VIEW.at.layers, TAA_VIEW.at.layers + 4)]
 }
 
-const STILL = { viewProjection: [...IDENTITY_MATRIX4], eye: [1, 2, 3] }
-const TURNED = { viewProjection: [...IDENTITY_MATRIX4].map((v, k) => (k === 12 ? 0.25 : v)), eye: [1, 2, 3] }
-const WALKED = { viewProjection: [...IDENTITY_MATRIX4], eye: [1, 2, 3.5] }
-
-test('in an image where nothing moves the layers give the history nothing to follow, whatever the distortion drew', () => {
-  assert.deepEqual(layersWord(STILL, STILL, false, { motion: false, refracted: true }), [0, 0, 0, 0])
-  assert.deepEqual(layersWord(STILL, STILL, false, undefined), [0, 0, 0, 0], 'none told')
+test('on a still image the layers give the history nothing to follow, whatever they drew', () => {
+  assert.deepEqual(layersWord({ motion: true, refracted: true, still: true }), [0, 0, 0, 0])
+  assert.deepEqual(layersWord(undefined), [0, 0, 0, 0], 'none told')
 })
 
-test('the refraction is followed where the distortion was drawn and the camera or a placement moved', () => {
-  const refracted = { motion: false, refracted: true }
-  assert.deepEqual(layersWord(STILL, TURNED, false, refracted), [0, 1, 0, 0], 'the view turned')
-  assert.deepEqual(layersWord(STILL, WALKED, false, refracted), [0, 1, 0, 0], 'the eye walked')
-  assert.deepEqual(layersWord(STILL, STILL, true, refracted), [0, 1, 0, 0], 'a placement moved')
+test('the refraction is followed where the distortion was drawn on an image that is not still', () => {
+  // A skinned or ragdoll character behind the pane, deformed by the GPU, the camera and every
+  // placement standing: the velocity stage's verdict alone says the image moves.
+  assert.deepEqual(layersWord({ motion: false, refracted: true, still: false }), [0, 1, 0, 0])
   assert.deepEqual(
-    layersWord(STILL, TURNED, true, { motion: false, refracted: false }),
+    layersWord({ motion: false, refracted: false, still: false }),
     [0, 0, 0, 0],
     'no distortion drawn',
   )
 })
 
-test("the layers' own motion is followed where they drew it", () => {
-  assert.deepEqual(layersWord(STILL, TURNED, false, { motion: true, refracted: false }), [1, 0, 0, 0])
+test("the layers' own motion is followed where they drew it, on an image that is not still", () => {
+  assert.deepEqual(layersWord({ motion: true, refracted: false, still: false }), [1, 0, 0, 0])
 })

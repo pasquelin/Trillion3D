@@ -16,8 +16,11 @@ export interface LayerMotion {
   height: number
   /** The size the budget refused a target at, which is not asked again. */
   refused: string | undefined
-  /** The world each item was drawn at in the last image that drew the pass. */
+  /** The world each item stood at in the last image that drew the pass. */
   readonly drawnWorld: WeakMap<object, Float64Array>
+  /** The image (`run.frame`) whose worlds `drawnWorld` holds: the last that drew the pass, or a still
+   *  one after it. */
+  worldsAt: number
   /** The image (`run.frame`) whose pass drew every layer's motion. */
   drawnAt: number
 }
