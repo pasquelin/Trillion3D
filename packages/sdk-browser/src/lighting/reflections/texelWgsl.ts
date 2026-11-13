@@ -71,7 +71,7 @@ fn historyCount(t:vec4u)->f32{return bitcast<f32>(t.w);}
 fn reflectionToneScale()->f32{return select(0.0,view.preExposure.x/reflectionView.denoise.w,reflectionView.denoise.w>0.0);}
 fn reflectionDenoised(c:vec3f)->vec3f{return c/(1.0+luminance(c)*reflectionToneScale());}
 fn reflectionLinear(d:vec3f)->vec3f{return d/max(1.0-luminance(d)*reflectionToneScale(),REFLECTION_EPSILON);}
-/** The images a history holds at most, \`frames\` for a lobe of roughness \`rough\`: the setting's, lerped down to two as the roughness
- *  falls under \`REFLECTION_MIRROR_ROUGHNESS\`, a mirror's noise left to the temporal anti-aliasing. */
+/** The images a history of a lobe of roughness \`rough\` holds at most where it does not follow what a mirror shows (\`temporalMostImages\`):
+ *  the setting's \`frames\`, lerped down to two as the roughness falls under \`REFLECTION_MIRROR_ROUGHNESS\`. */
 fn reflectionMaxFrames(frames:f32,rough:f32)->f32{return mix(2.0,frames,saturate(rough/REFLECTION_MIRROR_ROUGHNESS));}`,
 )
