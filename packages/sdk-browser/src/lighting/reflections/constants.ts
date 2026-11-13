@@ -40,6 +40,12 @@ export const REFLECTION_CONSTANTS = {
    *  1/256, past the rounding of a still view's reprojection, the change of jitter taken out, and under any motion a history's
    *  image shows. A still view reads one texel of each history, not four. */
   REFLECTION_STILL_READ: 1 / 256,
+  /** How many times as many images past the first a near mirror's hit's history may hold when read through the Catmull-Rom
+   *  (`temporalSharpRead`) as when read bilinearly, at the same sharpness in steady motion (`temporalMostImages`): a history of n
+   *  images, each image resampled half a texel off, keeps 1 / (1 + (n − 1)(1 − g)) of half the Nyquist frequency, g what one read
+   *  passes of it there — √½ bilinearly, 1.25 √½ through the Catmull-Rom (`post/taa/historyKernel.test.ts`) —; so
+   *  (1 − √½) / (1 − 1.25 √½), about 2.52, times the images past the first keep as much. */
+  REFLECTION_SHARP_IMAGES: (1 - Math.SQRT1_2) / (1 - 1.25 * Math.SQRT1_2),
   /** The floor of the reflections' normalised lengths, of a sum of upsample weights and of a hit's slab: under it, the value is none. Under math's
    *  `DIVISOR_FLOOR` (1e-20) on purpose: these values can fall between the two — an axis a hair
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
