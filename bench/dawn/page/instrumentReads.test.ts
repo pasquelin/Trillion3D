@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { instrumentLines, readsOf } from './instrumentReads.ts'
+import { execFileSync } from 'node:child_process'
+import { differingFrom, instrumentLines, readsOf } from './instrumentReads.ts'
 
 /** A tree of `files` (repository path → text). */
 function tree(t: TestContext, files: Record<string, string>) {
@@ -42,20 +43,51 @@ test('every engine and kit module the instrument reaches is found, through the e
   ])
 })
 
-test('under another commit, the run names what its tree holds otherwise; a ghost mask that moved is refused', () => {
+test("under another commit, the run names what its tree holds otherwise; a mask its references' commit holds otherwise is refused, whichever engine plays", () => {
   const reads = { all: ['packages/a.ts', 'packages/jitter.ts'], mask: ['packages/jitter.ts'] }
-  const asked: string[][] = []
-  const git = (_root: string, ...args: string[]) => (
-    asked.push(args),
-    args[0] === 'diff' ? 'packages/jitter.ts\n' : ''
-  )
+  // The tree's blobs, and each commit's: `old` holds another jitter.
+  const tree: Record<string, string> = { 'packages/a.ts': 'a1', 'packages/jitter.ts': 'j2' }
+  const commits: Record<string, Record<string, string>> = {
+    c0ffee00112233: { 'packages/a.ts': 'a1', 'packages/jitter.ts': 'j1' },
+    old: { 'packages/a.ts': 'a1', 'packages/jitter.ts': 'j1' },
+    now: { 'packages/a.ts': 'a1', 'packages/jitter.ts': 'j2' },
+  }
+  const git = (_root: string, command: string, ...args: string[]) => {
+    const paths = args.slice(args.indexOf('--') + 1)
+    if (command === 'hash-object') return paths.map((path) => tree[path]).join('\n')
+    const held = commits[args[1]]
+    return paths
+      .filter((path) => held[path])
+      .map((path) => `100644 blob ${held[path]}\t${path}`)
+      .join('\n')
+  }
   const engine = { root: '/elsewhere', commit: 'c0ffee00112233', subject: 's', dirty: [] }
-  const [line] = instrumentLines(engine, false, { root: '/bench', git, given: reads })
+  const [line] = instrumentLines(engine, null, { root: '/bench', git, given: reads })
   assert.match(line, /2 engine and kit modules read from the bench's tree \/bench, 1 of them not c0ffee0011's .*: packages\/jitter\.ts$/)
-  assert.deepEqual(asked[0], ['diff', '--name-only', engine.commit, '--', ...reads.all])
-  assert.throws(() => instrumentLines(engine, true, { root: '/bench', git, given: reads }), {
-    message: /^BENCH_INSTRUMENT_MOVED: the ghost mask is made by packages\/jitter\.ts/,
+  assert.throws(() => instrumentLines(engine, 'old', { root: '/bench', git, given: reads }), {
+    message: /^BENCH_INSTRUMENT_MOVED: the ghost mask is made by packages\/jitter\.ts of the bench's tree, which the references' commit old/,
   })
+  assert.equal(instrumentLines(engine, 'now', { root: '/bench', git, given: reads }).length, 1, 'references of the tree’s own mask')
   const same = { ...engine, root: '/bench' }
-  assert.deepEqual(instrumentLines(same, true, { root: '/bench', git, given: reads }), [], 'its own tree')
+  assert.deepEqual(instrumentLines(same, null, { root: '/bench', git, given: reads }), [], 'its own tree')
+  assert.throws(() => instrumentLines(same, 'old', { root: '/bench', git, given: reads }), /BENCH_INSTRUMENT_MOVED/, 'its own tree, older references')
+  assert.throws(() => instrumentLines(engine, 'old', { root: '/bench', git: () => null, given: reads }), /cannot be compared/)
+})
+
+test('a file the commit and the tree share reads as the same through an index that lacks it', (t) => {
+  // The temporary repository alone: a git directory the run was given never reaches it.
+  const given = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'].map((name) => [name, process.env[name]])
+  for (const [name] of given) delete process.env[name!]
+  t.after(() => {
+    for (const [name, value] of given) if (value !== undefined) process.env[name!] = value
+  })
+  const root = tree(t, { 'packages/x/a.ts': 'export const a = 1\n', 'packages/x/b.ts': 'b\n' })
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' })
+  git('init', '-q')
+  git('add', '.')
+  git('-c', 'user.name=b', '-c', 'user.email=b@b', 'commit', '-qm', 'c')
+  const commit = git('rev-parse', 'HEAD').trim()
+  git('rm', '-q', '--cached', 'packages/x/a.ts') // the index lacks it; the tree and the commit hold it
+  writeFileSync(join(root, 'packages/x/b.ts'), 'b, edited\n')
+  assert.deepEqual(differingFrom(root, commit, ['packages/x/a.ts', 'packages/x/b.ts']), ['packages/x/b.ts'])
 })
