@@ -17,7 +17,11 @@ test('a record at rest names nothing a frame wrote since its module made it', ()
 
 test("a record's first values come back, a part its module made the same object", () => {
   const eye = [0, 0, 0]
-  const record = frameRecord({ size: [0, 0], camera: { eye, world: undefined as object | undefined }, time: 0 })
+  const record = frameRecord({
+    size: [0, 0],
+    camera: { eye, world: undefined as object | undefined },
+    time: 0,
+  })
   const { camera, size } = record
   record.time = 2
   record.size = [640, 480]

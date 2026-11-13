@@ -15,11 +15,13 @@ type VsmConsumer = {
   noise: GPUTextureView
 }
 
-const consumer = frameRecord({} as VsmConsumer & {
-  /** The pool's edge bounds (`../edgeBoundsWgsl.ts`): read by the blends' trace alone, where their
-   *  layout holds them (`vsmEdgesOrStandIn`); never copied into what the other reads bind. */
-  edges: GPUBuffer
-})
+const consumer = frameRecord(
+  {} as VsmConsumer & {
+    /** The pool's edge bounds (`../edgeBoundsWgsl.ts`): read by the blends' trace alone, where their
+     *  layout holds them (`vsmEdgesOrStandIn`); never copied into what the other reads bind. */
+    edges: GPUBuffer
+  },
+)
 
 /** The engine's maps when this frame projects some, else none. */
 function projectedVsm(rt: WebgpuPagesRuntime) {

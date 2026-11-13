@@ -46,7 +46,7 @@ function sourcesOf(textures: object[]) {
   return { atlas, sources, entries: textures as TileTexture[] }
 }
 
-test("a cache is held while a slot reads through it, let go with the last slot given back", () => {
+test('a cache is held while a slot reads through it, let go with the last slot given back', () => {
   const store = createPageCache(),
     read = readerOf(store, 'world')
   const entry = () => ({ layout: tileLayout(256, 256), lane: 'rgba', source: cooked(read) })
