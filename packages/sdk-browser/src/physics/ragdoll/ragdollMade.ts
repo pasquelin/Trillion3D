@@ -34,11 +34,15 @@ import { createReachSent, type ReachSent } from './ragdollReach.ts'
 import { writeStrikes } from './ragdollStrikes.ts'
 import type { RagdollPose } from './ragdollPose.ts'
 import { limitsInto, type RagdollRig } from './ragdollRig.ts'
-import type { RagdollHandle } from './ragdoll.ts'
+import type { RagdollHandle, RagdollSessionLink } from './ragdoll.ts'
 
 /** A ragdoll made in a session's module (`createMade`). */
 export interface Made {
   readonly ragdoll: RagdollHandle
+  /** What its session gave its ragdoll to answer by (`RagdollHandle._session`), null until it is
+   *  made in the module: a ragdoll another world made since holds that world's, not this one
+   *  (`dropMade`). */
+  link: RagdollSessionLink | null
   id: number
   readonly engines: readonly number[]
   /** The engine id of an object's body, -1 while it is not simulated (`ragdollReach.ts`). */
@@ -112,7 +116,7 @@ export function createMade(
 ): Made {
   const parts = engines.length
   return {
-    ...{ ragdoll, id, engines, idOf, start, rig, pose },
+    ...{ ragdoll, link: null, id, engines, idOf, start, rig, pose },
     from: new Float32Array(parts * PART_POSE_WORDS),
     to: new Float32Array(parts * PART_POSE_WORDS),
     arcs: new Float64Array(parts * 3),
