@@ -81,8 +81,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
   )
   assert.match(tile.code, /const SP_TILE_ROW:u32=65535u;/)
   assert.match(tile.code, /atomicOr\(&tileModes,spTileBitOf\(s\.hair,rough\)\)/)
-  // An empty tile's cells are cleared only where the temporal pass may read them: a downsampled integration's.
-  assert.match(tile.code, /if\(inside&&SP_INTEGRATE_DOWNSAMPLE>1u\)\{\n {3}textureStore\(integratedOut/)
+  assert.match(tile.code, /if\(inside\)\{\n {3}textureStore\(integratedOut,vec2i\(cell\),vec4u\(0u\)\);/)
   for (const [mode, point] of integrate.points.entries())
     assert.match(
       integrate.code,

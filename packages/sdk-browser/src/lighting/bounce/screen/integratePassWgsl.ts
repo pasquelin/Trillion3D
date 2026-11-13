@@ -5,6 +5,7 @@ import { makeFinite3 } from '../../../../../math/src/wgsl/integer.ts'
 import { fourRooksJitter } from '../../../../../math/src/wgsl/sampling.ts'
 import { DIFFUSE_INTEGRAL_METHOD } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
+import { packLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { overflowTilesBlock } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
@@ -119,7 +120,7 @@ fn spTileCount()->u32{return ((sp.size.x+${SIDE - 1}u)/${SIDE}u)*((sp.size.y+${S
  * all of them where the integration is downsampled, not only the ones it lights) with the bit of the mode it needs (`spTileBitOf`: the complete mode for hair; the sampled one for a pixel that samples its
  * BRDF or has a rough specular to sample, `spRoughLerp`; the simple one else), and lists the tile in the most complete mode its pixels need (`tiles`, a list of the tile count's size for each mode, the entry the tile's coordinates in
  * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere, the integration not reaching it, and its texels' light,
- * rough specular and back are cleared only where a reader reaches them (a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
+ * rough specular and back are cleared where a reader reaches them (the light held after what moved, a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
  * where a mode holds more tiles than a dispatch's axis.
  */
 const tileClassification = (overflow: boolean) =>
@@ -167,9 +168,10 @@ ${
  workgroupBarrier();
  let modes=atomicLoad(&tileModes);
  if(modes==0u){
-  // The temporal pass reads a lit pixel's own cell alone, never one of a tile with no lit pixel, but
-  // where the integration is downsampled: only there are the cells of an empty tile read, and cleared.
-  if(inside&&SP_INTEGRATE_DOWNSAMPLE>1u){
+  // The temporal pass reads the cells round a lit pixel in the images after its light moved (the
+  // light held to its fresh range), and where the integration is downsampled: the cells of an empty
+  // tile may be read, and are cleared.
+  if(inside){
    textureStore(integratedOut,vec2i(cell),vec4u(0u));
   }
   return;
@@ -228,13 +230,13 @@ export const EVERY_POINT = 'integrateEvery'
  * (`spIntegratePixel`: the cell itself where the integration is not downsampled): the
  * probes it reads give its light with the share of it that moves, its rough specular and its back (`spIntegrate`, under the open sky of its occlusion where the
  * setting applies the occlusion during the integration), written for the temporal pass to blend in one texel of four words at the cell's
- * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, and the share of it that moves,
- * as half floats in the first two, the rough specular and the back, each an 11-11-10 word, in the last two. A cell whose pixel is no lit surface is cleared.
+ * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, as its 11-11-10 word, the
+ * share of it that moves and the relative deviation of its four probes as half floats, the rough specular and the back, each an 11-11-10 word. A cell whose pixel is no lit surface is cleared.
  */
 const integrateKernel = (classified: boolean, overflow: boolean) =>
   wgslBlock(
     `INTEGRATE_KERNEL(${classified}${overflow ? ', overflow' : ''})`,
-    [overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT, makeFinite3],
+    [overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT, makeFinite3, packLight],
     `@group(0) @binding(${I.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
 fn spIntegrateCell(cell:vec2u,mode:u32){
  if(any(cell>=spIntegrateSize())){return;}
@@ -245,16 +247,18 @@ fn spIntegrateCell(cell:vec2u,mode:u32){
  var light=vec4f(0.0);
  var rough=0u;
  var back=0u;
+ var noise=0.0;
  if(s.lit){
   // Applied during the integration the occlusion is searched at the integration's own reduction (\`ScreenProbeSettings.occlusionDownsample\`): its texel is the cell's.
   let read=spIntegrate(pixel,cell,s,mode,s.backface,spSkyAt(at,s.N,spStrengthOf(s.foliage)));
   light=read.light;
   rough=read.rough;
   back=read.back;
+  noise=read.noise;
  }
  // @cut integrated keep: if(light.x+light.w+f32(rough^back)<-1e30){textureStore(integratedOut,at,vec4u(1u));}
- let lit=max(makeFinite3(light.rgb),vec3f(0.0));
- textureStore(integratedOut,at,vec4u(pack2x16float(lit.rg),pack2x16float(vec2f(lit.b,light.a)),rough,back));
+ // The light is the 11-11-10 word's already (\`spStored\`): kept as that word, bit for bit.
+ textureStore(integratedOut,at,vec4u(packLight(max(makeFinite3(light.rgb),vec3f(0.0))),pack2x16float(vec2f(light.a,noise)),rough,back));
 }
 ${
   classified

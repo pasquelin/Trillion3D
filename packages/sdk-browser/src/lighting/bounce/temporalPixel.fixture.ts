@@ -6,24 +6,27 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
-import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
+import { SP_ASIDE, SP_BENT_WGSL, SP_HOLD_SHIFT, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 
 /** The longest history the pixel's counts are held to. */
 export const LONGEST = 10
 
-/** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
- *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts
- *  (the light's frames, the fast update, the occlusion's frames) and its light's short memory (`short`: the luminance the last image read
- *  and the noise; unless named, its own light's luminance with a noise of all of it, so that no change of its light is ever seen) —, none
- *  for a pixel with no history; `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1
- *  unless named). */
+/** What the pixel reads: the integration's light with the share of it that moves in `w`, the relative deviation of the four probes it read
+ *  (`noise`, 1 unless named: no change of its light is ever seen), this image's occlusion (the open sky's direction and its amount) with the
+ *  mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts (the light's frames, the fast
+ *  update, the occlusion's frames), the images its light is still held for after the fast update and its light's short memory (`short`: the
+ *  luminance the last image read and its noise; unless named, its own light's luminance with a noise of 1) —, none for a pixel with no
+ *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `clamp` the scale of the deviation the
+ *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
+  noise?: number
   occlusion: number[]
   hood: number[][]
-  kept?: { light: number[]; occlusion: number[]; counts: number[]; short?: number[] }
+  kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number; short?: number[] }
+  around?: (texel: number[]) => number[]
   clamp?: number
 }
 
@@ -110,9 +113,15 @@ export function temporalPixel(
         memory: kept ? (kept.short ?? [luminanceOf(kept.light), 1]) : [0, 0],
         held: kept ? 1 : 0,
       }),
-      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
+      spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.hold ?? 0],
       blueNoiseScalar: () => 0.5,
-      spFreshOf: () => ({ light: pixel.fresh, rough: [0, 0, 0], back: [0, 0, 0] }),
+      // The integration's texel: the pixel's own, or one round it.
+      spFreshOf: (at: number[]) => ({
+        light: at[0] === 10 && at[1] === 10 ? pixel.fresh : (pixel.around?.(at) ?? pixel.fresh),
+        rough: [0, 0, 0],
+        back: [0, 0, 0],
+        noise: pixel.noise ?? 1,
+      }),
       textureLoad: () => [0, 0, 0, 0],
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
@@ -136,8 +145,9 @@ export function temporalPixel(
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
     hoodMean: words.spHoodMeanHeld(shading[1]),
     deviation: words.spDeviationHeld(shading[1]),
-    /** The fast update's amount it holds for the next image. */
+    /** The fast update's amount it holds for the next image, and the images its light is still held for after it. */
     fastHeld: words.spFastHeld(shading[1]),
+    hold: shading[1]! >>> SP_HOLD_SHIFT,
     /** The light's short memory it leaves the next image: the luminance it read and the noise. */
     memory: [half(memory & 0xffff), half(memory >>> 16)],
   }
