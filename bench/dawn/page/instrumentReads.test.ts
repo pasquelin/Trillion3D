@@ -50,12 +50,12 @@ test('under another commit, the run names what its tree holds otherwise; a ghost
     args[0] === 'diff' ? 'packages/jitter.ts\n' : ''
   )
   const engine = { root: '/elsewhere', commit: 'c0ffee00112233', subject: 's', dirty: [] }
-  const [line] = instrumentLines(engine, false, { root: '/bench', git, reads })
+  const [line] = instrumentLines(engine, false, { root: '/bench', git, given: reads })
   assert.match(line, /2 engine and kit modules read from the bench's tree \/bench, 1 of them not c0ffee0011's .*: packages\/jitter\.ts$/)
   assert.deepEqual(asked[0], ['diff', '--name-only', engine.commit, '--', ...reads.all])
-  assert.throws(() => instrumentLines(engine, true, { root: '/bench', git, reads }), {
+  assert.throws(() => instrumentLines(engine, true, { root: '/bench', git, given: reads }), {
     message: /^BENCH_INSTRUMENT_MOVED: the ghost mask is made by packages\/jitter\.ts/,
   })
   const same = { ...engine, root: '/bench' }
-  assert.deepEqual(instrumentLines(same, true, { root: '/bench', git, reads }), [], 'its own tree')
+  assert.deepEqual(instrumentLines(same, true, { root: '/bench', git, given: reads }), [], 'its own tree')
 })
