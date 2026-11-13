@@ -1,7 +1,8 @@
 // The path tracer's state is each view's (`frameState.ts`): the run a view follows (`followRun`) is not started over by the images of
 // another view drawn between two of its own — another camera, another size —, and a quiet view is drawn again for its own samples alone
-// (`pathTracingAccumulating`). Kept for the runtime, every view's run was one: the rest grid's row `pathTracing.pathTracing = true`
-// (`restGridSettings5.test.ts`), on a main view and a view beside it, drew both at every image for good.
+// (`pathTracingAccumulating`), or for its first image of a scene the tracer can trace. Kept for the runtime, every view's run was one;
+// and a scene it cannot trace asked an image for ever: the rest grid's row `pathTracing.pathTracing = true` (`restGridSettings5.test.ts`),
+// on a main view and a view beside it, drew both at every image for good.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -17,12 +18,15 @@ const device = {} as GPUDevice
 const SETTINGS = resolveSettings(PATH_TRACING_RULES, { pathTracing: true })
 
 /** A runtime of two views, the main one and one beside it, whose GPU group trades the view's key as a view switch does
- *  (`viewKey`): `draw` makes one of them the view drawn. */
-function twoViews() {
+ *  (`viewKey`): `draw` makes one of them the view drawn. Its scene has a ray-tracing file to read (`hasRayTracing`) unless
+ *  `traceable` is false. */
+function twoViews(traceable = true) {
   const gpu: { viewKey?: object } = {}
+  const rayTracingFile = traceable ? () => new Promise(() => {}) : undefined
   const rt = {
-    context: { pathTracing: true },
+    context: { pathTracing: true, rayTracingFile },
     gpu,
+    layout: { selectionRoots: [] },
     lights: { store: { epoch: 1 } },
     run: { gate: { revisions: { scene: 1 } } },
   } as unknown as WebgpuPagesRuntime
@@ -73,4 +77,15 @@ test("a view drawn between two images of another leaves that one's run going: ea
   releasePathTracing(rt)
   draw('main')
   assert.equal(stateOn(rt, device), own, "the main view's state outlives the other's release")
+})
+
+// The rest grid's scenes carry no acceleration structure: the tracer never had rays to cast, never drew its first image, and asked
+// every image for it — the row drawn 250 images, "never rests".
+test('a scene with no acceleration structure, read or to come, asks no image for a first path-traced one: the view rests', () => {
+  const { rt, draw } = twoViews(false)
+  draw('main')
+  assert.equal(pathTracingAccumulating(rt), false, 'nothing to trace')
+  const traceable = twoViews()
+  traceable.draw('main')
+  assert.equal(pathTracingAccumulating(traceable.rt), true, 'its file to come: its first image owed')
 })
