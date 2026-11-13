@@ -328,7 +328,7 @@ test('the temporal pass sets a pixel’s words aside where its light’s or its 
   )
 })
 
-test('an occlusion kept in no history counts no image: with its temporal filter off the pixel is set aside, its occlusion young', () => {
+test('an occlusion kept in no history counts as its light does: settled at rest, so a still view sets nothing aside', () => {
   const pixelOf = (flags: number) =>
     temporalPixel(
       {
@@ -344,8 +344,8 @@ test('an occlusion kept in no history counts no image: with its temporal filter 
   const raw = pixelOf(F.temporal | F.occlusion | F.youngHistory)
   assert.deepEqual(
     [raw.frames, raw.occlusionFrames, raw.aside],
-    [LONGEST, 0, true],
-    'this image’s alone: no image held, set aside for the filter',
+    [LONGEST, LONGEST, false],
+    'this image’s alone, counted as the light: nothing set aside at rest',
   )
 })
 

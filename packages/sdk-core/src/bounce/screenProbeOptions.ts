@@ -450,7 +450,9 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     screenProbeOcclusionIntensity: number('screenProbeOcclusionIntensity', 1, [0, 1]),
     /** Whether the short-range occlusion is blended with its history, held to the mean and
      *  deviation of its neighbourhood (screenProbeOcclusionClampScale); false, each image stands
-     *  alone. @defaultValue true */
+     *  alone, counted as the light's history: a still view shows the raw search, which the
+     *  antialiasing settles, and the young history's filter takes it where the light's history is
+     *  cut. @defaultValue true */
     screenProbeOcclusionTemporal: flag('screenProbeOcclusionTemporal', true),
     /** Whether the short-range occlusion keeps the direction of the open sky it finds (the bent
      *  normal) beside its amount, over a level that allows it (ultra and cinematic do; high does

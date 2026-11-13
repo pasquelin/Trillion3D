@@ -37,7 +37,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeMaxRayIntensity:
       "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it, the reference's own unit), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
     screenProbeTemporal:
-      "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone.",
+      "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
     screenProbeDownsampleFactor:
       "Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4 is raised to 4, and the rule takes up to 64); -1 takes the level's row.",
     screenProbeTracingResolution:
@@ -172,7 +172,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     irradianceFieldMaxRoughnessToEvaluateRoughSpecular:
       'The roughness past which a pixel of the irradiance field takes its diffuse light as its rough specular (0.8 by default).',
     screenProbeClearHistoryEveryFrame:
-      "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut.",
+      "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut, every pixel shown through the young history's filter (its neighbours' mean, never its raw noise).",
     screenProbeMaxFramesAccumulated:
       "The frames a pixel's history holds at most, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the frames held.",
     screenProbeMaxRayDirections:
@@ -201,7 +201,7 @@ const OCCLUSION_AND_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeOcclusionIntensity:
       'How strongly the short-range occlusion applies, from 0 (none) to 1 (whole).',
     screenProbeOcclusionTemporal:
-      'Whether the short-range occlusion is blended with its history, held to the mean and deviation of its neighbourhood (screenProbeOcclusionClampScale); false, each image stands alone.',
+      "Whether the short-range occlusion is blended with its history, held to the mean and deviation of its neighbourhood (screenProbeOcclusionClampScale); false, each image stands alone, counted as the light's history: a still view shows the raw search, which the antialiasing settles, and the young history's filter takes it where the light's history is cut.",
     screenProbeBentNormal:
       'Whether the short-range occlusion keeps the direction of the open sky it finds (the bent normal) beside its amount, over a level that allows it (ultra and cinematic do; high does not): the temporal pass accumulates both and the lighting occludes the rough specular reflection by the cone of open sky along the reflection, as a scalar occlusion cannot; false, the amount alone, the surface normal as the direction.',
     screenProbeOcclusionSteps:

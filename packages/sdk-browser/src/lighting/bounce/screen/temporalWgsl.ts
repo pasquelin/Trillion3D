@@ -285,7 +285,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  var fast=0.0;
  // The occlusion's own count, which the fast update leaves whole where the occlusion's neighbourhood clamps its history (\`clamps\`: an occlusion searched and kept
  // in time, the clamp's scale above zero): the fast update is for the light that moves, and an occluder that moved is followed by the clamp. Without the clamp the
- // fast update cuts it as it cuts the light's; an occlusion searched and kept in no history (its temporal filter off) is this image's alone, and counts none.
+ // fast update cuts it as it cuts the light's — an occlusion kept in no history (its temporal filter off) too: settled at rest, young where the light is cut.
  let clamps=occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL)&&sp.occlusion.w>0.0;
  var occlusionFrames=0.0;
  if(kept.held>0.0){
@@ -295,7 +295,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   amount=fast;
   fast=max(fast,min(before.y,sp.motion.z));
   frames=min(min(before.x+1.0,longest),(1.0-fast)*longest);
-  occlusionFrames=select(select(frames,min(before.z+1.0,longest),clamps),0.0,occluded&&!spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
+  occlusionFrames=select(frames,min(before.z+1.0,longest),clamps);
  }
  let clamped=kept.held>0.0&&spFlag(SP_FLAG_FAST_UPDATE_CLAMP)&&fast>0.0;
  // @cut history keep: if(frames+amount+fast+select(0.0,1.0,clamped)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
@@ -380,8 +380,8 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
  * followed, not ghosted. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,
  * never cut by the fast update (`spShareOf` of each count, the same rule where the new sample is no reading): near a moving object the light's
- * history is cut to an image or two, its occlusion's is not; an occlusion kept in no history (`screenProbeOcclusionTemporal` off) counts none, so
- * that the young history's filter takes it. The pixel's normal with its kind, the frames its light now holds with the amount of fast
+ * history is cut to an image or two, its occlusion's is not; an occlusion kept in no history (`screenProbeOcclusionTemporal` off) counts as the
+ * light does, so that a still view's raw search is shown as before and the young history's filter takes it where the light is cut. The pixel's normal with its kind, the frames its light now holds with the amount of fast
  * update and the frames its occlusion holds, and the device depth it showed (whatever its surface) are kept for the next image, its light, rough specular, back and occlusion in the
  * words the lighting reads (the occlusion's direction, with the bent normal, the unit direction of the blend; else the surface's own
  * normal). Where the integration applied the occlusion to the light already (`screenProbeShortRangeAOApplyDuringIntegration`) the history keeps no
