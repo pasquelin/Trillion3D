@@ -26,6 +26,10 @@ const KEPT = 8
  *  behind it before it is seen, do not. */
 const ANSWERS = 128,
   RANK = 4
+/** How long a filed lag counts, ms — the 128 answers' two seconds —: the lateness is read of those
+ *  filed within it, at each tick, so a lateness no answer files again — a hitch, a busy spell —
+ *  leaves it, and under four of them the answers alone say the device is behind. */
+const LAG_MS = 2000
 
 export function createDeviceAccount() {
   return {
@@ -45,9 +49,11 @@ export function createDeviceAccount() {
     /** When the device has run the images placed, by their mean GPU time, ms. */
     free: -Infinity,
     /** How long past its end the answer of each of the last `ANSWERS` images begun on an idle
-     *  device was last seen still to come, ms, the `filed`-th next; and the answers' lateness, the
-     *  `RANK`-th longest, −Infinity under `RANK`. */
+     *  device was last seen still to come, ms, and the tick it was filed at, the `filed`-th next;
+     *  and the answers' lateness, the `RANK`-th longest of those filed within `LAG_MS`, −Infinity
+     *  under `RANK`. */
     lags: new Float64Array(ANSWERS),
+    filedAt: new Float64Array(ANSWERS),
     filed: 0,
     lateness: -Infinity,
     /** At the last tick read, ms: the images whose answers are awaited, and of them those the
@@ -104,11 +110,15 @@ function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
 /** The `RANK` longest lags read, longest first, filled in place (`latenessOf`). */
 const longest = new Float64Array(RANK)
 
-/** The `RANK`-th longest of the first `count` of `lags`: −Infinity under `RANK`. */
-function latenessOf(lags: Float64Array, count: number) {
-  if (count < RANK) return -Infinity
+/** The `RANK`-th longest of `a`'s lags filed at `since` or after: −Infinity under `RANK`. */
+function latenessOf(a: DeviceAccount, since: number) {
+  const { lags, filedAt } = a,
+    count = Math.min(a.filed, ANSWERS)
+  let counted = 0
   longest.fill(-Infinity)
   for (let i = 0; i < count; i++) {
+    if (!(filedAt[i] >= since)) continue
+    counted++
     let lag = lags[i]
     for (let j = 0; j < RANK; j++)
       if (lag > longest[j]) {
@@ -117,32 +127,32 @@ function latenessOf(lags: Float64Array, count: number) {
         lag = shorter
       }
   }
-  return longest[RANK - 1]
+  return counted < RANK ? -Infinity : longest[RANK - 1]
 }
 
-/** The answer of the image kept at `slot` come: how long past its end it was last seen still to
- *  come, filed where the image began on a device the account had run out — the answer's own
- *  lateness, no queue in it — and was seen awaited at a tick; the answers' lateness read again. */
-function fileLag(a: DeviceAccount, slot: number) {
+/** The answer of the image kept at `slot` come, read at the tick `at`: how long past its end it
+ *  was last seen still to come, filed where the image began on a device the account had run out —
+ *  the answer's own lateness, no queue in it — and was seen awaited at a tick. */
+function fileLag(a: DeviceAccount, slot: number, at: number) {
   const lag = a.seen[slot] - a.ends[slot]
   if (!a.idle[slot] || !Number.isFinite(lag)) return
   a.lags[a.filed % ANSWERS] = lag
+  a.filedAt[a.filed % ANSWERS] = at
   a.filed++
-  a.lateness = latenessOf(a.lags, Math.min(a.filed, ANSWERS))
 }
 
 /**
  * THE DEVICE AT THE TICK `at`, `awaited` of its main images' answers still to come
  * (`gpuFramesInFlight`), the device answering in the order it took them: the images taken since
  * placed (`place`), on the pace's `costs` where it spaces its images (`spaced`); the answers come
- * since filed (`fileLag`); the images awaited seen at `at` where the browser gave it a refresh
- * (`period`) after the last tick read — under one and a half: a tick it gave later, the main thread
- * held it, and the answers with it, so an answer seen awaited there is no answer's own lateness;
- * and the images on the device
- * (`running`) — every one awaited where the oldest is awaited past its end by more than the
- * answers' lateness and the clock's step (the device behind the account), or where the account does
- * not hold them all (an answer counted that it never took, more than it keeps); else those whose
- * end is still to come.
+ * since filed (`fileLag`) and the answers' lateness read of the last `LAG_MS`; the images awaited
+ * seen at `at` where the browser gave it a refresh (`period`) after the last tick read — under one
+ * and a half: a tick it gave later, the main thread held it, and the answers with it, so an answer
+ * seen awaited there is no answer's own lateness —; and the images on the device (`running`) —
+ * every one awaited where the oldest is awaited past its end by more than the answers' lateness
+ * and the clock's step (the device behind the account), or where the account does not hold them
+ * all (an answer counted that it never took, more than it keeps); else those whose end is still to
+ * come.
  */
 export function readDevice(
   a: DeviceAccount,
@@ -157,7 +167,8 @@ export function readDevice(
   place(a, spaced, costs)
   const first = a.took - awaited
   for (; a.answered < first; a.answered++)
-    if (a.took - a.answered <= KEPT) fileLag(a, a.answered % KEPT)
+    if (a.took - a.answered <= KEPT) fileLag(a, a.answered % KEPT, at)
+  a.lateness = latenessOf(a, at - LAG_MS)
   a.awaited = awaited
   if (awaited > KEPT || first < a.answered) {
     a.running = awaited
