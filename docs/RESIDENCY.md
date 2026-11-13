@@ -303,10 +303,11 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
   its budget before the ask keeping it for the next, never left for the feedback to name again.
 - A barrier at a pose its view converged already draws no image of its own: the image after that
   convergence was the view's final one and is still held, no seat served a tile since, the barrier
-  asks no jitter phase more (`convergedBefore`), and an image of the view as it stands is held
-  (`converge.ts`). Its round drawn again would hear nothing and void the final image, which the next
-  frame draws again: a page waiting for its pages at every frame, or a reference's hold, would never
-  hold.
+  asks no jitter phase more (`convergedBefore`), and an image of the view as it stands is held, drawn
+  at the size in the targets the convergence drew at (`drawnAtSize`: the dynamic resolution moves no
+  revision) (`converge.ts`). Its round drawn again would hear nothing and void the final image,
+  which the next frame draws again: a page waiting for its pages at every frame, or a reference's
+  hold, would never hold.
 - A place unread for 16 images is free; least recently read leaves first, over the following 31
   images, finer level first within an image.
 - A pool with places above 95% in use or pinned adds a level offset to every atlas read (at most 4
