@@ -11,8 +11,9 @@
  * as long as the registry lives. While a wait the server asked runs, its key is held back
  * (`blocked`): the streamer's job waits, its askers still waiting on it, and is queued again once
  * its wait ends (`ended`); a level is refused until then, asked again by the next frame that wants
- * it. A failure is said (`onStalled`) at its first failure in a row and when its key is given up,
- * and again only after the key passed: the session tells its host (`streamFailed`).
+ * it. A failure is said (`onStalled`) once: when its key is given up — a first failure asked again
+ * may pass, and is no news yet —, or, for a key tried without end, at its first failure in a row;
+ * again only after the key passed: the session tells its host (`streamFailed`).
  *
  * A wait of 0 — the common case — needs no timer: the key stands `over` at once, its read asked
  * again by its owner. The waits the server asked are one heap on their end
@@ -50,7 +51,7 @@ type Blocked = { readonly error: Error; readonly state: Exclude<FailureState, 'o
  *  is tried again before its key is given up, read at each failure — negative: without end;
  *  absent: `DEFAULT_STREAMING_NUM_RETRIES` —; `objectOf`, the object a key belongs to, the one a key given
  *  up makes invalid, if the keys belong to objects; `ended`, each wait over; `onStalled`, a failure
- *  said: its first in a row, or its key given up (`givenUp`). */
+ *  said, once: its key given up (`givenUp`), or, tried without end, its first in a row. */
 type FailurePolicy = {
   retries?: () => number
   objectOf?: (key: string) => number | undefined
@@ -127,8 +128,9 @@ const fresh = (key: string): ReadFailure => ({
  *  else, and none ever when it is not tried again. */
 function nextWait(policy: FailurePolicy, cause: unknown, tries: number) {
   const allowed = policy.retries?.() ?? DEFAULT_STREAMING_NUM_RETRIES,
-    again = allowed < 0 || tries <= allowed
-  return { again, wait: again ? retryAfterOf(cause) : Infinity }
+    endless = allowed < 0,
+    again = endless || tries <= allowed
+  return { again, endless, wait: again ? retryAfterOf(cause) : Infinity }
 }
 
 /** How many failures stand in each state, and the moves of a failure between them. */
@@ -197,7 +199,7 @@ function recordFailure(
     counts.add()
   }
   const tries = ++failure.tries,
-    { again, wait } = nextWait(policy, cause, tries),
+    { again, endless, wait } = nextWait(policy, cause, tries),
     asks = again && wait > 0
   failure.error = failedRead(key, tries, cause)
   failure.due = cpuNow() + wait
@@ -205,7 +207,8 @@ function recordFailure(
   if (asks) waits.wait(failure)
   else waits.leave(failure)
   if (!again) objects.giveUp(key, failure.error)
-  if (tries === 1 || !again) policy.onStalled?.({ key, cause, givenUp: !again })
+  // Said once a failure: when given up, or, tried without end, at its first.
+  if (!again || (endless && tries === 1)) policy.onStalled?.({ key, cause, givenUp: !again })
   return { error: failure.error, again, waits: asks, first: tries === 1 }
 }
 

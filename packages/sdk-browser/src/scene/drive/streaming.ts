@@ -16,8 +16,8 @@ type Inputs = {
   budget: FrameClock
 }
 
-/** A page read failed, at its first failure or given up (`givenUp`): `degraded`, never `fatal` — a
- *  first failure is asked again at once and may pass; one given up leaves its geometry out, a page
+/** A page read failed, given up (`givenUp`) — or, tried without end, at its first failure —:
+ *  `degraded`, never `fatal` — one tried again may pass; one given up leaves its geometry out, a page
  *  of the root cover dropped from what the opening waits for (`../../frame/loop/bootstrap.ts`), and
  *  the view draws the rest —; said once per failure by its caller, `failedPages` the reads failing
  *  now. */
