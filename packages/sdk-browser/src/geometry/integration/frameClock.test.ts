@@ -3,7 +3,7 @@
 // than those first pieces.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createFrameBudget } from './frameBudget.ts'
+import { createFrameBudget, sessionFrameBudget } from './frameBudget.ts'
 
 /** A stage on `clock` that spends pieces of `cost` ms while admitted; returns the pieces it ran. */
 function runStage(
@@ -94,4 +94,25 @@ test("a stage's own ceiling stops it before the frame's share, and the next stag
   clock.stage()
   assert.equal(capped(), 6, 'no ceiling: the 3 ms the share has left')
   assert.equal(clock.stageMs(), 3)
+})
+
+test('a session on a fixed time step admits every piece that arrived, whatever the wall clock; on the wall clock, its share', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  /** The pieces of 5 ms each one frame's stages run, the wall clock moving with them. */
+  const frame = (clock: ReturnType<typeof sessionFrameBudget>) => {
+    clock.open()
+    let pieces = 0
+    for (const ceiling of [Infinity, 1]) {
+      clock.stage(ceiling)
+      for (let k = 0; k < 10 && clock.admits(); k++, pieces++) {
+        now += 5
+        clock.spend()
+      }
+      clock.pause()
+    }
+    return pieces
+  }
+  assert.equal(frame(sessionFrameBudget(1000 / 120)), 20, 'all of them, at any speed')
+  assert.equal(frame(sessionFrameBudget(undefined)), 2, "each stage's first alone, past the share")
 })

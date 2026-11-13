@@ -1,6 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { yieldToEventLoop } from '../../frame/scheduling.ts'
+import { MAIN_THREAD_FRAME_MS } from '../../session/engine/common.ts'
 
 /**
  * The main thread's budget, one definition for every stage that spends it (CONTRIBUTING.md
@@ -86,6 +87,19 @@ export function createFrameBudget(ms: number, { now = cpuNow }: FrameBudgetOptio
     narrow: () => void (share = ms),
   }
 }
+
+/** A clock that stands: no time passes within a frame read on it. */
+const STANDING = () => 0
+
+/**
+ * A session's one clock a frame (`EngineContext.frameBudget`, `MAIN_THREAD_FRAME_MS`): on the CPU's
+ * clock; for a world on a fixed time step (`WorldOptions.fixedTimeStep`), on one that stands, so
+ * every stage admits all that arrived before the frame and none is put off for the machine's speed
+ * — two runs of one sequence of frames integrate the same pieces at the same frames, as the
+ * reference's `-FixedTimeStep` runs do (#1598). Its other bounds, counts and bytes, hold either way.
+ */
+export const sessionFrameBudget = (fixedTimeStep: number | undefined) =>
+  createFrameBudget(MAIN_THREAD_FRAME_MS, fixedTimeStep === undefined ? {} : { now: STANDING })
 
 /** The longest a wait for a frame lasts on a visible page: past it, a page whose frames stopped
  *  (an iframe scrolled out of view, a host drawing no more) goes on as a hidden one does. */
