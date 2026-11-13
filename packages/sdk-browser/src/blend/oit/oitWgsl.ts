@@ -143,8 +143,10 @@ fn oitDebugAt()->u32{return oitParams.pixels*(oitParams.samples-oitParams.low)*$
  * in a fixed point and transmittance as the fixed point of its negative logarithm, by atomic adds that commute: the spill of a given set of fragments is
  * the same whatever the order they arrive in. Which fragments are in that set depends on the arrival order (the ones past the bound, the ones the pool
  * had no node for). A sum that wraps past its 32 bits sets its flag (`OIT_HEADER_SPILL_SAT`) and reads as the top.
- * A fragment of an invocation that covers no sample of the primitive (a helper invocation, whose atomics are undefined) adds nothing: the reference
- * returns early there too, for the wait of its raster-ordered view hangs the GPU (the return of its insertion, the comment that says it avoids a hang).
+ * A helper invocation — one that covers no sample of the primitive, run for its quad's derivatives — adds nothing: WGSL performs none of
+ * its stores nor atomics (their results indeterminate), and the insertion holds no wait a value read there could hang (the reference
+ * returns early for the wait of its raster-ordered view). The stage takes no sample mask to tell it: with the front face and a program's
+ * two extras its inputs are the sixteen inter-stage variables a device grants (`interStage.test.ts`), the mask a seventeenth.
  */
 export const oitCollectWgsl = (
   shade: { readonly entry: string },
@@ -205,11 +207,11 @@ fn oitAdd(pixel:vec2u,f:OitFrag,key:vec2u){
 }
 // The sorted layers' stage: the blend stage's fragment, its light and its transmittance collected, nothing written to the targets. The
 // depth stored is the fragment's negated (the depth is reversed: the larger is the nearer), so that the smaller is the nearer.
-@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool,@builtin(sample_mask) covered:u32)->BlendOut{${shade.entry}
+@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool)->BlendOut{${shade.entry}
  let o=blendFragment(sceneVsOut(in),front,0.0);
  let alpha=o.color.a;
  let pixel=vec2u(in.position.xy);
- if(covered!=0u&&alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){
+ if(alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){
   var f:OitFrag;
   f.colour=o.color.rgb*alpha;
   f.depth=-in.position.z;
