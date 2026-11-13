@@ -265,7 +265,7 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
   let weight=f32(mask>>${THIN_MASK_BITS.shift}u)/${THIN_MASK_BITS.most}.0;
   return vec3f(weight,f32(mask&${THIN_MASK_BITS.clusterHole}u),f32(coverage>>${THIN_COVERAGE_BITS.shift}u)/${THIN_COVERAGE_BITS.most}.0);
  }
- return vec3f(saturate(length(pixelVelocity(followedVector(c).vector))/${MOTION_SHOWN_FULL}.0),select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
+ return vec3f(saturate(length(pixelVelocity(followedVector(quadClosest(c)).vector))/${MOTION_SHOWN_FULL}.0),select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
 }`
 
 /** What the rejection does where the layers over a texel drew a motion apart from the one its
