@@ -50,7 +50,7 @@ function refusal(error: unknown, shot: string) {
 /** What a reference's record holds beside its image: the world's poses at the frame (`poses`,
  *  `../capture/poses.ts`), the camera it is drawn from, and the engine's reversed depth of its last
  *  sample, read once the samples are drawn, where a window's mask reads it. */
-export type ShotExtra = {
+type ShotExtra = {
   poses?: string
   camera?: CameraRecord
   depth?: () => Promise<Float32Array>
