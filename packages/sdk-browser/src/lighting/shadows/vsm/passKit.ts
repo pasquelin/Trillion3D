@@ -8,7 +8,7 @@ import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice
 import type { PreparedPipeline } from '../../deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
-import type { GraphRasters } from '../../../materials/graph/graphRasters.ts'
+import { rastersOwner, type GraphRasters } from '../../../materials/graph/graphRasters.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 
 /** A compute pipeline and the layouts of its groups: `prepared` compiles it off the thread (the
@@ -76,9 +76,11 @@ function kitOf(device: GPUDevice) {
 /** The device's kit of the engine's own sources, made once a device (`oncePerDevice`). */
 const vsmKit = oncePerDevice(kitOf)
 /** The device's kits of the sources a session's graph outputs are written into — the software
- *  raster of its cutouts and offsets —, one a set of outputs (`GraphRasters`, the key, held weakly):
- *  kept while the session names the set, gone with it. */
-const vsmProgramKit = oncePerDeviceKey((device: GPUDevice, _held: GraphRasters) => kitOf(device))
+ *  raster of its cutouts and offsets —, one by what holds them (`rastersOwner`: the outputs, held
+ *  weakly, or the device's for none): gone with the outputs once an edit gives the session others. */
+const vsmProgramKit = oncePerDeviceKey(
+  (device: GPUDevice, _owner: ReturnType<typeof rastersOwner>) => kitOf(device),
+)
 
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
@@ -102,7 +104,8 @@ export const vsmProgramPipe = (
   code: string,
   entryPoint: string,
   groups: GPUBindGroupLayoutEntry[][],
-): VsmComputePipe => vsmProgramKit(device, held).of({ label, code, entryPoint, groups })
+): VsmComputePipe =>
+  vsmProgramKit(device, rastersOwner(held)).of({ label, code, entryPoint, groups })
 
 /** A bind group of whole buffers in binding order, but for the entries that name their own window
  *  (a `GPUBufferBinding`, the raster's parameters). No `instanceof GPUBuffer`: the interface is no
