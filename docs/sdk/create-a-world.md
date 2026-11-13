@@ -343,8 +343,9 @@ the queue's writes and copies, work no timer saw — never the answer's way back
 the window's last frame — its `spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`,
 its `lateShare`, whether its images go at their slot (`slotted`) and are the only ones drawn
 (`alone`), the `reading` it sized on (the GPU's `gpuMean` and high `gpu`, the CPU's, the mean
-`work`, and `untimed`, ms, the median of the last 31 `untimedMs` read, five at least, `null`
-unread: a whole spacing's give is weighed on it where it passes an image's present) and its
+`work`, and `untimed`, ms, the median of the last 31 `untimedMs` read beside the work as it
+stands — five at least, dropped once the GPU mean moved past its spread —, `null` unread: a whole
+spacing's give is weighed on it where it passes an image's present) and its
 `refusal` of one refresh fewer:
 the `rule` of its own law that refuses it, at the latest `delay` that could show it (`mean`, `script`,
 `serial` — one frame's CPU then GPU read high, in series —, `chained` — the GPU of `frames` frames read

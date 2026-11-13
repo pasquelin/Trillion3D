@@ -209,23 +209,30 @@ export function shift(reading: Reading, by: number, out: Reading) {
  *  once `UNTIMED_LEAST` are — a typical image's, which a gap misread moves not (a submit slower to
  *  reach the device than the one before, a frame begun on a device idle a moment, a burst of
  *  uploads): the give a whole spacing is weighed on is a frame's on average, its spread the room's
- *  (`framePaceLaw.ts` `wholeHolds`); and kept whatever their age, a device's own, never gone
- *  because the schedule it refused chains no image any more. */
+ *  (`framePaceLaw.ts` `wholeHolds`); and kept whatever their age while the work they were read
+ *  beside stands (`framePace.ts` `renewUntimed`), never gone because the schedule they refused
+ *  chains no image any more. */
 const UNTIMED_KEPT = 31,
   UNTIMED_LEAST = 5
 
 /** The device's own time between two chained images, ms, the last `UNTIMED_KEPT` in turn, and
- *  where their median is read: typed arrays, nothing made a gap. */
+ *  where their median is read: typed arrays, nothing made a gap; and the work the last was read
+ *  beside, its GPU mean and spread (its high less its mean), ms (`framePace.ts` `renewUntimed`). */
 export const createUntimed = () => ({
   values: new Float64Array(UNTIMED_KEPT),
   sorted: new Float64Array(UNTIMED_KEPT),
   count: 0,
   next: 0,
+  gpuMean: Number.NaN,
+  spread: 0,
 })
 export type Untimed = ReturnType<typeof createUntimed>
 
-/** Gap `ms` kept (`Untimed`): the median of those kept, NaN under `UNTIMED_LEAST`. */
-export function keepUntimed(kept: Untimed, ms: number) {
+/** Gap `ms` kept (`Untimed`), read beside the work `beside` reads: the median of those kept, NaN
+ *  under `UNTIMED_LEAST`. */
+export function keepUntimed(kept: Untimed, ms: number, beside: Reading) {
+  kept.gpuMean = beside.gpuMean
+  kept.spread = beside.gpu - beside.gpuMean
   kept.values[kept.next] = ms
   kept.next = (kept.next + 1) % UNTIMED_KEPT
   kept.count = Math.min(kept.count + 1, UNTIMED_KEPT)
