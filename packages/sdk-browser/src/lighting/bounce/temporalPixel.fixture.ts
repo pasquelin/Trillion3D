@@ -5,7 +5,7 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
-import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
+import { SP_ASIDE, SP_BENT_WGSL, SP_REGROWS, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 
@@ -14,13 +14,15 @@ export const LONGEST = 10
 
 /** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
  *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
- *  (the light's frames, the fast update, the occlusion's frames) —, none for a pixel with no history; `clamp` the scale of the deviation the
- *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  (the light's frames, the fast update, the occlusion's frames) and whether its light's count regrows from a cut of the fast update —, none
+ *  for a pixel with no history; `around` the integration's light at a texel round the pixel's (its own unless named); `clamp` the scale of
+ *  the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
   occlusion: number[]
   hood: number[][]
-  kept?: { light: number[]; occlusion: number[]; counts: number[] }
+  kept?: { light: number[]; occlusion: number[]; counts: number[]; regrows?: boolean }
+  around?: (texel: number[]) => number[]
   clamp?: number
 }
 
@@ -33,6 +35,7 @@ const words = shaderRun<{
   spOcclusionFramesHeld: (code: number) => number
   spHoodMeanHeld: (code: number) => number
   spDeviationHeld: (code: number) => number
+  spFastHeld: (code: number) => number
 }>(
   wgslModule(SP_BENT_WGSL, unpackLight, spHistory(9, 10, 8)),
   [
@@ -42,6 +45,7 @@ const words = shaderRun<{
     'spOcclusionFramesHeld',
     'spHoodMeanHeld',
     'spDeviationHeld',
+    'spFastHeld',
   ],
   { sp: { counts: [LONGEST, 0, 0, 0] } },
 )
@@ -94,9 +98,14 @@ export function temporalPixel(
         occlusion: kept?.occlusion ?? [0, 0, 0, 0],
         held: kept ? 1 : 0,
       }),
-      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
+      spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.regrows ? 1 : 0],
       blueNoiseScalar: () => 0.5,
-      textureLoad: (texture: object) => (texture === lightIn ? pixel.fresh : [0, 0, 0, 0]),
+      textureLoad: (texture: object, at: number[]) =>
+        texture !== lightIn
+          ? [0, 0, 0, 0]
+          : at[0] === 10 && at[1] === 10
+            ? pixel.fresh
+            : (pixel.around?.(at) ?? pixel.fresh),
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
     },
@@ -118,5 +127,8 @@ export function temporalPixel(
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
     hoodMean: words.spHoodMeanHeld(shading[1]),
     deviation: words.spDeviationHeld(shading[1]),
+    /** The fast update's amount it holds for the next image, and whether its light's count regrows. */
+    fastHeld: words.spFastHeld(shading[1]),
+    regrows: (shading[1]! & SP_REGROWS) !== 0,
   }
 }

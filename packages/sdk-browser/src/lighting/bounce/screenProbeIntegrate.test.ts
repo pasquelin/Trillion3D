@@ -83,7 +83,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
   assert.match(tile.code, /atomicOr\(&tileModes,spTileBitOf\(s\.hair,rough\)\)/)
   assert.match(
     tile.code,
-    /if\(inside&&\(spFlag\(SP_FLAG_FAST_UPDATE_CLAMP\)\|\|SP_INTEGRATE_DOWNSAMPLE>1u\)\)\{\n {3}textureStore\(lightOut/,
+    /if\(inside\)\{\n {3}textureStore\(lightOut/,
   )
   for (const [mode, point] of integrate.points.entries())
     assert.match(
