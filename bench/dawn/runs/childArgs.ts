@@ -12,6 +12,7 @@ const FLAGS = new Set(
 const PARENT = new Set([
   '--dissect',
   '--dissect-segment',
+  '--dissect-cut',
   '--rounds',
   '--least',
   '--scenario',
