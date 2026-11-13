@@ -11,6 +11,7 @@ import { reducePasses, tilesOf, type DofPlan } from './dofPlan.ts'
 import { dilateConstants, type DofPrograms } from './dofPrograms.ts'
 import { LUT_FORMATS } from './dofLutWgsl.ts'
 import { POSTFILTER_METHODS } from './dofPostfilterWgsl.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** One dispatch of a compute pass: its pipeline, its group and the workgroups it runs. */
 interface Step {
@@ -209,10 +210,10 @@ const run = (pass: GPUComputePassEncoder, { pipeline, group, across, down }: Ste
 const PASS: GPUComputePassDescriptor = { label: DEPTH_OF_FIELD_PASS }
 /** The sprites' render pass, its one attachment's view rewritten in place for each layer. */
 const spriteTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const SPRITE_PASS: GPURenderPassDescriptor = {
+const SPRITE_PASS: GPURenderPassDescriptor = frameRecord({
   label: DEPTH_OF_FIELD_PASS,
   colorAttachments: [spriteTarget],
-}
+})
 
 /**
  * Encodes one image's depth of field: the draw's arguments cleared; the compute pass of the setup, the
