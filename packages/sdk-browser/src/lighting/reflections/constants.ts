@@ -1,5 +1,6 @@
 import { HALF_MAX, HALF_PI } from '../../../../math/src/constants.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
+import { SCREEN_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/screenProbeLevels.ts'
 
 /**
  * The constants of the reflection's shaders, by the name they read, one table: the WGSL block is
@@ -40,6 +41,15 @@ export const REFLECTION_CONSTANTS = {
    *  1/256, past the rounding of a still view's reprojection, the change of jitter taken out, and under any motion a history's
    *  image shows. A still view reads one texel of each history, not four. */
   REFLECTION_STILL_READ: 1 / 256,
+  /** The images a history read at rest holds past the setting's (`temporalMostImages`): the screen probes' own (`stillImages`), the
+   *  mean of the setting's images and these at most (139 under the setting's twelve), which the history's half floats hold — an image moves
+   *  it by its scatter over 139, far above a half's step. */
+  REFLECTION_STILL_IMAGES: SCREEN_PROBE_CONSTANTS.stillImages,
+  /** The deviations of its own luminance, the second moment it carries gives, a history read at rest is let lie from the centre of its
+   *  window before the box holds it (`temporalPixel`): the window's centre swings by the history's own scatter at most, image after
+   *  image, which a converged history must not follow; three of them hold all but three images in a thousand of a still pixel's noise,
+   *  while a light that changes by more is let go at once. */
+  REFLECTION_REST_DEVIATIONS: 3,
   /** The floor of the reflections' normalised lengths, of a sum of upsample weights and of a hit's slab: under it, the value is none. Under math's
    *  `DIVISOR_FLOOR` (1e-20) on purpose: these values can fall between the two — an axis a hair
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
