@@ -18,6 +18,7 @@ import { finishScript } from '../page/pageScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 import { qualityLevels, type PlayQuality } from './benchQuality.ts'
 import { GHOST_STEP_MS } from './ghostOptions.ts'
+import { applyOverride } from './worldOverride.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. */
@@ -122,6 +123,13 @@ export async function openPlay(options: BenchOptions) {
   // A script that waits on its world's own time ends as the clock runs, a number of frames the same
   // at every play (`finishScript`): the instant every play starts from is that many frames on.
   await finishScript(rig, clock, ran.script, options.name)
+  // The settings a run writes over the page's own, its script over (`--world`), said first; what
+  // they open anew lands at a standing clock, as the page's own loads did.
+  if (options.world) {
+    console.error(`[bench] ${applyOverride(world, options.world)}`)
+    clock.frozen = true
+    await settleLoading(rig, clock, options.timeoutS * 500)
+  }
   await runFrames(rig, clock, options.warm)
   const machine = await machineFor(
     gpu,

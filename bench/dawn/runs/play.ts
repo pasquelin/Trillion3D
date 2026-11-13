@@ -19,6 +19,7 @@ import { depthShots, shotFrames } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
+import { takeViews } from '../capture/views.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
@@ -45,6 +46,9 @@ export async function playScenario(options: BenchOptions, stem: string) {
   }
   const stopProfile = options.cpuProfile ? await startCpuProfile() : null
   const player = createPlayer(browser, world)
+  /** The canvas's image now: the frame last drawn's. */
+  const canvasNow = () =>
+    (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null }).current
   const segments = []
   // Each variant plays every segment, in order; without variants the scenario plays once, as it is.
   const rounds = (variants ?? [null]).flatMap((variant) =>
@@ -66,9 +70,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
     player.begin(segment)
     census = null
     const { track } = segment
-    // The frames captured along the segment — a path's shots, a ghost plan's frames —, or none
-    // but its last; a reference play draws none of a still view, held to no reference.
-    const along = shotFrames(segment, options.ghost !== null)
+    // The frames captured along the segment — a path's shots, a ghost plan's frames, the plan's
+    // too where views are asked —, or none but its last; a reference play draws none of a still
+    // view, held to no reference.
+    const along = shotFrames(segment, options.ghost !== null || options.views.length > 0)
     const captured = captures && !!segment.capture && !(options.truth && segment.stand)
     // The frames whose reference keeps its depth: a window's first and the one before it.
     const depthAt = options.ghost && segment.shots ? depthShots(segment.shots) : new Set<number>()
@@ -78,8 +83,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const taken: Capture[] = []
     const refused: TruthRefusal[] = [] // truths the engine refused by name: no image, the play goes on
     const shoot = async (frame?: number) => {
-      const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
-        .current
+      const current = canvasNow()
       if (!captured || !current) return null
       const shot = shotName(segment.name, frame)
       const { width, height } = current
@@ -98,6 +102,11 @@ export async function playScenario(options: BenchOptions, stem: string) {
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
       taken.push({ shot, path: capture.path, frame, poses })
+      // The same instant in the other views asked, the clock standing (`takeViews`).
+      if (options.views.length && !options.truth)
+        await takeViews(rig, clock, options.views, `${stem}-${shotName(label, frame)}`, (file) =>
+          captureCanvas(gpu, device, canvasNow()!, file),
+        )
       return capture
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames; the

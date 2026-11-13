@@ -113,7 +113,12 @@ const stem = join(out, `${stamp()}-${options.name}-${options.scenario.name}${var
 const scenario = frozenScenario(options.scenario, options.scenarioArg, stem)
 const page = sidePage(options.pageArg, options.engine)
 // And what the instrument reads of the engine from the bench's own tree (`instrumentReads.ts`).
+// The settings written over the page's own and the views taken, first: no picture read at others.
 const inputs = [
+  ...(options.world
+    ? [`world override after the page's script: ${JSON.stringify(options.world)}`]
+    : []),
+  ...(options.views.length ? [`views at each capture: ${options.views.join(', ')}`] : []),
   page.line,
   scenario.line,
   ...instrumentLines(options.engine, options.ghost !== null),
