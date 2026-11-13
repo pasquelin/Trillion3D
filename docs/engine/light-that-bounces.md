@@ -217,7 +217,8 @@ history, the young history's filter's words laid over it where the temporal pass
     sky tiles only), since the hold may read them.
 - Near what moves, no setting (`spPreBlur`): where the fast update runs, for the images the light is
   held after it, or where the short memory sees a change, the fresh light (with its rough specular
-  and back) is pre-blurred: the pixel and eight neighbours on a spiral over half a probe tile, turned
+  and back) and occlusion are pre-blurred: the pixel and eight neighbours on a spiral over a quarter
+  of a probe tile (8 pixels at `high`), turned
   by the pixel's noise, each weighed by the occlusion's edge weight (distance to the pixel's plane
   over the depth, normal angle; same kind, lit, read). The history accumulates the pre-blurred light
   and is held to its box: its mean ± 2 deviations of the mean (the channel's deviation over the root
@@ -228,10 +229,14 @@ history, the young history's filter's words laid over it where the temporal pass
   - Kept at a half (the fast update at its most), the history showed the wheels' earlier places
     under a moving body: three wheels. Given way wholly (`screenProbeMaxFastUpdate` 1), the raw short
     history showed blotches a probe tile wide behind the car.
-  - The occlusion near a mover, its count cut under an image by its 3 × 3 box, shows the box's mean
-    rather than this image's few rays.
-  - Cost: per pixel near a mover, eight neighbours' surface (normals, flags, depth) and integrated
-    texel, about 50 operations each. Nothing else reads them.
+  - Over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
+    box and kept a soft lobe of it.
+  - The occlusion there takes its pre-blur as its fresh sample and is held to its box the same way
+    (a thirty-second at least, each of its four numbers), its count cut by how far its amount lay
+    outside, in place of the 3 × 3 clamp: round a wheel's contact that box's mean, or this image's
+    few rays where it cut the history whole, showed as a dark speckle.
+  - Cost: per pixel near a mover, eight neighbours' surface (normals, flags, depth), integrated
+    texel and occlusion texel, about 60 operations each. Nothing else reads them.
 - The light's short memory, no setting, a cut beside the fast update's for a change no mover
   explains (`spLightChanged`; one `r32uint` a pixel and a turn, `SCREEN_PROBE_FORMATS.short`): the
   luminance the integration left the pixel the image before and the noise it read with, two half

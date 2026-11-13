@@ -19,12 +19,19 @@ export const LONGEST = 10
  *  update, the occlusion's frames), the images its light is still held for after the fast update and its light's short memory (`short`: the
  *  luminance the last image read and its noise; unless named, its own light's luminance with a noise of 1) —, none for a pixel with no
  *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `pre` the pre-blur near what moves
- *  (its light, its deviation, the weight it holds: none unless named, so that the fast update's law holds); `clamp` the scale of the
+ *  (its light, its deviation, its occlusion — the pixel's own with a deviation of one unless named, a box that holds anything —, the weight
+ *  it holds: none unless named, so that the fast update's law holds); `clamp` the scale of the
  *  deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
   noise?: number
-  pre?: { light: number[]; deviation?: number[]; support?: number }
+  pre?: {
+    light: number[]
+    deviation?: number[]
+    occlusion?: number[]
+    occlusionDeviation?: number[]
+    support?: number
+  }
   occlusion: number[]
   hood: number[][]
   kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number; short?: number[] }
@@ -135,6 +142,8 @@ export function temporalPixel(
           back: [0, 0, 0],
           deviation: pre?.deviation ?? [0, 0, 0],
           roughDeviation: [0, 0, 0],
+          occlusion: pre?.occlusion ?? pixel.occlusion,
+          occlusionDeviation: pre?.occlusionDeviation ?? [1, 1, 1, 1],
           support: pre ? (pre.support ?? 9) : 0,
         }
       },
