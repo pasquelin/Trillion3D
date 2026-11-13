@@ -36,13 +36,15 @@ const LAG_MS = 2000
 
 export function createDeviceAccount() {
   return {
-    /** Each kept image: the tick its frame began at (`frameStart`), the GPU timer's round it opened
-     *  in, whether the device still ran an image before it as it took it (1), when it begins and
-     *  ends by the account — Infinity where its cost is not known —, whether it began on a device
-     *  the account had run out (1), and the last tick its answer was seen still to come at, NaN
-     *  before one. */
+    /** Each kept image: the tick it was taken at (`frameStart`), the GPU timer's round it opened
+     *  in, whether its work was sent at that tick itself (1) — a part held for its slot, its script
+     *  run when its frame was drawn —, whether the device still ran an image before it as it took
+     *  it (1), when it begins and ends by the account — Infinity where its cost is not known —,
+     *  whether it began on a device the account had run out (1), and the last tick its answer was
+     *  seen still to come at, NaN before one. */
     begun: new Float64Array(KEPT),
     rounds: new Float64Array(KEPT),
+    sent: new Uint8Array(KEPT),
     queued: new Uint8Array(KEPT),
     starts: new Float64Array(KEPT),
     ends: new Float64Array(KEPT),
@@ -76,14 +78,23 @@ export type DeviceAccount = ReturnType<typeof createDeviceAccount>
 export const accountOf = (run: { deviceAccount?: DeviceAccount }) =>
   (run.deviceAccount ??= createDeviceAccount())
 
-/** A main image the device took now (`../render/encoder.ts` `countInFlight`), its frame begun at
- *  the tick `at`, opened in the GPU timer's `round`, the device still running an image before it or
- *  not (`queued`): placed at the next tick the loop reads, by the pace as it then stands — as at
- *  the submit, no frame begun between. */
-export function deviceTook(a: DeviceAccount, at: number, round: number, queued: boolean) {
+/** A main image the device took now (`../render/encoder.ts` `countInFlight`), at the tick `at`,
+ *  opened in the GPU timer's `round`, the device still running an image before it or not
+ *  (`queued`): its frame's own submit, sent once its script ran from that tick, or a part held for
+ *  its slot and `sent` at that tick (`../loop/slot.ts` `sendPart`), its script run a tick or more
+ *  before. Placed at the next tick the loop reads, by the pace as it then stands — as at the
+ *  submit, no frame begun between. */
+export function deviceTook(
+  a: DeviceAccount,
+  at: number,
+  round: number,
+  queued: boolean,
+  sent: boolean,
+) {
   const slot = a.took % KEPT
   a.begun[slot] = at
   a.rounds[slot] = round
+  a.sent[slot] = sent ? 1 : 0
   a.queued[slot] = queued ? 1 : 0
   a.seen[slot] = Number.NaN
   a.took++
@@ -94,7 +105,8 @@ export function deviceTook(a: DeviceAccount, at: number, round: number, queued: 
 type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean'>
 
 /** The images taken since the last read placed, in turn: each begins once its script read high has
- *  run from its tick and, where the device still ran an image before it, once the device ran that
+ *  run from its tick — a part sent at its slot's tick, at that tick — and, where the device still
+ *  ran an image before it, once the device ran that
  *  one by its mean; it ends its GPU time read high on. Where the pace spaces no image on its
  *  reading (`spaced`), none is known: Infinity. An image queued behind a run the account does not
  *  know — placed unspaced, before any GPU time was read, or past those kept — begins at its own
@@ -110,7 +122,7 @@ function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
   }
   for (; a.placed < a.took; a.placed++) {
     const slot = a.placed % KEPT,
-      ready = a.begun[slot] + costs.cpu,
+      ready = a.sent[slot] ? a.begun[slot] : a.begun[slot] + costs.cpu,
       after = a.queued[slot] ? a.free : -Infinity,
       begins = after === Infinity ? ready : Math.max(ready, after)
     a.idle[slot] = after <= ready ? 1 : 0

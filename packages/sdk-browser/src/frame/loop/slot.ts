@@ -195,7 +195,13 @@ function sendPart(
     { flight } = rt.views.main.scale
   timing.frameEncoder = part
   timing.frameSelection = selection
-  submitMain(rt, gpu.device!, part, height, width, true, flight.held)
+  // Sent now, at the tick that releases it: its script ran when its frame was drawn.
+  rt.run.sendingHeld = true
+  try {
+    submitMain(rt, gpu.device!, part, height, width, true, flight.held)
+  } finally {
+    rt.run.sendingHeld = false
+  }
   then?.(rt)
 }
 
