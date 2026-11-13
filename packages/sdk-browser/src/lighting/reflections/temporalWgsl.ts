@@ -47,7 +47,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   texels taken whatever their depth (a reflected point has no depth of its own to test). Either
  *   reads the last image's history inside the last image's drawn size alone
  *   (`ReflectionView.radiance.xy`, its bilinear footprint held within it, so no texel past it bleeds
- *   in), texels without a history left out; none kept, none. No history either where there is none to
+ *   in), texels without a history left out; none kept, none. A point within `REFLECTION_STILL_READ` of a texel's centre
+ *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four. No history either where there is none to
  *   read (`reflectionView.traced`): an image whose screen is not traced, or whose history the settings turn off.
  * - CLAMP: each history, in YCoCg, held within the centre ± the window's extent, the neighbourhood's
  *   alone; the surface's taken whole, unless the hit's lies nearer the centre — then 0.8 of the
@@ -162,11 +163,16 @@ fn temporalOwnDepth(coord:vec2i,nowZ:f32,cameraZ:f32)->f32{
 /** A history: its radiance in the denoiser's space, its luminance's second moment there, its count,
  *  whether it holds. */
 struct TemporalHistory{radiance:vec3f,moment:f32,count:f32,valid:bool,}
+/** Whether the history texel \`t\` holds one the read keeps: any that holds, and, for the surface's history (\`surface\`), one whose depth
+ *  lies within \`threshold\` of \`depth\`, the depth the read expects, as a share of it. */
+fn temporalKeeps(t:vec4u,surface:bool,depth:f32,threshold:f32)->bool{
+ return historyValid(t)&&!(surface&&abs(historyDepth(t)-depth)>=depth*threshold);
+}
 /** The history of the point the last image saw at \`clip\` (its position through the last
  *  view-projection), carried by the surface's own motion \`own\` (\`temporalOwnMotion\`, its device depth \`temporalOwnDepth\` in \`z\`:
  *  the depth the history is expected at is the point's less that step); \`surface\`,
  *  whether that point is the pixel's own, of normal \`N\` seen from \`V\` — its texels then kept as their
- *  depth agrees —, or the hit's. */
+ *  depth agrees —, or the hit's. A point within \`REFLECTION_STILL_READ\` of a texel's centre, a still view's, reads that texel alone. */
 fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)->TemporalHistory{
  var held=TemporalHistory(vec3f(0.0),0.0,0.0,false);
  if(clip.w<=0.0){return held;}
@@ -180,6 +186,12 @@ fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)-
  let depth=select(reflectionLinearDepth(clip),reflectionLinearOfDevice(clip.z/clip.w-own.z),own.z!=0.0);
  var threshold=reflectionView.denoise.z*mix(0.5,1.5,noise);
  if(surface){threshold/=clamp(dot(V,N),0.1,1.0);}
+ let nearest=round(at);
+ if(all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){
+  let t=textureLoad(historyIn,vec2i(nearest),0);
+  if(!temporalKeeps(t,surface,depth,threshold)){return held;}
+  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true);
+ }
  var sum=vec3f(0.0);
  var moment=0.0;
  var weights=0.0;
@@ -188,8 +200,7 @@ fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)-
  for(var k=0u;k<4u;k++){
   let o=vec2u(k&1u,k>>1u);
   let t=textureLoad(historyIn,corner+vec2i(o),0);
-  if(!historyValid(t)){continue;}
-  if(surface&&abs(historyDepth(t)-depth)>=depth*threshold){continue;}
+  if(!temporalKeeps(t,surface,depth,threshold)){continue;}
   let w=mix(1.0-f.x,f.x,f32(o.x))*mix(1.0-f.y,f.y,f32(o.y));
   kept=kept||w>0.01;
   sum+=w*reflectionDenoised(texelRadiance(t.xy));
