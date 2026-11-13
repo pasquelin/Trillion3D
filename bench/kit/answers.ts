@@ -5,7 +5,7 @@
 // the disk goes.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { filesReading, readsBegun, readsInFlight } from './fileFetch.ts'
-import { settleWorkers } from './worker.ts'
+import { settleWorkers, workerMessages } from './worker.ts'
 
 /** The longest the answers asked before a frame may take, ms: a read still in flight past it, or a
  *  page that keeps asking files for so long, is stuck. */
@@ -16,6 +16,10 @@ const ANSWERS_MOST_MS = 30_000
 const LANDING_TURNS = 4
 
 const turn = () => new Promise<void>((done) => setImmediate(done))
+
+/** What moved among the page's answers so far: the reads begun and the messages its workers
+ *  exchanged. Two equal readings: nothing was asked between them. */
+export const answerActivity = () => readsBegun() + workerMessages()
 
 /** The refusal of answers still coming `mostMs` after the wait began. */
 function stuck(mostMs: number) {
@@ -28,8 +32,8 @@ function stuck(mostMs: number) {
 /**
  * Waits, in rounds, until no file read is in flight and the workers are idle: a round waits for
  * the reads in flight to land, gives them their turns, then waits for the workers; the wait ends
- * with the first round that began no read — a read that a landed one or a worker's answer asked is
- * waited for too. Throws BENCH_READS, naming this thread's reads, past `mostMs`.
+ * with the first round that began no read — a read that a landed one or a worker's answer asked
+ * is waited for too. Throws BENCH_READS, naming this thread's reads, past `mostMs`.
  */
 export async function settleAnswers(mostMs = ANSWERS_MOST_MS) {
   const start = performance.now()
