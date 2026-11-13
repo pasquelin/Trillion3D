@@ -68,9 +68,10 @@ export const fusedVelocityFits = (limits: GPUSupportedLimits, variant: BlurVaria
 /** The layouts of the analysis's first two passes: the nearest velocity, which reads the frame's
  *  surfaces and the velocity stage's vectors and writes the closest depth, the marks, the occluders
  *  and the reprojection field's words, and the reprojection, which reads the velocity stage's
- *  vectors, the depth, the marks, the occluders, the thin geometry's coverage history and the image
- *  and writes the reprojection's word, the field's vector, the scene colour and the LDR luma in
- *  its form `luma`. */
+ *  vectors, the depth, the marks, the occluders, the thin geometry's coverage history, the image,
+ *  and the translucency, the layers' motion and the distortion's offsets the history may follow
+ *  (`followedVector`), and writes the reprojection's word, the field's vector, the scene colour and
+ *  the LDR luma in its form `luma`. */
 function texelLayouts(layoutOf: LayoutOf, luma: StorageForm) {
   return {
     velocity: layoutOf(velocityEntries()),
@@ -87,6 +88,9 @@ function texelLayouts(layoutOf: LayoutOf, luma: StorageForm) {
       computeTextureEntry(REPROJECT_BINDINGS.current, 'unfilterable-float'),
       computeBufferEntry(REPROJECT_BINDINGS.sceneColor, 'storage', GPUShaderStage.COMPUTE),
       storageEntry(LDR_LUMA, luma, 'write', REPROJECT_BINDINGS.luma),
+      computeTextureEntry(REPROJECT_BINDINGS.translucency, 'float'),
+      computeTextureEntry(REPROJECT_BINDINGS.layerMotion, 'float'),
+      computeTextureEntry(REPROJECT_BINDINGS.distortion, 'float'),
     ]),
   }
 }
@@ -137,7 +141,8 @@ const measureLayouts = (layoutOf: LayoutOf, measure: GPUTextureFormat) => ({
  *  the marks, the velocity stage's vectors, the thin geometry mask and the depth it reads, the last
  *  image's shading history and the resurrected frame's, which it brings to this image through the
  *  bilinear sampler, with the flicker history and the flicker luma the flicker measure reads, and
- *  the nearest sampler its grid's gathers read through (`analysisGridWgsl.ts`); the
+ *  the nearest sampler its grid's gathers read through (`analysisGridWgsl.ts`), the layers' motion
+ *  and the distortion's offsets its histories follow as the reprojection does (`followedVector`); the
  *  shading history, the flicker history, the rejection and the reprojection field's layers it
  *  writes — four storage textures. */
 const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[] => [
@@ -160,6 +165,8 @@ const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[
   computeTextureEntry(REJECT_SHADING_BINDINGS.prevFlicker, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.measuredLuma, 'float'),
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.flickerOut, FLICKER_FORMAT),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.layerMotion, 'float'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.distortion, 'float'),
 ]
 
 /** The layout of the spatial anti-aliaser's dispatch: the LDR luma in its form `luma`, the

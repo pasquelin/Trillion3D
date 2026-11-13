@@ -166,6 +166,8 @@ function createTaaEncoding(
     if (!history.shape) throw new Error('TAA_TARGETS_MISSING')
     inputs.translucency ??= standIns.translucency
     inputs.responsive ??= standIns.responsive
+    inputs.layerMotion ??= standIns.layerMotion
+    inputs.distortion ??= standIns.distortion
     steps.begin(encoder)
     analysis.encode(steps, inputs, render, orthographic, slices, work, run)
     const output = update.encode(steps, inputs, slices, half, run)

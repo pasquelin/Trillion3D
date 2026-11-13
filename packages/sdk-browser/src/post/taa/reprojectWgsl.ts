@@ -36,6 +36,9 @@ export const REPROJECT_BINDINGS = {
   current: 9,
   sceneColor: 10,
   luma: 11,
+  translucency: 12,
+  layerMotion: 13,
+  distortion: 14,
 } as const
 
 /** The flicker history; the shading history (the colour in the perceptual space and the

@@ -15,7 +15,15 @@ import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { FusedFlatten } from '../effects/motionBlur/motionBlurLayout.ts'
 
 /** What the analysis reads of the frame (`TaaInputs`), in its groups' identity order. */
-const ANALYSIS_INPUTS = ['current', 'depth', 'vectors', 'translucency', 'responsive'] as const
+const ANALYSIS_INPUTS = [
+  'current',
+  'depth',
+  'vectors',
+  'translucency',
+  'responsive',
+  'layerMotion',
+  'distortion',
+] as const
 
 /** What a group is made of: the device, the layouts and the uniform and sampler its groups name. */
 type Context = {
@@ -68,8 +76,8 @@ const fusedVelocityGroup = (
     ],
   })
 
-/** The group of the reprojection: the velocity stage's vectors and depth, the image, and the
- *  targets. */
+/** The group of the reprojection: the velocity stage's vectors and depth, the image, the
+ *  translucency, the layers' motion and the distortion's offsets, and the targets. */
 const reprojectGroup = (
   { device, layouts, uniform }: Context,
   inputs: TaaInputs,
@@ -90,6 +98,9 @@ const reprojectGroup = (
       current: inputs.current,
       sceneColor: { buffer: t.sceneColor },
       luma: t.luma,
+      translucency: inputs.translucency!,
+      layerMotion: inputs.layerMotion!,
+      distortion: inputs.distortion!,
     }),
   })
 
@@ -162,6 +173,8 @@ function rejectShadingGroup(
       prevFlicker: t.flickers[flicker],
       measuredLuma: t.measureLuma,
       flickerOut: t.flickers[1 - flicker],
+      layerMotion: inputs.layerMotion!,
+      distortion: inputs.distortion!,
     }),
   })
 }

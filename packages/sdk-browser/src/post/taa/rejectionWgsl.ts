@@ -56,6 +56,8 @@ export const REJECT_SHADING_BINDINGS = {
   guideOut: 8,
   rejection: 9,
   field: 10,
+  layerMotion: 11,
+  distortion: 12,
   thinHistory: 14,
   prevFlicker: 16,
   measuredLuma: 17,
