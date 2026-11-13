@@ -8,17 +8,38 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readThresholds } from '../../ghost/thresholds.ts'
 import { thresholdsFile } from '../../report/ghostRun.ts'
+import { anchorFile, readAnchor } from '../../report/ghostAnchor.ts'
 import { readScenario } from '../scenario.ts'
 import { withPlans } from '../shots.ts'
 import { capturedShots } from '../../truth/record.ts'
+import { GHOST_DIR, ghostFileKind, ghostFiles } from '../ghostFiles.ts'
 
 /** The most references a path's plan asks: some 13 s each, a quarter of an hour with its frames. */
 const MOST_REFERENCES = 60
 
-/** A path's thresholds are kept beside the scenarios (`thresholdsFile`): told apart by their end. */
-const THRESHOLDS = '.thresholds.json'
-const kept = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.json'))
-const files = kept.filter((file) => !file.endsWith(THRESHOLDS))
+/** The scenarios and the files kept of a page's path beside them, told apart by the bench's one
+ *  rule (`ghostFileKind`). */
+const files = ghostFiles('scenario', import.meta.dirname)
+
+test('a file of the folder is a scenario, a kept file of a path, or neither, by the one rule the bench reads', () => {
+  assert.equal(GHOST_DIR, import.meta.dirname, 'the folder the bench writes its kept files into')
+  assert.equal(ghostFileKind('turn360.json'), 'scenario')
+  assert.equal(ghostFileKind('ragdoll-wall-slide-wallSlidePush.anchor.json'), 'anchor')
+  assert.equal(ghostFileKind('ragdoll-wall-slide-wallSlidePush.thresholds.json'), 'thresholds')
+  assert.equal(ghostFileKind('page-path.flicker.json'), null, 'a kind the bench keeps none of')
+  assert.equal(ghostFileKind('scenarios.test.ts'), null)
+  for (const name of readdirSync(import.meta.dirname).filter((file) => file.endsWith('.json')))
+    assert.notEqual(ghostFileKind(name), null, `${name}: neither a scenario nor a kept file`)
+})
+
+test('the anchors kept beside the scenarios each read as an anchor of a page and of one of the paths, in the file the bench reads', () => {
+  for (const file of ghostFiles('anchor', import.meta.dirname)) {
+    const anchor = readAnchor(join(import.meta.dirname, file))!
+    assert.ok(files.includes(`${anchor.path}.json`), `${file}: ${anchor.path} is no path`)
+    assert.equal(join(import.meta.dirname, file), anchorFile(anchor.page, anchor.path))
+    assert.ok(anchor.instants.length > 0, `${file}: no instant`)
+  }
+})
 
 test('the eight paths of the mission each have their scenario', () => {
   assert.deepEqual(files.map((file) => file.replace(/\.json$/, '')).sort(), [
@@ -34,7 +55,7 @@ test('the eight paths of the mission each have their scenario', () => {
 })
 
 test('the thresholds kept beside the scenarios each read as thresholds, hold a limit, and are those of a page and of one of the paths, in the file the bench reads for both', () => {
-  for (const file of kept.filter((name) => name.endsWith(THRESHOLDS))) {
+  for (const file of ghostFiles('thresholds', import.meta.dirname)) {
     const thresholds = readThresholds(join(import.meta.dirname, file))
     assert.ok(files.includes(`${thresholds.path}.json`), `${file}: ${thresholds.path} is no path`)
     assert.equal(
