@@ -24,7 +24,6 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     { tracking, bootstrapKey, sourceBytes } = rt.setup
   /** The groups a cut's pages close over: what the cache must hold for the cut rule to draw them. */
   const closure = createGroupClosure(rt.layout.selectionRoots, placement, packedPages)
-  const clusterSync = createClusterSyncFor(rt)
   const pageSource = createPageSource(rt)
   // A cluster drawn from its quantized page needs no index page: its slot is filled from the page
   // reader above. Only a cluster that still draws from an index buffer waits for one.
@@ -48,9 +47,12 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     requests: residencySets.requests,
     pinned: (key) => !!rt.gpu.cache?.isPinned(tracking.pageCatalog[key]),
   })
-  // The roots the world's held cells add to the cover, followed for the backend's life.
-  coverHeldRoots(rt, residencySets)
   const residency = createResidencyFor(rt, { residencySets, hasBytes, streamingSlots })
+  // The clusters' pass reads each page given up for good where the streaming holds it.
+  const clusterSync = createClusterSyncFor(rt, residency)
+  // The roots the world's held cells add to the cover — those of a bundle refused for good given
+  // up —, followed for the backend's life.
+  coverHeldRoots(rt, residencySets, residency)
   const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
   return {

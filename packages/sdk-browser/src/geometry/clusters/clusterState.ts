@@ -53,6 +53,9 @@ export function createClusterState(
     /** Each page's residency flag and its address's pool slot (`./pageState.ts`). */
     residentFlag: flags.residentFlag,
     setResidentFlag: flags.setResidentFlag,
+    /** Whether each page was given up for good — its bytes never come —, beside its residency. */
+    refusedFlag: flags.refusedFlag,
+    setRefusedFlag: flags.setRefusedFlag,
     offsetOf: flags.offsetOf,
     residentPages: flags.residentPages,
     residency: flags.residency,
