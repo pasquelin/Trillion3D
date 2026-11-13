@@ -26,15 +26,20 @@ const HALF_NYQUIST = Math.PI / 2
 const SIDE = 64
 
 /** How much of a pattern of frequency `w` (radians a texel, each axis) the shipped read keeps at
- *  `point` (texels, a texel's centre at its index plus a half): each tap a bilinear read. */
-function response(point: number[], w: number[]) {
+ *  `point` (texels, a texel's centre at its index plus a half): each tap a bilinear read. With
+ *  `scale`, its four outer taps' weights scaled by it, the centre's taking what they give up: past
+ *  one, a sharper read of the same five taps. */
+function response(point: number[], w: number[], scale = 1) {
   const size = [SIDE, SIDE]
   const inv = size.map((s) => 1 / s)
-  const { uv, weight } = catmullRomTaps(
+  const taps = catmullRomTaps(
     point.map((p, i) => p * inv[i]),
     size,
     inv,
   )
+  const { uv } = taps
+  const outer = taps.weight[0] + taps.weight[1] + taps.weight[3] + taps.weight[4]
+  const weight = taps.weight.map((v, k) => (k === 2 ? v + (1 - scale) * outer : v * scale))
   let re = 0,
     im = 0
   uv.forEach((tap, k) => {
@@ -70,20 +75,25 @@ test('the history read passes 0.884 of half Nyquist half a texel off on an axis,
   assert.ok(Math.abs(response([32.5, 32.5], [HALF_NYQUIST, HALF_NYQUIST]) - 1) < 1e-9)
 })
 
-/** A symmetric four-tap kernel half a texel off, its outer taps at `−e` (the Catmull-Rom's is
- *  1/16): its response at the frequency of `c = cos(w / 2)`, `(1 + 8e)·c − 8e·c³`. */
-const fourTap = (e: number, c: number) => (1 + 8 * e) * c - 8 * e * c ** 3
-const mostGain = (e: number) =>
-  Math.max(...Array.from({ length: 1001 }, (_, k) => fourTap(e, k / 1000)))
+/** The shipped read half a texel off along an axis, its outer taps scaled by `scale`: what it
+ *  keeps of the frequency `w`, and the most it keeps of any. Along that axis the five taps are a
+ *  kernel of four, its outer taps at `−scale/16`. */
+const alongAxis = (w: number, scale: number) => response([32, 32.5], [w, 0], scale)
+const mostGain = (scale: number) =>
+  Math.max(...Array.from({ length: 1001 }, (_, k) => alongAxis((Math.PI * k) / 1000, scale)))
 
-test('no four-tap kernel passes more of half Nyquist without passing more than one below it', () => {
-  for (let k = 0; k <= 40; k++) {
-    const e = k / 200
-    const atHalf = fourTap(e, Math.cos(HALF_NYQUIST / 2))
-    if (atHalf > AXIS + 1e-9) assert.ok(mostGain(e) > 1 + 1e-6, `e = ${e}: ${atHalf}`)
+test('no sharper read of the five taps passes more of half Nyquist without passing more than one below it', () => {
+  // The shipped read keeps one at most: a history read again and again never sharpens.
+  assert.ok(mostGain(1) <= 1 + 1e-9, `${mostGain(1)}`)
+  for (let k = 0; k <= 64; k++) {
+    const scale = k / 20
+    if (alongAxis(HALF_NYQUIST, scale) > AXIS + 1e-9)
+      assert.ok(mostGain(scale) > 1 + 1e-6, `scale ${scale}: ${alongAxis(HALF_NYQUIST, scale)}`)
   }
-  // The 0.95 asked takes `e` = 0.086, whose gain reaches 1.0175 near a period of seven texels.
-  const asked = (0.95 - Math.SQRT1_2) / (2 * Math.SQRT2)
+  // The 0.95 asked takes outer taps 1.374 times the shipped (`e` = 0.086), whose gain reaches
+  // 1.0175 near a period of seven texels.
+  const asked = (16 * (0.95 - Math.SQRT1_2)) / (2 * Math.SQRT2)
+  assert.ok(Math.abs(alongAxis(HALF_NYQUIST, asked) - 0.95) < 1e-6)
   assert.ok(Math.abs(mostGain(asked) - 1.0175) < 0.0005, `${mostGain(asked)}`)
 })
 
