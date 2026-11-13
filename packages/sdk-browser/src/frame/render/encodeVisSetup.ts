@@ -31,18 +31,18 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { frameRecord } from '../frameRecord.ts'
 
-const emptyDepth: GPURenderPassDepthStencilAttachment = {
+const emptyDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as never,
   depthClearValue: DEPTH_CLEAR,
   depthLoadOp: 'clear',
   depthStoreOp: 'store',
-}
+})
 /** The clear of an image with no opaque page, held: its attachments are the image's. */
-const EMPTY: GPURenderPassDescriptor = {
+const EMPTY: GPURenderPassDescriptor = frameRecord({
   label: EMPTY_SURFACES_PASS,
   colorAttachments: [],
   depthStencilAttachment: emptyDepth,
-}
+})
 
 /** An image with no drawable row still clears the surfaces, lights them and presents the result. */
 export function encodeEmptySurfaces(
