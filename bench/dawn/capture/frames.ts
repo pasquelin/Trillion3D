@@ -11,6 +11,8 @@ import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
 import { settleAnswers } from '../../kit/answers.ts'
+import { settleDevice } from '../machine/deviceAnswers.ts'
+import { fixedStep, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
 
@@ -200,10 +202,14 @@ export async function runFrames(
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
       if (FED) while (flying.length >= IN_FLIGHT_FRAMES) await flying.shift()
       else await close()
-      // The files the frames before asked land and the workers answer before the next begins
+      // The device's answers to the frames before — programs compiled aside, maps — land before the
+      // next begins (`settleDevice`), as do the files they asked and the workers' answers
       // (`settleAnswers`): the same frame, the same answers, and their work counts in no frame's
-      // window.
+      // window. A fed run lets its frames in flight overlap: its device answers when it does.
+      if (!FED) await settleDevice(rig.gpu.answers)
       await settleAnswers()
+      // A world on a fixed time step stands while the bench's clock does (`standWorld`).
+      if (fixedStep()) standWorld(rig.world, clock.frozen)
       const record: FrameRecord = {
         drawn: false,
         frame: null,

@@ -7,6 +7,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { benchOptions } from './options.ts'
+import { GHOST_STEP_MS, ghostScenario } from './ghostOptions.ts'
+import type { Scenario } from './scenario.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS } from '../truth/settings.ts'
 import { capturedShots } from '../truth/record.ts'
 
@@ -134,4 +136,16 @@ test('a ghost run of a scenario no moving segment of which declares a plan is re
     () => benchOptions([page, '--scenario', scenario, '--ghost', '--ghost-every', '5', '--dirty']),
     /BENCH_GHOST_SHOTS: the scenario declares no shots to override/,
   )
+})
+
+test('a ghost run refuses a path drawn at another rate than the step its worlds live', () => {
+  const walk = { name: 'walk', frames: 40, capture: true, shots: { windows: [5], every: 10 } }
+  const paced = { name: 'paced', frames: 10, track: { fps: 60 } }
+  const scenario = (track: object) =>
+    ({ name: 'walk', segments: [walk, { ...paced, track }] }) as unknown as Scenario
+  assert.throws(() => ghostScenario(scenario({ fps: 60 }), 'aa', {}), {
+    message: /^BENCH_GHOST_STEP: a ghost run's world lives 8\.33 ms a frame; paced is drawn at 60 images a second$/,
+  })
+  assert.equal(ghostScenario(scenario({ fps: 120 }), 'aa', {}).segments.length, 2)
+  assert.equal(GHOST_STEP_MS, 1000 / 120)
 })
