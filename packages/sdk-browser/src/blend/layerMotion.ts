@@ -21,7 +21,8 @@ import {
  * the temporal pass reads (`TaaInputs.layerMotion`, `followedVector`). Decided on the CPU each image,
  * from what the frame knows: drawn only where the temporal pass runs with a history, the layers are
  * drawn at the image's size, and the image is not still (`Velocity.still`, the velocity stage's
- * verdict: the camera, a placement, a deformation or the resources moved) — a layer standing still
+ * verdict: the camera, a placement, a deformation, an offset that reads a clock or the resources
+ * moved) — a layer standing still
  * over a scene that moves gives the history a motion of its own too, none. A still image binds no
  * target, writes no byte and draws no pass: its vectors are all none.
  *
