@@ -81,12 +81,20 @@ export function createFrontStages(
     })
   const setOf = (outputs: FrontOutputs, cut: boolean): FrontStagePipelines => {
     if (outputs !== 3 || !split) {
-      const module = moduleOf(device, () =>
-        blendFrontShader(outputs, clipping, graphs, offsets, cut),
+      const module = moduleOf(() =>
+        device.createShaderModule({
+          label: 'Trillion3D front stage',
+          code: blendFrontShader(outputs, clipping, graphs, offsets, cut),
+        }),
       )
       return culls(module, 'fsFront', FRONT_OUTPUTS[outputs], outputs, cut, true)
     }
-    const module = moduleOf(device, () => blendFrontSplitShader(clipping, graphs, offsets, cut))
+    const module = moduleOf(() =>
+      device.createShaderModule({
+        label: 'Trillion3D front stage',
+        code: blendFrontSplitShader(clipping, graphs, offsets, cut),
+      }),
+    )
     const [surface, base] = FRONT_SPLIT_OUTPUTS
     return splitStage(
       culls(module, 'fsFront', surface, 3, cut, true),
@@ -103,11 +111,10 @@ export function createFrontStages(
 /** The depth the second pass of a split lit layer tests (`splitStage`): the one the first wrote, equal — written by none. */
 const EQUAL_DEPTH = { format: DEPTH_FORMAT, depthCompare: 'equal' } as const
 
-/** A front stage's module of text `code`, made once at its first ask: nothing is compiled before. */
-function moduleOf(device: GPUDevice, code: () => string) {
+/** A front stage's module, `make`'s, made once at its first ask: nothing is compiled before. */
+function moduleOf(make: () => GPUShaderModule) {
   let made: GPUShaderModule | undefined
-  return () =>
-    (made ??= device.createShaderModule({ label: 'Trillion3D front stage', code: code() }))
+  return () => (made ??= make())
 }
 
 /**
