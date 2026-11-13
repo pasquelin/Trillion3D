@@ -19,6 +19,7 @@ import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { indexPageRequests } from '../../geometry/selection/requests.ts'
 import { worldSelectionRoots, type WorldHeld } from '../../geometry/hlod/worldRecords.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'
 import { SPARSE_IDS } from '../../geometry/cut/sparseInts.ts'
 import {
   placementCell,
@@ -190,26 +191,31 @@ export function linkWorldCell(
  * (`../../geometry/residency/coverHolders.ts`): each HLOD cell's actor's roots (`pack.rs`) in each bundle
  * the cells start or stop holding (`../../geometry/hlod/worldBundles.ts`), as the packed world DAG names
  * them. Each move wakes the next image, which loads them. A cell let go takes its roots out with
- * it. The backend gone, the cover lets go of them all.
+ * it. A bundle whose read was refused for good takes them out too, and gives them up (`residency`,
+ * `refuse`): they never come, so the readable roots of their cell's actor draw without them; a
+ * cell holding that bundle anew takes them back, and its read is asked again. The backend gone, the
+ * cover lets go of them all.
  * Nothing without a packed world DAG.
  */
 export function coverHeldRoots(
   rt: Pick<WebgpuPagesCore, 'context' | 'layout' | 'signal' | 'run'>,
   sets: Pick<WebgpuResidencySets, 'holdCover'>,
+  residency: { refuse(pages: readonly PageRec[], value: boolean): void },
 ) {
   const world = rt.context.worldRoots,
     root = rt.layout.selectionRoots.find(isWorldRoot)
   if (!world || !root) return
-  const cover = (bundle: number, held: boolean) => {
+  const cover = (bundle: number, move: BundleMove) => {
     const pages = root.pagesOf(bundle)
     if (!pages.length) return
-    sets.holdCover(pages, held)
+    if (move !== 'released') residency.refuse(pages, move === 'failed')
+    sets.holdCover(pages, move === 'held')
     rt.run.gate.resourcesChanged(CAUSE.worldCover)
   }
   const unwatch = world.watch(cover)
   const end = () => {
     unwatch()
-    for (const bundle of world.held()) cover(bundle, false)
+    for (const bundle of world.held()) cover(bundle, 'released')
   }
   rt.signal.addEventListener('abort', end, { once: true })
 }

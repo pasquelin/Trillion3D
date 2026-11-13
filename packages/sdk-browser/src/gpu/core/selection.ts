@@ -25,8 +25,14 @@ import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 export type { SelectionUniforms }
 
 /** Each packed page's residency flag as the host's cluster residency sets it, what the cut reads: at
- *  the pages a change names, every page at a rebuild (`../../geometry/clusters/pageState.ts`). */
-export type PageResidency = { readonly length: number; flag(page: number): number }
+ *  the pages a change names, every page at a rebuild (`../../geometry/clusters/pageState.ts`); and,
+ *  beside it, whether the page was given up for good (`refused`): its bytes never come, so a root
+ *  among them holds its sibling roots back no longer (`../../geometry/cut/readiness.ts`). */
+export type PageResidency = {
+  readonly length: number
+  flag(page: number): number
+  refused?(page: number): number
+}
 /** The cut's requests, `count` of them, one per leaf it keeps and sees, in the order its threads
  *  asked them: the leaf's first packed page, how many pages it names from there — one group's,
  *  which may lie in more than one streaming page —, and its priority, the larger the more urgent
