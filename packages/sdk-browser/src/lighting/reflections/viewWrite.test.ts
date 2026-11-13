@@ -150,6 +150,18 @@ test('the tile jitter turns with the engine’s frame index itself, not the peri
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 2], 14)
 })
 
+test('the view says whether the image is still, the velocity stage’s word: one still, none in motion or unsaid', () => {
+  const { sent, write, held, frame } = stillView({ still: true })
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 1)
+  frame.still = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
+  const unsaid = stillView({})
+  unsaid.write(unsaid.frame, unsaid.held)
+  assert.equal(unsaid.sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
+})
+
 test('the view carries the inverse of the lit image’s view-projection, whose third column is the last eye as a homogeneous point', () => {
   // The last image seen from (1.5, 3.5, 10), looking down −z.
   const projection = perspectiveProjection(new Float64Array(16), 60, 2, 0.1, 1)

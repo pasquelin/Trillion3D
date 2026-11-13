@@ -39,51 +39,70 @@ type Texel = [number, number, number, number, number]
 interface Run {
   moved?: boolean
   straight?: boolean
-  /** The angle, in degrees, the mirror's normal turns by a pixel away from the pixel's, convex: a curved mirror (flat by default). */
-  bent?: number
+  /** The bias toward a mirror the lobe is traced with (`reflectionSmoothBias`, none by default: the roughness traced the material's). */
+  bias?: number
   known?: boolean
   shift?: number[]
   missing?: (x: number) => boolean
   occluded?: (x: number) => boolean
+  /** The occluder's depth as a share of the mirror's (a half by default). */
+  nearer?: number
   loads?: number[][]
+  /** Whether the image is still (`ReflectionView.temporal.w`), and the neighbours whose point or lobe the pixel read (`reads`). */
+  still?: boolean
+  reads?: number[][]
+  /** The cosine of the lobe's normal with the eye's direction (one by default: the mirror seen square on), and the angle, in
+   *  degrees, its neighbours' lobes turn by a pixel away, convex (none by default: flat). */
+  facing?: number
+  turn?: number
+  /** The most of the 3 × 3 resolved round the pixel, in red (the box's own bound, 0.6, by default). */
+  high?: number
 }
+const unit = (a: number[]) => a.map((v) => v / Math.hypot(...a))
 
 /** The images a pixel of roughness `rough` counts, traced at full resolution, its point the origin seen along +z on the mirror, its hit
  *  20 m on, the setting twelve images: the texels left of x = 18 hold its hit's history, `hit` (in red), the others its surface's,
  *  `surface`, each of eleven images at the mirror's depth; the neighbourhood centred on 0.5 with an extent of 0.1. */
 function stored(rough: number, hit: number, surface: number, run: Run = {}) {
   const { moved = false, known = true, shift = [0, 0, 0], loads = [] } = run
-  const { missing = () => false, occluded = () => false, straight = false, bent = 0 } = run
-  const turn = Math.tan((bent * Math.PI) / 180)
+  const { missing = () => false, occluded = () => false, straight = false, bias = 0 } = run
+  const { nearer = 0.5, still = false, reads = [], facing = 1, turn = 0, high = 0.6 } = run
   const HISTORY = {}
   const texel = ([x]: number[]): Texel => [
     x! <= 18 ? hit : surface,
     missing(x!) ? 0 : 1,
     0,
     11,
-    occluded(x!) ? MIRROR / 2 : MIRROR,
+    occluded(x!) ? MIRROR * nearer : MIRROR,
   ]
+  const N = [Math.sqrt(1 - facing * facing), 0, facing]
+  const bent = Math.tan((turn * Math.PI) / 180)
+  const neighbour = (at: number[]) =>
+    at[0] !== 20 || at[1] !== 10 ? reads.push([at[0]!, at[1]!]) : 0
   return temporalPixelOf(rough, {
     reflectionView: {
       traced: [1, 0, 0, 0],
-      temporal: [0, 0, 0, 0],
+      temporal: [0, 0, 0, still ? 1 : 0],
       denoise: [12, 1, 0.03, 10],
       radiance: [...SIZE, 0, 0],
       jitter: [0, 0, 0, 0],
       slab: [0.01, 0, 1, 0],
+      lobe: [0, 0, 0, bias],
       viewProj: IDENTITY,
       ...lastView(moved, straight),
     },
     historyIn: HISTORY,
     reflectionDone: () => true,
     view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
-    // The mirror, the plane z = 0, a pixel 10 cm across, its point at (20, 10) the origin; its normal +z there, turning by `bent` a
-    // pixel away.
-    surfacePointAt: (_: number, at: number[]) => [(at[0]! - 20) / 10, (at[1]! - 10) / 10, 0],
-    surfaceNormalAt: (at: number[]) => {
-      const n = [(at[0]! - 20) * turn, (at[1]! - 10) * turn, 1]
-      return [...n.map((v) => v / Math.hypot(...n)), 0.02]
-    },
+    // The mirror, the plane z = 0, a pixel 10 cm across, its point at (20, 10) the origin; its lobe's normal `N` there, turning by
+    // `turn` a pixel away.
+    surfacePointAt: (_: number, at: number[]) => (
+      neighbour(at), [(at[0]! - 20) / 10, (at[1]! - 10) / 10, 0]
+    ),
+    surfaceTopRawAt: (at: number[]) => (
+      neighbour(at),
+      [...unit([N[0]! + (at[0]! - 20) * bent, N[1]! + (at[1]! - 10) * bent, N[2]!]), rough]
+    ),
     interleavedGradientNoise: () => 0.5,
     temporalOwnMotion: () => [0, 0],
     temporalOwnDepth: () => 0,
@@ -100,7 +119,13 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
     temporalHitMotion: () => ({ known, shift }),
     reflectionBlock: () => [1, 1],
     reflectionJitter: () => [0, 0],
-    temporalWindow: () => ({ centre: [0.5, 0, 0], extent: [0.1, 0.1, 0.1] }),
+    // The 3 × 3's least and most the box's own bounds, so that a mirror's box is a rough lobe's, unless `high` says.
+    temporalWindow: () => ({
+      centre: [0.5, 0, 0],
+      extent: [0.1, 0.1, 0.1],
+      low: [0.4, -0.1, -0.1],
+      high: [high, 0.1, 0.1],
+    }),
   })
 }
 const counted = (rough: number, hit: number, surface: number, run: Run = {}) =>
@@ -142,21 +167,15 @@ test('a near mirror’s hit followed on the screen is read where its image stood
   assert.deepEqual(loads[0], [12, 10])
 })
 
-test('a mirror’s hit’s history holds no more images than keep it within half a pixel of where a curved mirror’s image stood: none fewer on a flat mirror or with no parallax', () => {
-  // The image moved four pixels against its mirror (the camera turned); the mirror's normal turns 5° a pixel (10 cm), convex: a power
-  // g = 2 · 20 m · sin 5° · 0.1 / 0.01 ≈ 34.9 along each axis, the image 20 / 35.9 m behind the mirror, not 20 — the orthographic view
-  // misses g / (1 + g) of the image's motion: 4 · 0.972 pixels an image, so 1 + 0.5 / 3.89 images.
-  const g = (2 * 20 * Math.sin((5 * Math.PI) / 180) * 0.1) / 0.01
-  const share = g / (1 + g)
-  near(counted(0.02, 0.5, 0.9, { bent: 5 }), 1 + 0.5 / (4 * share), 'curved')
-  // A true mirror and a moving view alike.
-  near(counted(0, 0.5, 0.9, { bent: 5 }), 1 + 0.5 / (4 * share), 'a true mirror, curved')
-  near(counted(0.02, 0.5, 0.9, { bent: 5, moved: true }), 1 + 0.5 / (4 * share), 'in motion, curved')
-  // A flat mirror: the setting's twelve; a curved one whose image did not move against it: twelve.
-  assert.equal(counted(0.02, 0.5, 0.9), 12)
-  assert.equal(counted(0.02, 0.5, 0.5, { bent: 5, straight: true }), 12)
-  // A lobe past the mirror's roughness: its own law, the setting's.
-  assert.equal(counted(0.06, 0.5, 0.9, { bent: 5 }), 12)
+test('the law reads the roughness the lobe is traced with, biased toward a mirror: the material’s 0.02 at a bias of 0.1 holds 2.416 images in motion, not the 6 of its own', () => {
+  // 0.02 drawn toward a mirror as the rays are: 0.02 · 0.2² · (3 − 0.4) = 0.00208, its short law 2 + 10 · 0.00208 / 0.05. The last
+  // filter's young law reads the same (bilateralYoung.test.ts).
+  const traced = 0.02 * 0.2 ** 2 * (3 - 2 * 0.2)
+  near(counted(0.02, 0.5, 0.9, { moved: true, bias: 0.1 }), 2 + (10 * traced) / 0.05, 'in motion')
+  // At rest, the hit known and read at its one texel: the setting's, as without the bias.
+  assert.equal(counted(0.02, 0.5, 0.9, { bias: 0.1 }), 12)
+  // Past the bias the roughness is the material's: 0.2, the setting's twelve.
+  assert.equal(counted(0.2, 0.5, 0.9, { moved: true, bias: 0.1 }), 12)
 })
 
 test('a history is read at rest from one texel, in motion from four, whatever the roughness: no read loads more', () => {
@@ -198,4 +217,47 @@ test('a block of pixels a ray and a lobe past the mirror’s roughness hold the 
     assert.equal(most(0.02, still, [2, 1]), 12, 'the checkerboard')
     assert.equal(most(0.4, still, [1, 1]), 12, 'a rough lobe')
   }
+})
+
+test('a still image reads no neighbour of a mirror: its curvature and its plane are read in motion alone, the four neighbours once each', () => {
+  for (const still of [true, false]) {
+    const reads: number[][] = []
+    counted(0.02, 0.5, 0.9, { still, reads })
+    // In motion, each neighbour's point and lobe: (19, 10), (21, 10), (20, 9) and (20, 11), twice.
+    assert.equal(reads.length, still ? 0 : 8, `${still}: ${reads}`)
+  }
+  // A lobe past a mirror's roughness reads none, still or not.
+  const reads: number[][] = []
+  counted(0.2, 0.5, 0.9, { reads })
+  assert.equal(reads.length, 0)
+})
+
+test('a curved mirror seen aslant holds, whichever history it carries, no more images than its hit’s read can hold; seen square on, the short law', () => {
+  // Its lobe 60° off the eye, its neighbours' turning 2° a pixel; the image moved four pixels against it (the camera turned).
+  const aslant = { moved: true, facing: 0.5, turn: 2 }
+  const hitChosen = counted(0.02, 0.5, 0.5, aslant)
+  assert.ok(hitChosen > 1 && hitChosen < 5, `${hitChosen}`)
+  // The hit's texels hold none, the surface's history alone is carried: the same bound.
+  near(counted(0.02, 0.5, 0.5, { ...aslant, missing: (x) => x <= 20 }), hitChosen, 'the surface’s')
+  // Square on, the incidence leaves the curved image's place known: the short law, six.
+  near(counted(0.02, 0.5, 0.5, { moved: true, turn: 2 }), 6, 'square on')
+})
+
+test('a mirror’s hit’s texels are held to its plane within the threshold itself: an occluder a fifth nearer is refused, though the lobe lies at a grazing angle; a rough lobe’s, widened, keeps it', () => {
+  // The hit's texels an occluder's at 0.8 of the mirror's depth, the lobe's normal at a cosine of 0.1 with the eye: refused, the
+  // surface's history alone, 0.9 held to 0.6 and trusted at a quarter: 0.6 + (0.5 − 0.6) / 3.75.
+  const sill = { facing: 0.1, nearer: 0.8, occluded: (x: number) => x <= 18 }
+  near(stored(0.02, 0.5, 0.9, sill).light[0]!, 0.6 - 0.1 / 3.75, 'the mirror refuses it')
+  // A lobe of 0.2 widens the threshold by one over the cosine, 30 %: the occluder's texel kept, at the centre, 0.5.
+  near(stored(0.2, 0.5, 0.9, sill).light[0]!, 0.5, 'a rough lobe keeps it')
+})
+
+test('a mirror’s history is held within the least and the most of the 3 × 3 round it: a still highlight keeps its light, never past the brightest ray; a rough lobe’s within the mean ± the extent, as before', () => {
+  // A true mirror, its hit's history 1.5 (the surface's farther, 2.5) where a ray of the 3 × 3 brings 2: kept whole, two images —
+  // the mean of 1.5 and 0.5.
+  near(stored(0, 1.5, 2.5, { high: 2 }).light[0]!, 1, 'a highlight kept')
+  // A history of 2.5 held to the 3 × 3's most, 2, trusted at a quarter: never past the brightest ray.
+  assert.ok(stored(0, 2.5, 3, { high: 2 }).light[0]! <= 2)
+  // A lobe of 0.05: the mean ± the extent, 0.6, as before: 0.6 + (0.5 − 0.6) / 3.75.
+  near(stored(0.05, 1.5, 2.5, { high: 2 }).light[0]!, 0.6 - 0.1 / 3.75, 'a rough lobe')
 })

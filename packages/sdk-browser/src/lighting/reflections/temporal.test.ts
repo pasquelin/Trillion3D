@@ -249,7 +249,7 @@ test('a fresh hit is held at the miss distance, 65504 cm, as far as a ray goes; 
 test('a view cut, a lit image no cut has left alone and the temporal setting off each start the history again: the pixel keeps its fresh light and counts no image', () => {
   const written = (traced: number, accumulating: boolean) =>
     temporalPixelOf(0.5, {
-      reflectionView: { traced: [traced, 0, 0, 0] },
+      reflectionView: { traced: [traced, 0, 0, 0], lobe: [0, 0, 0, 0] },
       reflectionDone: () => accumulating,
     })
   // The share the resolve wrote is the pixel's light as it is, no history mixed in, whichever way the history is refused.
