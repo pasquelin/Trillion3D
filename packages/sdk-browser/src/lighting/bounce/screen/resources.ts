@@ -101,7 +101,8 @@ interface PixelHistory {
 }
 
 /** The textures of the pixels: the history's words (what the lighting reads, the young history's filter's words laid over them where they are set aside), the
- *  young history's filtered words (`youngWords`, written at those pixels alone) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
+ *  young history's filtered words (`youngWords`, every closure's one texture: written at those pixels alone, and read by the copy that follows, before the next
+ *  closure's filter writes it) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
  *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading and the depth it was found at, what the integration leaves for the temporal pass (the light, the
  *  rough specular and the back, a texel for each pixel the integration runs at: one in `integrateDownsample` along each side), where the temporal pass reads them
  *  from (`offsets`, a pixel each, where the integration is downsampled), the occlusion (with the bent normal where the level keeps it). With `layers`, the history
@@ -110,6 +111,7 @@ function pixelTextures(
   a: ResourceAllocator,
   geometry: ScreenProbeGeometry,
   settings: PixelSettings,
+  youngWords: GPUTextureView,
   layers?: PixelHistory,
   tag = '',
 ) {
@@ -123,7 +125,7 @@ function pixelTextures(
   return {
     history:
       layers?.history ?? pair((side) => a.texture(`history ${side}`, [width, height], F.history)),
-    youngWords: a.texture(`young words${tag}`, [width, height], F.history),
+    youngWords,
     young: a.buffer(`young tiles${tag}`, listBytes(pixelTiles(geometry), 1) / 4, 'list'),
     youngMarks: a.buffer(`young tile marks${tag}`, pixelTiles(geometry), 'storage'),
     shading: pair((side) => a.texture(`history shading ${side}${tag}`, [width, height], F.shading)),
@@ -173,6 +175,7 @@ function closureTextures(
   geometry: ScreenProbeGeometry,
   settings: PixelSettings,
   closures: number,
+  youngWords: GPUTextureView,
 ) {
   const { width, height } = geometry
   const pair = <T>(make: (side: number) => T): Turn<T> => [make(0), make(1)]
@@ -198,7 +201,7 @@ function closureTextures(
     first: layersOf(0),
     /** The pixels' textures of each closure from the second. */
     sets: Array.from({ length: closures - 1 }, (_, at) =>
-      pixelTextures(a, geometry, settings, layersOf(at + 1), ` closure ${at + 1}`),
+      pixelTextures(a, geometry, settings, youngWords, layersOf(at + 1), ` closure ${at + 1}`),
     ),
   }
 }
@@ -222,12 +225,14 @@ export function createScreenProbeResources(
   const maxProbes = uniform + maxAdaptive
   const rays = maxProbes * tracing * tracing
   const storage = (label: string, words: number) => a.buffer(label, words, 'storage')
-  const held = closures > 1 ? closureTextures(a, capacity, settings, closures) : undefined
+  const youngWords = a.texture('young words', [capacity.width, capacity.height], F.history)
+  const held =
+    closures > 1 ? closureTextures(a, capacity, settings, closures, youngWords) : undefined
   return {
     geometry: capacity,
     params: a.buffer('parameters', SCREEN_PROBE_PARAMS_BYTES / 4, 'uniform'),
     ...probeTextures(a, capacity, settings),
-    ...pixelTextures(a, capacity, settings, held?.first),
+    ...pixelTextures(a, capacity, settings, youngWords, held?.first),
     /** The pixel data of the closures past the first (`closureTextures`): none for a view of one closure, whose resources are the single-closure ones. */
     closures: held,
     pixels: storage('probe pixels', maxProbes),
