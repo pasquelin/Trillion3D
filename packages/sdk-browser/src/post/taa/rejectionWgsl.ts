@@ -101,9 +101,15 @@ fn minOf(v:${V3})->${F}{return min(min(v.x,v.y),v.z);}
  *  and by how far the stored history may stand from the value it follows (\`guideError\`, of the
  *  filtered history); the energy past it against the larger of the filtered difference and the box's
  *  size, the least of the channels; its 3×3 median, then the maximum of the energy and the minimum
- *  of the raw rejection, the clamp's lift. */
+ *  of the raw rejection, the clamp's lift.
+ *  The history is compared as its offset from the input (\`offset\`, filtered \`filteredOffset\`) and the
+ *  box as its bounds' offsets from the texel's filtered input, which it holds: the same values, each
+ *  offset rounded at its own size, never at the colour's — in 16 bits a colour's rounding is the
+ *  display's step itself, an offset's a small share of it, so 16 and 32 bits reject alike. */
 fn measureRejection(input:PxW3,heldInput:PxW3,heldHistory:PxW3,cellError:array<${F},${rows}>,relax:array<${F},${rows}>,relaxing:bool,flickerOn:bool)->Measured{
- let filteredHistory=blur3x3W3(heldHistory);
+ var offset:PxW3;
+ for(var r=0;r<${rows};r++){offset[r]=heldHistory[r]-heldInput[r];}
+ let filteredOffset=blur3x3W3(offset);
  var gap:PxW3;
  for(var r=0;r<${rows};r++){gap[r]=abs(input[r]-heldInput[r]);}
  let heldPair=statisticsAndVariationW3(heldInput,gap);
@@ -116,11 +122,13 @@ fn measureRejection(input:PxW3,heldInput:PxW3,heldHistory:PxW3,cellError:array<$
  var boxSize:array<${V3},${rows}>;var clampError:array<${V3},${rows}>;
  for(var r=0;r<${rows};r++){
   boxSize[r]=heldBox.hi[r]-heldBox.lo[r];
-  clampError[r]=max(max(${V3}(Q),leastBlurred[r]),boxSize[r]*${wgslF32(FILTERING_WEIGHT * 0.25)})+Q+guideError(filteredHistory[r]);
+  clampError[r]=max(max(${V3}(Q),leastBlurred[r]),boxSize[r]*${wgslF32(FILTERING_WEIGHT * 0.25)})+Q+guideError(filteredInput[r]+filteredOffset[r]);
  }`
 
 /** The box moved toward the filtered history's own where the thin geometry relaxes it. */
 const measureRelaxText = (rows: LaneRows, { F }: Precision) => ` if(relaxing){
+  var filteredHistory:PxW3;
+  for(var r=0;r<${rows};r++){filteredHistory[r]=filteredInput[r]+filteredOffset[r];}
   var weight:array<${F},${rows}>;
   for(var r=0;r<${rows};r++){weight[r]=select(0.0,relax[r],relax[r]>${wgslF32(1 / THIN_MASK_BITS.most)});}
   let historyBox=minMax3x3W3(filteredHistory);
@@ -140,8 +148,9 @@ const measureEnergyText = (rows: LaneRows, p: Precision) => {
   const rcp = rcpOf(p)
   return ` var energy:Px;var delta:array<${V3},${rows}>;var m:Measured;
  for(var r=0;r<${rows};r++){
-  let history=filteredHistory[r];
-  let lo=box.lo[r]-clampError[r];let hi=box.hi[r]+clampError[r];
+  // The filtered history's offset from the filtered input, and the widened box's bounds' from it.
+  let history=filteredOffset[r];let centre=filteredInput[r];
+  let lo=(box.lo[r]-centre)-clampError[r];let hi=(box.hi[r]-centre)+clampError[r];
   let plainClamped=clamp(history,lo,hi);
   var clamped=plainClamped;
   let size=boxSize[r]*${wgslF32(FILTERING_WEIGHT)}+${wgslF32(2 * FILTERING_WEIGHT)}*Q;
@@ -152,7 +161,7 @@ const measureEnergyText = (rows: LaneRows, p: Precision) => {
    let past=abs(clamped-history);
    widened=max(size,past*${rcp}(past.x+past.y+past.z)*(${wgslF32(FILTERING_WEIGHT * LUMA_TO_CHANNEL)}*cellError[r]));
   }
-  let difference=abs(filteredInput[r]-history);
+  let difference=abs(history);
   delta[r]=max(difference,widened);
   let e=abs(clamped-history);
   let raw=minOf(saturate(${V3}(1.0)-e*(${V3}(1.0)/delta[r])));
