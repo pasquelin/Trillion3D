@@ -3,6 +3,7 @@ import { heldColour } from './heldAttachment.ts'
 import { preparedPipeline, started } from '../../lighting/deferred/fullscreen.ts'
 import { DIRECT_PRESENT_PASS, VIEW_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeTextureEntry, sequentialEntries } from './computeBindings.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** A rectangle of the canvas, in canvas pixels from the top left. */
 export type PresentRect = { x: number; y: number; width: number; height: number }
@@ -66,22 +67,22 @@ function imageGroups(device: GPUDevice, layout: GPUBindGroupLayout) {
  * presenter is made (`presentation.ts`).
  */
 const wholeTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] })
-const WHOLE: GPURenderPassDescriptor = {
+const WHOLE: GPURenderPassDescriptor = frameRecord({
   label: DIRECT_PRESENT_PASS,
   colorAttachments: [wholeTarget],
-}
+})
 const placedTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const PLACED: GPURenderPassDescriptor = {
+const PLACED: GPURenderPassDescriptor = frameRecord({
   label: VIEW_PRESENT_PASS,
   colorAttachments: [placedTarget],
-}
+})
 /** The main view at a rectangle of its canvas (`world.viewport`): the canvas cleared first, as
  *  the whole image clears it, then the image placed. */
 const clearedTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] })
-const CLEARED: GPURenderPassDescriptor = {
+const CLEARED: GPURenderPassDescriptor = frameRecord({
   label: VIEW_PRESENT_PASS,
   colorAttachments: [clearedTarget],
-}
+})
 
 const shown: PresentRect = { x: 0, y: 0, width: 0, height: 0 },
   barred: PresentRect = { x: 0, y: 0, width: 0, height: 0 }
