@@ -54,7 +54,7 @@ function view(
     diag: { engineDiagnostic() {} },
     run: { gate },
     vis: { blendPipelines: { oit: {} } },
-    blendState: { blendGpu: [{}] },
+    blendState: { blendGpu: [{}], retiredItems: 0 },
     gpu: { device, translucency: { extent: EXTENT } },
   } as never as WebgpuPagesRuntime
   return { rt, context }

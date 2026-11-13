@@ -60,7 +60,7 @@ async function captureView() {
     diag: s.host.diag,
     run: s.host.run,
     vis: { blendPipelines: { oit: {} } },
-    blendState: { blendGpu: [{}] },
+    blendState: { blendGpu: [{}], retiredItems: 0 },
     gpu: { device, translucency: { extent: [100, 100] } },
   } as never as WebgpuPagesRuntime
   /** Whether each image drawn sorted its layers. */
