@@ -18,6 +18,8 @@ test('one image of screen probes encodes its passes in order, hands the lighting
   const { h, rt, encode } = await probesRuntime()
   await encode()
   assert.deepEqual(dispatchedEntries(h.dispatches), [
+    // The words the last image's young history's filter set aside, laid back over the history first.
+    'youngCopy',
     'placeUniform',
     'adaptiveMark',
     'adaptiveSpawn',
@@ -42,6 +44,9 @@ test('one image of screen probes encodes its passes in order, hands the lighting
     'integrateSampled',
     'integrateComplete',
     'temporal',
+    // The young history's filter over the tiles the temporal pass listed, and its words over the history the lighting reads.
+    'youngFilter',
+    'youngCopy',
   ])
   assert.equal(
     h.passDescriptors.at(-1)?.label,
@@ -94,7 +99,12 @@ test('a view whose pixels hold several closures runs the pixel passes again for 
     'integrateSampled',
     'integrateComplete',
     'temporal',
+    'youngFilter',
+    'youngCopy',
   ]
+  // Each closure's words set aside are laid back over its history before the placement.
+  const placed = entries.indexOf('placeUniform')
+  assert.deepEqual(entries.slice(placed - 3, placed), ['youngCopy', 'youngCopy', 'youngCopy'])
   const from = entries.indexOf('occlusion')
   // The first closure's pixel passes over the view, then the same kernels for the second and the third over the overflow tiles, each its own.
   assert.deepEqual(entries.slice(from), [...pixels, ...pixels, ...pixels])
@@ -112,6 +122,7 @@ test('the placement is a pass of its own that asks the probes of their pixels an
   const passes = h.passDescriptors.length
   const placed = placeScreenProbes(rt, h.encoder)
   assert.deepEqual(dispatchedEntries(h.dispatches.slice(before)), [
+    'youngCopy',
     'placeUniform',
     'adaptiveMark',
     'adaptiveSpawn',
@@ -130,7 +141,7 @@ test('the placement is a pass of its own that asks the probes of their pixels an
   traceScreenProbes(rt, h.encoder, placed)
   assert.equal(h.passDescriptors.length, passes + 2, 'the trace in another')
   const traced = dispatchedEntries(h.dispatches.slice(before))
-  assert.equal(traced.at(-1), 'temporal')
+  assert.deepEqual(traced.slice(-3), ['temporal', 'youngFilter', 'youngCopy'])
   assert.equal(
     traced.filter((entry) => entry === 'screenData').length,
     1,
@@ -146,7 +157,7 @@ test('the screen probes leave out the passes their settings leave out, and cast 
     screenProbeSpatialFilterPasses: 1,
   })
   await lean.encode()
-  assert.deepEqual(dispatchedEntries(lean.h.dispatches).slice(5), [
+  assert.deepEqual(dispatchedEntries(lean.h.dispatches).slice(6), [
     'probeArgs',
     'screenData',
     'traceScreen',
@@ -162,6 +173,8 @@ test('the screen probes leave out the passes their settings leave out, and cast 
     'integrateSampled',
     'integrateComplete',
     'temporal',
+    'youngFilter',
+    'youngCopy',
   ])
   const off = await probesRuntime({ screenProbes: 'off' })
   encodeProbeImage(off.rt, off.h.encoder)
