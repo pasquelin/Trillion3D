@@ -49,11 +49,13 @@ export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
   return made?.drawnAt === rt.run.frame ? made.targetView : undefined
 }
 
-/** Frees the target where no layer is drawn or the temporal pass is off: it lives only while a page
- *  has layers composed before it. */
-export function retireLayerMotion(rt: WebgpuPagesRuntime) {
+/** Frees the target where no layer is drawn, the temporal pass is off or the layers are drawn smaller
+ *  (`apart`, which draws no motion): it lives only while a page has layers at the image's size composed
+ *  before it. Asked by the draw the temporal pass reads, whether that pass runs or not, and by the
+ *  temporal pass for an image with no layer. */
+export function retireLayerMotion(rt: WebgpuPagesRuntime, apart = false) {
   const made = heldLayerMotion.get(rt.gpu)
-  if (made && (!taaWanted(rt.gpu) || rt.blendState.blendGpu.length === 0))
+  if (made && (apart || !taaWanted(rt.gpu) || rt.blendState.blendGpu.length === 0))
     releaseLayerMotionTarget(rt, made)
 }
 

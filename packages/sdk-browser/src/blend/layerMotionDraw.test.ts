@@ -7,6 +7,7 @@ import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { LAYER_MOTION_TARGET } from './layerMotionWgsl.ts'
 import { startedRanked } from './stagePipelines.ts'
+import { heldLayerMotion } from './layerMotionHeld.ts'
 
 /** The motion's three culls as a program makes them (`startedRanked`), on the stand-in device. */
 const compiledOn = (device: GPUDevice) => {
@@ -109,4 +110,14 @@ test('a camera moving over layers that stand writes no matrix: the view alone, t
   // the larger one the targets are allocated at.
   assert.deepEqual([...moving.view!.subarray(16, 32)], IDENTITY, "the last image's view-projection")
   assert.deepEqual([...moving.view!.subarray(32, 36)], [8, 8, 0.125, 0.125])
+})
+
+test('the temporal pass turned off gives the motion target back at the next draw of the layers, and its bytes', () => {
+  const { image, rt } = layerMotionScene([layerAt(0)])
+  image()
+  assert.equal(rt.gpu.targetBytes, 16 * 16 * 4, 'made at the targets size, counted')
+  Object.assign(rt.gpu, { temporalLevel: 'off' })
+  image()
+  assert.equal(heldLayerMotion.get(rt.gpu)?.texture, undefined, 'given back')
+  assert.equal(rt.gpu.targetBytes, 0, 'its bytes too')
 })
