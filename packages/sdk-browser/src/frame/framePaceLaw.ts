@@ -260,7 +260,8 @@ type Refusal = NonNullable<NonNullable<NonNullable<TimeWindow['cadence']>['pace'
  * (`refreshes + 1`, its images put on the canvas the tick before the next frame; `refreshes` itself
  * where they go with their frames, not `slotted`), the delay holding the most room, the earlier ones
  * less (`leastIn`'s checks in its order, the margin `FRAME_MARGIN_MS`): `mean`, the frames' mean work
- * and the margin pass those refreshes; `script`, the main thread's mean (`fits`); `serial`, the
+ * and the margin pass those refreshes, the whole spacing not held on what it gives back
+ * (`wholeHolds`); `script`, the main thread's mean (`fits`); `serial`, the
  * frame's CPU read high then its GPU, in series, its late start (`lateBy`) and the margin pass the
  * delay's refreshes; `chained`, the GPU of `frames` frames in a row read high (`windowNeed`) and their
  * spare pass their refreshes and the room the first left. Where the law holds them, the pace keeps
@@ -287,16 +288,23 @@ export function refusalOf(
     needMs,
     haveMs,
   })
-  if (lacks(have, r.work + FRAME_MARGIN_MS)) return said('mean', r.work + FRAME_MARGIN_MS, have)
+  const own = r.work + FRAME_MARGIN_MS
+  // Past the refreshes with the margin, and with the present alone that a whole spacing asks.
+  if (lacks(have, own) && lacks(have, r.work + PRESENT_MS)) return said('mean', own, have)
   if (!fits(r, refreshes, period)) return said('script', r.cpuMean, have)
   const late = lateBy(r, refreshes, period),
     spare = spareOf(0, FRAME_MARGIN_MS),
     room = delay * period - late - r.cpu - r.gpu
   if (lacks(room, spare)) return said('serial', r.cpu + r.gpu + late + spare, delay * period)
-  for (let j = 1; j <= windows(period); j++)
-    if (windowNeed(r, j, room, period, FRAME_MARGIN_MS) > j * refreshes) {
-      const need = chained(r, j) + spareOf(j, FRAME_MARGIN_MS)
-      return said('chained', need, j * refreshes * period + room, j)
-    }
+  // The whole spacing weighed on what it gives back (`wholeHolds`), as `leastIn` weighs it first;
+  // refused there, the fraction's margin and runs.
+  if (!wholeHolds(refreshes, r, room, period, FRAME_MARGIN_MS)) {
+    if (lacks(have, own)) return said('mean', own, have)
+    for (let j = 1; j <= windows(period); j++)
+      if (windowNeed(r, j, room, period, FRAME_MARGIN_MS) > j * refreshes) {
+        const need = chained(r, j) + spareOf(j, FRAME_MARGIN_MS)
+        return said('chained', need, j * refreshes * period + room, j)
+      }
+  }
   return said(lateShare !== null && lateShare > 0 ? 'late' : 'kept', null, null)
 }
