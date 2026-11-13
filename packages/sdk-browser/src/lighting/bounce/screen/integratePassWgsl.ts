@@ -21,15 +21,13 @@ import {
   bindingTable,
 } from './screenProbeLayout.ts'
 
-/** The tile classification's bindings: the image's normals and flags, the light, rough specular and back it clears for the tiles of no lit pixel, the
+/** The tile classification's bindings: the image's normals and flags, the integrated light it clears for the tiles of no lit pixel, the
  *  list of the tiles each mode integrates and the workgroups of each mode's integration. */
 const TILE_TABLE = {
   params: [0, 'uniform'],
   normals: [1, 'float'],
   flags: [2, 'uint'],
-  light: [4, { store: F.light }],
-  rough: [5, { store: F.rough }],
-  back: [6, { store: F.back }],
+  integrated: [4, { store: F.integrated }],
   tiles: [7, 'buffer'],
   args: [8, 'buffer'],
 } as const
@@ -38,7 +36,7 @@ export const TILE_BINDINGS = bindingTable(TILE_TABLE)
 /** The classification of the overflow tiles' bindings (`tileShader` with `overflow`): the tile classification's, and the closure's region of the closure tiles' list (`closureRegionOf`), the tiles it classifies. */
 export const TILE_OVERFLOW_BINDINGS = bindingTable({ ...TILE_TABLE, overflow: [9, 'buffer-read'] })
 
-/** The integration's bindings: the image's normals and flags, the occlusion, the light, rough specular and back it writes, the probes' pixels, each tile's
+/** The integration's bindings: the image's normals and flags, the occlusion, the light with the rough specular and the back it writes, the probes' pixels, each tile's
  *  adaptive probes (their count, their list), their irradiance (with their extra ambient occlusion in its alpha, where they keep one), the share of their rays that move, their records and their filtered radiance, the blue noise, the
  *  lobes of the pixels, the tiles to integrate with the counts of each mode's (`args`), and the surfaces' base colour with metalness and emission with occlusion. */
 export const INTEGRATE_BINDINGS = bindingTable({
@@ -46,9 +44,7 @@ export const INTEGRATE_BINDINGS = bindingTable({
   normals: [1, 'float'],
   flags: [2, 'uint'],
   occlusion: [3, 'float'],
-  light: [4, { store: F.light }],
-  rough: [5, { store: F.rough }],
-  back: [6, { store: F.back }],
+  integrated: [4, { store: F.integrated }],
   pixels: [7, 'buffer-read'],
   header: [8, 'buffer-read'],
   indices: [9, 'buffer-read'],
@@ -137,9 +133,7 @@ const tileClassification = (overflow: boolean) =>
     ],
     `const SP_ARGS_WORDS:u32=${INTEGRATE_TILE_ARGS_WORDS}u;
 const SP_COUNTS_AT:u32=${INTEGRATE_TILE_COUNTS_AT}u;
-@group(0) @binding(${T.light}) var lightOut:texture_storage_2d<${F.light},write>;
-@group(0) @binding(${T.rough}) var roughOut:texture_storage_2d<${F.rough},write>;
-@group(0) @binding(${T.back}) var backOut:texture_storage_2d<${F.back},write>;
+@group(0) @binding(${T.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
 @group(0) @binding(${T.tiles}) var<storage,read_write> tileList:array<u32>;
 @group(0) @binding(${T.args}) var<storage,read_write> tileArgs:array<atomic<u32>,${INTEGRATE_TILE_ARGS_WORDS}>;
 var<workgroup> tileModes:atomic<u32>;
@@ -176,9 +170,7 @@ ${
   // The temporal pass reads a lit pixel's own cell alone, never one of a tile with no lit pixel, but
   // where the integration is downsampled: only there are the cells of an empty tile read, and cleared.
   if(inside&&SP_INTEGRATE_DOWNSAMPLE>1u){
-   textureStore(lightOut,vec2i(cell),vec4f(0.0));
-   textureStore(roughOut,vec2i(cell),vec4u(0u));
-   textureStore(backOut,vec2i(cell),vec4u(0u));
+   textureStore(integratedOut,vec2i(cell),vec4u(0u));
   }
   return;
  }
@@ -235,22 +227,21 @@ export const EVERY_POINT = 'integrateEvery'
  * mode has every branch. A workgroup a tile (`INTEGRATE_TILE_SIDE` cells on a side), a thread a cell, which lights the pixel it stands for
  * (`spIntegratePixel`: the cell itself where the integration is not downsampled): the
  * probes it reads give its light with the share of it that moves, its rough specular and its back (`spIntegrate`, under the open sky of its occlusion where the
- * setting applies the occlusion during the integration), written for the temporal pass to blend: the light, under the probes' extra ambient occlusion and the material's, and the share of it that moves in the first target, the rough
- * specular in the second, the back in the third, each an 11-11-10 word, at the cell's texel. A cell whose pixel is no lit surface is cleared.
+ * setting applies the occlusion during the integration), written for the temporal pass to blend in one texel of four words at the cell's
+ * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, and the share of it that moves,
+ * as half floats in the first two, the rough specular and the back, each an 11-11-10 word, in the last two. A cell whose pixel is no lit surface is cleared.
  */
 const integrateKernel = (classified: boolean, overflow: boolean) =>
   wgslBlock(
     `INTEGRATE_KERNEL(${classified}${overflow ? ', overflow' : ''})`,
     [overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT, makeFinite3],
-    `@group(0) @binding(${I.light}) var lightOut:texture_storage_2d<${F.light},write>;
-@group(0) @binding(${I.rough}) var roughOut:texture_storage_2d<${F.rough},write>;
-@group(0) @binding(${I.back}) var backOut:texture_storage_2d<${F.back},write>;
+    `@group(0) @binding(${I.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
 fn spIntegrateCell(cell:vec2u,mode:u32){
  if(any(cell>=spIntegrateSize())){return;}
  let at=vec2i(cell);
  let pixel=spIntegratePixel(cell);
  let s=spSurfaceAt(pixel);
- // @cut surface keep: if(s.z+s.P.x+s.N.y+select(0.0,1.0,s.lit||s.backface)<-1e30){textureStore(lightOut,at,vec4f(1.0));}
+ // @cut surface keep: if(s.z+s.P.x+s.N.y+select(0.0,1.0,s.lit||s.backface)<-1e30){textureStore(integratedOut,at,vec4u(1u));}
  var light=vec4f(0.0);
  var rough=0u;
  var back=0u;
@@ -261,10 +252,9 @@ fn spIntegrateCell(cell:vec2u,mode:u32){
   rough=read.rough;
   back=read.back;
  }
- // @cut integrated keep: if(light.x+light.w+f32(rough^back)<-1e30){textureStore(lightOut,at,vec4f(1.0));}
- textureStore(lightOut,at,vec4f(max(makeFinite3(light.rgb),vec3f(0.0)),light.a));
- textureStore(roughOut,at,vec4u(rough,0u,0u,0u));
- textureStore(backOut,at,vec4u(back,0u,0u,0u));
+ // @cut integrated keep: if(light.x+light.w+f32(rough^back)<-1e30){textureStore(integratedOut,at,vec4u(1u));}
+ let lit=max(makeFinite3(light.rgb),vec3f(0.0));
+ textureStore(integratedOut,at,vec4u(pack2x16float(lit.rg),pack2x16float(vec2f(lit.b,light.a)),rough,back));
 }
 ${
   classified

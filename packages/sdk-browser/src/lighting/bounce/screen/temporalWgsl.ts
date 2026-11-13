@@ -43,15 +43,14 @@ const PIXEL_BINDINGS = {
   shortOut: [22, { store: F.short }],
 } as const
 
-/** The temporal pass's bindings: the pixels', and what the integration of the probes left of each pixel — its light
- *  with the share of it that moves, its rough specular and its back (each the 11-11-10 word, `packLight`) —, and, where the integration is downsampled, the texel
- *  of it each pixel reads (`offsets`). */
+/** The temporal pass's bindings: the pixels', and what the integration of the probes left of each pixel — its light with the share of it that
+ *  moves, its rough specular and its back, one texel (`SCREEN_PROBE_FORMATS.integrated`) —, and, where the integration is downsampled, the texel
+ *  of it each pixel reads (`offsets`). Ten sampled textures, eleven with the offsets, which with the reflection group's five are the stage's
+ *  sixteen at the most; four storage textures, the words it writes (WebGPU's default four; seven with the short-range illumination's three). */
 export const TEMPORAL_BINDINGS = bindingTable({
   ...PIXEL_BINDINGS,
-  light: [9, 'float'],
-  rough: [10, 'uint'],
-  back: [11, 'uint'],
-  offsets: [14, { store: F.offsets, access: 'read-only' }],
+  integrated: [9, 'uint'],
+  offsets: [14, 'uint'],
 })
 
 const B = TEMPORAL_BINDINGS.at
@@ -226,7 +225,8 @@ fn spKeptGi(h:SpHistory)->vec3f{
 
 /** Where a pixel finds what the integration left of it: its own texel where the integration is not downsampled (`integrate` one), else the one of the four round it
  *  that its offset names (`downsampleBase`, the same cell the offset was picked from in `stochasticWgsl.ts`, the offset past it, held to the integration's texels) and whether the four could stand for it.
- *  The offsets are read as the storage they are written through, so that none of the stage's sixteen sampled textures is spent on them. */
+ *  The offsets are a sampled texture: the integration's light, rough specular and back in one texel left the room, and the stage's four storage textures are
+ *  the words it writes. */
 const spFreshAt = (integrate: number) =>
   wgslBlock(
     `spFreshAt(${integrate})`,
@@ -235,10 +235,10 @@ const spFreshAt = (integrate: number) =>
 struct SpFreshAt{texel:vec2i,valid:bool,}
 ${
   integrate > 1
-    ? `@group(0) @binding(${B.offsets}) var offsetsIn:texture_storage_2d<${F.offsets},read>;
+    ? `@group(0) @binding(${B.offsets}) var offsetsIn:texture_2d<u32>;
 fn spFreshLast()->vec2i{return (vec2i(sp.size.xy)+vec2i(${integrate - 1}))/vec2i(${integrate})-vec2i(1);}
 fn spFreshAt(at:vec2i)->SpFreshAt{
- let word=textureLoad(offsetsIn,at).r;
+ let word=textureLoad(offsetsIn,at,0).r;
  let texel=downsampleBase(at,${integrate})+vec2i(i32(word&1u),i32((word>>1u)&1u));
  return SpFreshAt(clamp(texel,vec2i(0),spFreshLast()),(word&4u)!=0u);
 }`
@@ -246,14 +246,18 @@ fn spFreshAt(at:vec2i)->SpFreshAt{
 }`,
   )
 
-/** What the integration left of a pixel: its light with the share of it that moves, its rough specular and its back. */
+/** What the integration left of a pixel at its texel \`texel\` (\`spFreshOf\`): its light with the share of it that moves, its rough specular and its
+ *  back, the four words of its one texel. */
 const spFresh = (integrate: number) =>
   wgslBlock(
     `spFresh(${integrate})`,
-    [spFreshAt(integrate)],
-    `@group(0) @binding(${B.light}) var lightIn:texture_2d<f32>;
-@group(0) @binding(${B.rough}) var roughIn:texture_2d<u32>;
-@group(0) @binding(${B.back}) var backIn:texture_2d<u32>;`,
+    [spFreshAt(integrate), unpackLight],
+    `@group(0) @binding(${B.integrated}) var integratedIn:texture_2d<u32>;
+struct SpFresh{light:vec4f,rough:vec3f,back:vec3f,}
+fn spFreshOf(texel:vec2i)->SpFresh{
+ let words=textureLoad(integratedIn,texel,0);
+ return SpFresh(vec4f(unpack2x16float(words.x),unpack2x16float(words.y)),unpackLight(words.z),unpackLight(words.w));
+}`,
   )
 
 /** The share a pixel's new sample takes of a history of `frames` (`spShareOf`, the engine's accumulation share, `accumulationShare`, of a history
@@ -322,9 +326,10 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  var pick=SpOcclusionPick(vec2i(0),vec2i(0),true);
  if(occluded){pick=spOcclusionCell(at,s,noise);}
  let fresh=spFreshAt(at);
- let freshLight=textureLoad(lightIn,fresh.texel,0);
- let freshRough=unpackLight(textureLoad(roughIn,fresh.texel,0).r);
- let freshBack=unpackLight(textureLoad(backIn,fresh.texel,0).r);
+ let integrated=spFreshOf(fresh.texel);
+ let freshLight=integrated.light;
+ let freshRough=integrated.rough;
+ let freshBack=integrated.back;
  // @cut fresh keep: if(freshLight.x+freshLight.w+freshRough.y+freshBack.z+f32(pick.cell.x+pick.moved.y)+select(0.0,1.0,fresh.valid)+dither+longest<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  let kept=spKeptOf(h);
