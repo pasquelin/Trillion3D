@@ -14,7 +14,14 @@ import { drawnBounds, type DrawnShape } from '../../../../sdk-core/src/world/geo
 /** A runtime primitive, the addresses its pages are held at until `served.release` lets them go,
  *  and, for a level cut, the triangles its roots draw (`RootTriangles`), what an assembly climbs
  *  from. */
-export type RuntimePrimitive = { primitive: Primitive; urls: string[]; roots?: RootTriangles }
+export type RuntimePrimitive = {
+  primitive: Primitive
+  urls: string[]
+  roots?: RootTriangles
+  /** The weights its skin named on joints its skeleton does not have, left out of its pages
+   *  (`PageCutPayload.unknownJoints`). */
+  unknownJoints?: PageCutPayload['unknownJoints']
+}
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
 export type HeldBox = Float64Array
@@ -117,7 +124,11 @@ export async function cutRuntimePrimitive(
   const cut = await cutPagesOffThread('cut', packed)
   const result = servePrimitive(cut, kind)
   if (cut.deformation) result.primitive.deformation = cut.deformation
-  return { ...result, ...(cut.roots && { roots: cut.roots }) }
+  return {
+    ...result,
+    ...(cut.roots && { roots: cut.roots }),
+    ...(cut.unknownJoints && { unknownJoints: cut.unknownJoints }),
+  }
 }
 
 /** What an assembly draws: faces, no line nor sprite (`drawnBounds`). */

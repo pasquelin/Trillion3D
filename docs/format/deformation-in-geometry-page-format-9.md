@@ -10,7 +10,9 @@ Joints, weights, morph deltas and simulation-source IDs behind a geometry page's
   moves it; zeros for a joint that moves none. A run-time cut measures its own the same way
   (`geometry-rust/src/runtime.rs`, `Reach`), and the engine grows a joint's ball by the bricks of
   voxels it carries when it joins them (`sdk-core/src/page/voxelReach.ts`). A weight on a joint the
-  skin does not have is left out of the pages and told (`SKIN_JOINT_UNKNOWN`).
+  skin does not have is left out of the pages and told (`SKIN_JOINT_UNKNOWN`), one rule
+  (`codec/encode/deformation.rs:leave_unknown_joints`) for a compiled skin — its skin of fewest
+  joints — and a run-time cut — the skeleton its mesh is drawn through, the request's `SKIN_JOINTS`.
 - `deformation.still`: of a skin that is not a soft body's, the box `[lo.x, lo.y, lo.z, hi.x, hi.y,
   hi.z]` of the vertices no weight surely moves — none normal: the blend leaves a vertex whose
   weights total zero where it lies, and a GPU may flush a subnormal one to zero —, where their pages

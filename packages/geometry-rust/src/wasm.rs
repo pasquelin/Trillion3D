@@ -37,9 +37,9 @@ pub const CUT_ORDERED: u32 = 1;
 /// The cut builds the coarser levels of a static surface (`runtime::Drawn::levels`).
 pub const CUT_LEVELS: u32 = 2;
 /// The layout of the answer, raised by every change of it.
-pub const CUT_VERSION: u32 = 4;
+pub const CUT_VERSION: u32 = 5;
 /// Words of the answer's header (`header`).
-pub const CUT_HEADER_WORDS: usize = 13;
+pub const CUT_HEADER_WORDS: usize = 15;
 /// Words of a page (`page`).
 pub const CUT_PAGE_WORDS: usize = 12;
 /// Words of a group (`group`).
@@ -58,7 +58,9 @@ pub const CUT_PART_FLOATS: usize = 9;
 /// Doubles of an assembly's placement: its part's rank, then its column-major matrix.
 pub const CUT_INSTANCE_FLOATS: usize = 17;
 
-/// The header's words: the version, then the count of each section.
+/// The header's words: the version, then the count of each section; then the weights the request's
+/// skin named on joints it does not have, left out (`Request::unknown`): the highest such joint
+/// plus one — 0 for none — and how many weights went.
 pub mod header {
     pub const VERSION: usize = 0;
     pub const PAGES: usize = 1;
@@ -73,6 +75,8 @@ pub mod header {
     pub const BALLS: usize = 10;
     pub const TARGETS: usize = 11;
     pub const STILL: usize = 12;
+    pub const UNKNOWN_JOINT: usize = 13;
+    pub const UNKNOWN_WEIGHTS: usize = 14;
 }
 
 /// A page's words: its corners, its geometry, its first corner in its draw order, its header's
@@ -133,6 +137,7 @@ pub unsafe extern "C" fn runtime_cut(request: u32, flags: u32, meta: u32) -> u32
         positions,
         attributes,
         deformation,
+        unknown,
         ..
     } = read_request(request);
     let drawn = Drawn {
@@ -144,7 +149,7 @@ pub unsafe extern "C" fn runtime_cut(request: u32, flags: u32, meta: u32) -> u32
         levels: flags & CUT_LEVELS != 0,
     };
     match cut(&drawn) {
-        Ok(cut) => held(meta, answer(&cut, &[])),
+        Ok(cut) => held(meta, answer(&cut, &[], unknown.as_ref())),
         Err(refusal) => refuse(meta, refusal.code),
     }
 }
@@ -189,7 +194,7 @@ pub unsafe extern "C" fn runtime_assembly(
             .map(|p| (p[0] as usize, std::array::from_fn(|k| p[1 + k])))
             .collect();
     match assemble((positions, indices, &attributes), &parts, &placed) {
-        Ok(assembled) => held(meta, answer(&assembled.cut, &assembled.parents)),
+        Ok(assembled) => held(meta, answer(&assembled.cut, &assembled.parents, None)),
         Err(refusal) => refuse(meta, refusal.code),
     }
 }
