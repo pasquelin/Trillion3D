@@ -175,4 +175,3 @@ export function acrossPasses(passes: readonly (PathNumbers | null)[]) {
   const replay = FLAGGING.filter((name) => (figures[name]?.spread ?? 0) > REPLAY_SPREAD)
   return { passes: read.length, figures, replay }
 }
-

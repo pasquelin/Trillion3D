@@ -54,8 +54,15 @@ test("a head's turn, longer than the canvas is wide, is cut in strokes that stay
   const strokes = turnStrokes(2108, VIEW)
   assert.equal(strokes.length, 2)
   assert.ok(onView(strokes))
-  assert.equal(strokes.reduce((sum, { from, to }) => sum + from - to, 0), 2108, 'the whole turn')
-  assert.equal(strokes.reduce((sum, { moves }) => sum + moves, 0), 120)
+  assert.equal(
+    strokes.reduce((sum, { from, to }) => sum + from - to, 0),
+    2108,
+    'the whole turn',
+  )
+  assert.equal(
+    strokes.reduce((sum, { moves }) => sum + moves, 0),
+    120,
+  )
   const edge = turnStrokes(1560, VIEW)
   assert.equal(edge.length, 2, 'a stroke keeps clear of both edges')
   assert.ok(onView(edge))

@@ -90,7 +90,10 @@ test('the fields beyond the figures are summarised by their path, the known ones
     image(2, 1025, { pace: { spacing: 3, cause: 'device' } }),
     image(3, 1050, { pace: { spacing: 3, cause: 'pace' } }),
   ]
-  const skips = [{ cause: 'waitsForDevice', n: 4 }, { cause: 'paced', n: 2 }]
+  const skips = [
+    { cause: 'waitsForDevice', n: 4 },
+    { cause: 'paced', n: 2 },
+  ]
   const frame = { ...timeWindow([]).frame, pace: { delay: 3 } }
   const windows = [timeWindow(paced, { skips, frame })]
   const { beyond } = pathNumbers(windows, SPAN)
