@@ -69,7 +69,9 @@ const still = (shadows: Shadows = CLASSIC): Inputs => ({
 })
 
 /** A sun set up frame after frame in one cache, each frame's lights marked rendered as the raster does: whether the
- *  frame drew it whole (`plan.uncachedDrawn`), its first level's flags, next-map flags and depths, and the plan. */
+ *  frame drew it whole (its entry uncached or invalidated as the raster takes it), its first level's flags, next-map
+ *  flags and depths, and the plan, whose `uncachedDrawn` is the settle's cause alone — never a frame whose map keeps
+ *  nothing (`keepsNothing`), as a still sun's moved frame is (`markVirtualShadowRendered`). */
 function sun(cache = new VsmCacheManager()) {
   let n = 0
   return (i: Inputs) => {
@@ -87,14 +89,14 @@ function sun(cache = new VsmCacheManager()) {
       { width: i.width, height: i.height, minScreenWidth: i.minScreenWidth },
       { ...mapsOf(i.shadows, n), moves: i.moves },
     )
+    const entry = clipmap.cacheEntry,
+      whole = entry.isUncached || entry.isInvalidated()
     const plan = { frameStamp: n++, uncachedDrawn: false, overflow: false, projectionCount: 1 }
-    markVirtualShadowRendered(plan as VsmFramePlan, [
-      { entry: clipmap.cacheEntry } as VsmLightAllocation,
-    ])
-    const level = clipmap.cacheEntry.mapCaches[0]
+    markVirtualShadowRendered(plan as VsmFramePlan, [{ entry } as VsmLightAllocation])
+    const level = entry.mapCaches[0]
     const { flags, lightViewToClip } = level.projectionData
     return {
-      whole: plan.uncachedDrawn,
+      whole,
       flags,
       keeps: level.nextMaps.flags,
       plan,
@@ -243,17 +245,18 @@ test('a still classic sun lets its shadows settle once a count read back late sa
     settles = createVsmViewSettles(() => ''),
     settle = settles.current
   const LATE = 3
-  const inFlight: { staging: GPUBuffer; pages: number }[] = []
+  const inFlight: { staging: GPUBuffer; pages: number; uncached: boolean }[] = []
   const unsettled: boolean[] = []
   for (let n = 0; n < 10; n++) {
-    const { plan, whole } = frame(still())
+    const { plan, whole, flags } = frame(still())
     noteVsmFrame(settle, n, plan as VsmFramePlan, 0, 0, true)
     const staging = {} as GPUBuffer
     stampVsmStats(settle, staging, n)
-    inFlight.push({ staging, pages: whole ? 64 : 0 })
+    // A map drawn uncached counts its pages apart, the version's alone (`VSM_COUNT_CLEARED_UNCACHED`).
+    inFlight.push({ staging, pages: whole ? 64 : 0, uncached: (flags & VSM_MAP_UNCACHED) !== 0 })
     if (inFlight.length > LATE) {
-      const landed = inFlight.shift()!
-      settles.land(landed.staging, landed.pages)
+      const { staging: landing, pages, uncached } = inFlight.shift()!
+      settles.land(landing, uncached ? 0 : pages, uncached ? pages : 0)
     }
     unsettled.push(vsmUnsettled(settle, true))
   }
