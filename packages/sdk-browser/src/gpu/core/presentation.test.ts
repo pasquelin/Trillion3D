@@ -255,3 +255,23 @@ test('a view placed on the canvas asks no image to put back while the present pr
   await pipelinesSettled(device)
   presenter.dispose()
 })
+
+test('a presenter closing after another configured its canvas leaves that one configured; the last closing withdraws it', () => {
+  let unconfigured = 0
+  const context = {
+    configure() {},
+    unconfigure: () => void unconfigured++,
+  }
+  const canvas = { width: 1, height: 1, getContext: () => context } as unknown as HTMLCanvasElement
+  const { device } = fakeDevice()
+  const first = createGpuPresenter(device, canvas),
+    second = createGpuPresenter(device, canvas)
+  first.dispose()
+  assert.equal(
+    unconfigured,
+    0,
+    "the canvas is the second presenter's: its context stays configured",
+  )
+  second.dispose()
+  assert.equal(unconfigured, 1)
+})
