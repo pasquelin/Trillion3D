@@ -40,10 +40,10 @@ test('the gaps kept read their median once five are, a gap misread moving it not
 
 test('the gaps kept are the work’s they were read beside: kept while it stands, dropped once its GPU mean moved past its spread', () => {
   const p = createFramePace()
-  Object.assign(p.reading, { gpuMean: 16.2, gpu: 16.4 })
+  Object.assign(p.reading, { gpuMean: 16.2, gpu: 16.3 })
   for (let k = 0; k < 5; k++) paceUntimed(p, 0.6)
   assert.equal(p.reading.untimed, 0.6)
-  // Within its spread — 0.2 ms high, an image's present at least —: the same work.
+  // Within its spread — 0.1 ms high, an image's present (0.25) at least —: the same work.
   p.reading.gpuMean = 16.4
   renewUntimed(p)
   assert.equal(p.reading.untimed, 0.6, 'kept whatever its age')
