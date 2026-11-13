@@ -169,7 +169,7 @@ export interface DiagnosticCapability {
  *  kept, by cause. @property taa-validity - The history held. @property taa-flicker - The flicker
  *  measure. @property taa-shading - The shading rejection, stage by stage.
  *  @property taa-reprojection - The reprojection's restarts. @property taa-motion - The motion the
- *  temporal analysis sees. @property taa-thin - The thin geometry detection.
+ *  temporal analysis follows. @property taa-thin - The thin geometry detection.
  *  @property taa-material-history - The responsiveness each pixel carries into the temporal analysis.
  *  @property surface-cache-albedo - The atlas of the cards' surfaces: their albedo.
  *  @property surface-cache-normal - The atlas: the normals the cards captured, in their frames.
@@ -270,9 +270,9 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   update applies.
  * @property taa-reprojection - Why each pixel's history restarts: red disoccluded, green
  *   disoccluded and filled with the occluder's motion, blue off the last screen.
- * @property taa-motion - The motion the temporal analysis sees at each pixel: red how far it moves
- *   to the flicker measure, green a pixel animation, blue the reprojection edge (white where the
- *   motion is flat).
+ * @property taa-motion - The motion the temporal analysis follows at each pixel: red how far the
+ *   vector its history follows moves it, in full from 16 render pixels an image, green a pixel
+ *   animation, blue the reprojection edge (white where the motion is flat).
  * @property taa-thin - The thin geometry detection at each pixel: red how far its history clamp
  *   relaxes, green a cluster hole region, blue the coverage history.
  * @property taa-material-history - The responsiveness each pixel carries into the temporal
@@ -482,7 +482,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'temporal',
     available: true,
     reason:
-      'The motion the temporal analysis sees at each pixel, raw: red how far it moves to the flicker measure, green a pixel animation, blue the reprojection edge, white where the motion is flat',
+      'The motion the temporal analysis follows at each pixel, raw: red how far the vector its history follows moves it, in full from 16 render pixels an image, green a pixel animation, blue the reprojection edge, white where the motion is flat',
   },
   'taa-thin': {
     group: 'temporal',
