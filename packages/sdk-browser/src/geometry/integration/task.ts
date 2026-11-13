@@ -19,6 +19,15 @@ import type { PageIntegrationPlan } from '../../../../sdk-core/src/page/integrat
  *  every card it ever made. */
 export const PAGE_SPECS_KEPT = 4096
 
+/** `key` made the one asked last of `kept`, given `value`: past `PAGE_SPECS_KEPT`, the one asked
+ *  longest ago goes — the runner's cards, and what the host knows the lane keeps, in one order. */
+export function askedLast<K, V>(kept: Map<K, V>, key: K, value: V) {
+  kept.delete(key)
+  kept.set(key, value)
+  if (kept.size > PAGE_SPECS_KEPT) kept.delete(kept.keys().next().value!)
+  return value
+}
+
 /**
  * Integration-contract task, once for both transports: the worker runs it on its thread, the
  * fallback runs it on the main thread, and both return the same answer.
@@ -30,20 +39,13 @@ export const PAGE_SPECS_KEPT = 4096
  */
 export function createPageIntegrationRunner() {
   const specsByUrl = new Map<string, Int32Array>()
-  /** The card of `url`, the one asked last: past the bound, the one asked longest ago goes. */
-  const asked = (url: string, specs: Int32Array) => {
-    specsByUrl.delete(url)
-    specsByUrl.set(url, specs)
-    if (specsByUrl.size > PAGE_SPECS_KEPT) specsByUrl.delete(specsByUrl.keys().next().value!)
-    return specs
-  }
   /** One plan, reused: the answer copies the buffers to their size to transfer them. */
   let plan: PageIntegrationPlan | undefined
 
   const run = (request: PageIntegrationRequest): PageIntegrationAnswer => {
     const started = cpuNow()
     const kept = request.specs ? new Int32Array(request.specs) : specsByUrl.get(request.url)
-    const specs = kept && asked(request.url, kept)
+    const specs = kept && askedLast(specsByUrl, request.url, kept)
     if (!specs)
       return {
         protocol: PAGE_INTEGRATION_PROTOCOL,
