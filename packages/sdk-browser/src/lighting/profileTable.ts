@@ -70,26 +70,33 @@ export function profileTable<P, F>(
  * What each owner — a material's record — holds, and the hook that gives it back when the record is
  * disposed, set once: `hold` gives back what the owner held before, so a hold taken first keeps a
  * record that stays on its profile on its row. The hook run twice, or once the owner holds nothing,
- * gives back nothing more.
+ * gives back nothing more; an owner the page lets go of, never disposed — a closed world's record —,
+ * gives back what it held as it is collected.
  */
 export function ownedHolds<H>(letGo: (held: H) => void) {
-  const owned = new WeakMap<object, { held: H; hook: () => void }>()
+  /** What an owner holds, apart from it: what the collector hands back names no owner. */
+  type Cell = { held: H }
+  const owned = new WeakMap<object, { cell: Cell; hook: () => void }>()
+  const collected = new FinalizationRegistry<Cell>((cell) => letGo(cell.held))
   return {
     /** Whether `owner` holds anything. */
     holds: (owner: object) => owned.has(owner),
     /** `held` now `owner`'s, what it held before given back. */
     hold(owner: { released: Set<() => void> }, held: H) {
       const before = owned.get(owner)
-      if (before) letGo(before.held)
-      const hook =
-        before?.hook ??
-        (() => {
-          const now = owned.get(owner)
-          if (!now) return
-          owned.delete(owner)
-          letGo(now.held)
-        })
-      owned.set(owner, { held, hook })
+      if (before) {
+        letGo(before.cell.held)
+        before.cell.held = held
+        return
+      }
+      const cell = { held }
+      const hook = () => {
+        if (!owned.delete(owner)) return
+        collected.unregister(owner)
+        letGo(cell.held)
+      }
+      owned.set(owner, { cell, hook })
+      collected.register(owner, cell, owner)
       owner.released.add(hook)
     },
   }

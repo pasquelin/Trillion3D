@@ -2,6 +2,7 @@
 // profile after profile keeps the rows its materials wear, never one for each profile it ever named.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { holdSubsurfaceProfile, registeredSubsurfaceProfiles } from './registry.ts'
 
 /** A material's record: what it gives back when it is disposed. */
@@ -42,4 +43,13 @@ test("a record's hook run twice gives its row back once: the other wearer keeps 
   assert.equal(registeredSubsurfaceProfiles().profiles[row - 1].meanFreePathDistance, 0.44)
   assert.equal(holdSubsurfaceProfile(record(), skin), row, 'still the row of the one wearing it')
   dispose(b)
+})
+
+test("a record the page lets go of, never disposed — a closed world's —, gives its row back as it is collected", async () => {
+  const row = (() => holdSubsurfaceProfile(record(), { meanFreePathDistance: 0.47 }))()
+  assert.equal(row, registeredSubsurfaceProfiles().profiles.length, 'the last row')
+  assert.ok(
+    await collectUntil(() => registeredSubsurfaceProfiles().profiles.length < row, 20, 5),
+    'its row freed, the table shrunk past it',
+  )
 })
