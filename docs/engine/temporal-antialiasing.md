@@ -119,13 +119,17 @@ again for it once and the history restarts there (`drawnWork`).
   grid read bilinearly there — the transition between kept and rejected history is smoother —, held
   half a grid texel inside this image's grid; the history update at the pixel's texel and at the one
   the reprojection field sends it to, the least of the two; the bits (`REJECTION_BITS`) of the grid
-  texel holding it, never interpolated.
+  texel holding it, never interpolated. The bilinear read blends the words of one history only:
+  where the grid texels it reads are some resurrected and some not (one gather of their bits), the
+  texel takes its own grid texel's words, those of the history it takes.
 
 Against the analysis on the render texels it replaces, the image differs by design in five ways:
 the shading and flicker histories are no longer stored and requantized between the reprojection and
 the analysis; the anti-aliaser tests aliasing on the texel's own 3×3 LDR lumas; the analysis pools
 2 × 2 texels, its rejection the wider for it; the passes after it read the grid bilinearly; and a
-texel restarts, or is resurrected, by its own reprojection word. On the render texels (the step 1)
+texel restarts by its own reprojection word, a quad being resurrected only where its four texels
+restart alike, all or none (`quadRestartsAlike`) — a quad whose texels restart apart keeps the last
+image's rejection, its restarting texels restarting. On the render texels (the step 1)
 only the first two apply. On the grid proofs' scene (a tile on a ground, an image of 96 × 96 pixels,
 `analysisGridPage.ts`): at the step 1 a still view is equal to the bit and a pan differs by up to 26
 code values of 255 on up to 8 % of its pixels; at the step 2 the first five images are equal, then a
@@ -183,8 +187,8 @@ render texels at the step 2, are only read; the tile's neighbourhood wraps past 
    texel is closer to it and rejected below a half;
 4. writes this image's shading history, the rejection (an analysis view's words in its place) with its
    bits — the resurrection frame holds the history better, rejected below a quarter —, and the
-   reprojection of the resurrected pixels: each render texel of a resurrected quad whose own
-   reprojection word restarts it, the others keeping the last image's history.
+   reprojection of the resurrected pixels: each render texel of a resurrected quad, at its own
+   depth.
 
 It binds four storage textures. The spatial anti-aliaser browses a render texel whose history is
 rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas
@@ -223,7 +227,22 @@ rejects may take its history from a kept frame. Resurrected when:
 - its rejection is better by more than 0.1.
 
 Resurrected pixels take that frame's reprojection vector, jacobian and colour; the decision is the
-analysis grid's, each render texel of a resurrected quad taking its own vector and jacobian.
+analysis grid's, each render texel of a resurrected quad taking its own vector and jacobian. A pixel
+applies the words measured of the history it takes, never the resurrected frame's to the last
+image's history, nor the last image's to the resurrected frame's:
+
+- on the grid of 2 × 2 a quad is resurrected only where its four texels restart alike: none (an
+  object come back in front of what was seen meanwhile, a limb swinging back) or all (a
+  disocclusion); a quad whose texels restart apart keeps the last image's rejection, its
+  restarting texels restarting;
+- the update sends every texel of a resurrected quad to that frame, and blends the grid's words
+  bilinearly only among grid texels all resurrected or none (`analysisAt`).
+
+Where it showed: `taa-validity` holds the resurrected frame's validity from the first image a pixel
+is resurrected (white at once where that frame was whole), and `taa-rejection` the resurrected
+frame's rejection there. The views 4 to 9 (`taa-flicker` to `taa-material-history`) run the
+analysis on the render texels (the step 1) and restart the history: they never show what the grid
+of 2 × 2 decides for the page's own image.
 
 ## The reprojection field
 

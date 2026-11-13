@@ -391,8 +391,11 @@ const resurrectText = (rows: LaneRows, { F }: RejectionTypes) => ` if(resurrecti
    let otherHistory=annihilateToGuideW3(exposedOther,exposedInput,otherBoxes.first);
    var none:array<${F},${rows}>;
    let fromOther=measureRejection(exposedInput,otherInput,otherHistory,none,none,false,flickerOn);
+   // A quad whose texels restart apart is not resurrected: the update sends each texel of a
+   // resurrected quad to that frame, and a texel that keeps the last image's history must keep the
+   // last image's rejection.
    for(var r=0;r<${rows};r++){
-    resurrect[r]=closer[r]&&fromOther.blend[r]-blend[r]>${wgslF32(BETTER_BY)}&&inner[r];
+    resurrect[r]=closer[r]&&fromOther.blend[r]-blend[r]>${wgslF32(BETTER_BY)}&&inner[r]&&quadRestartsAlike(pixel[r]);
     if(resurrect[r]){blend[r]=fromOther.blend[r];clampBlend[r]=fromOther.clampBlend[r];}
    }
   }
@@ -415,12 +418,12 @@ const outputsText = (
  for(var r=0;r<${rows};r++){
   if(!writes[r]){continue;}
   let g=place[r];
-  // A resurrected quad's render texels whose own word restarts them take that frame's reprojection;
-  // the others keep the last image's (\`resolveWgsl.ts\`). At the step 1 the quad is the texel.
+  // Each render texel of a resurrected quad takes that frame's reprojection, at its own depth
+  // (\`resolveWgsl.ts\`). At the step 1 the quad is the texel.
   if(resurrect[r]){
    for(var k=0;k<STEP*STEP;k++){
     let t=quadCorner(g)+vec2i(k%STEP,k/STEP);
-    if(any(t>=vec2i(view.render.xy))||(STEP!=1&&!isRestarted(textureLoad(reprojected,t,0).r))){continue;}
+    if(any(t>=vec2i(view.render.xy))){continue;}
     let field=resurrectionField(screenOfTexel(t),closestDepthOf(t));
     textureStore(fieldOut,t,${FIELD_LAYERS.vector},vec4u(encodeVector(field.vector),0u,0u,0u));
     if(view.fraction.w!=0.0){textureStore(fieldOut,t,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));}
@@ -492,9 +495,14 @@ const entryText = (
  *   `CLOSER_SUM`, more than `CLOSER_MORE_THAN` texels of the 3×3 hold so, the texel is not off its screen
  *   and its material asks no restart; where some written texel of the workgroup is closer and
  *   rejected below `NOT_GOOD_ENOUGH`, the resurrected frame's rejection is measured too, and a texel
- *   closer to it whose rejection it betters by `BETTER_BY` is resurrected: its rejection, clamp's
- *   lift, history and reprojection — the vector and, where the level reprojects by the field
- *   (`view.fraction.w`), the jacobian of the reprojection to that frame — are that frame's.
+ *   closer to it whose rejection it betters by `BETTER_BY` is resurrected — on the grid of 2×2
+ *   only a quad whose four texels restart alike, all or none (`quadRestartsAlike`) —: its
+ *   rejection, clamp's lift, history and the reprojection of each of its render texels — the
+ *   vector and, where the level reprojects by the field (`view.fraction.w`), the jacobian of the
+ *   reprojection to that frame — are that frame's. The history update sends every render texel of
+ *   a resurrected quad to that frame, so the words it applies are always those of the history it
+ *   takes: a quad whose texels restart apart keeps the last image's rejection, its restarting
+ *   texels restarting.
  * - The shading history for the next image (`keptGuide`, `guideWgsl.ts`): in a perception space, in
  *   32 bits, the image blended with the history the pixel keeps at the rejection's blend factor — at
  *   least the factor a whole history takes the image at, in full where the history is rejected or
