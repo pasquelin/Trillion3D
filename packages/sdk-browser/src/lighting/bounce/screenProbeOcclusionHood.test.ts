@@ -32,7 +32,7 @@ test('the occlusion’s neighbourhood weighs its texels by the surface they stan
     },
     spDepthOf: () => 10,
   })
-  const [mean, deviation] = spOcclusionHood({ cell: [10, 10], moved: [0, 0], valid: true }, [1, 1, 0], floor(10, 10))
+  const [mean, deviation] = spOcclusionHood({ cell: [10, 10], moved: [0, 0], valid: true }, [1, 1], floor(10, 10))
   assert.ok(Math.abs(mean![3]! - 0.8) < 1e-3, `the floor's own mean: ${mean![3]} (all nine: 0.57)`)
   assert.ok(deviation![3]! < 1e-3, `and no spread: ${deviation![3]}`)
 })
