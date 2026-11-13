@@ -6,8 +6,8 @@ use crate::dag::{
     build_dag, DagAttributes, DagBuild, DagCluster, DagGroup, DagStrategy, GroupTally,
 };
 use trillion3d_math::vector::vec3::point;
-use trillion3d_page_codec::cut::reach::Balls;
 use trillion3d_math::vector::vecn::{length, sub};
+use trillion3d_page_codec::cut::reach::Balls;
 
 /// Two triangles per quad of an `nx × ny` grid, corners named by `vertex(x, y)`: the one
 /// quad split every grid fixture of the crate shares.
