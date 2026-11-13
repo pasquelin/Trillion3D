@@ -52,9 +52,10 @@ they answer an opaque pixel's; elsewhere, and in the views of the maps, every ta
 the test answers, its share is the taps', to the bit (`trace/edgeTest.test.ts`,
 `tests/gpu/lighting/shadow-edge.gpu.ts`, `tests/gpu/vsm/blend-edge.gpu.ts`).
 
-The window is a fifth to a tenth of a pixel wide, so a sun of no ray draws an edge as hard as a
-pixel at every distance from its occluder; the sun's disk (its `angularRadius`) softens it in
-proportion to that distance, hard at the contact. The projection keeps each sun's occluder distance
+A texel is a third to two thirds of a pixel (the clipmap's level follows the screen), so a sun of no
+ray draws an edge one to two pixels wide at every distance from its occluder; the sun's disk (its
+`angularRadius`) widens it in proportion to that distance, by several pixels under a building or a
+tree, hard at the contact. The projection keeps each sun's occluder distance
 past its layer of the mask (`projection/projectionEntryWgsl.ts`, `frame/vsmMask.ts` `occluders`), and
 before the lighting reads the mask a pass draws that penumbra in the screen
 (`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says): for each
@@ -62,5 +63,5 @@ pixel near an edge, a search over a spiral out to a tile's width averages the di
 shadowed pixels of its plane whose penumbra reaches it, the penumbra's half width across the light is
 that mean times the tangent of the sun's angular radius, and the share is the mean over that disk
 across the light, read on the receiver's plane alone. A disk under half a pixel leaves the edge as
-the filter drew it; nothing in it is random. Without it the jittered pixels read an edge finer than
-they are, which crawls along every shadow and breaks a wire's or a branch's thin shadow into dots.
+the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a
+wire's or a branch's thin shadow, as sharp as the geometry's, a step that crawls along them.

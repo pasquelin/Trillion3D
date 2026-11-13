@@ -89,7 +89,7 @@ receiver's plane (depth with the normal), the normal, the shadow value. Pixels w
 ## The penumbra of a sun of no ray
 
 Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's default), their filtered read draws an
-edge as hard as a pixel; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
+edge one to two pixels wide; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
 every shadow laid before the denoise, whatever `shadowDenoise` says (`vsm/denoise/penumbraWgsl.ts`, the pass
 `vsm.denoise` on the tiles of `vsm.denoise.tiles`): its half width across the light the mean occluder distance of the
 shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
