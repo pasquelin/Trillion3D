@@ -229,8 +229,10 @@ test('the noise’s Voronoi is the same bit for bit: a minimum takes its cells i
         bits[0] = noise.mgNoise(v, 1.7, quality, kind, turbulence, 3, -1, 1, 2, 0.01, tiling, 8)
         for (const word of words) hash = Math.imul(hash ^ word, 0x01000193) >>> 0
       }
-  // The digest of every function at each quality, the search taken in the order it took before it
-  // followed the reference's: the same at qualities 1, 2 and 4 — quality 3's, its cells numbered by
-  // an integer division this runner took as a double's then, is proven above against the reference.
-  assert.equal(hash.toString(16), 'acdca392')
+  // The digest of every function at each quality, the same whatever order the search takes its cells
+  // in (a minimum). Retaken when the runner came to divide integers as WGSL does (5023cfe17a: `k/3u`,
+  // the lattice edge's axis in `noiseWgsl.ts`, truncated where it was a double's quotient) and to round
+  // a half to the even (4299fcc600): `noiseWgsl.ts` unchanged since 7fafcc1fa1, the values now those
+  // the GPU computes.
+  assert.equal(hash.toString(16), '6bf2d19a')
 })
