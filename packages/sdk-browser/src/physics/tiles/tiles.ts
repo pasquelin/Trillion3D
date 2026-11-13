@@ -11,6 +11,7 @@ import { createResidentTiles } from './tileResident.ts'
 import { TileSchedule } from './tileSchedule.ts'
 import { cookedPhysics } from '../cooked/cookedReads.ts'
 import { isModel, locate, placedOf, tilePose, type Model, type Placed } from './tilePlace.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** An open model's opening: its tiles, empty until its file lands, and the abort its leaving lets
  *  go of its file's read by — one back while it was on its way lands once, the later. */
@@ -168,7 +169,7 @@ export function createTileStreamer(
   const open = (model: Model) => models.set(model, openModel(parts, model, invalidate, failed))
   /** Everything `model` holds out: its tiles, their shapes let go of, and its declared bodies. */
   const drop = (model: Model, { placed, abort }: TileOpening) => {
-    abort.abort()
+    abort.abort(ABANDONED)
     placed.forEach(resident.remove)
     declared.forget(model)
   }
