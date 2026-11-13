@@ -48,7 +48,7 @@ export const velocityOf = (
  *  none of it. */
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.gpu.temporal || readsVelocity(rt))
-    askVelocityProgram(device, tessellationWanted(rt), velocityWpo(rt.vis.rasters))
+    askVelocityProgram(device, tessellationWanted(rt), velocityWpo(rt.vis.rasters.offsets))
 }
 
 /**
@@ -82,7 +82,9 @@ export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
     wanted = taa || readsVelocity(rt)
   const velocity =
     gpu.velocity ??
-    (wanted && gpu.device ? velocityOf(gpu, gpu.device, velocityWpo(rt.vis.rasters)) : undefined)
+    (wanted && gpu.device
+      ? velocityOf(gpu, gpu.device, velocityWpo(rt.vis.rasters.offsets))
+      : undefined)
   if (!velocity) return
   if (velocity.active && !wanted) velocity.release()
   velocity.active = wanted

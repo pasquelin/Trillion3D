@@ -1,4 +1,3 @@
-import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
@@ -9,12 +8,13 @@ import { VELOCITY_ATLAS } from './inputs.ts'
 const VELOCITY_SAMPLE = SHADOW_COLOR_SAMPLE_WGSL
 
 /**
- * The offsets the velocity passes hold: those the session's surfaces wear (`GraphRasters.offsets`),
- * on the numbers the velocity passes bind the surfaces' records, the normal atlas, the graph frame
- * and the colour atlas at (`VELOCITY_INPUT_BINDINGS`), where they place a pixel's triangle.
+ * The offsets the velocity passes hold: `offsets`, those the session's surfaces wear
+ * (`GraphRasters.offsets`), on the numbers the velocity passes bind the surfaces' records, the
+ * normal atlas, the graph frame and the colour atlas at (`VELOCITY_INPUT_BINDINGS`), where they place
+ * a pixel's triangle.
  */
-export const velocityWpo = (rasters: GraphRasters): WpoSet => ({
-  programs: rasters.offsets,
+export const velocityWpo = (offsets: WpoSet['programs']): WpoSet => ({
+  programs: offsets,
   table: AT.material,
   normals: AT.normals,
   frame: AT.frame,

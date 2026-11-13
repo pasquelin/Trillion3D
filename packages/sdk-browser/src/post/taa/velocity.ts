@@ -4,7 +4,8 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
+import { velocityWpo } from './velocityWpo.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createLayer } from '../filters/sizedImage.ts'
@@ -34,19 +35,15 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
  * displaced surface and, made only for the images that draw some (`tessellationWanted`), the one that
  * solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`). A scene whose surfaces' offsets move
  * vertices (`wpo`) has a program that places a pixel's triangle on them, and a layout that binds the
- * records of those surfaces. Each is held by the list of offsets it was made for, weakly — the
- * session's (`GraphRasters.offsets`), which it names from image to image —: an edit that gives the
- * session another list lets this one's program go; the plain one's (`NO_WPO`) is the device's.
+ * records of those surfaces, on the velocity passes' bindings (`velocityWpo`). Each is held by the
+ * list of offsets it was made for, weakly — the session's (`GraphRasters.offsets`), which it names
+ * from image to image —: an edit that gives the session another list lets this one's program go;
+ * the plain one's, of the empty list every session of no offset shares, is the device's.
  */
-const velocityPrograms = oncePerDevice(
-  () => new WeakMap<WpoSet['programs'], ReturnType<typeof makeProgram>>(),
+const velocityPrograms = oncePerDeviceKey((device: GPUDevice, offsets: WpoSet['programs']) =>
+  makeProgram(device, velocityWpo(offsets)),
 )
-function velocityProgram(device: GPUDevice, wpo: WpoSet) {
-  const held = velocityPrograms(device)
-  let made = held.get(wpo.programs)
-  if (!made) held.set(wpo.programs, (made = makeProgram(device, wpo)))
-  return made
-}
+const velocityProgram = (device: GPUDevice, wpo: WpoSet) => velocityPrograms(device, wpo.programs)
 
 function makeProgram(device: GPUDevice, wpo: WpoSet) {
   const layout = device.createBindGroupLayout({
