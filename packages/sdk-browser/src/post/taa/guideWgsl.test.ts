@@ -1,11 +1,12 @@
 // The shading history the shading rejection keeps (`guideWgsl.ts`), run in JavaScript from the
 // shipped text: where its rounding draws, that the rounding averages to the value, that a constant
-// input brings it to the two grid points around it and keeps it there, and that the 16-bit program
-// keeps it in 32 bits. The draw is an integer hash of the point the program hands `frameRandom` (the
-// shader's own hash multiplies 32-bit words a run in doubles does not wrap); the store's rounding is
-// made here as the target makes it.
+// input brings it to the two grid points around it and keeps it there, that a half float target is
+// handed a half float, and that the 16-bit program keeps it in 32 bits. The draw is an integer hash
+// of the point the program hands `frameRandom` (the shader's own hash multiplies 32-bit words a run
+// in doubles does not wrap); the store's rounding is made here as the target makes it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
@@ -44,9 +45,9 @@ const stored = (format: GuideFormat, value: number[]) =>
 /** The linear exposed colour whose perceptual value is `g` (`perceptualToLinear`). */
 const linearOf = (g: number) => (0.17 * g) / (1 - g)
 
-/** The guide of `format` as the program keeps it at grid texel `g` in image `image` (the noise
- *  clock's rank): what its target holds of `keptGuide`'s value. */
-const keeperOf = (format: GuideFormat) => {
+/** The value the program of `format` hands its target at grid texel `g` in image `image` (the noise
+ *  clock's index): `keptGuide`'s. */
+const keptOf = (format: GuideFormat) => {
   const view = { jitter: [0, 0, 0, 0] }
   const { keptGuide } = shaderRun<{
     keptGuide: (input: number[], history: number[], taken: number, g: number[]) => number[]
@@ -59,8 +60,15 @@ const keeperOf = (format: GuideFormat) => {
   })
   return (input: number[], history: number[], taken: number, g: number[], image: number) => {
     view.jitter = [0, 0, image, image % 8]
-    return stored(format, keptGuide(input, history, taken, g))
+    return keptGuide(input, history, taken, g)
   }
+}
+
+/** The guide of `format` as the program keeps it: what its target holds of `keptOf`'s value. */
+const keeperOf = (format: GuideFormat) => {
+  const kept = keptOf(format)
+  return (input: number[], history: number[], taken: number, g: number[], image: number) =>
+    stored(format, kept(input, history, taken, g, image))
 }
 
 test('the shading history rounds by a draw of its own grid texel and image: the same place of two workgroups rounds apart, and a texel’s rounding averages to the value', () => {
@@ -123,6 +131,20 @@ test('a constant input brings the shading history from eight steps away to the t
           )
       }
     }
+  }
+})
+
+// WGSL leaves the rounding of a conversion to a narrower float to the device: the program cuts the
+// value itself, so a half float target holds what it is handed, on every device.
+test('the half float history is handed to its target as a half float already, rounded by its own draw', () => {
+  const kept = keptOf('rgba16float')
+  // Levels across six binades, at fractions of a step that differ from one to the next.
+  for (let n = 0; n < 256; n++) {
+    const level = 0.02 + (0.97 * n) / 256
+    const value = kept(Array(3).fill(linearOf(level)), [0.5, 0.5, 0.5], 1, [n, 3], n + 1)
+    value.forEach((v, c) =>
+      assert.equal(fromHalf(toHalf(v)), v, `level ${level}, channel ${c}: ${v} is no half float`),
+    )
   }
 })
 
