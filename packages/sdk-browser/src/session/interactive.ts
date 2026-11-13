@@ -14,15 +14,23 @@ type LoopWiring = Omit<ResizeWiring, 'scheduler'>
  *  the loop draws nothing until the last one asks the view back. */
 type Captures = { count: number }
 
+/** The least time between two failures said: one whose words change at every frame is said at
+ *  this pace, never at the display's. */
+const FAILURE_SAID_MS = 1000
+
 /** What a failed frame says — on the console, to the page as an uncaught error is, so its own
  *  watcher can name it, and as a failure the view survived (`degraded`) —, once while the same
- *  failure repeats: a frame that fails at every tick says it once. The loop goes on. */
+ *  failure repeats, and another no sooner than `FAILURE_SAID_MS` after: a frame that fails at every
+ *  tick says it once. The loop goes on. */
 function frameFailures(view: Window, events: ExplorerEmitters) {
-  let last: string | undefined
+  let last: string | undefined,
+    saidAt = -Infinity
   return (error: unknown) => {
-    const said = String(error)
-    if (said === last) return
+    const said = String(error),
+      now = performance.now()
+    if (said === last || now - saidAt < FAILURE_SAID_MS) return
     last = said
+    saidAt = now
     console.error('[trillion3d] A frame failed; the next one draws again', error)
     view.reportError?.(error)
     events.emit({
@@ -39,8 +47,6 @@ function frameFailures(view: Window, events: ExplorerEmitters) {
   }
 }
 
-/** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
- *  is on its way, or the engine holds it to measure the display. */
 /** Whether the loop holds its frame: a capture in flight, a family the frame draws with on its
  *  way, or a wait for pages drawing its images (`familyUse.ts`): not drawn, nor stepped. */
 const held = (runtime: SessionRuntime, captures: Captures) =>
@@ -59,6 +65,8 @@ function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
   original.onFrame?.(metrics)
 }
 
+/** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
+ *  is on its way, or the engine holds it to measure the display. */
 function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boolean) {
   const { view, runtime, fail } = loop
   return createExplorerFrameScheduler({

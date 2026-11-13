@@ -55,7 +55,8 @@ export function createExplorerFrameScheduler(inputs: {
     const answer = inputs.pending()
     // Handled now, consumed behind the feedbacks asked before it: a failure is said in turn too.
     answer.catch(() => {})
-    consumed = consumed.then(() => answer.then(answered, failed))
+    // A failure said that throws leaves the chain whole: the feedbacks after it are still consumed.
+    consumed = consumed.then(() => answer.then(answered, failed)).catch(() => {})
   }
   function draw() {
     frame = undefined
