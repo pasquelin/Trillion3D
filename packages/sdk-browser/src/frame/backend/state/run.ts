@@ -209,6 +209,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  frames (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`): made at the first image the
    *  device takes. */
   deviceAccount?: DeviceAccount
+  /** While the slot sends a frame's part held for it (`../../loop/slot.ts` `sendPart`): its script
+   *  ran when the frame was drawn, so the device account begins its work at the tick that sends it
+   *  (`deviceTook`'s `sent`). */
+  sendingHeld?: boolean
   /** The tick of the loop's frame drawn after that tick's rendering update, its image dated there
    *  for its slot once the frame begins (`../../loop/interactiveFrame.ts` `drawsAfterUpdate`);
    *  NaN, none owed. Set at the first such frame. */
