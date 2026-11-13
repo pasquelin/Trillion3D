@@ -2279,6 +2279,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'blend responsiveness',
     'Marks where the transparents ask the temporal filter to follow them faster; rises with the transparent pixels.',
   ),
+  'pass.blend layers motion': word(
+    'blend layers motion',
+    'Draws the motion each transparent layer moved by, which the temporal filter lets a pixel’s history follow; rises with the transparent pixels.',
+  ),
   'pass.alpha holdout start': word(
     'alpha holdout start',
     "Starts the holdout target from the lit image's alpha; rises with the render size.",
