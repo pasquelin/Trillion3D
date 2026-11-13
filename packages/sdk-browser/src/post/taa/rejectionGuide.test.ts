@@ -7,11 +7,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { codeStepOf, DISPLAY_STEP_ERROR, quantizationError } from './colorSpaceWgsl.ts'
+import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import {
   GUIDE_FORMATS as FORMATS,
   type GuideFormat,
   gridStepAt as stepAt,
+  guideErrorOf as storeError,
 } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import { FILTERING_WEIGHT } from './rejectionShared.ts'
@@ -127,15 +128,6 @@ const uniformBlend = (
   })
   const column = (m: number) => Array.from({ length: LANE_ROWS_GUARANTEED }, () => [m, m, m])
   return heldMeasured(column(input), column(history), NONE, NONE, false).blend[0]
-}
-
-/** The history's error the measure widens by (`guideErrorWgsl`), as its literals hold it. */
-const storeError = (format: GuideFormat, m: number) => {
-  const step = Math.fround(codeStepOf(format)),
-    relative = quantizationError(format)
-  return format === 'rgb10a2unorm'
-    ? step * (2 * Math.sqrt(m) + step)
-    : Math.fround(relative * (2 + relative)) * m
 }
 
 test('without the history’s error the measure is the one before it, bit for bit, and with it the factor less the store’s share', () => {
