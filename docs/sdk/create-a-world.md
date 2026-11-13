@@ -264,9 +264,16 @@ engine gave them, the time's with the options its reader was opened with (the wh
 last read while the panel was open, kept once it is folded, `null` before one), and `report` the
 windows of the last minute (`why`, `time`, oldest first) with the page's address (`url`), the
 world read (`world`: its place among the page's), the readers' state, a fault, the instruments the
-build lacks (`missing`) and what was asked (`schema: 'trillion3d-stats/2'`: a `bound` names what was
-counted, where `/1` said `pacing` for whatever neither processor held), which the download
-saves. A reset or another world chosen empties them.
+build lacks (`missing`), what was asked, and what the world read draws at (`quality`, `null` for a
+world with none, read as the report is made: no frame reads it): its `preset` as
+`world.quality.preset` says it (a preset's name, `auto`, or `custom` once a group the page set
+departs from it), each group's level (`groups`, every group in the engine's order), what the
+hardware benchmark found (`hardware`, `null` while none is known: a named preset reads none), the
+resolution asked (`resolution`: `mode`, `scale` `null` where the mode's own, `dynamic`, `standard`
+for the engine's own) and the last image's `render` size and scale (`null` before one; a dynamic
+resolution moves them from image to image) — `schema: 'trillion3d-stats/3'`, where `/2` held no
+`quality` and `/1` said `pacing` for whatever neither processor held where a `bound` now names what
+was counted —, which the download saves. A reset or another world chosen empties the windows.
 
 **Why each image.** `const why = await world.diagnostic.why.open()` loads its reader with the
 diagnostics family, then records every image of every view, across the sessions the world opens,
