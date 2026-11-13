@@ -91,8 +91,9 @@ test('images the account never took, or more than it keeps, are on the device ti
   const a = createDeviceAccount()
   readDevice(a, 2, 0, true, COSTS)
   assert.equal(a.running, 2, 'a count raised by no image the device took')
+  // Nine images, each on an idle device by its tick, all but the last ended by the account at 30.
   const many = sevenLate()
-  for (let i = 0; i < 9; i++) deviceTook(many, (20 + i) * P, true)
+  for (let i = 0; i < 9; i++) deviceTook(many, (20 + i) * P, false)
   readDevice(many, 9, 30 * P, true, COSTS)
   assert.equal(many.running, 9, 'nine awaited, eight kept')
 })
