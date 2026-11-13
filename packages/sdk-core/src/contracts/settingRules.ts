@@ -519,6 +519,9 @@ let settingsEpoch = 0
 /** Each tracked context's revision (`trackSettings`): the epoch of the last write that changed its
  *  settings, in a cell a context read over it shares. */
 const revisions = new WeakMap<object, { written: number }>()
+/** Each tracked context held weakly, by one reference made as it is tracked: what a stamp names it
+ *  by (`Stamp.options`), so a stamp moved to it makes nothing and two stamps of it hold the same. */
+const tracked = new WeakMap<object, WeakRef<object>>()
 /**
  * Names that a write changed the settings of the tracked context `options`: the epoch moves —
  * stamped readings are read again —, and the revision of `options` and of the contexts read over it,
@@ -541,6 +544,7 @@ export function settingsWritten(options: object) {
 export function trackSettings<T extends object>(options: T, over?: object) {
   const revision = over ? revisions.get(over) : { written: 0 }
   if (revision) revisions.set(options, revision)
+  if (revision && !tracked.has(options)) tracked.set(options, new WeakRef(options))
   return options
 }
 
@@ -549,8 +553,10 @@ export function trackSettings<T extends object>(options: T, over?: object) {
  *  What a derived value is held against. */
 export const settingsRevision = (options: object) => revisions.get(options)?.written ?? NaN
 
-/** What a stamped object was last read from: its rules, its options and the epoch. */
-type Stamp = { rules: SettingRules | undefined; options: object | undefined; epoch: number }
+/** What a stamped object was last read from: its rules, its options and the epoch. The options are
+ *  held weakly (`tracked`): a reader's object lives as long as its module, and the context it was
+ *  last read from is a session's, which a disposed world gives up. */
+type Stamp = { rules: SettingRules | undefined; options: WeakRef<object>; epoch: number }
 const stamps = new WeakMap<object, Stamp>()
 
 /** One setting's value, whatever its kind. */
@@ -591,18 +597,19 @@ function readStamped<T extends SettingRules>(
   into: SettingValues<T>,
 ) {
   const stamp = stamps.get(into)
-  if (stamp?.rules === rules && stamp.options === options && stamp.epoch === settingsEpoch)
+  if (stamp?.rules === rules && stamp.options.deref() === options && stamp.epoch === settingsEpoch)
     return false
   // `into` is about to be overwritten: no stamp may vouch for it until it is read whole (a refusal
   // midway, or a reading of a context not tracked, leaves it as no stamped reading).
   if (stamp) stamp.epoch = NaN
   resolveSettingsInto(rules, options, into)
-  if (!revisions.has(options)) return true
+  const held = tracked.get(options)
+  if (!held) return true
   if (stamp) {
     stamp.rules = rules
-    stamp.options = options
+    stamp.options = held
     stamp.epoch = settingsEpoch
-  } else stamps.set(into, { rules, options, epoch: settingsEpoch })
+  } else stamps.set(into, { rules, options: held, epoch: settingsEpoch })
   return true
 }
 
@@ -635,8 +642,8 @@ export function settingsDiffer<T extends SettingRules>(
 }
 
 /** The epoch each used reading last agreed with a reading now, and the context that reading was of
- *  (`readingDiffers`). */
-const agreed = new WeakMap<object, { epoch: number; options: object | undefined }>()
+ *  (`readingDiffers`), held weakly as its stamp holds it — the same reference. */
+const agreed = new WeakMap<object, { epoch: number; options: WeakRef<object> }>()
 
 /** `settingsDiffer` of a `used` written from a reading, and asked of the reading now
  *  (`resolveSettingsStamped`). Two readings that agree agree until a write comes, or until the

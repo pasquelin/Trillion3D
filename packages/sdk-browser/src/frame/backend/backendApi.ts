@@ -68,6 +68,7 @@ import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
 import { standReference } from '../reference/referenceStand.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 const views = () => families.diagnostics.load()
 
@@ -192,7 +193,7 @@ export async function prepareSession(
  *  stop following its world (`WebgpuTimingState.forced`), which outlives it. */
 export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   const { setup } = rt
-  rt.closer.abort()
+  rt.closer.abort(ABANDONED)
   gpuDeviceLedgerOf(session.claim?.device)?.releaseAdmission()
   session.claim?.release()
   markWebgpuLost(rt)

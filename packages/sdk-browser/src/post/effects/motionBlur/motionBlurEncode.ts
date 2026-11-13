@@ -8,6 +8,7 @@ import { FILTER_TILE, FLATTEN_TILE, filterTiles, flattenTiles } from './motionBl
 import type { MotionBlurPrograms } from './motionBlurPrograms.ts'
 import type { Kit } from './motionBlurVariants.ts'
 import type { MotionBlurTargets } from './motionBlurTargets.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The groups the passes of one blur are bound with (`MotionBlurSet`). */
 export type MotionBlurGroups = {
@@ -70,11 +71,11 @@ const scatterDepth = {
   depthStoreOp: 'discard',
   depthClearValue: 1,
 } as GPURenderPassDepthStencilAttachment
-const SCATTER: GPURenderPassDescriptor = {
+const SCATTER: GPURenderPassDescriptor = frameRecord({
   label: MOTION_BLUR_PASS,
   colorAttachments: [scatterTarget],
   depthStencilAttachment: scatterDepth,
-}
+})
 
 /** The same spread by drawing: two draws of a quad a tile in one pass over the tile image, the
  *  first keeping the shorter smallest motion, the second the longer largest. */

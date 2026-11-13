@@ -91,7 +91,7 @@ test('a frame drawn for a tick reads that tick’s time through every reader, an
   assert.notEqual(frameStart(), 1000, 'no tick held once the frame is drawn')
 })
 
-test('a loop disposed before the task draws nothing owed, and a frame owed that throws stops the loop', async () => {
+test('a loop disposed before the task draws nothing owed, and a frame owed that throws is said and the loop goes on', async () => {
   const disposed = loop(true)
   disposed.tick(1000)
   disposed.scheduler.dispose()
@@ -101,6 +101,9 @@ test('a loop disposed before the task draws nothing owed, and a frame owed that 
   failing.tick(1000)
   assert.ok(failing.asked(), 'the next tick asked')
   await tasksRun()
-  assert.equal(failing.errors.length, 1, 'the failure said once')
-  assert.equal(failing.asked(), undefined, 'and the loop stopped: its tick cancelled')
+  assert.equal(failing.errors.length, 1, 'the failure said')
+  assert.ok(failing.asked(), 'and the loop goes on: its next tick still asked')
+  failing.tick(1016)
+  await tasksRun()
+  assert.equal(failing.errors.length, 2, 'the next frame owed drawn again, its failure said too')
 })

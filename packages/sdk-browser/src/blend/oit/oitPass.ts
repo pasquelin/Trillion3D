@@ -40,6 +40,7 @@ import {
   type OitAhead,
   type OitBuffers,
 } from './oitResources.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * THE SORTED TRANSLUCENCY OF A DRAW OF THE LAYERS (`drawBlendPass`): the layers of the modes the pixels sort are not blended into the
@@ -61,12 +62,12 @@ interface OitDraw {
 
 /** The pass that collects attaches no colour: the request in the second slot where the pipelines write it. */
 const collectTargets: (GPURenderPassColorAttachment | null)[] = [null, null]
-const COLLECT: GPURenderPassDescriptor = {
+const COLLECT: GPURenderPassDescriptor = frameRecord({
   label: OIT_COLLECT_PASS,
   colorAttachments: collectTargets,
   depthStencilAttachment: blendDepth,
-}
-const combineColour = heldColour({ loadOp: 'load', storeOp: 'store' })
+})
+const combineColour = frameRecord(heldColour({ loadOp: 'load', storeOp: 'store' }))
 const COMBINE: GPURenderPassDescriptor = {
   label: OIT_COMBINE_PASS,
   colorAttachments: [combineColour],

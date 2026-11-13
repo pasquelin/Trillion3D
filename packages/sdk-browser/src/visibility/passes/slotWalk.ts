@@ -103,8 +103,13 @@ export function walkSlots(
       const s = start + bin,
         pipeline = visSlotPipeline(rt, s)
       if (!pipeline) continue
-      // A voxel slot draws once its twin, asked now, landed: never its boxes as triangles.
-      if (pipelineOf && binKind(bin) === BIN_KIND.VOXEL && !askVoxelTwin(pipeline)) continue
+      // A voxel slot draws with the session's twin once it, asked now, landed: never its boxes as
+      // triangles (`null`: no voxel slot).
+      const voxel =
+        pipelineOf && binKind(bin) === BIN_KIND.VOXEL
+          ? askVoxelTwin(vis.voxelTwins, pipeline)
+          : null
+      if (voxel === undefined) continue
       const group = visGroupFor(rt, device, s)
       if (!group) {
         walk.complete = false
@@ -113,7 +118,7 @@ export function walkSlots(
       // Layer 0 holds only rows of no coplanar units, which need no depth of their own: `slotOf`
       // caps a row's layer at the session's last, and a source's layers are granted before its
       // pages draw (`grantDepthLayers`).
-      if (pipelineOf) encoder.setPipeline(pipelineOf(pipeline, binKind(bin), layer === 0))
+      if (pipelineOf) encoder.setPipeline(voxel ?? pipelineOf(pipeline, binKind(bin), layer === 0))
       encoder.setBindGroup(0, group)
       encoder.drawIndirect(indirect, s * 16)
       walk.draws++

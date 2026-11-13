@@ -1,3 +1,6 @@
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
+
 /** @internal How long a page stays hidden before its worlds give their GPU back, ms: a glance at another tab
  *  keeps the scene drawn; a page left behind holds none of the GPU's memory. */
 export const HIDDEN_RELEASE_MS = 10_000
@@ -14,18 +17,19 @@ export const pageHidden = () => globalThis.document?.visibilityState === 'hidden
 
 /** Settles once the page is shown — at once where it is, or where there is no page: a hidden page
  *  opens no session, so a tab opened in the background, or one hidden a while, holds no GPU
- *  memory until it is looked at. */
-export function pageShown(): Promise<void> {
+ *  memory until it is looked at. Refused with `until`'s reason once it aborts, its listener taken
+ *  off: a world disposed while it waits is let go then, not once the page is shown. */
+export function pageShown(until?: AbortSignal): Promise<void> {
   const doc = globalThis.document
   if (!pageHidden()) return Promise.resolve()
-  return new Promise((done) => {
-    const seen = () => {
-      if (pageHidden()) return
-      doc.removeEventListener('visibilitychange', seen)
-      done()
-    }
-    doc.addEventListener('visibilitychange', seen)
-  })
+  const { promise, resolve } = createDeferred<void>()
+  const seen = () => {
+    if (pageHidden()) return
+    doc.removeEventListener('visibilitychange', seen)
+    resolve()
+  }
+  doc.addEventListener('visibilitychange', seen)
+  return waited(promise, until, () => doc.removeEventListener('visibilitychange', seen))
 }
 
 /**

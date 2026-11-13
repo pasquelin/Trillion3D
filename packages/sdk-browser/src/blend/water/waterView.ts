@@ -12,6 +12,7 @@ import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.
 import { boxesOverlap } from '../../../../math/src/geometry/box.ts'
 import { waterExclusionVolumesOf } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import type { WaterBodyOptions } from '../../../../sdk-core/src/fluids/waterBody.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * WHERE THE CAMERA STANDS AGAINST THE WATER, tested once an image (`waterViewOf`): the camera is outside the water bodies, may
@@ -93,8 +94,8 @@ interface Resolved {
 }
 
 /** The bodies of the image, resolved, and the records they reuse. */
-const bodies: Resolved[] = [],
-  pool: Resolved[] = []
+const bodies: Resolved[] = frameRecord([]),
+  pool: Resolved[] = frameRecord([])
 
 /** Resolves `item` into the record at `index` of the pool: its node, waves, fields, level and volume read once. */
 function resolve(
@@ -193,8 +194,8 @@ function excluded(body: Resolved, eye: ArrayLike<number>) {
 }
 
 /** The bodies a pass found and the ones it keeps, refilled each call. */
-const found: Resolved[] = [],
-  kept: Resolved[] = []
+const found: Resolved[] = frameRecord([]),
+  kept: Resolved[] = frameRecord([])
 
 /** Fills `into` with the bodies the sphere touches. */
 function sweep(into: Resolved[], eye: ArrayLike<number>, radius: number, lift: number) {

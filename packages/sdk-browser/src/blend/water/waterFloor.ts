@@ -6,6 +6,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { blendNodeOf, rootSource } from '../../placement/hidden.ts'
 import { MOVABLE_ROOT } from '../../visibility/shader/castingMark.ts'
 import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The height of the scene's geometry under the surface of the body carried by `node` at the camera's xz, when known. */
 export type FloorUnder = (
@@ -45,7 +46,7 @@ const RETRIES = 3
 const DOWN = new Vector3(0, -1, 0)
 const origin = new Vector3()
 /** The nodes a cast passes through, refilled each cast. */
-const skipped: Object3D[] = []
+const skipped: Object3D[] = frameRecord([])
 
 /** Fills `skipped` with what the cast must not meet: the body, the translucent surfaces, and the objects that move (a skin, a morph or a
  *  deformation, a node that says it is movable). What is left is the scene's static, opaque geometry. */

@@ -12,6 +12,7 @@ import { followTargets } from '../prepare/followTargets.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /**
  * A FACE OF THE SKY MESHES' CAPTURE (`ViewOverrides.skyMeshCapture`, `encodeSkyMeshes.ts`) as the light draw it is: the scene's sky surfaces,
@@ -33,18 +34,18 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  * long as it takes: the compile is the device's to refuse and say.
  */
 
-const colour: GPURenderPassColorAttachment = {
+const colour: GPURenderPassColorAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   loadOp: 'clear',
   clearValue: { r: 0, g: 0, b: 0, a: 1 },
   storeOp: 'store',
-}
-const depth: GPURenderPassDepthStencilAttachment = {
+})
+const depth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   depthLoadOp: 'clear',
   depthClearValue: DEPTH_CLEAR,
   depthStoreOp: 'store',
-}
+})
 const drawPass = skyPass('Trillion3D sky meshes face', colour, depth)
 
 /** Encodes and submits the image of the drawn face. */

@@ -13,14 +13,15 @@ import {
 import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { layFeedback } from './translucencyResponsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 // THE BLEND PASS'S ATTACHMENTS (`drawBlendPass`), module-level objects refilled each
 // image, so that no image allocates one.
 
 /** The translucency target and the modulation target (`translucency.ts`), each cleared by the first
  *  pass that draws into it. */
-const translucencyColour = clearedAttachment(TRANSLUCENCY_CLEAR),
-  modulationColour = clearedAttachment(MODULATION_CLEAR)
+const translucencyColour = frameRecord(clearedAttachment(TRANSLUCENCY_CLEAR)),
+  modulationColour = frameRecord(clearedAttachment(MODULATION_CLEAR))
 /** The colour attachments of the blend passes that hold one target alone — under the dual blend, as
  *  WebGPU takes it, the translucency target; the modulation pass of a plan with no layer to draw in
  *  it (`drawBlendPass`). One array each, refilled each image (`dualAttachments`,
@@ -36,12 +37,12 @@ const loaded = (): GPURenderPassColorAttachment => ({
   storeOp: 'store',
 })
 /** The alpha holdout's target (`drawHoldout`), loaded after its start. */
-export const holdoutColour = loaded()
+export const holdoutColour = frameRecord(loaded())
 /** The responsiveness the responsiveness pass lays its marks in (`drawResponsive`), loaded. */
-export const responsiveColour = loaded()
+export const responsiveColour = frameRecord(loaded())
 /** The texture feedback of the smaller layers: a target of their size, cleared by the first pass of the layers that writes it and loaded by
  *  the others; the requests are laid over the image's feedback target once the layers are drawn (`layFeedback`). */
-const reducedFeedback = clearedAttachment()
+const reducedFeedback = frameRecord(clearedAttachment())
 
 /** The feedback attachment of a pass of the layers: the image's, or the smaller layers' own. */
 export function layersFeedback(rt: WebgpuPagesRuntime) {
@@ -73,13 +74,13 @@ export function layReducedFeedback(
  *  target — the modulation target for the pass of the modes that multiply the scene —, the
  *  virtual-texture feedback and the two display layers, each slot empty while unused. One array,
  *  refilled each image. */
-const allColour: Array<GPURenderPassColorAttachment | null> = [translucencyColour, null, null, null]
+const allColour = frameRecord([translucencyColour, null, null, null])
 /** The depth the blend pass tests against, read only: its view set each image. */
-export const blendDepth: GPURenderPassDepthStencilAttachment = {
+export const blendDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as unknown as GPUTextureView,
   depthReadOnly: true,
-}
-export const allRuns: BlendRuns = {}
+})
+export const allRuns: BlendRuns = frameRecord({})
 /** Fills `allColour` for an image: the target `first` draws into — the translucency target, or the
  *  modulation target of the pass that multiplies the scene (`translucencyAttachment`,
  *  `modulationAttachment`) —, the feedback while the pipelines write it and the display layers of

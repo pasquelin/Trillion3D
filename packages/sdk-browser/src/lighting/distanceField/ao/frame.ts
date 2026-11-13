@@ -15,6 +15,7 @@ import { HISTORY_GROUP } from './historyWgsl.ts'
 import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
 import { ensureDfaoView, type DfaoView } from './view.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 const LABEL = 'Trillion3D distance-field occlusion'
 const GRID_PASS: GPUComputePassDescriptor = { label: `${LABEL} grid` }
@@ -23,7 +24,7 @@ const OFFSETS_PASS: GPUComputePassDescriptor = { label: `${LABEL} offsets` }
 const CONES_PASS: GPUComputePassDescriptor = { label: `${LABEL} cones` }
 const HISTORY_PASS: GPUComputePassDescriptor = { label: `${LABEL} history` }
 const PACK_PASS: GPUComputePassDescriptor = { label: `${LABEL} pack` }
-const SCATTER = tileScatterTargets(LABEL)
+const SCATTER = frameRecord(tileScatterTargets(LABEL))
 /** The image's compute passes that follow one another, one pass but on a frame timed per pass. */
 const steps = new ComputeRun()
 

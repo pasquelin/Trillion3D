@@ -13,6 +13,7 @@
 import { VSM_MIPS } from './constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import type { VsmLightCache } from './lightCache.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** Whether a light whose view needs the mip `finestMip` at the finest is distant under `mode`
  *  (`shadowDistantLightMode`): 0 none are, 1 the lights of the last mip alone, 2 all of them. */
@@ -20,7 +21,7 @@ export const vsmDistantOf = (mode: number, finestMip: number) =>
   mode === 2 || (mode === 1 && finestMip === VSM_MIPS - 1)
 
 // The turns' picks and their ages, a handful at most, rewritten by each plan.
-const picked: VsmLightCache[] = []
+const picked: VsmLightCache[] = frameRecord([])
 const ages: number[] = []
 
 /**

@@ -1,15 +1,16 @@
 import type { BinKind } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { twinOf, VIS_ID_TARGET, voxelTwinCount } from './pipelines.ts'
+import { twinOf, VIS_ID_TARGET } from './pipelines.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import type { RecordBundle } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
 import { voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** `pipeline` for a slot of rows of kind `kind`, of coplanar layer 0 or not (`firstLayer`): its twin
  *  of that kind (`twinOf`) — the opaque one neither reads the page nor cuts, `maskKeep` keeping
- *  every pixel of such a row; the voxel one traces the bricks; on layer 0, the one that writes no
- *  depth —, or itself. */
+ *  every pixel of such a row; on layer 0, the one that writes no depth —, or itself. A voxel slot
+ *  draws with the session's twin (`askVoxelTwin`). */
 const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
   twinOf(pipeline, kind, firstLayer) ?? pipeline
 
@@ -32,11 +33,11 @@ const SLOT_BUNDLE_SPLIT: GPURenderBundleEncoderDescriptor = {
 
 /** What a recording walks besides its key's decisions: the runtime, its device and the half. Set
  *  before each `execute`, read only by a recording: nothing allocated on a replayed frame. */
-const walking = {
+const walking = frameRecord({
   rt: undefined as WebgpuPagesRuntime | undefined,
   device: undefined as GPUDevice | undefined,
   rest: false,
-}
+})
 
 /** Records a half's slot draws (`walking`, `walkSlots`) over the visibility buffer's group, where
  *  the fragments write one; an incomplete walk is walked again next frame. */
@@ -80,7 +81,7 @@ export function drawVis(
   key.push(prepared(vis, 'gpuBins').indirectBuffer, vis.drawLayerSlots)
   key.push(vis.visBindGroupLayout, vis.visGroupsRevision, raster.hardwareGroup)
   key.push(vis.visPipelineBack, vis.visPipelineNone, vis.visPipelineFront)
-  key.push(voxelsPresent(rt), voxelTwinCount())
+  key.push(voxelsPresent(rt), vis.voxelTwins, vis.voxelTwins?.landed)
   walking.rt = rt
   walking.device = device
   walking.rest = rest

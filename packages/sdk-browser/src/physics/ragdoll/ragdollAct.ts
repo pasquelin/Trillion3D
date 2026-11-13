@@ -38,6 +38,7 @@ import { endPoseOf } from '../joints/jointFrames.ts'
 import { toLocal } from './ragdollReach.ts'
 import { finiteXyz } from './ragdollStrikes.ts'
 import type { RagdollActOptions } from './ragdollTypes.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The acts that keep a body off its feet while they are held, by number: it does not get up under
  *  them — seated against its wall, crawling, carried and set down, riding in its seat or thrown
@@ -107,7 +108,7 @@ const createAsked = (): Asked => ({
 })
 
 /** Scratch: what an ask reads before any of it is kept, and a point in the world. */
-const read = createAsked(),
+const read = frameRecord(createAsked()),
   world = new Float64Array(3)
 /** What a write names, filled in place: a write makes nothing. */
 const named = { kind: 0, flags: 0, body: NO_INDEX, part: NO_INDEX }

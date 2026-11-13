@@ -1,3 +1,4 @@
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 /**
  * The size of a texture's picture in pixels, as the GPU copies it: a video's frame size
  * (`videoWidth`), not the box its element is laid out in (`width`, zero unless set), and a
@@ -110,7 +111,7 @@ export function hearPictureLoad(texture: Shown) {
     hearings.set(element, (heard = textures))
     const done = new AbortController()
     const landed = () => {
-      done.abort()
+      done.abort(ABANDONED)
       hearings.delete(element)
       for (const held of textures) {
         const live = held.deref()

@@ -30,6 +30,7 @@ import { encodeHairVisibility } from './visibility.ts'
 import { armHairCullTrace } from './debugCull.ts'
 import { disposeHairDebug } from './debugView.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * THE HAIR STRANDS IN THE FRAME. While the strands are on (`hairStrands`) and the cache carries
@@ -101,7 +102,7 @@ function createInputs(cam: EngineCamera): HairFrameInputsWritable {
 
 /** The lights the frame shadows, refilled in place by each image (`shadowInputs`), and the record that
  *  names them. */
-const castingLights: HairShadowLight[] = []
+const castingLights: HairShadowLight[] = frameRecord([])
 const shadowRecord: { lights: readonly HairShadowLight[]; distance: number } = {
   lights: castingLights,
   distance: 0,

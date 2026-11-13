@@ -235,3 +235,25 @@ test('an object an outline names draws itself: its placements leave their group,
   assemblies.step(sourceResident)
   assert.equal(calls.shown, 2, 'let go: it joins its group again')
 })
+
+test('an object named, then destroyed before the next image, is walked no more: its placements left with it', (t) => {
+  let named: Mesh[] = []
+  const { assemblies, seats } = world(t, () => named)
+  const placed = mesh(0, {
+    _alive: true,
+    traverse(visit: (node: unknown) => void) {
+      if (!(placed as unknown as { _alive: boolean })._alive)
+        throw new Error('Scene node was destroyed')
+      visit(placed)
+    },
+  })
+  const stone = batch()
+  seats.set(placed, { batch: stone, row: 0 })
+  assemblies.seated(placed, stone)
+  named = [placed]
+  assemblies.step(sourceResident)
+  // Destroyed in the task the image after it was named, its holder already letting it go.
+  ;(placed as unknown as { _alive: boolean })._alive = false
+  named = []
+  assert.doesNotThrow(() => assemblies.step(sourceResident))
+})

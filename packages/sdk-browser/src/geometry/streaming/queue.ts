@@ -6,6 +6,7 @@ import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts
 import { createPump } from './queueTransfer.ts'
 import { createQueueEnds } from './queueEnds.ts'
 import { answerFromCache, dropQueued, jobFor } from './queueRequest.ts'
+import { PAGE_REQUEST_CANCELLED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** The session's one read queue over `context`: each page asked joins its one job (`jobFor`),
  *  waited on by each asker till its own signal lets it go — the last to leave drops it while it
@@ -23,7 +24,7 @@ export function createStreamingQueue(
     evict(): void
   },
 ) {
-  const { state, abort, catalog, emit, abortError, failures, queue } = context
+  const { state, abort, catalog, emit, failures, queue } = context
   const { evict } = pages
   const { end, forget, keep, forgotten } = createQueueEnds(context, pages)
   const pump = createPump(context, { read, end, evict, forgotten })
@@ -36,8 +37,8 @@ export function createStreamingQueue(
   ): Promise<Uint8Array> => {
     emit?.('page-request', 'Page request received', () => ({ version: 1, url, priority }))
     if (state.disposed || abort.signal.aborted)
-      return Promise.reject(abort.signal.reason ?? abortError())
-    if (requestSignal.aborted) return Promise.reject(requestSignal.reason ?? abortError())
+      return Promise.reject(abort.signal.reason ?? PAGE_REQUEST_CANCELLED)
+    if (requestSignal.aborted) return Promise.reject(requestSignal.reason ?? PAGE_REQUEST_CANCELLED)
     if (!catalog.has(url)) return Promise.reject(new Error('Unknown page ' + url))
     // A read that failed for good is refused at once (`failures.ts`).
     const blocked = failures.blocked(url)

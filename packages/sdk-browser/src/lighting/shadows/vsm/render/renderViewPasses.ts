@@ -16,6 +16,7 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { groupWidth } from '../../../../gpu/dispatch/grid.ts'
 import { VSM_RECORD_MAP_COUNT } from '../constants.ts'
 import { vsmLightMaps, vsmLightMips, type VsmViewLight } from '../mapViews.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** @internal The most passes a frame takes on any device: every map id a frame holds (`VSM_RECORD_MAP_COUNT`)
  *  in passes of the dispatch limit every device guarantees (`groupWidth` without limits). The
@@ -49,7 +50,7 @@ export interface VsmViewPasses {
 /** The passes' records and the result handed out, rewritten in place by each frame, and the lights
  *  in the order of their ids. */
 const result: VsmViewPasses = { list: [], maps: 0, mostMaps: 0, mostMips: 0 }
-const byId: VsmViewLight[] = []
+const byId: VsmViewLight[] = frameRecord([])
 const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstId!
 
 /**

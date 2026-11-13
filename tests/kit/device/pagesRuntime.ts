@@ -13,19 +13,25 @@ import { createWhyRecord } from '../../../packages/sdk-browser/src/diagnostic/wh
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
 import { openWhy } from '../../../packages/sdk-browser/src/diagnostic/why/window.ts'
 
+/** The page raster as an engine factory, each runtime it makes handed to `made` first. */
+function pageRaster(made: (runtime: WebgpuPagesRuntime) => void): EngineFactory {
+  return (context) => {
+    const runtime = createWebgpuPagesRuntime(context)
+    made(runtime)
+    return webgpuPagesEngine(context, runtime)
+  }
+}
+
 /** The page raster as an engine factory, and the runtime of the engine it built last. */
 export function runtimeKeepingEngine() {
   let kept: WebgpuPagesRuntime | undefined
-  const factory: EngineFactory = (context) =>
-    webgpuPagesEngine(context, (kept = createWebgpuPagesRuntime(context)))
-  return { factory, runtime: () => kept }
+  return { factory: pageRaster((runtime) => (kept = runtime)), runtime: () => kept }
 }
 
-/** The runtime of the world the page opened last by `createWorld`, whose session builds its engine from the renderer
- *  family's page raster: the family's factory wrapped, from now on, to keep the runtime it makes — or the one a
- *  wrapper laid over it hands it, so keepers laid one over another keep the runtime the engine draws with. */
-export function keepWorldRuntime() {
-  let kept: WebgpuPagesRuntime | undefined
+/** Every runtime the renderer family's page raster makes from now on — a world `createWorld`
+ *  opens builds its engine from it — handed to `made`, or the one a wrapper laid over it hands
+ *  it, so keepers laid one over another see the runtime the engine draws with. */
+function onWorldRuntimes(made: (runtime: WebgpuPagesRuntime) => void) {
   const family = families.webgpu
   const familyGet = family.get.bind(family)
   family.get = () => {
@@ -33,15 +39,34 @@ export function keepWorldRuntime() {
     return (
       code && {
         ...code,
-        webgpuPagesEngine: ((context: never, runtime?: WebgpuPagesRuntime) =>
-          code.webgpuPagesEngine(
-            context,
-            (kept = runtime ?? createWebgpuPagesRuntime(context)),
-          )) as typeof code.webgpuPagesEngine,
+        webgpuPagesEngine: ((context: never, runtime?: WebgpuPagesRuntime) => {
+          const drawn = runtime ?? createWebgpuPagesRuntime(context)
+          made(drawn)
+          return code.webgpuPagesEngine(context, drawn)
+        }) as typeof code.webgpuPagesEngine,
       }
     )
   }
+}
+
+/** The runtime of the world the page opened last by `createWorld` (`onWorldRuntimes`). */
+export function keepWorldRuntime() {
+  let kept: WebgpuPagesRuntime | undefined
+  onWorldRuntimes((runtime) => (kept = runtime))
   return () => kept
+}
+
+/** Every runtime made from now on, held weakly: by a world `createWorld` opens (`onWorldRuntimes`)
+ *  and by `factory`, the page raster as an engine factory. `held()` counts those not collected
+ *  yet — a disposed world's is let go, nothing of the engine naming it any more. */
+export function watchRuntimes() {
+  const made: WeakRef<WebgpuPagesRuntime>[] = []
+  const watch = (runtime: WebgpuPagesRuntime) => void made.push(new WeakRef(runtime))
+  onWorldRuntimes(watch)
+  return {
+    factory: pageRaster(watch),
+    held: () => made.filter((runtime) => runtime.deref()).length,
+  }
 }
 
 /** A record of why each image was drawn or held, for the world a proof opens with it

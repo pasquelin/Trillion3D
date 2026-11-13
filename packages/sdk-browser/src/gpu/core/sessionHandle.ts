@@ -18,6 +18,7 @@
  * it goes ahead of every submit and every wait of the session; with nothing armed, one test.
  */
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import { reportUncaught } from '../../diagnostic/events/thrown.ts'
 import { noteCreated } from './pipelineCache.ts'
 
 const TAG = /@t3d:(\d+)/g
@@ -138,9 +139,7 @@ function sendArmed(door: Door) {
     try {
       send()
     } catch (error) {
-      queueMicrotask(() => {
-        throw error
-      })
+      reportUncaught('Work held back for the queue failed; the submits went on', error)
     }
 }
 

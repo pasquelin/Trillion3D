@@ -8,6 +8,7 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { reflectionGroup, reflectionLightView } from '../reflections/group.ts'
 import type { GiImage } from './gpu.ts'
 import type { TranslucencyGiGrid } from './layout.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The reflection group of the image (the depth pyramid, the view, the sky light), none while the frame lacks any of it. */
 export function reflectionGroupOf(rt: WebgpuPagesRuntime) {
@@ -22,7 +23,7 @@ export function reflectionGroupOf(rt: WebgpuPagesRuntime) {
  *  (`viewProjectionRelative`), and the inverse of that are the ones without the anti-aliasing jitter, so that the cells' places and the
  *  history's reprojection do not shake with it, and a cell's place is found, and carried to the image before's, relative to the eye, far
  *  from the origin. */
-const IMAGE: GiImage = {
+const IMAGE: GiImage = frameRecord({
   width: 0,
   height: 0,
   near: 0,
@@ -32,7 +33,7 @@ const IMAGE: GiImage = {
   eye: new Float64Array(3),
   viewProjection: new Float64Array(16),
   inverse: new Float64Array(16),
-}
+})
 export function imageOf(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,

@@ -10,6 +10,7 @@ import { layersApart } from '../../blend/translucency.ts'
 import { frameStart } from '../scheduling.ts'
 import { noiseFrame } from './noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The world's effect chain on the GPU, made at the first ask that needs it — prepare's
  *  (`askEffectChain`), else an image's — once its code arrived (`../../session/host/families.ts`);
@@ -25,7 +26,7 @@ export function webgpuEffects(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The passes of the chain that draw, rewritten by each ask: a frame allocates none. */
-const asking: EffectPass[] = []
+const asking: EffectPass[] = frameRecord([])
 
 /**
  * At prepare and each frame's entry, where the image shows the chain (`effectsShown`): the chain made
@@ -43,19 +44,19 @@ export function askEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice, held: 
 
 /** What the passes on the lit and on the resolved image read of the frame, rewritten by each image: an
  *  image allocates none. */
-export const resolveFrame = {} as ResolveFrame
+export const resolveFrame = frameRecord({} as ResolveFrame)
 /** The camera those passes read, and what they know of the temporal pass, rewritten by each image. */
-const resolveCamera = {
+const resolveCamera = frameRecord({
   projection: [] as ArrayLike<number>,
   perspective: true,
   near: 0,
   exposure: 1,
-}
+})
 const jitter: [number, number] = [0, 0]
 /** The slots the frame's rank is taken in, the noise's clock (`noiseFrame`) modulo them: a pass's noise turns
  *  through eight patterns, whether the image is accumulated in time or not, and a view at rest holds the canonical one. */
 const FRAME_SLOTS = 8
-const resolveTemporal: ResolveTemporal = { active: false, cut: false, jitter, slot: 0 }
+const resolveTemporal: ResolveTemporal = frameRecord({ active: false, cut: false, jitter, slot: 0 })
 
 /** What the passes before the temporal pass know of its accumulation of this image: whether it runs
  *  and its motion is measured, so they may stabilise what they make; whether its history describes

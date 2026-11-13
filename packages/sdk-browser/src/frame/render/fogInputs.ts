@@ -25,6 +25,7 @@ import { fogSkyField } from './encodeSkyOcclusion.ts'
 import { fogGraphMaps } from './fogGraphMaps.ts'
 import { writeFogTracedLights } from './fogTraced.ts'
 import { fogReadOf } from './localFogGpu.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The matrices and vectors of the image's camera the volume reads: the inverse view-projection and
  *  the forward are written here, the rest are the engine camera's own. */
@@ -37,7 +38,7 @@ const NO_VECTOR = new Float64Array(3)
 
 /** What the image tells the volume's passes, rewritten each image — nothing is allocated — and let
  *  go when the image is encoded (`clearFogInputs`): no GPU object is held past it. */
-const inputs: Scratch<FogVolumeInputs> = {
+const inputs: Scratch<FogVolumeInputs> = frameRecord({
   camera: {
     eye: NO_VECTOR,
     forward,
@@ -85,15 +86,15 @@ const inputs: Scratch<FogVolumeInputs> = {
   cut: false,
   mlVolume: undefined,
   vsm: undefined,
-}
+})
 /** The virtual shadow maps' slot of the inputs: its own object, whose fields are let go too. */
-const vsmInputs: Scratch<NonNullable<FogVolumeInputs['vsm']>> = {
+const vsmInputs: Scratch<NonNullable<FogVolumeInputs['vsm']>> = frameRecord({
   pageTable: undefined,
   projectionData: undefined,
   uniforms: undefined,
   pool: undefined,
   view: undefined,
-}
+})
 
 /** The image's camera written into the volume's inputs: the inverse view-projection and the forward are computed here. */
 function writeCamera(cam: EngineCamera, size: ArrayLike<number>) {

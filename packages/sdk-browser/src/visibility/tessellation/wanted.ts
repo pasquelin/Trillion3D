@@ -6,6 +6,7 @@ import { withGrowth } from './growth.ts'
 import { recordRoom, type TessellationCapacity } from './uniform.ts'
 import { warmDisplacements } from './warm.ts'
 import { cutPyramid, previousPyramid } from '../../frame/render/pyramidSources.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * Whether the image tessellates: the setting is on and the scene holds a surface that is displaced
@@ -27,13 +28,13 @@ export function tessellationAsked(rt: WebgpuPagesRuntime) {
 }
 
 /** What the image gives the raster, held from one image to the next and rewritten at each. */
-const input: TessellationInput = {
+const input: TessellationInput = frameRecord({
   displaced: { ints: new Uint32Array(0), version: 0 },
   view: { projection: 1, height: 1, threshold: 1, lodScale: 1 },
   settings: { tessellationDicingRate: 2, tessellationMaxPatchesPerGroup: 5 },
   occlusion: {
     previous: undefined,
-    current: () => (runtime ? cutPyramid(runtime) : undefined),
+    current: () => (drawn.runtime ? cutPyramid(drawn.runtime) : undefined),
     uniforms: {
       prevViewProj: undefined,
       depthMap: [0, 0],
@@ -41,10 +42,10 @@ const input: TessellationInput = {
       prevSize: undefined,
     },
   },
-}
+})
 /** The runtime the post pass's pyramid is read from (`TessellationOcclusion.current`): the one whose
- *  image the input was written for. */
-let runtime: WebgpuPagesRuntime | undefined
+ *  image the input was written for, let go with the rest at a session's close. */
+const drawn = frameRecord({ runtime: undefined as WebgpuPagesRuntime | undefined })
 
 /**
  * The image's input to the raster, `undefined` where it does not tessellate (`tessellationWanted`):
@@ -57,7 +58,7 @@ export function tessellationInput(
   textures: Pick<WebgpuTileStreamer, 'warm'>,
   size: readonly number[],
 ) {
-  if (!tessellationWanted(rt)) return (runtime = undefined)
+  if (!tessellationWanted(rt)) return (drawn.runtime = undefined)
   const { settings, view } = input
   input.displaced = rt.vis.materialTable.displaced
   view.projection = rt.run.gate.cam.projection[5]!
@@ -68,7 +69,7 @@ export function tessellationInput(
     rt,
     'tessellationMaxPatchesPerGroup',
   )
-  runtime = rt
+  drawn.runtime = rt
   input.occlusion.previous = previousPyramid(rt)
   input.occlusion.uniforms = rt.run.selectionUniforms
   warmDisplacements(

@@ -11,6 +11,7 @@ import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import { writeGridMap } from './gridMap.ts'
 import { GRID_HEAD_WORDS } from '../direct/lightWgsl.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The fog cells, across the image and along the depth, a column keeps the lists of past the
  *  surfaces of its pixels: one, as the volume reads a cell's list one cell behind a surface. */
@@ -26,11 +27,11 @@ export type LightGridCull = {
   map: Float32Array<ArrayBuffer>
 }
 
-const cull: LightGridCull = {
+const cull: LightGridCull = frameRecord({
   depth: undefined,
   words: new Float32Array(7),
   map: new Float32Array(GRID_HEAD_WORDS),
-}
+})
 const forward = new Float64Array(3)
 
 /** Whether this image's view grid was cut by the depth pyramid (`lightGridCull`): its lists then

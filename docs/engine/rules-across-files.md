@@ -74,7 +74,11 @@
   `undefined` stood first is boxed (`sdk-core/src/fluids/spawnRecord.ts`, `ParticlePool.ahead`) —;
   a list refilled every frame is written in place with a count, never emptied by `length = 0`,
   which gives its store back (`particles/gpu/poolCount.ts`) — each proved in bytes by
-  `math/src/heapGrowth.fixture.ts` and `particles/gpu/stepAllocation.test.ts`.
+  `math/src/heapGrowth.fixture.ts` and `particles/gpu/stepAllocation.test.ts`. A record or a list
+  a frame writes in place at a module's top is made by `frameRecord` (`frame/frameRecord.ts`):
+  between two frames it still names what the last one drew with, and a session's close puts it
+  back as its module made it, so a disposed world is not reached through it
+  (`tests/gpu/world/dispose.gpu.ts`).
 - **The jitter stays in the image**: the cut reads it only in the render matrix its boxes are
   projected with and the frustum planes of that matrix (a box the raster covers in the half pixel it
   moves is never rejected before it), never in a level of detail or a request; the stochastic terms

@@ -5,6 +5,7 @@ import {
 import { distanceVector3, length3 } from '../../../../math/src/vector/vector.ts'
 import { LOCAL_FOG_FLAG, LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from './localLayout.ts'
 import type { LocalFogTiling } from './localTiling.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What the plan needs of the view: where the eye is, the view-projection the depth was drawn with as
  *  column-major numbers, the distance of its near plane, its size in pixels. */
@@ -51,8 +52,8 @@ const shows = (volume: ResolvedLocalFogVolume) =>
   volume.radialDensity > 0 || volume.heightDensity > 0
 
 /** The records the plan fills, kept from one call to the next, and the order it draws them in. */
-const pool: Planned[] = []
-const planned: Planned[] = []
+const pool: Planned[] = frameRecord([])
+const planned: Planned[] = frameRecord([])
 
 /** The priority turned about 127 (the larger sorts first), then the distance, then the place: the
  *  larger first, so that the last are the nearest and the highest in priority. */

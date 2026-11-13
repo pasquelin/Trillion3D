@@ -77,6 +77,7 @@ export async function prepareRasterPipelines(
     rt.setup.clipping,
     voxelWpo(vis.rasters),
     depthMoves,
+    vis.voxelTwins,
   ).catch((error: unknown) => {
     if (isCancelled(rt.signal)) throw error
     throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)
@@ -85,6 +86,7 @@ export async function prepareRasterPipelines(
     visPipelineBack: vis.visPipelineBack,
     visPipelineNone: vis.visPipelineNone,
     visPipelineFront: vis.visPipelineFront,
+    voxelTwins: vis.voxelTwins,
   } = rasterPipelines)
 }
 

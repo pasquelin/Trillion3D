@@ -21,6 +21,7 @@ import { createExplorerApi } from '../api/api.ts'
 import { referenceOptions } from '../frame/reference/referenceMode.ts'
 import { referenceCapture, refusedWhileDrawing } from '../frame/reference/referenceCapture.ts'
 import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
+import { ABANDONED } from '../../../sdk-core/src/runtime/abandoned.ts'
 
 type Opened = Awaited<ReturnType<typeof createExplorerSession>>
 type Reference = ReturnType<typeof referenceOptions>['reference']
@@ -114,7 +115,7 @@ function failedOpening(
   runtime: SessionRuntime | undefined,
 ) {
   if (runtime) return runtime.dispose()
-  resources.opening?.abort()
+  resources.opening?.abort(ABANDONED)
   releaseHeld(session, resources)
 }
 
@@ -161,7 +162,7 @@ export async function openMeasuredWorld(
       ...{ prepared, partitions, resources },
       engine: prepared.engine,
     })
-    if (lifetime) runtime.ownedControls.push({ dispose: () => lifetime.abort() })
+    if (lifetime) runtime.ownedControls.push({ dispose: () => lifetime.abort(ABANDONED) })
     progress('ready', 1, 1, 'MeasuredWorld ready')
     exposeProfiler(runtime.profiler)
     return sessionApi(runtime, { opened, original, reference, prepared, preparationStart, source })

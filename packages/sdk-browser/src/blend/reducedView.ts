@@ -5,6 +5,7 @@ import { drawnSide, runtimeTranslucencyFraction } from './translucencyScale.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
 import { downsampleTranslucencyDepth } from './translucencyDepth.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * THE SMALLER LAYERS' PASSES (`translucencyScale.ts`) draw with the same programs as the others, whose view uniform holds the size they draw
@@ -72,12 +73,12 @@ export interface LayersTarget {
   /** The smaller layers' own texture feedback, none where they are drawn at the image's size. */
   feedback: GPUTextureView | undefined
 }
-const target: LayersTarget = {
+const target: LayersTarget = frameRecord({
   apart: false,
   size: [0, 0],
   depth: undefined as unknown as GPUTextureView,
   feedback: undefined,
-}
+})
 
 /** The target the layers of `gpu.translucency` are drawn into, written in place: read it before the next call. */
 export function layersTarget(gpu: {

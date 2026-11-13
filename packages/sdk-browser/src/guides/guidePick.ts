@@ -13,6 +13,7 @@ import {
   readView,
   type PickView,
 } from './guidePickView.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** What a pick asks: the guides it may meet — those `only` lists, else every one —, how near the
  *  pointer, in CSS pixels, a guide none is under is still taken (`tolerance`, 0 for none), and how
@@ -36,13 +37,13 @@ export type GuidePicked = {
 }
 
 /** The guides of the layer a pick walks, while it walks them (`pickLayer`); the best met yet. */
-const walked: HeldEntry[] = []
-const best = {
+const walked: HeldEntry[] = frameRecord([])
+const best = frameRecord({
   entry: undefined as HeldEntry | undefined,
   piece: undefined as GuidePiece | undefined,
   index: 0,
   t: 0,
-}
+})
 const ends = new Float64Array(9)
 /** The point last found nearest the ray (`segmentNear`), then its squared distance from it. */
 const near = new Float64Array(4)

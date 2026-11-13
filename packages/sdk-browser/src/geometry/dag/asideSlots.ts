@@ -8,6 +8,7 @@ import { readDagSlot, slotRead } from './readbackSlot.ts'
 import { createReadbackRing, unlessRefused } from '../../gpu/core/readbackRing.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What a copy was cut under, taken when it is copied: the readback's cut is made of it. */
 type Captured = { uniforms: SelectionUniforms; worldRevision: number }
@@ -75,7 +76,7 @@ export function createAsideSlots(resources: DagResources, state: DagRuntimeState
 }
 
 /** Where an aside readback's lists lie, written at each landing and read within it. */
-const asideSlot = slotRead()
+const asideSlot = frameRecord(slotRead())
 
 /** A copy mapped (the ring's `read`), parsed into `scratch`: the next copy sized by what the cut
  *  asked, and the readback adopted when it holds the whole cut on the residency in place. */

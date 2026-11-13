@@ -5,6 +5,7 @@ import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
 import { packDoubles } from '../../../math/src/float/splitDouble.ts'
 import { LAYER_MOTION_BINDINGS, LAYER_MOTION_VIEW_BYTES, layerMotionLayout } from './layerMotionWgsl.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /*
  * THE LAYERS' MOTION, what the layers' motion pass draws (`drawLayerMotion`, `layerMotionWgsl.ts`) and
@@ -122,7 +123,7 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** What the pass draws with, rewritten by each image. */
-const motionDrawn = {
+const motionDrawn = frameRecord({
   view: undefined as unknown as GPUTextureView,
   group: undefined as unknown as GPUBindGroup,
-}
+})

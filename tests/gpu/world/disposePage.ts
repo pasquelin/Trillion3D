@@ -2,7 +2,8 @@
 // site swaps its examples in one page — generated scenes (a blended glass, a mirror floor, bounced
 // light, temporal accumulation, effects, particles, guides) and bench scenes (skin, morph, textures,
 // blends), one loop over both. The device's creates and destroys are counted from outside the
-// engine (`liveResources.ts`), the engine's own ledger is read beside them.
+// engine (`liveResources.ts`), the engine's own ledger is read beside them; once the collector ran,
+// nothing reaches the world's runtime nor a resource it destroyed (`watchRuntimes`, `reachable`).
 import { EffectChain } from '../../../packages/sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../packages/sdk-core/src/world/effect/bloom.ts'
 import { ParticleEmitter } from '../../../packages/sdk-core/src/fluids/emitter.ts'
@@ -15,6 +16,9 @@ import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { openBenchWorld } from '../vsm/shadowScene.ts'
 import { settle } from './proofWorld.ts'
 import { countLive } from '../../kit/device/liveResources.ts'
+import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
+import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
+import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
 type Open = { bytes(): number; dispose(): Promise<void> | void }
@@ -22,9 +26,10 @@ type Open = { bytes(): number; dispose(): Promise<void> | void }
 /** A generated world: what stands before the backdrop, and what the engine is asked to draw, made
  *  anew for each world. */
 function generated(layout: Backdrop, options: () => Partial<EngineContext> = () => ({})) {
-  return async (device: GPUDevice, events: unknown[]): Promise<Open> => {
+  return async (device: GPUDevice, events: unknown[], factory: EngineFactory): Promise<Open> => {
     const { backend, release } = await sunlitEngine(backdropScene(layout), device, events, {
       images: 6,
+      factory,
       ...options(),
     })
     // The ledger outlives the dispose on the runtime: what it still counts is held.
@@ -83,7 +88,8 @@ function guides() {
 
 /** Every world of the loop, by kind: generated, then bench scenes (skinned, morphed, textured,
  *  blended, metal). */
-const OPENERS: [string, (device: GPUDevice, events: unknown[]) => Promise<Open>][] = [
+type Opener = (device: GPUDevice, events: unknown[], factory: EngineFactory) => Promise<Open>
+const OPENERS: [string, Opener][] = [
   ['opaque', generated({})],
   ['glass', generated({ glass: {} })],
   ['mirror', generated({ mirror: true })],
@@ -100,21 +106,34 @@ const OPENERS: [string, (device: GPUDevice, events: unknown[]) => Promise<Open>]
 ]
 const KINDS = OPENERS.map(([kind]) => kind)
 
-/** What a dispose leaves of a world: the resources the device still holds by label, and the
- *  bytes the engine's ledger still counts. */
-export type Round = { kind: string; labels: Record<string, number>; bytes: number }
+/** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
+ *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches
+ *  and the destroyed resources it reaches, by label. */
+export type Round = {
+  kind: string
+  labels: Record<string, number>
+  bytes: number
+  runtimes: number
+  reached: Record<string, number>
+}
 export type Disposals = { kinds: readonly string[]; rounds: Round[] }
 
 export const run = (worlds = 2 * OPENERS.length) =>
   runOnDevice<Disposals>(async (device, events, result) => {
     const counter = countLive(device)
+    const runtimes = watchRuntimes()
     const rounds: Round[] = (result.rounds = [])
     result.kinds = KINDS
     for (let i = 0; i < worlds; i++) {
       const [kind, open] = OPENERS[i % OPENERS.length]
-      const world = await open(device, events)
-      await world.dispose()
-      await counter.settled()
-      rounds.push({ kind, labels: counter.labels(), bytes: world.bytes() })
+      // The world opened and disposed in a call of its own: once it returns, the proof names nothing of it.
+      const { labels, bytes } = await (async () => {
+        const world = await open(device, events, runtimes.factory)
+        await world.dispose()
+        await counter.settled()
+        return { labels: counter.labels(), bytes: world.bytes() }
+      })()
+      await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
+      rounds.push({ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() })
     }
   })

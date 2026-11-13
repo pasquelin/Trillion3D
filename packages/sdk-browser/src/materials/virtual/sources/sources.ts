@@ -87,11 +87,16 @@ function copyTail(sources: Sources, atlas: WebgpuTileAtlas, slot: number, place:
   })
 }
 
+/** Each cache's held-level read the atlases' slots read through (`hold`), with its store and how
+ *  many slots read through it; and one of them per store, whose reads in flight and bytes are every
+ *  cook's there. */
+type HeldReads = {
+  levels: Map<HeldLevels, { store: TextureLevelStore; slots: number }>
+  stores: Map<TextureLevelStore, HeldLevels>
+}
+
 /** Level reads, decoded levels and their bytes, every cache's; none before a cache is held. */
-function heldCounts(
-  levels: ReadonlySet<HeldLevels>,
-  stores: ReadonlyMap<TextureLevelStore, HeldLevels>,
-) {
+function heldCounts({ levels, stores }: HeldReads) {
   return {
     get inFlight() {
       let inFlight = 0
@@ -100,7 +105,7 @@ function heldCounts(
     },
     get fetched() {
       let fetched = 0
-      for (const held of levels) fetched += held.fetched
+      for (const held of levels.keys()) fetched += held.fetched
       return fetched
     },
     get bytes() {
@@ -112,10 +117,7 @@ function heldCounts(
 }
 
 /** Held once the working texture building and every cache's level reads have landed. */
-function sourcesSettled(
-  scratches: ReturnType<typeof createScratches>,
-  stores: ReadonlyMap<TextureLevelStore, HeldLevels>,
-) {
+function sourcesSettled(scratches: ReturnType<typeof createScratches>, { stores }: HeldReads) {
   const waits: Promise<unknown>[] = [Promise.resolve(scratches.building)]
   for (const held of stores.values()) waits.push(held.settled())
   return Promise.all(waits).then(() => undefined)
@@ -130,20 +132,37 @@ const levelFailed =
       error,
     )
 
-/** `texture`'s cache is read from: a chain baked past its tail, catalogued at open or appended. */
-function holdLevels(
-  levels: Set<HeldLevels>,
-  stores: Map<TextureLevelStore, HeldLevels>,
-  texture: TileTexture,
-) {
+/** `texture`'s cache is read from: a chain baked past its tail, catalogued at open or appended,
+ *  or handed over from a world that left (`../streamer/residency.ts`). */
+function holdLevels({ levels, stores }: HeldReads, texture: TileTexture) {
   if (texture.source.kind !== 'baked') return
   const { read } = texture.source,
-    held = heldLevelsOf(read)
-  levels.add(held)
+    held = heldLevelsOf(read),
+    counted = levels.get(held)
+  if (counted) counted.slots++
+  else levels.set(held, { store: read.store, slots: 1 })
   if (!stores.has(read.store)) stores.set(read.store, held)
 }
 
-/** A host texture's new picture, copied again from its working texture (`refresh`); false when it
+/** `texture`'s cache read from no more by its slot — given back, or handed over to another world's
+ *  read —: once no slot reads through it, it is let go, and with it the world its reader is of; its
+ *  store's reads and bytes counted through another of its caches, or none. */
+function letGoLevels({ levels, stores }: HeldReads, texture: TileTexture | undefined) {
+  if (texture?.source.kind !== 'baked') return
+  const held = heldLevelsOf(texture.source.read),
+    counted = levels.get(held)
+  if (!counted || --counted.slots > 0) return
+  levels.delete(held)
+  if (stores.get(counted.store) !== held) return
+  stores.delete(counted.store)
+  for (const [other, { store }] of levels)
+    if (store === counted.store) return void stores.set(store, other)
+}
+
+/** A host texture's new picture (#362): the texture turns live — it keeps one working texture of
+ *  its own size, refilled in place from now on —, and its tail and resident tiles are copied again
+ *  from it: the picture's turn, its mips and the copies one submit. A texture whose picture never
+ *  moves never gets here. False when it
  *  no longer fits its slot, which its owner is told — its size moved, its tiles laid out at the old
  *  one, or it went live over its cooked chain or was given back —, and for a cooked chain, whose
  *  texels are its own. A model's image, live or given back (`writtenImages`) — over a chain or
@@ -173,6 +192,16 @@ function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   return true
 }
 
+/** What serving a tile reads (`Sources`): the device and what the options name, who hears a level
+ *  read fail, and the working textures built from the host images. */
+function sourcesOf(options: SourcesOptions): Sources {
+  const { device, counters, encoding, onFailure, onPictureSize, onPictureMoved } = options
+  const build: Build = (atlas, slot) => buildHostScratch(device, counters, atlas, slot)
+  const scratches = createScratches(device, build, onFailure)
+  const failed = levelFailed(onFailure)
+  return { device, counters, encoding, failed, build, scratches, onPictureSize, onPictureMoved }
+}
+
 /**
  * Where a tile's texels come from, and how they reach the pool of its lane: a cooked level decoded
  * by the browser, or a block tile's record as the file holds it, held in the page cache, or a
@@ -181,34 +210,27 @@ function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
  * tail takes the same path, one temporary working texture at a time.
  */
 export function createTileSources(options: SourcesOptions) {
-  const { device, counters, encoding, onFailure } = options
+  const { device } = options
   // The held-level read of each cache the atlases catalogue (`hold`): the session's own, a joined
-  // model's; and one of them per store, whose reads in flight and bytes are every cook's there.
-  const levels = new Set<HeldLevels>()
-  const stores = new Map<TextureLevelStore, HeldLevels>()
-  const failed = levelFailed(onFailure)
-  const build: Build = (atlas, slot) => buildHostScratch(device, counters, atlas, slot)
-  const scratches = createScratches(device, build, options.onFailure)
-  const { onPictureSize, onPictureMoved } = options
-  const sources: Sources = {
-    device,
-    counters,
-    encoding,
-    failed,
-    build,
-    scratches,
-    onPictureSize,
-    onPictureMoved,
-  }
-  const counts = heldCounts(levels, stores)
+  // model's, another world's whose slots this one reads; and one of them per store.
+  const reads: HeldReads = { levels: new Map(), stores: new Map() }
+  const sources = sourcesOf(options),
+    { failed, scratches } = sources
+  const counts = heldCounts(reads)
   return joined({
-    release: (atlas: WebgpuTileAtlas, slot: number) => scratches.release(scratchId(atlas, slot)),
+    /** Slot `slot` of `atlas` given back: its working texture, and its cache's read (`letGo`). */
+    release(atlas: WebgpuTileAtlas, slot: number) {
+      scratches.release(scratchId(atlas, slot))
+      letGoLevels(reads, atlas.textures[slot])
+    },
     /** The level reads of every cache held, counted together; none before one is. */
     get levels() {
-      return levels.size ? counts : undefined
+      return reads.levels.size ? counts : undefined
     },
     /** `texture`'s cache is read from: a chain baked past its tail, catalogued at open or appended. */
-    hold: (texture: TileTexture) => holdLevels(levels, stores, texture),
+    hold: (texture: TileTexture) => holdLevels(reads, texture),
+    /** `texture`'s cache read from no more by its slot, its source about to be another's. */
+    letGo: (texture: TileTexture) => letGoLevels(reads, texture),
     /** Who hears a level read of theirs fail. */
     failed,
     /** Serves a tile from its source (`Served`). */
@@ -222,14 +244,7 @@ export function createTileSources(options: SourcesOptions) {
     /** Queue of a host texture, copied from its working texture and submitted. */
     tail: (atlas: WebgpuTileAtlas, slot: number, place: TilePlace) =>
       copyTail(sources, atlas, slot, place),
-    /**
-     * A host texture's new picture (#362): the texture turns live — it keeps one working texture
-     * of its own size, refilled in place from now on —, and its tail and resident tiles are
-     * copied again from it: the picture's turn, its mips and the copies one submit. A texture
-     * whose picture never moves never gets here; one whose size moved is not copied — false —: it
-     * takes a new slot (`onPictureSize`), as does a cooked chain whose record's picture went live,
-     * and a live picture given back to its chain.
-     */
+    /** A host texture's new picture (#362), copied again from its working texture (`refreshHost`). */
     refresh: (atlas: WebgpuTileAtlas, slot: number) => refreshHost(sources, atlas, slot),
     /** Bytes the live textures' working textures hold, mips included, beside the pool. */
     get liveBytes() {
@@ -244,7 +259,7 @@ export function createTileSources(options: SourcesOptions) {
     get reading() {
       return counts.inFlight > 0 || scratches.building !== undefined
     },
-    settled: () => sourcesSettled(scratches, stores),
+    settled: () => sourcesSettled(scratches, reads),
     destroy: () => scratches.destroy(),
   })
 }

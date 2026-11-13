@@ -41,14 +41,15 @@ import { sunCount } from './projectionView.ts'
 import { pipelinesFor, tablesGroup } from './projectionPipelines.ts'
 import { vsmPerLightState, vsmProjectionReserve } from './projectionStore.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const PASS = `${VSM_PASS_PREFIX}projection.perLight`
-const CLEAR_LAYER: GPURenderPassColorAttachment = {
+const CLEAR_LAYER: GPURenderPassColorAttachment = frameRecord({
   view: undefined as never,
   loadOp: 'clear',
   storeOp: 'store',
   clearValue: [0, 0, 0, 0],
-}
+})
 const CLEAR: GPURenderPassDescriptor = { label: `${PASS}.clear`, colorAttachments: [CLEAR_LAYER] }
 const PROJECT: GPUComputePassDescriptor = { label: `${PASS}.project` }
 

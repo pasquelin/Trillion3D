@@ -4,6 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import type { GuideViewer } from '../../guides/guidePass.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The page's camera the drawn view looks through (`ViewCamera.drawnFrom`): whose own guides it
  *  draws beside every view's (`GuideLayer.camera`). */
@@ -31,7 +32,7 @@ export const guidesMoved = (rt: WebgpuPagesRuntime) =>
 /** The jitter the scene depth was drawn with, read each image (`taaRenderJitter`). */
 const drawnJitter = new Float64Array(2)
 /** The drawn view, as the pass reads it, rewritten each image. */
-const viewer: GuideViewer = { camera: undefined, key: {} }
+const viewer: GuideViewer = frameRecord({ camera: undefined, key: {} })
 
 /** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world
  *  holding a guide, shown or not, of any camera: its code fetched then, no frame waiting for it while

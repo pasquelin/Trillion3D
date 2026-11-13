@@ -5,6 +5,7 @@ import { drawBlendRuns } from './draw.ts'
 import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'
 import { drawsDistortion } from './distortionDrawn.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** The image (`run.frame`) each backdrop's offsets were last drawn for (`encodeDistortion`): its
  *  target is cleared only by an image that draws, and keeps an older image's offsets else. */
@@ -20,16 +21,16 @@ export function distortedThisImage(rt: WebgpuPagesRuntime) {
 
 const distortionTarget = heldColour({ loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' })
 const distortionDepth = { depthReadOnly: true } as GPURenderPassDepthStencilAttachment
-const DISTORTION: GPURenderPassDescriptor = {
+const DISTORTION: GPURenderPassDescriptor = frameRecord({
   label: DISTORTION_PASS,
   colorAttachments: [distortionTarget],
   depthStencilAttachment: distortionDepth,
-}
+})
 const applyTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const APPLY: GPURenderPassDescriptor = {
+const APPLY: GPURenderPassDescriptor = frameRecord({
   label: DISTORTION_APPLY_PASS,
   colorAttachments: [applyTarget],
-}
+})
 
 /**
  * The distortion, before the translucency is drawn over it: the offsets of the refracting layers of the image

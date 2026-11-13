@@ -23,6 +23,7 @@ import {
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../camera/depthConvention.ts'
 import { CORNER_STRIDE, STRIDE, createVertexPair } from './vertexPair.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** The vertex layouts: a segment an instance — its ends, the colour of each, its width —, a face's
  *  corner a vertex. */
@@ -135,11 +136,11 @@ const frontDepthSpec = () =>
     format: DEPTH_FORMAT,
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   })
-const FRONT: GPURenderPassDescriptor = {
+const FRONT: GPURenderPassDescriptor = frameRecord({
   label: `${GUIDE_PASS} foreground`,
   colorAttachments: [guideTarget],
   depthStencilAttachment: frontDepth,
-}
+})
 
 /** What a packing's buffers hold, as its last whole upload left them: what is drawn. */
 type Held = Pick<GuidePacking, 'count' | 'corners' | 'opaque' | 'anchor'>

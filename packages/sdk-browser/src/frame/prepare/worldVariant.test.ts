@@ -15,7 +15,7 @@ import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { worldVariant } from './contractLight.ts'
 import { followFeedback, wantsFeedback, type FeedbackAside } from './feedbackVariant.ts'
-import { BLEND_SAMPLED_TEXTURES_ALL_GRANTED } from '../../gpu/core/stageStorage.ts'
+import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The kit's device, binding the ten storage buffers a fragment stage the sorting asks and the sampled textures of the blends with every
@@ -25,7 +25,7 @@ const GRANTS = {
   limits: {
     ...BACKEND.limits,
     maxStorageBuffersPerShaderStage: 10,
-    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL_GRANTED,
+    maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL,
   },
 }
 

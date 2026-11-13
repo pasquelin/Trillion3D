@@ -6,6 +6,7 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
 import { fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
 import { REWRITE_CODE } from './surfaceRewriteWgsl.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * THE SURFACE REWRITE of a view that overrides its surfaces (`ViewOverrides`): before any light
@@ -29,10 +30,10 @@ interface Rewriter {
   held?: Held
 }
 /** The rewrite's pass, held: its attachments are those of the surfaces. */
-const REWRITE: GPURenderPassDescriptor = {
+const REWRITE: GPURenderPassDescriptor = frameRecord({
   label: 'Trillion3D surface rewrite',
   colorAttachments: [],
-}
+})
 
 /** The copy of two layers of `of`, the group over it and the layers it writes back. */
 interface Held {

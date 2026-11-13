@@ -8,6 +8,7 @@ import type { FilterStage } from './captureFilter.ts'
 import type { CaptureState } from './schedule.ts'
 import { CUBE_FACES } from './layout.ts'
 import type { SkyLightTargets } from './targets.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** What the captures of a specified cubemap share: the device, the filter stage, the copy's
  *  pipelines and block, and who is told a cube landed. */
@@ -72,13 +73,13 @@ function sourceGroup(h: CubemapHolds, source: CopySource, made: CubemapPipelines
 
 /** What the faces of a copy are written with, filled again at each copy (`copyFacePass` reads it
  *  then): a picture copied over the frames — a film's — allocates nothing. */
-const copy: { -readonly [K in keyof FaceCopy]: FaceCopy[K] } = {
+const copy: { -readonly [K in keyof FaceCopy]: FaceCopy[K] } = frameRecord({
   pipeline: undefined,
   source: undefined as unknown as GPUBindGroup,
   block: undefined as unknown as GPUBindGroup,
   turn: [0, 1],
   scale: [1, 1, 1, 1],
-}
+})
 
 /** Faces `first` to `end` of the captured cube written from `source` (`copyFaceMain`,
  *  `copyPanoramaFaceMain`), all six by default, its kind read once: its group made again for another

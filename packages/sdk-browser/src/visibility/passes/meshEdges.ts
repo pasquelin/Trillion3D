@@ -17,6 +17,7 @@ import {
   VIS_EDGES_VERTEX,
   visEdgesShader,
 } from './meshEdgesWgsl.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What a runtime holds of its edges on its device: the group layout, the program over the
  *  visibility layout it was made for, the uniform, the group, the jitter. */
@@ -141,7 +142,10 @@ export function disposeMeshEdges(rt: WebgpuPagesRuntime) {
 /** Both halves, the main pass's first. */
 const HALVES = [false, true] as const
 
-const edgesTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+const edgesTarget = frameRecord({
+  loadOp: 'load',
+  storeOp: 'store',
+} as GPURenderPassColorAttachment)
 const EDGES: GPURenderPassDescriptor = { label: MESH_EDGES_PASS, colorAttachments: [edgesTarget] }
 
 /**

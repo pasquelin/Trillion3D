@@ -16,9 +16,10 @@ import { composeLateImage } from '../../blend/translucencyCompose.ts'
 import { applyPendingHoldout } from '../../blend/draw.ts'
 import { COMPILING, encodeBlendablesOver, encodeDisplayBlendables } from './encodeBlendables.ts'
 import { fringeOn } from '../../post/finish/filmParams.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** The passes of a stage that draw, rewritten by each image: an image allocates none. */
-const drawing: EffectPass[] = []
+const drawing: EffectPass[] = frameRecord([])
 
 /** The image composition reads, kept in the view's scratch from frame to frame: an image allocates none. */
 export function composedImage(

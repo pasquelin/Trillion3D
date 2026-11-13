@@ -23,6 +23,7 @@ import {
   type AmbientCubemapOptions,
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { renewSkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** What of the world's runtime the switches reach: its open session, whether a session read the
  *  settings (a setting decided when the world opens is then refused, `ruledSwitches`; never while
@@ -331,7 +332,7 @@ export function worldSwitches(
         ...Object.values(families).map((family) => family.values()),
       ) as Partial<MeasuredWorldOptions>,
     guides: held.guides,
-    dispose: () => stop.abort(),
+    dispose: () => stop.abort(ABANDONED),
   }
   return composed(
     base,
