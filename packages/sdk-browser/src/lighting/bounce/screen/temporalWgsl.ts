@@ -341,8 +341,13 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   if(clamps){
    let hood=spOcclusionHood(pick,local,s);
    let spread=hood[1]*sp.occlusion.w;
+   let unclamped=historyOcclusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
    deviation=hood[1].w;
+   // A history the clamp moved holds this image's neighbourhood, not its images: past a dead zone of the box's own spread (and a step of
+   // the word), which the micro-clamps of a still view's noise stay under, how far it moved cuts the occlusion's count, wholly at twice that.
+   let dead=spread.w+1.0/255.0;
+   occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
   }
   let share=spShareOf(frames,longest,trusted);
   light=mix(history,light,share);
