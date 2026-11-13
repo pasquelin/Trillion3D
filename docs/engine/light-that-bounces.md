@@ -178,13 +178,7 @@ history, the young history's filter's words laid over it where the temporal pass
   engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
-  above zero: a moved occluder is followed by the clamp, not by a cut history). The clamp cuts that
-  count by how far it moved the history past a dead zone of its box's spread and a step of the word.
-  The box's amount is never narrower than the deviation the history has held: the root of the mean of
-  its 3 × 3's squared deviations over the images the occlusion holds, kept in the frames word,
-  rounded either way by the pixel's blue noise. Nine samples of a noise bounded at the open sky (a
-  flat road) hold one value one image in 25, and that box of no width cut 5 % of a still road's
-  pixels at any image (`screen-probe-history-frames`, before).
+  above zero: a moved occluder is followed by the clamp, not by a cut history).
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
