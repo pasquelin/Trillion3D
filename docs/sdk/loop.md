@@ -39,20 +39,23 @@ ends past the next vsync, where it would show a refresh late and the image after
 that task puts on the canvas is handed by the next tick's update: no image it draws is on the
 display before then. That task is one message on one channel the loop opens once, posted only for
 such a frame; nothing else is made per frame. Any other frame is drawn in its tick: a lead within
-the refresh hands the tick's image in time, and the task would only begin the frame's work later. A frame's lead runs from its tick to its script's end — the callbacks before its own
-and, drawn after the update, that update in it —: the pace spaces its images by it, read high. The
-loop keeps its own account of the device: a paced image ends its lead and its GPU time read high
-after its frame's tick, once the device ran the image before it by its mean.
-The device's answer that an image ran comes later than that — through the browser, a few
-milliseconds and at times two ticks —, so an image the account has ended is on its way, no longer on
-the device, while its answer is no later than the answers have come (the fourth latest of the last
-128). The loop begins no frame while two images are on the device by that account, or four answers
-are awaited. A paced image on the device a tick past the vsync it was due at — its end by the
-account past it, or its answer later than answers come, the device behind — holds the loop's next
-frame till the device answered all it holds, a pause at most: one heavy image leaves itself and
-the frames begun behind it late, the next begun on an idle device at the schedule's delay, never a
-queue drained for seconds. Where the pace spaces no image, the answers alone say what the device
-runs. An `'auto'` render scale that can still lower its cost fits it to the tick first.
+the refresh hands the tick's image in time, and the task would only begin the frame's work later.
+A frame's lead runs from its tick to its script's end — the callbacks before its own and, drawn
+after the update, that update in it —: the pace spaces its images by it, read high. The loop keeps
+its own account of the device: a paced image ends its lead and its GPU time read high after its
+frame's tick, once the device ran the image before it by its mean. The GPU timer's reading of an
+image, as it lands, corrects that at once: an image that ran past its high reading moves its end,
+and those of the images behind it, on by as much. The device's answer that an image ran comes
+later than its end — through the browser, a few milliseconds and at times two ticks —, so an image
+the account has ended is on its way, no longer on the device, while its answer is no later than
+the answers have come: the fourth latest of those of the last two seconds, each seen still to come
+at a tick the browser gave on time. The loop begins no frame while two images are on the device
+by that account, or four answers are awaited: the queue the device holds is four images at most.
+A paced image on the device a tick past the vsync it was due at — its end by the account past it,
+or its answer later than answers come, the device behind — holds the loop's next frame till the
+device answered all it holds: one heavy image leaves itself and the frames begun behind it late,
+the next begun on an idle device at the schedule's delay. Where the pace spaces no image, or no
+timer reads the GPU, the answers alone say what the device runs. An `'auto'` render scale that can still lower its cost fits it to the tick first.
 `onFrame` is the per-frame hook.
 
 ```js
