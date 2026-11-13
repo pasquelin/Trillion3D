@@ -6,19 +6,14 @@ import { ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
 import { LAYER_MOTION_BYTES } from './layerMotionWgsl.ts'
 
-/** What a view holds of its layers' motion (`layerMotion.ts`): its uniform — the view's head and the
- *  items' steps — with the steps as last written (`packed`) and the group naming it, the world each
- *  item was drawn at, and the image those worlds are. */
+/** What a view holds of its layers' motion (`layerMotion.ts`): its uniform, the view's alone, and the
+ *  group naming it with the cut's poses now and before it was made over (`worlds`, `previous`). */
 export interface LayerMotion {
   readonly device: GPUDevice
   readonly view: GPUBuffer
-  readonly packed: Float32Array
-  readonly group: GPUBindGroup
-  /** The world each item stood at in the last image that drew the pass. */
-  readonly drawnWorld: WeakMap<object, Float64Array>
-  /** The image (`run.frame`) whose worlds `drawnWorld` holds: the last that drew the pass, or a still
-   *  one after it. */
-  worldsAt: number
+  group: GPUBindGroup | undefined
+  worlds: GPUTextureView | undefined
+  previous: GPUTextureView | undefined
 }
 
 /** Each view's layers' motion, by the view's own key (`viewKey`): the runtime's GPU group is traded

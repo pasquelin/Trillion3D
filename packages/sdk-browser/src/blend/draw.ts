@@ -434,12 +434,13 @@ function drawResponsive(
 
 /**
  * The layers' motion pass (`layerMotion.ts`), the translucent layers of the draw's colour `view` drawn
- * again from far to near into the target of their motion, cleared to none drawn (`NO_LAYER_MOTION`):
- * each layer covering a pixel writes the motion it drew there (`fsBlendMoved`, `fsTransmitMoved`,
+ * again from far to near into the target of their motion, cleared to none drawn (`NO_LAYER_MOTION`),
+ * through their own vertex stage (`vsMoved`, where each point stood in the last image): each layer
+ * covering a pixel writes the motion it drew there (`fsBlendMoved`, `fsTransmitMoved`,
  * `layerMotionOf`), the nearest covering last, as the responsiveness pass tests the depth. Drawn only on
  * an image the velocity stage finds not still where the layers are drawn at the image's size
- * (`layerMotionPass`), and where the view keeps a layer: none else — no pass, no target bound, no byte
- * written, the target not told drawn. Its every pipeline found, the temporal pass follows it this
+ * (`layerMotionPass`), and where the view keeps a layer: none else — no pass, no byte written, the
+ * target not told drawn. Its every pipeline found, the temporal pass follows it this
  * image (`markLayerMotionDrawn`); one still compiling leaves it unfollowed. Returns the draws encoded.
  */
 function drawLayerMotion(

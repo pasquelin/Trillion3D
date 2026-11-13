@@ -16,6 +16,7 @@ import { createWebgpuBlendState } from './state.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
+import { writtenBytes } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { reflectionFront } from '../lighting/reflections/frontDepth.fixture.ts'
 import { NO_OVERRIDES } from '../frame/backend/state/viewOverrides.ts'
@@ -29,7 +30,6 @@ import {
   layerMotionThisImage,
 } from './layerMotionHeld.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
-import { LAYER_MOTION_VIEW_BYTES } from './layerMotionWgsl.ts'
 import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { DrawViews } from './expand/expansionViews.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
@@ -75,8 +75,15 @@ export function layerMotionScene(
   buildBlendStatics(blendState, uniformStride())
   refreshBlendPlan(blendState)
   orderBlendPasses(blendState, [0, 0, 0])
-  // No item is deformed nor moved by an offset: each one's motion is its matrix's to tell.
-  blendState.itemInts = new Uint32Array(items.length * blendState.itemWords)
+  // The cut's poses now and as the last drawn frame drew them, which the pass's vertex stage reads.
+  const poses = kit.device
+    .createTexture({
+      label: 'Trillion3D DAG worlds',
+      size: [8, 1, 1],
+      format: 'rgba32uint',
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    })
+    .createView({ dimension: '2d-array' })
   const temporal = Object.assign(createTaaFrameState(), { hasHistory: true, seen: 0 })
   temporal.before = { viewProjection: identity(), eye: new Float64Array(3), image: 0 }
   const velocity = { measured: true, still: false }
@@ -139,6 +146,7 @@ export function layerMotionScene(
     run: {
       frame: 0,
       gate: { cam: { viewProjection: identity(), eye: [0, 0, 0] } },
+      gpuSelection: { worlds: poses, previous: poses },
       gpuDrawCalls: 0,
       blendDrawCalls: 0,
       blendPagedTriangles: 0,
@@ -147,16 +155,15 @@ export function layerMotionScene(
   } as unknown as WebgpuPagesRuntime
   blendState.lighting = blendLightResources(rt)
 
-  /** The writes of the items' table since the write `from`. */
-  const tableWrites = (from: number) =>
+  /** The writes of the view's layers' motion uniform since the write `from`, their bytes. */
+  const viewWrites = (from: number) =>
     kit.writes
       .slice(from)
       .filter(
-        ({ buffer, offset }) =>
-          (buffer as { label?: string }).label === 'Trillion3D layers motion view' &&
-          offset >= LAYER_MOTION_VIEW_BYTES,
+        ({ buffer }) => (buffer as { label?: string }).label === 'Trillion3D layers motion view',
       )
-  /** The floats a buffer of the view's layers' motion holds: none before it is made. */
+      .map((write) => writtenBytes(write).byteLength)
+  /** The words a buffer of the view's layers' motion holds: none before it is made. */
   const held = (buffer: GPUBuffer | undefined) =>
     buffer && new Float32Array((buffer as unknown as { data: Uint8Array }).data.slice().buffer)
 
@@ -166,9 +173,9 @@ export function layerMotionScene(
     items,
     /** Draws the next image's layers with `views`, the velocity stage finding it `still` or not, the
      *  draw the temporal pass reads where `motion` (`encodeBlend.ts`: one such draw an image): the
-     *  drawIndirect offsets of each pass begun, the items' table and the view's uniform as the device
-     *  holds them, the table's writes this image, and whether the temporal pass follows the layers'
-     *  motion. The temporal pass then keeps the image as the history's. */
+     *  drawIndirect offsets of each pass begun, the view's uniform as the device holds it, the bytes
+     *  of its writes this image, and whether the temporal pass follows the layers' motion. The
+     *  temporal pass then keeps the image as the history's. */
     image(views: DrawViews = COLOUR_ONLY, still = false, motion = true) {
       rt.run.frame++
       velocity.still = still
@@ -183,14 +190,8 @@ export function layerMotionScene(
       const result = {
         motionPasses: offsets(BLEND_LAYER_MOTION_PASS),
         colourPasses: offsets(TRANSPARENTS_PASS),
-        table: held(heldLayerMotion.get(viewKey(rt.gpu))?.view)?.subarray(
-          LAYER_MOTION_VIEW_BYTES / 4,
-        ),
-        view: held(heldLayerMotion.get(viewKey(rt.gpu))?.view)?.subarray(
-          0,
-          LAYER_MOTION_VIEW_BYTES / 4,
-        ),
-        tables: tableWrites(writes).length,
+        view: held(heldLayerMotion.get(viewKey(rt.gpu))?.view),
+        written: viewWrites(writes),
         followed: layerMotionThisImage(rt) !== undefined,
       }
       temporal.seen = rt.run.frame

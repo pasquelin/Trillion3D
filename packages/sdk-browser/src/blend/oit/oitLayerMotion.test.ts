@@ -1,7 +1,7 @@
-// A program that sorts its layers per pixel (`oitSortedPixels`) carries the primitive's order in the
-// vertex stage's fourth flat word, where the layers' motion stage reads the item's rank (`ITEM_WORD`):
-// it holds no motion stage, of either kind of layer, and no motion pipeline, the image following no
-// layer's motion; the program that blends holds both.
+// A program that sorts its layers per pixel (`oitSortedPixels`) draws its layers through the pass that
+// sorts them, not the far-to-near draws the layers' motion pass repeats: it holds no motion stage, of
+// either kind of layer, no motion vertex stage, and no motion pipeline, the image following no layer's
+// motion; the program that blends holds both.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'

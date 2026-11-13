@@ -161,7 +161,8 @@ const blendProgram = (
   return wgslBlock(
     `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no local fog volumes'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
     [
-      blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs),
+      // The layers' motion pass's vertex stage too, in a program that does not sort its layers per pixel.
+      blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs, !oit),
       STANDARD_LIGHTING_WGSL,
       BLEND_LIGHT_STRENGTH_WGSL,
       declaredLightingWgsl(bindings, key, translucentShadow),
