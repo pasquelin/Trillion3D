@@ -139,3 +139,23 @@ test("a world disposed leaves nothing of itself on the page's device, which outl
   // The device itself is still the page's, its `lost` still pending.
   assert.ok(!page.destroyed.includes(page.device))
 })
+
+test("a world disposed leaves no hearer of its own on the page's device, its clock let go", async () => {
+  const page = fakeDevice()
+  const device = page.device as unknown as GPUDevice
+  const clock = (() => {
+    const now = () => 7
+    pageWorldDevice(device, () => {}, now).dispose()
+    return new WeakRef(now)
+  })()
+  assert.ok(await collectUntil(() => !clock.deref()), "the device's loss reaches nothing of it")
+  const told: number[] = []
+  pageWorldDevice(
+    device,
+    (at) => told.push(at),
+    () => 9,
+  )
+  page.lose({ reason: 'unknown', message: 'driver reset' })
+  await settle(() => told.length > 0)
+  assert.deepEqual(told, [9], 'a world drawing on it still hears the loss')
+})
