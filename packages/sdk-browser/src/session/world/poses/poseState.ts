@@ -3,7 +3,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import type { Seat } from '../batches.ts'
-import type { WorldModels } from '../models/models.ts'
+import type { ModelDraws, WorldModels } from '../models/models.ts'
 import type { LoadedModel } from '../models/loadedModel.ts'
 import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import type { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
@@ -42,6 +42,11 @@ export type RowRunsSend = (rows: PlacementRows, pairs: ArrayLike<number>, runs: 
  *  new to its slot, `count` pairs (`Engine.followPlacements`, `poseSlots.ts`). */
 export type RowFollowSend = (rows: PlacementRows, moves: ArrayLike<number>, count: number) => void
 
+/** A write's moves told at the next frame's write (`PoseState.heldMoves`): `[to, from]` pairs of
+ *  `holder`'s slots (`poseSlots.ts`), in the rows of the seat it holds then — an instanced mesh's
+ *  — or of `draws` — a model's instances'. */
+export type HeldMoves = { holder: Object3D; pairs: Int32Array; draws?: ModelDraws }
+
 /** Whoever owns rows the world writes: a batch, or a model's mesh. */
 export type RowsOwner = { readonly rows?: PlacementRows | null }
 
@@ -74,6 +79,10 @@ export type PoseState = {
   /** The local each slot of an instanced mesh or a model's instances held at its last write, and
    *  the drawn ones grouped by value (`poseSlots.ts`): what tells an instance that changed slot. */
   slots: SlotHistories
+  /** The moves of writes no frame's write told — an instanced mesh seated, a model's instances
+   *  written, outside one —, in the order they were made: told at the next frame's write, before
+   *  its own (`poseInstances.ts`, `sendHeldMoves`). */
+  heldMoves: HeldMoves[]
   /** How each instanced mesh, or what each loaded model's rows take of it (`rootCasting`), the
    *  session composes cast when it was linked, and the distance it was drawn within
    *  (`maxDrawDistance`): a flip of either writes it whole. */

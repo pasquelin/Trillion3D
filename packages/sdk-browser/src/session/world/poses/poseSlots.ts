@@ -3,7 +3,7 @@ import type { InstancePlacements } from '../../../../../sdk-core/src/world/objec
 import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
-import type { RowFollowSend } from './poseState.ts'
+import type { HeldMoves, RowFollowSend } from './poseState.ts'
 
 /**
  * THE SLOT EACH INSTANCE HELD (#1598).
@@ -369,6 +369,18 @@ export function followSlots(
 export function followEverySlot(histories: SlotHistories, holder: Holder, shown: boolean) {
   whole[1] = holder.instanceMatrix.count - 1
   return followSlots(histories, holder, shown, whole, 1)
+}
+
+/** `moves`, of a write of `holder` no frame's write tells — a seat taken, a model's instances
+ *  written outside one —, held in `held` to tell at the next one (`PoseState.heldMoves`), with
+ *  `draws`, a model's instances' rows; nothing for a write that moved none. */
+export function holdMoves(
+  held: HeldMoves[],
+  holder: Object3D,
+  moves: SlotMoves,
+  draws?: HeldMoves['draws'],
+) {
+  if (moves.count) held.push({ holder, pairs: moves.pairs.slice(0, moves.count * 2), draws })
 }
 
 /** The rows `moves` sends: slot `s` at row `base + s` of `rows`. */

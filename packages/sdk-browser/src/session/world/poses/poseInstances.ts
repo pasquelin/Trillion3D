@@ -55,6 +55,20 @@ function sendMeshMoves(
   }
 }
 
+/** The moves of the writes no frame's write told since the last one (`PoseState.heldMoves`), told
+ *  now in the order they were made, before this frame's own, which follow them: an instanced
+ *  mesh's in the rows of the seat it holds now — a mesh handed over to another seat meanwhile, in
+ *  that seat's, which followed it hidden —, a model's instances' in the draws written then. */
+export function sendHeldMoves(state: PoseState, frame: PoseFrame) {
+  for (const { holder, pairs, draws } of state.heldMoves) {
+    const moves = { pairs, count: pairs.length / 2 }
+    const seat = draws ? undefined : frame.seats.get(holder as Mesh)
+    if (draws) sendCopyMoves(frame, holder as ModelInstances, draws, moves)
+    else if (seat) sendMeshMoves(state, frame, holder as PageInstancedMesh, seat, moves)
+  }
+  state.heldMoves.length = 0
+}
+
 /** The links of placements `from` to `to`: each row at its placement's matrix, a view read during
  *  the call. */
 function instanceLinks(mesh: PageInstancedMesh, seat: Seat, from: number, to: number) {

@@ -44,40 +44,52 @@ function copyMoved(
   }
 }
 
-/** The poses `older` — the kept poses of the cut this one replaces — holds of the placements both
- *  hold, taken at once as `table`'s: the poses the last drawn frame drew, never those the tables
- *  were packed at. Copied by rank: a cut replaces another only as its growth
- *  (`../../frame/prepare/cut.ts`, `adoptCut`), which keeps each placement at its rank and appends
- *  the new ones after them. */
-function adoptPoses(
-  device: GPUDevice,
-  table: RecordTexture,
-  count: number,
-  older: { table: RecordTexture; count: number },
-) {
-  const n = Math.min(older.count, count)
-  if (n <= 0) return
-  submitCopies(device, (encoder) => copyPoses(encoder, older.table, table, 0, n))
-}
-
 /** What the kept poses are copied from and into: the worlds' table and theirs, of `count`
- *  placements, those moved since the last copy, and the follows of the instances that took another
- *  slot (`poseFollows.ts`). */
-type Kept = {
+ *  placements, those moved since the last copy, the follows of the instances that took another
+ *  slot (`poseFollows.ts`), and whether a view was drawn since the last copy — the first frame
+ *  copies as one that follows a drawn frame. */
+export type Kept = {
   device: GPUDevice
   worlds: RecordTexture
   table: RecordTexture
   count: number
   moved: MovedList
   follows: ReturnType<typeof createPoseFollows>
+  drawn: boolean
+}
+
+/**
+ * `k`, the kept poses of a cut that replaces the one `older` keeps, takes what that one holds of
+ * the placements both hold, at once, before the frame's keep — a cut replaces another only as its
+ * growth (`../../frame/prepare/cut.ts`, `adoptCut`), which keeps each placement at its rank and
+ * appends the new ones after them: its kept poses; its worlds into `k`'s, the last drawn frame's
+ * poses until the frame sends one, where the new worlds hold the placements a parent composes as
+ * they stood when they were packed — frames before, on a device slow to make them — till their
+ * first roots pass, after the keep, which copies from them and the follows read
+ * (`../../placement/compose/gpuComposeEncode.ts`); the follows it was told and has not copied yet;
+ * and whether a view was drawn since its last copy — a frame held since leaves its kept poses,
+ * those follows copied in, as they are. Every pose is copied again at the next keep after a drawn
+ * frame, whichever moved since.
+ */
+function adoptKept(k: Kept, older: Kept) {
+  const n = Math.min(older.count, k.count)
+  if (n > 0)
+    submitCopies(k.device, (encoder) => {
+      copyPoses(encoder, older.worlds, k.worlds, 0, n)
+      copyPoses(encoder, older.table, k.table, 0, n)
+    })
+  k.follows.adopt(older.follows.held(), older.count)
+  k.moved.whole = true
+  k.drawn = older.drawn
 }
 
 /** The poses the last drawn frame drew, those that moved since the last copy — none where no view
- *  was drawn since (`drawn`) —, then the follows named since: copied at once, in one command
- *  buffer, before the frame that calls it sends a pose. */
-function keepPoses(k: Kept, drawn: boolean) {
-  const kept = drawn && !isEmpty(k.moved),
+ *  was drawn since (`Kept.drawn`) —, then the follows named since: copied at once, in one command
+ *  buffer, before the frame that calls it sends a pose. The frame's poses are not drawn yet. */
+function keepPoses(k: Kept) {
+  const kept = k.drawn && !isEmpty(k.moved),
     following = k.follows.pending()
+  k.drawn = false
   if (!kept && !following) return
   submitCopies(k.device, (encoder) => {
     if (kept) copyMoved(encoder, k.worlds, k.table, takeMoved(k.moved), k.count)
@@ -117,7 +129,7 @@ const previousTable = (device: GPUDevice, count: number, make?: TextureMaker) =>
  * other view does: the scene keeps one previous pose a placement, whichever view drew it last.
  * A placement made — the whole table, or those a growth appends (`born`) — takes its pose at once,
  * behind the writes that sent it: it was drawn at no other; a cut made anew over the placements of
- * the one it replaces takes that one's kept poses of them (`adopt`).
+ * the one it replaces takes that one's kept poses and worlds of them (`adopt`, `adoptKept`).
  *
  * An instance that took another slot of its object since the last drawn frame takes the pose the
  * placement of that slot holds here, copied behind the moved poses as the frame opens; one new to
@@ -135,10 +147,7 @@ export function createPreviousPoses(
    *  (`../../placement/compose/gpuComposeEncode.ts`). */
   const moved = movedList()
   const follows = createPoseFollows(device, worlds, table, count, moved)
-  const kept: Kept = { device, worlds, table, count, moved, follows }
-  /** Whether a view was drawn since the last copy: the first frame copies as one that follows a
-   *  drawn frame. */
-  let drawn = true
+  const kept: Kept = { device, worlds, table, count, moved, follows, drawn: true }
   /** Placements `[first, first + n)` take their pose as the worlds' table holds it, at once. */
   const born = (first: number, n: number) => {
     if (n > 0) submitCopies(device, (encoder) => copyPoses(encoder, worlds, table, first, n))
@@ -149,20 +158,11 @@ export function createPreviousPoses(
     table,
     /** The placements it holds a pose of. */
     count,
-    /** The follows the instances that took another slot named here (`poseFollows.ts`). */
-    follows,
-    /** The poses `older` holds of the placements both hold, taken at once (`adoptPoses`), and the
-     *  follows it was told and has not copied yet; every pose is copied again at the next keep,
-     *  whichever moved since, its follows behind. */
-    adopt(older: {
-      table: RecordTexture
-      count: number
-      follows?: ReturnType<typeof createPoseFollows>
-    }) {
-      adoptPoses(device, table, count, older)
-      follows.adopt(older.follows?.held(), older.count)
-      moved.whole = true
-    },
+    /** What it copies from and into, for the cut that replaces it to take (`adopt`). */
+    kept,
+    /** What `older`, the kept poses of the cut this one replaces, holds of the placements both
+     *  hold, taken at once (`adoptKept`). */
+    adopt: (older: { kept: Kept }) => adoptKept(kept, older.kept),
     /** Placement `w`, whose pose a send or a composition moved. */
     moved: (w: number) => noteMovedRank(moved, w),
     born,
@@ -171,22 +171,19 @@ export function createPreviousPoses(
     follow: follows.follow,
     /** A view of this frame was drawn at the poses the worlds' table holds. */
     drawn() {
-      if (!drawn) follows.drawn()
-      drawn = true
+      if (!kept.drawn) follows.drawn()
+      kept.drawn = true
     },
     /** Whether a pose moved since the last copy: the worlds' table and this one differ. */
     get moving() {
       return !isEmpty(moved)
     },
     /** The poses the last drawn frame drew and the follows named since, copied (`keepPoses`). */
-    keep() {
-      keepPoses(kept, drawn)
-      drawn = false
-    },
+    keep: () => keepPoses(kept),
     /** The drawn frame's poses are on the GPU (`runtime/runtime.ts`, `syncTables`): its newcomers
      *  take theirs; none in a frame no view was drawn in. */
     posed() {
-      if (drawn) follows.posed()
+      if (kept.drawn) follows.posed()
     },
   })
 }

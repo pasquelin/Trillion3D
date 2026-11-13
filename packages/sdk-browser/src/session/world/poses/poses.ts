@@ -23,7 +23,12 @@ import {
   type RowsOwner,
 } from './poseState.ts'
 import { writeHidden, writeSeat } from './poseSeat.ts'
-import { markInstances, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
+import {
+  markInstances,
+  sendHeldMoves,
+  writeInstanced,
+  writeInstanceRuns,
+} from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
   composeEnded,
@@ -65,6 +70,7 @@ const newPoseState = (
   instances: new Map(),
   instanceMarks: new WeakMap(),
   slots: new WeakMap(),
+  heldMoves: [],
   held,
   keeps,
   composedCasting: new WeakMap(),
@@ -150,6 +156,7 @@ export function createWorldPoses({
     ) {
       relink(state, composer)
       const frame: PoseFrame = { seats, models, composer, follow }
+      sendHeldMoves(state, frame)
       if (state.moved.count) writeMoved(state, scene, frame)
       writeInstanceRuns(state, scene, frame)
       sendRanges(state, send, composer)
@@ -168,10 +175,12 @@ function restructure(state: PoseState, parent: Object3D) {
   state.moved.add(parent)
 }
 
-/** A session about to open reads every row as written: no row is left to send it. */
+/** A session about to open reads every row as written: no row is left to send it, and no move
+ *  either — it draws every placement first at the pose it opens on. */
 function settleRows(state: PoseState) {
   state.ranges.clear()
   for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
+  state.heldMoves.length = 0
 }
 
 /** Writes the rows of `node`'s subtree. A composed parent sends its world instead

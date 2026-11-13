@@ -12,6 +12,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { writeSelectionPlanes, writeSelectionProjection } from './selectionProjection.ts'
 import type { AsideCut } from './aside.ts'
 import type { RecordTexture } from './recordTexture.ts'
+import type { Kept } from '../../geometry/dag/previousPoses.ts'
 import type { CutPyramid } from '../../geometry/dag/occlusion.ts'
 import type { DagRoot } from '../../geometry/dag/types.ts'
 import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts'
@@ -176,8 +177,9 @@ export type GpuSelection = JoinedObject & {
   followPoses(pairs: Int32Array, count: number): void
   /** Whether a pose moved since the kept poses were copied. */
   readonly posesMoving: boolean
-  /** The kept poses' table and the placements it holds (`../../geometry/dag/previousPoses.ts`). */
-  readonly poses: { readonly table: RecordTexture; readonly count: number }
+  /** The kept poses' table, the placements it holds, and what it copies from and into, which the
+   *  cut that replaces this one takes (`../../geometry/dag/previousPoses.ts`, `adopt`). */
+  readonly poses: { readonly table: RecordTexture; readonly count: number; readonly kept: Kept }
   /** The poses `older`, the cut this one replaces, kept of the placements both hold, taken as this
    *  cut's: the velocity measures from the poses the last drawn frame drew across the swap. */
   keepPosesOf(older: GpuSelection): void

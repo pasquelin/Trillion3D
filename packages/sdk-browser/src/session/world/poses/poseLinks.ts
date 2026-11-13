@@ -22,7 +22,7 @@ import {
 import { writeSeat } from './poseSeat.ts'
 import type { ModelDraws } from '../models/models.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
-import { followEverySlot, sendSlotMoves, type SlotMoves } from './poseSlots.ts'
+import { followEverySlot, holdMoves, sendSlotMoves, type SlotMoves } from './poseSlots.ts'
 
 /** Whether `model`, linked under the session's composition, is linked as it stands: drawn, and
  *  its rows taking of it what they took then (`rootCasting`, `maxDrawDistance`). */
@@ -114,7 +114,10 @@ function writeCopiesWhole(
   dropInstanceMarks(state, model)
   const moves = followEverySlot(state.slots, model, shown)
   const links: PlacementLink[] | undefined = composer && []
-  sendCopyMoves(frame, model, writeEveryCopy(state, models, model, shown, links), moves)
+  const draws = writeEveryCopy(state, models, model, shown, links)
+  // Outside a frame's write, the frame's write tells them (`PoseState.heldMoves`).
+  if (frame.follow) sendCopyMoves(frame, model, draws, moves)
+  else if (draws) holdMoves(state.heldMoves, model, moves, draws)
   if (!composer || !links?.length) return void dropLink(state, model)
   if (composer.link(model, model.matrixWorld.elements, links, true) !== false)
     return holdLinked(state, model, shown)
