@@ -10,6 +10,7 @@ import { MIB } from '../../../../math/src/constants.ts'
 import type { QueueState, Started } from './queueState.ts'
 import { dependOn, letGo, residentAddress, takeDesired, unloadStranded } from './queueHold.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import { forWantOfPlace } from '../pages/pool/noPlace.ts'
 
 const addressesFor = (list: readonly PageRec[]) => list.map(pageAddress)
 
@@ -115,7 +116,7 @@ export function refuseUnit(s: QueueState, unit: number, value: boolean) {
  */
 function missed(s: QueueState, entry: Started, error: unknown) {
   const lost = /LOST|DISPOSED/i.test(String(error)),
-    gone = !lost && !isCancelled(s.o.signal) && !String(error).includes('POOL_FULL')
+    gone = !lost && !isCancelled(s.o.signal) && !forWantOfPlace(error)
   if (!undone(s, entry, gone)) return
   if (lost) {
     // The withdrawal precedes the report: a host reading the canvas finds nothing stale.

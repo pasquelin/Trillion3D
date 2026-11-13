@@ -3,6 +3,7 @@
 import type { GpuPageContext, ResidentPage } from './types.ts'
 import { evictResident } from './commit.ts'
 import { isGeometryPage } from '../install/installer.ts'
+import { NO_PLACE } from './noPlace.ts'
 
 /** A raw page fills its streaming page's place from its offset at most (`placement.ts`, `room`):
  *  one past it would write over its neighbour. A geometry page on disk is no measure of its place:
@@ -75,5 +76,5 @@ export function refusal(context: GpuPageContext, key: string, reason: string) {
     slots,
     pinned: eviction.pinnedCount,
   }))
-  return new Error('POOL_FULL')
+  return new Error(NO_PLACE)
 }
