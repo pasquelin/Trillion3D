@@ -16,6 +16,7 @@ import {
   sendEntryInputs,
   targetEntry,
 } from './entryCorners.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * Mounts the occlusion test of transparent clusters, once everything it borrows exists.
@@ -61,7 +62,7 @@ export const createOcclusionFrame = (): WritableOcclusionFrame => ({
   referenceTest: false,
 })
 /** The transparent clusters' test's frame. */
-const transparentFrame = createOcclusionFrame()
+const transparentFrame = frameRecord(createOcclusionFrame())
 
 /**
  * The frame the transparent clusters are tested under, at the head of the visibility image
