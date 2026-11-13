@@ -60,10 +60,10 @@ test('the kernels the cuts are not written for carry none: the dissection takes 
 test('a cut in a helper whose caller goes on after the call is refused: it would end no kernel', () => {
   const shape = kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' }))
   const sources = screenProbeSources(shape, undefined, 0, 'none', 'polyfill', false)
-  // `spIntegrate`'s caller stores its three targets after the call; the occlusion's slice loop sums
+  // `spIntegrate`'s caller stores its texel after the call; the occlusion's slice loop sums
   // and stores after `spSliceArcs`.
   const helpers = [
-    [sources.integrate!.code, ' let depth=spDepthOf(s.P);\n', 'SpIntegrated(vec4f(0.0),0u,0u)'],
+    [sources.integrate!.code, ' let depth=spDepthOf(s.P);\n', 'SpIntegrated(vec4f(0.0),0u,0u,0.0)'],
     [
       sources.occlusion.code,
       ' let sinNormal=sin(angle);\n',

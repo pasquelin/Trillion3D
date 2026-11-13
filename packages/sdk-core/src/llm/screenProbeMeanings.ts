@@ -252,9 +252,9 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeRelativeSpeedThreshold:
       "The speed difference, over the probe's depth (a metre at least), from which the end of a ray counts as moving against its probe.",
     screenProbeFastUpdateFraction:
-      "The share of a pixel's probes' rays that must end on moving surfaces for a mover to stand over or beside it (taken as 0.001 at least): there the short-range occlusion's history the clamp moves is taken to its neighbourhood's mean, and the stochastic interpolation reads the four probes where they disagree.",
+      "The share of a pixel's light that must move (rays ending on moving surfaces) for its history to give way entirely (taken as 0.001 at least).",
     screenProbeMaxFastUpdate:
-      "The most the history gives way by where its light changed past its noise, from 0 to 1 (a change leaves it one less this of the longest history at least): nearer 1, faster to follow the change and noisier; 0 follows no change but at the history's pace.",
+      'The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
     screenProbeImportanceIncomingLighting:
       "Whether the importance sampling also follows the light that reaches the probe: each direction's probability is the cosine lobes' times the light's; false, the cosine lobes alone (with screenProbeImportanceSampling on).",
     screenProbeProbeRadianceHistory:
