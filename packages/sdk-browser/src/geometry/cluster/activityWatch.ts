@@ -31,12 +31,16 @@ const failsNothing = () => {}
 export function watchActivity(caller: AbortSignal | undefined) {
   const stop = new AbortController()
   const leave = followSignal(stop, caller)
+  // Its end takes its wait's listener off: the platform holds a wait until it runs out, and the
+  // listener would hold the watch, its body and its request as long.
+  const ended = new AbortController()
   const watch: Watch = {
     ...{ landed: 0, over: false, failBody: failsNothing },
     end() {
       watch.over = true
       watch.failBody = failsNothing
       leave()
+      ended.abort()
     },
   }
   const wait = () => {
@@ -53,7 +57,10 @@ export function watchActivity(caller: AbortSignal | undefined) {
       stop.abort(reason)
       fail(reason)
     }
-    AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS).addEventListener('abort', quiet, { once: true })
+    AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS).addEventListener('abort', quiet, {
+      once: true,
+      signal: ended.signal,
+    })
   }
   wait()
   return {

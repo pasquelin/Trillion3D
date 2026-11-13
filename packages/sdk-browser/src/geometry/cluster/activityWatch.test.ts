@@ -4,7 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked } from './checked.ts'
+import { watchActivity } from './activityWatch.ts'
 import { activityWaits, silentFetch } from './activityWatch.fixture.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const URL_ = 'http://cache/pages/0003.bin'
 const turn = () => new Promise((wake) => setImmediate(wake))
@@ -67,4 +69,24 @@ test("the caller's abort keeps its own reason, and nothing waits after it", asyn
   caller.abort(new Error('the view moved on'))
   await assert.rejects(read, /the view moved on/)
   await time.elapse()
+})
+
+test('an ended watch is let go at once, never held by its wait until the wait runs out', async (t) => {
+  // The platform holds a wait until its 30 s go by: these are held, never run out — by hand, as a
+  // mock keeps each call's stack, and the stack the closures that made it.
+  const { timeout } = AbortSignal,
+    held: AbortController[] = []
+  AbortSignal.timeout = () => {
+    const wait = new AbortController()
+    held.push(wait)
+    return wait.signal
+  }
+  t.after(() => void (AbortSignal.timeout = timeout))
+  const signal = (() => {
+    const watch = watchActivity(undefined)
+    watch.end()
+    return new WeakRef(watch.signal)
+  })()
+  assert.equal(held.length, 1, 'its wait, armed')
+  assert.ok(await collectUntil(() => !signal.deref()), 'its wait names it no more')
 })
