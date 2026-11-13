@@ -6,6 +6,10 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
+import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
+import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 
 type Vec2 = [number, number]
 type Read = { radiance: number[]; moment: number; count: number; valid: boolean; sharp: boolean }
@@ -29,9 +33,10 @@ const VIEW = {
   slab: [0.01, 0, 1, 1],
 }
 
-/** The history read at `S` (pixels of the last image, a texel's centre at its index and a half), from the surface (`surface`)
- *  or the hit, over the texels `texel` gives, sharp where `sharp`; and the texels loaded. */
-function readAt(S: Vec2, surface = false, texel: (at: number[]) => Texel = field, sharp = false) {
+/** The history read at `S` (pixels of the last image, a texel's centre at its index and a half), its texels expected at the depth
+ *  `depth` (the surface's, or the mirror's plane's where the last eye saw it), over the texels `texel` gives, sharp where `sharp`; and
+ *  the texels loaded. */
+function readAt(S: Vec2, depth = DEPTH, texel: (at: number[]) => Texel = field, sharp = false) {
   const loads: number[][] = []
   const { temporalHistory } = shaderRun<{
     temporalHistory: (...args: unknown[]) => Read
@@ -49,27 +54,27 @@ function readAt(S: Vec2, surface = false, texel: (at: number[]) => Texel = field
   // The clip position of the point at `DEPTH` whose device position is the pixel `S`: `w` its depth, its device depth 1 / `DEPTH`.
   const ndc = [(S[0] / SIZE[0]) * 2 - 1, 1 - (S[1] / SIZE[1]) * 2]
   const clip = [ndc[0] * DEPTH, ndc[1] * DEPTH, 1, DEPTH]
-  const read = temporalHistory(clip, [0, 0, 0], surface, [0, 0, 1], [0, 0, 1], 0.5, sharp)
+  const read = temporalHistory(clip, [0, 0, 0], depth, [0, 0, 1], [0, 0, 1], 0.5, sharp)
   return { read, loads }
 }
 
 test('a still view’s point, within 1/256 of a pixel of a texel’s centre, reads that texel alone, bit for bit: one load, not four', () => {
-  for (const surface of [false, true]) {
-    const { read, loads } = readAt([20.5 + 1e-4, 10.5 - 1e-4], surface)
-    assert.deepEqual(loads, [[20, 10]], 'one texel')
-    assert.deepEqual(read, {
-      radiance: [21.1, 21.1, 21.1],
-      moment: 0.5,
-      count: 7,
-      valid: true,
-      sharp: true,
-    })
-  }
+  const { read, loads } = readAt([20.5 + 1e-4, 10.5 - 1e-4])
+  assert.deepEqual(loads, [[20, 10]], 'one texel')
+  assert.deepEqual(read, {
+    radiance: [21.1, 21.1, 21.1],
+    moment: 0.5,
+    count: 7,
+    valid: true,
+    sharp: true,
+  })
   // Read sharp, the same one texel.
-  assert.deepEqual(readAt([20.5 + 1e-4, 10.5], false, field, true).loads, [[20, 10]])
-  // The surface's history refuses a texel whose depth is not the surface's, alone as among four.
-  const far = readAt([20.5, 10.5], true, (at) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel)
+  assert.deepEqual(readAt([20.5 + 1e-4, 10.5], DEPTH, field, true).loads, [[20, 10]])
+  // A texel whose depth is not the one expected is refused, alone as among four.
+  const far = readAt([20.5, 10.5], DEPTH, (at) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel)
   assert.equal(far.read.valid, false)
+  // A hundredth of a pixel off is no still view's point: its four texels.
+  assert.equal(readAt([20.51, 10.5]).loads.length, 4)
 })
 
 test('a point a third of a pixel off a texel’s centre reads its four texels, weighed as they lie', () => {
@@ -88,20 +93,20 @@ const wave = ([x, y]: number[]): Texel => [
 ] as Texel
 
 test('read sharp, half a texel off, the hit’s history passes 1.25 √½ of half the Nyquist frequency, the temporal resolve’s five taps, where the bilinear read passes √½', () => {
-  const kept = (sharp: boolean) => (readAt([33, 10.5], false, wave, sharp).read.radiance[0] - 1) / 0.5
+  const kept = (sharp: boolean) => (readAt([33, 10.5], DEPTH, wave, sharp).read.radiance[0] - 1) / 0.5
   assert.ok(Math.abs(kept(true) - 1.25 * Math.SQRT1_2) < 1e-6, `${kept(true)}`)
   assert.ok(Math.abs(kept(false) - Math.SQRT1_2) < 1e-6, `${kept(false)}`)
   // Its weights sum to one: the moment and the count as they are.
-  const { read } = readAt([33, 10.5], false, wave, true)
+  const { read } = readAt([33, 10.5], DEPTH, wave, true)
   assert.ok(Math.abs(read.moment - 0.5) < 1e-9 && Math.abs(read.count - 7) < 1e-9, `${read.count}`)
   assert.equal(read.sharp, true)
 })
 
 test('read sharp off both axes, twelve texels; where one of them holds no history, the four bilinearly; a channel its lobes sum below zero floored at zero, the others the Catmull-Rom’s', () => {
-  assert.equal(readAt([33.3, 10.8], false, field, true).loads.length, 12)
-  assert.equal(readAt([33.3, 10.8], false, field, false).loads.length, 4)
+  assert.equal(readAt([33.3, 10.8], DEPTH, field, true).loads.length, 12)
+  assert.equal(readAt([33.3, 10.8], DEPTH, field, false).loads.length, 4)
   // Texel (31, 10), the left tap's, holds none: the bilinear read, its four texels after the cross's.
-  const hole = readAt([33.3, 10.8], false, (at) =>
+  const hole = readAt([33.3, 10.8], DEPTH, (at) =>
     at[0] === 31 && at[1] === 10 ? ([0, 0, 0, 0, 0] as Texel) : field(at),
   true)
   assert.equal(hole.read.sharp, false)
@@ -113,8 +118,69 @@ test('read sharp off both axes, twelve texels; where one of them holds no histor
     const within = at[0] === 32 || at[0] === 33
     return [0, 1, 0.5, 7, DEPTH, within ? [0.01, 5, 5] : [10, 1, 1]]
   }
-  const spike = readAt([33, 10.5], false, inner, true)
+  const spike = readAt([33, 10.5], DEPTH, inner, true)
   assert.equal(spike.read.sharp, true)
   assert.equal(spike.read.radiance[0], 0, `${spike.read.radiance}`)
   for (const k of [1, 2]) assert.ok(Math.abs(spike.read.radiance[k]! - 5.5) < 1e-12, `${spike.read.radiance}`)
+})
+
+/** The history field, an occluder's texels — half the mirror's depth — where `occluded` says. */
+const occluder = (occluded: (at: number[]) => boolean) => (at: number[]): Texel =>
+  occluded(at) ? ([...field(at).slice(0, 4), DEPTH / 2] as Texel) : field(at)
+
+test('a hit’s history keeps the texels that hold its mirror: an occluder’s texels are refused at rest, read sharp and read bilinearly', () => {
+  const everywhere = occluder(() => true)
+  // At rest (one texel), half a texel off read sharp (twelve), a third off bilinearly (four): none kept, no history.
+  for (const [S, sharp] of [
+    [[20.5, 10.5], false],
+    [[33, 10.5], true],
+    [[33.3, 10.8], false],
+  ] as [Vec2, boolean][])
+    assert.equal(readAt(S, DEPTH, everywhere, sharp).read.valid, false, `${S}`)
+  // Within the threshold (3 % jittered by the noise, half way: 3 %), the mirror's texels are kept.
+  assert.equal(readAt([33, 10.5], DEPTH * 1.02, field, true).read.valid, true)
+  // One texel of the cross an occluder's: the four kept bilinearly, not the Catmull-Rom.
+  const edge = readAt([33.3, 10.8], DEPTH, occluder((at) => at[0] === 31 && at[1] === 10), true)
+  assert.equal(edge.read.sharp, false)
+  assert.deepEqual(edge.read.radiance, readAt([33.3, 10.8]).read.radiance)
+  // None expected (zero: the last eye's line runs along the plane): nothing kept.
+  assert.equal(readAt([20.5, 10.5], 0).read.valid, false)
+})
+
+/** The view-projection of an eye at `eye` looking down −z, 60° vertically, an aspect of 2, its near plane at 0.1. */
+function viewProjectionAt(eye: number[]) {
+  const projection = perspectiveProjection(new Float64Array(16), 60, 2, 0.1, 1)
+  const move = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -eye[0]!, -eye[1]!, -eye[2]!, 1])
+  return multiplyMatrix4(new Float64Array(16), projection, move)
+}
+
+test('the depth the last eye saw a mirror’s plane at where its hit’s image lies: the crossing of the line from that eye to the image', () => {
+  // A tilted mirror through the origin, the pixel's point on it, the eye at (0, 3, 10), the hit 6 m on.
+  const N = [0, 0.6, 0.8]
+  const P = [0.5, 0.2, -0.15]
+  const E = [0, 3, 10]
+  const towards = E.map((e, k) => e - P[k]!)
+  const V = towards.map((v) => v / Math.hypot(...towards))
+  const image = P.map((p, k) => p - V[k]! * 6)
+  const depthSeenFrom = (eye: number[]) =>
+    shaderRun<{ temporalMirrorDepth: (P: number[], N: number[], image: number[]) => number }>(
+      wgslModule(REFLECTION_TEMPORAL_WGSL),
+      ['temporalMirrorDepth'],
+      {
+        reflectionView: {
+          ...VIEW,
+          radianceViewProj: new Mat([...viewProjectionAt(eye)]),
+          radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), viewProjectionAt(eye))]),
+        },
+      },
+    ).temporalMirrorDepth(P, N, image)
+  const dot = (a: number[], b: number[]) => a.reduce((sum, v, k) => sum + v * b[k]!, 0)
+  // The eye still: the line from it to the image crosses the plane at the pixel's point, 10.15 m down the axis.
+  assert.ok(Math.abs(depthSeenFrom(E) - 10.15) < 1e-9, `${depthSeenFrom(E)}`)
+  // The eye moved to (1.5, 3.5, 10): where its line to the image crosses the plane, that point's depth down its axis.
+  const last = [1.5, 3.5, 10]
+  const ray = image.map((v, k) => v - last[k]!)
+  const X = last.map((e, k) => e - ray[k]! * (dot(last, N) / dot(ray, N)))
+  assert.ok(Math.abs(depthSeenFrom(last) - (last[2]! - X[2]!)) < 1e-9, `${depthSeenFrom(last)}`)
+  assert.ok(Math.abs(last[2]! - X[2]! - 10.15) > 0.05, 'the crossing moved with the eye')
 })

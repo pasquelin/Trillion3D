@@ -149,3 +149,32 @@ test('the tile jitter turns with the engine’s frame index itself, not the peri
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 2], 14)
 })
+
+test('the view carries the inverse of the lit image’s view-projection, whose third column is the last eye as a homogeneous point', () => {
+  // The last image seen from (1.5, 3.5, 10), looking down −z.
+  const projection = perspectiveProjection(new Float64Array(16), 60, 2, 0.1, 1)
+  const eye = [1.5, 3.5, 10]
+  const lastViewProjection = projection.slice()
+  for (let row = 0; row < 4; row++)
+    lastViewProjection[12 + row] =
+      projection[12 + row]! - eye.reduce((sum, e, k) => sum + projection[4 * k + row]! * e, 0)
+  const { sent, write, frame } = stillView({})
+  write(frame, heldImage({ valid: true, viewProjection: lastViewProjection, size: [64, 32] }))
+  const at = REFLECTION_VIEW_AT.radianceInverse
+  const inverse = [...sent.words.slice(at, at + 16)]
+  // The inverse times the view-projection is the identity, to the precision of the words (single floats near 100).
+  for (let column = 0; column < 4; column++)
+    for (let row = 0; row < 4; row++) {
+      const value = [0, 1, 2, 3].reduce(
+        (sum, k) => sum + inverse[4 * k + row]! * lastViewProjection[4 * column + k]!,
+        0,
+      )
+      assert.ok(Math.abs(value - (row === column ? 1 : 0)) < 1e-4, `${row} ${column}: ${value}`)
+    }
+  // Its third column, divided by its w: the eye.
+  const third = inverse.slice(8, 12)
+  third.slice(0, 3).forEach((v, k) => assert.ok(Math.abs(v / third[3]! - eye[k]!) < 1e-4, `${k}`))
+  // None held: none (zero), never a stale inverse.
+  write(frame, heldImage({}))
+  assert.deepEqual([...sent.words.slice(at, at + 16)], new Array(16).fill(0))
+})

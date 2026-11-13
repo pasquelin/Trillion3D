@@ -67,7 +67,10 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *  - `translucent`, what the forward programs reflect of the scene (`translucentWgsl.ts`): the quality of the march of the last lit image (`x`, 0: none) and whether they
  *    read the radiance cache (`y`, one or zero), the hit lighting's switches (`z`) and its mode (`w`, `hitLighting/constants.ts`);
  *  - `jitter`, the device offset the temporal anti-aliasing shifts `viewProj` by (`xy`) and the one it shifted
- *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after.
+ *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after;
+ *  - `radianceInverse`, the inverse of `radianceViewProj` (zero where it has none): its third column the last image's eye as a
+ *    homogeneous point, the one every ray of the last view leaves from — a direction, its `w` zero, under an orthographic projection —,
+ *    which the accumulation measures the depth the last image saw a mirror's plane at by (`temporalMirrorDepth`).
  */
 const LAYOUT = fieldLayout('ReflectionView', [
   ['viewProj', 'mat4x4f'],
@@ -99,6 +102,7 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['cache', 'vec4f'],
   ['cacheTrace', 'vec4f'],
   ['translucent', 'vec4u'],
+  ['radianceInverse', 'mat4x4f'],
 ] as const)
 
 /** Each field's first word in the view. */
