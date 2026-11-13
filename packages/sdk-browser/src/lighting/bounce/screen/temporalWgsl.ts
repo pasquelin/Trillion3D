@@ -124,21 +124,20 @@ const SP_LIGHT_RANGE = `fn spLightRange(at:vec2i,light:vec3f,rough:vec3f)->array
  }
  return array<vec3f,4>(low,high,lowRough,highRough);
 }
-/** The history of the light \`light\` and of the rough specular \`rough\` held to the range of the fresh light round the pixel (\`range\`,
- *  \`spLightRange\`): within the range itself where the fast update clamps (\`exact\`); else within a dead zone of the range's own width either
- *  side of it — a width of a thirty-second of the light at least, two steps of the fresh light's word —, which the noise of a still view, that
- *  the range spans, stays in; and how far that moved it, as a share of the width (\`cut\`, one at a width past the zone and beyond, none where
- *  exact): the share of its images the history no longer holds. A history that kept a moving occluder's darkness, an image whose probes caught
- *  it, a light since put out, lies past the zone once the fresh light round the pixel no longer holds it: it is let go at once. */
+/** The history of the light \`light\` and of the rough specular \`rough\` against the range of the fresh light round the pixel (\`range\`,
+ *  \`spLightRange\`): held within the range itself where the fast update clamps (\`exact\`), its count left to the fast update; else kept as
+ *  it is, and the share of its images it no longer holds (\`cut\`) is how far it lies outside the range, the farthest channel of either,
+ *  over the range's width — a thirty-second of the light at least, two steps of the fresh light's word —: none within half a width, which the
+ *  noise of a still view, that the range spans, stays in; all from a whole width, so the new image is taken whole. A history that kept a
+ *  moving occluder's darkness, an image whose probes caught it, a light since put out, lies that far once the fresh light round the pixel
+ *  no longer holds it: it is let go at once. */
 struct SpLightHeld{light:vec3f,rough:vec3f,cut:f32,}
 fn spLightHeld(light:vec3f,rough:vec3f,range:array<vec3f,4>,exact:bool)->SpLightHeld{
- let zone=select(1.0,0.0,exact);
+ if(exact){return SpLightHeld(clamp(light,range[0],range[1]),clamp(rough,range[2],range[3]),0.0);}
  let width=max(range[1]-range[0],max(light,range[1])*(1.0/32.0)+vec3f(1e-6));
  let widthRough=max(range[3]-range[2],max(rough,range[3])*(1.0/32.0)+vec3f(1e-6));
- let heldLight=clamp(light,range[0]-zone*width,range[1]+zone*width);
- let heldRough=clamp(rough,range[2]-zone*widthRough,range[3]+zone*widthRough);
- let moved=max(abs(heldLight-light)/width,abs(heldRough-rough)/widthRough);
- return SpLightHeld(heldLight,heldRough,select(saturate(max(moved.x,max(moved.y,moved.z))),0.0,exact));
+ let outside=max(max(range[0]-light,light-range[1])/width,max(range[2]-rough,rough-range[3])/widthRough);
+ return SpLightHeld(light,rough,saturate(2.0*max(outside.x,max(outside.y,outside.z))-1.0));
 }`
 
 /**
@@ -314,6 +313,8 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // fast update cuts it as it cuts the light's — an occlusion kept in no history (its temporal filter off) too: settled at rest, young where the light is cut.
  let clamps=occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL)&&sp.occlusion.w>0.0;
  var occlusionFrames=0.0;
+ // The images the history holds past the longest at rest, as the last image kept them (\`spStillHeld\`).
+ var still=0.0;
  if(kept.held>0.0){
   let before=spHistoryKept(h);
   fast=saturate(abs(freshLight.a)*sp.motion.y);
@@ -322,9 +323,10 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   fast=max(fast,min(before.y,sp.motion.z));
   frames=min(min(before.x+1.0,longest),(1.0-fast)*longest);
   occlusionFrames=select(frames,min(before.z+1.0,longest),clamps);
+  still=before.w;
  }
  let clamped=kept.held>0.0&&spFlag(SP_FLAG_FAST_UPDATE_CLAMP)&&fast>0.0;
- // @cut history keep: if(frames+amount+fast+select(0.0,1.0,clamped)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
+ // @cut history keep: if(frames+amount+fast+still+select(0.0,1.0,clamped)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
 
 /** The temporal kernel's light, rough specular, back and occlusion as the pixel's own, before the blend with the history. */
 const spTemporalOwn = ` let reading=freshLight.a>0.0&&fresh.valid;
@@ -349,14 +351,15 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   var history=kept.light;
   var historyRough=kept.rough;
   var historyOcclusion=${bentNormal ? 'kept.occlusion' : 'vec4f(0.0,0.0,1.0,kept.occlusion.w)'};
-  // The light's history held where the fresh light round the pixel no longer holds it (a reading's, or the fast update's clamp), and its
-  // count cut as far as that moved it — the occlusion's too where it counts as the light does (no clamp of its own).
+  // The light's history held to the fresh light round the pixel by the fast update's clamp, or a reading's count cut as far as it lies
+  // outside it — the occlusion's too where it counts as the light does (no clamp of its own) —, and the images past the longest with it.
   if(trusted||clamped){
    let held=spLightHeld(history,historyRough,spLightRange(fresh.texel,freshLight.rgb,freshRough),clamped);
    history=held.light;
    historyRough=held.rough;
    frames=min(frames,longest*(1.0-held.cut));
    occlusionFrames=select(min(occlusionFrames,frames),occlusionFrames,clamps);
+   still*=1.0-held.cut;
   }
   if(clamps){
    let hood=spOcclusionHood(pick,local,s);
@@ -369,11 +372,14 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    let dead=spread.w+1.0/255.0;
    occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
   }
-  let share=spShareOf(frames,longest,trusted);
+  // AT REST the history counts on past the longest: a still read (\`spReproject\`), no light that moves, the light's and the occlusion's
+  // frames both at the longest after their holds; anything else holds none past it.
+  still=select(0.0,min(still+1.0,SP_STILL_IMAGES),h.still&&fast<=0.0&&min(frames,occlusionFrames)>=longest);
+  let share=spShareOf(frames+still,longest+SP_STILL_IMAGES,trusted);
   light=mix(history,light,share);
   rough=mix(historyRough,rough,share);
   back=mix(kept.back,back,share);
-  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,longest,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
+  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames+still,longest+SP_STILL_IMAGES,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
 ${gi ? '  gathered=mix(spKeptGi(h),gathered,share);\n' : ''} }else if(!reading){
   light=vec3f(0.0);
 ${gi ? '  gathered=vec3f(0.0);\n' : ''}
@@ -391,7 +397,7 @@ ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   spBentPack(direction*clamp(occlusion.w,1.0/255.0,1.0)));
  // @cut pack keep: if(f32(word.x^word.y^word.z^word.w)+select(0.0,1.0,noHistory)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  textureStore(historyOut,at,select(word,vec4u(0u),noHistory));
- let code=spAsideOf(select(spFramesOf(frames,amount,occlusionFrames)|spDeviationOf(deviation),0u,noHistory));
+ let code=spAsideOf(select(spFramesOf(frames,amount,occlusionFrames)|spDeviationOf(deviation)|spStillOf(still),0u,noHistory));
 ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0));\n' : ''} textureStore(shadingOut,at,vec4u(spShadingPack(s.N,s.foliage),code,0u,0u));
  textureStore(keptDepthOut,at,vec4f(s.z,0.0,0.0,0.0));
  spMarkYoung(id.xy,code);
@@ -410,12 +416,19 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * alpha the integration left, `sp.motion.y` its inverse fraction) raises the amount the history gives way by — a fifth of it for
  * nothing, up to `sp.motion.z` —, held at the most of the history's own, and cuts the frames it holds to what is left of it; the
  * history of the light and of the rough specular is held to the range of the eight pixels round the pixel's integration (every one, those that read
- * no probe included) meanwhile where the setting asks (`SP_FLAG_FAST_UPDATE_CLAMP`). THE LIGHT LET GO: a reading's light history is
- * held, whatever moves, within a dead zone of that range's own width either side of it (`spLightHeld`), and the frames it holds are cut
- * by how far that moved it, wholly at a width past the zone: the fast update cuts the frames only while the probes see the light move,
+ * no probe included) meanwhile where the setting asks (`SP_FLAG_FAST_UPDATE_CLAMP`). THE LIGHT LET GO: whatever moves, the frames a
+ * reading's light history holds are cut by how far it lies outside that range (`spLightHeld`), none within half the range's width, all
+ * from a whole width: the fast update cuts the frames only while the probes see the light move,
  * and the images it took meanwhile — a passing wheel's darkness, caught by the probes of the images whose jitter set them by it — were kept
  * at the share of a young history after it, the stamps of a passing occluder left on a still floor; held, they are let go at once, while the
- * noise of a still pixel, which the range spans, moves nothing. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
+ * noise of a still pixel, which the range spans, moves nothing. AT REST — a still read (`spReproject`: the camera alone carries the
+ * surface onto its texel), no light that moves, the light's and the occlusion's frames both at the longest after their holds — the
+ * history counts on past the longest, an image more each image up to `stillImages` more (`spStillOf`), the light, the rough specular, the
+ * back and the occlusion each taking the new image at one over all it then holds: a still pixel's light is the mean of its last 137
+ * images, which an image moves by its own scatter over 138 — where ten images left a tenth of the scatter an image, and the 11-11-10
+ * word's rounding a percent. A hold that moves the light (`spLightHeld`) takes as many of those images as of the frames, a motion of the
+ * camera or of the surface, a light that moves, any frame cut by the fast update or the occlusion's clamp, all of them: what changed
+ * is let go at once, and in motion the history is the longest, as it was. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
  * followed, not ghosted. So the occlusion keeps frames of its own, counted up to `sp.counts.x` as the light's are and, where that clamp holds it,

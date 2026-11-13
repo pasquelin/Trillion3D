@@ -16,7 +16,9 @@ export const LONGEST = 10
  *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
  *  (the light's frames, the fast update, the occlusion's frames) —, none for a pixel with no history; `clamp` the scale of the deviation the
  *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named); `range` the lowest and the highest fresh light round the
- *  pixel, then of its rough specular (`spLightRange`), the range from the fresh light to the kept one unless named (none of the rough). */
+ *  pixel, then of its rough specular (`spLightRange`), the range from the fresh light to the kept one unless named (none of the rough);
+ *  `still` whether the history is a still read (`spReproject`), its counts then holding the images past the longest fourth; `noise` the
+ *  image's blue noise at the pixel, a half unless named. */
 export type TemporalPixel = {
   fresh: number[]
   occlusion: number[]
@@ -24,6 +26,8 @@ export type TemporalPixel = {
   kept?: { light: number[]; occlusion: number[]; counts: number[] }
   clamp?: number
   range?: number[][]
+  still?: boolean
+  noise?: number
 }
 
 /** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold. */
@@ -32,9 +36,10 @@ const words = shaderRun<{
   unpackSharedLight: (word: number) => number[]
   spFramesHeld: (code: number) => number
   spOcclusionFramesHeld: (code: number) => number
+  spStillHeld: (code: number) => number
 }>(
   wgslModule(SP_BENT_WGSL, unpackSharedLight, spHistory(9, 10, 8)),
-  ['spBentUnpack', 'unpackSharedLight', 'spFramesHeld', 'spOcclusionFramesHeld'],
+  ['spBentUnpack', 'unpackSharedLight', 'spFramesHeld', 'spOcclusionFramesHeld', 'spStillHeld'],
   { sp: { counts: [LONGEST, 0, 0, 0] } },
 )
 
@@ -86,7 +91,12 @@ export function temporalPixel(
       spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
       spOcclusionTexel: () => pixel.occlusion,
       spOcclusionHood: () => pixel.hood,
-      spReproject: () => ({ texel: [10, 10], weights: [kept ? 1 : 0, 0, 0, 0], codes: [0, 0, 0, 0] }),
+      spReproject: () => ({
+        texel: [10, 10],
+        weights: [kept ? 1 : 0, 0, 0, 0],
+        codes: [0, 0, 0, 0],
+        still: pixel.still ?? false,
+      }),
       spKeptOf: () => ({
         light: kept?.light ?? [0, 0, 0],
         rough: [0, 0, 0],
@@ -94,9 +104,9 @@ export function temporalPixel(
         occlusion: kept?.occlusion ?? [0, 0, 0, 0],
         held: kept ? 1 : 0,
       }),
-      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
+      spHistoryKept: () => [0, 1, 2, 3].map((k) => kept?.counts[k] ?? 0),
       spLightRange: () => range,
-      blueNoiseScalar: () => 0.5,
+      blueNoiseScalar: () => pixel.noise ?? 0.5,
       textureLoad: (texture: object) => (texture === lightIn ? pixel.fresh : [0, 0, 0, 0]),
       textureStore: (texture: object, _at: number[], value: number[]) =>
         void stores.set(texture, value),
@@ -117,5 +127,6 @@ export function temporalPixel(
     occlusion: words.spBentUnpack(word[3])[3],
     frames: words.spFramesHeld(shading[1]),
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
+    still: words.spStillHeld(shading[1]),
   }
 }

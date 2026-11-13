@@ -216,6 +216,11 @@ export const SCREEN_PROBE_CONSTANTS = {
   maxFramesAccumulated: 10,
   /** The most a pixel's frames are coded by in the history's frames byte: four bits. */
   maxFramesCoded: 15,
+  /** The most images a pixel's history holds past the longest at rest (a still read, no light that moves, the fresh light round it
+   *  holding it): seven bits of its frames word. A history of 137 images (the longest, ten, and these) moves by under a tenth of a
+   *  percent an image under a light whose images scatter by a tenth; its nine-bit words' rounding, a tenth of a percent an image, wanders
+   *  it by about a percent over as many images, as much as the noise it keeps: past it the words, not the noise, bound the mean. */
+  stillImages: 127,
   /** The scale of the plane test a pixel's neighbour of this image passes, in the exponent (`exp2(scale · (distance / depth)²)`): the
    *  occlusion texel a pixel reads and the neighbours of a young history. */
   pixelPlaneWeightScale: -5000,
