@@ -188,13 +188,26 @@ history, the young history's filter's words laid over it where the temporal pass
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
   above zero: a moved occluder is followed by the clamp, not by a cut history).
-- The light lets go where it changed (`spLightHeld`): a reading's light history is held within a dead
-  zone of one width either side of the range of the fresh light of the 3 × 3 round the pixel (a
-  thirty-second of the light at least), and its count cut by how far that moved it, wholly at a width
-  past the zone. The fast update cuts the count only while the probes see the light move; the images
+- The light lets go where it changed (`spLightHeld`): a reading's count is cut by how far its light
+  history lies outside the range of the fresh light of the 3 × 3 round the pixel, over that range's
+  width (a thirty-second of the light at least): none within half a width, all from a whole width,
+  the new image then taken whole. The fast update cuts the count only while the probes see the light move; the images
   it took meanwhile — a passing wheel's darkness — were kept at a young history's share after it and
   left stamps on a still road for twenty images. Held, a darkness or a light put out goes at once,
   while a still pixel's noise, which the range spans, moves nothing.
+- At rest a pixel's history counts on past the longest, up to 127 images more (`stillImages`, seven
+  bits of its frames word): a still read, no light that moves (no fast update, none held), the
+  light's and the occlusion's frames both at the longest after their holds. Each new image enters at
+  one over all the history then holds — the light, the rough specular, the back, the occlusion —, so a
+  still pixel's light is the mean of its last 137 images and an image moves it by its own scatter over
+  138: under a tenth of a percent for a light whose images scatter by a tenth, where ten images left a
+  tenth of the scatter an image and the 11-11-10 word's rounding a percent. Past that count the nine-bit
+  words' rounding, not the noise, bounds the mean. Lets go: the light's hold above takes as many of
+  those images as of the frames; a motion of the camera or of the surface, a light that moves, a frame
+  cut by the fast update or by the occlusion's clamp, all of them — the change is let go at once, and in
+  motion the history is the longest, as it was. Cost: no byte more (the count rides in the frames word);
+  the 3 × 3 range of the fresh light, eight neighbours' light and rough specular, read at every pixel
+  with a history (12 bytes each, from the cache the workgroup shares).
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of

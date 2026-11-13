@@ -181,10 +181,10 @@ test('a still floor a passing wheel darkened lets the darkness go at once: its h
   const after = floor(0.3, [1, 0.9, LONGEST])
   assert.ok(Math.abs(after.light[0] - 1) < 0.02, `the darkness let go: ${after.light}`)
   assert.equal(after.frames, 0, 'none of its images left')
-  // A history within a width of the range (the noise of a still floor) is neither moved nor cut.
-  const still = floor(0.88, [LONGEST, 0, LONGEST])
+  // A history within half a width of the range (the noise of a still floor) keeps its count.
+  const still = floor(0.92, [LONGEST, 0, LONGEST])
   assert.equal(still.frames, LONGEST, 'its count whole')
-  assert.ok(Math.abs(still.light[0] - (0.88 + 0.12 / 11)) < 0.01, `its own: ${still.light}`)
+  assert.ok(Math.abs(still.light[0] - (0.92 + 0.08 / 11)) < 0.01, `its own: ${still.light}`)
 })
 
 test('where the integration applied the occlusion to the light already, the temporal pass keeps none of it: no cell picked, no neighbourhood, its history occlusion the whole amount', () => {
