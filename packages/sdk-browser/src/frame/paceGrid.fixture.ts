@@ -29,6 +29,7 @@ import {
   type Display,
   type Shot,
 } from './paceGridQueue.fixture.ts'
+import { traceBegin, traceFrame } from './paceGridTrace.fixture.ts'
 
 /** The side of the images the loop draws, texels. */
 const SIDE = 4
@@ -156,8 +157,9 @@ function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
 }
 
 /** `load` played on `shown` through the loop, its pace the engine's own (the main view's scale
- *  control) or `pacer`'s. */
+ *  control, traced: `paceGridTrace.fixture.ts`) or `pacer`'s. */
 export async function play(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl) {
+  traceBegin(!pacer)
   const s = simOn(stage, shown, load, pacer),
     timeline = { currentTime: 0 },
     previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -282,6 +284,7 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.held = holdsImage(rt)
   pacer.drew(1, false)
   pacer.noteCpu(shot.lead)
+  traceFrame(pacer, shot)
 }
 
 /** Whether image `i` is sampled: while the pace wants costs, `READER_EVERY` images after the last
