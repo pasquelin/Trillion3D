@@ -23,12 +23,12 @@ function configureCanvas(
   })
 }
 
-/** The presenter that configured each canvas last, by its number (`canvasHold`): the canvas is
- *  withdrawn by that one alone. One closing after a successor configured the same canvas — a view
- *  disposed while another added on its canvas opened — would unconfigure the successor's context,
- *  every frame of it refused after. A number, never the presenter: a canvas outlives its sessions. */
-const configuredLast = new WeakMap<HTMLCanvasElement, number>()
-let presenters = 0
+/** How many presenters configured each canvas and are still open (`canvasHold`): the canvas is
+ *  withdrawn when the last of them leaves. One leaving while another still presents on the canvas —
+ *  a view disposed after another added on its canvas opened, or before it — leaves the context
+ *  configured: every presenter configures a canvas alike, for the page's device, so one
+ *  configuration serves the others, which unconfigured would see every frame refused. */
+const presenting = new WeakMap<HTMLCanvasElement, number>()
 
 /** What a presenter knows of its canvas: whether it is configured — at once, or at the first
  *  present for a canvas that keeps a closed session's image —, the image the canvas holds
@@ -44,12 +44,11 @@ function canvasHold(
     shown: GPUTexture | undefined,
     keeper: CanvasKeeper | undefined
   const record = canvasRecord(canvas),
-    kept = canvasImage(),
-    serial = ++presenters
+    kept = canvasImage()
   const configure = () => {
     if (configured) return
     configureCanvas(device, canvas, context, format)
-    configuredLast.set(canvas, serial)
+    presenting.set(canvas, (presenting.get(canvas) ?? 0) + 1)
     configured = true
   }
   if (!canvasImageKept(canvas)) configure()
@@ -57,9 +56,14 @@ function canvasHold(
     get configured() {
       return configured
     },
-    /** Whether no presenter configured the canvas since this one did: its withdrawal is this one's. */
-    get last() {
-      return configuredLast.get(canvas) === serial
+    /** The presenter leaves the canvas, once: whether it was the last open one that configured it,
+     *  the canvas then its to withdraw. */
+    leave() {
+      if (!configured) return false
+      configured = false
+      const open = presenting.get(canvas)! - 1
+      presenting.set(canvas, open)
+      return open === 0
     },
     get shown() {
       return shown
@@ -129,7 +133,7 @@ export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement)
   try {
     return presenterOf(device, canvas, context, format, hold)
   } catch (error) {
-    if (hold.last) context.unconfigure()
+    if (hold.leave()) context.unconfigure()
     throw error
   }
 }
@@ -245,10 +249,10 @@ function presenterOf(
     present: presentOn(canvas, context, hold, program),
     /** Withdraws the image: nothing that samples the canvas afterwards reads a frame of this
      *  device — at once, or once no session follows on a kept canvas (`closeCanvasImage`). A
-     *  canvas a successor configured since is the successor's, left as it is (`last`). */
+     *  canvas another presenter still presents on is left configured (`leave`). */
     dispose() {
       hold.release()
-      if (hold.last) withdraw(canvas, context)
+      if (hold.leave()) withdraw(canvas, context)
     },
   }
 }
