@@ -14,6 +14,7 @@ import { graphError } from '../../../../sdk-core/src/world/material/graph/valueT
 import { Slots } from './layout.ts'
 import { guarded, type GraphCheck } from './graphCheck.ts'
 import { blendStruct } from './closureBlend.ts'
+import { valuesStruct } from './valuesStruct.ts'
 import { NOISE_WGSL, VECTOR_NOISE_WGSL } from './noiseWgsl.ts'
 import { GRAPH_INSTANCE_WGSL } from './instanceWgsl.ts'
 import { sampleRequest } from './nodesTexture.ts'
@@ -66,9 +67,7 @@ export const NEIGHBOURS_WGSL = wgslBlock(
 const outputFunction = (name: GraphOutput, suffix = '') =>
   `mg${name[0].toUpperCase()}${name.slice(1)}${suffix}`
 
-/** The name of the structure of the values a graph reads, and of the function that asks the tiles
- *  its textures take. */
-export const valuesStruct = (suffix = '') => `MgValues${suffix}`
+/** The name of the function that asks the tiles a graph's textures take. */
 export const askFunction = (suffix = '') => `mgAsk${suffix}`
 
 /** What one compilation is given: the graph, its domain, the slots of its values and how a texture
