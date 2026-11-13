@@ -1,7 +1,7 @@
 // What the accumulation knows of a near mirror's hit's motion since the last image (`temporalHitMotion`, run in JavaScript by
 // `shaderRun`): still under a moving camera, followed where the screen shows it move — its motion mirrored across the mirror's plane, so
 // its history is read where its image stood —, unknown off the screen, behind something, on a moving mirror and on the transparents'
-// front surface, where the history keeps the short law.
+// front surface, where the history keeps the short law, but on a still image, where nothing moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -46,6 +46,8 @@ interface Scene {
   last?: number[]
   jitter?: number[]
   layer?: number
+  /** Whether the image is still (`ReflectionView.temporal.w`, the velocity stage's `imageStill`): not by default. */
+  still?: boolean
 }
 const motion = (hit: number, scene: Scene = {}) => {
   const [jx, jy, lx, ly] = scene.jitter ?? [0, 0, 0, 0]
@@ -66,6 +68,7 @@ const motion = (hit: number, scene: Scene = {}) => {
       radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), last)]),
       radiance: [...SIZE, 0, 0],
       jitter: [jx, jy, lx, ly],
+      temporal: [0, 0, 0, scene.still ? 1 : 0],
       denoise: [12, 1, 0.03, 10],
       slab: [0.001, 0, 0, 0],
     },
@@ -125,4 +128,17 @@ test('a hit off the screen, behind something, on a moving mirror or on the front
     'a moving mirror',
   )
   assert.equal(motion(0.25, { layer: 1 }).known, false, 'the front surface, which has no vector')
+})
+
+test('on a still image every hit is known still — off the screen, behind something, on the front surface —, its image unshifted', () => {
+  // Three metres on, left of the screen; a quarter of a metre on, behind something nearer; the front surface.
+  for (const [hit, scene] of [
+    [3, {}],
+    [0.25, { seen: 0.2 }],
+    [0.25, { layer: 1 }],
+  ] as const) {
+    const still = motion(hit, { ...scene, still: true })
+    assert.equal(still.known, true, `${hit} ${JSON.stringify(scene)}`)
+    near(still.shift, [0, 0, 0], 'unshifted')
+  }
 })
