@@ -37,7 +37,11 @@ import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/setti
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
 import { writesResponsive } from '../../frame/prepare/responsiveTarget.ts'
 import { distortedThisImage } from '../../blend/distortion.ts'
-import { layerMotionThisImage, retireLayerMotion } from '../../blend/layerMotionHeld.ts'
+import {
+  layerMotionTarget,
+  layerMotionThisImage,
+  retireLayerMotion,
+} from '../../blend/layerMotionHeld.ts'
 import { keepFrame, planFrame, type FrameSlices } from './historyFrames.ts'
 import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
 import { executionOf } from './waveOps.ts'
@@ -270,10 +274,11 @@ function readSharedInputs(
   inputs.responsive = writesResponsive(rt) ? responsive?.view : undefined
   // Bound where this image drew them; else the 1×1 zero, which the uniform says is none.
   inputs.distortion = distortedThisImage(rt)
-  // The layers' motion where this image's pass drew it whole; else the texel of none. Its target is
-  // freed where no layer is drawn any more.
-  inputs.layerMotion = layerMotionThisImage(rt)
+  // The layers' motion target, freed first where no layer is drawn any more, then bound whenever it is
+  // made — the uniform says whether this image's pass drew it (`layerMotionThisImage`) —, so the
+  // analysis's groups stay as they were from a moving image to a still one; else the texel of none.
   retireLayerMotion(rt)
+  inputs.layerMotion = layerMotionTarget(rt)
 }
 
 /** The pass of the view this image is encoded for. */
