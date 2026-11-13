@@ -15,6 +15,38 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 test("a class's offsets that read the world's time move its vertices with it; its colour reading it moves none", () => {
   assert.equal(offsetClocksOf([classReadingTime('worldPositionOffset')]), WORLD_TIME)
   assert.equal(offsetClocksOf([classReadingTime('emissive')]), 0)
+  // The time times zero: the product drops the clock from the code (`usesKept`), no vertex moves with it.
+  assert.equal(offsetClocksOf([classReadingTime('worldPositionOffset', 0)]), 0)
+})
+
+// A still view whose drawn offset reads the time times zero stays still image after image while the
+// world's clock runs: no motion to measure, the layers' motion pass drawn on none of them
+// (`layerMotionPass` returns at `Velocity.still`), the motion blur none, the history converging.
+test('a still view whose offset reads the time times zero is still at every image while the clock runs', () => {
+  for (const [amplitude, still] of [
+    [0, true],
+    [1, false],
+  ] as const) {
+    const drawnClasses = createPresentClasses()
+    noteClass(drawnClasses, classReadingTime('worldPositionOffset', amplitude), 1)
+    const viewProjection = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    const rt = {
+      run: { gate: { revisions: { resources: 0 } }, drawnTime: 0 },
+      context: { worldClock: Float64Array.from([0]) },
+      vis: { drawnClasses },
+    } as unknown as WebgpuPagesRuntime
+    const state = {
+      hasHistory: true,
+      resourcesSeen: 0,
+      before: { image: 1, viewProjection },
+    } as unknown as TaaFrameState
+    const cam = { viewProjection } as unknown as EngineCamera
+    for (let image = 1; image <= 60; image++) {
+      rt.context.worldClock![0] = image / 60
+      assert.equal(imageStill(rt, state, cam, false, false), still, `amplitude ${amplitude}, image ${image}`)
+      rt.run.drawnTime = image / 60
+    }
+  }
 })
 
 test('an image whose drawn offsets sway with a moving clock is not still; the clock standing, it is', () => {
