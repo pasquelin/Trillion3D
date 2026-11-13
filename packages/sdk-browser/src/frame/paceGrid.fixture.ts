@@ -2,7 +2,7 @@
 // (`paceGridQueue.fixture.ts`), for the pace grid: the kit's settled runtime (`settledRt`) and
 // device, as the slot's units run them (`loop/holdPresent.test.ts`). At each tick the display gives
 // — late as the main thread frees, none once it is busy past the next refresh —, the scheduler's
-// calls: admission, pace and slot (`skipsWebgpuFrame`, `holdsWebgpuFrame`), then a frame — the
+// calls in the browser's order (`paceGridQueue.fixture.ts` `tickInOrder`), then a frame — the
 // entry's tick of the scale control (`countMainImage`, GPU timestamps), its target
 // (`waitsForSlot`), the loop's submit (`sendImage`, `submitColorCopy`) once its CPU lead is spent.
 // A frame costs what the load says, its GPU time filed as the engine's timer does at a fixed scale
@@ -14,18 +14,22 @@ import { READER_EVERY } from '../diagnostic/time/gpu/cadence.ts'
 import { createGpuPresenter } from '../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { settledRt } from './loop/hold.fixture.ts'
-import { holdsWebgpuFrame, skipsWebgpuFrame } from './loop/interactiveFrame.ts'
 import { holdsImage, sendImage } from './loop/slot.ts'
 import { waitsForSlot } from './render/encoder.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
 import {
   createQueue,
+  dueOf,
+  handOver,
+  inFlight,
   periodAt,
   PRESENT_MS,
   put,
   run,
   shotOf,
   showAll,
+  tickInOrder,
+  updateAfter,
   type Display,
   type Shot,
 } from './paceGridQueue.fixture.ts'
@@ -33,8 +37,6 @@ import { traceBegin, traceFrame } from './paceGridTrace.fixture.ts'
 
 /** The side of the images the loop draws, texels. */
 const SIDE = 4
-/** The images whose work may still run on the device, scanned back from the last drawn. */
-const RECENT = 16
 
 /** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms. */
 export type Load = { gpu: (i: number, t: number) => number; lead: (i: number, t: number) => number }
@@ -114,22 +116,10 @@ function named(s: Sim): Taken {
   if (Number.isFinite(s.owed) && owedDue(s.rt) !== s.owed) {
     const due = s.owed
     s.owed = NaN
-    return dueOf(s, due)
+    return dueOf(s.shots, due)
   }
   const { presentDue } = s.rt.run
-  return s.inFrame || !Number.isFinite(presentDue) ? 'own' : dueOf(s, presentDue)
-}
-
-/** The image whose slot was due at `due` ms: the oldest not yet on the canvas, else the last. */
-function dueOf(s: Sim, due: number) {
-  let last: Shot | undefined
-  for (let i = Math.max(0, s.shots.length - RECENT); i < s.shots.length; i++) {
-    const shot = s.shots[i]
-    if (!(Math.abs(shot.due - due) <= 1e-6)) continue
-    if (shot.presents === 0) return shot
-    last = shot
-  }
-  return last
+  return s.inFrame || !Number.isFinite(presentDue) ? 'own' : dueOf(s.shots, presentDue)
 }
 
 /** A submit the queue takes: a frame's work where one of its buffers is a frame's; where a canvas
@@ -229,26 +219,23 @@ function deliver(s: Sim, at: number) {
 }
 
 /** The loop's animation frame of refresh `k` at timestamp `ts`, run once the main thread is free at
- *  `now` ms: the device's answers so far (`gpuFramesInFlight`), the scheduler's skip and hold, the
- *  frame; what it put on the canvas handed over as it ends. */
+ *  `now` ms: the device's answers so far (`gpuFramesInFlight`), the tick in the browser's order
+ *  (`tickInOrder`), what each of its tasks put on the canvas handed by the update after it. */
 function tick(s: Sim, k: number, ts: number, now: number) {
-  const { rt, clock } = s
+  const { rt, clock } = s,
+    update = { after: false },
+    vsyncAt = (refresh: number) => s.vsyncs[refresh] ?? Infinity
   clock.at = clock.busy = now
   clock.task = k
   rt.run.gpuFramesInFlight = inFlight(s.shots, now)
   s.owed = owedDue(rt)
   s.inFrame = false
-  if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) frame(s, k, ts, now)
-  for (const shot of s.handed) shot.end = Math.max(shot.end, clock.busy)
-  s.handed.length = 0
-}
-
-/** The loop's images whose work was submitted before `now` ms and still runs. */
-function inFlight(shots: readonly Shot[], now: number) {
-  let n = 0
-  for (let i = shots.length - 1; i >= 0 && i >= shots.length - RECENT; i--)
-    if (shots[i].workAt < now && shots[i].workEnd > now) n++
-  return n
+  const updated = () => {
+    handOver(s.handed, clock.busy)
+    update.after = true
+  }
+  tickInOrder(rt, updated, () => frame(s, k, ts, now))
+  handOver(s.handed, clock.busy, update.after ? updateAfter(vsyncAt, clock.busy, k) : k)
 }
 
 /** A frame drawn at refresh `k`, timestamp `ts`, begun at `now` ms on the main thread. */
