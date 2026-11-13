@@ -52,6 +52,10 @@ export function createMobilityState() {
     /** The reach of each placement's deformation (`ClusterRoot.deformReach`), the part of its mark's
      *  reach the offsets do not add: what the GPU reads after the distances (`writeRootWords`). */
     reach: new Float32Array(0),
+    /** Where each placement's skin lies this frame and the last (`posedBoxOf`), in six planes of the
+     *  room — `lo.x`, `lo.y`, `lo.z`, `hi.x`, `hi.y`, `hi.z` —, zeros, an empty box, for none: what
+     *  the GPU reads after the reaches (`writeRootWords`, `vsmPosedBounds`). */
+    posed: new Float32Array(0),
     /** How many placements' words carry `MOBILITY_WORLD_SPACE`: whether a sun takes a first-person clipmap. */
     worldSpace: 0,
     wholeWords: true,
@@ -199,6 +203,7 @@ function resizePlacements(
   s.worldSpace = 0
   s.disable = new Float32Array(Math.max(1, room))
   s.reach = new Float32Array(Math.max(1, room))
+  s.posed = new Float32Array(6 * Math.max(1, room))
   s.wholeWords = true
   // Placements the last resize added and no write has weighed yet stay arrivals.
   s.arrived = Math.min(s.arrived, kept)
