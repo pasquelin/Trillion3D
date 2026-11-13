@@ -247,3 +247,23 @@ export function measureBody(body: Body): RagdollBodyMeasures {
     toe: toeOf(body, frontOf(body)),
   }
 }
+
+/** The least and the most a part's mass is of its parent's once Jolt evens them. */
+const MASS_RATIO = [0.8, 1.2] as const
+
+/** Each part's mass as the module runs `asset`'s, kg — evened along the chain from its root
+ *  (`RagdollSettings::Stabilize`): its ratio to the root's the product of each part-to-parent
+ *  ratio along its chain, each held within `MASS_RATIO`, the total mass kept. What a body's centre
+ *  of mass is weighed by, as the simulation weighs it. */
+export function evenedMasses(asset: RagdollAsset) {
+  const { parts } = asset
+  const ratios = parts.map(() => 1)
+  parts.forEach((part, k) => {
+    if (part.parent < 0) return
+    const ratio = part.mass / parts[part.parent].mass
+    ratios[k] = ratios[part.parent] * Math.min(Math.max(ratio, MASS_RATIO[0]), MASS_RATIO[1])
+  })
+  const total = parts.reduce((all, part) => all + part.mass, 0)
+  const unit = total / ratios.reduce((all, ratio) => all + ratio, 0)
+  return ratios.map((ratio) => ratio * unit)
+}
