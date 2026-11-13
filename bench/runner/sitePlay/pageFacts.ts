@@ -42,7 +42,7 @@ const FULL_TURN_HEIGHTS: Readonly<Record<string, number>> = { orbit: 1, firstPer
  *  none named. */
 export function pageCamera(source: string) {
   const control = /createWorld\([^)]*?\bcontrols:\s*'(\w+)'/s.exec(source)?.[1] ?? null
-  return { control, heights: (control && FULL_TURN_HEIGHTS[control]) ?? null }
+  return { control, heights: control ? (FULL_TURN_HEIGHTS[control] ?? null) : null }
 }
 
 /** The moves a turn's second is cut into: one a refresh of a 120 Hz display. */
