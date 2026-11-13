@@ -192,6 +192,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  was drawn, half a refresh early, where the frame pace spaces the frames
    *  (`../../render/encoder.ts` `waitsForSlot`); NaN where none waits. */
   presentDue: number
+  /** That image's number in the world (`ImageClock`), kept with its due: told to what reads the
+   *  canvas as it goes there (`../../loop/imageShown.ts`), whatever frame began since — a page's
+   *  render held between two ticks numbers one; -1 where none waits. */
+  presentImage: number
   /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
    *  held for it (`../../loop/slot.ts`): made at the first image owed so, where the pace puts its
    *  images a refresh later; none on a page that never does, one compare a frame. */

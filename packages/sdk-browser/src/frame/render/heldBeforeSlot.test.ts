@@ -53,3 +53,16 @@ test('a frame held still between a paced image and the loop’s next tick puts n
   presentAtSlot(rt, 2 * HZ120, true, true, true)
   assert.equal(taken(), 1, 'put on the canvas at refresh 2')
 })
+
+// The frame difference and the surface cache's atlas are drawn onto the canvas with their frame,
+// whatever the pace (`surfaceLighting.ts` `targetOf`): the image waiting for its slot, put on there,
+// would cover their picture.
+test('a frame drawn onto the canvas with its frame whatever the pace drops the image waiting for its slot: nothing goes on the canvas after it', async () => {
+  const { rt, taken, draw } = await paced(2)
+  assert.equal(draw(0), 0, 'drawn at refresh 0, waiting for refresh 2')
+  rt.run.presentFrom = HZ120
+  assert.equal(waitsForSlot(rt, true), false, 'drawn at refresh 1 onto the canvas, waiting for none')
+  assert.ok(Number.isNaN(rt.run.presentDue) && rt.run.presentImage === -1, 'none waits')
+  presentAtSlot(rt, 3 * HZ120, true, true, true)
+  assert.equal(taken(), 0, 'nothing put on after it')
+})

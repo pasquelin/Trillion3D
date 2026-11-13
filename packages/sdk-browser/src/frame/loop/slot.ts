@@ -84,8 +84,9 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
  * refresh later (`../framePace.ts` `late`). A tick the loop leaves out (`skips`) puts the image
  * owed on the canvas once due (`presentDue`), the frame held behind it then sent; a tick it draws
  * dates its own (`presentFrom`) where the images go at their `slot`, not under a view placed over
- * the canvas. Each image put on the canvas at its slot is told with its number — the last frame's,
- * the tick's own not begun — right after its submit, in this task (`imageShown`).
+ * the canvas. Each image put on the canvas at its slot is told with its own number, kept with its due
+ * (`presentImage`) — never the last frame begun, a page's render held between two ticks numbering
+ * one —, right after its submit, in this task (`imageShown`).
  */
 export function presentAtSlot(
   rt: WebgpuPagesRuntime,
@@ -101,12 +102,13 @@ export function presentAtSlot(
     if (!skips && run.presentDue > at && slot && alone) {
       const owing = owedOf(run)
       owing.due = run.presentDue
-      owing.image = rt.timing.mainImage
+      owing.image = run.presentImage
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
     } else if (gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt)))
-      imageShown(gpu.presenter?.canvas, rt.timing.mainImage)
+      imageShown(gpu.presenter?.canvas, run.presentImage)
     run.presentDue = NaN
+    run.presentImage = -1
   }
   if (!skips) run.presentFrom = slot ? at : NaN
   rt.views.main.scale.flight.begun = skips ? NaN : at
