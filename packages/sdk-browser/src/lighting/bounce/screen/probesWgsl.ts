@@ -20,8 +20,9 @@ export const spWeights = wgslBlock(
   `/** The scale of the depth weight of a pixel: the foliage's where it has backface diffuse light, else the plane's. */
 fn spDepthWeight(foliage:bool)->f32{return select(sp.weights.x,sp.foliage.z,foliage);}
 /** The weights of the four uniform probes of the tile round a pixel: \`w\`, each by its plane and its place in the tile;
- *  \`fallback\`, by a gentler plane, for a pixel the first leaves bare; \`tile\`, the first probe's tile. */
-struct SpWeights{w:vec4f,fallback:vec4f,tile:vec2u,}
+ *  \`fallback\`, by a gentler plane, for a pixel the first leaves bare; \`near\`, by its place alone, each probe on a lit surface, for
+ *  a pixel both leave bare (\`spPickProbes\`); \`tile\`, the first probe's tile. */
+struct SpWeights{w:vec4f,fallback:vec4f,near:vec4f,tile:vec2u,}
 fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool)->SpWeights{
  let size=vec2f(sp.size.xy);
  let full=floor(clamp(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x))+noise,vec2f(0.0),size-vec2f(1.0)));
@@ -42,7 +43,7 @@ fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:boo
   bilinear.y*(1.0-bilinear.x),bilinear.y*bilinear.x);
  let depthWeights=select(vec4f(0.0),exp2(spDepthWeight(foliage)*relative),valid);
  let fallbackWeights=select(vec4f(0.0),exp2(sp.weights.y*relative),valid);
- return SpWeights(blend*depthWeights,blend*fallbackWeights,tile);
+ return SpWeights(blend*depthWeights,blend*fallbackWeights,select(vec4f(0.0),blend,valid),tile);
 }
 /** The weight of an adaptive probe at pixel \`probePixel\`, of world point \`probe\`, for a pixel: its plane's, as the uniform
  *  ones', and its nearness along the nearer axis of the tile's side; the fallback's in \`y\`. */

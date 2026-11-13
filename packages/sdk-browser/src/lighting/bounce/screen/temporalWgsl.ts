@@ -242,7 +242,8 @@ fn spFreshAt(at:vec2i)->SpFreshAt{return SpFreshAt(at,true);}`
 
 /** The lowest and the highest light and rough specular of the eight texels a probe's spacing round the texel `at` of the integration
  *  (`spFreshTile`, the probes' tile in its texels; held in its texels: the ones past its edge are the edge's) and of the pixel's own `light`
- *  and `rough`, as the integration left them; a texel that read no probe holds no light of the probes and is passed. A probe's light is
+ *  and `rough`, as the integration left them; a texel that read no probe holds no light of the probes and is passed, as one whose light
+ *  they only estimated (its noise below zero: no probe on its plane). A probe's light is
  *  this image's noise over all its footprint: the eight next texels read the probes the pixel reads, with that noise, and a history settled
  *  through it lay outside their range in patches as wide as a probe — about an image in eight, all four probes off the same way —, its
  *  count cut, its light restarted: a cloud of the probes' noise on the road for the images after every car. A spacing away the texels
@@ -258,7 +259,7 @@ const SP_LIGHT_RANGE = `fn spLightRange(at:vec2i,light:vec3f,rough:vec3f)->array
   if(k==4){continue;}
   let near=clamp(at+vec2i(k%3-1,k/3-1)*spacing,vec2i(0),last);
   let read=spFreshOf(near);
-  if(read.light.a<=0.0){continue;}
+  if(read.light.a<=0.0||read.noise<0.0){continue;}
   low=min(low,read.light.rgb);
   high=max(high,read.light.rgb);
   lowRough=min(lowRough,read.rough);
@@ -283,8 +284,8 @@ fn spLightHeld(light:vec3f,rough:vec3f,range:array<vec3f,4>)->SpLightHeld{
  *  radius `radius` turned by the pixel's noise of the image (`turn`; their occlusion texel the pixel's cell's), each pixel weighed by how
  *  far it lies on the pixel's surface `s` (the occlusion's neighbourhood's edge weight: its distance to the pixel's plane over the depth,
  *  its normal's angle) and, where `stop` holds a deviation, by how far its occlusion's amount lies from the stop's mean in that deviation
- *  (a bell, either way: the pixel's own side of an occluder's edge); another kind, no lit surface, a weight under `SP_OCCLUSION_MIN_WEIGHT`
- *  or no reading give nothing: their weighed means, the deviation of each mean (each channel's deviation over the root of the samples'
+ *  (a bell, either way: the pixel's own side of an occluder's edge); another kind, no lit surface, a weight under `SP_OCCLUSION_MIN_WEIGHT`,
+ *  no reading or a light the probes only estimated give nothing: their weighed means, the deviation of each mean (each channel's deviation over the root of the samples'
  *  effective count), and the weight they hold (`support`). The temporal pass asks two: the box's, eight pixels over a quarter of a probe
  *  tile, which it holds the history to (over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
  *  box and kept a soft lobe of it); and the value's where the history is cut, sixteen over a wider disc. One image's draw of a probe or its
@@ -332,7 +333,7 @@ fn spPreBlur(at:vec2i,s:SpSurface,own:SpFresh,ownOcclusion:vec4f,occluded:bool,s
   }
   if(w<SP_OCCLUSION_MIN_WEIGHT){continue;}
   let read=spFreshOf(clamp(q/vec2i(${integrate}),vec2i(0),spFreshLast()));
-  if(read.light.a<=0.0){continue;}
+  if(read.light.a<=0.0||read.noise<0.0){continue;}
   light+=w*read.light.rgb;
   light2+=w*read.light.rgb*read.light.rgb;
   rough+=w*read.rough;
@@ -436,6 +437,10 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  if(occluded){pick=spOcclusionCell(at,s,noise);}
  let fresh=spFreshAt(at);
  let integrated=spFreshOf(fresh.texel);
+ // A light the probes only estimated, no probe standing on the pixel's plane (its noise below zero, \`SpPicked.estimated\`): shown where
+ // the pixel holds no history, never black; where it holds one, no measure of the light — no change past its noise, no box nor hold
+ // near a mover, the history leaning on it as on no reading.
+ let estimated=integrated.noise<0.0;
  let freshLight=integrated.light;
  let freshRough=integrated.rough;
  let freshBack=integrated.back;
@@ -455,7 +460,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  var holds=0.0;
  // The light's change against its short memory (\`spLightChanged\`), a cut beside the fast update's, and the memory this image leaves.
  let freshLuminance=luminance(freshLight.rgb);
- var changed=SpChanged(0.0,1.0,0.0,0.0,vec2f(min(freshLuminance,SP_SHORT_MOST),max(integrated.noise,SP_NOISE_LEAST)));
+ var changed=SpChanged(0.0,1.0,0.0,0.0,vec2f(min(freshLuminance,SP_SHORT_MOST),select(max(integrated.noise,SP_NOISE_LEAST),0.0,estimated)));
  // Near what moves (\`near\`), and the count the history keeps without the fast update's cut, which the pre-blur's box takes over there.
  var near=false;
  var framesFree=0.0;
@@ -465,12 +470,12 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   fast=saturate(min((fast-0.2)/0.8,sp.motion.z));
   amount=fast;
   fast=max(fast,min(before.y,sp.motion.z));
-  changed=spLightChanged(luminance(kept.light),kept.memory,freshLuminance,integrated.noise,freshLight.a>0.0&&fresh.valid,sp.motion.z>0.0);
+  changed=spLightChanged(luminance(kept.light),kept.memory,freshLuminance,integrated.noise,freshLight.a>0.0&&fresh.valid&&!estimated,sp.motion.z>0.0);
   holds=round(before.w);
   // NEAR WHAT MOVES — the fast update running, the images the light is held after it, or a change of the light past its noise — the
   // fresh light and occlusion are pre-blurred (\`spPreBlur\`) and the history held to their box in the blend: the fast update's cut gives
   // way to that, and is the floor only where the pre-blur finds no neighbour on the pixel's surface.
-  near=(fast>0.0||holds>=1.0||changed.cut>0.0)&&freshLight.a>0.0&&fresh.valid;
+  near=(fast>0.0||holds>=1.0||changed.cut>0.0)&&freshLight.a>0.0&&fresh.valid&&!estimated;
   // The change's cut where it cuts further, with the fast update's or without it.
   framesFree=min(before.x+1.0,longest);
   frames=min(framesFree,(1.0-fast)*longest);
@@ -487,8 +492,10 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
 
 /** The temporal kernel's light, rough specular, back and occlusion as the pixel's own, before the blend with the history. */
 const spTemporalOwn = ` let reading=freshLight.a>0.0&&fresh.valid;
- // The light is trusted where it was read and an occlusion texel could stand for the pixel.
+ // The light is trusted where it was read and an occlusion texel could stand for the pixel; measured where the probes did not only
+ // estimate it (\`estimated\`), which the history leans on as on no reading.
  let trusted=reading&&pick.valid;
+ let measured=trusted&&!estimated;
  var light=freshLight.rgb;
  var rough=freshRough;
  var back=freshBack;
@@ -526,7 +533,7 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    rough=pre.rough;
    back=pre.back;
   }
-  let clamped=fast<=0.0&&holds>=1.0&&!blurred;
+  let clamped=fast<=0.0&&holds>=1.0&&!blurred&&!estimated;
   // The light's history taken by its change (\`spLightChanged\`): toward this image's light at the last image's luminance, then this
   // image's light; as it was where its light did not change past its noise; then held to the pre-blur's box near what moves, or to the
   // fresh light round it after a mover where no pre-blur holds.
@@ -601,7 +608,7 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
     if(clamps&&occlusionFrames<SP_WIDE_BELOW){occlusion=wide.occlusion;}
    }
   }
-  let share=spShareOf(frames,longest,trusted);
+  let share=spShareOf(frames,longest,measured);
   light=mix(history,light,share);
   rough=mix(historyRough,rough,share);
   back=mix(historyBack,back,share);
@@ -642,7 +649,10 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * at the engine's accumulation share (`accumulationShare`) of the frames held, so that a settled pixel averages as many images
  * as that and a pixel with no history takes the new light whole; where the new light is no reading (no probe weighed on the pixel,
  * `a` zero, or no occlusion texel could stand for the pixel) the history leans on four times the count, and a pixel with neither a
- * probe's reading nor a history keeps nothing (its occlusion is zero: the lighting takes the sky light's irradiance). THE FAST UPDATE: the share of the pixel's light that moves (the
+ * probe's reading nor a history keeps nothing (its occlusion is zero: the lighting takes the sky light's irradiance). A light the
+ * probes only estimated (no probe on the pixel's plane, its noise below zero: `estimated`, `SpPicked.estimated`) is taken whole by a
+ * pixel with no history — never black for being new on screen — and leaned on as no reading by one with a history, which it neither
+ * cuts by a change nor holds to a box or a range: an estimate is no measure of the light. THE FAST UPDATE: the share of the pixel's light that moves (the
  * alpha the integration left, `sp.motion.y` its inverse fraction) raises the amount the history gives way by — a fifth of it for
  * nothing, up to `sp.motion.z` —, held at the most of the history's own, and cuts the frames it holds to what is left of it. After it,
  * for the images a history it cut to one image takes to settle (`spYoungSettled` less one, counted down in the frames word from the last

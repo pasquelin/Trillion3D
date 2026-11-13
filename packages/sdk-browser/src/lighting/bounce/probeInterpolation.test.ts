@@ -29,7 +29,7 @@ function interpolationOf() {
       N: number[],
       depth: number,
       foliage: boolean,
-    ) => { w: number[]; fallback: number[]; tile: number[] }
+    ) => { w: number[]; fallback: number[]; near: number[]; tile: number[] }
   }>(wgslModule(spCommon([4, 2]), spWeights), ['spInterpolation'], {
     sp: {
       size: [64, 64, 16, 0],
@@ -76,9 +76,12 @@ test('the four probes round a pixel weigh by their place in the tile and by how 
   at([2, 2], { P: [32, 5, 32] })
   const edge = pixel(20, 20)
   assert.ok(edge.w[3] < 1e-6 && edge.w[0] > 0 && sum(edge.w) < 1, `${edge.w}`)
-  // A probe on no lit surface (a negative depth) weighs nothing, even on the plane.
+  // By its place alone — the estimate of a pixel no probe stands for — it keeps what the bilinear gives it, however far off.
+  assert.deepEqual(edge.near, flat.w, 'every probe on a lit surface by its place in the tile')
+  // A probe on no lit surface (a negative depth) weighs nothing, even on the plane, nor by its place.
   at([2, 2], { depth: -1 })
   assert.equal(pixel(20, 20).w[3], 0)
+  assert.equal(pixel(20, 20).near[3], 0)
   // Just off the plane the first test leaves little and the gentler one leaves most: the fallback.
   at([2, 2], { P: [32, 0.2, 32] })
   const near = pixel(20, 20)
