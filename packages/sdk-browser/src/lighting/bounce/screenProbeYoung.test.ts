@@ -21,6 +21,7 @@ import {
   keepsBeautyChain,
   lightViewCode,
   showsRaw,
+  taaViewCode,
 } from '../../visibility/shader/shadeMode.ts'
 
 /** A pixel of the field: its light, its occlusion's amount (the open sky straight up), its counts (the light's, the occlusion's), the
@@ -453,6 +454,7 @@ test('the view of the history’s frames is a raw view of the bounced light alon
   const mode = 'screen-probe-history-frames'
   assert.equal(lightViewCode(mode), BOUNCE_LIGHT_VIEW)
   assert.ok(showsRaw(mode) && !keepsBeautyChain(mode))
+  assert.equal(taaViewCode(mode), 1, 'the counts stored, not accumulated by the temporal resolve')
   assert.deepEqual([DIAGNOSTICS[mode].group, DIAGNOSTICS[mode].available], ['probes', true])
   const settings = screenProbeSettings()
   assert.equal(screenProbeFlags(settings, { ...IMAGE_READS, historyView: true }) & F.historyView, F.historyView)
