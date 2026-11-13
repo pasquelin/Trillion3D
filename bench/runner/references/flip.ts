@@ -174,8 +174,8 @@ function filteredLab([yy, cx, cz]: Planes, p: number, out: Float64Array) {
 }
 
 /** The per-pixel LDR-FLIP error of `test` against `reference`, both sRGB RGBA8 of `w × h`, in
- *  [0, 1]; alpha is not read. */
-function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) {
+ *  [0, 1], row-major as the images are; alpha is not read. */
+export function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) {
   const n = w * h,
     ref = opponent(reference, n),
     tst = opponent(test, n)
@@ -202,3 +202,51 @@ function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) 
 /** The mean LDR-FLIP error of `test` against `reference` (`flipMap`), 0 identical to 1. */
 export const flipMean = (reference: Uint8Array, test: Uint8Array, w: number, h: number) =>
   mean(flipMap(reference, test, w, h))
+
+/** The largest value of an error map (`flipMap`), 0 for an empty one. */
+export function mapWorst(map: Float32Array) {
+  let worst = 0
+  for (let i = 0; i < map.length; i++) if (map[i] > worst) worst = map[i]
+  return worst
+}
+
+/** Counts of a 16-bit half of a value's bits. */
+const HALF = 1 << 16
+
+/**
+ * The value at nearest rank `q` (in (0, 1]) of an error map, exactly what `quantileOf` of
+ * `packages/math/src/scalar/quantile.ts` gives (`sorted[ceil(q · n) - 1]`), with no sorted copy:
+ * the bits of a non-negative float order as its value, so two counting passes over 2^16 bins — the
+ * high half of the bits, then the low half inside the bin that holds the rank — find the value
+ * itself, in 256 KB whatever the picture. The map holds no negative value nor NaN, as `flipMap`'s.
+ */
+export function mapQuantile(map: Float32Array, q: number) {
+  if (!map.length || !(q > 0 && q <= 1))
+    throw new Error(`BENCH_FLIP_RANK: rank ${q} of ${map.length} values`)
+  const bits = new Uint32Array(map.buffer, map.byteOffset, map.length),
+    counts = new Uint32Array(HALF)
+  let rank = Math.ceil(q * map.length)
+  for (let i = 0; i < bits.length; i++) counts[bits[i] >>> 16]++
+  let high = 0
+  while (rank > counts[high]) rank -= counts[high++]
+  counts.fill(0)
+  for (let i = 0; i < bits.length; i++) if (bits[i] >>> 16 === high) counts[bits[i] & 0xffff]++
+  let low = 0
+  while (rank > counts[low]) rank -= counts[low++]
+  return new Float32Array(Uint32Array.of(high * HALF + low).buffer)[0]
+}
+
+/** The mean of an error map over the pixels `mask` holds (not 0), added left to right; `null` for
+ *  a mask that holds none. */
+export function mapMeanIn(map: Float32Array, mask: Uint8Array) {
+  if (mask.length !== map.length)
+    throw new Error(`BENCH_FLIP_SIZE: a mask of ${mask.length} pixels on a map of ${map.length}`)
+  let total = 0,
+    count = 0
+  for (let i = 0; i < map.length; i++)
+    if (mask[i]) {
+      total += map[i]
+      count++
+    }
+  return count ? total / count : null
+}
