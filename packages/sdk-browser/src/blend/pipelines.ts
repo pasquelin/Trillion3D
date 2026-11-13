@@ -49,6 +49,7 @@ import { feedbackConstants } from '../materials/virtual/requestWgsl.ts'
 import { blendTargets } from './blendTargets.ts'
 import { RESPONSIVE_TARGET } from './responsive.ts'
 import { LAYER_MOTION_TARGET, layerMotionLayout } from './layerMotionWgsl.ts'
+import { BLEND_LAYER_MOTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { madeOnce } from '../gpu/core/madeOnce.ts'
 import { HOLDOUT_TARGET } from './holdout.ts'
 import { blendModeConstant } from '../materials/surface/materialBlending.ts'
@@ -501,6 +502,7 @@ const movedPipelines = (device: GPUDevice, module: GPUShaderModule, layout: GPUB
         targets: [LAYER_MOTION_TARGET],
       },
       [layerMotionLayout(device)],
+      BLEND_LAYER_MOTION_PASS,
     ),
   )
 
