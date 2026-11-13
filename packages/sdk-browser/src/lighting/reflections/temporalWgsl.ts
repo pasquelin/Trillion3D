@@ -72,12 +72,16 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   within them, a ghost does not —, between by the roughness over `REFLECTION_MIRROR_ROUGHNESS`; the surface's taken whole, unless the
  *   hit's lies nearer the centre — then 0.8 of the
  *   surface's, a fifth of the hit's, so one error never loses the history at once —, the hit's alone
- *   where the surface has none. The farther the clamp moved it, `length(|Δ| / max(extent, 0.1))` — the
- *   0.1 of its pre-exposed space, this image's pre-exposure divided out (`REFLECTION_CLAMP_FLOOR`) —, the
+ *   where the surface has none. A history read at rest, a still view's one texel, is held no nearer the centre than the setting's
+ *   deviations (`ReflectionView.denoise.y`) of its own noise, the spread its moment gives, at the window's light — the history's own
+ *   where the light holds or grows, less as it falls, none on a light gone out —: the centre of pixels that share their rays swings by
+ *   that noise image after image, past the window's extent, and a converged history held within the extent alone was clamped, its count
+ *   cut, at every image; a change past it is held, and its count cut, at once. The farther the clamp moved it,
+ *   `length(|Δ| / max(extent, 0.1))` — the 0.1 of its pre-exposed space, this image's pre-exposure divided out (`REFLECTION_CLAMP_FLOOR`) —, the
  *   less it is trusted, `0.75 · saturate(1 − d) + 0.25`. The history's second moment of luminance, by the same share of the two
  *   histories, is carried for the next image with the light the clamp left the history at: its spread round its own luminance kept,
  *   round the clamped one's — a light that changed is never taken for the history's noise, which the last filter reads
- *   (`bilateralTop`).
+ *   (`bilateralTop`) and the box at rest reaches.
  * - BLEND: the count of the history chosen (the surface's past 0.5 of it) times that
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
  *   resolution the short law, two lerped to the setting's by the lobe's roughness over `REFLECTION_MIRROR_ROUGHNESS`
@@ -518,16 +522,24 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let heldMoment=mix(fromHit.moment,fromSurface.moment,alpha);
    let heldLuminance=luminance(fromYcocg(history));
    let heldSpread=max(heldMoment-heldLuminance*heldLuminance,0.0);
-   let extent=window.extent*select(1.0,2.0,reconstructed);
-   // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness.
+   // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries; read at rest or not.
+   let surfaceChosen=alpha>0.5;
+   let atRest=select(fromHit.still,fromSurface.still,surfaceChosen);
+   // At rest the window's centre swings, image after image, by as much as one pixel's own noise wherever its pixels share their rays,
+   // past the window's extent: the box reaches the setting's deviations of the history's own noise round it, at the window's light —
+   // as much where the light holds, less as it falls, none on a light gone out —, so a converged history is not clamped by the noise.
+   let centreLuminance=luminance(fromYcocg(window.centre));
+   let atLight=saturate(centreLuminance/max(heldLuminance,REFLECTION_EPSILON));
+   let scatter=select(0.0,reflectionView.denoise.y*sqrt(heldSpread)*atLight,atRest);
+   let extent=max(window.extent*select(1.0,2.0,reconstructed),vec3f(scatter));
+   // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness, at rest no
+   // nearer the centre than the scatter.
    let mirrorShare=1.0-saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
-   let lo=mix(window.centre-extent,window.low,mirrorShare);
-   let hi=mix(window.centre+extent,window.high,mirrorShare);
+   let lo=min(mix(window.centre-extent,window.low,mirrorShare),window.centre-vec3f(scatter));
+   let hi=max(mix(window.centre+extent,window.high,mirrorShare),window.centre+vec3f(scatter));
    let clamped=mix(clamp(hitY,lo,hi),clamp(surfaceY,lo,hi),alpha);
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
-   // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries.
-   let surfaceChosen=alpha>0.5;
    let chosen=select(fromHit.count,fromSurface.count,surfaceChosen);
    // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser.
    let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);

@@ -1,6 +1,7 @@
 // What a reflection's history keeps of its own noise through the accumulation (`temporalPixel`, run in JavaScript by `shaderRun`): the
 // second moment of its luminance carried with the light the clamp left the history at — a light that changed is never taken for its
-// noise, which the last filter reads.
+// noise, which the last filter reads —; and, read at rest, the box it is held in reaching that noise round the window's centre, at the
+// window's light, so the centre's swing keeps a converged history whole while a change past it is held, its count cut, at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -100,4 +101,28 @@ test('a history whose light the clamp moved carries its moment with it: a light 
   const kept = stored({ light: 0.52, moment: 0.52 ** 2 + 0.01, count: 11 }, { moved: true })
   assert.equal(kept.count, 12)
   near(kept.moment, 0.52 ** 2 + 0.01 + (0.25 - 0.52 ** 2 - 0.01) / 12, 'as it was')
+})
+
+test('a still view’s converged history is held no nearer the window’s centre than its own noise at the window’s light: the centre’s swing keeps it whole; a change past it is held, its count cut, at once', () => {
+  // A history of 0.5, deviation 0.1, eleven images; the window's centre this image 0.58 — its pixels share their rays, so it swings by
+  // their noise —, its extent 0.02.
+  const held = { light: 0.5, moment: 0.25 + 0.01, count: 11 }
+  const swung = { centre: 0.58, extent: 0.02 }
+  // At rest: the box 0.58 ± 0.1 holds it, trusted whole: twelve images.
+  assert.equal(stored(held, swung).count, 12)
+  // Read between texels: held to 0.56 by the extent, trusted at 0.75 · (1 − 0.06 / 0.1) + 0.25: 11 · 0.55 + 1 = 7.05 images.
+  near(stored(held, { ...swung, moved: true }).count, 7.05, 'in motion, as before')
+  // At rest, a light gone out (the window 0 ± 0.005): none of the noise reached, held to 0.005, trusted at a quarter, 3.75 images —
+  // the image's own light, 0.5 here, taken at 1 / 3.75.
+  const out = stored(held, { centre: 0, extent: 0.005 })
+  near(out.count, 3.75, 'a light gone out')
+  near(out.light[0]!, 0.005 + (0.5 - 0.005) / 3.75, 'held to the window')
+  // A light halved (0.25 ± 0.02): half the history's noise reached, 0.05: held to 0.3.
+  const halved = stored(held, { centre: 0.25, extent: 0.02 })
+  near(halved.count, 3.75, 'a light halved')
+  near(halved.light[0]!, 0.3 + (0.5 - 0.3) / 3.75, 'held to the scatter at its light')
+  // A light raised past the noise (0.8 ± 0.02): the history's own, 0.1: held to 0.7.
+  const raised = stored(held, { centre: 0.8, extent: 0.02 })
+  near(raised.count, 3.75, 'a light raised')
+  near(raised.light[0]!, 0.7 + (0.5 - 0.7) / 3.75, 'held to the scatter')
 })
