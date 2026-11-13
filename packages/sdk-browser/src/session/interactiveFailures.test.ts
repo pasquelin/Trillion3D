@@ -55,29 +55,38 @@ test('a failure whose words change at every frame is said once a second, the las
   assert.equal(drawn, 6, 'every frame drawn')
 })
 
-test('a failure that comes back after a second without it is said again, never while it keeps coming', (t) => {
+test('a failure is said again only once the loop drew whole a second after it, whatever the pace', async (t) => {
   const logged = t.mock.method(console, 'error', () => {})
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let now = 0
   t.mock.method(performance, 'now', () => now)
   const frames = frameQueue()
   let drawn = 0
+  const fails = new Set([2, 3, 4, 6, 8])
   const explorer = {
     render() {
-      if (++drawn % 2 === 0) throw new Error('WEBGPU_LOST')
+      if (fails.has(++drawn)) throw new Error('WEBGPU_LOST')
       return {}
     },
     resize() {},
   }
   start(explorer, queued(frames), { config: { pixelRatio: 1, onFrame() {} } })
-  for (let frame = 0; frame < 3; frame++, now += 2000) assert.ok(frames.run())
-  assert.equal(logged.mock.callCount(), 2, 'failed, two seconds without, failed again: said twice')
-  for (let frame = 0, at = 4016; frame < 6; frame++, at += 16) {
+  const frameAt = async (at: number) => {
     now = at
     assert.ok(frames.run())
+    await new Promise(setImmediate)
   }
+  // Failing at every frame, frames 1.5 s apart: said once.
+  for (const at of [0, 1500, 3000]) await frameAt(at)
+  assert.equal(logged.mock.callCount(), 1, 'the same failure at a slow pace: said once')
+  // Drawn whole half a second after it: failing again is not said.
+  for (const at of [3500, 3600]) await frameAt(at)
+  assert.equal(logged.mock.callCount(), 1, 'whole too soon after: not again')
+  // Drawn whole a second and more after it: failing again is said.
+  for (const at of [5000, 5100]) await frameAt(at)
   t.mock.timers.tick(1000)
-  assert.equal(logged.mock.callCount(), 2, 'failing every other frame: not again, then nor after')
+  assert.equal(drawn, 8)
+  assert.equal(logged.mock.callCount(), 2, 'whole a second after, then failed: said again')
 })
 
 test('a failure owed goes unsaid once a newer one is said before it, the order kept', (t) => {
