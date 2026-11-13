@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { writeDepth, type CameraRecord } from '../truth/depthView.ts'
 import { judgeCapture, type CaptureJob, type CaptureResult } from './judgeJob.ts'
-import { judgeInOrder } from './judgePool.ts'
+import { judgeInOrder, judgeThreads } from './judgePool.ts'
 
 const camera: CameraRecord = {
   matrixWorld: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -84,7 +84,17 @@ test('one thread and three judge alike, bit for bit, as in place, handed on in o
 test('a capture that fails ends the whole by its name', async (t) => {
   const [first, second] = captures(t)
   const wrong = { ...second, lives: [second.lives[0], first.lives[1]] }
-  await assert.rejects(judgeInOrder([first, wrong], 2, () => {}), {
-    message: /^BENCH_GHOST_SIZE: a live picture of 32×32 against a reference of 8×8/,
-  })
+  await assert.rejects(judgeInOrder([first, wrong], 2, () => {}), (error: Error) =>
+    error.message.startsWith(
+      `${wrong.shot}: BENCH_GHOST_SIZE: a live picture of 32×32 against a reference of 8×8`,
+    ),
+  )
+})
+
+test('a run judges on every core but one, as many as half the memory holds, one at least', () => {
+  const GB = 1e9
+  assert.equal(judgeThreads({}, 12, 24 * GB), 11)
+  assert.equal(judgeThreads({}, 24, 24 * GB), 14, 'a larger machine is bound by its memory')
+  assert.equal(judgeThreads({}, 1, 24 * GB), 1)
+  assert.equal(judgeThreads({ BENCH_JUDGE_THREADS: '3' }, 12, 24 * GB), 3)
 })
