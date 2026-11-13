@@ -366,6 +366,8 @@ fn temporalCurvedRead(camera:vec4f,image:vec4f,bend:vec2f,facing:f32)->TemporalC
 struct TemporalHitMotion{known:bool,shift:vec3f,}
 /** The motion of the hit of the pixel \`coord\`, its point \`P\` seen from \`V\`, its lobe's normal \`N\`, its ray met \`hit\` metres on
  *  along the mirror direction:
+ *  - still on a still image (\`reflectionImageStill\`): nothing in it moved since the last image, the hit no more than the rest, on the
+ *    screen or off it, seen or hidden, on either surface;
  *  - unknown on a mirror that moves by itself (its vector says so: its reflection moves by the mirror's motion mirrored, which the
  *    surface's own motion follows only roughly) and on the transparents' front surface, which has no vector;
  *  - still for a ray that met nothing within the longest ray a texel holds (\`REFLECTION_DISTANCE_MAX\`, within a half's step there):
@@ -380,6 +382,7 @@ struct TemporalHitMotion{known:bool,shift:vec3f,}
 fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMotion{
  let unknown=TemporalHitMotion(false,vec3f(0.0));
  let still=TemporalHitMotion(true,vec3f(0.0));
+ if(reflectionImageStill()){return still;}
  if(REFLECTION_LAYER!=0u||hasOwnMotion(temporalVectorsAt(coord).r)){return unknown;}
  if(hit>=REFLECTION_DISTANCE_MAX-0.5){return still;}
  let H=P+reflect(-V,N)*hit;
