@@ -48,6 +48,24 @@ test('a paced image is told held for its slot in its frame, then on the canvas a
   }
 })
 
+// A page's frame begun between two ticks whose still view is held numbers an image of its own and
+// draws none: the image waiting for its slot is still told with its own number.
+test('an image whose slot comes after a frame begun and held between two ticks is told with its own number, not that frame’s', async () => {
+  const { rt, tick } = await slottedQuad(4)
+  const reader = heard(rt)
+  try {
+    tick(0, false)
+    const image = drawn(rt, awayCamera())
+    stampMainImage(rt)
+    assert.notEqual(rt.timing.mainImage, image, 'the frame begun since numbers its own')
+    for (let k = 1; k < 4; k++) tick(k, true)
+    assert.equal(tick(4, true).length, 1, 'put on the canvas at refresh 4')
+    assert.deepEqual(reader.told, [image], 'told with its own number')
+  } finally {
+    reader.stop()
+  }
+})
+
 test('an image owed while the next frame holds its submit is told with its own number as it goes on the canvas', async () => {
   // Each image on the canvas two ticks after its frame, a frame begun a tick after the one before.
   const { rt, tick } = await slottedQuad(2)
