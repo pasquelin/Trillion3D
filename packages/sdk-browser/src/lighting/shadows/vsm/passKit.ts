@@ -4,10 +4,11 @@
  * whole buffers (`vsmBufferGroup`). How sizes and dispatches round (`ceilDiv`, `nextPow2`) is
  * the maths package's (`packages/math/src/scalar`).
  */
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import type { PreparedPipeline } from '../../deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { heldPipelines, preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
+import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
+import type { GraphRasters } from '../../../materials/graph/graphRasters.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 
 /** A compute pipeline and the layouts of its groups: `prepared` compiles it off the thread (the
@@ -19,7 +20,7 @@ export interface VsmComputePipe {
   prepared: PreparedPipeline<GPUComputePipeline>
 }
 
-/** A pipe made by `vsmKit`. A class: its read of the pipeline on its prototype — an object
+/** A pipe of a kit (`kitOf`). A class: its read of the pipeline on its prototype — an object
  *  literal holding a getter is a dictionary, every read of it a lookup by name. */
 class VsmPipe implements VsmComputePipe {
   readonly groups: GPUBindGroupLayout[]
@@ -43,21 +44,14 @@ interface VsmPipeSource {
   constants?: Record<string, number>
 }
 
-/** A table of what a kit makes: `preparedPipelines`, or `heldPipelines` for the sources a session's
- *  programs are written into. */
-type KitTable = <K, T extends object>(
-  make: (key: K) => T,
-  id: (key: K) => unknown,
-) => { of(key: K): T }
-
 /** `device`'s modules, one a source whatever its entries, and its pipes, one an entry point of a
- *  source, kept in `table`s. */
-function kitOf(device: GPUDevice, table: KitTable) {
-  const modules = table(
+ *  source (`preparedPipelines`). */
+function kitOf(device: GPUDevice) {
+  const modules = preparedPipelines(
     ({ label, code }: VsmPipeSource) => device.createShaderModule({ label, code }),
     ({ code }) => code,
   )
-  const pipes = table(
+  const pipes = preparedPipelines(
     (source: VsmPipeSource): VsmComputePipe => {
       const { label, entryPoint } = source
       const layouts = source.groups.map((entries, k) =>
@@ -79,12 +73,12 @@ function kitOf(device: GPUDevice, table: KitTable) {
   return pipes
 }
 
-/** The device's kit of the engine's own sources (`preparedPipelines`), made once a device
- *  (`oncePerDevice`). */
-const vsmKit = oncePerDevice((device: GPUDevice) => kitOf(device, preparedPipelines))
-/** The device's kit of the sources a session's programs are written into — the software raster of
- *  its cutouts and offsets —, each kept while a session holds it (`heldPipelines`). */
-const vsmProgramKit = oncePerDevice((device: GPUDevice) => kitOf(device, heldPipelines))
+/** The device's kit of the engine's own sources, made once a device (`oncePerDevice`). */
+const vsmKit = oncePerDevice(kitOf)
+/** The device's kits of the sources a session's graph outputs are written into — the software
+ *  raster of its cutouts and offsets —, one a set of outputs (`GraphRasters`, the key, held weakly):
+ *  kept while the session names the set, gone with it. */
+const vsmProgramKit = oncePerDeviceKey((device: GPUDevice, _held: GraphRasters) => kitOf(device))
 
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
@@ -99,15 +93,16 @@ export const vsmComputePipe = (
   constants?: Record<string, number>,
 ): VsmComputePipe => vsmKit(device).of({ label, code, entryPoint, groups, constants })
 
-/** The pipe of `vsmComputePipe` for a source a session's programs are written into, kept while the
- *  session holds it (`vsmProgramKit`). */
+/** The pipe of `vsmComputePipe` for a source the session's graph outputs `held` are written into,
+ *  kept while the session names them (`vsmProgramKit`). */
 export const vsmProgramPipe = (
   device: GPUDevice,
+  held: GraphRasters,
   label: string,
   code: string,
   entryPoint: string,
   groups: GPUBindGroupLayoutEntry[][],
-): VsmComputePipe => vsmProgramKit(device).of({ label, code, entryPoint, groups })
+): VsmComputePipe => vsmProgramKit(device, held).of({ label, code, entryPoint, groups })
 
 /** A bind group of whole buffers in binding order, but for the entries that name their own window
  *  (a `GPUBufferBinding`, the raster's parameters). No `instanceof GPUBuffer`: the interface is no
