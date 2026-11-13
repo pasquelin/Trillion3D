@@ -140,9 +140,10 @@ export const pageSource = (tree: PageTree, id: string) =>
 
 /** The examples' words in `lang` in `tree`, else English's, as the site's kit reads them. */
 export function pageWords(tree: PageTree, lang: string): unknown {
+  const words = (code: string) => join(tree.root, 'examples', 'i18n', `${code}.json`)
   for (const candidate of lang === 'en' ? ['en'] : [lang, 'en'])
     try {
-      return JSON.parse(readFileSync(join(tree.root, 'examples', 'i18n', `${candidate}.json`), 'utf8'))
+      return JSON.parse(readFileSync(words(candidate), 'utf8'))
     } catch {
       // A language the site has no words in reads English's.
     }

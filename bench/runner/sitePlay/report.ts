@@ -56,7 +56,7 @@ const table = (head: readonly string[], rows: readonly (readonly string[])[]) =>
 ]
 
 const HEAD = ['pass', 'images read', 'interval p50', 'p95', 'max', 'images/s', 'GPU p50', 'GPU p95']
-const TAIL = ['CPU p50', 'CPU p95', 'limited by (windows)', 'refreshes', 'wait', 'kinds', 'end read']
+const TAIL = ['CPU p50', 'CPU p95', 'limited by', 'refreshes', 'wait', 'kinds', 'end read']
 
 /** A pass's read of a path: its seconds, its numbers, whether the window of its end landed. */
 type Read = Pick<PathRead, 'seconds' | 'numbers' | 'landed'>

@@ -116,7 +116,7 @@ export function beginPath({ label, series }: { label: string | null; series: Pag
     const { name, ...options } = series
     state.pictures = page.__workbench!.series(options).then(async ({ zip, index }) => {
       const answer = await fetch(`/upload/${name}`, { method: 'PUT', body: zip })
-      if (!answer.ok) throw new Error(`SITE_PLAY_UPLOAD: the play's server answered ${answer.status}`)
+      if (!answer.ok) throw new Error(`SITE_PLAY_UPLOAD: the server answered ${answer.status}`)
       return { count: index.count, cut: index.cut }
     })
     // Read once the path ends (`picturesTaken`): a failure meanwhile is no page error.

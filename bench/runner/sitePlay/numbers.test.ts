@@ -43,10 +43,11 @@ function pathWindows() {
   const before = image(1, 990, { intervalMs: 100 })
   const held = image(13, 1300, { verdict: 'still', intervalMs: 999, gpuMs: null })
   const atEnd = image(12, 2000, { intervalMs: 75 })
-  return [timeWindow([before, ...drawn.slice(0, 6)]), timeWindow([drawn[5], ...drawn.slice(6), held, atEnd])]
+  const first = timeWindow([before, ...drawn.slice(0, 6)])
+  return [first, timeWindow([drawn[5], ...drawn.slice(6), held, atEnd])]
 }
 
-test("a path reads the drawn images of its span alone, each once, a held one in its kinds only", () => {
+test('a path reads the drawn images of its span, each once, a held one in its kinds only', () => {
   const numbers = pathNumbers(pathWindows(), SPAN)
   assert.equal(numbers.images, 11, 'ten drawn and one held, none before the span nor at its end')
   assert.deepEqual(numbers.kinds, { drawn: 10, still: 1 })
@@ -90,7 +91,8 @@ test('the fields beyond the figures are summarised by their path, the known ones
     image(3, 1050, { pace: { spacing: 3, cause: 'pace' } }),
   ]
   const skips = [{ cause: 'waitsForDevice', n: 4 }, { cause: 'paced', n: 2 }]
-  const windows = [timeWindow(paced, { skips, frame: { ...timeWindow([]).frame, pace: { delay: 3 } } })]
+  const frame = { ...timeWindow([]).frame, pace: { delay: 3 } }
+  const windows = [timeWindow(paced, { skips, frame })]
   const { beyond } = pathNumbers(windows, SPAN)
   assert.deepEqual(Object.keys(beyond.images.numbers), ['pace.spacing'], 'no field read by name')
   const spacing = { n: 3, sum: 8, mean: 8 / 3, p50: 3, p95: 3, max: 3 }
@@ -100,7 +102,8 @@ test('the fields beyond the figures are summarised by their path, the known ones
   assert.equal(beyond.windows.numbers['skips[].n'].sum, 6, "an array's items pooled, added")
   assert.deepEqual(beyond.windows.words, { 'skips[].cause': { waitsForDevice: 1, paced: 1 } })
   const plain = pathNumbers(pathWindows(), SPAN).beyond
-  assert.deepEqual(plain, { images: { numbers: {}, words: {} }, windows: { numbers: {}, words: {} } })
+  const none = { numbers: {}, words: {} }
+  assert.deepEqual(plain, { images: none, windows: none })
 })
 
 /** A pass's numbers holding the figures compared: the interval's median `p50`, the others fixed. */

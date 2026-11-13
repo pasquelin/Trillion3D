@@ -33,10 +33,10 @@ export function runtimePlan(text: string) {
     ([, path]) => path,
   )
   const found = { workers, pages, resources }
-  const none = Object.entries(found).filter(([, list]) => !list.length)
+  const none = Object.entries(found).flatMap(([name, list]) => (list.length ? [] : [name]))
   if (none.length)
     throw new Error(
-      `SITE_PLAY_RUNTIME: the site's ${SITE_BUILD} names no ${none.map(([name]) => name).join(', ')}: ` +
+      `SITE_PLAY_RUNTIME: the site's ${SITE_BUILD} names no ${none.join(', ')}: ` +
         'its shape changed, read it again (bench/runner/sitePlay/runtime.ts)',
     )
   return found
@@ -83,7 +83,8 @@ export async function buildRuntime(site: string, engine: string, outdir: string)
     nodePaths: [join(REPOSITORY_ROOT, 'node_modules')],
     logLevel: 'warning',
   })
-  for (const resource of plan.resources) copyFileSync(sdk(resource), join(outdir, basename(resource)))
+  for (const resource of plan.resources)
+    copyFileSync(sdk(resource), join(outdir, basename(resource)))
   const notices = join(engine, 'THIRD_PARTY_NOTICES.md')
   if (existsSync(notices)) copyFileSync(notices, join(outdir, basename(notices)))
 }

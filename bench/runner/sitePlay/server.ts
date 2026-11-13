@@ -42,7 +42,8 @@ export async function servePages(
     mounts: [{ prefix: '/', dir: root }],
     headers: headersOf(isolation),
     answer(request, response, url) {
-      if (url.pathname === BLANK_PATH) return reply(response, 200, 'text/html; charset=utf-8', BLANK)
+      if (url.pathname === BLANK_PATH)
+        return reply(response, 200, 'text/html; charset=utf-8', BLANK)
       if (request.method !== 'PUT' || !url.pathname.startsWith(UPLOAD)) return false
       const name = url.pathname.slice(UPLOAD.length)
       if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return reply(response, 400)
