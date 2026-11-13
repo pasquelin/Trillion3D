@@ -15,13 +15,15 @@ export const LONGEST = 10
 /** What the pixel reads: the integration's light with the share of it that moves in `w`, this image's occlusion (the open sky's direction
  *  and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, and its counts
  *  (the light's frames, the fast update, the occlusion's frames) —, none for a pixel with no history; `clamp` the scale of the deviation the
- *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named); `range` the lowest and the highest fresh light round the
+ *  pixel, then of its rough specular (`spLightRange`), the range from the fresh light to the kept one unless named (none of the rough). */
 export type TemporalPixel = {
   fresh: number[]
   occlusion: number[]
   hood: number[][]
   kept?: { light: number[]; occlusion: number[]; counts: number[] }
   clamp?: number
+  range?: number[][]
 }
 
 /** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold. */
@@ -52,6 +54,14 @@ export function temporalPixel(
   const youngMarks = new Array<number>(64).fill(0)
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
+  const own = pixel.fresh.slice(0, 3),
+    held = kept?.light ?? own
+  const range = pixel.range ?? [
+    own.map((c, k) => Math.min(c, held[k])),
+    own.map((c, k) => Math.max(c, held[k])),
+    [0, 0, 0],
+    [0, 0, 0],
+  ]
   const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
     temporalShader(1, [4, 2], true, 1),
     ['temporal'],
@@ -85,6 +95,7 @@ export function temporalPixel(
         held: kept ? 1 : 0,
       }),
       spHistoryKept: () => kept?.counts ?? [0, 0, 0],
+      spLightRange: () => range,
       blueNoiseScalar: () => 0.5,
       textureLoad: (texture: object) => (texture === lightIn ? pixel.fresh : [0, 0, 0, 0]),
       textureStore: (texture: object, _at: number[], value: number[]) =>

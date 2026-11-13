@@ -166,6 +166,27 @@ test('near a moving object the occlusion keeps its own count: the fast update cu
   assert.deepEqual([fresh.frames, fresh.occlusionFrames], [0, 0])
 })
 
+test('a still floor a passing wheel darkened lets the darkness go at once: its history held to the fresh light round it, its count cut', () => {
+  // The image after the wheel stood by: the history took its darkness (0.3) at the share of a young history, the fast update held one
+  // more image; the wheel gone, the fresh light round the pixel is whole again (0.95 to 1.05) and none of it moves.
+  const floor = (light: number, counts: number[]) =>
+    temporalPixel({
+      fresh: [1, 1, 1, 0.01],
+      occlusion: [0, 1, 0, 0.9],
+      hood: [[0, 1, 0, 0.9], [0.01, 0.01, 0.01, 0.01]],
+      kept: { light: [light, light, light], occlusion: [0, 1, 0, 0.9], counts },
+      range: [[0.95, 0.95, 0.95], [1.05, 1.05, 1.05], [0, 0, 0], [0, 0, 0]],
+    })
+  // Kept, it lingered: 0.65, then 0.77, 0.82, … a stamp left on the floor for twenty images.
+  const after = floor(0.3, [1, 0.9, LONGEST])
+  assert.ok(Math.abs(after.light[0] - 1) < 0.02, `the darkness let go: ${after.light}`)
+  assert.equal(after.frames, 0, 'none of its images left')
+  // A history within a width of the range (the noise of a still floor) is neither moved nor cut.
+  const still = floor(0.88, [LONGEST, 0, LONGEST])
+  assert.equal(still.frames, LONGEST, 'its count whole')
+  assert.ok(Math.abs(still.light[0] - (0.88 + 0.12 / 11)) < 0.01, `its own: ${still.light}`)
+})
+
 test('where the integration applied the occlusion to the light already, the temporal pass keeps none of it: no cell picked, no neighbourhood, its history occlusion the whole amount', () => {
   const code = temporalShader(2, [4, 2], true, 1)
   assert.match(

@@ -188,6 +188,13 @@ history, the young history's filter's words laid over it where the temporal pass
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
   above zero: a moved occluder is followed by the clamp, not by a cut history).
+- The light lets go where it changed (`spLightHeld`): a reading's light history is held within a dead
+  zone of one width either side of the range of the fresh light of the 3 × 3 round the pixel (a
+  thirty-second of the light at least), and its count cut by how far that moved it, wholly at a width
+  past the zone. The fast update cuts the count only while the probes see the light move; the images
+  it took meanwhile — a passing wheel's darkness — were kept at a young history's share after it and
+  left stamps on a still road for twenty images. Held, a darkness or a light put out goes at once,
+  while a still pixel's noise, which the range spans, moves nothing.
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
