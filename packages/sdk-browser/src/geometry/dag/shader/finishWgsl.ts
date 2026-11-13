@@ -47,6 +47,7 @@ fn dagFinish(){
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagDrawn(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let t=flatIndex(id,n,WORKGROUP_THREADS);
+ // @cut drawn
  let software=heldSoftware();let hardware=heldHardware();
  if(t<software&&t<cutView.listCap){
   out.pages[cutView.listCap+HEAD+t]=atomicLoad(&visible[VISIBLE_HEADER_WORDS+VISIBLE_RECORD_WORDS*t]);

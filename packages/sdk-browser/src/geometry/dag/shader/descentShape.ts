@@ -78,6 +78,11 @@ export const floorTest = (shape: DescentShape) =>
     views: 'viewFloor(node,w)',
     none: 'false',
   })[shape.floor]
+/** The bench's cut line `name` (`bench/dawn/passes/shaderCuts.ts`) as a line of the camera's text, a
+ *  comment the shipped program does not read; none in another descent's (the shadows', the cards'),
+ *  whose text stays as it was, byte for byte. */
+export const cameraCut = (shape: DescentShape, name: string) =>
+  shape === CAMERA_DESCENT ? ` // @cut ${name}\n` : ''
 /** The shape's `begin` as a statement line of a level's text: none for a shape with none. */
 export const beginLine = (shape: DescentShape) => (shape.begin ? ` ${shape.begin}\n` : '')
 
