@@ -3,7 +3,7 @@
 // what a window of a played run shows (`judge`), whether it is even (`even`, rule (b)), the images
 // a second a cost allows (`allowed`, rules (c) and (d)), and the line a row prints.
 import { countBy } from '../../../math/src/sequence/counts.ts'
-import { periodAt, type Shot } from './paceGridQueue.fixture.ts'
+import { periodAt, PRESENT_MS, type Shot } from './paceGridQueue.fixture.ts'
 
 /** The margin the rule gives a frame's GPU cost, ms: one image every cost and 1 ms. */
 export const MARGIN_MS = 1
@@ -32,7 +32,8 @@ export const allowed = (hz: number, gpu: number) => Math.min(hz, 1000 / (gpu + M
  *  each frame's begin to its image shown — and of the intervals, the changes of delay from image to
  *  image, the turns of the pace's `presentsAfter`, the images never shown, shown twice or out of
  *  order, the frames that held their submit and the longest hold (refreshes), the frames the pace
- *  slotted on a refresh it had not measured, and the costliest GPU time. */
+ *  slotted on a refresh it had not measured, the costliest GPU time, and the costliest of a frame's
+ *  lead and GPU time with the next frame's GPU time (`pair`, `bound`). */
 export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number, to: number) {
   const begun = shots.filter((shot) => shot.at >= from && shot.at < to),
     seen = begun.filter((shot) => Number.isFinite(shot.shown)),
@@ -42,7 +43,8 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
     outOfOrder = 0,
     turns = 0,
     maxHeld = 0,
-    gpu = 0
+    gpu = 0,
+    pair = 0
   for (let j = 0; j < seen.length; j++) {
     countBy(delays, seen[j].shown - seen[j].k, 1)
     if (j === 0) continue
@@ -54,6 +56,7 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
     if (j > 0 && begun[j].after !== begun[j - 1].after) turns++
     if (begun[j].held) maxHeld = Math.max(maxHeld, begun[j].heldMs / periodAt(vsyncs, begun[j].k))
     gpu = Math.max(gpu, begun[j].gpu)
+    if (j > 0) pair = Math.max(pair, begun[j - 1].lead + begun[j - 1].gpu + begun[j].gpu)
   }
   const first = seen[0],
     last = seen[seen.length - 1],
@@ -73,6 +76,7 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
     maxHeld,
     unmeasured: begun.filter((shot) => shot.refresh === null && shot.after > 0).length,
     gpu,
+    pair,
   }
 }
 export type Judged = ReturnType<typeof judge>
@@ -106,12 +110,31 @@ export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(
 export const shows = (j: Judged) =>
   `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
 
+/**
+ * (d)'s floor for window `j` at a cost of `gpu` ms on a page given `hz` ticks a second: 5 % under
+ * 90 % of what the cost allows — or, where under it, every `n + 1` refreshes, `n + 1` those the cost
+ * and its margin fill, where the costliest frame begun a short interval of `n` after another, its
+ * work behind that one's, ends past what any schedule gives it: its lead, the two GPU times, the
+ * margin and two presents past `2n + 2` refreshes, the latest its image is shown at — a refresh
+ * later than its whole ones, by a frame held one refresh at most (`loop/slot.ts`); a delay further
+ * on would take a second image held, another mechanism. 10 ms ± 5 % behind 6 ms at 144 Hz: 6 +
+ * 20.62 + 1.5 = 28.12 ms past 4 × 6.94 = 27.78, every second refresh, 72 a second, where 5 % under
+ * 90 % of 90.9 is 77.7; steady, 6 + 20 + 1.5 = 27.5 fits, and the floor is the cost's.
+ */
+function floorD(j: Judged, hz: number, gpu: number) {
+  const period = 1000 / hz,
+    n = Math.floor((gpu + MARGIN_MS) / period),
+    past = j.pair + MARGIN_MS + 2 * PRESENT_MS > (2 * n + 2) * period
+  return Math.min(SHARE_D * allowed(hz, gpu), past ? (ALL * hz) / (n + 1) : Infinity)
+}
+
 /** What window `j` breaks of rules (b) and (d) — its cost `gpu` ms on a page given `hz` ticks a
- *  second — and of (f) — a frame slotted on a refresh never measured —, said with `tag`. */
+ *  second (`floorD`) — and of (f) — a frame slotted on a refresh never measured —, said with
+ *  `tag`. */
 export function broken(j: Judged, hz: number, gpu: number, tag = '') {
   const breaks: string[] = []
   if (!even(j)) breaks.push(`b${tag}`)
-  if (j.rate < SHARE_D * allowed(hz, gpu) || j.maxHeld > 1 + 1e-9) breaks.push(`d${tag}`)
+  if (j.rate < floorD(j, hz, gpu) || j.maxHeld > 1 + 1e-9) breaks.push(`d${tag}`)
   if (j.unmeasured > 0) breaks.push(`f unmeasured${tag}`)
   return breaks
 }
