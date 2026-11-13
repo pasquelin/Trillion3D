@@ -786,6 +786,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'screen probes: rays',
     'The rays of the probe nearest the cursor, coloured by their light.',
   ),
+  'view.screen-probe-history-frames': word(
+    'screen probes: history',
+    'How many images of bounced light each pixel has gathered — red: its light, green: its contact shadow; full: settled, dark: just started. Blue: the pixel is smoothed with its neighbours meanwhile.',
+  ),
   'view.reflection-traces': word(
     'reflection ray',
     'The reflection ray of the pixel under the cursor, with its distance and light.',

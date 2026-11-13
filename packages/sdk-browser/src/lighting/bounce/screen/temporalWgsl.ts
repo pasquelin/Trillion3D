@@ -221,8 +221,9 @@ const SP_SHARE = wgslBlock(
 )
 
 /** The words a pixel sets aside (`spAsideOf`): its frames word `code` with the bit `SP_ASIDE` up where its history is young, light's or
- *  occlusion's (`spYoungSettled`). The young tiles the temporal pass lists (`spMarkYoung`): the tile of a pixel whose word holds the bit
- *  is marked, and appended to the list by the first of its pixels to mark it (`spYoungTiles`). */
+ *  occlusion's (`spYoungSettled`), or, while the view of the history's frames is drawn (`SP_FLAG_HISTORY_VIEW`), whatever it holds. The
+ *  young tiles the temporal pass lists (`spMarkYoung`): the tile of a pixel whose word holds the bit is marked, and appended to the list by
+ *  the first of its pixels to mark it (`spYoungTiles`). */
 const SP_MARK_YOUNG = wgslBlock(
   'SP_MARK_YOUNG',
   [
@@ -230,7 +231,8 @@ const SP_MARK_YOUNG = wgslBlock(
     listWgsl({ name: 'youngTiles', group: 0, binding: B.youngTiles, entry: 'u32', append: true }),
   ],
   `fn spAsideOf(code:u32)->u32{
- return code|select(0u,SP_ASIDE,min(spFramesHeld(code),spOcclusionFramesHeld(code))<spYoungSettled());
+ let young=min(spFramesHeld(code),spOcclusionFramesHeld(code))<spYoungSettled();
+ return code|select(0u,SP_ASIDE,young||spFlag(SP_FLAG_HISTORY_VIEW));
 }
 fn spMarkYoung(pixel:vec2u,code:u32){
  if(!spAside(code)){return;}
