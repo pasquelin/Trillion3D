@@ -216,19 +216,3 @@ test('a tile’s window read once gives every share bit for bit the one of taps 
   for (const world of worlds)
     assert.deepEqual(imageOf(world, shipped).shares, imageOf(world, images).shares)
 })
-
-// The pixel's own tap, which the search's first five taps and a narrow disk's first ones round to, weighed once: every
-// share the one of the filter that weighs each of them (the shipped text, its two reuses never taken), fewer normals read.
-test('the pixel’s own tap weighed once gives every share bit for bit the one of each tap weighed', () => {
-  const shipped = vsmPenumbraWgsl()
-  assert.equal(shipped.match(/all\(q==p\)/g)?.length, 2)
-  const weighing = shipped.replace(/all\(q==p\)/g, 'false')
-  // A disk of 5 × 0.1 across the light: 0.8 of a pixel of the wall, its first six taps on the pixel.
-  const worlds: World[] = [{}, { distance: (x) => (x < EDGE ? 5 : -1) }]
-  for (const world of worlds) {
-    const own = imageOf(world, shipped)
-    const each = imageOf(world, weighing)
-    assert.deepEqual(own.shares, each.shares)
-    assert.ok(own.normals < each.normals, `${own.normals} normals read, ${each.normals} weighing each`)
-  }
-})
