@@ -148,8 +148,9 @@ test('a near mirror’s hit’s history read at rest holds the setting’s image
     // A true mirror: two, though its hit's history matches.
     assert.equal(counted(0, 0.5, 0.9, { moved }), 2)
   }
-  // Roughness 0.05, the mirror's: the short law is the setting's.
-  assert.equal(counted(0.05, 0.5, 0.9, { moved: true, known: false }), 12)
+  // Roughness 0.05, the mirror's: the short law is the setting's. The roughness as a device holds it, the f32 nearest 0.05, which the
+  // shader's constant is (a double's 0.05 lies under it and reads a hair short of the mirror's roughness: 11.99999986).
+  assert.equal(counted(Math.fround(0.05), 0.5, 0.9, { moved: true, known: false }), 12)
 })
 
 test('a near mirror’s hit whose motion is not known — off the screen, behind something, on a moving mirror — keeps the short law, at rest as in motion, read where a still hit’s image would stand', () => {
