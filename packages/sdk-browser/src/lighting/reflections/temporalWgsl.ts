@@ -59,7 +59,9 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   reads the last image's history inside the last image's drawn size alone
  *   (`ReflectionView.radiance.xy`, its bilinear footprint held within it, so no texel past it bleeds
  *   in), texels without a history left out; none kept, none. A point within `REFLECTION_STILL_READ` of a texel's centre
- *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four. A near mirror's hit whose motion
+ *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four; where that texel holds another
+ *   surface (an edge the change of jitter moves the pixel across), the four round where the last image drew the point, bilinearly.
+ *   A near mirror's hit whose motion
  *   is known — still, or moving on the screen, its motion mirrored across the mirror's plane (`temporalHitMotion`) — has its history
  *   read where its image stood; any other hit's, where a still hit's image would stand. A still image (`reflectionImageStill`, the
  *   engine's own stillness of the image) reads no neighbour: its hit's image lies where its mirror's point does, whatever the curvature.
@@ -234,22 +236,15 @@ fn temporalExpected(expect:TemporalExpect,texel:vec2f)->f32{
  let plane=temporalPlaneDepth(expect.plane,pixelToNdc(texel+vec2f(0.5),reflectionView.radiance.xy));
  return select(0.0,plane+expect.depth,plane>0.0);
 }
-/** The history at \`screen\`, pixels of the last image, its texels kept where they hold what the read expects (\`temporalKeeps\`,
- *  \`temporalExpected\`). A point within \`REFLECTION_STILL_READ\` of a texel's centre, a still view's, reads that texel alone; any other its
- *  four, bilinearly. */
-fn temporalHistory(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
+/** The history at \`screen\`, pixels of the last image, its four texels bilinearly, each kept where it holds what the read expects
+ *  (\`temporalKeeps\`, \`temporalExpected\`). */
+fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  var held=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
  let size=reflectionView.radiance.xy;
  if(any(screen<vec2f(0.0))||any(screen>size)){return held;}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
  let corner=vec2i(floor(at));
  let f=at-floor(at);
- let nearest=round(at);
- if(all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){
-  let t=textureLoad(historyIn,vec2i(nearest),0);
-  if(!temporalKeeps(t,temporalExpected(expect,nearest),expect.threshold)){return held;}
-  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true);
- }
  var sum=vec3f(0.0);
  var moment=0.0;
  var weights=0.0;
@@ -269,6 +264,24 @@ fn temporalHistory(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  }
  if(!kept){return held;}
  return TemporalHistory(sum/weights,moment/weights,count/weights,true,false);
+}
+/** The history at \`screen\`, pixels of the last image, the change of jitter taken out, \`seen\` the place the last image drew the point at
+ *  (the jitter left in), its texels kept where they hold what the read expects. A point within \`REFLECTION_STILL_READ\` of a texel's
+ *  centre, a still view's, reads that texel alone, a read at rest; where that texel holds another surface — an edge the change of jitter
+ *  moves the pixel across, a window's frame under one image's jitter and its glass under the next's —, the four round \`seen\`,
+ *  bilinearly, which hold the point's own surface: such a pixel lost its history at every image the jitter moved it across. Any other
+ *  point reads its four, bilinearly. */
+fn temporalHistory(screen:vec2f,seen:vec2f,expect:TemporalExpect)->TemporalHistory{
+ let size=reflectionView.radiance.xy;
+ if(any(screen<vec2f(0.0))||any(screen>size)){return TemporalHistory(vec3f(0.0),0.0,0.0,false,false);}
+ let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
+ let nearest=round(at);
+ if(!all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){return temporalBilinear(screen,expect);}
+ let t=textureLoad(historyIn,vec2i(nearest),0);
+ if(temporalKeeps(t,temporalExpected(expect,nearest),expect.threshold)){
+  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true);
+ }
+ return temporalBilinear(seen,expect);
 }
 /** The point the reflection at \`P\`, seen from \`V\`, seems to lie at, its ray's hit \`hit\` metres on: the hit's distance on beyond \`P\`
  *  along the pixel's view ray, where a flat mirror shows its hit — the hit's image across the mirror's plane —, under either projection.
@@ -443,6 +456,8 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   let own=select(vec3f(0.0),vec3f(temporalOwnMotion(coord,camera),temporalOwnDepth(coord,now.z/now.w,camera.z/camera.w)),camera.w>0.0&&now.w>0.0);
   // The depth the last image held the pixel's surface at: where the camera puts its point, less its own step where it moves by itself.
   let depth=select(reflectionLinearDepth(camera),reflectionLinearOfDevice(camera.z/camera.w-own.z),own.z!=0.0);
+  // Where the last image drew a point: where it is read, less the change of jitter \`stillPast\` puts back.
+  let jitterMoved=stillPast(vec4f(0.0,0.0,0.0,1.0));
   var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
   // Whether the motion of a near mirror's hit is known: still, or followed on the screen.
   var known=false;
@@ -474,13 +489,14 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    if(read.valid){
     let kept=select(widened,threshold,measured);
     let expect=TemporalExpect(depth-reflectionLinearDepth(camera),temporalPlaneOf(P,mirror.normal),true,kept);
-    fromHit=temporalHistory(ndcToPixel(read.past-own.xy,size),expect);
+    fromHit=temporalHistory(ndcToPixel(read.past-own.xy,size),ndcToPixel(read.past-jitterMoved-own.xy,size),expect);
    }
   }
   var fromSurface=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
   if(camera.w>0.0){
    let expect=TemporalExpect(depth,TemporalPlane(vec3f(0.0),0.0),false,widened);
-   fromSurface=temporalHistory(ndcToPixel(stillPast(camera)-own.xy,size),expect);
+   let past=stillPast(camera)-own.xy;
+   fromSurface=temporalHistory(ndcToPixel(past,size),ndcToPixel(past-jitterMoved,size),expect);
   }
   if(fromSurface.valid||fromHit.valid){
    let reconstructed=any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
