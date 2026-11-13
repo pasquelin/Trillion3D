@@ -85,7 +85,8 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     { gpu } = device
   const lights = createSceneLightStore()
   for (const light of options.lights ?? []) lights.add(light)
-  const clock = { world: 0, real: 0, runs: false }
+  // The world's time and the real seconds lived, each in its slot `[0]` the engine reads in place.
+  const clock = { world: Float64Array.of(0), real: Float64Array.of(0), runs: false }
   const record = createWhyRecord()
   // What the engine says while it opens (no trace: `summary`), named if the opening fails; then dropped.
   const said: EngineDiagnostic[] = []
@@ -100,8 +101,8 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     sceneReflectionCapture: createSceneReflectionCaptureStore(),
     ...{ why: record, worldImageClock: true, diagnosticDetail: 'summary' as const },
     onDiagnostic: (event: EngineDiagnostic) => void (said.length < 64 && said.push(event)),
-    worldClock: () => clock.world,
-    realClock: () => clock.real,
+    worldClock: clock.world,
+    realClock: clock.real,
   }) as EngineContext
   const rt = createWebgpuPagesRuntime(context)
   const engine = webgpuPagesEngine(context, rt)
@@ -209,8 +210,8 @@ export async function tick(grid: Grid) {
 /** The images of one tick of `grid`, its answers not waited for. */
 function drawFrame(grid: Grid) {
   const { clock } = grid
-  clock.real += STEP_S
-  if (clock.runs) clock.world += STEP_S
+  clock.real[0] += STEP_S
+  if (clock.runs) clock.world[0] += STEP_S
   grid.engine.render(grid.camera)
   grid.sides.forEach((side, index) => {
     if (side.drawn) side.handle.render(side.camera, index)
