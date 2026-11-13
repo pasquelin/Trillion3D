@@ -2,12 +2,14 @@
 // frame of a row's play (`paceGrid.fixture.ts` `play` with no pacer of the row's) — its spacing,
 // whether its images go a refresh later, its next interval, its reading and that reading's noise
 // (`SURE` standard errors, `errorOf`), the mark the frame left in its window (late, slipped) and the
-// window's counts — beside what the frame was (its refresh, cost, lead, `presentsAfter`, slot due,
-// held submit) and the refresh its image was shown at. Nothing is printed for a row that holds the
-// rule: a row that breaks it prints, under its line, the frames about its last turns of delay or of
-// `presentsAfter` (`TAIL` lines at most), else its last `TAIL` frames; the row named by the
-// `PACE_TRACE` environment variable — its head as the table prints it — prints the frames about
-// every turn, `MOST` lines at most, whether it breaks or not (`paceGridTable.fixture.ts`).
+// window's counts — beside what the frame was (its refresh, cost, lead, `presentsAfter`, slot
+// due, held submit, when its work ran, the refresh whose task put its image on the canvas and when
+// it was handed over) and the refresh its image was shown at. Nothing is printed for a row that
+// holds the rule: a row that breaks it prints, under its line, the frames about its last turns of
+// delay or of `presentsAfter` or breaks of (b) (`TAIL` lines at most), else its last `TAIL`
+// frames; the row named by the `PACE_TRACE` environment variable — its head as the table prints
+// it — prints the frames about every turn, `MOST` lines at most, whether it breaks or not
+// (`paceGridTable.fixture.ts`).
 import { CAPACITY, errorOf, gpuOf, SLIP, SURE, timeOf, WORK, type Ring } from './framePaceWindow.ts'
 import type { Shot } from './paceGridQueue.fixture.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
@@ -84,22 +86,32 @@ function lineOf(i: number) {
     `${shot.after} | s ${fixed(v(0), 3)} late ${v(1)} next ${v(2)} | read work ${fixed(v(3))} ` +
     `gpu ${fixed(v(4))}/${fixed(v(5))} cpu ${fixed(v(6))} noise ${fixed(v(7), 3)} of ${v(8)} | ` +
     `${mark}, window ${Math.round(v(10))} late ${Math.round(v(11))} slipped of ${v(12)} | due ` +
-    `+${fixed(shot.due - shot.at)} held ${shot.held ? fixed(shot.heldMs) : 0} | shown ${shown}`
+    `+${fixed(shot.due - shot.at)} held ${shot.held ? fixed(shot.heldMs) : 0} | work ` +
+    `+${fixed(shot.workAt - shot.at)}..+${fixed(shot.workEnd - shot.at)} put at ` +
+    `+${shot.task - shot.k} ready +${fixed(shot.end - shot.at)} | shown ${shown}`
   )
 }
 
 /** The frames within `AROUND` of a turn — a change of delay from the image shown before (`judge`'s
- *  `delayChanges`) or of `presentsAfter` from the frame before (its `turns`) —, in order. */
+ *  `delayChanges`) or of `presentsAfter` from the frame before (its `turns`) — or of what breaks
+ *  rule (b) with none: an image shown at an interval from the one before off the two whole numbers
+ *  about the pace's spacing, or one never shown before a later one was. In order. */
 function aboutTurns() {
-  const { shots } = trace,
+  const { shots, values } = trace,
     marked = new Set<number>()
-  let seen = -1
+  let seen = -1,
+    lastSeen = -1
+  for (let i = 0; i < shots.length; i++) if (Number.isFinite(shots[i].shown)) lastSeen = i
   for (let i = 0; i < shots.length; i++) {
     const shown = Number.isFinite(shots[i].shown),
       delay = shots[i].shown - shots[i].k,
+      spacing = values[i * FIELDS],
+      interval = seen >= 0 ? shots[i].shown - shots[seen].shown : Number.NaN,
+      uneven = interval < Math.floor(spacing) || interval > Math.ceil(spacing),
       turned =
         (i > 0 && shots[i].after !== shots[i - 1].after) ||
-        (shown && seen >= 0 && delay !== shots[seen].shown - shots[seen].k)
+        (shown && seen >= 0 && (delay !== shots[seen].shown - shots[seen].k || uneven)) ||
+        (!shown && i < lastSeen)
     if (turned)
       for (let j = Math.max(0, i - AROUND); j <= Math.min(shots.length - 1, i + AROUND); j++)
         marked.add(j)
