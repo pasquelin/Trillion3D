@@ -8,6 +8,18 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
  */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
 
+/** `failure` said by `error`; what the saying throws is its own, thrown off the loop as an uncaught
+ *  error is, which goes on. */
+function say(error: (error: unknown) => void, failure: unknown) {
+  try {
+    error(failure)
+  } catch (thrown) {
+    queueMicrotask(() => {
+      throw thrown
+    })
+  }
+}
+
 /**
  * The interactive loop: a frame on every display tick, as long as the page runs it — a hidden
  * page's ticks stop by themselves —, never paused because the image settled, so temporal
@@ -42,18 +54,7 @@ export function createExplorerFrameScheduler(inputs: {
     if (disposed || frame !== undefined) return
     frame = inputs.request(draw)
   }
-  /** `error` said; what the saying throws is its own, thrown off the loop as an uncaught error is,
-   *  which goes on. */
-  const told = (error: unknown) => {
-    if (disposed) return
-    try {
-      inputs.error(error)
-    } catch (thrown) {
-      queueMicrotask(() => {
-        throw thrown
-      })
-    }
-  }
+  const told = (error: unknown) => void (disposed || say(inputs.error, error))
   const answered = () => void inFlight--
   const failed = (error: unknown) => {
     inFlight--
