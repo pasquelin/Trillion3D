@@ -40,22 +40,27 @@ test("a session's voxel recipes go with it, though the pipeline they twin is the
   assert.ok(pipeline, 'the pipeline itself kept')
 })
 
-/** A session's raster pipelines on `device`, through its own handle; `shown`, the voxel twins its
- *  last preparation made. */
-async function session(device: GPUDevice, shown?: VoxelTwins) {
-  const own = claimGpuDevice(device, deviceOwner()).device
-  const shaders = await createWebgpuVisibilityShaders(own, 7)
-  const { visModule, visBindGroupLayout } = shaders
-  // No variant, clipping nor offsets; no surface moves its depth.
-  const none = undefined
+/** A session's handle on `device`. */
+const handleOn = (device: GPUDevice) => claimGpuDevice(device, deviceOwner()).device
+
+/** A preparation of the session of `own`: its raster pipelines, cut at the view's plane by
+ *  `clipping`; `shown`, the voxel twins of its last one. */
+async function prepare(own: GPUDevice, shown?: VoxelTwins, clipping?: 'pixel') {
+  const { visModule, visBindGroupLayout } = await createWebgpuVisibilityShaders(
+    own,
+    7,
+    undefined,
+    clipping,
+  )
+  const [variant, wpo, depthMoves] = [undefined, undefined, false]
   return createWebgpuVisibilityRasterPipelines(
     own,
     visModule,
     visBindGroupLayout,
-    none,
-    none,
-    none,
-    false,
+    variant,
+    clipping,
+    wpo,
+    depthMoves,
     shown,
   )
 }
@@ -65,12 +70,12 @@ const turns = async () => {
 
 test('two sessions drawing one module on one device each keep their own voxel twin', async () => {
   const { device } = fakeDevice()
-  const first = await session(device)
+  const first = await prepare(handleOn(device))
   askVoxelTwin(first.voxelTwins, first.visPipelineFront)
   await turns()
   const twin = askVoxelTwin(first.voxelTwins, first.visPipelineFront)
   assert.ok(twin, "the first session's twin landed")
-  const second = await session(device)
+  const second = await prepare(handleOn(device))
   assert.equal(second.visPipelineFront, first.visPipelineFront, "the device's one pipeline")
   assert.equal(
     askVoxelTwin(first.voxelTwins, first.visPipelineFront),
@@ -89,18 +94,25 @@ test('two sessions drawing one module on one device each keep their own voxel tw
   )
 })
 
-test("a session's new preparation draws the twin its last one made until its own lands", async () => {
-  const { device } = fakeDevice()
-  const first = await session(device)
+test("a session that drew voxels has its next preparation's twins made ahead, before they swap in", async () => {
+  const own = handleOn(fakeDevice().device)
+  const first = await prepare(own)
   askVoxelTwin(first.voxelTwins, first.visPipelineFront)
   await turns()
   const twin = askVoxelTwin(first.voxelTwins, first.visPipelineFront)
-  const again = await session(device, first.voxelTwins)
-  assert.equal(askVoxelTwin(again.voxelTwins, again.visPipelineFront), twin, 'shown, never a hole')
-  assert.equal(again.voxelTwins.landed, 0)
-  await turns()
-  assert.ok(askVoxelTwin(again.voxelTwins, again.visPipelineFront), 'its own drawn once landed')
-  assert.equal(again.voxelTwins.landed, 1, 'counted, the slot walk recorded again')
+  assert.ok(twin)
+  // Cut at the view's plane now: another module, another twin to compile.
+  const next = await prepare(own, first.voxelTwins, 'pixel')
+  const made = askVoxelTwin(next.voxelTwins, next.visPipelineFront)
+  assert.ok(made, 'drawn at the first frame of the new pipelines, never a hole')
+  assert.notEqual(made, twin, 'its own, cut at the plane')
+  assert.equal(next.voxelTwins.landed, 0, 'none landed late')
+  const none = await prepare(own, first.voxelTwins)
+  assert.equal(
+    askVoxelTwin(none.voxelTwins, none.visPipelineBack),
+    undefined,
+    'a face mode that drew none: asked',
+  )
 })
 
 test('a voxel twin the device refuses is said, its rows keeping what they drew', async (t) => {
@@ -118,9 +130,22 @@ test('a voxel twin the device refuses is said, its rows keeping what they drew',
   if (madeLater)
     device.createRenderPipelineAsync = (descriptor) =>
       voxel(descriptor) ? Promise.reject(refused()) : madeLater.call(device, descriptor)
-  const raster = await session(device)
+  const raster = await prepare(handleOn(device))
   assert.equal(askVoxelTwin(raster.voxelTwins, raster.visPipelineFront), undefined)
   await turns()
   assert.equal(askVoxelTwin(raster.voxelTwins, raster.visPipelineFront), undefined, 'none drawn')
   assert.match(String(warned.mock.calls.at(-1)?.arguments), /voxel twin refused/)
+})
+
+test("a voxel twin a closed session's compile cuts is no refusal: nothing said", async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const claim = claimGpuDevice(fakeDevice().device, deviceOwner())
+  const raster = await prepare(claim.device)
+  claim.release()
+  assert.equal(askVoxelTwin(raster.voxelTwins, raster.visPipelineFront), undefined)
+  await turns()
+  assert.deepEqual(
+    warned.mock.calls.map((call) => String(call.arguments[0])),
+    [],
+  )
 })
