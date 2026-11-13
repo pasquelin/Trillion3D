@@ -10,6 +10,7 @@ import { chromaRank, cullOf, refractsRank, transmitsRank } from '../plan/planCul
 import { displayMaskLayout } from '../display/displayFilter.ts'
 import { layerOnlyTargets, marksTargets, overTargets } from '../blendTargets.ts'
 import { RESPONSIVE_TARGET } from '../responsive.ts'
+import { LAYER_MOTION_TARGET, layerMotionLayout } from '../layerMotionWgsl.ts'
 import { HOLDOUT_TARGET } from '../holdout.ts'
 import { ADD_ONE, KEEP } from '../equations.ts'
 import { DISTORTION_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -56,6 +57,7 @@ interface TransmitStages {
   modulateOf: () => Culls
   coverageOf: () => Culls
   responsiveOf: () => Culls
+  movedOf: () => Culls
   holdoutOf: () => Culls
   distortionOf: () => Culls
 }
@@ -118,6 +120,10 @@ function transmitStages(
     coverageOf: lazy(() => culls('fsTransmitCoverage', marksTargets(), { own: [] })),
     // The responsiveness pass: its one target, no light, no feedback.
     responsiveOf: lazy(() => culls('fsTransmitResponsive', [RESPONSIVE_TARGET], { own: [] })),
+    // The layers' motion pass: its one target, its own group, no light, no feedback.
+    movedOf: lazy(() =>
+      culls('fsTransmitMoved', [LAYER_MOTION_TARGET], { own: [layerMotionLayout(device)] }),
+    ),
     // The alpha holdout's accumulation: its one target, no light, no feedback, made at its first image.
     holdoutOf: lazy(() => culls('fsTransmitHoldout', [HOLDOUT_TARGET], { own: [] })),
     distortionOf: lazy(() => culls('fsDistortion', [DISTORTION_TARGET], own())),
@@ -209,6 +215,7 @@ export function createTransmitPipelines(
     dualModulate: dual ? modulate : undefined,
     coverage: ranked(stages.coverageOf),
     responsive: ranked(stages.responsiveOf),
+    moved: ranked(stages.movedOf),
     holdout: ranked(stages.holdoutOf),
     distortion: ranked(distortionOf, refractsRank),
     apply,

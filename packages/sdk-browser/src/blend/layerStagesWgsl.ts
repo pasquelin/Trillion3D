@@ -2,6 +2,8 @@ import { layerBody, layerEntry } from './sceneEntry.ts'
 import { wgslStruct } from '../../../math/src/wgsl/decl.ts'
 import { FLAG_DIAGNOSTIC_VIEW } from '../visibility/types.ts'
 import type { CloudVertexText } from './cloudVertexText.ts'
+import { LAYER_MOTION_WGSL } from './layerMotionWgsl.ts'
+import { ITEM_WORD } from './vertexReadsWgsl.ts'
 
 /**
  * THE STAGES A LAYER SHARES, whether it is a blend or a transmissive one: the request the modulation
@@ -18,12 +20,14 @@ export const COVERED = wgslStruct(
   'struct Covered{@location(0) unwritten:vec4f,@location(1) request:u32,}',
 )
 
-/** The responsiveness pass's output, with the pixel depth offset's depth where `depth` holds. */
+/** The responsiveness pass's output and the layers' motion pass's (`Moved`), with the pixel depth
+ *  offset's depth where `depth` holds, and what the motion's stage reads (`LAYER_MOTION_WGSL`). */
 export const marked = (depth: boolean) =>
   wgslStruct(
     depth ? 'MarkedDepth' : 'Marked',
-    [],
-    `struct ${depth ? 'MarkedDepth' : 'Marked'}{@location(0) responsive:f32,${depth ? '@builtin(frag_depth) depth:f32,' : ''}}`,
+    [LAYER_MOTION_WGSL],
+    `struct ${depth ? 'MarkedDepth' : 'Marked'}{@location(0) responsive:f32,${depth ? '@builtin(frag_depth) depth:f32,' : ''}}
+struct ${depth ? 'MovedDepth' : 'Moved'}{@location(0) motion:vec4f,${depth ? '@builtin(frag_depth) depth:f32,' : ''}}`,
   )
 
 /** The derivatives and the layer's prologue (`prologue`, a call of `in`, `front` and the gradients
@@ -61,7 +65,7 @@ export const responsiveStageText = (
   depth: boolean,
 ) => {
   const out = depth ? 'MarkedDepth' : 'Marked'
-  return `// The responsiveness the layer leaves in the temporal pass (\`blendResponsive\`), in the pass of its own
+  return `${shade.ordered ? '' : motionStageText(kind, prologue, opacity, shade, depth)}// The responsiveness the layer leaves in the temporal pass (\`blendResponsive\`), in the pass of its own
 // (\`drawResponsive\`) which tests the depth${depth ? ' the pixel depth offset moves the pixel to' : ''} against the opaque scene's; a diagnostic view leaves
 // ${coverage ? "the mark of its colour's coverage" : 'none'}.
 ${layerEntry(`fs${kind}Responsive`, out, shade.entry)}
@@ -70,6 +74,35 @@ ${layerHead(prologue, `${out}(0.0${depth ? ',0.0' : ''})`)}
  var opacity=${opacity};
  if((in.ids.y&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){opacity=${coverage ? 'blendDiagnosticOut(in,layer.s,deltas).color.a' : '0.0'};${coverage ? '' : '_=blendDiagnosticOut(in,layer.s,deltas);'}}
  return ${out}(blendResponsive(in,opacity)${depth ? ',blendPushedDepth(in,g)' : ''});
+}
+`
+}
+
+/** What covers a pixel in the layers' motion pass: a layer whose opacity reaches a half, the one whose
+ *  light the temporal pass may follow there (`followedVector`); a thin layer covers at one. */
+const COVERS = 0.5
+
+/** The layers' motion stage `fs<kind>Moved` (`drawLayerMotion`), in a program whose layers are not sorted
+ *  per pixel: the motion the layer drew (`layerMotionOf`) at its fragment, covering the pixel where its
+ *  opacity reaches `COVERS`, in the pass of its own which tests the depth as the responsiveness pass does —
+ *  the pixel depth offset's where `depth` holds. A diagnostic view's covers by its colour's coverage. */
+const motionStageText = (
+  kind: string,
+  prologue: string,
+  opacity: string,
+  shade: CloudVertexText,
+  depth: boolean,
+) => {
+  const out = depth ? 'MovedDepth' : 'Moved'
+  return `// The motion the layer drew, which the temporal pass may have the history follow (\`layerMotionOf\`), in the pass
+// of its own (\`drawLayerMotion\`), covering the pixel where its opacity reaches ${COVERS}.
+${layerEntry(`fs${kind}Moved`, out, shade.entry)}
+${layerBody(`fs${kind}Moved`, out)}{
+${layerHead(prologue, `${out}(vec4f(0.0)${depth ? ',0.0' : ''})`)}
+ var opacity=${opacity};
+ if((in.ids.y&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){opacity=blendDiagnosticOut(in,layer.s,deltas).color.a;}
+ let motion=layerMotionOf(in.view,in.${ITEM_WORD});
+ return ${out}(vec4f(motion,0.0,select(0.0,1.0,opacity>=${COVERS}))${depth ? ',blendPushedDepth(in,g)' : ''});
 }
 `
 }
