@@ -49,8 +49,19 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   const levelsOf = levelsOnce()
   /** The levels the known result gives, `null` without one. */
   const levels = () => (result ? levelsOf(result) : null)
-  const view = (): QualityHardware | null =>
-    result && { ...result, groups: levels()?.groups ?? null }
+  /** What a reader is handed (`world.quality.hardware`, the instruments' report): a copy of its
+   *  own, its arrays and levels too — the steps are the kept result's, the levels those the frames
+   *  draw at (`levels`) —, so nothing a page writes in it reaches the engine. */
+  const view = (): QualityHardware | null => {
+    if (!result) return null
+    const groups = levels()?.groups
+    return {
+      ...result,
+      cpuSteps: [...result.cpuSteps],
+      gpuSteps: [...result.gpuSteps],
+      groups: groups ? { ...groups } : null,
+    }
+  }
   return {
     levels,
     /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
