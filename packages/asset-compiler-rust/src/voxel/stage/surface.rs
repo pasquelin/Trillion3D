@@ -178,3 +178,32 @@ fn triangle_joints(
     };
     Ok(Some(indices.as_chunks::<3>().0.iter().map(joint).collect()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::compiler::pages::record::deform::skin_joints;
+
+    // Behaviour: the voxel stage leaves out the weights the pages leave out, on a joint the skin
+    // does not have (`unknown_joints`): of the fixture's triangles, the first three are carried by
+    // joint 1, and the last — its corners weighing joint 7 alone — by no joint 7, which the skin
+    // does not have.
+    #[test]
+    fn a_triangle_is_carried_by_a_joint_its_skin_has() {
+        let (g, bin) = crate::tests::skins::wrist("wrist");
+        let skins = skin_joints(&g);
+        let inputs = VoxelInputs {
+            g: &g,
+            bin: &bin,
+            previews: &[],
+            mesh_map: &BTreeMap::new(),
+            primitives: &[],
+            seeds: &[],
+            settings: &[],
+            skin_joints: &skins,
+        };
+        let joints = triangle_joints(&inputs, 0, 0).expect("read").expect("skinned");
+        assert_eq!(joints[..3], [1, 1, 1]);
+        assert_ne!(joints[3], 7);
+    }
+}
