@@ -1,0 +1,28 @@
+// The integration runner keeps the card of each address it planned (`task.ts`), the latest asked
+// only: a page made at run time has an address of its own, never given twice (`served`), so a page
+// that cuts again and again would keep every card it ever made. Past the bound, the card asked
+// longest ago goes; its next arrival is refused as unknown, and its card sent again is planned.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PAGE_INTEGRATION_PROTOCOL } from '../../../../sdk-core/src/page/integrationContracts.ts'
+import { createPageIntegrationRunner, PAGE_SPECS_KEPT } from './task.ts'
+
+/** A request of `url`, its card sent when `card`. */
+const request = (url: string, card: boolean) => ({
+  protocol: PAGE_INTEGRATION_PROTOCOL,
+  id: 0,
+  url,
+  words: 8,
+  specs: card ? (new Int32Array([0, 1, 8]).buffer as ArrayBuffer) : null,
+})
+
+test('a runner keeps the cards of the latest addresses asked, and plans an address again once it is sent its card', () => {
+  const runner = createPageIntegrationRunner()
+  for (let k = 0; k <= PAGE_SPECS_KEPT; k++) assert.ok(runner.run(request(`held:${k}`, true)).ok)
+  // The first asked again keeps its card past the later ones.
+  assert.ok(runner.run(request('held:1', false)).ok)
+  assert.equal(runner.knows('held:0'), false, 'the card asked longest ago let go')
+  assert.equal(runner.knows('held:1'), true, 'one asked since kept')
+  assert.equal(runner.run(request('held:0', false)).ok, false, 'refused as unknown')
+  assert.ok(runner.run(request('held:0', true)).ok, 'its card sent again: planned')
+})
