@@ -7,7 +7,7 @@
  */
 export { ease, language, opening, readout, viewModes, words } from './headless.ts'
 export { controls, type ControlSpec, type ControlValues } from './controls.ts'
-export { onClick } from './pointer.ts'
+export { onClick, pointerOnPlane } from './pointer.ts'
 export { stage } from './stage.ts'
 // The site's pages draw from `seeded`, the bench's scenes from `lcgRandom`: one sequence.
 export { lcgRandom, lcgRandom as seeded } from '../../packages/math/src/sequence/random.ts'
