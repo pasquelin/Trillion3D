@@ -65,9 +65,16 @@ export const hashOf = (x: number, y: number, k: number) => {
  *  in, so the history it measures is another block's, not a neighbour's. */
 const MOVED = 5
 
+/** The side, in texels, of the blocks whose flicker history says they flickered or not. */
+const FLICKER_BLOCK = 8
+
 /** A moving field: a perceptual level a channel — a slow wave over blocks of four texels of hashed
- *  levels —, the history the same field `MOVED` texels to the left (the image moved right), the
- *  flicker history of small hashed gradients, totals and counts. */
+ *  levels —, the history the same field `MOVED` texels to the left (the image moved right), and the
+ *  flicker history of a surface that flickered over a third of the blocks of `FLICKER_BLOCK` — small
+ *  hashed gradients, totals and counts, which the flicker measure calls a flicker and widens the
+ *  rejection by —, and of one that never did elsewhere — no gradient, total or count: a change
+ *  there is no flicker, and the rejection takes it as the engine meets an object moving over a
+ *  steady surface. */
 export const movingField = (x: number, y: number): FieldTexel => {
   const level = (u: number, c: number) =>
     0.08 +
@@ -81,12 +88,15 @@ export const movingField = (x: number, y: number): FieldTexel => {
     history: before.map((g) => g * g),
     opaque: now.map((g) => (0.17 * g) / (1 - g)),
     luma: Math.sqrt(mean(now)),
-    past: [
-      Math.sqrt(mean(before)),
-      ((1 + 0.04 * (hashOf(x, y, 7) - 0.5)) * 127) / 255,
-      0.1 * hashOf(x, y, 8),
-      0.3 * hashOf(x, y, 9),
-    ],
+    past:
+      hashOf(Math.floor(x / FLICKER_BLOCK), Math.floor(y / FLICKER_BLOCK), 6) < 1 / 3
+        ? [
+            Math.sqrt(mean(before)),
+            ((1 + 0.04 * (hashOf(x, y, 7) - 0.5)) * 127) / 255,
+            0.1 * hashOf(x, y, 8),
+            0.3 * hashOf(x, y, 9),
+          ]
+        : [Math.sqrt(mean(before)), 127 / 255, 0, 0],
   }
 }
 
