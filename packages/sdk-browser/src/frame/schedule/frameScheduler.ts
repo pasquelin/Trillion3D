@@ -1,5 +1,5 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { reportHandlerThrown } from '../../diagnostic/events/thrown.ts'
+import { reportUncaught, type Reporter } from '../../diagnostic/events/thrown.ts'
 
 /**
  * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
@@ -9,13 +9,13 @@ import { reportHandlerThrown } from '../../diagnostic/events/thrown.ts'
  */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
 
-/** `failure` said by `error`; what the saying throws is its own, reported as an uncaught error is
- *  (`reportHandlerThrown`), and the loop goes on. */
-function say(error: (error: unknown) => void, failure: unknown) {
+/** `failure` said by `error`; what the saying throws is its own, reported to `view` as an uncaught
+ *  error is (`reportUncaught`), and the loop goes on. */
+function say(error: (error: unknown) => void, failure: unknown, view?: Reporter) {
   try {
     error(failure)
   } catch (thrown) {
-    reportHandlerThrown("A frame failure's watcher threw; the loop goes on", thrown)
+    reportUncaught("A frame failure's watcher threw; the loop goes on", thrown, view)
   }
 }
 
@@ -41,7 +41,11 @@ export function createExplorerFrameScheduler(inputs: {
   render: () => void
   pending: () => Promise<unknown>
   error: (error: unknown) => void
+  /** A feedback answered: the frame it was asked by drew whole. */
+  whole?: () => void
   skip?: () => boolean
+  /** Where what `error` throws is reported: the canvas's window. */
+  view?: Reporter
 }) {
   let frame: number | undefined,
     disposed = false,
@@ -53,8 +57,11 @@ export function createExplorerFrameScheduler(inputs: {
     if (disposed || frame !== undefined) return
     frame = inputs.request(draw)
   }
-  const told = (error: unknown) => void (disposed || say(inputs.error, error))
-  const answered = () => void inFlight--
+  const told = (error: unknown) => void (disposed || say(inputs.error, error, inputs.view))
+  const answered = () => {
+    inFlight--
+    inputs.whole?.()
+  }
   const failed = (error: unknown) => {
     inFlight--
     told(error)

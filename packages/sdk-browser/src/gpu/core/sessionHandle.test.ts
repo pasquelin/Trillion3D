@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
 import assert from 'node:assert/strict'
 import { claimGpuDevice } from './deviceOwners.ts'
 import {
@@ -235,13 +236,13 @@ test('work held back goes at once on asking, ahead of no submit; a released sess
 
 test('a send that throws fails neither the submit it goes ahead of nor the sends after it', (t) => {
   const { handle, told, submitted } = armedSession()
-  const deferred: (() => void)[] = []
-  t.mock.method(globalThis, 'queueMicrotask', (run: () => void) => void deferred.push(run))
+  const report = reportsIn(t)
   armQueue(handle, () => {
     throw new Error('the send')
   })
   armQueue(handle, () => submitted('second'))
   submitted('reader')
   assert.deepEqual(told, ['second', 'reader'])
-  assert.throws(() => deferred[0](), /the send/)
+  assert.match(String(report.reported[0]), /the send/, 'reported as an uncaught error is')
+  assert.match(report.lines()[0], /held back for the queue failed/)
 })
