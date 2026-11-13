@@ -29,10 +29,16 @@ export function readViewClock(
   return text
 }
 
+/** A play as its clock is asked: its ghost mode, its view, its view's clock, and the display
+ *  intervals it lives a frame (`--step-ms`, `readStride`). */
+type Clocked = { ghost: unknown; view: string | null; viewClock: string; stride: number }
+
 /** Whether a play's world lives on the deterministic mode's fixed step (`BENCH_FIXED_STEP_MS`,
- *  `../runs/openPlay.ts`): a ghost run's, and a view's unless drawn on the page's clock. */
-export function fixedStepAsked(play: { ghost: unknown; view: string | null; viewClock: string }) {
-  return play.ghost !== null || (play.view !== null && play.viewClock !== 'real')
+ *  `../runs/openPlay.ts`): a ghost run's; a view's, and a play's at several display intervals a
+ *  frame, unless drawn on the page's clock — whose timestamps the step then spaces (`play.ts`). */
+export function fixedStepAsked(play: Clocked) {
+  if (play.ghost !== null) return true
+  return play.viewClock !== 'real' && (play.view !== null || play.stride > 1)
 }
 
 /** Why a view cannot be drawn along `segments` on `clock`, `null` where it can: the deterministic
