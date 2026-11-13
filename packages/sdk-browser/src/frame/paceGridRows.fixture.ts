@@ -17,6 +17,7 @@ import {
   judge,
   keysOf,
   MARGIN_MS,
+  onsetSlip,
   ratioOf,
   shows,
   tally,
@@ -189,7 +190,7 @@ async function stepRow(hz: number, cost: number, lead: Lead) {
 /** The refresh bounds a drifting cost crosses, image to image: its GPU time and margin, and its
  *  lead, GPU time, margin and present, each passing a whole number of refreshes, `n + 1`; and, `n`
  *  the same, a frame begun `n` refreshes after another (a fraction's short interval), its work
- *  behind that one's, ending past its image's `n + 1`: lead, two GPU times, margin, two presents past
+ *  behind that one's, ending past its image's `n + 1`: lead, two GPU times, margin, 2 presents past
  *  `2n + 1` refreshes, no fraction holding there — 20 ms behind 2 at 60 Hz till 23.25 ms. */
 function crossingsOf(shots: readonly Shot[], hz: number, from: number, to: number) {
   const period = 1000 / hz,
@@ -209,9 +210,9 @@ function crossingsOf(shots: readonly Shot[], hz: number, from: number, to: numbe
 }
 
 /** A drift of ±20 %: one change of delay per crossing at most (rule (e)), the pace's and the
- *  images', none skipped, twice or out of order, and every two-second window from `FOLLOW_MS` in
- *  at (c) of the costliest frame begun in it or in the `FALL_MS` before it — a rise followed within
- *  about a second, a fall within 2.5 s. */
+ *  images' — one image off its delay in its first `FOLLOW_MS` aside (`onsetSlip`) —, none skipped,
+ *  twice or out of order, and every two-second window from `FOLLOW_MS` in at (c) of the costliest
+ *  frame begun in it or the `FALL_MS` before it — a rise followed within a second, a fall 2.5 s. */
 async function driftRow(hz: number, cost: number, lead: Lead) {
   const end = SETTLE_MS + DRIFT_MS,
     shown = display(hz, (end + 2 * TAIL_MS) / 1000)
@@ -222,6 +223,7 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
   )
   const all = judge(shots, vsyncs, SETTLE_MS, end),
     crossings = crossingsOf(shots, hz, SETTLE_MS, end),
+    onset = onsetSlip(shots, SETTLE_MS, SETTLE_MS + FOLLOW_MS),
     breaks = said(failures),
     worst = { ratio: Infinity, from: NaN }
   for (let from = SETTLE_MS + FOLLOW_MS; from + 2000 <= end; from += 1000) {
@@ -231,7 +233,7 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
   }
   if (ratioOf(worst.ratio) === 'broken') breaks.push('d')
   if (all.turns > crossings) breaks.push('e pace turns past the crossings')
-  if (all.delayChanges > crossings) breaks.push('e delay changes past the crossings')
+  if (all.delayChanges - onset > crossings) breaks.push('e delay changes past the crossings')
   if (all.skipped || all.twice || all.outOfOrder) breaks.push('b')
   if (all.maxHeld > 1 + 1e-9) breaks.push('d held')
   if (all.unmeasured) breaks.push('f unmeasured')

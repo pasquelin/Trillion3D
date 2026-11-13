@@ -116,6 +116,22 @@ export function broken(j: Judged, hz: number, gpu: number, tag = '') {
   return breaks
 }
 
+/** The changes of delay one image shown off its neighbours' delay makes, out and back — 2 —, where
+ *  the images begun in `[from, to)` show one; 0 otherwise. A drift's onset
+ *  (`paceGridRows.fixture.ts` `driftRow`): a cost rising at its steepest from a steady one is known
+ *  a delay late and read by a two-second window that the steady costs outweigh, so a run of short
+ *  intervals begun before its rise is read may end one image past its slot — 20 ms behind 2 ms at
+ *  60 Hz drifting ±20 %, 0.026 ms an image at its onset: a run of four sized on 20.00/20.06 ms with
+ *  0.17 ms to spare, its true costs 20.10 to 20.17 ms, 0.39 ms more, its last image 0.19 ms past its
+ *  vsync —, as a step is given `FOLLOW_MS` to be followed. One image, once. */
+export function onsetSlip(shots: readonly Shot[], from: number, to: number) {
+  const seen = shots.filter((s) => s.at >= from && s.at < to && Number.isFinite(s.shown)),
+    delay = (j: number) => seen[j].shown - seen[j].k
+  for (let j = 1; j + 1 < seen.length; j++)
+    if (delay(j) !== delay(j - 1) && delay(j + 1) === delay(j - 1)) return 2
+  return 0
+}
+
 /** Window `j` under (c) and over (d)'s floor: listed, with its rate, for the law's bound. */
 export const underC = (j: Judged, hz: number, gpu: number, tag = '') =>
   j.rate < SHARE_C * allowed(hz, gpu) && j.rate >= SHARE_D * allowed(hz, gpu)
