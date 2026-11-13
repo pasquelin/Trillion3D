@@ -107,6 +107,8 @@ function writeFrame(
   // The engine's own stillness of the image, the velocity stage's, measured this image before the lighting (`imageStill`).
   const velocity = gpu.velocity
   frame.still = !!velocity?.measured && velocity.still
+  // Whether something in the image moves by itself (`imageMovers`): none measured, it may.
+  frame.movers = !velocity?.measured || velocity.movers
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.

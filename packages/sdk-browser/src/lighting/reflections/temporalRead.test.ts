@@ -69,7 +69,8 @@ function readAt(S: Vec2, depth = DEPTH, texel: (at: number[]) => Texel = field, 
 test('a still view’s point, within 1/256 of a pixel of a texel’s centre, reads that texel alone, bit for bit: one load, not four', () => {
   const { read, loads } = readAt([20.5 + 1e-4, 10.5 - 1e-4])
   assert.deepEqual(loads, [[20, 10]], 'one texel')
-  assert.deepEqual(read, { radiance: [21.1, 21.1, 21.1], moment: 0.5, count: 7, valid: true, still: true })
+  const one = { radiance: [21.1, 21.1, 21.1], moment: 0.5, count: 7, valid: true, still: true }
+  assert.deepEqual(read, { ...one, mover: false })
   // A texel whose depth is not the one expected is refused, alone as among four.
   const far = readAt([20.5, 10.5], DEPTH, (at) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel)
   assert.equal(far.read.valid, false)
