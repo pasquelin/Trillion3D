@@ -26,8 +26,9 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]
     node bench/dawn/run.ts <page> --ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05]
     node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
-    node bench/dawn/run.ts <page> --world '{"indirectLight":{…}}' [--views beauty,no-temporal-aa,…]   # the page's settings overridden
-    node bench/dawn/run.ts <page> --ab '{}' '{"indirectLight":{…}}' [--ab-images --views …]   # two overrides: rounds, or images
+    node bench/dawn/run.ts <page> --world '{"indirectLight":{…}}' [--view indirect-diffuse]   # the page's settings overridden
+    node bench/dawn/run.ts <page> --ab '{}' '{"indirectLight":{…}}' [--ab-images --view …]   # two overrides: rounds, or images
+    node bench/dawn/run.ts <page> --ghost-aa --scenario <path> [--step-ms 25]   # two live plays at a step of the page's
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
     BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost      # a path's references
@@ -60,21 +61,33 @@ own instrument, today's: `bench/dawn/`, and its Node browser's file reads and wo
 `bench/kit/` (`fileFetch.ts`, `worker.ts`, `workerBoot.ts`, `answers.ts`), with every engine module
 it imports by path, found by following its imports (`bench/dawn/page/instrumentReads.ts`: the
 ghost mask's projection, the pass labels and timing, the reader's cadence, the quality names). The
-report says those the bench's tree holds otherwise than the measured commit, and the tree's own
-changes to `bench/dawn/` and `bench/kit/`; a ghost run whose mask reads one of them is refused
+report says those the bench's tree holds otherwise than the measured commit, by their contents
+(the commit's blobs against the tree's files hashed, through no index), and the tree's own changes
+to `bench/dawn/`, `bench/kit/` and `bench/runner/`; a run held to references (`--ghost-from`) whose
+mask reads a module the references' commit holds otherwise is refused, whichever engine it plays
 (`BENCH_INSTRUMENT_MOVED`): run the bench from a tree at that commit. A site page given by its
 path loads its assets beside itself, as before. The in-browser compiler's module
 (`trillion3d-compiler.wasm`) is built, never committed: an export has none. A frame begins once the
-files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`), and
-the device's — programs compiled aside, maps, work done (`bench/dawn/machine/deviceAnswers.ts`,
-`BENCH_DEVICE_ANSWERS` past 120 s; a `BENCH_FED` run lets its frames in flight overlap instead)
-—, the same frame seeing the same answers on every play. A ghost run's worlds play on the engine's
-deterministic mode, and so do those of a run with `--views` (`fixedTimeStep` of the display's
-8.33 ms, `BENCH_FIXED_STEP_MS`, said on the play's first lines), paused while the bench's clock
-stands (`bench/dawn/capture/stand.ts`): a
-cell's merge, a geometry turned static, the distance field's updates and the frame's main-thread
-budget then read its frames, never the wall clock; a path drawn at another rate is refused
-(`BENCH_GHOST_STEP`).
+files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`). A
+deterministic play's frame (`bench/dawn/capture/stand.ts`, `settleBefore`) waits for the device's
+too — programs compiled aside, maps, work done (`bench/dawn/machine/deviceAnswers.ts`,
+`BENCH_DEVICE_ANSWERS` past 120 s) —, in rounds until one asked nothing more, its workers as long
+as its reads (`BENCH_WORKERS` past 30 s), its image as long as its answers move, the same frame
+seeing the same answers on every play; a timed play keeps the device's own latency, a program
+compiled aside still holding frames. A ghost run's worlds play on the engine's deterministic mode,
+and so do those of a run drawn in a view (`--view`) (`fixedTimeStep` of the display's 8.33 ms, or
+of `--step-ms`, `BENCH_FIXED_STEP_MS`, said on the play's first lines), standing from their first
+frame while the bench's clock stands: a cell's merge, a geometry turned static, the distance field's
+updates, the frame's main-thread budget, the residency queue's installs and the pages served from
+memory then read its frames, never the wall clock (`createFrameGate`, `standServed`); a path drawn
+at another rate is refused (`BENCH_GHOST_STEP`); the loading's grace for textures is counted in
+images. At the scenario's start the play's image sequences restart
+(`world.diagnostic.restartSequences()`: the view cut, the noise clock new) and every history then
+ages the run's warm frames on every play; each capture says its phase — the pages landed, the tiles
+served, the image number, the real and the world's clocks, the noise, the jitter, the history and
+the feedback (`world.diagnostic.sequences()`, `[bench] phase <shot>: …`) —, and live plays drawn at
+two phases end by name before any capture is judged, counted by the first index that differs
+(`BENCH_GHOST_PHASE`, `bench/dawn/capture/phase.ts`).
 A page's script that waits on its world's own time
 (`await` of a few seconds through `world.onFrame`) runs to its end once its loads have landed, at a
 running clock, a counted and printed number of frames the same at every play, refused by name past
@@ -201,12 +214,17 @@ setting checked to be its family's (`BENCH_WORLD_OVERRIDE`), a member with no se
 (`BENCH_SCENARIO`); a family written whole sets its other settings back to their level, so an
 override names the page's own settings of that family it keeps (`bench/dawn/runs/worldOverride.ts`).
 A side of `--ab` that is such an object is that override on the run's engine: `--ab '{}' '{…}'`
-times the two in rounds, `--ab-images` plays each once with its images. `--views
-beauty,no-temporal-aa,indirect-diffuse,lighting` takes every capture again in each view asked, the
-clock standing (`world.diagnostic.mode`, `bench/dawn/capture/views.ts`, `BENCH_VIEW` for one the
-engine draws not), at the scenario's planned frames (`shots`) as a ghost run takes them: both sides
-of an A/B take the same views at the same frames. The override and the views are said on the run's
-first lines and in its report (`What the plays read`). The proofs,
+times the two in rounds, `--ab-images` plays each once with its images; an A/B is of two engines or
+of two overrides, never a mix (`BENCH_AB`). The override is one variant of `BENCH_VARIANTS`' own
+mechanism: a setting the session reads as it opens is refused (`BENCH_VARIANTS`, use
+`BENCH_WORLD`), each written is read back, and what the world holds after is said. `--view
+indirect-diffuse` draws every frame of the play in that view from its first
+(`world.diagnostic.mode`, `bench/dawn/capture/views.ts`, `BENCH_VIEW` for one the engine draws
+not), each capture read from the frame the play drew, at the scenario's planned frames (`shots`)
+as a ghost run takes them: a capture draws no frame of its own, and several views are several
+runs, each reaching the same instants. It is refused with a ghost run, a timed A/B without its
+images, a dissect, a CPU profile, `--no-capture` and a path at a rate of its own. The override and
+the view are said on the run's first lines and in its report (`What the plays read`). The proofs,
 their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 
@@ -250,10 +268,16 @@ record says its `framesToHold` and seconds. The run refuses a play whose world d
 reference's or the first play's at any capture (`BENCH_GHOST_POSES`): the bench's proof it plays a
 path the same twice, the physics worker included. A reference is the instant it is taken at: its
 capture draws no frame of the world, and the reference play says each capture's poses before and
-after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). Once the live plays are over, the
-run gives the bench lock back and prints `[bench] gpu free: …` — the line a script waits for to
-hand the GPU on — and judges on the CPU's threads (`bench/dawn/ghost/judgePool.ts`, every core but
-one, `BENCH_JUDGE_THREADS` to say fewer), each capture's pictures decoded and read by LDR-FLIP once,
+after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). A live play may live several
+display intervals a frame (`--step-ms 25`, the page's real spacing; a whole number of 8.33 ms): it
+draws every third of the scenario's frames, the same instants — the scenario is written in the
+display's frames —, captures the plan's instants that fall on them, named by their instant, and is
+judged against the references of those instants, a reference having no history; references are
+drawn at the display's step alone, and the report says the step. Once the live plays are over, the
+run prints `[bench] plays over: …` and judges on the CPU's threads, the bench lock held until the
+judge ends — a measure waiting for it would run on a loaded CPU — (`bench/dawn/ghost/judgePool.ts`,
+every core but one, as many as half the memory holds, `BENCH_JUDGE_THREADS` to say fewer), each
+capture's pictures decoded and read by LDR-FLIP once,
 its reference once for every play, its mask once, the numbers the same bit for bit on any count of
 threads, each capture said as it is judged (`[bench] ghost judged <shot>, <k> of <n>, …`). The
 report's ghost section gives, per frame, the LDR-FLIP mean, 95th percentile and worst pixel against
