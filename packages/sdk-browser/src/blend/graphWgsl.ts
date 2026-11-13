@@ -290,7 +290,7 @@ export function graphProgramsOf(
 }
 
 /** What the program of the transparent pass of id `id` reads, none where no program is. */
-const usesOfBlend = (id: number) => programsOf('blend')[id - 1]?.compiled.uses
+const usesOfBlend = (id: number) => programsOf('blend')[id - 1]?.uses
 
 /** The clocks the programs of the transparent pass among `ids` — those a pass's modules hold the
  *  functions of (`BlendPipelines.graphs`) — read (`timeReadOf`), 0 for none: their fragments change
