@@ -47,8 +47,11 @@ export async function openPlay(options: BenchOptions) {
   }
   // A ghost run's worlds are made on the engine's deterministic mode, its step the display's
   // (`GHOST_STEP_MS`, `../page/benchWorld.ts`), and stand while the bench's clock does
-  // (`../capture/stand.ts`): two plays draw one image at each frame.
-  if (options.ghost !== null) {
+  // (`../capture/stand.ts`): two plays draw one image at each frame. So are those of a run that
+  // takes its captures in views (`--views`), whose sides are held to each other image by image —
+  // none of whose segments is a path drawn at a rate of its own.
+  const paced = scenario.segments.some(({ track }) => track)
+  if (options.ghost !== null || (options.views.length > 0 && !paced)) {
     process.env.BENCH_FIXED_STEP_MS = String(GHOST_STEP_MS)
     console.error(
       `[bench] deterministic mode: the world lives ${GHOST_STEP_MS.toFixed(2)} ms a frame (fixedTimeStep), standing while the bench's clock stands; every answer of the device lands before the next frame`,
