@@ -9,7 +9,13 @@ import { PROFILES } from '../report/profiles.ts'
 import { readScenario } from './scenario.ts'
 import { capturedShots, defaultTruthDir } from '../truth/record.ts'
 import { GHOST_SETTINGS, TRUTH_SETTINGS, truthTimeoutS } from '../truth/settings.ts'
-import { defaultGhostDir, GHOST_OPTIONS, ghostMode, ghostScenario } from './ghostOptions.ts'
+import {
+  defaultGhostDir,
+  GHOST_OPTIONS,
+  ghostMode,
+  ghostScenario,
+  readStride,
+} from './ghostOptions.ts'
 import { namesOverride, readOverride } from './worldOverride.ts'
 import { readView, viewRefusal } from '../capture/views.ts'
 
@@ -160,6 +166,8 @@ export function benchOptions(args = process.argv.slice(2)) {
     ghost,
     ghostFrom: values['ghost-from'],
     ghostTighten: values['ghost-tighten'],
+    /** The display intervals a live ghost play's world lives a frame (`--step-ms`, `readStride`). */
+    ghostStride: readStride(values['step-ms'], ghost),
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
     timeoutS: drawing

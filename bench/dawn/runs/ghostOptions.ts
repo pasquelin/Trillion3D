@@ -19,7 +19,30 @@ export const GHOST_OPTIONS = {
   'ghost-windows': { type: 'string' },
   'ghost-every': { type: 'string' },
   'ghost-tighten': { type: 'boolean', default: false },
+  'step-ms': { type: 'string' },
 } satisfies ParseArgsOptionsConfig
+
+/**
+ * The display intervals a live ghost play's world lives a frame (`--step-ms`, #1598): the page's
+ * real spacing — an image every 25 ms on a 120 Hz display is 3 —, 1 the display's own. A scenario
+ * is written in the display's frames: a play at 3 draws every third of them, the same instants
+ * (the camera at the same place, the world at the same time), each capture named by its instant, so
+ * its references — of instants, a still pose at the world's time with no history — are the
+ * display's play's, at the instants they share. References are drawn at the display's step alone.
+ */
+export function readStride(text: string | undefined, mode: GhostMode) {
+  if (text === undefined) return 1
+  const stride = Math.round(Number(text) / REFRESH_MS)
+  if (!(stride >= 1) || Math.abs(stride * REFRESH_MS - Number(text)) > 0.05)
+    throw new Error(
+      `BENCH_GHOST_STEP: --step-ms ${text}: a whole number of the display's ${REFRESH_MS.toFixed(2)} ms intervals (${[1, 2, 3, 4].map((k) => (k * REFRESH_MS).toFixed(2)).join(', ')} …)`,
+    )
+  if (mode === 'reference' && stride !== 1)
+    throw new Error(
+      `BENCH_GHOST_STEP: references are drawn at the display's step, of instants every live step shares; --step-ms goes with --ghost-from or --ghost-aa`,
+    )
+  return stride
+}
 
 /** What a ghost run does: draws the reference, is held to one, or holds two live plays to each
  *  other; `null` for a run that is no ghost run. */
@@ -59,7 +82,7 @@ const asked = (values: Values, names: readonly string[]) =>
  */
 export function ghostMode(values: Values, env: NodeJS.ProcessEnv = process.env): GhostMode {
   const modes = asked(values, Object.keys(MODES))
-  const overrides = asked(values, ['ghost-windows', 'ghost-every', 'ghost-tighten'])
+  const overrides = asked(values, ['ghost-windows', 'ghost-every', 'ghost-tighten', 'step-ms'])
   if (!modes.length) {
     if (overrides.length)
       throw new Error(

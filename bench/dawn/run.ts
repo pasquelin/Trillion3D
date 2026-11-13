@@ -50,6 +50,7 @@ import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
 import { ghostBlock, ghostFails, judgedSegments, thresholdsFile } from './report/ghostRun.ts'
 import { judgeThreads } from './ghost/judgePool.ts'
+import { REFRESH_MS } from './capture/frames.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
@@ -119,6 +120,11 @@ const inputs = [
     ? [`world override after the page's script: ${JSON.stringify(options.world)}`]
     : []),
   ...(options.view ? [`drawn in the view ${options.view} from the first frame`] : []),
+  ...(options.ghostStride > 1
+    ? [
+        `ghost step: ${(REFRESH_MS * options.ghostStride).toFixed(2)} ms a frame, every ${options.ghostStride}th frame of the scenario's ${REFRESH_MS.toFixed(2)} ms ones, captured at the plan's instants that fall on them and named by their instant`,
+      ]
+    : []),
   page.line,
   scenario.line,
   ...instrumentLines(options.engine, options.ghost !== null),
