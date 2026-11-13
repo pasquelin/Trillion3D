@@ -17,7 +17,9 @@ import { wpoKey } from '../../materials/graph/wpoProgram.ts'
 import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRasters.ts'
 import {
   classIdentity,
+  classStands,
   graphClassOf,
+  programTextsOf,
   type GraphClass,
 } from '../../materials/graph/surfaceClasses.ts'
 import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
@@ -35,7 +37,8 @@ export type ShadeClasses = {
   displaced(key: number): PreparedPipeline<GPUComputePipeline>
   /** The classes made so far: those of the census, and those asked since. */
   keys(): Iterable<number>
-  /** Lets go of the pipelines of the keys of the graphs' classes that another class took. */
+  /** Lets go of the pipelines of the graphs' classes let go, or whose key another class took
+   *  (`classStands`). */
   prune(): void
   /** The same classes writing the layer, made once — itself when it writes it: what a scene whose
    *  surface came to emit or occlude switches to once they are compiled
@@ -61,12 +64,10 @@ type ClassSets = { set: ClassPipelines; displaced: ClassPipelines }
 /** The text keys of the graph programs whose classes stand in `sets`. */
 function liveProgramKeys(sets: readonly ClassSets[]) {
   const live = new Set<string>()
-  for (const { set, displaced } of sets)
-    for (const keys of [set.keys(), displaced.keys()])
-      for (const key of keys) {
-        const graph = graphClassOf(key)
-        if (graph) live.add(graph.program.compiled.key)
-      }
+  for (const { set, displaced } of sets) {
+    programTextsOf(set.keys(), live)
+    programTextsOf(displaced.keys(), live)
+  }
   return live
 }
 
@@ -165,10 +166,9 @@ function classSetsOf(
   const made: ClassSets[] = []
   /** Every set made, each once, whichever of them is asked: its twins, the capture's among them. */
   const prune = () => {
-    const current = (key: number, id: unknown) => classIdentity(key) === id
     for (const { set, displaced } of made) {
-      set.prune(current)
-      displaced.prune(current)
+      set.prune(classStands)
+      displaced.prune(classStands)
     }
     // A released class takes its program's modules with it, unless another class of the program
     // stands in a set.
@@ -178,7 +178,8 @@ function classSetsOf(
   let cardSet: ShadeClasses | undefined
   const classSet = (layer: boolean, cards = false, stage = 0): ShadeClasses => {
     // A key a class released is taken by another: its pipelines are those of the class it stands for.
-    // A class of a graph owns its pipelines: the device lets them go with it (`releasePipelines`).
+    // A class of a graph owns its pipelines: the device keeps them a while once it is let go
+    // (`lingerPipelines`, `../../materials/graph/surfaceClasses.ts`).
     const set = preparedPipelines(
       (key: number) =>
         preparedComputePipeline(
