@@ -28,6 +28,26 @@ export const OUTSIDE_AT = WEBGPU_STAGES.indexOf('outside')
 export const OUTSIDE_VIEW = -1
 
 /**
+ * The loop's running totals of its main view's cadence (`../../frame/loop/cadenceTally.ts`), in
+ * their order: the display ticks it read, the refreshes the browser gave no tick for, the ticks it
+ * left out waiting for the device to run out, with the device saturated, by the pace's interval, by
+ * the page's frame cap, and those it held while the refresh was measured; the frames that held
+ * their submit for its slot, the time held of those timed and how many were.
+ */
+export const CADENCE_WORDS = [
+  'ticks',
+  'missedTicks',
+  'drainTicks',
+  'saturatedTicks',
+  'paceTicks',
+  'capTicks',
+  'measuringTicks',
+  'heldSubmits',
+  'heldSubmitMs',
+  'heldSubmitsTimed',
+] as const
+
+/**
  * The words of a frame's row: its session (`TimeRecord.sessions`), its main image's number (the
  * GPU sample's `frame`), the same image's number in the world and its time since the world started
  * (`ImageClock`), its round (`WebgpuTimingState.round`: the session's frame counter, which
@@ -38,8 +58,12 @@ export const OUTSIDE_VIEW = -1
  * differences it sums, the image timer's tallies of sampled and dropped images, then what its
  * samples bring when they land: its image's GPU time, its work outside the images' and the
  * device's idle before its image at most, with the spans of the work timed taken off it
- * (`Timeline`). Then its bound row (`CPU_STEP`, from `BOUNDS_AT`), NaN where it filed none. NaN
- * unmeasured, every word.
+ * (`Timeline`); the time from its main image's submit to the device's work-done answer, as it
+ * lands; the loop's cadence totals at its end (`CADENCE_WORDS`), and its pace as it stood: the
+ * spacing, the delay, the share of its window's frames late, its reading (the GPU's mean and high,
+ * the CPU's, the frames' mean work) and whether its images go at their slot (1) and are the only
+ * ones the loop draws (2). Then its bound row (`CPU_STEP`, from `BOUNDS_AT`), NaN where it filed
+ * none. NaN unmeasured, every word.
  */
 export const FRAME_WORD = ranksOf([
   'session',
@@ -60,9 +84,20 @@ export const FRAME_WORD = ranksOf([
   'outsideMs',
   'idleMs',
   'idleSpans',
+  'answerMs',
+  ...CADENCE_WORDS,
+  'paceSpacing',
+  'paceDelay',
+  'paceLateShare',
+  'paceGpuMean',
+  'paceGpu',
+  'paceCpuMean',
+  'paceCpu',
+  'paceWork',
+  'paceSlots',
 ])
 /** Where a frame's bound row starts in its row. */
-export const BOUNDS_AT = FRAME_WORD.idleSpans + 1
+export const BOUNDS_AT = FRAME_WORD.paceSlots + 1
 
 /** What a frame files into the record (`WebgpuTimingState.fileRows`), decided once per frame:
  *  nothing (0), its row for a reader, with its bound row for a reader, or with its bound row for a

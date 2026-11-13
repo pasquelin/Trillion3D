@@ -9,6 +9,8 @@ import { createWebgpuTimingState } from '../../../frame/backend/state/timing.ts'
 import { beginTimingFrame, prepareGpuTiming } from '../../../frame/prepare/timing.ts'
 import { endCpuFrame, fileFrameTimeOf } from '../../../frame/render/cpuSteps.ts'
 import { HZ120 } from '../../../frame/scale/scaleFit.fixture.ts'
+import { createCadenceTally } from '../../../frame/loop/cadenceTally.ts'
+import { createFramePace } from '../../../frame/framePace.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** A millisecond, in the nanoseconds the device's timestamps count. */
@@ -74,6 +76,9 @@ export function timedSession({
       noteCpu() {},
       frameIntervalMs: 2 * HZ120,
       refreshMs: HZ120,
+      // The loop's cadence totals and its pace, which each frame's row files (`fileCadence`).
+      tally: createCadenceTally(),
+      pace: createFramePace(),
     },
   }
   const rt = {
