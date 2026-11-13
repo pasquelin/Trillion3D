@@ -26,6 +26,7 @@ import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
+import { answered, askAnswer } from '../loop/cadenceTally.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 
@@ -456,13 +457,21 @@ function dropUnsent(
 }
 
 /** The main view's image is in flight until the device has run it: the loop paces itself on that
- *  count, one a frame — the views drawn beside it follow it in the queue. */
-function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
+ *  count, one a frame — the views drawn beside it follow it in the queue. While the frame's time is
+ *  read, the device's answer is timed from this submit and joined to its frame's row, the frame
+ *  of the round under way (`../loop/cadenceTally.ts`); the one callback the answer runs either way. */
+function countInFlight(rt: WebgpuPagesCore, device: GPUDevice) {
+  const { run } = rt,
+    slot = askAnswer(rt),
+    { round } = rt.timing
   run.gpuFramesInFlight++
   // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
   run.submittedDone = device.queue.onSubmittedWorkDone()
   run.submittedAt = queueSubmits(device)
-  void run.submittedDone.finally(() => run.gpuFramesInFlight--)
+  void run.submittedDone.finally(() => {
+    run.gpuFramesInFlight--
+    if (slot >= 0) answered(rt, slot, round)
+  })
 }
 
 /** The image the queue took, closed: the timed image as soon as the queue is confirmed to have taken
@@ -528,7 +537,7 @@ export function submitColorCopy(
     }
     // An image the queue refused (a released session's) ran nothing: it is in flight for no one, reads
     // nothing back and counts for no image. What it replaced as it was encoded goes as safely.
-    if (reached && main) countInFlight(run, device)
+    if (reached && main) countInFlight(rt, device)
   } finally {
     settleSubmitted(rt, device, encoder, reached)
   }

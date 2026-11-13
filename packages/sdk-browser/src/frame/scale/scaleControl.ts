@@ -8,7 +8,8 @@ import {
   timesEvery,
   wantsCosts,
 } from '../framePace.ts'
-import { createRefreshClock } from '../refreshClock.ts'
+import { createRefreshClock, PAUSE_MS } from '../refreshClock.ts'
+import { CADENCE, createCadenceTally } from '../loop/cadenceTally.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
 import { createScaleMemory } from './scaleMemory.ts'
@@ -66,13 +67,33 @@ const refreshOf = ({ w, refresh }: ScaleParts) => ({
   },
 })
 
-/** The frame pace as the control reads it and tells it each display frame (`../framePace.ts`). */
-const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
+/** The frame pace as the control reads it and tells it each display frame (`../framePace.ts`),
+ *  and the loop's cadence counted on it (`tally`). */
+const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
-   *  cadence the browser gives the page (`../refreshClock.ts` `given`). */
+   *  cadence the browser gives the page (`../refreshClock.ts` `given`); a new one counted, with the
+   *  refreshes before it the browser gave no tick for — a gap of `n` refreshes counts `n − 1`, a
+   *  pause (`PAUSE_MS`) none. */
   ticked(now: number) {
-    paceTick(cap.pace, now)
+    const { pace } = cap,
+      fresh = !(now <= pace.ticked)
+    paceTick(pace, now)
     refresh.given(now, w.cpuMs)
+    if (!fresh) return
+    tally[CADENCE.ticks]++
+    const gap = pace.tickGap,
+      period = refresh.display
+    if (refresh.settled && gap >= 1.5 * period && gap < PAUSE_MS)
+      tally[CADENCE.missedTicks] += Math.round(gap / period) - 1
+  },
+  /** The pace itself, which a frame's row files as it stands (`../loop/cadenceTally.ts`). */
+  get pace() {
+    return cap.pace
+  },
+  /** Whether a display frame `skips` leaves out is left out by the pace's interval, not the page's
+   *  frame cap: the interval spans more refreshes than the cap (`../cadence.ts` `spans`). */
+  get spacedByPace() {
+    return cap.pace.interval > cap.floor
   },
   get pacing() {
     return wantsCosts(cap.pace)
@@ -137,7 +158,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
  * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
- * (`../framePace.ts` `createFlight`).
+ * (`../framePace.ts` `createFlight`); `tally`, the loop's cadence counted at each display frame,
+ * `pace` and `spacedByPace`, the pace as it stands and whether its interval leaves out the ticks
+ * `skips` does (`../loop/cadenceTally.ts`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
@@ -147,8 +170,9 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     memory = createScaleMemory(w, targets),
     cap = createFrameCap(maxFrameRate),
     follow = createScaleFollow(w, targets, cap, refresh, option),
-    parts = { w, refresh, display, memory, cap }
-  const control = joined(askedOf(follow), refreshOf(parts), paceOf(parts), {
+    parts = { w, refresh, display, memory, cap },
+    tally = createCadenceTally()
+  const control = joined(askedOf(follow), refreshOf(parts), paceOf(parts, tally), {
     get bounds() {
       return w.bounds
     },
@@ -179,6 +203,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
     flight: createFlight(),
+    tally,
     observe: observerOf(parts),
   })
   return control

@@ -8,6 +8,7 @@ import { overdue } from '../framePace.ts'
 import { PAUSE_MS } from '../refreshClock.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { presentAtSlot } from './slot.ts'
+import { CADENCE } from './cadenceTally.ts'
 
 /**
  * One of the interactive loop's first display frames: held — nothing drawn, the loop
@@ -21,6 +22,7 @@ function measureWebgpuFrame(rt: WebgpuPagesRuntime) {
   scale.tick(frameStart(), rt.timing.gpuTiming?.supported === true)
   if (!scale.measuring) return false
   scale.hold()
+  scale.tally[CADENCE.measuringTicks]++
   return true
 }
 
@@ -69,6 +71,19 @@ function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
   return false
 }
 
+/** What leaves out the display frame that began at `at`, the first that does in the loop's order —
+ *  the wait for the device to run out (`waitsForDevice`), the device saturated
+ *  (`deviceSaturated`), the frame cap and the pace (`ScaleControl.skips`), the pace's where its
+ *  interval spans more refreshes than the cap (`spacedByPace`) —, as its running total's place
+ *  (`CADENCE`); -1 for none. */
+function leftOutBy(rt: WebgpuPagesRuntime, at: number, slotted: boolean, alone: boolean) {
+  const { scale } = rt.views.main
+  if (waitsForDevice(rt, at)) return CADENCE.drainTicks
+  if (deviceSaturated(rt)) return CADENCE.saturatedTicks
+  if (!scale.skips(at, slotted, alone)) return -1
+  return scale.spacedByPace ? CADENCE.paceTicks : CADENCE.capTicks
+}
+
 /**
  * Whether the interactive loop leaves out the display frame that began: while it waits for the
  * device to run out (`waitsForDevice`) or the device is saturated (`deviceSaturated`), and under
@@ -77,17 +92,20 @@ function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
  * the main canvas (`placedOver`) — and whether the main view's is the only image it draws — no view
  * drawn beside it. Only the main view's loop frames: an explicit render, a capture or another view
  * always draws. Each such tick puts a paced image on the canvas at its slot, and sends a frame held
- * behind it (`presentAtSlot`).
+ * behind it (`presentAtSlot`). Each tick read is counted, and each left out by what left it out
+ * (`ScaleControl.tally`, `leftOutBy`).
  */
 export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main || rt.capture.capturing) return false
-  const at = frameStart()
+  const at = frameStart(),
+    { scale } = rt.views.main
   // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
-  rt.views.main.scale.ticked(at)
+  scale.ticked(at)
   const slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0,
-    skips =
-      waitsForDevice(rt, at) || deviceSaturated(rt) || rt.views.main.scale.skips(at, slotted, alone)
+    left = leftOutBy(rt, at, slotted, alone),
+    skips = left >= 0
+  if (skips) scale.tally[left]++
   presentAtSlot(rt, at, skips, slotted, alone)
   return skips
 }
