@@ -19,10 +19,12 @@ const request = (url: string, card: boolean) => ({
 test('a runner keeps the cards of the latest addresses asked, and plans an address again once it is sent its card', () => {
   const runner = createPageIntegrationRunner()
   for (let k = 0; k <= PAGE_SPECS_KEPT; k++) assert.ok(runner.run(request(`held:${k}`, true)).ok)
-  // The first asked again keeps its card past the later ones.
-  assert.ok(runner.run(request('held:1', false)).ok)
   assert.equal(runner.knows('held:0'), false, 'the card asked longest ago let go')
-  assert.equal(runner.knows('held:1'), true, 'one asked since kept')
+  // Asked again, the oldest card left is the latest: the next to go is the one after it.
+  assert.ok(runner.run(request('held:1', false)).ok)
+  assert.ok(runner.run(request(`held:${PAGE_SPECS_KEPT + 1}`, true)).ok)
+  assert.equal(runner.knows('held:1'), true, 'asked since: kept')
+  assert.equal(runner.knows('held:2'), false, 'asked longest ago now: let go')
   assert.equal(runner.run(request('held:0', false)).ok, false, 'refused as unknown')
   assert.ok(runner.run(request('held:0', true)).ok, 'its card sent again: planned')
 })
