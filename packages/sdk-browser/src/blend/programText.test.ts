@@ -41,7 +41,11 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // Retaken (with the module) when the lobe extension came to hold the coat normal's second scale per
 // frame (`PhysicalInfo.coatNormalScale`, three scales, the graph's law zero in `physicalAt`): the
 // text changed there and nowhere else, the old digests coming back with those edits undone.
-const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d'
+// Retaken when the fourth flat word came to carry, in a program that does not sort its layers per
+// pixel, the rank of the item the vertex belongs to (`ITEM_WORD`, `out.words.w`), which the layers'
+// motion stage reads its item's motion at (13951859de): the interpolants' `words` four wide in
+// every program, the paint order's word in the one that sorts.
+const VERTEX = '3eaff5d4947f1367836beed1437261bbe1d6c179f857539d1737f430c01f8c3c'
 // Retaken when the blend module took that vertex, the per-material responsiveness it writes for
 // the temporal pass where its material asks one, and the stored tangents' frame in a
 // module of its own (`tangentFrameWgsl.ts`) for the normal map and the lobes both, and then the

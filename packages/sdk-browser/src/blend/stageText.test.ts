@@ -39,12 +39,14 @@ function water() {
   return program
 }
 
-/** Develop's digests of the same texts, printed there. */
+/** Develop's digests of the same texts, printed there; the front stage's, the object shadow's and the
+ *  radiance mark's retaken when the vertex stage they share came to carry the item's rank in its fourth
+ *  flat word (`ITEM_WORD`, 13951859de), the layers' motion stage reading its item's motion at it. */
 const DEVELOP = {
   module: '4364cf1a67625eba5bca8e95b9904b617768c87f84c8267371210b5a6da06367',
-  front: 'f3120c3213217b7550ddf5291d487c960afa2f3beb23a1727470e7d35ce1b0e1',
-  objectShadow: '8227f83e9619fb4f23899f89cca63c781a6c7a2997bb2d44ee133a8afe950030',
-  radianceMark: '2ad15f78d9209e2eaec9173068160ceb7f775a357f19a09ff42a25edeee4316a',
+  front: '41ec4a4516c45ebc177b11b23a0b46872f97a6ab8f86063a09aeced53bf5de1f',
+  objectShadow: '2cdd91f699a52e1f8233b32f93049a48f30a112dce0987523a87cb6d02c339a9',
+  radianceMark: 'd6d4fd564ba4641092312a5f622b59c921d449e1b5a33a07f1fcb04e4dd5459b',
   transmission: 'c849d83a86d69f08686e7675b6b2df2460f2b62195ecab611f2c1507eda49544',
   water: '1bf5993725ba8ee03d85e87a509481bd40ee8be0c2b73f4c32aa3dbd139a3e6e',
   graphBlocks: '9abf3a06a815279b3c0d93dfa70089148b984621494d9d174267a560e1a77b1c',
