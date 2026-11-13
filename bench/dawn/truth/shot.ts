@@ -7,7 +7,6 @@ import type { BenchClock } from '../capture/frames.ts'
 import { benchCapture } from '../page/page.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import { truthSubject, writeTruthRecord, truthStem, type TruthRecord } from './record.ts'
-import { TRUTH_SETTINGS } from './settings.ts'
 
 /** What the main view's images were drawn or held for while the capture ran
  *  (`world.diagnostic.why`): each verdict and reason counted, and the last images. */
@@ -90,7 +89,7 @@ export async function takeTruth(
       shot,
       commit: options.engine.commit,
       samples: mode.samples,
-      settings: TRUTH_SETTINGS,
+      settings: options.reference,
       seconds,
       framesToHold: mode.last!.holdFrames,
       secondsToHold: mode.last!.holdSeconds,

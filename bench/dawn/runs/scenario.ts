@@ -14,6 +14,7 @@ import {
 } from './parityScenario.ts'
 import type { BenchBrowser } from '../page/dom.ts'
 import { pressControl, type Value } from '../../kit/controls.ts'
+import type { ShotPlan } from './shots.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
 
@@ -53,6 +54,13 @@ export type Segment = {
   events?: RecordedEvent[]
   /** The page's controls pressed by their names, each ahead of its frame. */
   press?: Press[]
+  /** The world's clock stands through the segment: the camera, the clip, the physics and a page's
+   *  replay held (`bench/kit/headless.ts`), the view still. A ghost run captures each of its frames
+   *  and holds them to one another, never to a reference (`shots.ts`). */
+  stand?: boolean
+  /** The frames a ghost run captures along the segment (`shots.ts`); any other run captures its
+   *  last frame. */
+  shots?: ShotPlan
   /** Settings the world takes as the segment begins, each by the name of its public accessor (`world.shadows = …`); `null` inside one gives that setting back to the preset. */
   world?: Record<string, unknown>
   /** A path of the parity file: the camera and the clip's time of each image, posed from its rows (`parityScenario.ts`). */

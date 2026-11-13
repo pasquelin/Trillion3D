@@ -7,7 +7,7 @@ import { installGpu } from '../machine/device.ts'
 import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
 import { createClock, runFrames, settleLoading } from '../capture/frames.ts'
-import { truthEnvironment } from '../truth/settings.ts'
+import { referenceEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
@@ -31,10 +31,11 @@ export async function openPlay(options: BenchOptions) {
     scenario.segments.some((segment) => segment.capture)
   for (const canvas of browser.canvases) canvas.readable = captures
   const errors: string[] = []
-  // A truth is drawn by a world in reference mode at the truth's preset and maxima (`truth/settings.ts`).
+  // A reference is drawn by a world in reference mode: a truth's at its preset and maxima, a
+  // ghost's at the play's own (`truth/settings.ts`).
   if (options.truth) {
     mkdirSync(options.truthDir, { recursive: true })
-    truthEnvironment(process.env)
+    referenceEnvironment(process.env, options.reference)
   }
   const opened = performance.now()
   const [world] = await runPage(options.file, options.engine.root, page.scripts)

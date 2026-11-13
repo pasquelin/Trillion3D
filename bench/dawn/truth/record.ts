@@ -7,9 +7,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { TRUTH_SETTINGS } from './settings.ts'
+import type { ReferenceSettings } from './settings.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import type { Scenario } from '../runs/scenario.ts'
+import { shotFrames } from '../runs/shots.ts'
 
 type Display = { width: number; height: number; ratio: number }
 
@@ -25,6 +26,10 @@ export interface TruthSubject {
   switches: string[]
   /** The page's search the switches make. */
   search: string
+  /** A ghost's reference alone: the quality preset (`BENCH_QUALITY`) and the settings groups
+   *  (`BENCH_WORLD`) the play ran at, which the live play runs at too. */
+  quality?: string | null
+  world?: string | null
 }
 
 /** What a truth's record holds. */
@@ -36,7 +41,7 @@ export interface TruthRecord extends TruthSubject {
   /** Samples a pixel the capture accumulated. */
   samples: number
   /** The preset and the maxima it was drawn with (`settings.ts`). */
-  settings: typeof TRUTH_SETTINGS
+  settings: ReferenceSettings
   /** Seconds the capture took, the hold and the samples. */
   seconds: number
   /** Frames and seconds the view took to hold before the samples. */
@@ -46,8 +51,12 @@ export interface TruthRecord extends TruthSubject {
   image: string
 }
 
-/** What a truth is judged against: what the run plays, on what. */
-export const truthSubject = (options: BenchOptions): TruthSubject => ({
+/** What a truth is judged against: what the run plays, on what; a ghost's reference, at what
+ *  quality and settings as well. */
+export const truthSubject = (
+  options: BenchOptions,
+  env: NodeJS.ProcessEnv = process.env,
+): TruthSubject => ({
   page: options.name,
   scenario: options.scenario.name,
   digest: createHash('sha256').update(JSON.stringify(options.scenario)).digest('hex'),
@@ -56,6 +65,9 @@ export const truthSubject = (options: BenchOptions): TruthSubject => ({
   profile: options.profileName,
   switches: options.switches,
   search: options.search,
+  ...(options.ghost
+    ? { quality: env.BENCH_QUALITY ?? null, world: env.BENCH_WORLD ?? null }
+    : {}),
 })
 
 /** A name as a file name's part. */
@@ -66,15 +78,18 @@ const slug = (name: string) => name.replace(/\W+/g, '-')
 export const shotName = (segment: string, frame?: number) =>
   frame === undefined ? slug(segment) : `${slug(segment)}-f${String(frame).padStart(5, '0')}`
 
-/** The cameras a run captures, each segment's: its last frame, or each shot of its path. */
-export const capturedShots = (scenario: Scenario) =>
+/** The cameras a run draws references of, each segment's: its last frame, each shot of its path,
+ *  or in a ghost run (`planned`) each frame its plan captures; none of a still view (`stand`),
+ *  whose frames are held to one another. */
+export const capturedShots = (scenario: Scenario, planned = false) =>
   scenario.segments
-    .filter((segment) => segment.capture)
-    .flatMap((segment) =>
-      segment.track
-        ? [...new Set(segment.track.shots)].map((frame) => shotName(segment.name, frame))
-        : [shotName(segment.name)],
-    )
+    .filter((segment) => segment.capture && !segment.stand)
+    .flatMap((segment) => {
+      const frames = shotFrames(segment, planned)
+      return frames
+        ? frames.map((frame) => shotName(segment.name, frame))
+        : [shotName(segment.name)]
+    })
 
 /** Where `--truth` writes when no `--truth-dir` is given: beside the repository's other kept
  *  references, never under `.mesure/out` (deleted once its numbers are posted), one folder a page,
@@ -110,10 +125,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Refuses, by name, a truth drawn for another subject than the run's (`TruthSubject`, each key).
  *  Its commit is no cause: the record carries it for the report. */
 export function checkTruth(record: TruthRecord, subject: TruthSubject) {
+  const kind = record.settings?.name === 'ghost' ? 'GHOST' : 'TRUTH'
   for (const key of Object.keys(subject) as (keyof TruthSubject)[])
     if (!same(record[key], subject[key]))
       throw new Error(
-        `BENCH_TRUTH_${key.toUpperCase()}: the truth of ${record.shot} was drawn for ${key} ` +
+        `BENCH_${kind}_${key.toUpperCase()}: the reference of ${record.shot} was drawn for ${key} ` +
           `${JSON.stringify(record[key])}, this run plays ${JSON.stringify(subject[key])}`,
       )
 }
