@@ -108,6 +108,16 @@ test("the answers' lateness is read of the last two seconds: one no answer files
   assert.deepEqual(image(a, 270, 4), [1, 1, 1, 0], 'an answer past its end: the device behind')
 })
 
+test("an answer no tick saw awaited files nothing: 128 of them leave the answers' lateness as it was", () => {
+  const a = sevenLate()
+  // Each answered before the tick after its own: never seen still to come, no lag of its own.
+  for (let t = 17; t < 17 + 128; t++) {
+    deviceTook(a, t * P, false)
+    readDevice(a, 0, (t + 1) * P, P, true, COSTS)
+  }
+  assert.ok(Math.abs(a.lateness - 7) < 1e-9, `the answers' lateness ${a.lateness}`)
+})
+
 test('images the account never took, or more than it keeps, are on the device till their answers', () => {
   const a = createDeviceAccount()
   readDevice(a, 2, 0, P, true, COSTS)
