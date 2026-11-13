@@ -20,7 +20,7 @@ type OcclusionPick = { cell: number[]; moved: number[]; valid: boolean }
 function occlusionOf(downsample: number, lift = 0, flags = 0) {
   const run = shaderRun<{
     spOcclusionCell: (pixel: number[], s: object, noise: number) => OcclusionPick
-    spOcclusionHood: (pick: OcclusionPick, local: number[]) => number[][]
+    spOcclusionHood: (pick: OcclusionPick, local: number[], s: object) => number[][]
     spSkyAt: (cell: number[], N: number[], strength: number) => number[]
   }>(
     temporalShader(downsample, [4, 2], false, 1),
@@ -83,8 +83,12 @@ test('the texels a pixel weighs lie within two pixels of it, so that the triangl
 })
 
 test('the neighbourhood of an occlusion texel leaves out the texels past the workgroup’s tile, which only a downsampled occlusion has', () => {
+  // The pixel's surface the plane every texel stands on: each weighs whole.
   const hood = (downsample: number, cell: number[], moved: number[], local: number[]) =>
-    occlusionOf(downsample).spOcclusionHood({ cell, moved, valid: true }, local)[0][3]
+    occlusionOf(downsample).spOcclusionHood({ cell, moved, valid: true }, local, {
+      P: [0, 0, 0],
+      N: [0, 1, 0],
+    })[0][3]
   // Four texels over a six wide tile: the texel picked at its right edge has no right neighbours, so the mean is of the two columns left.
   assert.equal(hood(2, [10, 10], [1, 0], [7, 1]), 9.5)
   // Away from the edge all nine count: the column of the texel is the mean.
@@ -198,8 +202,6 @@ test('where the integration applied the occlusion to the light already, the temp
     code,
     /var occlusion=select\(vec4f\(0\.0,0\.0,1\.0,1\.0\),spOcclusionTexel\(pick\.cell\),occluded\);/,
   )
-  assert.match(
-    code,
-    /if\(occluded&&spFlag\(SP_FLAG_OCCLUSION_TEMPORAL\)&&sp\.occlusion\.w>0\.0\)\{/,
-  )
+  assert.match(code, /let clamps=occluded&&spFlag\(SP_FLAG_OCCLUSION_TEMPORAL\)&&sp\.occlusion\.w>0\.0;/)
+  assert.match(code, /if\(clamps\)\{\n   let hood=spOcclusionHood\(pick,local,s\);/)
 })
