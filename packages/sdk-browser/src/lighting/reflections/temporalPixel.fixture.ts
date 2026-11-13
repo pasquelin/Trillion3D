@@ -1,0 +1,41 @@
+// The reflections' accumulation of one pixel (`temporalPixel`, run in JavaScript by `shaderRun`) on a surface the tests write: the
+// colour space and the store taken as they are, so that what the pixel writes is its light and the images it counts.
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
+
+type Vec2 = [number, number]
+
+/** What a pixel stores (`historyPack`): its light and the images its history counts. */
+export interface Stored {
+  light: number[]
+  count: number
+}
+
+/** What the pixel (20, 10) of the opaque surface stores, its resolved light (0.5, 0.25, 0.125), its point the origin with the
+ *  eye along +z, the lobe it traces of roughness `rough` as the material gives it; `scope` names the rest the test asks for (the
+ *  view's words, whether the accumulation runs, the histories). The colour space is the identity, luminance the red. */
+export const temporalPixelOf = (rough: number, scope: object) =>
+  shaderRun<{ temporalPixel: (coord: Vec2, local: Vec2, layer: number) => Stored }>(
+    wgslModule(REFLECTION_TEMPORAL_WGSL),
+    ['temporalPixel'],
+    {
+      temporalShare: () => [0.5, 0.25, 0.125, 1],
+      fromYcocg: (c: number[]) => c,
+      toYcocg: (c: number[]) => c,
+      luminance: (c: number[]) => c[0],
+      surfaceFlagsAt: () => 0,
+      surfaceTopRawAt: () => [0, 0, 1, rough],
+      surfacePointAt: () => [0, 0, 0],
+      viewToEye: () => [0, 0, 1],
+      surfaceLinearDepth: () => 1,
+      reflectionLinear: (c: number[]) => c,
+      makeFinite3: (c: number[]) => c,
+      makeFinite: (x: number) => x,
+      historyPack: (light: number[], _depth: number, _moment: number, count: number) => ({
+        light,
+        count,
+      }),
+      ...scope,
+    },
+  ).temporalPixel([20, 10], [0, 0], 0)

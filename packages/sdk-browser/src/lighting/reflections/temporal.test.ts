@@ -13,6 +13,7 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { heldImage } from './heldImage.fixture.ts'
+import { temporalPixelOf } from './temporalPixel.fixture.ts'
 import { vectorsReach } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from './viewLayout.ts'
 import { createReflectionViewWriter } from './viewWrite.ts'
@@ -244,30 +245,11 @@ test('a fresh hit is held at the miss distance, 65504 cm, as far as a ray goes; 
 })
 
 test('a view cut, a lit image no cut has left alone and the temporal setting off each start the history again: the pixel keeps its fresh light and counts no image', () => {
-  const written = (traced: number, accumulating: boolean) => {
-    const { temporalPixel } = shaderRun<{
-      temporalPixel: (coord: Vec2, local: Vec2, layer: number) => { light: number[]; count: number }
-    }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalPixel'], {
+  const written = (traced: number, accumulating: boolean) =>
+    temporalPixelOf(0.5, {
       reflectionView: { traced: [traced, 0, 0, 0] },
       reflectionDone: () => accumulating,
-      temporalShare: () => [0.5, 0.25, 0.125, 1],
-      fromYcocg: (c: number[]) => c,
-      luminance: (c: number[]) => c[0],
-      surfaceFlagsAt: () => 0,
-      surfaceTopRawAt: () => [0, 0, 1, 0.5],
-      surfacePointAt: () => [0, 0, 0],
-      viewToEye: () => [0, 0, 1],
-      surfaceLinearDepth: () => 1,
-      reflectionLinear: (c: number[]) => c,
-      makeFinite3: (c: number[]) => c,
-      makeFinite: (x: number) => x,
-      historyPack: (light: number[], _depth: number, _moment: number, count: number) => ({
-        light,
-        count,
-      }),
     })
-    return temporalPixel(coord, [0, 0], 0)
-  }
   // The share the resolve wrote is the pixel's light as it is, no history mixed in, whichever way the history is refused.
   for (const [traced, accumulating, why] of [
     [0, true, 'the screen is not traced against the last image: a view cut'],

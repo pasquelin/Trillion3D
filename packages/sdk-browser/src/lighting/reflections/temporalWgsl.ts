@@ -57,10 +57,10 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   less it is trusted, `0.75 · saturate(1 − d) + 0.25`. The history's second moment of luminance is
  *   carried for the next image as it is, by the same share of the two histories.
  * - BLEND: the count of the history chosen (the surface's past 0.5 of it) times that
- *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`) — two images for a mirror traced at full
- *   resolution, lerped to the setting's by the top layer's roughness over `REFLECTION_MIRROR_ROUGHNESS`,
- *   `reflectionMaxFrames` —; the resolved value taken at one over that count. What is stored is made finite
- *   and held above zero.
+ *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
+ *   resolution, for a history read from the surface and for a true mirror's, two lerped to the setting's by the top layer's
+ *   roughness over `REFLECTION_MIRROR_ROUGHNESS` (`reflectionMaxFrames`) —; the resolved value taken at one over that count.
+ *   What is stored is made finite and held above zero.
  *
  * A RECONSTRUCTED SAMPLE is a pixel that is not its 2 × 2 block's jitter pixel
  * (`reflectionJitter`): its resolved value was interpolated from its neighbours' rays, so its window,
@@ -205,6 +205,17 @@ fn temporalHistory(clip:vec4f,own:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)-
  *  Not at the depth plus the hit's distance: that point lies further by the hit's distance times 1 / cos θ − 1, θ the pixel's angle off
  *  the view's axis, and a moving eye would read its history beside the reflection's. */
 fn temporalHitPoint(P:vec3f,V:vec3f,hit:f32)->vec3f{return P-V*hit;}
+/** The images a pixel's history holds at most, \`rough\` the roughness of the lobe it traces as the material gives it, \`fromHit\` whether
+ *  the history it carries is the one read from its hit (\`temporalPixel\`): the setting's. At full resolution, two lerped up to the
+ *  setting's by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\` (\`reflectionMaxFrames\`) for a history read from the surface, which a
+ *  mirror's reflection moves unlike, and for a true mirror's (a roughness of zero) whatever it is read from, whose reflection a history
+ *  resampled at every image of a moving view would soften. A near mirror's history read from its hit, where that one matches, holds the
+ *  setting's images: the temporal anti-aliasing refuses a reflection that moves unlike its surface, so nothing after averages its noise. */
+fn temporalMostImages(rough:f32,fromHit:bool)->f32{
+ let most=reflectionView.denoise.x;
+ if(any(reflectionBlock()!=vec2u(1u))||(fromHit&&rough>0.0)){return most;}
+ return reflectionMaxFrames(most,rough);
+}
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${BORDER}));
@@ -250,12 +261,10 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let clamped=mix(clamp(hitY,lo,hi),clamp(surfaceY,lo,hi),alpha);
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
-   let held=select(fromHit.count,fromSurface.count,alpha>0.5);
-   // A full-resolution mirror leans on the temporal anti-aliasing for the rest of its noise: its history is two images,
-   // widening to the setting's with the roughness of its top layer over 0.05.
-   var most=reflectionView.denoise.x;
-   if(all(reflectionBlock()==vec2u(1u))){most=reflectionMaxFrames(most,top.w);}
-   count=accumulationCount(held*trust,1.0,most);
+   // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries.
+   let surfaceChosen=alpha>0.5;
+   let held=select(fromHit.count,fromSurface.count,surfaceChosen);
+   count=accumulationCount(held*trust,1.0,temporalMostImages(top.w,!surfaceChosen));
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    let kept=fromYcocg(clamped);
    moment=mix(heldMoment,moment,fresh);

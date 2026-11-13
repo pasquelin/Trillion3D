@@ -14,8 +14,9 @@ export const REFLECTION_CONSTANTS = {
    *  a share of the surface's depth instead (`reflectionRelativeDepthThickness`). */
   REFLECTION_THICKNESS: 4,
   /** The roughness of the top layer under which a lobe is a mirror: the resolve reconstructs it from no neighbour's ray, and
-   *  the history of a pixel traced at full resolution is lerped down to two images (`reflectionMaxFrames`), its noise left to the
-   *  temporal anti-aliasing; from it up, the history has all the images the setting gives it. */
+   *  the history of a pixel traced at full resolution, where it is read from the surface or the mirror is true (a roughness of
+   *  zero), is lerped down to two images (`reflectionMaxFrames`, `temporalMostImages`); from it up, and for a near mirror's history
+   *  read from its hit, the history has all the images the setting gives it. */
   REFLECTION_MIRROR_ROUGHNESS: 0.05,
   /** The least value of a divisor of radiance and of a weight that scales it (the denoiser's tonemap, the history's clamp): 2⁻¹¹, under half
    *  a step of an 8-bit channel of a radiance of one. */
