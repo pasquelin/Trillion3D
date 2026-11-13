@@ -7,6 +7,7 @@ import { newDenoiseState, releaseDenoise, type DenoiseState } from './encodeDeno
 import type { PathTracingGpu } from './gpuState.ts'
 import { releasePathTracingRays } from './ownRays.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
+import { hasRayTracing } from '../rays/sceneTrace/runtimeRays.ts'
 import type { PathTracingCounters, PathTracingRun } from './restart.ts'
 
 /** What the path tracer keeps of a view between images. */
@@ -93,11 +94,12 @@ export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Whether the quiet view `rt` draws is drawn again for the path tracer: its own run has samples left to gather or a denoiser to run, or
- *  has yet to draw its first image. */
+ *  it has yet to draw its first image of a scene it can trace — one with acceleration structures, read or to come (`hasRayTracing`). A
+ *  scene with none it never traces: the view is lit as it is without the tracer, and rests. */
 export function pathTracingAccumulating(rt: WebgpuPagesRuntime) {
   if (!pathTracingOn(rt)) return false
   const state = states.get(rt.gpu)
-  return !state?.run || state.accumulating
+  return state?.run ? state.accumulating : hasRayTracing(rt)
 }
 
 /** Lets the path tracer's resources of the view `rt` draws go, and its own scene trace: the view is no more drawn by it. */
