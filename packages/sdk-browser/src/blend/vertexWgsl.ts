@@ -9,6 +9,7 @@ import {
   VERTEX_LISTS_WGSL,
   VERTEX_READS_COPY_WGSL,
   VERTEX_READS_WGSL,
+  ITEM_WORD,
   WORDS,
   vsOutWgsl,
 } from './vertexReadsWgsl.ts'
@@ -293,7 +294,9 @@ ${VERTEX_PAGE}
  out.emissive=vec4f(m.emissive,f32(m.subsurfaceMap));
  out.normal.w=m.subsurface.x;out.tangent.w=m.subsurface.y;out.bitangent.w=m.subsurface.z;
 ${vertexCorner(clouds, copies)}
- ${write}
+ ${write}${clouds.ordered ? '' : `
+ // The item's rank, which the layers' motion stage reads its motion at (\`ITEM_WORD\`).
+ out.${ITEM_WORD}=slot.x&${INSTANCE_ITEM_MASK}u;`}
  return ${clipReturn('VSOut', clipping, 'out', 'planeDistance(uni.clipPlane,out.view)')};
 }`
 

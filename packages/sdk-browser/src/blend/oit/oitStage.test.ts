@@ -54,8 +54,10 @@ test('the fragments are kept in slots then a pool, sorted by key in the combinat
   assert.ok(sorted.includes('oitAdd(pixel,f,vec2u(in.words.w,in.words.x&65535u))'))
   assert.match(sorted, /@location\(7\) @interpolate\(flat\) words:vec4u/)
   assert.ok(sorted.includes('out.words.w=(vertexIndex>>uni.vertexShift)+instance;'))
-  assert.match(blendShader({}), /@location\(7\) @interpolate\(flat\) words:vec3u/)
-  assert.ok(!blendShader({}).includes('out.words.w'))
+  assert.match(blendShader({}), /@location\(7\) @interpolate\(flat\) words:vec4u/)
+  // A program that does not sort per pixel carries there the item's rank (`ITEM_WORD`), which the layers' motion stage reads.
+  assert.ok(blendShader({}).includes('out.words.w=slot.x&'))
+  assert.ok(!blendShader({}).includes('out.words.w=(vertexIndex'))
   // Additive layers let one minus their opacity through, as the others do.
   assert.ok(sorted.includes('f.trans=vec3f(1.0-alpha);'))
   // The combination walks the list once (no link written back), resets the words it read, replaces the alpha.
