@@ -17,6 +17,9 @@ export interface TaaFrameState {
   /** The noise clock's index for the image being drawn (`noiseFrame`, set at its entry by `beginTaaFrame`): what the resolve's own
    *  dither and noise turn with, so that the final image of an establishment meets the same pattern whatever the images drawn before. */
   noise: number
+  /** The index the shading history's stochastic rounding draws by for the image being drawn
+   *  (`keptGuide`, `guideWgsl.ts`; set at its entry by `beginTaaFrame`, `guideDrawOf`). */
+  guideDraw: number
   /** Jitter phases of the frame's render-to-display ratio (`upscalePhases`): eleven at native size. */
   phases: number
   /** This image's jitter, in the pixels it is drawn in. */
@@ -81,6 +84,7 @@ export function createTaaFrameState(): TaaFrameState {
     sample: 0,
     stochasticSample: 0,
     noise: 0,
+    guideDraw: 0,
     phases: TAA_SAMPLES,
     jitter: new Float64Array(2),
     jitterGrid: new Float64Array(2),
@@ -108,6 +112,14 @@ export function createTaaFrameState(): TaaFrameState {
  *  `jitter.w`, `jitterWords.ts`): the view's count of images drawn (`stochasticSample`), accumulated
  *  or not, so a view without the temporal accumulation meets a new noise at each image. */
 export const stochasticPhase = (taa: TaaFrameState | undefined) => taa?.stochasticSample ?? 0
+
+/** The shading history's draw index for the image being drawn (`TaaFrameState.guideDraw`), from
+ *  the noise clock's index the image has (`noise`): that index itself, the noise the resolve turns
+ *  with; where the session freezes its temporal sequences (`frozen`), the clock stands at zero, and
+ *  the index is the last image's plus one, so a texel still meets a new draw at each image and its
+ *  history reaches the image (`keptGuide`). */
+export const guideDrawOf = (taa: TaaFrameState, frozen: boolean) =>
+  frozen ? (taa.guideDraw + 1) >>> 0 : taa.noise
 
 /** @internal Slots of the resolve's stochastic pattern (`writeTaaView`): the image's noise index (`noise`)
  *  modulo them. */

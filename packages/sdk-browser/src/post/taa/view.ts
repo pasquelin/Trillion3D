@@ -276,7 +276,7 @@ function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: Tempor
  * The pass's uniform for this frame (`TaaView`, `bindingsWgsl.ts`): both matrices at the eye, the
  * display grid the history has, whether the history describes nothing (a cut), the display layers'
  * history holds the last image's (`layers`), a placement moved (`moved`), the `render` grid the frame
- * was drawn in, its jitter and its rank, the eye — and in doubles — and whether a GPU deformation moved (`deformed`);
+ * was drawn in, its jitter and its rank, the shading history's draw index (`draws`), the eye — and in doubles — and whether a GPU deformation moved (`deformed`);
  * the ratio of the pre-exposures of this image and the last (`preExposureRatio`); the flicker rates for a frame `frameIntervalMs` long; what the resolve outputs in place
  * of the accumulated colour (`output`, `taaViewCode`); the camera's parallax since the last image; the blend factor a whole shading history takes the image at (`temporalHistorySampleCount`); the
  * projection's depth terms;
@@ -325,6 +325,7 @@ export function writeTaaView(
   packed[T.jitter + 1] = state.jitter[1]
   packed[T.jitter + 2] = state.noise
   packed[T.jitter + 3] = stochasticSlot(state)
+  packedWords[T.draws] = state.guideDraw
   packed.set(cam.eye, T.eye)
   packed[T.eye + 3] = deformed ? 1 : 0
   packDoubles(packedWords, T.exactEye, cam.eye, 0, 3)

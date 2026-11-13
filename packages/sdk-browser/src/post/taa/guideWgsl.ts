@@ -32,15 +32,15 @@ import {
  *   16-bit share's complement (1 − 1/65 held as 1 − 1/64) leaks the history away from it. The
  *   history is read in 32 bits (`guideAt`) and blended as itself plus the share of the difference,
  *   the sum's the one rounding.
- * - Drawn at the texel and the image: `frameRandom` of the grid texel `g` and of the noise clock's
- *   index (`view.jitter.z`), which runs on through a burst of changes — a draw a texel met every
- *   eight images would leave gaps no share of a step crosses, where the history stops short of the
- *   input, and one of a lane's place in its workgroup is the same every 26 texels, a lattice.
+ * - Drawn at the texel and the image: `frameRandom` of the grid texel `g` and of the image's draw
+ *   index (`view.draws.x`, `guideDrawOf`) — the noise clock's, which runs on through a burst of
+ *   changes, or, where a session freezes its temporal sequences and that clock stands at zero, one
+ *   more each image. A texel that met its draws again every eight images, or one draw at every
+ *   image, would be left gaps no share of a step crosses, where the history stops short of the
+ *   input; a draw of a lane's place in its workgroup is the same every 26 texels, a lattice.
  *   Unbiased at each texel over the images, the rounding moves the history a step with the
  *   probability of the blend's fraction of one: from any value it reaches the two grid points around
- *   a constant input and never leaves them (`guideError`). The index starts again at each burst and
- *   stays at zero where a session freezes its temporal sequences: a texel then rounds by one draw,
- *   and a history that comes from further than a step may stop short of the input.
+ *   a constant input and never leaves them (`guideError`).
  */
 export const guideKeptWgsl = (format: GPUTextureFormat) =>
   wgslBlock(
@@ -50,7 +50,7 @@ export const guideKeptWgsl = (format: GPUTextureFormat) =>
 fn keptGuide(input:vec3f,history:vec3f,taken:f32,g:vec2i)->vec3f{
  let held=addPerception(perceptualToLinear(history),1.0);
  let blended=linearToPerceptual(removePerception(held+(addPerception(input,1.0)-held)*taken,1.0));
- let draw=frameRandom(g,u32(view.jitter.z)).x;
+ let draw=frameRandom(g,view.draws.x).x;
  return ${
    isNormalizedFormat(format)
      ? `ditherUnorm(blended,draw,${wgslF32(codeStepOf(format))})`
