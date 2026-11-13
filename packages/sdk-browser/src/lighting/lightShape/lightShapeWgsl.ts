@@ -92,7 +92,7 @@ fn safeNormalize(v:vec3f)->vec3f{
  let far=length(P-view.camera.xyz)*100.0;
  let visualize=fade.toggle.x>0.0;
  let delay=select(0.0,saturate(1.0-far*fade.figures.y)*fade.figures.z,visualize);
- // A fade in over is drawn whole (`toggle.z`), whatever its time: an instant one from its switch's image.
+ // A fade in over is drawn whole (toggle.z), whatever its time: an instant one from its switch's image.
  var alpha=select(saturate((fade.toggle.y-delay-abs(fade.toggle.x))*fade.figures.x),1.0,fade.toggle.z>0.0);
  alpha=select(1.0-alpha,alpha,visualize)*fade.figures.w;
  // The depth fade: nothing where the surface lies nearer the eye than the shape, the whole opacity a metre deeper.
