@@ -37,6 +37,7 @@ import { placementHides } from './nodeRows.ts'
 import { placedMatrix } from './placementPose.ts'
 import { streamedObjects } from './placedRows.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The rows that pose the world DAG a model holds: one per placement of its record, each its
  *  placement's world and whether it is shown — a root of the DAG per row, as a mesh source's
@@ -198,7 +199,7 @@ function placeRow(
 /** The placement a row write is for (`ModelMeshSource.write`): one object, filled by each and
  *  emptied after it. */
 const NOTHING_HIDDEN: ReadonlySet<Object3D> = new Set()
-const placing = { model: undefined as LoadedModel | undefined, hides: NOTHING_HIDDEN }
+const placing = frameRecord({ model: undefined as LoadedModel | undefined, hides: NOTHING_HIDDEN })
 
 /** The rows of a placed `model` written from its graph (`createWorldModels`'s `pose`). */
 function writePose(
