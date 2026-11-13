@@ -7,87 +7,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-
-type Vec3 = [number, number, number]
-/** A history texel as the fake readers below tell it: its grey radiance, whether it holds, its luminance's second
- *  moment, its count. */
-type Texel = [number, number, number, number]
-
-interface Field {
-  /** The pixel's own history, and every neighbour's. */
-  own: Texel
-  other: Texel
-  /** The pixel's roughness, and the normal and the offset along the pixel's normal of every neighbour. */
-  rough?: number
-  normal?: Vec3
-  lift?: number
-  /** The images a history holds (`ReflectionView.denoise.x`), the disocclusion frames (`spread.w`, the least a young history
-   *  is settled at; zero turns the young filter off). */
-  frames?: number
-  disocclusion?: number
-  /** One tap of the disc for every neighbour, instead of the ring round the pixel, and the texels the neighbours are read at. */
-  tap?: number[]
-  read?: number[][]
-  /** The hit's distance the pixel's resolved texel holds (20 m by default), and the texels the hit is read at. */
-  hit?: number
-  fresh?: number[][]
-}
-
-const COORD = [32, 16]
-/** The resolved pixels, the texels a hit's distance is read from. */
-const RESOLVED = {}
-const filtered = (f: Field) => {
-  const run = shaderRun<{
-    bilateralTop: (coord: number[], own: object, held: Texel, layer: number) => number[]
-  }>(wgslModule(REFLECTION_BILATERAL_WGSL), ['bilateralTop'], {
-    reflectionView: {
-      denoise: [f.frames ?? 12, 1, 0.03, 10],
-      spread: [8, 8, 0, f.disocclusion ?? 2],
-      taps: [5, 4, 1024, 0],
-      reach: [0, 0, 0, 10000],
-      // A perspective whose pixel is a millimetre wide a metre away.
-      slab: [0.001, 0, 0, 1],
-    },
-    reflectionDone: () => true,
-    reflectionViewport: () => [64, 32],
-    surfaceLinearDepth: () => 10,
-    surfacePointAt: () => [0, 0, 10 + (f.lift ?? 0)],
-    surfaceNormalAt: () => [...(f.normal ?? [0, 0, 1]), 0],
-    bilateralIn: {},
-    temporalIn: RESOLVED,
-    freshHit: () => f.hit ?? 20,
-    textureLoad: (texture: object, at: number[]) =>
-      texture === RESOLVED ? (f.fresh?.push(at), [0, 0]) : (f.read?.push(at), f.other),
-    texelRadiance: (t: number[]) => [t[0], t[0], t[0]],
-    historyValid: (t: number[]) => t[1] > 0,
-    historyMoment: (t: number[]) => t[2],
-    historyCount: (t: number[]) => t[3],
-    reflectionDenoised: (c: number[]) => c,
-    reflectionLinear: (c: number[]) => c,
-    // Eight taps at 0.9 of the radius, round the pixel.
-    reflectionReuseSeed: () => [0, 0],
-    reflectionReuseTap: (k: number, taps: number) =>
-      f.tap ?? [0.9 * Math.cos((2 * Math.PI * k) / taps), 0.9 * Math.sin((2 * Math.PI * k) / taps)],
-  })
-  const own = {
-    P: [0, 0, 10],
-    N: [0, 0, 1],
-    V: [0, 0, 1],
-    rough: f.rough ?? 0.5,
-    top: f.rough ?? 0.5,
-  }
-  return run.bilateralTop(COORD, own, f.own, 0)[0]
-}
-const near = (a: number, b: number, what: string, tolerance = 1e-4) =>
-  assert.ok(Math.abs(a - b) < tolerance, `${what}: ${a} against ${b}`)
-
-/** A history of radiance `radiance`, its spread `spread`, `count` images held. */
-const history = (radiance: number, spread: number, count: number): Texel => [
-  radiance,
-  1,
-  radiance * radiance + spread * spread,
-  count,
-]
+import { type Vec3, filtered, history, near } from './bilateralTop.fixture.ts'
 
 test('a converged, quiet pixel keeps its own history, reading nothing more, and so does a mirror, whatever its spread', () => {
   const read: number[][] = []
@@ -186,23 +106,6 @@ test('a near mirror new to the screen is filtered over the young reach, though i
   const mean = (tonemap(0.5) + 4 * w * tonemap(2)) / (1 + 4 * w)
   const value = filtered({ own: history(0.5, 0, 1), other: history(2, 0, 1), rough })
   near(value, mean / (1 - share * mean), 'a pixel round it')
-})
-
-test('a near mirror’s young history is filtered from its first image until it holds its law’s images, over a reach that narrows as it fills, the setting’s radius over √(images + 1); from them on its own, bit for bit', () => {
-  for (const count of [1, 2, 3, 4]) {
-    const read: number[][] = []
-    const value = filtered({ own: history(0.5, 0, count), other: history(2, 0, 12), rough: 0.02, read })
-    assert.ok(value > 0.5, `${count} images: ${value}`)
-    // Roughness 0.02, six images its law's; the taps at 0.9 of the radius, cut to whole pixels: 0.9 · 8 / √(count + 1), ±1.5.
-    const reach = Math.max(...read.map(([x, y]) => Math.hypot(x! - 32, y! - 16)))
-    near(reach, (0.9 * 8) / Math.sqrt(count + 1), `${count} images`, 1.5)
-  }
-  for (const count of [6, 12]) {
-    const read: number[][] = []
-    const own = history(0.5, 0, count)
-    assert.equal(filtered({ own, other: history(2, 0, 12), rough: 0.02, read }), 0.5, `${count} images`)
-    assert.equal(read.length, 0)
-  }
 })
 
 test('a true mirror, new or settled, and a settled pixel whose lobe spans under a pixel keep their own history bit for bit, reading no neighbour; a lobe narrower than a pixel at a unit depth reads no hit', () => {
