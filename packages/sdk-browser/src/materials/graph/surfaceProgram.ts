@@ -6,6 +6,7 @@ import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { compileGraph, readingKey, type CompileOptions, type CompiledGraph } from './compile.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import { compileKept, isRefusal, type GraphRefusal } from './kept.ts'
+import type { Uses } from './state.ts'
 
 /**
  * A SURFACE'S GRAPH COMPILED for the pass that shades it: the opaque resolve (`resolve`; its mask is
@@ -46,11 +47,10 @@ export interface GraphSurface {
 
 type Entry = SurfaceProgram | GraphRefusal
 /** The distinct programs of each kind, by the whole text they compile to (`CompiledGraph.key`: no
- *  collision of a hash can make two of one), the first of each kept: its id and what its text uses
+ *  collision of a hash can make two of one), the first of each kept by its id: what its text uses
  *  alone — never its graph nor its values, which name a world's textures for as long as the page. */
 const ids = { resolve: new Map<string, number>(), blend: new Map<string, number>() }
-type KnownProgram = { readonly id: number; readonly uses: CompiledGraph['uses'] }
-const known = { resolve: [] as KnownProgram[], blend: [] as KnownProgram[] }
+const known = { resolve: [] as Uses[], blend: [] as Uses[] }
 
 /** Whether `entry` is a program, not a refusal. */
 export const isProgram = (entry: Entry | undefined): entry is SurfaceProgram =>
@@ -82,7 +82,7 @@ function idOf(kind: ProgramKind, { key, uses }: CompiledGraph) {
   if (id) return id
   id = known[kind].length + 1
   ids[kind].set(key, id)
-  known[kind].push({ id, uses })
+  known[kind].push(uses)
   return id
 }
 
@@ -142,6 +142,6 @@ export function programOf(
   return compileKept(graph, key, () => compileFor(graph, kind, reading, closures))
 }
 
-/** The programs of `kind` among those known, by id: what a module of the transparent pass holds the
- *  functions of. */
-export const programsOf = (kind: ProgramKind): readonly KnownProgram[] => known[kind]
+/** What the program `id` of `kind` uses, none where no program is: what a module of the
+ *  transparent pass holds the functions of. */
+export const usesOf = (kind: ProgramKind, id: number): Uses | undefined => known[kind][id - 1]
