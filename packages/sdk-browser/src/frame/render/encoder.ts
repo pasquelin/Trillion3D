@@ -476,7 +476,7 @@ function countInFlight(rt: WebgpuPagesCore, device: GPUDevice) {
   const { run } = rt,
     slot = askAnswer(rt),
     { round } = rt.timing
-  deviceTook(accountOf(run), frameStart(), run.gpuFramesInFlight > 0)
+  deviceTook(accountOf(run), frameStart(), round, run.gpuFramesInFlight > 0)
   run.gpuFramesInFlight++
   // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
   run.submittedDone = device.queue.onSubmittedWorkDone()

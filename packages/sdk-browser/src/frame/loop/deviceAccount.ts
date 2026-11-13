@@ -11,8 +11,11 @@
 // known: it is on the device till its answer, as the answers alone say. No clock is read and no
 // answer timed: ticks, the pace's reading and the count of answers at each tick — an answer seen
 // still to come only at a tick the browser gave a refresh after the one before, the main thread
-// holding the answers no longer than it held that tick. State in fields and typed arrays: a tick
-// makes no object.
+// holding the answers no longer than it held that tick. The GPU timer's reading of an image, where
+// it lands while the account keeps it, says how long the device really ran it: an image that ran
+// past the high reading moves that image's end and those of the images behind it on, at once
+// (`deviceTimed`). Without a timer the pace reads no GPU time and the account knows no end: the
+// answers alone bound it. State in fields and typed arrays: a tick makes no object.
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { cpuClockResolutionMs } from '../../diagnostic/time/stopwatch.ts'
 import type { Reading } from '../framePaceWindow.ts'
@@ -33,12 +36,15 @@ const LAG_MS = 2000
 
 export function createDeviceAccount() {
   return {
-    /** Each kept image: the tick its frame began at (`frameStart`), whether the device still ran an
-     *  image before it as it took it (1), when it ends by the account — Infinity where its cost is
-     *  not known —, whether it began on a device the account had run out (1), and the last tick its
-     *  answer was seen still to come at, NaN before one. */
+    /** Each kept image: the tick its frame began at (`frameStart`), the GPU timer's round it opened
+     *  in, whether the device still ran an image before it as it took it (1), when it begins and
+     *  ends by the account — Infinity where its cost is not known —, whether it began on a device
+     *  the account had run out (1), and the last tick its answer was seen still to come at, NaN
+     *  before one. */
     begun: new Float64Array(KEPT),
+    rounds: new Float64Array(KEPT),
     queued: new Uint8Array(KEPT),
+    starts: new Float64Array(KEPT),
     ends: new Float64Array(KEPT),
     idle: new Uint8Array(KEPT),
     seen: new Float64Array(KEPT),
@@ -71,12 +77,13 @@ export const accountOf = (run: { deviceAccount?: DeviceAccount }) =>
   (run.deviceAccount ??= createDeviceAccount())
 
 /** A main image the device took now (`../render/encoder.ts` `countInFlight`), its frame begun at
- *  the tick `at`, the device still running an image before it or not (`queued`): placed at the
- *  next tick the loop reads, by the pace as it then stands — as at the submit, no frame begun
- *  between. */
-export function deviceTook(a: DeviceAccount, at: number, queued: boolean) {
+ *  the tick `at`, opened in the GPU timer's `round`, the device still running an image before it or
+ *  not (`queued`): placed at the next tick the loop reads, by the pace as it then stands — as at
+ *  the submit, no frame begun between. */
+export function deviceTook(a: DeviceAccount, at: number, round: number, queued: boolean) {
   const slot = a.took % KEPT
   a.begun[slot] = at
+  a.rounds[slot] = round
   a.queued[slot] = queued ? 1 : 0
   a.seen[slot] = Number.NaN
   a.took++
@@ -102,8 +109,27 @@ function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
       ready = a.begun[slot] + costs.cpu,
       begins = a.queued[slot] ? Math.max(ready, a.free) : ready
     a.idle[slot] = begins === ready ? 1 : 0
+    a.starts[slot] = begins
     a.ends[slot] = known ? begins + costs.gpu : Infinity
     a.free = known ? begins + costs.gpuMean : Infinity
+  }
+}
+
+/** The GPU timer's reading of the main image opened in `round`: the device ran it `gpuMs`. Where
+ *  the account keeps it placed and it ran past the end the account gave it — its GPU time read
+ *  high, past the reading's noise —, the account was short by that much: that image's end, and the
+ *  device's run of the images placed behind it and their ends, move on by it at once, so an image
+ *  still awaited past its new end is on the device at the next tick, the loop's frames held and
+ *  the device drained where it is due (`interactiveFrame.ts` `waitsForDevice`). */
+export function deviceTimed(a: DeviceAccount, round: number, gpuMs: number) {
+  for (let k = Math.max(0, a.took - KEPT); k < a.placed; k++) {
+    const slot = k % KEPT
+    if (a.rounds[slot] !== round) continue
+    const short = a.starts[slot] + gpuMs - a.ends[slot]
+    if (!(short > 0)) return
+    for (let later = k; later < a.placed; later++) a.ends[later % KEPT] += short
+    a.free += short
+    return
   }
 }
 
