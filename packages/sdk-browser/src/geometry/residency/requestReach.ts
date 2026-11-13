@@ -197,9 +197,9 @@ function reaches(r: Reach, list: RequestList, at: number) {
  * the highest any request reaching it gives, through its group closure or a lift
  * (`./pageRequests.ts`). So the streaming pages ranked are the missing ones and those that lift one
  * of them; their records are reached, and walked down the groups — each group whose closure holds
- * one, through the group that output each member (`sources`) —; a request naming a reached record
- * is one whose walk gives a ranked page its priority. The others are left unwalked: on a converged
- * view, all of them.
+ * one, through the group that output each member when it holds a member of its own (`finerGroup`,
+ * `markDown`) —; a request naming a reached record is one whose walk gives a ranked page its
+ * priority. The others are left unwalked: on a converged view, all of them.
  */
 export function createRequestReach(o: ReachOptions) {
   const r: Reach = {
