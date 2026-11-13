@@ -11,5 +11,3 @@ pub mod held;
 pub mod math;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod ranks;
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod reach;
