@@ -28,13 +28,16 @@ const MARKS = { marks: true },
   CURRENT = { current: true },
   TRANSLUCENCY = { translucency: true },
   LAYER_MOTION = { layerMotion: true },
-  DISTORTION = { distortion: true }
+  DISTORTION = { distortion: true },
+  DEPTH = { depth: true }
 
-/** A scene of `W` texels a side: each texel's own vector (`vectorAt`, a device vector, no texel
- *  dilating), the layers' light and transmittance and the image composed under them (`layersAt`,
- *  `composedAt`), the layers' motion in render pixels (`motionAt`, `NO_LAYER_MOTION` where none drew
- *  one), the distortion's offsets (`offsetAt`), and the uniform's layers' words (`layers`). */
+/** A scene of `grid` texels a side (`W` unless given): each texel's own vector (`vectorAt`, a device
+ *  vector, no texel dilating), the layers' light and transmittance and the image composed under them
+ *  (`layersAt`, `composedAt`), the layers' motion in render pixels (`motionAt`, `NO_LAYER_MOTION` where
+ *  none drew one), the distortion's offsets (`offsetAt`), the uniform's layers' words (`layers`); its
+ *  depth one plane, the analysis grid's textures the render grid's size. */
 interface Scene {
+  grid?: number
   layers: number[]
   vectorAt: (x: number, y: number) => number[]
   layersAt?: (x: number, y: number) => number[]
@@ -63,17 +66,22 @@ function runIn<T extends Pick<Run, 'encodeVector'>>(scene: Scene, program: strin
     if (texture === TRANSLUCENCY) return scene.layersAt?.(x, y) ?? [0, 0, 0, 1]
     if (texture === LAYER_MOTION) return (scene.motionAt ?? NONE)(x, y)
     if (texture === DISTORTION) return scene.offsetAt?.(x, y) ?? [0, 0, 0, 0]
+    if (texture === DEPTH) return 0.5
     throw new Error('a texture the helper does not bind')
   }
+  const size = scene.grid ?? W
   state.run = shaderRun<T>(
     program,
     [...names, 'encodeVector'],
     {
       view: {
         layers: scene.layers,
-        render: [W, W, 1 / W, 1 / W],
+        render: [size, size, 1 / size, 1 / size],
+        analysisGrid: [size, size, 1 / size, 1 / size],
         resurrection: [0, 0, 0, 0],
       },
+      depth: DEPTH,
+      nearestSampler: {},
       marks: MARKS,
       vectors: VECTORS,
       current: CURRENT,
@@ -81,7 +89,7 @@ function runIn<T extends Pick<Run, 'encodeVector'>>(scene: Scene, program: strin
       layerMotion: LAYER_MOTION,
       distortionOffsets: DISTORTION,
       textureLoad: (texture: object, c: number[]) => load(texture, c),
-      textureDimensions: () => [W, W],
+      textureDimensions: () => [size, size],
     },
   )
   return state.run
@@ -243,13 +251,18 @@ test('the vector followed reads the translucency as its program reads it everywh
 
 test("a layer moving with the scene behind it at speed is not told apart by the half float its motion is stored in", () => {
   // 40 render pixels an image: a half float holds the layer's motion to a 32nd of a pixel. The layer
-  // one store step off the scene's motion moves with it; two pixels off, it moves apart.
-  const scene = device([40, 0])
-  const probe = followedIn({ layers: [0, 0, 0, 0], vectorAt: () => scene })
-  const behind = (probe.decodeVector(probe.encodeVector(scene))[0] * W) / 2
+  // one store step off the scene's motion moves with it; two pixels off, it moves apart. On a grid of
+  // 128 texels, whose vectors' codec holds 40 pixels (about the grid's side): on the 16 of the other
+  // rows it holds 16 at most, and the scene's vector read back was those 16, not 40.
+  const GRID = 128
+  const scene = [(2 * 40) / GRID, 0]
+  const probe = followedIn({ grid: GRID, layers: [0, 0, 0, 0], vectorAt: () => scene })
+  const behind = (probe.decodeVector(probe.encodeVector(scene))[0] * GRID) / 2
+  assert.ok(Math.abs(behind - 40) < 0.01, `the codec holds 40 pixels: ${behind}`)
   const holding = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68, 0.68, 0.68] }
   const at = (pixels: number) =>
     followedIn({
+      grid: GRID,
       layers: [1, 0, 0, 0],
       vectorAt: () => scene,
       motionAt: () => [pixels, 0, 0, 0],
