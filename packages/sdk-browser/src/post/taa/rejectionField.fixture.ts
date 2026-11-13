@@ -59,16 +59,20 @@ export const hashOf = (x: number, y: number, k: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
 }
 
+/** How far the image moved since the history, in texels: past the 3×3 the rejection holds the history
+ *  in, so the history it measures is another block's, not a neighbour's. */
+const MOVED = 5
+
 /** A moving field: a perceptual level a channel — a slow wave over blocks of four texels of hashed
- *  levels —, the history the same field one texel to the left (the image moved one texel right),
- *  the flicker history of small hashed gradients, totals and counts. */
+ *  levels —, the history the same field `MOVED` texels to the left (the image moved right), the
+ *  flicker history of small hashed gradients, totals and counts. */
 export const movingField = (x: number, y: number): FieldTexel => {
   const level = (u: number, c: number) =>
     0.08 +
     0.45 * (0.5 + 0.5 * Math.sin(0.35 * u + c) * Math.cos(0.27 * y)) +
     0.4 * hashOf(Math.floor(u / 4), Math.floor(y / 4), c)
   const now = [0, 1, 2].map((c) => level(x, c)),
-    before = [0, 1, 2].map((c) => level(x - 1, c))
+    before = [0, 1, 2].map((c) => level(x - MOVED, c))
   const mean = (g: number[]) => g.reduce((a, v) => a + v * v, 0) / 3
   return {
     input: now.map((g) => g * g),
