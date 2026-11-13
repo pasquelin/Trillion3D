@@ -1,14 +1,13 @@
 import { GOLDEN } from '../native/golden-checks.ts'
 import { TREE_GATES } from './validate-steps.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
+import { HELD_BASELINE, isHeldSource } from './held-sources.ts'
 
 // What `check:changed` runs for a change (`scripts/check/check-changed.ts`). A change that touches only
 // documentation — Markdown, and images outside the code trees — runs the gates, and no scene cache,
 // type check or unit test.
 
 export const sourcePattern = /\.[cm]?ts$/
-/** A source a page runs: the engine's, what `check:held` reads. */
-const ENGINE_SOURCE = /^packages\/(sdk-browser|sdk-core)\/src\/.*\.ts$/
 export const formatPattern = /\.(?:[cm]?ts|json)$/
 
 const markdown = /\.md$/
@@ -78,8 +77,9 @@ export function changedSteps(
   if (sources) steps.push('check:cohesion')
   if (code) steps.push('types')
   // What an engine module keeps between two calls outlives every session that wrote it: a change to
-  // an engine source is read for the objects its functions write there (`check-held.ts`).
-  if (existing.some((file) => ENGINE_SOURCE.test(file))) steps.push('check:held')
+  // an engine source is read for the objects its functions write there (`check-held.ts`), a deleted
+  // one or the baseline for the names nothing writes any more.
+  if (changed.some((file) => isHeldSource(file) || file === HELD_BASELINE)) steps.push('check:held')
   if (sources || existing.some((file) => file.endsWith('.rs'))) steps.push('duplicates')
   // A deleted source can leave an export only its tests used: any code change, deletions included.
   if (code) steps.push('check:unused')

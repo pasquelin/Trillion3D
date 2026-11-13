@@ -16,21 +16,25 @@ import { relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { parseProject, projectProgram } from './ts-projects.ts'
+import { HELD_BASELINE, isHeldSource } from './held-sources.ts'
 
 /** The engine's projects and the sources the gate reads in them: what a page runs. */
 const PROJECTS = ['tsconfig.browser.json', 'tsconfig.core.json'] as const
-const ENGINE = /^packages\/(sdk-browser|sdk-core)\/src\//
-const NOT_ENGINE = /\.(test|fixture|bench)\.ts$|\.d\.ts$/
-export const BASELINE = resolve(REPOSITORY_ROOT, 'scripts/check/check-held-baseline.json')
+export const BASELINE = resolve(REPOSITORY_ROOT, HELD_BASELINE)
 
 /** One module state a function writes an object to: `file:name`, how it is written, and where. */
 export type HeldWrite = { key: string; kind: 'binding' | 'record' | 'table'; at: string }
 
 /** Whether a value of `type` can name what a session made: an object or a function, alone or in a
  *  union; `any` and `unknown` too, which say nothing. */
-function namesObjects(type: ts.Type): boolean {
-  if (type.isUnion()) return type.types.some(namesObjects)
+function namesObjects(checker: ts.TypeChecker, type: ts.Type): boolean {
+  if (type.isUnion()) return type.types.some((member) => namesObjects(checker, member))
   if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return true
+  // A type parameter names what its constraint lets it be: anything, unconstrained.
+  if (type.flags & ts.TypeFlags.TypeParameter) {
+    const constraint = checker.getBaseConstraintOfType(type)
+    return !constraint || constraint === type || namesObjects(checker, constraint)
+  }
   return !!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) || type.isIntersection()
 }
 
@@ -53,6 +57,9 @@ function rootOf(node: ts.Expression): ts.Expression {
   return node
 }
 
+/** The reads of a table's or a list's part. */
+const PART_READS = new Set(['get', 'at'])
+
 /** The module variables `node` reaches: the one it names, else what the local `const` it names
  *  was made of — a module variable, a part of one (`const input = inputs.point`), either of two
  *  (`a ? x : y`, `x ?? y`) —, so a write through the local is a write to them. */
@@ -74,6 +81,15 @@ function moduleRoots(
     return [node.left, node.right].flatMap((side) => moduleRoots(checker, side, depth))
   if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
     return moduleRoots(checker, rootOf(node), depth)
+  // What a table or a list holds, read from it (`map.get(key)`, `list.at(i)`): a part of it — never
+  // of a `WeakMap`, whose values live by their key.
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    PART_READS.has(node.expression.name.text) &&
+    typeName(checker, node.expression.expression) !== 'WeakMap'
+  )
+    return moduleRoots(checker, node.expression.expression, depth)
   if (!ts.isIdentifier(node)) return []
   const module = moduleVariable(checker, node)
   if (module) return [module]
@@ -104,9 +120,10 @@ function frameRecords(checker: ts.TypeChecker, files: readonly ts.SourceFile[]) 
       }
       return
     }
-    // A part is a value the record holds, never what a call or a function makes of one.
-    if (ts.isCallExpression(node) && !isRecordCall(node)) return node.arguments.forEach(keep)
-    if (ts.isFunctionLike(node)) return
+    // A part is a value the record holds — never what a call or a function makes of one, nor what a
+    // spread copies out of one: the record holds the copy, which its rest walks, not the source.
+    if (ts.isCallExpression(node) && !isRecordCall(node)) return
+    if (ts.isFunctionLike(node) || ts.isSpreadAssignment(node) || ts.isSpreadElement(node)) return
     ts.forEachChild(node, keep)
   }
   const visit = (node: ts.Node): void => {
@@ -135,6 +152,32 @@ function tableOf(declaration: ts.VariableDeclaration) {
 
 const LIST_ADDS = new Set(['push', 'unshift', 'splice', 'fill'])
 
+/** `node` under the casts and parentheses that wrap it. */
+function skipCasts(node: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  )
+    node = node.expression
+  return node
+}
+
+/** The name of the type of `node`'s value, past `undefined`: `Map`, `WeakMap`, a class's. */
+const typeName = (checker: ts.TypeChecker, node: ts.Expression) =>
+  checker.getNonNullableType(checker.getTypeAtLocation(node)).getSymbol()?.getName()
+
+/** Whether `method` called on `target` keeps its arguments: a `Map`'s `set`, a `Set`'s `add`, a
+ *  list's additions — never a `WeakMap`'s or a `WeakSet`'s, which hold nothing alive. */
+function fillsWith(checker: ts.TypeChecker, target: ts.Expression, method: string) {
+  const name = typeName(checker, target)
+  if (name === 'Map') return method === 'set'
+  if (name === 'Set') return method === 'add'
+  const type = checker.getNonNullableType(checker.getTypeAtLocation(target))
+  return LIST_ADDS.has(method) && (checker.isArrayType(type) || checker.isTupleType(type))
+}
+
 /** `file:line` of `node` from the repository. */
 function site(node: ts.Node) {
   const file = node.getSourceFile()
@@ -154,7 +197,7 @@ function fileWrites(
 ): HeldWrite[] {
   const writes: HeldWrite[] = []
   const inFunction = (node: ts.Node) => !!ts.findAncestor(node.parent, ts.isFunctionLike)
-  const objects = (value: ts.Expression) => namesObjects(checker.getTypeAtLocation(value))
+  const objects = (value: ts.Expression) => namesObjects(checker, checker.getTypeAtLocation(value))
   const visit = (node: ts.Node): void => {
     ts.forEachChild(node, visit)
     if (!inFunction(node)) return
@@ -177,18 +220,14 @@ function fileWrites(
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return
     const method = node.expression.name.text,
       target = node.expression.expression
-    const whole = rootOf(target) === target
-    for (const declaration of moduleRoots(checker, rootOf(target))) {
-      const table = whole ? tableOf(declaration) : undefined
-      const fills =
-        (table === 'Map' && method === 'set') || (table === 'Set' && method === 'add')
-          ? node.arguments.some(objects)
-          : LIST_ADDS.has(method) && !table && !kept.has(declaration)
-            ? node.arguments.some(objects)
-            : false
-      if (fills)
-        writes.push({ key: keyOf(declaration), kind: table ? 'table' : 'record', at: site(node) })
-    }
+    if (!fillsWith(checker, target, method) || !node.arguments.some(objects)) return
+    // The module table itself, or a part of a module state: a table or a list it holds.
+    const whole = ts.isIdentifier(skipCasts(target)) && !!moduleVariable(checker, skipCasts(target))
+    for (const declaration of moduleRoots(checker, target))
+      if (whole && tableOf(declaration))
+        writes.push({ key: keyOf(declaration), kind: 'table', at: site(node) })
+      else if (!kept.has(declaration))
+        writes.push({ key: keyOf(declaration), kind: 'record', at: site(node) })
   }
   visit(file)
   return writes
@@ -198,10 +237,9 @@ function fileWrites(
  *  each state's first, into `byKey`. */
 export function heldWritesIn(program: ts.Program, byKey = new Map<string, HeldWrite>()) {
   const checker = program.getTypeChecker()
-  const files = program.getSourceFiles().filter((file) => {
-    const path = relative(REPOSITORY_ROOT, file.fileName)
-    return ENGINE.test(path) && !NOT_ENGINE.test(path)
-  })
+  const files = program
+    .getSourceFiles()
+    .filter((file) => isHeldSource(relative(REPOSITORY_ROOT, file.fileName)))
   const kept = frameRecords(checker, files)
   for (const file of files)
     for (const write of fileWrites(checker, file, kept))
