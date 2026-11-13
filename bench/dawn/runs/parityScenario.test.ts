@@ -12,7 +12,7 @@ import {
   readParityFile,
 } from './parityScenario.ts'
 import { readScenario } from './scenario.ts'
-import { runTrack } from './trackFrames.ts'
+import { runShots } from './trackFrames.ts'
 
 /** Row `i` of a path: the eye walks along -z, the target is 100 m ahead, the clip's time is `i / 60`. */
 const row = (i: number) => [i, i / 60, 0, 1.7, 12 - i, 0, 1.7, -88 - i, i / 60]
@@ -172,10 +172,11 @@ test('the images a path asks for are captured among its frames, each after its o
   const frame = { drawn: true }
   const rig = {} as never
   // `runFrames` is the engine's loop; the path's chunks are told apart by the frames they pose.
-  const frames = await runTrack(
+  const frames = await runShots(
     rig,
     { time: 0, frame: 0, frozen: false, step: 1000 / 60 },
-    track!,
+    track!.rows.length,
+    track!.shots,
     (i) => log.push(`pose ${i}`),
     async (i) => log.push(`shot ${i}`) && i,
     async (_, __, count, before) => {
