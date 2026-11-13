@@ -143,10 +143,13 @@ interface LitGroups {
   groups?: LitListGroups
 }
 const held = new WeakMap<object, LitGroups>()
-/** The run of each surface's list (`encodeLitList`), written over each image; it is used by the encoding of the same image. */
-const opaqueBinder = litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group)
-/** The run of the list of each closure past the first, by its grids. */
-const closureBinders = new WeakMap<ReflectionGrids, typeof opaqueBinder>()
+/** The run of each list (`encodeLitList`) — the surface's, each closure's past the first —, by its
+ *  grids, written over each image and used by the encoding of the same image: a view's grids, which
+ *  its session holds, hold its run, and a closed session's goes with it. */
+const binders = new WeakMap<
+  ReflectionGrids,
+  ReturnType<typeof litRunBinder<LitListKernels, LitListArgs>>
+>()
 
 /** A closure past the first as the hit lighting lights its traces: its grids and the pixels it traces for (the first closure's kernels, the closure's textures). */
 export interface LitSide {
@@ -315,10 +318,10 @@ export function encodeHitLighting(
     reflection.device.queue.writeBuffer(lit.params, 0, PARAMS)
     state.width = grid[0]
   }
-  let binder = closure ? closureBinders.get(own) : opaqueBinder
+  let binder = binders.get(own)
   if (!binder) {
     binder = litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group)
-    closureBinders.set(own, binder)
+    binders.set(own, binder)
   }
   const bound = binder(run.kernels.opaque, lit, groups, run.bucket)
   // The first pass binds the reflection group of the run (without the lit image), the second the image's own.
