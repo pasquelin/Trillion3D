@@ -15,7 +15,11 @@ import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { ACCUMULATION_WGSL } from '../../post/taa/accumulationWgsl.ts'
 import { CATMULL_ROM_TAPS_WGSL } from '../../post/taa/historyWgsl.ts'
 import { YCOCG_WGSL } from '../../post/taa/ycocgWgsl.ts'
-import { STILL_PAST_WGSL, SURFACE_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
+import {
+  SCREEN_PAST_WGSL,
+  STILL_PAST_WGSL,
+  SURFACE_PAST_WGSL,
+} from '../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_VECTORS_WGSL } from './past.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
@@ -93,6 +97,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     SURFACE_PAST_WGSL,
     STILL_PAST_WGSL,
     REFLECTION_VECTORS_WGSL,
+    SCREEN_PAST_WGSL,
     interleavedGradientNoise,
     makeFinite,
     makeFinite3,
@@ -292,9 +297,10 @@ struct TemporalHitMotion{known:bool,shift:vec3f,}
  *  - unknown where the hit is not on this image's screen — behind the eye, past its edge — or lies behind something there, the depth
  *    seen at its pixel not its own within the history's distance threshold: no vector tells its motion;
  *  - still where its pixel's vector says it moves by the camera alone;
- *  - followed where it says it moves by itself: its own motion — the vector less the camera's and its depth step less the camera's, as
- *    \`temporalOwnMotion\` and \`temporalOwnDepth\` take a pixel's — taken back to the world through this image's view (the hit less it
- *    is where the hit stood, to the first order of the two views' difference), mirrored across the mirror's plane. */
+ *  - followed where it says it moves by itself: where it stood — its pixel's past by the one reading of a point's past (\`screenPast\`),
+ *    the change of jitter it puts back (\`stillPast\`'s) taken off so that it lies in the last image's own raster, taken back to the
+ *    world through the last view's inverse (\`ReflectionView.radianceInverse\`), exactly —, the hit less it, mirrored across the
+ *    mirror's plane. */
 fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMotion{
  let unknown=TemporalHitMotion(false,vec3f(0.0));
  let still=TemporalHitMotion(true,vec3f(0.0));
@@ -309,14 +315,13 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  if(any(S<vec2f(0.0))||any(S>=size)){return unknown;}
  let depth=reflectionLinearDepth(clip);
  if(abs(reflectionLinearOfDevice(surfaceDepthAt(0u,vec2i(S)))-depth)>=depth*reflectionView.denoise.z){return unknown;}
- let words=temporalVectorsAt(vec2i(S));
- if(!hasOwnMotion(words.r)){return still;}
- let camera=reflectionView.radianceViewProj*vec4f(H,1.0);
- if(camera.w<=0.0){return unknown;}
- let nowZ=clip.z/clip.w;
- let past=stillPast(camera);
- let moved=vec3f(past-surfacePast(words.r,ndc,past),depthStepOf(words.g)-(nowZ-camera.z/camera.w));
- let own=H-worldAt(ndcToPixel(ndc-moved.xy,size),nowZ-moved.z);
+ if(!hasOwnMotion(temporalVectorsAt(vec2i(S)).r)){return still;}
+ let past=screenPast(temporalVectors,H,S,clip.z/clip.w);
+ // Its device position in the last image's raster: \`screenPast\` puts this image's jitter in place of the last one's, as \`stillPast\` does.
+ let raster=pixelToNdc(past.pixel,reflectionView.radiance.xy)-stillPast(vec4f(0.0,0.0,0.0,1.0));
+ let before=reflectionView.radianceInverse*vec4f(raster,past.z,1.0);
+ if(before.w==0.0){return unknown;}
+ let own=H-before.xyz/before.w;
  return TemporalHitMotion(true,own-2.0*dot(own,N)*N);
 }
 /** Whether a lobe of roughness \`rough\` as the material gives it is a near mirror's, traced at full resolution: rougher than a true mirror,
