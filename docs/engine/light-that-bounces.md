@@ -202,8 +202,8 @@ history, the young history's filter's words laid over it where the temporal pass
   still pixel's light is the mean of its last 137 images and an image moves it by its own scatter over
   138: under a tenth of a percent for a light whose images scatter by a tenth, where ten images left a
   tenth of the scatter an image and the 11-11-10 word's rounding a percent. Past that count the nine-bit
-  words' rounding, not the noise, bounds the mean. Lets go: the light's hold above takes as many of
-  those images as of the frames; a motion of the camera or of the surface, a light that moves, a frame
+  words' rounding, not the noise, bounds the mean. Lets go: the light's hold above takes its share of
+  all the images, those past the longest first; a motion of the camera or of the surface, a light that moves, a frame
   cut by the fast update or by the occlusion's clamp, all of them — the change is let go at once, and in
   motion the history is the longest, as it was. Cost: no byte more (the count rides in the frames word);
   the 3 × 3 range of the fresh light, eight neighbours' light and rough specular, read at every pixel
