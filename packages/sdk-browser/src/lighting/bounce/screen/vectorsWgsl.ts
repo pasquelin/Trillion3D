@@ -68,9 +68,13 @@ fn screenPast(vectors:texture_2d<u32>,P:vec3f,S:vec2f,z:f32)->ScreenPast{
 /**
  * WHAT THE SURFACES MOVE BY, from the vectors the velocity stage drew for this image (`sceneVectors` at `binding`, two
  * words a render texel). `spMotionOf` reads it at `pixel`, the surface at the world point `P`: `ndc`, where that surface
- * stood, `before`, the world point it stood at, and its world displacement `speed`. A dynamic pixel stood at the device
- * position its vector names, at the device depth its depth step gives (`depthStepOf`, the reference's velocity depth), taken
- * back through the last lit image's view-projection inverse (`sp.previous`); a still one stood where it is. A program that
+ * stood, `before`, the world point it stood at, and its world displacement `speed`. A dynamic pixel's point stood at its own
+ * device position in this image (`P` through `viewProj`, a hit's where it lies in its pixel, not the pixel's centre) less its
+ * vector: that is `ndc`, in the last image's raster with this image's jitter, as `stillPast` reads a still point; the last image
+ * drew it with its own jitter (`ReflectionView.jitter`: this image's `xy` off, the last one's `zw` on), at the device depth its
+ * depth step gives (`depthStepOf`, the reference's velocity depth), and is taken back from there through that image's
+ * view-projection inverse (`sp.previous`, jitter included): a dynamic surface that stands reads no speed whatever the jitter of
+ * either image. A still one stood where it is. A program that
  * reads no vector (`SP_FLAG_VELOCITY` down) has none: its surfaces are still. `spStoodClip` is the clip position of the point, in the
  * last lit image's view-projection, that the surface stood at (the depth the last image kept it at): the point's own `clip` for a
  * surface that did not move by itself, the position it stood at (`before`) for one that did.
@@ -78,7 +82,7 @@ fn screenPast(vectors:texture_2d<u32>,P:vec3f,S:vec2f,z:f32)->ScreenPast{
 export const spVectors = (binding: number) =>
   wgslBlock(
     `spVectors(${binding})`,
-    [SURFACE_PAST_WGSL, VECTOR_CODEC_WGSL, pixelToNdc],
+    [VECTOR_CODEC_WGSL],
     `@group(0) @binding(${binding}) var sceneVectors:texture_2d<u32>;
 struct SpMotion{ndc:vec2f,speed:f32,before:vec3f,}
 fn spMotionOf(pixel:vec2i,P:vec3f,camera:vec2f)->SpMotion{
@@ -86,13 +90,14 @@ fn spMotionOf(pixel:vec2i,P:vec3f,camera:vec2f)->SpMotion{
  let last=vec2i(sp.size.xy)-vec2i(1);
  let words=textureLoad(sceneVectors,clamp(pixel,vec2i(0),last),0);
  if(!hasOwnMotion(words.r)){return SpMotion(camera,0.0,P);}
- // A dynamic pixel stood at its own position less its vector, at its depth less its depth step.
- let vector=surfacePast(words.r,pixelToNdc(vec2f(pixel)+vec2f(0.5),vec2f(sp.size.xy)),camera);
  let now=reflectionView.viewProj*vec4f(P,1.0);
- if(now.w<=0.0){return SpMotion(vector,0.0,P);}
- let at=sp.previous*vec4f(vector,now.z/now.w-depthStepOf(words.g),1.0);
+ if(now.w<=0.0){return SpMotion(camera,0.0,P);}
+ // A dynamic point stood at its own position less its vector, at its depth less its depth step; the last image drew it there with its own jitter.
+ let past=now.xy/now.w-decodeVector(words.r);
+ let jitter=reflectionView.jitter;
+ let at=sp.previous*vec4f(past-jitter.xy+jitter.zw,now.z/now.w-depthStepOf(words.g),1.0);
  let before=at.xyz/at.w;
- return SpMotion(vector,length(P-before),before);
+ return SpMotion(past,length(P-before),before);
 }
 fn spStoodClip(motion:SpMotion,P:vec3f,clip:vec4f)->vec4f{
  if(all(motion.before==P)){return clip;}
