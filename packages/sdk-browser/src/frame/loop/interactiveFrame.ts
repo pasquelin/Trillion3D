@@ -122,6 +122,44 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   return skips
 }
 
+/**
+ * Whether the loop's frame of the tick that began — one it draws (`skipsWebgpuFrame`) — puts no
+ * image on the canvas itself: its image dated at the tick for a later tick's slot
+ * (`presentAtSlot`'s `presentFrom`, read by `../render/encoder.ts` `waitsForSlot`), the pace
+ * spacing its images on a refresh it measured. Then it is drawn in a task after the browser's
+ * rendering update (`../schedule/frameScheduler.ts`), so the image this tick put on the canvas is
+ * handed to the display before the frame's script: the dating set aside meanwhile
+ * (`frameAfterUpdate`), so that an image another render begins first — a page's own animation
+ * frame callback, an explicit render, a capture — shows at once as one between two ticks does, and
+ * dated again where the frame begins (`beginsAfterUpdate`). Only a frame of the main view's loop;
+ * an image composed onto the canvas whatever the pace (the frame difference, the surface cache's
+ * atlas) goes on at the next update.
+ */
+export function drawsAfterUpdate(rt: WebgpuPagesRuntime) {
+  const { run, views } = rt,
+    { scale } = views.main,
+    from = run.presentFrom
+  if (
+    views.active !== views.main ||
+    !Number.isFinite(from) ||
+    !(scale.presentsAfter > 0) ||
+    scale.refreshMs === null
+  )
+    return false
+  run.frameAfterUpdate = from
+  run.presentFrom = scale.flight.begun = Number.NaN
+  return true
+}
+
+/** The loop's frame drawn after its tick's rendering update begins (`drawsAfterUpdate`): its image
+ *  dated at that tick for its slot again, and its due with it (`flight.begun`). */
+export function beginsAfterUpdate(rt: WebgpuPagesRuntime) {
+  const { run } = rt,
+    at = run.frameAfterUpdate ?? Number.NaN
+  run.frameAfterUpdate = Number.NaN
+  run.presentFrom = rt.views.main.scale.flight.begun = at
+}
+
 /** Wait for feedback, never capture image pixels or bypass frame admission budgets. */
 export async function pendingWebgpuFrame(rt: WebgpuPagesRuntime) {
   const { run, gpu, vis } = rt

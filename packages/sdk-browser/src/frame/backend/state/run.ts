@@ -209,6 +209,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  frames (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`): made at the first image the
    *  device takes. */
   deviceAccount?: DeviceAccount
+  /** The tick of the loop's frame drawn after that tick's rendering update, its image dated there
+   *  for its slot once the frame begins (`../../loop/interactiveFrame.ts` `drawsAfterUpdate`);
+   *  NaN, none owed. Set at the first such frame. */
+  frameAfterUpdate?: number
   /** The device's answer for the main view's last submit, until the loop's feedback wait takes it. */
   submittedDone: Promise<void> | undefined
   /** The queue's submit count when `submittedDone` was asked: a later submit (a view drawn beside,
