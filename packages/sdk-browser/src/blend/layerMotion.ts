@@ -15,6 +15,8 @@ import {
   LAYER_MOTION_BINDINGS,
   LAYER_MOTION_BYTES,
   LAYER_MOTION_ITEM_BYTES,
+  LAYER_MOTION_ITEMS,
+  LAYER_MOTION_UNIFORM_BYTES,
   LAYER_MOTION_VIEW_BYTES,
   layerMotionLayout,
 } from './layerMotionWgsl.ts'
@@ -89,6 +91,12 @@ export function writeLayerMotions(
       now = item.matrix.elements,
       drawn = drawnWorld.get(item),
       base = i * 16
+    // An item past what `out` holds is told none: only its world is kept.
+    if (base + 16 > out.length) {
+      if (drawn) drawn.set(now)
+      else drawnWorld.set(item, Float64Array.from(now))
+      continue
+    }
     let matrix: Float64Array = ZEROS
     if (!unknown(i) && drawn) {
       if (sameWorld(drawn, now)) matrix = IDENTITY
@@ -117,20 +125,25 @@ export function writeLayerMotions(
   }
 }
 
-/** The view's layers' motion, made at its first image that draws it. */
+/** The view's layers' motion, made at its first image that draws it: its uniform — the view's head and
+ *  the items' steps (`LAYER_MOTION_ITEMS`) — and the group naming it. */
 function layerMotionOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let made = heldLayerMotion.get(rt.gpu)
   if (!made || made.device !== device) {
+    const view = device.createBuffer({
+      label: 'Trillion3D layers motion view',
+      size: LAYER_MOTION_UNIFORM_BYTES,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
     made = {
       device,
-      view: device.createBuffer({
-        label: 'Trillion3D layers motion view',
-        size: LAYER_MOTION_VIEW_BYTES,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      view,
+      packed: new Float32Array(LAYER_MOTION_ITEMS * 16),
+      group: device.createBindGroup({
+        label: 'Trillion3D layers motion',
+        layout: layerMotionLayout(device),
+        entries: [{ binding: LAYER_MOTION_BINDINGS.view, resource: { buffer: view } }],
       }),
-      table: undefined,
-      packed: new Float32Array(0),
-      group: undefined,
       texture: undefined,
       targetView: undefined,
       width: 0,
@@ -185,29 +198,6 @@ export function makeLayerMotionTarget(
   createTarget(made, width, height)
 }
 
-/** The items' table holding `count` matrices, made larger where it holds fewer, and the group naming it. */
-function tableOf(made: LayerMotion, count: number) {
-  const bytes = Math.max(1, count) * LAYER_MOTION_ITEM_BYTES
-  if (!made.table || made.table.size < bytes) {
-    made.table?.destroy()
-    made.table = made.device.createBuffer({
-      label: 'Trillion3D layers motion items',
-      size: bytes,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
-    made.packed = new Float32Array(bytes / 4)
-    made.group = made.device.createBindGroup({
-      label: 'Trillion3D layers motion',
-      layout: layerMotionLayout(made.device),
-      entries: [
-        { binding: LAYER_MOTION_BINDINGS.view, resource: { buffer: made.view } },
-        { binding: LAYER_MOTION_BINDINGS.motions, resource: { buffer: made.table } },
-      ],
-    })
-  }
-  return made
-}
-
 /**
  * The layers' motion this image draws (`drawLayerMotion`): its target, its group and the items' table
  * written, where the temporal pass runs with a history and the image is not still (`Velocity.still`);
@@ -233,8 +223,8 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Drawn once an image: a second ask neither clears the target nor writes the table again.
   if (made.worldsAt === run.frame) return undefined
   const target = targetOf(rt, made)
-  const items = blendState.blendGpu
-  const { packed } = tableOf(made, items.length)
+  const items = blendState.blendGpu,
+    { packed } = made
   // The worlds kept are the history's image's where it drew the pass or was still; else no motion is told.
   reading.known = made.worldsAt === state.seen
   reading.ints = blendState.itemInts
@@ -244,7 +234,7 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (changed.first < changed.past) {
     const from = changed.first * LAYER_MOTION_ITEM_BYTES
     const bytes = (changed.past - changed.first) * LAYER_MOTION_ITEM_BYTES
-    device.queue.writeBuffer(made.table!, from, packed.buffer, from, bytes)
+    device.queue.writeBuffer(made.view, LAYER_MOTION_VIEW_BYTES + from, packed.buffer, from, bytes)
   }
   viewWords.set(cam.viewProjection)
   viewWords.set(state.before.viewProjection, 16)
@@ -255,7 +245,7 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   viewWords[35] = 1 / height
   device.queue.writeBuffer(made.view, 0, viewWords)
   motionDrawn.view = target
-  motionDrawn.group = made.group!
+  motionDrawn.group = made.group
   return motionDrawn
 }
 

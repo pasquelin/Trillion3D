@@ -24,6 +24,7 @@ import { createRootOffsets } from '../frame/render/rootOffsets.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 import { createTaaFrameState } from '../post/taa/frameState.ts'
 import { heldLayerMotion, layerMotionThisImage } from './layerMotionHeld.ts'
+import { LAYER_MOTION_VIEW_BYTES } from './layerMotionWgsl.ts'
 import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { DrawViews } from './expand/expansionViews.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
@@ -143,7 +144,11 @@ export function layerMotionScene(
   const tableWrites = (from: number) =>
     kit.writes
       .slice(from)
-      .filter(({ buffer }) => (buffer as { label?: string }).label === 'Trillion3D layers motion items')
+      .filter(
+        ({ buffer, offset }) =>
+          (buffer as { label?: string }).label === 'Trillion3D layers motion view' &&
+          offset >= LAYER_MOTION_VIEW_BYTES,
+      )
   /** The floats a buffer of the view's layers' motion holds: none before it is made. */
   const held = (buffer: GPUBuffer | undefined) =>
     buffer && new Float32Array((buffer as unknown as { data: Uint8Array }).data.slice().buffer)
@@ -172,8 +177,8 @@ export function layerMotionScene(
       const result = {
         motionPasses: offsets(BLEND_LAYER_MOTION_PASS),
         colourPasses: offsets(TRANSPARENTS_PASS),
-        table: held(heldLayerMotion.get(rt.gpu)?.table),
-        view: held(heldLayerMotion.get(rt.gpu)?.view),
+        table: held(heldLayerMotion.get(rt.gpu)?.view)?.subarray(LAYER_MOTION_VIEW_BYTES / 4),
+        view: held(heldLayerMotion.get(rt.gpu)?.view)?.subarray(0, LAYER_MOTION_VIEW_BYTES / 4),
         tables: tableWrites(writes).length,
         followed: layerMotionThisImage(rt) !== undefined,
       }
