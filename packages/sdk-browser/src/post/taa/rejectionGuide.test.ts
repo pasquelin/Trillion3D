@@ -152,12 +152,13 @@ test('without the history’s error the measure is the one before it, bit for bi
         uniformFactor(input, history, 0),
         `${format}: ${input} against ${history}`,
       )
-      // To the nine digits the shader's literals are written with.
+      // To the nine digits the shader's literals are written with: a share of the factor.
+      const factor = uniformFactor(input, history, storeError(format, history))
       near(
         uniformBlend(format, input, history),
-        uniformFactor(input, history, storeError(format, history)),
+        factor,
         `${format}: ${input} against ${history}, with the store's error`,
-        1e-12,
+        1e-8 * factor,
       )
     }
 })
