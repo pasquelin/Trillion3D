@@ -9,6 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromHalf } from '../../../../../math/src/float/half.ts'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { PLACEMENT_FADE_GROUPS } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import { fadeGroupOf, fadeTable, forgetFadeGroup } from './copyFades.ts'
 import type { ModelInstances } from './modelInstances.ts'
@@ -103,4 +104,13 @@ test('two sessions at two scales each keep their table: neither is made again at
   assert.equal(fadeTable(0.5, near), half)
   assert.equal(fadeOf(half, group)[0], 6)
   assert.equal(fadeOf(whole, group)[0], 12)
+})
+
+test("a model the page lets go of, never destroyed — a closed world's —, lets its group go with it", async () => {
+  const group = (() => fadeGroupOf(copiesFading(123, 457)))()
+  assert.ok(group > 0)
+  assert.ok(
+    await collectUntil(() => fadeTable(1, {})[group] === 0, 20, 5),
+    'its index free for the next pair',
+  )
 })
