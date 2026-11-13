@@ -16,8 +16,9 @@ const SPLIT_VISIBLE = ` // The main pass's visible clusters as asked, past the c
  splitVisible();
 `
 
-/** The camera cut's post pass also judges the clusters it held, each by the pyramid (`drawCluster`). */
-const POST_CLUSTERS = `/** Held cluster \`s\` judged by this pyramid: seen, drawn. */
+/** The camera cut's post pass also judges the clusters it held, each by the pyramid (`drawCluster`);
+ *  the camera's text alone carries its cut line (`cameraCut`). */
+const postClusters = (shape: DescentShape) => `/** Held cluster \`s\` judged by this pyramid: seen, drawn. */
 fn postClusterStep(s:u32){
  let at=postClusterAt(s);
  let i=flagAt(at);let w=flagAt(at+1u);
@@ -30,8 +31,7 @@ fn postClusterStep(s:u32){
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagPostClusters(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lid:u32){
  let s=flatIndex(id,n,WORKGROUP_THREADS);
- // @cut post-clusters
- if(s<min(atomicLoad(&work[postClusterCounter()]),cutView.candCap)){postClusterStep(s);}
+${cameraCut(shape, 'post-clusters')} if(s<min(atomicLoad(&work[postClusterCounter()]),cutView.candCap)){postClusterStep(s);}
  flushTally(lid);
 }
 `
@@ -92,7 +92,7 @@ fn postItem(index:u32,w:u32){
 ${beginLine(shape)} if(boxSight(node.minimum,node.maximum,w)==BOX_SEEN){acceptNode(0u,index,node,w);return;}
  atomicAdd(&out.postHidden,1u);
 }
-${shape.views ? '' : POST_CLUSTERS}`,
+${shape.views ? '' : postClusters(shape)}`,
   )
 
 export const DAG_POST_PASS_WGSL = dagPostPassWgsl(CAMERA_DESCENT)
