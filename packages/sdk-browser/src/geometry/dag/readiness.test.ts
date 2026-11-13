@@ -243,6 +243,22 @@ test('a root given up for good, read beside the residency, lets its sibling root
   assert.equal(readiness.isReady(recordOf(kept)), true, 'its refusal lifted, it stays counted')
 })
 
+// The opening's order: a root page given up before any page of its share is resident.
+test('a root given up while nothing of its share is resident holds a state of its own: its sibling, come later, draws', () => {
+  const { dag, root } = ruleRoot()
+  const s = dag.structure
+  const first = s.roots.find((p) => s.sources[p] >= 0)!
+  const [kept, lost] = s.roots.filter((p) => s.sources[p] === s.sources[first])
+  const { readiness, recordOf } = readinessOf(packDagSelection([root]))
+  const refused = (page: number) => +(page === lost)
+  readiness.apply({ ...pageResidency(new Uint8Array(dag.pages.length)), refused })
+  assert.equal(readiness.heldShares, 1, 'given up, it holds a state of its own')
+  const resident = new Uint8Array(dag.pages.length)
+  resident[kept] = 1
+  readiness.apply({ ...pageResidency(resident), refused }, changesOf(kept, kept + 1))
+  assert.equal(readiness.isReady(recordOf(kept)), true, 'its sibling draws without it')
+})
+
 test('placements a growth appends to a share it holds bring no state: they read its records', () => {
   const { roots, capacity } = scene()
   const packed = packDagSelection(roots.slice(0, 2), capacity)
