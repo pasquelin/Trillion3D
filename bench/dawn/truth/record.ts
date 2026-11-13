@@ -12,6 +12,7 @@ import type { CameraRecord } from './depthView.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import type { Scenario } from '../runs/scenario.ts'
 import { shotFrames } from '../runs/shots.ts'
+import { qualityAsked } from '../runs/benchQuality.ts'
 
 type Display = { width: number; height: number; ratio: number }
 
@@ -27,8 +28,9 @@ export interface TruthSubject {
   switches: string[]
   /** The page's search the switches make. */
   search: string
-  /** A ghost's reference alone: the quality preset (`BENCH_QUALITY`) and the settings groups
-   *  (`BENCH_WORLD`) the play ran at, which the live play runs at too. */
+  /** A ghost's reference alone: the quality preset (`BENCH_QUALITY`) with the groups' levels set
+   *  over it (`BENCH_QUALITY_GROUPS`, `qualityAsked`) and the settings groups (`BENCH_WORLD`) the
+   *  play ran at, which the live play runs at too. */
   quality?: string | null
   world?: string | null
 }
@@ -73,7 +75,7 @@ export const truthSubject = (
   profile: options.profileName,
   switches: options.switches,
   search: options.search,
-  ...(options.ghost ? { quality: env.BENCH_QUALITY ?? null, world: env.BENCH_WORLD ?? null } : {}),
+  ...(options.ghost ? { quality: qualityAsked(env), world: env.BENCH_WORLD ?? null } : {}),
 })
 
 /** A name as a file name's part. */
