@@ -36,6 +36,9 @@ test('a view of one closure holds the single-closure resources; of several, the 
   assert.deepEqual(layersOf('history 0'), [3])
   assert.deepEqual(layersOf('history 1'), [3])
   assert.deepEqual(layersOf('short-range global illumination history 0'), [3])
+  // So are the words the lighting reads, which each closure's young history's filter writes in its layer; one texture for a view of one closure.
+  assert.deepEqual(layersOf('displayed words'), [3])
+  assert.equal(plain.textures.filter((t) => t.label === 'one displayed words').length, 1)
   // The rest are textures of the closure's own, of the single-closure kind.
   assert.deepEqual(layersOf('occlusion closure 1'), [1])
   assert.deepEqual(layersOf('occlusion closure 2'), [1])

@@ -32,8 +32,10 @@ fn spBentUnpack(word:u32)->vec4f{
  * of fast update and the frames its occlusion holds, in twelve bits: the light's frames in the low four, the amount in the next four
  * (`ceil(amount · 15)`, so that only none is none) and the occlusion's frames in the four above — the occlusion keeps a count of its own, which
  * the fast update does not cut (`SP_TEMPORAL`). A count is coded `round(frames / min(longest, 15) · 15)` (`spFramesCode`: the code 15 is the
- * longest, whatever it is). `spFramesOf` writes the word; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read it, the frames against
- * the longest history, which the parameters hold. The pixel's device depth is another texture (`spHistoryDepth`).
+ * longest, whatever it is). `spFramesOf` writes them; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read them, the frames against
+ * the longest history, which the parameters hold. The eight bits above are the deviation of the amount of the pixel's occlusion
+ * neighbourhood this image, `round(deviation · 255)` (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken), which the
+ * young history's filter holds its neighbours' occlusion to (`youngWgsl.ts`). The pixel's device depth is another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -58,13 +60,16 @@ fn spFramesOf(frames:f32,fast:f32,occlusion:f32)->u32{
 fn spFastHeld(code:u32)->f32{return f32((code>>4u)&15u)/15.0;}
 fn spFramesHeld(code:u32)->f32{return spFramesOfCode(code&15u);}
 fn spOcclusionFramesHeld(code:u32)->f32{return spFramesOfCode((code>>8u)&15u);}
+fn spDeviationOf(deviation:f32)->u32{return u32(round(saturate(deviation)*255.0))<<12u;}
+fn spDeviationHeld(code:u32)->f32{return f32((code>>12u)&255u)/255.0;}
 `,
 )
 
 /**
- * THE LAST IMAGE'S PIXELS, at `shading` of group 0 (`shadingIn`, `SCREEN_PROBE_FORMATS.shading`: what the pixel kept, `SP_SHADING_WGSL`).
+ * THE LAST IMAGE'S PIXELS, at `shading` of group 0 (`shadingIn`, `SCREEN_PROBE_FORMATS.shading`: what the pixel kept, `SP_SHADING_WGSL`), or this image's
+ * where a pass after the temporal one reads what it kept (`youngWgsl.ts`).
  */
-const spHistoryShading = (shading: number) =>
+export const spHistoryShading = (shading: number) =>
   wgslBlock(
     `spHistoryShading(${shading})`,
     [SP_SHADING_WGSL],

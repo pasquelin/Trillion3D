@@ -46,7 +46,11 @@ export function temporalPixel(
   const historyOut = {},
     shadingOut = {},
     keptDepthOut = {},
+    displayOut = {},
     lightIn = {}
+  // The marks of the 8 × 8 tiles of the image, and their list.
+  const youngMarks = new Array<number>(64).fill(0)
+  const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
   const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
     temporalShader(1, [4, 2], true, 1),
@@ -63,6 +67,9 @@ export function temporalPixel(
       historyOut,
       shadingOut,
       keptDepthOut,
+      displayOut,
+      youngMarks,
+      youngTiles,
       lightIn,
       roughIn: {},
       backIn: {},
@@ -91,6 +98,10 @@ export function temporalPixel(
   return {
     stores,
     word,
+    display: stores.get(displayOut)!,
+    shading,
+    youngMarks,
+    youngTiles,
     light: words.unpackLight(word[0]),
     occlusion: words.spBentUnpack(word[3])[3],
     frames: words.spFramesHeld(shading[1]),

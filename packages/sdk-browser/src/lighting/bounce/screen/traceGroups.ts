@@ -15,6 +15,7 @@ import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
+import { YOUNG_BINDINGS } from './youngWgsl.ts'
 import { rayFogBindEntries } from '../../reflections/rayFog.ts'
 import {
   TRACE_SCENE_BINDINGS,
@@ -371,6 +372,8 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       keptDepthOut: r.keptDepth[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
+      display: r.display,
+      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
       ...(features.shortRangeGi && {
         giNew: r.shortRangeGi,
         giHistory: r.shortRangeGiHistory[last],
@@ -380,11 +383,33 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   )
 }
 
-/** The pixels: the short-range occlusion, the integration of the probes and the temporal pass. */
+/** The young history's filter's group: what the temporal pass wrote this turn, the words the lighting reads, the young tiles and the material's occlusion. */
+function youngGroup(g: GroupParts, kernels: ScreenProbeKernels) {
+  const { device, r, inputs, turn, common, surface } = g
+  return groupOf(
+    device,
+    kernels.young,
+    namedEntries(YOUNG_BINDINGS.at, {
+      ...common,
+      words: r.history[turn],
+      shading: r.shading[turn],
+      keptDepth: r.keptDepth[turn],
+      display: r.display,
+      ...buffers({ tiles: r.young, marks: r.youngMarks }),
+      base: inputs.base,
+      flags: surface.flags,
+      emissiveAo: inputs.emissiveAo,
+      blue: inputs.blue,
+    }),
+  )
+}
+
+/** The pixels: the short-range occlusion, the integration of the probes, the temporal pass and the young history's filter. */
 export function pixelGroups(g: GroupParts, kernels: ScreenProbeKernels) {
   return {
     occlusion: occlusionGroup(g, kernels),
     ...integrationGroups(g, kernels),
     temporal: temporalGroup(g, kernels),
+    young: youngGroup(g, kernels),
   }
 }

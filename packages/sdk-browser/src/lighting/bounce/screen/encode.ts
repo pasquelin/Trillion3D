@@ -10,6 +10,7 @@ import type { ScreenProbeGeometry } from './screenProbeLayout.ts'
 import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
 import {
   INTEGRATE_TILE_SIDE,
+  PIXEL_TILE_SIDE,
   SCREEN_PROBE_ARGS,
   adaptiveWorkgroups,
   gatherMipSide,
@@ -294,8 +295,21 @@ export function encodeOcclusionOnly(
 }
 
 /** The groups of a closure's pixels: the first closure's are the run's own, those of each closure past it are `ScreenProbeGroups.closures`' (the same kernels over the closure's textures). */
-type PixelGroups = Pick<ScreenProbeGroups, 'occlusion' | 'temporal'> &
+type PixelGroups = Pick<ScreenProbeGroups, 'occlusion' | 'temporal' | 'young'> &
   Pick<ScreenProbeGroups, 'tile' | 'stochastic' | 'integrate'>
+
+/** The list of the young tiles of the closure `closure` (0 the first): its own where it is past the first. */
+const youngTilesOf = (resources: ScreenProbeResources, closure: number) =>
+  closure ? resources.closures!.sets[closure - 1]!.young : resources.young
+
+/** @internal The lists of the young tiles of every closure, each emptied by a copy of the head `listHead` holds, before the temporal passes append to them. */
+export function resetYoungTiles(
+  encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
+  resources: Pick<ScreenProbeResources, 'listHead' | 'young' | 'closures'>,
+) {
+  for (const list of [resources.young, ...(resources.closures?.sets ?? []).map((set) => set.young)])
+    encoder.copyBufferToBuffer(resources.listHead, 0, list, 0, 16)
+}
 
 /** The short-range occlusion of the pixels of the closure `closure`: the first closure's over the view, the pass through the scene's triangles where this image has it, else the horizon search; the closures
  *  past the first over their overflow tiles (`closureTilesOf`, `LumenScreenSpaceBentNormal.cpp:455-545`, `LumenShortRangeAOHardwareRayTracing.cpp:175-290`), the pass through the triangles where its overflow pass is compiled, else the horizon search's;
@@ -346,8 +360,9 @@ function searchOcclusion(
     )
 }
 
-/** The pixels of the closure `closure` (0 the first): the short-range occlusion is searched, the probes they read integrated, the texel each reads of that integration picked where it is downsampled, and the temporal pass blends
- *  the light with its history, writing what the lighting reads. A closure past the first is the reference's overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
+/** The pixels of the closure `closure` (0 the first): the short-range occlusion is searched, the probes they read integrated, the texel each reads of that integration picked where it is downsampled, the temporal pass blends
+ *  the light with its history, writing what the lighting reads, and the young history's filter writes over it where the history is young, over the tiles the temporal pass listed.
+ *  A closure past the first is the reference's overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
  *  the overflow tiles of the closure tiles (`LumenScreenProbeGather.cpp:1533-1570, 1620-1680`), and only the pixels that hold the closure are lit (`SurfaceBuffer.closureNormals` is cleared where they hold none). The
  *  texel picks and the temporal pass are over the view for every closure, as the reference dispatches its temporal reprojection (`:1933-1950`: the tile dispatch of the overflow is compiled out, the dispatch is the view's
  *  with a layer for each closure) and as its integration where the tiles are not classified (`:1688-1740`); a pixel that holds no closure is not lit and its layer is cleared. */
@@ -355,12 +370,14 @@ function shadePixels(pass: GPUComputePassEncoder, run: ScreenProbeRun, cast: Cas
   const { geometry: g } = run.resources
   const { kernels } = run
   const groups: PixelGroups = closure ? run.groups.closures[closure - 1]! : run.groups
-  const image = [ceilDiv(g.width, 8), ceilDiv(g.height, 8)] as const
+  const image = [ceilDiv(g.width, PIXEL_TILE_SIDE), ceilDiv(g.height, PIXEL_TILE_SIDE)] as const
   searchOcclusion(pass, run, cast, groups, closure)
   integratePixels(pass, run, cast, groups, closure)
   if (cast.kernels.stochastic && groups.stochastic)
     dispatch(pass, cast.kernels.stochastic.pipelines.stochasticOffsets, groups.stochastic, ...image)
   dispatch(pass, kernels.temporal.pipelines.temporal, groups.temporal, ...image)
+  const young = youngTilesOf(run.resources, closure)
+  dispatchOver(pass, kernels.young.pipelines.youngFilter, groups.young, young, 0)
 }
 
 /** The compute pass of the screen probes, its reflection group set: the group is group 1 of every kernel, set once a pass. */
@@ -405,9 +422,11 @@ export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ScreenProb
  * THE SECOND HALF OF AN IMAGE OF THE SCREEN PROBES, in a compute pass of its own: the choice of the rays, the trace, the filter, the short-range occlusion, the integration of the probes the pixels read (over the tiles it lists) and the temporal pass, which blends it. The reflection group — the depth
  * pyramid, the last lit image, the lighting's view — is group 1 of every kernel. The kernels over the probes are dispatched over the
  * atlas's rows that hold one (`probeArgs`), the scene's over the rays listed. The result is the history of this image's turn
- * (`ScreenProbeResources.history`), which the lighting reads. `cast` is the run of the probes the placement answered.
+ * (`ScreenProbeResources.history`), and the words the lighting reads (`ScreenProbeResources.display`), the young tiles' lists emptied before
+ * the pass. `cast` is the run of the probes the placement answered.
  */
 export function encodeProbeTrace(encoder: GPUCommandEncoder, run: ScreenProbeRun, cast: CastRun) {
+  resetYoungTiles(encoder, run.resources)
   const pass = beginPass(encoder, run)
   chooseRays(pass, cast)
   traceAndFilter(pass, cast)

@@ -28,6 +28,7 @@ import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
 import { spatialEntries, spatialFilterShader } from './spatialWgsl.ts'
 import { temporalEntries, temporalShader } from './temporalWgsl.ts'
+import { YOUNG_BINDINGS, youngShader } from './youngWgsl.ts'
 import { traceSceneEntries, traceSceneShader } from './traceSceneWgsl.ts'
 import {
   traceTracedEntries,
@@ -392,7 +393,8 @@ const castSources = (
  * THE SCREEN PROBES' KERNELS' SOURCES for a shape, in the order `encode.ts` dispatches them: where probes are cast, the placement, the screen
  * data, the rays, the screen trace, the scene's, the composite, the spatial filter and the conversion; then,
  * at every level that draws, the short-range occlusion, and, where probes are cast, the classification of the pixels' tiles and the integration of
- * the probes, and the temporal pass (which blends what the integration left, and alone keeps the occlusion's history where there are none). `width` is the device's dispatch width, `waves` the lanes of the
+ * the probes, and the temporal pass (which blends what the integration left, and alone keeps the occlusion's history where there are none), then the young history's filter over the tiles the
+ * temporal pass lists (`youngWgsl.ts`). `width` is the device's dispatch width, `waves` the lanes of the
  * subgroups it sums the conversion's projection by (none: the serial sum), `march` how the screen trace counts the lanes still marching (`screenMarchLanes.ts`; `none` where the shape asks no minimum occupancy), `compaction` how it ranks the rays it lists for the scene stage, `filterableMip` whether the scene stage reads the field's coarse mip through the hardware's filter (`hasFloat32Filterable` of the device).
  */
 export const screenProbeSources = (
@@ -409,17 +411,30 @@ export const screenProbeSources = (
     occlusion: occlusionSource(shape),
     // The same pass over the overflow tiles of the closures past the first, where the view holds several.
     ...(shape.overflow && { occlusionOverflow: occlusionSource(shape, true) }),
-    temporal: sourceOf(
-      `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}`,
-      temporalShader(
-        occlusion.downsample,
-        samples,
-        occlusion.bentNormal,
-        shape.integrate,
-        occlusion.gi,
+    // The temporal pass appends to the list of the young tiles, which the young history's filter is dispatched over: both at the device's width.
+    temporal: withList(
+      sourceOf(
+        `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}`,
+        temporalShader(
+          occlusion.downsample,
+          samples,
+          occlusion.bentNormal,
+          shape.integrate,
+          occlusion.gi,
+        ),
+        temporalEntries(occlusion.bentNormal, shape.integrate, occlusion.gi),
+        'temporal',
       ),
-      temporalEntries(occlusion.bentNormal, shape.integrate, occlusion.gi),
-      'temporal',
+      width,
+    ),
+    young: withList(
+      sourceOf(
+        `${samples}|${occlusion.bentNormal}`,
+        youngShader(samples, occlusion.bentNormal),
+        YOUNG_BINDINGS.entries,
+        'youngFilter',
+      ),
+      width,
     ),
   }
 }
@@ -486,12 +501,14 @@ export type KernelFeatures = Pick<
   'extraAo' | 'filterProbes' | 'gatherMips' | 'integrate' | 'heightFog' | 'shortRangeGi' | 'light'
 >
 
-/** The screen probes' kernels, compiled: the pixels' two, and those over the probes where the level casts them. */
+/** The screen probes' kernels, compiled: the pixels' three (the occlusion, the temporal pass and the young history's filter), and those over
+ *  the probes where the level casts them. */
 export interface ScreenProbeKernels {
   features: KernelFeatures
   cast: CastKernels
   occlusion: Kernel<'occlusion'>
   temporal: Kernel<'temporal'>
+  young: Kernel<'youngFilter'>
 }
 
 /** The kernel of `source` as `label` names it: its module, its layout, its pipelines on that layout and the reflection group

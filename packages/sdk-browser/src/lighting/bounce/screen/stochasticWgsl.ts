@@ -75,7 +75,7 @@ fn upWeights(pixel:vec2u,local:vec2u,s:SpSurface)->vec4f{
   let at=cache+vec2u(offset);
   let z=cachedDepth[at.x][at.y];
   let away=abs(dot(worldAt(vec2f(vec2i(pixel)+stood)+vec2f(0.5),z),s.N)-plane)/depth;
-  let near=select(0.0,exp2(-5000.0*away*away),z>0.0);
+  let near=select(0.0,exp2(SP_PLANE_SCALE*away*away),z>0.0);
   let alike=1.0-saturate(fastAcos(saturate(dot(cachedNormal[at.x][at.y],s.N))));
   weights[k]=select(0.0,triangle*near*(alike*alike),all(vec2u(corner)<size));
  }
