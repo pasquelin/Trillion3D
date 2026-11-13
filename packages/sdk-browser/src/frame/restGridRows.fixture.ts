@@ -36,10 +36,11 @@ const BEFORE_TICKS = 3
 export const REST_MARGIN = 10
 
 /** What one view drew over a row's ticks: its images, the ticks of its first and last, its images
- *  beyond the first in a tick and the tick of the first such, its frames held on an answer, the
- *  session image number of each image (`WhyImage.frame`), the tick and the reason of each image
- *  (`drawnAt`, `drawnBy`), the causes its images named, the reasons they were drawn by, and its last
- *  verdict. */
+ *  beyond the first in a tick and the tick of the first such, its frames held on an answer and the
+ *  answers they were held on (`heldOn`: `WhyImage.answer`, with the compile waited for where one
+ *  is named, each once), the session image number of each image (`WhyImage.frame`), the tick and
+ *  the reason of each image (`drawnAt`, `drawnBy`), the causes its images named, the reasons they
+ *  were drawn by, and its last verdict. */
 export interface ViewSeen {
   drawn: number
   first: number
@@ -47,6 +48,7 @@ export interface ViewSeen {
   extra: number
   extraAt: number
   held: number
+  heldOn: string[]
   frames: number[]
   drawnAt: number[]
   drawnBy: string[]
@@ -82,12 +84,17 @@ const added = (list: string[], name: string | null) => {
 
 /** A view's record before its first image of a row. */
 const unseen = (): ViewSeen => ({
-  ...{ drawn: 0, first: -1, last: -1, extra: 0, extraAt: -1, held: 0, frames: [] },
+  ...{ drawn: 0, first: -1, last: -1, extra: 0, extraAt: -1, held: 0, heldOn: [], frames: [] },
   ...{ drawnAt: [], drawnBy: [], causes: [], because: [], verdict: '' },
 })
 
 /** Whether `image` was drawn: neither still nor held on an answer. */
 export const isDrawn = (image: WhyImage) => !HELD_FRAME_VERDICTS.has(image.verdict)
+
+/** What a held `image` waited for: the answer, and the compile it waited for where one is named
+ *  (`WhyImage.compile`); its verdict where it names no answer. */
+const heldOnOf = ({ answer, compile, verdict }: WhyImage) =>
+  answer ? (compile ? `${answer}: ${compile}` : answer) : verdict
 
 /** The images of tick `at` told to `seen`; whether every view kept its image, still. */
 function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
@@ -100,6 +107,7 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
     still = false
     if (!isDrawn(image)) {
       view.held++
+      added(view.heldOn, heldOnOf(image))
       continue
     }
     if (view.last === at && view.extra++ === 0) view.extraAt = at
@@ -144,10 +152,11 @@ export async function observe(
 /** What `seen` holds, one clause a view and the rest. */
 function described(seen: Seen) {
   const views = Object.entries(seen.views).map(([key, view]) => {
-    if (!view.drawn) return `${key} 0 images (${view.held} held on an answer, last ${view.verdict})`
+    if (!view.drawn)
+      return `${key} 0 images (${view.held} held on an answer [${view.heldOn}], last ${view.verdict})`
     const span = `t${view.first}..t${view.last}`,
       extra = view.extra ? `, ${view.extra} beyond one a tick from t${view.extraAt}` : '',
-      held = view.held ? `, ${view.held} frames held on an answer` : ''
+      held = view.held ? `, ${view.held} frames held on an answer [${view.heldOn}]` : ''
     return `${key} ${view.drawn} images ${span}${extra}${held}, last ${view.verdict}, because [${view.because}] causes [${view.causes}]`
   })
   const rest =
