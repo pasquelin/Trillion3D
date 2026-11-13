@@ -21,9 +21,10 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
 ## The GPU bench on Dawn
 
     node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
+    node bench/dawn/run.ts <page> --engine <commit> …     # a commit, exported for the run alone
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>]
-    node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> [--rounds 6] [--least 0.05]
+    node bench/dawn/run.ts <page> --ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05]
     node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
@@ -35,7 +36,30 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
 
 `<page>` is a bench scene's name (`bench/kit/scenes/`), a path, or a held-out validation page's prefix
 (`v06`) with `TRILLION3D_VALIDATION_DIR` set. Each run plays `--repeat` fresh processes; `--engine
-<checkout>` measures another clean checkout. **One scene carries the whole bench**: its own scene
+<checkout>` measures another clean checkout, as it is on disk; `--engine <commit>` (any word that is
+no directory: a hash, a branch, `HEAD~2`) measures a commit of this repository while sessions write
+in the checkout: its packages, the bench's kit and the scale laws' world are exported out of git
+(`git archive`, no checkout made, `bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the
+site play shares) into `.mesure/engine/<pid>-<commit>/`, which every play of the run reads and no
+one writes, removed when the run ends, a failure or a signal included; the report, the A/B and the
+ghost references' folder name that commit and its subject, and `--dirty` is refused with it. The
+same holds for each side of `--ab`, for `--dissect` and for `--ghost`, `--ghost-from`, `--ghost-aa`.
+What the export does not hold is read from the checkout: `node_modules` by walking up from
+`.mesure/`; a bench scene's models and their caches (`tests/fixtures/scenes`, built by `pnpm run
+compile:caches`, never in git) through a link, so a scene plays the checkout's caches; the bench's
+own instrument, today's: `bench/dawn/`, and its Node browser's file reads and workers in
+`bench/kit/` (`fileFetch.ts`, `worker.ts`, `workerBoot.ts`, `answers.ts`). A site page given by its
+path loads its assets beside itself, as before. The in-browser compiler's module
+(`trillion3d-compiler.wasm`) is built, never committed: an export has none. A frame begins once the
+files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`), the
+same frame seeing the same answers on every play; a page's script that waits on its world's own time
+(`await` of a few seconds through `world.onFrame`) runs to its end once its loads have landed, at a
+running clock, a counted and printed number of frames the same at every play, refused by name past
+1200 (`bench/dawn/page/pageScript.ts`). `BENCH_QUALITY` pins the preset over the page's (a preset's name, or `auto`: the
+hardware benchmark in Node); `BENCH_QUALITY_GROUPS='{"shadows":"fine",…}'` sets the levels a browser
+ran some groups at over it, as a page sets one (`bench/dawn/runs/benchQuality.ts`), which no
+benchmark changes; a play prints every group's level it ran at (`[bench] quality: … levels`).
+**One scene carries the whole bench**: its own scene
 `an-open-world-of-every-cost` (`bench/kit/scenes/`), played by the scenario `world`: an open world of
 textured blocks, a dense pebble bed under a low sun, transmissive glass, the engine's water with
 bodies floating on its waves, Jolt bodies stirred in a bin, skinned trees in the wind, the engine's two
@@ -124,8 +148,8 @@ adds a pass's launch: they give the shares of the steps inside a pass, never its
 `--dissect <pass>` takes a pass's shader apart by itself: a shader holds `// @cut <name> keep:
 <statement>` lines (`bench/dawn/passes/shaderCuts.ts`); the bench makes one variant per cut, in
 memory, stopped there, plays each on the frame, and tells the cost of each step between two plays of
-the shader whole (their drift is the noise floor). `--ab` plays two checkouts' engines on the bench's
-own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
+the shader whole (their drift is the noise floor). `--ab` plays two engines — checkouts or commits —
+on the bench's own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
 and a verdict: gain, loss, or noise. A round where either side held a frame of a segment empty (its
 report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its
 row's `rounds` column says the rounds read of those played and the plays of each side that held
@@ -190,8 +214,12 @@ of what the frame uncovered (window's first frame); per path, `frame.<n>.<mean|p
 over the frames, `window.<mean|worst>.<k>` the error inside each window's mask k frames later, the
 still views' `still.over<3|10|25>` (share of pixels whose second difference passes those levels);
 each number per play, its median and spread; the first play's four worst frames kept as pictures
-(live, reference, error on a fixed scale, mask) beside the report; the A/A floor, the pixels two
-plays differ by (0 expected). The medians are held to the path's thresholds
+(live, reference, error on a fixed scale, mask) beside the report; the A/A floor, what two plays of
+one path differ by (0 expected): each capture of a play past the first held to the first play's as
+a live image to its reference, its differing pixels and the mean and 95th percentile of its image
+error, then over every capture their mean and their largest with the capture and play it is at, the
+captures that differ most listed — an error under the floor is no measure. The medians are held to
+the path's thresholds
 (`bench/dawn/runs/ghost/<page>-<scenario>.thresholds.json`), set by its first judged run, then
 failing the run by name where passed; `--ghost-tighten` lowers them to a better run, never raises.
 
