@@ -253,8 +253,9 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    let window=rttWindow(pixel,toYcocg(lighting));
    let hitY=toYcocg(fromHit.radiance);
    let surfaceY=toYcocg(fromSurface.radiance);
+   // The surface's history whole where the hit has none, the hit's alone where the surface has none (never weighed against its black).
    var alpha=0.0;
-   if(length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8;}
+   if(fromSurface.valid&&length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8;}
    alpha=select(1.0,alpha,fromHit.valid);
    let history=mix(hitY,surfaceY,alpha);
    let extent=window.extent*select(1.0,2.0,reconstructed);
