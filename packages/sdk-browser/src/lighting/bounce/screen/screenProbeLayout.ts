@@ -56,7 +56,8 @@ export const SCREEN_PROBE_FORMATS = {
    *  border (`spMipSide`). */
   radianceMip: 'rgba16float',
   /** What the lighting reads of a pixel (`SCREEN_INDIRECT_WGSL`), four words accumulated over the images: its irradiance, its rough
-   *  specular light and the irradiance of its backface (each `packLight`), and its short-range occlusion with the direction of the
+   *  specular light and the irradiance of its backface (each the shared-exponent word, `packSharedLight`: nine bits a channel, which a
+   *  history blended into itself over a hundred images holds), and its short-range occlusion with the direction of the
    *  open sky, the bent normal times the amount (`spBentPack`). A pixel on no lit surface, or that read nothing and held nothing, is zero. */
   history: 'rgba32uint',
   /** What the temporal pass keeps of a pixel's surface, two words: its normal and kind in the 10-10-10-2 bits of a normalised texel

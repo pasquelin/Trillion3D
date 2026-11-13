@@ -174,7 +174,7 @@ const THIN_SCREEN_BACK_STATEMENT = `if(thinSurface()){
   if(words.w!=0u&&!screenOcclusionOnly()){
    let occluded=screenOcclusion(albedo,screenOcclusionOf(words),foliage);
    if(screenBackGathered()){thinScreenBack=vec4f(screenBackAt(coord)*occluded,1.0);}
-   else{thinScreenBack=vec4f(unpackLight(words.x)*occluded,2.0);}
+   else{thinScreenBack=vec4f(unpackSharedLight(words.x)*occluded,2.0);}
   }
  }`
 

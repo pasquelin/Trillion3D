@@ -15,6 +15,14 @@ import { pow2FromExponent } from '../../../../math/src/wgsl/integer.ts'
  *   number `e` of [0, 1) (the unit being the power of two under each channel over two to the mantissa's bits), so that
  *   rounding the result rounds the colour up or down with the odds that make it right on average: what a light
  *   kept over many images, each blended into the last, needs not to drift.
+ *
+ * THE SHARED-EXPONENT WORD (`packSharedLight`, `unpackSharedLight`): a colour's three channels as nine bits of mantissa each over
+ * one exponent of five bits, the largest channel's (the 9-9-9-5 layout of a shared-exponent texel: red in the low bits, the
+ * exponent in the top five, a channel worth its mantissa times 2^(exponent − 24)), from 0 to 65408. The largest channel keeps nine
+ * bits where the 11-11-10 word keeps six: a light blended into itself over a hundred images and rounded at each, as a history is,
+ * stays within a few tenths of a percent of its mean, where the 11-11-10 word's rounding alone moves it by a percent an image.
+ * `e` of [0, 1) rounds each channel down or up with the odds that make it right on average (a half rounds to the nearest); the
+ * exponent is the largest channel's after that rounding. A channel under zero, or not finite, is the caller's to clear.
  */
 const packSmallFloat = wgslFn(
   'packSmallFloat',
@@ -77,4 +85,27 @@ export const ditherLight = wgslFn(
  );
  return c+unit*(e-0.5);
 }`,
+)
+
+export const packSharedLight = wgslFn(
+  'packSharedLight',
+  [],
+  `fn packSharedLight(c:vec3f,e:f32)->u32{
+ let v=clamp(c,vec3f(0.0),vec3f(65408.0));
+ let most=max(v.x,max(v.y,v.z));
+ var power=clamp(i32((bitcast<u32>(most)>>23u)&0xffu)-127,-16,15)+1;
+ var m=floor(v*exp2(f32(9-power))+vec3f(e));
+ if(max(m.x,max(m.y,m.z))>=512.0&&power<16){
+  power+=1;
+  m=floor(v*exp2(f32(9-power))+vec3f(e));
+ }
+ let q=vec3u(min(m,vec3f(511.0)));
+ return q.x|(q.y<<9u)|(q.z<<18u)|(u32(power+15)<<27u);
+}`,
+)
+
+export const unpackSharedLight = wgslFn(
+  'unpackSharedLight',
+  [],
+  'fn unpackSharedLight(w:u32)->vec3f{return vec3f(f32(w&511u),f32((w>>9u)&511u),f32((w>>18u)&511u))*exp2(f32(i32(w>>27u)-24));}',
 )

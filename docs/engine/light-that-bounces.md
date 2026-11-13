@@ -171,7 +171,10 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), each
 accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
 reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
-short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
+short-range occlusion found, beside its amount. The three lights are each nine bits a channel over one
+exponent (`packSharedLight`), rounded either way by the image's blue noise: a history blended into
+itself and rounded at every image keeps its mean within a few tenths of a percent, where the 11-11-10
+word's rounding alone moved a still pixel by a percent an image. Lighting's one binding (`screenIndirect`) reads that
 history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
 
 - A still view reads a pixel's history texel for texel: the change of sub-pixel jitter taken out,

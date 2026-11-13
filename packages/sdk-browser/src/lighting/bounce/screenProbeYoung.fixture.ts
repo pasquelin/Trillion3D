@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
+import { packSharedLight, unpackSharedLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { youngCopyShader, youngShader } from './screen/youngWgsl.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
@@ -28,8 +28,8 @@ export type Pixel = {
 }
 
 export const words = shaderRun<{
-  packLight: (c: number[]) => number
-  unpackLight: (word: number) => number[]
+  packSharedLight: (c: number[], e: number) => number
+  unpackSharedLight: (word: number) => number[]
   spBentPack: (v: number[]) => number
   spBentUnpack: (word: number) => number[]
   spShadingPack: (N: number[], foliage: boolean) => number
@@ -41,10 +41,10 @@ export const words = shaderRun<{
   spDeviationHeld: (code: number) => number
   spAside: (code: number) => boolean
 }>(
-  wgslModule(packLight, unpackLight, SP_BENT_WGSL, spHistory(9, 10, 8)),
+  wgslModule(packSharedLight, unpackSharedLight, SP_BENT_WGSL, spHistory(9, 10, 8)),
   [
-    'packLight',
-    'unpackLight',
+    'packSharedLight',
+    'unpackSharedLight',
     'spBentPack',
     'spBentUnpack',
     'spShadingPack',
@@ -67,9 +67,9 @@ export const written = (p: Pixel) => ({
   word: p.none
     ? [0, 0, 0, 0]
     : [
-        words.packLight([p.light, p.light, p.light]),
-        words.packLight([p.rough ?? 0, p.rough ?? 0, p.rough ?? 0]),
-        words.packLight([p.light, p.light, p.light]),
+        words.packSharedLight([p.light, p.light, p.light], 0.5),
+        words.packSharedLight([p.rough ?? 0, p.rough ?? 0, p.rough ?? 0], 0.5),
+        words.packSharedLight([p.light, p.light, p.light], 0.5),
         words.spBentPack((p.sky ?? [0, 1, 0]).map((c) => c * p.occlusion)),
       ],
   shading: [
@@ -200,9 +200,9 @@ export function filterField(
     stored,
     setAside: aside.at(AT),
     youngMarks,
-    light: stored && words.unpackLight(stored[0])[0],
+    light: stored && words.unpackSharedLight(stored[0])[0],
     occlusion: stored && words.spBentUnpack(stored[3])[3],
-    rough: stored && words.unpackLight(stored[1])[0],
+    rough: stored && words.unpackSharedLight(stored[1])[0],
     sky: stored && words.spBentUnpack(stored[3]),
   }
 }

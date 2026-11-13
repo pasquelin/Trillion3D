@@ -4,7 +4,7 @@
 
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
+import { unpackSharedLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
@@ -27,12 +27,12 @@ export type TemporalPixel = {
 /** The words read back: the light of the history word, the amount of its occlusion, the frames its light and its occlusion hold. */
 const words = shaderRun<{
   spBentUnpack: (word: number) => number[]
-  unpackLight: (word: number) => number[]
+  unpackSharedLight: (word: number) => number[]
   spFramesHeld: (code: number) => number
   spOcclusionFramesHeld: (code: number) => number
 }>(
-  wgslModule(SP_BENT_WGSL, unpackLight, spHistory(9, 10, 8)),
-  ['spBentUnpack', 'unpackLight', 'spFramesHeld', 'spOcclusionFramesHeld'],
+  wgslModule(SP_BENT_WGSL, unpackSharedLight, spHistory(9, 10, 8)),
+  ['spBentUnpack', 'unpackSharedLight', 'spFramesHeld', 'spOcclusionFramesHeld'],
   { sp: { counts: [LONGEST, 0, 0, 0] } },
 )
 
@@ -102,7 +102,7 @@ export function temporalPixel(
     aside: (shading[1]! & SP_ASIDE) !== 0,
     youngMarks,
     youngTiles,
-    light: words.unpackLight(word[0]),
+    light: words.unpackSharedLight(word[0]),
     occlusion: words.spBentUnpack(word[3])[3],
     frames: words.spFramesHeld(shading[1]),
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),
