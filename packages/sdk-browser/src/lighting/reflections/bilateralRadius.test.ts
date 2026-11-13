@@ -5,7 +5,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { REFLECTION_BILATERAL_WGSL, REFLECTION_YOUNG_FILTER_WGSL } from './bilateralWgsl.ts'
+import {
+  BILATERAL_HIT_NOISY_LIT,
+  REFLECTION_BILATERAL_WGSL,
+  REFLECTION_YOUNG_FILTER_WGSL,
+} from './bilateralWgsl.ts'
 import { HIT_LIGHT, hitLightWord } from './hitLighting/constants.ts'
 
 /** The hit lighting's mode, its shadow mode and bounces set by each test. */
@@ -32,7 +36,7 @@ const hitsRead: number[] = []
 const radius = (rough: number, hit: number, young: boolean, slab = PERSPECTIVE, frames = 3, lit = [0, 0]) =>
   shaderRun<{
     bilateralRadius: (coord: number[], own: object, depth: number, share: number, frames: number) => number
-  }>(wgslModule(REFLECTION_BILATERAL_WGSL), ['bilateralRadius'], {
+  }>(wgslModule(REFLECTION_BILATERAL_WGSL, BILATERAL_HIT_NOISY_LIT), ['bilateralRadius'], {
     // The hit lighting's switches and mode word (`translucent.zw`): none by default.
     reflectionView: { slab, spread: [8, 8, 0, 2], translucent: [0, 0, ...lit] },
     temporalIn: {},
