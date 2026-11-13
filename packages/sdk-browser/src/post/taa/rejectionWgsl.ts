@@ -563,7 +563,9 @@ const entryText = (
  * last rows (`rejectionNetworkWgsl.ts`): the same values.
  *
  * `reduced`: the translucency was drawn smaller than the image, read bilinear through the size it was drawn at
- * (`layersRead`); else the program is the same text it is without that read.
+ * (`layersRead`); else the program compiles no bilinear read of it. The vector the history follows
+ * reads it at the texel alone (`layersShareAt`): the layers' motion is drawn only where the layers are
+ * drawn at the image's size (`drawLayerMotion`).
  */
 export const rejectShadingShader = (
   guideFormat: GPUTextureFormat,

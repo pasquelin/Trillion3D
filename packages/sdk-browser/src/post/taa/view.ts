@@ -286,7 +286,7 @@ function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: Tempor
 /**
  * The pass's uniform for this frame (`TaaView`, `bindingsWgsl.ts`): both matrices at the eye, the
  * display grid the history has, whether the history describes nothing (a cut), the display layers'
- * history holds the last image's (`layers`), a placement moved (`moved`), the `render` grid the frame
+ * history holds the last image's (`layersKept`), a placement moved (`moved`), the `render` grid the frame
  * was drawn in, its jitter and its rank, the shading history's draw index (`draws`), the eye — and in doubles — and whether a GPU deformation moved (`deformed`);
  * the ratio of the pre-exposures of this image and the last (`preExposureRatio`); the flicker rates for a frame `frameIntervalMs` long; what the resolve outputs in place
  * of the accumulated colour (`output`, `taaViewCode`); the camera's parallax since the last image; the blend factor a whole shading history takes the image at (`temporalHistorySampleCount`); the
@@ -309,7 +309,7 @@ export function writeTaaView(
   display: readonly number[],
   analysisGrid: readonly number[],
   moved: boolean,
-  layers = false,
+  layersKept = false,
   deformed = false,
   frameIntervalMs: number | null = null,
   output = 0,
@@ -330,7 +330,7 @@ export function writeTaaView(
   writeHistory(state, render, display, pre, cam.eye, history)
   // A view cut or no history yet: every history is off screen, the image taken whole.
   packed[T.params] = state.hasHistory ? 0 : 1
-  packed[T.params + 1] = layers ? 1 : 0
+  packed[T.params + 1] = layersKept ? 1 : 0
   packed[T.params + 2] = moved ? 1 : 0
   packed[T.params + 3] = output
   writeGrid(packed, T.render, render)
