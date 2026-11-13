@@ -47,6 +47,7 @@ test("a window reads the loop's totals gained over its own frames, and the pace 
     heldSubmitMs: 4,
     answerMs: null,
     answerLateMs: null,
+    untimedMs: null,
   })
   assert.deepEqual(
     [paced!.spacing, paced!.spacingLow, paced!.spacingHigh, paced!.delay, paced!.lateShare],
@@ -84,6 +85,25 @@ test("the device's answers, and how late they came after their image's GPU work 
   reader.close()
   assert.deepEqual([cadence!.answerMs!.n, cadence!.answerMs!.mean], [2, 16.75])
   assert.deepEqual([cadence!.answerLateMs!.n, cadence!.answerLateMs!.mean.toFixed(2)], [1, '2.60'])
+})
+
+test("the device's own time before the images queued behind the one before, and the pace's reading of it", () => {
+  const { rt, time } = timedSession()
+  const reader = openTime(time),
+    session = rt.timing.timeSession
+  frameOf(rt)
+  // Queued behind the image before: 0.5 ms of the device's own between them.
+  const round = () => rt.timing.round
+  fileGpuSample(time, session, 0, { ...mainSample(1, 15), round: round(), untimedMs: 0.5 })
+  rt.views.main.scale.pace.reading.untimed = 0.6
+  frameOf(rt)
+  // Begun on a device that may have waited for it: no such time.
+  fileGpuSample(time, session, 0, { ...mainSample(2, 15), round: round(), untimedMs: null })
+  frameOf(rt)
+  const { cadence } = reader.read()!
+  reader.close()
+  assert.deepEqual([cadence!.untimedMs!.n, cadence!.untimedMs!.mean], [1, 0.5])
+  assert.equal(cadence!.pace!.reading.untimed, 0.6, 'what the law weighs a whole spacing on')
 })
 
 test('a window across two sessions counts nothing: their totals are two loops', () => {

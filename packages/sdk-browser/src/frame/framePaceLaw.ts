@@ -11,6 +11,10 @@ export const FRAME_MARGIN_MS = 1
 /** What an image's present takes the device, ms: the display colour copied onto the canvas, one
  *  full-screen pass. The margin holds the presents of four images queued on one another. */
 const PRESENT_MS = 0.25
+/** What a frame takes the device beside its timed work, ms: its present, or more where the gaps
+ *  between chained images read more (`Reading.untimed`: presents, the queue's writes and copies,
+ *  work nobody timed); its present unread — the law as it was before the device was read. */
+const besideOf = (r: Reading) => (r.untimed > PRESENT_MS ? r.untimed : PRESENT_MS)
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
 /** Whether `room` ms falls short of `need` by more than `ROUNDING_MS`: a refresh measured a last
@@ -111,7 +115,7 @@ function leastIn(
   margin: number,
   slotted: boolean,
 ) {
-  const least = Math.max(1, (r.work + Math.max(margin, PRESENT_MS) - ROUNDING_MS) / period)
+  const least = Math.max(1, (r.work + Math.max(margin, besideOf(r)) - ROUNDING_MS) / period)
   if (held) return heldIn(delay, least, r, period, margin, slotted)
   const n = delay - 1
   if (slotted && fits(r, n, period)) {
@@ -132,15 +136,19 @@ function leastIn(
  * image ending `room` ms before its slot with `margin` to spare (`spareOf`), whatever a fraction's
  * least asks a frame (`leastIn`). Its intervals are all one length: no run of short intervals waits
  * for a long one to pay it back, the margin a fraction's frame gives back for (`windows`). Each frame
- * gives back what `w` refreshes leave over its work and its present, `give`; a run of `j` frames
- * read high owes `√j · (high − mean)` over their means (`chained`), and `√j · h − j · give` is at
- * most `h² / 4·give` over every run: held where that and the spare fit the room. None where nothing
- * is given back. 16.1 ms at 120 Hz: two refreshes give back 0.32 ms a frame, 1 ms refused them.
+ * gives back what `w` refreshes leave over its work and what it takes the device beside it — its
+ * present, or the device's own time the gaps between chained images read (`besideOf`) —, `give`; a
+ * run of `j` frames read high owes `√j · (high − mean)` over their means (`chained`), and `√j · h −
+ * j · give` is at most `h² / 4·give` over every run: held where that and the spare fit the room.
+ * None where nothing is given back. 16.1 ms at 120 Hz: two refreshes give back 0.32 ms a frame
+ * where only its present is known, 1 ms refused them; a device read at 0.4 ms beside each image
+ * gives back 0.17.
  */
 function wholeHolds(w: number, r: Reading, room: number, period: number, margin: number) {
-  const give = w * period - r.gpuMean - PRESENT_MS + ROUNDING_MS,
+  const beside = besideOf(r),
+    give = w * period - r.gpuMean - beside + ROUNDING_MS,
     h = r.gpu - r.gpuMean
-  if (!(give > 0) || lacks(w * period, r.work + PRESENT_MS)) return false
+  if (!(give > 0) || lacks(w * period, r.work + beside)) return false
   return !lacks(room, (h * h) / (4 * give) + spareOf(0, margin))
 }
 
@@ -290,9 +298,10 @@ export function refusalOf(
     needMs,
     haveMs,
   })
-  const own = r.work + FRAME_MARGIN_MS
-  // Past the refreshes with the margin, and with the present alone that a whole spacing asks.
-  if (lacks(have, own) && lacks(have, r.work + PRESENT_MS)) return said('mean', own, have)
+  const beside = besideOf(r),
+    own = r.work + Math.max(FRAME_MARGIN_MS, beside)
+  // Past the refreshes with the margin, and with what a whole spacing asks beside each frame.
+  if (lacks(have, own) && lacks(have, r.work + beside)) return said('mean', own, have)
   if (!fits(r, refreshes, period)) return said('script', r.cpuMean, have)
   const late = lateBy(r, refreshes, period),
     spare = spareOf(0, FRAME_MARGIN_MS),

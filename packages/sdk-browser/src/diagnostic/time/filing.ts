@@ -174,6 +174,7 @@ export function fileGpuSample(
     frame[joined + FRAME_WORD.gpuMs] = ms
     frame[joined + FRAME_WORD.idleMs] = sample.idleBetweenMs ?? Number.NaN
     frame[joined + FRAME_WORD.idleSpans] = sample.idleSpans ?? 0
+    frame[joined + FRAME_WORD.untimedMs] = sample.untimedMs ?? Number.NaN
   }
   time.selfMs += msSince(started)
   time.selfSteps++
