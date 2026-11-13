@@ -133,8 +133,9 @@ type CoverOptions = {
  * roots from open, and each held cell the roots it alone needs. A page joins the cover with its
  * first holder — kept, out of what the cut asks the budget for (`requested.cover`), its streaming
  * page counted in `covered` — and leaves it with its last. The session's pages are loaded at open
- * (`../../frame/loop/bootstrap.ts`); a page a later holder brings is `missing` until the pool holds it,
- * and each update loads it before any page it streams (`queue.ts`).
+ * (`../../frame/loop/bootstrap.ts`); a page a later holder brings, or one the opening found no place
+ * for (`lack`), is `missing` until the pool holds it, and each update loads it before any page it
+ * streams (`queue.ts`).
  */
 export function createCoverHolders(options: CoverOptions) {
   const { holders } = options
@@ -153,6 +154,14 @@ export function createCoverHolders(options: CoverOptions) {
       let moved = false
       for (const page of pages) moved = (held ? joinCover(c, page) : leaveCover(c, page)) || moved
       return moved
+    },
+    /** `pages` of the cover the pool lacks after all — the opening found no place for them
+     *  (`../pages/pool/noPlace.ts`) —: missing from now on, loaded as a later holder's are. */
+    lack(pages: readonly PageRec[]) {
+      for (const page of pages) {
+        const key = options.keyOf(page)
+        if (holders[key] > 0) c.lacking.add(key, page)
+      }
     },
     /** The pages a later holder brought into the cover that the pool lacks, as `holds` says, by
      *  `rank` when given (the lowest first): those it holds leave the list. A list of its own,
