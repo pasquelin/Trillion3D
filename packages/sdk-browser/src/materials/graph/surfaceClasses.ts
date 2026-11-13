@@ -35,7 +35,10 @@ export interface GraphClass {
   readonly key: number
   /** The features the class's pipeline is compiled with (`materialClassKey`). */
   readonly features: number
-  readonly program: SurfaceProgram
+  /** Its program as its pipelines read it, never the graph of the surface that first asked: a
+   *  class is the page's, kept past the session of that graph, whose textures and material the
+   *  graph names. */
+  readonly program: Pick<SurfaceProgram, 'kind' | 'compiled' | 'id'>
   /** The census a class stopped being worn at, none while it is. */
   released?: number
 }
@@ -129,7 +132,12 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
     inner?.delete(reused.features)
     if (!inner?.size) byProgram.delete(reusedText)
   }
-  const made: GraphClass = { key: FEATURE_CLASS_KEYS + slot, features, program }
+  const { kind, compiled, id } = program
+  const made: GraphClass = {
+    key: FEATURE_CLASS_KEYS + slot,
+    features,
+    program: { kind, compiled, id },
+  }
   const byFeatures = byProgram.get(text) ?? new Map<number, GraphClass>()
   byFeatures.set(features, made)
   byProgram.set(text, byFeatures)

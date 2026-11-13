@@ -103,10 +103,7 @@ test('a texture input reads the texture object a call wires, and refuses a numbe
   g.output('emissive', g.call(fn, { t: g.textureObject(map) }).rgb)
   const program = compiled(g)
   assert.ok(program.uses.textures)
-  assert.deepEqual(
-    program.slots.textures.map((slot) => slot.texture),
-    [map],
-  )
+  assert.deepEqual(program.slots.current(g), [map])
   const wrong = material.graph('surface')
   wrong.output('emissive', wrong.call(fn, { t: wrong.constant(1) }).rgb)
   assert.match(refusal(wrong).message, /function input 't' takes a texture/)

@@ -45,18 +45,21 @@ const blendedSurface = (mat: MaterialSurface) =>
 /** What a surface brings to its rows, read ahead of them (`readAhead`): its row — the one row
  *  ahead, which `summarize` hands the surface, taking its former row for the next read, so no row
  *  is copied —, and its flags and its resolve class as a row without geometry has them
- *  (`rowFlags`). One object, refilled by each read: valid until the next. */
-const AHEAD = { row: emptySurfaceRow(), flags: 0, classKey: 0 }
-export type Ahead = typeof AHEAD
+ *  (`rowFlags`). One object a table (`MaterialRecords.ahead`), refilled by each read: valid until
+ *  the next. The table's own, not the module's: its row names the program of the last surface read
+ *  (`SurfaceRow.graph`), its world's graph and textures with it, which a closed session lets go. */
+export const aheadRecord = () => ({ row: emptySurfaceRow(), flags: 0, classKey: 0 })
+export type Ahead = ReturnType<typeof aheadRecord>
 
-/** What `mat` brings to its rows now, read ahead of them into the one row ahead (`AHEAD`): what
- *  the table compares with what its rows wear before it lets them take it (`materialHold.ts`). */
-export function readAhead(mat: MaterialSurface, layers: MaterialLayers): Readonly<Ahead> {
-  const row = surfaceRow(mat, layers, AHEAD.row),
+/** What `mat` brings to its rows now, read ahead of them into the table's one row ahead
+ *  (`ahead`): what the table compares with what its rows wear before it lets them take it
+ *  (`materialHold.ts`). */
+export function readAhead(ahead: Ahead, mat: MaterialSurface, layers: MaterialLayers): Ahead {
+  const row = surfaceRow(mat, layers, ahead.row),
     { flags, classKey } = rowFlags(row, undefined, layers.textures)
-  AHEAD.flags = flags
-  AHEAD.classKey = classKey
-  return AHEAD
+  ahead.flags = flags
+  ahead.classKey = classKey
+  return ahead
 }
 
 /** Whether what a surface brings to its rows, read ahead (`ahead`), may draw them under another
@@ -87,7 +90,7 @@ export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
 export function summarize(
   seen: SurfaceSeen,
   mat: MaterialSurface,
-  ahead: Readonly<Ahead>,
+  ahead: Ahead,
   changed: boolean,
   first: boolean,
 ) {
@@ -96,7 +99,7 @@ export function summarize(
     facts = factsOf(mat)
   const worn = seen.row
   seen.row = row
-  AHEAD.row = worn
+  ahead.row = worn
   const moved =
     !first &&
     (flags !== seen.flags ||
