@@ -40,6 +40,7 @@ type Pixel = {
   rough?: number
   none?: boolean
   aside?: boolean
+  sky?: number[]
 }
 
 const words = shaderRun<{
@@ -85,7 +86,7 @@ const written = (p: Pixel) => ({
         words.packLight([p.light, p.light, p.light]),
         words.packLight([p.rough ?? 0, p.rough ?? 0, p.rough ?? 0]),
         words.packLight([p.light, p.light, p.light]),
-        words.spBentPack([0, p.occlusion, 0]),
+        words.spBentPack((p.sky ?? [0, 1, 0]).map((c) => c * p.occlusion)),
       ],
   shading: [
     words.spShadingPack(p.N ?? [0, 1, 0], p.foliage ?? false),
@@ -144,6 +145,10 @@ function filterOf(
     whole = false,
     flags = 0,
     exposure = 1,
+    preExposure = 1,
+    bentNormal = true,
+    tile = 16,
+    tap,
   }: {
     material?: (t: number[]) => number[]
     filtered?: Texture
@@ -151,15 +156,19 @@ function filterOf(
     whole?: boolean
     flags?: number
     exposure?: number
+    preExposure?: number
+    bentNormal?: boolean
+    tile?: number
+    tap?: (k: number, taps: number) => number[]
   } = {},
 ) {
   const youngMarks = new Array<number>(64).fill(0)
   youngMarks[2 * 8 + 2] = 1
   const { youngFilter } = shaderRun<{
     youngFilter: (wg: number[], groups: number[], local: number[]) => void
-  }>(youngShader(true), ['youngFilter'], {
-    sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0], mode: [0, 0, flags, 0], frames: [0, 0, 0, 0], foliage: [0.7, 1, 0, 1] },
-    view: { preExposure: [1, 0, 0, 0], lightParams: [0, 0, 0, exposure] },
+  }>(youngShader(bentNormal), ['youngFilter'], {
+    sp: { size: [64, 64, tile, 0], counts: [LONGEST, 0, 0, 0], mode: [0, 0, flags, 0], frames: [0, 0, 0, 0], foliage: [0.7, 1, 0, 1] },
+    view: { preExposure: [preExposure, 0, 0, 0], lightParams: [0, 0, 0, exposure] },
     youngTiles: { x: 1, y: 1, one: 1, count: 1, entries: [2 | (2 << 16)] },
     youngMarks,
     wordsIn: field.words,
@@ -173,11 +182,13 @@ function filterOf(
     ...(material && { spMaterialOf: material }),
     blueNoiseScalar: () => 0.5,
     blueNoiseVec2: () => [0, 0],
-    // The disc's taps on a ring at 0.9 of the radius.
-    reflectionReuseTap: (k: number, taps: number) => [
-      0.9 * Math.cos((2 * Math.PI * k) / taps),
-      0.9 * Math.sin((2 * Math.PI * k) / taps),
-    ],
+    // The disc's taps on a ring at 0.9 of the radius, unless the test places them.
+    reflectionReuseTap:
+      tap ??
+      ((k: number, taps: number) => [
+        0.9 * Math.cos((2 * Math.PI * k) / taps),
+        0.9 * Math.sin((2 * Math.PI * k) / taps),
+      ]),
     ...texels,
   })
   const locals = whole
@@ -193,8 +204,13 @@ function filterOf(
 /** The young history's filter run over a field whose pixel `AT` is `own` and every other `other` (or `other` of the texel), the material's
  *  occlusion `material` of a texel (none unless named): the words it stores at the pixel (`stored`, none where it leaves the temporal pass's),
  *  the history's words it sets aside there, and the young tiles' marks it leaves. */
-function filterField(own: Pixel, other: Pixel | ((t: number[]) => Pixel), material?: (t: number[]) => number[]) {
-  const { filtered, aside, youngMarks } = filterOf(fieldOf(own, other), { material })
+function filterField(
+  own: Pixel,
+  other: Pixel | ((t: number[]) => Pixel),
+  material?: (t: number[]) => number[],
+  options: Parameters<typeof filterOf>[1] = {},
+) {
+  const { filtered, aside, youngMarks } = filterOf(fieldOf(own, other), { material, ...options })
   const stored = filtered.at(AT)
   return {
     stored,
@@ -203,6 +219,7 @@ function filterField(own: Pixel, other: Pixel | ((t: number[]) => Pixel), materi
     light: stored && words.unpackLight(stored[0])[0],
     occlusion: stored && words.spBentUnpack(stored[3])[3],
     rough: stored && words.unpackLight(stored[1])[0],
+    sky: stored && words.spBentUnpack(stored[3]),
   }
 }
 
@@ -227,6 +244,14 @@ function copyOver(shading: Texture, source: Texture, target: Texture, tiles: num
 
 const near = (a: number | undefined, b: number, what: string, within = 3e-3) =>
   assert.ok(a !== undefined && Math.abs(a - b) <= within, `${what}: ${a} against ${b}`)
+
+/** The mean of lights by their weights, tonemapped by `heavy` (how young, times the exposure) and back, as the filter takes it. */
+const blend = (samples: [number, number][], heavy: number) => {
+  const m =
+    samples.reduce((sum, [c, w]) => sum + (w * c) / (1 + heavy * c), 0) /
+    samples.reduce((sum, [, w]) => sum + w, 0)
+  return m / (1 - heavy * m)
+}
 
 /** Sixteen neighbours on the pixel's plane, each of `n` frames, weigh one each: the tonemapped mean of the pixel's light and theirs. */
 const mean = (own: number, theirs: number, ownWeight: number, taps: number) => {
@@ -518,4 +543,53 @@ test('the young history’s one law: the weighted tonemap and back, the fade, th
   assert.deepEqual([0, 1, 3, 7].map((n) => run.youngTaps(16, 4, n)), [16, 8, 4, 4])
   near(run.edgeWeight(-5000, 0, 0.5), 0.25, 'on the plane: the agreement squared', 1e-6)
   near(run.edgeWeight(-5000, 0.01, 1), Math.SQRT1_2, '2^(scale · away²)', 1e-6)
+})
+
+test('the light is averaged tonemapped by how young it is at the image’s exposure: one bright pixel lights its dim neighbours little', () => {
+  const seen = filterField({ light: 4, occlusion: 0.9, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0 }, undefined, {
+    preExposure: 4,
+  })
+  // The plain mean would be 0.47, the tonemap at an exposure of one 0.31.
+  near(seen.light, blend([[4, 1], [0.25, 16]], 4), 'tonemapped at the exposure', 0.006)
+})
+
+test('the open sky’s direction, with the bent normal, is its neighbours’ weighed sum; without it the pixel’s own', () => {
+  const own = { light: 1, occlusion: 0.9, frames: 0 }
+  const tilted = { light: 0.5, occlusion: 0.5, frames: 0, sky: [0.6, 0.8, 0] }
+  // Its own (0, 0.9, 0) and sixteen (0.3, 0.4, 0), each with its amount: (4.8, 7.3, 0) over 17, an amount of 8.9 / 17.
+  const bent = filterField(own, tilted).sky!
+  near(bent[0], 4.8 / Math.hypot(4.8, 7.3), 'the weighed sum’s direction', 0.01)
+  near(bent[3], 8.9 / 17, 'its amount', 0.003)
+  const plain = filterField(own, tilted, undefined, { bentNormal: false }).sky!
+  near(plain[0], 0, 'the level without the bent normal keeps the pixel’s own', 0.01)
+  near(plain[3], 8.9 / 17, 'and the same amount', 0.003)
+})
+
+test('an occlusion younger than the light is read over the occlusion’s footprint, each neighbour by the images its occlusion holds', () => {
+  const own = { light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 0 }
+  const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 8, occlusionFrames: 2 })
+  assert.equal(seen.stored![0], written(own).word[0], 'the settled light kept as written')
+  // Sixteen taps (the younger count's), each of three samples, against the pixel's one.
+  near(seen.occlusion, (0.9 + 16 * 3 * 0.5) / 49, 'sixteen neighbours of three samples each', 0.003)
+})
+
+test('the light reads no neighbour past its own footprint, though the occlusion’s younger one reaches further', () => {
+  // Light of two images: a radius of 16 / √3, under the taps at 0.9 · 16 the occlusion of none reads.
+  const seen = filterField(
+    { light: 1, occlusion: 0.9, frames: 2, occlusionFrames: 0 },
+    { light: 0.25, occlusion: 0.5, frames: 0 },
+  )
+  near(seen.light, 1, 'its own light alone', 0.01)
+})
+
+test('a neighbour whose normal lies half the half angle away weighs a quarter: (1 − angle / half angle)²', () => {
+  const N = [Math.sin(0.5), Math.cos(0.5), 0]
+  const seen = filterField({ light: 1, occlusion: 0.9, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0, N })
+  near(seen.light, blend([[1, 1], [0.25, 16 * 0.25]], 1), 'sixteen neighbours at a quarter each', 0.01)
+})
+
+test('a pixel that holds its own keeps its rough specular word as written: it is its lobe’s', () => {
+  const own = { light: 1, occlusion: 0.9, frames: 0, rough: 0.5 }
+  const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 })
+  assert.equal(seen.stored![1], written(own).word[1])
 })
