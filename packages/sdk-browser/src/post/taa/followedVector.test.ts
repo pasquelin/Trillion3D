@@ -190,3 +190,15 @@ test('the motion view shows how far the vector the history follows moves a pixel
   assert.equal(+motion([1, 0, 0, 0]).toFixed(6), 0.5, "the cabin's 8 pixels of 16")
   assert.ok(motion([0, 0, 0, 0]) < 0.01, 'where nothing moves, the still background')
 })
+
+test('the vector followed reads the translucency at the texel itself, the layers drawn at the image size alone drawing a motion', () => {
+  // The layers' motion pass draws nothing where the layers are drawn smaller (`drawLayerMotion`), so
+  // a program that is not of those layers compiles no bilinear read of them, the reprojection's included.
+  for (const text of [
+    wgslSource(reprojectShader('rgba16float')),
+    wgslSource(rejectShadingShader('rgba8unorm')),
+  ]) {
+    assert.doesNotMatch(text, /reducedLayersAt/)
+    assert.match(text, /fn layersShareAt\(n:vec2i\)->f32\{return translucencyRatio\(textureLoad\(current,n,0\)\.rgb,loadHeld\(translucency,n\)\);\}/)
+  }
+})
