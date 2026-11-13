@@ -10,9 +10,23 @@ import {
   readEvery,
   readWindows,
   shotFrames,
+  strided,
   windowFrames,
   withPlans,
 } from './shots.ts'
+import { readStride } from './ghostOptions.ts'
+
+test("a play at several display intervals a frame captures the plan's instants that fall on its frames (#1598)", () => {
+  assert.deepEqual(strided([9, 10, 11, 12, 15, 30], 3), [9, 12, 15, 30])
+  assert.deepEqual(strided([9, 10], 1), [9, 10])
+  assert.equal(strided(null, 3), null)
+  assert.throws(() => strided([10, 11], 3), /^Error: BENCH_GHOST_STEP: none of the frames 10, 11/)
+  assert.equal(readStride(undefined, 'aa'), 1)
+  assert.equal(readStride('25', 'aa'), 3)
+  assert.equal(readStride('16.67', 'judged'), 2)
+  assert.throws(() => readStride('20', 'aa'), /^Error: BENCH_GHOST_STEP: --step-ms 20: a whole number/)
+  assert.throws(() => readStride('25', 'reference'), /references are drawn at the display's step/)
+})
 
 test('a window starting at k is frames k − 1 to k + 8', () => {
   assert.deepEqual(windowFrames(30), [29, 30, 31, 32, 33, 34, 35, 36, 37, 38])
