@@ -68,6 +68,30 @@ export function frameStartInto(into: Float64Array) {
   into[0] = cpuNow()
 }
 
+/** 1 while the loop draws its frame (`drawsLoopFrame`), else 0: a typed slot, as `drawnTick`. */
+const looping = new Uint8Array(1)
+
+/** `draw` run as the loop's frame (`schedule/frameScheduler.ts`), in its tick's callback or in the
+ *  task after that tick's rendering update: its work dated from its tick (`loopTickInto`). */
+export function drawsLoopFrame(draw: () => void) {
+  looping[0] = 1
+  try {
+    draw()
+  } finally {
+    looping[0] = 0
+  }
+}
+
+/** The tick the loop's frame drawing now was given for (`frameStart`), ms, in `into[0]`: its work
+ *  waits from that tick — the page's callbacks before its own, and the rendering update where it is
+ *  drawn after it — before it begins. NaN for a frame drawn outside the loop, whose clock's frame
+ *  time may be long past (a browser holds it from one rendering update to the next): its work
+ *  waits for nothing. */
+export function loopTickInto(into: Float64Array) {
+  if (looping[0] === 1) frameStartInto(into)
+  else into[0] = Number.NaN
+}
+
 /** A timer that never holds a Node process open on its own; a browser has no such notion. */
 export function later(report: () => void, delayMs: number) {
   const timer = setTimeout(report, delayMs)
