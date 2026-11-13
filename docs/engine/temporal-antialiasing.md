@@ -451,7 +451,8 @@ behind it. A pixel's history follows what its colour mostly is:
 
 - the scene the pixel shows: through a refracting layer, the texel the distortion's offsets moved
   the pixel to (`refractedTexel`, as the distortion's application reads them) — its vector, marks
-  and closest depth are read there;
+  and closest depth are read there, and the parallax test looks its occluders up where that surface
+  left its word, at that texel less its vector;
 - the motion the nearest layer over the pixel drew (`TaaInputs.layerMotion`, `rg16float` in render
   pixels), where that layer's light holds more than half of the pixel's perceptual luma
   (`translucencyRatio`) and its motion stands more than a 64th of a pixel apart from the scene's:
@@ -463,13 +464,34 @@ behind it. A pixel's history follows what its colour mostly is:
 The reprojection writes the vector in the field the history update reads; the shading analysis
 brings its histories along the same (`historyPlace`), and the `taa-motion` view shows in red how far
 it moves the pixel, in full from 16 render pixels an image. The uniform says which this image follows
-(`TaaView.layers`): the refraction where the distortion was drawn and the camera or a placement moved
-(`writeLayers`); the layers' motion where it was drawn. In an image where nothing moves both are 0 and
-every pass reads what it read before, nothing more loaded. Where followed: 8 bytes a texel for the
-distortion's offsets, 4 for the layer's motion, 16 for the translucency and the image where that
-motion stands apart, in the reprojection and again at the closest texel of each grid texel in the
-shading rejection.
+(`TaaView.layers`, `writeLayers`): the refraction where the distortion was drawn, the layers' motion
+where its pass drew it whole, both only on an image the velocity stage finds not still
+(`Velocity.still`: the camera, a placement, a deformation or the resources moved). On a still image
+both are 0 and every pass reads the dilated vector at the pixel, nothing more loaded.
 
-Not yet: no layer draws its own motion (the target stays a texel of none, the uniform's word 0), a
-particle draws none, and a reflection on a pane moves like the reflected scene, which neither motion
-describes.
+The layers' motion pass (`drawLayerMotion`, `layerMotion.ts`, `layerMotionWgsl.ts`) runs after the
+responsiveness marks, on an image where the temporal pass runs with a history, the layers are drawn
+at the image's size and the image is not still — a layer standing over a moving scene gives the
+history its own motion, none. Each blend program that does not sort its layers per pixel draws again,
+where a layer's opacity reaches a half, the step its fragment's point took since the last image, in
+render pixels, `y` down, without jitter (`fsBlendMoved`, `fsTransmitMoved`): the point taken to the
+last image's clip space by its item's matrix — the last view-projection times the world it stood at
+then times the inverse of its world now (`writeLayerMotions`), read at the item's rank the vertex
+carries in its fourth flat word (`ITEM_WORD`) — and to this one's by the view-projection. The target
+(`rg16float`) is cleared to none (`NO_LAYER_MOTION`) and blended so the nearest covering layer's motion
+stays. A motion the pass cannot tell is none: a deformed or offset item, one the history's image did
+not draw, a particle (the pools draw no motion), a layer sorted per pixel. There the history follows
+the scene and the layers' light is astray: the reactive mask of what moves with no vector of its own,
+by the share of the colour the layers add, none where no layer adds light.
+
+The target, 4 bytes a pixel at the targets' size, is counted in the frame's targets
+(`gpu.targetBytes`) and funded as it is made; one the budget refuses is not made, and the image
+follows the scene alone. It is freed with the frame's targets and once no layer is drawn or the
+temporal pass is off. Cost on a moving image: each layer's vertices and fragments drawn once more,
+each covered pixel writing 4 bytes blended; 64 bytes an item uploaded; in the reprojection, 4 bytes
+a texel for the layer's motion, 16 for the translucency and the image where that motion stands
+apart, 8 for the distortion's offsets where the refraction is followed — and
+again at the closest texel of each grid texel in the shading rejection.
+
+Open: a reflection on a pane moves like the reflected scene, which neither motion describes; a
+particle and a deformed layer are astray, not followed; the layers drawn smaller draw no motion.
