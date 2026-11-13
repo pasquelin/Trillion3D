@@ -1,7 +1,7 @@
 // The loop's own account of the device (`deviceAccount.ts`): when each image ends by the pace's
-// costs, how late the device's answers come past that end, and the images the device runs at a tick
-// — those whose end is to come, or every one awaited where the oldest is awaited past its end by
-// more than answers come.
+// costs, how late the device's answers come past that end — seen at ticks the browser gave on
+// time —, and the images the device runs at a tick — those whose end is to come, or every one
+// awaited where the oldest is awaited past its end by more than answers come.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -24,7 +24,7 @@ function image(a: DeviceAccount, k: number, answered: number, costs = COSTS, spa
   deviceTook(a, k * P, false)
   const running: number[] = []
   for (let t = k + 1; t <= k + answered; t++) {
-    readDevice(a, t < k + answered ? 1 : 0, t * P, spaced, costs)
+    readDevice(a, t < k + answered ? 1 : 0, t * P, P, spaced, costs)
     running.push(a.running)
   }
   return running
@@ -75,26 +75,39 @@ test('an image taken while the one before is awaited begins once the device ran 
   for (let base = 20; base < 60; base += 10) {
     // A at `base`, B a refresh later while A is awaited: B begins 17.8 ms after `base`, ends 34.1.
     deviceTook(a, base * P, false)
-    readDevice(a, 1, (base + 1) * P, true, COSTS)
+    readDevice(a, 1, (base + 1) * P, P, true, COSTS)
     deviceTook(a, (base + 1) * P, true)
-    for (let t = base + 2; t <= base + 3; t++) readDevice(a, 2, t * P, true, COSTS)
-    readDevice(a, 1, (base + 4) * P, true, COSTS)
+    for (let t = base + 2; t <= base + 3; t++) readDevice(a, 2, t * P, P, true, COSTS)
+    readDevice(a, 1, (base + 4) * P, P, true, COSTS)
     assert.equal(a.running, 1, 'B runs at 33.3 ms: it ends at 34.1, not at 26.3')
     // B's answer last seen awaited 24.2 ms past its end, as a device behind would make it.
-    for (let t = base + 5; t <= base + 7; t++) readDevice(a, 1, t * P, true, COSTS)
-    readDevice(a, 0, (base + 8) * P, true, COSTS)
+    for (let t = base + 5; t <= base + 7; t++) readDevice(a, 1, t * P, P, true, COSTS)
+    readDevice(a, 0, (base + 8) * P, P, true, COSTS)
   }
   assert.ok(Math.abs(a.lateness - 7) < 1e-9, `the answers' lateness ${a.lateness}`)
 })
 
+test('an answer seen awaited at a tick the browser gave a refresh late files no lateness from it: the main thread held that tick, and the answers with it', () => {
+  const a = createDeviceAccount()
+  for (let i = 0; i < 4; i++) {
+    // Seen awaited one and two refreshes on, then at the fourth, the third never given; answered
+    // at the fifth.
+    const k = 6 * i
+    deviceTook(a, k * P, false)
+    for (const t of [k + 1, k + 2, k + 4]) readDevice(a, 1, t * P, P, true, COSTS)
+    readDevice(a, 0, (k + 5) * P, P, true, COSTS)
+  }
+  assert.ok(Math.abs(a.lateness - (2 * P - 18)) < 1e-9, `seen at the second: ${a.lateness}`)
+})
+
 test('images the account never took, or more than it keeps, are on the device till their answers', () => {
   const a = createDeviceAccount()
-  readDevice(a, 2, 0, true, COSTS)
+  readDevice(a, 2, 0, P, true, COSTS)
   assert.equal(a.running, 2, 'a count raised by no image the device took')
   // Nine images, each on an idle device by its tick, all but the last ended by the account at 30.
   const many = sevenLate()
   for (let i = 0; i < 9; i++) deviceTook(many, (20 + i) * P, false)
-  readDevice(many, 9, 30 * P, true, COSTS)
+  readDevice(many, 9, 30 * P, P, true, COSTS)
   assert.equal(many.running, 9, 'nine awaited, eight kept')
 })
 
