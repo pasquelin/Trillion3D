@@ -320,7 +320,14 @@ any angle, the water kept; a rougher lobe's plane is its normal's, its threshold
 surface's. An occluder's or another surface's texel there is refused, and a pixel left with no history
 is young. Where the surface keeps no history the hit's is taken alone, never weighed against that one's
 black. A point within 1/256 of a pixel of a texel's centre (a still view) reads that texel alone, one
-load, not four; any other its four, bilinearly. History holds `reflectionMaxFramesAccumulated` images;
+load, not four, a read at rest; where that texel holds another surface (an edge the change of jitter
+moves the pixel across), the four round where the last image drew the point, still at rest — such a
+pixel lost its history at every image. Any other point reads its four, bilinearly. A history read at
+rest (a true mirror's but) holds the setting's images and 127 more (`REFLECTION_STILL_IMAGES`, the
+screen probes' own; the half floats hold their mean), and its box reaches three of its own deviations
+round the window's centre (`REFLECTION_REST_DEVIATIONS`, the deviation its second moment gives): the
+centre swings by no more image after image, so a still pixel converges to its mean, while a light that
+changes by more is held, its count cut, at once. History holds `reflectionMaxFramesAccumulated` images;
 at full resolution the short law, two widening to it with the traced top-layer roughness over 0.05
 (`reflectionHistoryLaw`). A near mirror's (0 < r < 0.05) hit whose motion
 is known (`temporalHitMotion`: still — its pixel's vector moves by the camera alone, or its ray met

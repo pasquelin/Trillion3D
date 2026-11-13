@@ -138,10 +138,13 @@ test('the vectors are read against the image just before alone, and the view tel
   assert.deepEqual([...words.slice(at, at + 4)], [0.25, -0.5, 0.125, 0.75])
 })
 
-test('a history is held within the neighbourhood alone: twice its extent for a reconstructed sample, never its own spread', () => {
+test('a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own scatter only where it was read at rest', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  assert.match(text, /let extent=window\.extent\*select\(1\.0,2\.0,reconstructed\);/)
-  assert.doesNotMatch(text, /extent=max\(/)
+  assert.match(text, /let extent=max\(window\.extent\*select\(1\.0,2\.0,reconstructed\),vec3f\(scatter\)\);/)
+  assert.match(
+    text,
+    /let scatter=select\(0\.0,REFLECTION_REST_DEVIATIONS\*sqrt\(max\(heldMoment-heldLuminance\*heldLuminance,0\.0\)\),rest\);/,
+  )
 })
 
 test('the history of the hit is read where a flat mirror shows the hit: its image across the mirror’s plane, a hit’s distance on along the pixel’s view ray, off the view’s axis and under either projection', () => {
