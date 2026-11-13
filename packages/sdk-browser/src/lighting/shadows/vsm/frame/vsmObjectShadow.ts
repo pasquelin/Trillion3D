@@ -6,14 +6,16 @@ import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { sunCount } from '../projection/projectionView.ts'
 import type { MaskContributor } from './maskContributors.ts'
 import type { VsmFrame } from './vsmProject.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The format of the capsule layers the one-pass projection reads (`capsuleLocalLayers`): a layer holds the square root of a light's share. */
 const LAYER_FORMAT: GPUTextureFormat = 'r8unorm'
 
 const lightRect = new Int32Array(4)
 
-/** The frame whose subjects the contributor reads back, set by `objectShadowContributor`. */
-let current: ObjectShadowFrame | undefined
+/** The frame whose subjects the contributor reads back, set by `objectShadowContributor`; let go at
+ *  a session's close. */
+const given = frameRecord({ current: undefined as ObjectShadowFrame | undefined })
 
 /**
  * The translucent object shadows of the local lights on the one-pass path, taken into the layers the projection reads where it packs a light's share, a
@@ -60,25 +62,26 @@ function encodeOnePassLocalObjectShadows(
 const contributor: MaskContributor = {
   // A local light's subjects read back into its layer of the per-light mask.
   local(encoder, light, layer, rect) {
-    if (current?.drawn && light.type !== 'directional')
-      current.projector.local(encoder, light.mapId, layer, rect, PER_LIGHT_MASK_FORMAT)
+    if (given.current?.drawn && light.type !== 'directional')
+      given.current.projector.local(encoder, light.mapId, layer, rect, PER_LIGHT_MASK_FORMAT)
   },
   onePassLayer(frame, encoder, lights, layers) {
-    if (current) encodeOnePassLocalObjectShadows(frame, encoder, current, lights, layers)
+    if (given.current)
+      encodeOnePassLocalObjectShadows(frame, encoder, given.current, lights, layers)
   },
   // The suns' subjects read back into their layers of the suns' mask, once the suns' projection is encoded.
   sun(encoder, lights, suns, sunMask) {
-    if (!current?.drawn) return
+    if (!given.current?.drawn) return
     for (let layer = 0; layer < suns; layer++)
-      current.projector.sun(encoder, lights[layer]!.mapId, sunMask)
+      given.current.projector.sun(encoder, lights[layer]!.mapId, sunMask)
   },
   get holdKey() {
-    return current ? objectShadowHoldKey(current) : 0
+    return given.current ? objectShadowHoldKey(given.current) : 0
   },
 }
 
 /** The contributor of the translucent object shadows of `translucent`, to register with the projector. */
 export function objectShadowContributor(translucent: ObjectShadowFrame): MaskContributor {
-  current = translucent
+  given.current = translucent
   return contributor
 }
