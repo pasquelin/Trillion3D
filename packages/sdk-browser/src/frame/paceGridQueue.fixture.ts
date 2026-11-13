@@ -10,8 +10,9 @@
 //   canvas itself; a present on its own is a submit too, `PRESENT_MS` of it.
 // - A canvas texture taken is handed to the display by the rendering update that follows the task
 //   that took it (`handOver`), and shown at the first refresh after that update once the work that
-//   wrote it has ended (`showAll`). Of two images ready by one refresh the later is shown and the
-//   earlier is never seen.
+//   wrote it has ended (`showAll`) — the first the display shows the page at: a browser that gives
+//   the page every other refresh may compose it at those alone (`Events.cap.onTicks`). Of two
+//   images ready by one refresh the later is shown and the earlier is never seen.
 // - THE BROWSER'S ORDER AT A TICK, as the loop draws (`schedule/frameScheduler.ts`,
 //   `tickInOrder`): the animation frame's callbacks — the loop's, then the page's: a frame still
 //   owed from the tick before drawn first, the slot's presents and a held frame's release
@@ -52,16 +53,22 @@ export function tickInOrder(rt: WebgpuPagesRuntime, update: () => void, draw: ()
   return true
 }
 
-/** A display: when each refresh comes, ms, and the timestamps the page's animation frame runs at
- *  for each. */
-export type Display = { vsyncs: Float64Array; ticks: readonly (readonly number[])[] }
+/** A display: when each refresh comes, ms, the timestamps the page's animation frame runs at for
+ *  each, and whether the display shows the page's images at each (`showAll`). */
+export type Display = {
+  vsyncs: Float64Array
+  ticks: readonly (readonly number[])[]
+  shows: readonly boolean[]
+}
 
 /** What a display does in a session, from `at` ms: refresh at `hz` (`rate`); give the page every
- *  `every`-th refresh only (`cap`, a browser capping the page's ticks); run one tick `by` ms late
- *  (`late`) or twice (`twice`); give no tick for `ms` (`hidden`, a hidden page). */
+ *  `every`-th refresh only (`cap`, a browser capping the page's ticks), and show its images at
+ *  those alone where `onTicks` (a browser composing the page at that rate too: the display shows
+ *  nothing new between them); run one tick `by` ms late (`late`) or twice (`twice`); give no tick
+ *  for `ms` (`hidden`, a hidden page). */
 export type Events = {
   rate?: { at: number; hz: number }
-  cap?: { at: number; every: number }
+  cap?: { at: number; every: number; onTicks?: boolean }
   late?: { at: number; by: number }
   twice?: { at: number }
   hidden?: { at: number; ms: number }
@@ -78,14 +85,17 @@ export function display(hz: number, seconds: number, events: Events = {}): Displ
     { cap, late, twice, hidden } = events,
     capped = from(cap?.at),
     lateAt = from(late?.at),
-    twiceAt = from(twice?.at)
+    twiceAt = from(twice?.at),
+    leftOut = (k: number) =>
+      cap !== undefined && capped >= 0 && k >= capped && (k - capped) % cap.every !== 0
   const ticks = times.map((t, k) => {
     if (hidden && t >= hidden.at && t < hidden.at + hidden.ms) return []
-    if (cap && capped >= 0 && k >= capped && (k - capped) % cap.every !== 0) return []
+    if (leftOut(k)) return []
     if (late && k === lateAt) return [t + late.by]
     return k === twiceAt ? [t, t] : [t]
   })
-  return { vsyncs: Float64Array.from(times), ticks }
+  const shows = times.map((_, k) => !(cap?.onTicks && leftOut(k)))
+  return { vsyncs: Float64Array.from(times), ticks, shows }
 }
 
 /** The display's period at refresh `k`, ms. */
@@ -226,12 +236,13 @@ export function dueOf(shots: readonly Shot[], due: number) {
 
 /** The refresh each image put on the canvas is shown at (`Shot.shown`): the first after the tick
  *  whose update hands it once its work and that update (`end`, which its hand-over raises) have
- *  come; of two ready by one refresh, the one put later is shown, the other never. */
-export function showAll(shots: readonly Shot[], vsyncs: Float64Array) {
+ *  come, and one the display shows the page at (`Display.shows`, every refresh where none is
+ *  given); of two ready by one refresh, the one put later is shown, the other never. */
+export function showAll(shots: readonly Shot[], vsyncs: Float64Array, shows?: readonly boolean[]) {
   const placed = shots.filter((shot) => shot.presents > 0).sort((a, b) => a.order - b.order)
   for (const shot of placed) {
     let v = shot.task + 1
-    while (v < vsyncs.length && vsyncs[v] < shot.end - 1e-9) v++
+    while (v < vsyncs.length && (vsyncs[v] < shot.end - 1e-9 || shows?.[v] === false)) v++
     shot.shown = v < vsyncs.length ? v : NaN
   }
   for (let j = 0; j + 1 < placed.length; j++)
