@@ -195,7 +195,7 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  let size=vec2i(sp.size.xy);
  for(var k=0u;k<wide.taps;k++){
   let offset=wide.radius*reflectionReuseTap(k,wide.taps,seed);
-  let tap=vec2i(vec2f(at)+offset+vec2f(0.5));
+  let tap=vec2i(floor(vec2f(at)+offset+vec2f(0.5)));
   if(any(tap<vec2i(0))||any(tap>=size)||all(tap==at)){continue;}
   sums=spYoungAdd(sums,spYoungTap(tap,length(offset),P,N,foliage,depth,light,shade,mine,deviation,occlusionFrames));
  }
