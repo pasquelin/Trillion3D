@@ -62,16 +62,16 @@ interface OitDraw {
 
 /** The pass that collects attaches no colour: the request in the second slot where the pipelines write it. */
 const collectTargets: (GPURenderPassColorAttachment | null)[] = [null, null]
-const COLLECT: GPURenderPassDescriptor = {
+const COLLECT: GPURenderPassDescriptor = frameRecord({
   label: OIT_COLLECT_PASS,
   colorAttachments: collectTargets,
   depthStencilAttachment: blendDepth,
-}
+})
 const combineColour = frameRecord(heldColour({ loadOp: 'load', storeOp: 'store' }))
-const COMBINE: GPURenderPassDescriptor = {
+const COMBINE: GPURenderPassDescriptor = frameRecord({
   label: OIT_COMBINE_PASS,
   colorAttachments: [combineColour],
-}
+})
 
 /** Whether the programs read the depth they test against from the packed table (`foldOitDepth`), the device sparing no texture for it. */
 const foldsDepth = (rt: WebgpuPagesRuntime) =>

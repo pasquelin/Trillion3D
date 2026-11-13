@@ -94,7 +94,10 @@ const inputs: {
   sampleCells: undefined,
 }
 
-/** What `inputs` holds of the lights outside an image: its own stand-ins, none of a session's store. */
+/** What `inputs` holds of the lights outside an image: its own stand-ins, none of a session's store.
+ *  Given back at each image's end with its GPU objects, not at a session's close: `inputs` is no frame
+ *  record (`frameRecord`), as it holds the stamped settings `resolved` as a part, which a rest would
+ *  empty while their stamp still vouches for them. */
 const NO_LIGHTS = { ...inputs.lights }
 
 /** The image the translucency volume's own samples are drawn for (`sampleCells`), set while `withVolume` runs. */
