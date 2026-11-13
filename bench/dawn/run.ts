@@ -151,17 +151,17 @@ const { plays, replayed } = await repeatPlays(
 const mergedPlays = mergePlays(plays, { replayed, slow: slowSegments(plays) })
 const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : mergedPlays
 // A ghost run's plays held to their references, or to each other; its kept frames beside the report.
-// The plays are over: the GPU is the machine's again, the bench lock given back, and the judging
-// runs on the CPU's threads (`judgeThreads`), said on a line a script can wait for.
+// The plays are over and the judging runs on the CPU's threads (`judgeThreads`), said on a line a
+// script can wait for. The bench lock is held until it ends: the judge takes every core but one,
+// and a measure that waits for the lock would run on a loaded CPU, its numbers void (#1598).
 const judging = options.ghost === 'judged' || options.ghost === 'aa'
 if (judging) {
-  releaseLock()
   const captures = judgedSegments(merged).reduce(
     (sum, { captures }) => sum + (captures[0]?.length ?? 0),
     0,
   )
   console.error(
-    `[bench] gpu free: the plays are over and the bench lock is given back; ${captures} captures judged on ${judgeThreads()} threads`,
+    `[bench] plays over: ${captures} captures judged on ${judgeThreads()} threads, the bench lock held until the judge ends`,
   )
 }
 const ghost = judging
@@ -178,6 +178,7 @@ const ghost = judging
       truths,
     )
   : null
+releaseLock()
 // Every pass's label read back to the engine's code: its file, line, function and shaders.
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))

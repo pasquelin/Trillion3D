@@ -1,9 +1,8 @@
 // The ghost judge's threads (#1598): a run's captures judged side by side (`judgeCapture`), one a
 // thread at a time, each result handed on in the captures' order as soon as it and every one before
 // it are in — the numbers are a capture's own, whichever thread judged it, so they are the same bit
-// for bit on one thread or twelve. A judge of 141 captures at 2634 × 1772 ran 8 s a map one after
-// the other in the run's own thread; it now runs on every core but the one that reads them.
-import { availableParallelism } from 'node:os'
+// for bit on one thread or twelve.
+import { availableParallelism, totalmem } from 'node:os'
 import { Worker } from 'node:worker_threads'
 import type { CaptureJob, CaptureResult } from './judgeJob.ts'
 
@@ -14,9 +13,24 @@ const THREAD = new URL('./judgeWorker.ts', import.meta.url)
  *  bounded by — a capture's maps and pictures are tens of megabytes. */
 const AHEAD = 2
 
-/** The threads a run judges on: `BENCH_JUDGE_THREADS`, else every core but one. */
-export const judgeThreads = (env: NodeJS.ProcessEnv = process.env) =>
-  Math.max(1, Math.floor(Number(env.BENCH_JUDGE_THREADS)) || availableParallelism() - 1)
+/** What a thread holds at once judging a capture of a 2634 × 1772 display: a reference and three
+ *  plays' pictures and their perceptual images, the maps, two depth views, the filters' scratch —
+ *  and the results waiting their turn (`AHEAD`). */
+const THREAD_BYTES = 0.85e9
+
+/** The threads a run judges on: `BENCH_JUDGE_THREADS`, else every core but one, as many as half the
+ *  machine's memory holds (`THREAD_BYTES` each) — the free memory a system reports leaves out what
+ *  it caches and would give back —, one at least. */
+export const judgeThreads = (
+  env: NodeJS.ProcessEnv = process.env,
+  cores = availableParallelism(),
+  memory = totalmem(),
+) =>
+  Math.max(
+    1,
+    Math.floor(Number(env.BENCH_JUDGE_THREADS)) ||
+      Math.min(cores - 1, Math.floor(memory / 2 / THREAD_BYTES)),
+  )
 
 /**
  * Judges `jobs` on `threads` threads and hands each result to `use` with its index, in the jobs'
@@ -55,7 +69,8 @@ export async function judgeInOrder(
       }
       for (const thread of pool) {
         thread.on('message', (answer: { at: number; result?: CaptureResult; error?: string }) => {
-          if (answer.error !== undefined) return reject(new Error(answer.error))
+          if (answer.error !== undefined)
+            return reject(new Error(`${jobs[answer.at]?.shot ?? 'a capture'}: ${answer.error}`))
           try {
             heard(thread, answer.at, answer.result!)
           } catch (thrown) {
