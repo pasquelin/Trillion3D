@@ -27,6 +27,7 @@ import { oldestPending } from '../../diagnostic/time/gpu/timingState.ts'
 import { createTimeline, type Timeline } from '../../diagnostic/time/gpu/timeline.ts'
 import type { GpuTiming } from '../../diagnostic/time/gpu/timing.ts'
 import { imageAtMs } from '../../diagnostic/time/imageClock.ts'
+import { accountOf, deviceTimed } from '../loop/deviceAccount.ts'
 
 /** The session's cadence (`../../diagnostic/time/gpu/cadence.ts`): it follows its world's readers
  *  of the frame's time and the page's debug mode, and asks, for the session's life, every image
@@ -110,10 +111,14 @@ const vsmMsOf = (sample: GpuTimingSample) => vsmRenderMs(sample) ?? NO_TIMING
  *  budget asks for them (`recordFrame` keeps 0 for one that does not). */
 function feedScale(rt: WebgpuPagesRuntime, sample: GpuTimingSample) {
   const { scale } = rt.views.main,
-    busy = sample.pairs.invalid === 0 ? sample.submittedMs : null
+    busy = sample.pairs.invalid === 0 ? sample.submittedMs : null,
+    gpu = busy === null ? null : busy + besideMs(rt)
   resolveSettingsInto(DYNAMIC_RESOLUTION_RULES, rt.context, scale.rules)
+  // The loop's account of the device, told what its image really ran (`../loop/deviceAccount.ts`).
+  if (gpu !== null && typeof sample.round === 'number')
+    deviceTimed(accountOf(rt.run), sample.round, gpu)
   scale.observe(
-    busy === null ? null : busy + besideMs(rt),
+    gpu,
     sample.renderScale as number,
     sample.scaleSteered !== false,
     edgeMsOf(sample),
