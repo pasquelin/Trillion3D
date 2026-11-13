@@ -136,7 +136,8 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
   castsShadowMaps?: false
   /** Whether it is a far-field object, which the primed depth pyramid draws; absent, it is not. */
   farField?: true
-  /** Its drawing order among see-through things. */
+  /** Which of two objects shows where their surfaces meet (`Object3D.renderOrder`): the greater is
+   *  laid last among see-through things and decals, and shows where two faces lie in one plane. */
   renderOrder: number
   /** The page's own data, as JSON. */
   userData: Record<string, unknown>
