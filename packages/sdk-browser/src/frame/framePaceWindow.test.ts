@@ -2,10 +2,11 @@
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
 // no rise —, none on a slope a spread hides, the slope of costs that rise, the slope of a rise
 // that begins after costs that held, read from where it began, no such slope at a step, and a
-// fall where they fall.
+// fall where they fall. And one cheaper cost among costs that hold moves nothing the pace reads of
+// them (`framePaceWindow.ts` `measure`, `errorOf`): their mean, their noise, their trend.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRing, push, slide } from './framePaceWindow.ts'
+import { createRing, errorOf, measure, push, slide, type Reading } from './framePaceWindow.ts'
 import { trendOf } from './framePaceTrend.ts'
 
 /** A ring of `count` costs filed `every` ms apart from `from` ms, the `j`-th `gpu(j)` ms: the rise
@@ -102,4 +103,34 @@ test('a step after costs that held reads no rise steeper than the step over half
       if (trend.slope > 4 / 1000) steep.push(`${at} ms: ${trend.slope} ms a ms`)
     }
   assert.deepEqual(steep, [], steep.join('\n'))
+})
+
+test('one cheaper cost among costs that hold moves neither their mean, nor their noise, nor their trend, wherever it is: 40 ms once among 43 at 60 Hz', () => {
+  // The pace grid's "60 Hz 43 ms spike 40": the dip read 42.93 ms, a noise of 0.2 ms and, as the
+  // costs came back from it, a rise — the held schedule at delay 4 refused for 3.08 refreshes.
+  const moved: string[] = [],
+    reading: Reading = {
+      work: 0,
+      gpuMean: 0,
+      gpu: 0,
+      cpuMean: 0,
+      cpu: 0,
+      gpuAt: 0,
+      gpuHighAt: 0,
+      untimed: Number.NaN,
+    },
+    trend = { slope: 0, falls: false, every: 0 }
+  for (let count = 5; count <= 48; count++)
+    for (let dip = 0; dip < count; dip++) {
+      const ring = createRing(),
+        cost = (j: number) => (j === dip ? 40 : 43)
+      for (let j = 0; j < count; j++) push(ring, j * 50, cost(j), cost(j))
+      measure(ring, 0, reading)
+      trendOf(ring, trend)
+      const noise = errorOf(ring),
+        read = `mean ${reading.gpuMean}, work ${reading.work}, noise ${noise}`
+      if (read !== 'mean 43, work 43, noise 0' || trend.slope !== 0 || trend.falls)
+        moved.push(`${count} costs, the ${dip}-th 40: ${read}, ${trend.slope}, ${trend.falls}`)
+    }
+  assert.deepEqual(moved, [], `${moved.length} moved:\n${moved.slice(0, 8).join('\n')}`)
 })

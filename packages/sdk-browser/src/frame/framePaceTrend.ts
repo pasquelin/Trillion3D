@@ -1,14 +1,22 @@
 // The rise the frame pace reads of the costs its window files (`framePaceWindow.ts`), and the
 // costs it carries to the frames to come (`framePace.ts` `comingOf`).
-import { CAPACITY, gpuOf, SURE, timeOf, type Reading, type Ring } from './framePaceWindow.ts'
+import {
+  CAPACITY,
+  gpuOf,
+  LOW_TRIM,
+  SURE,
+  timeOf,
+  type Reading,
+  type Ring,
+} from './framePaceWindow.ts'
 
 /** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none; whether they
  *  read a fall instead; and the longest time between two costs filed, ms. */
 export type Trend = { slope: number; falls: boolean; every: number }
 
-/** What a row of `sums` holds of the costs from one to the newest, the costliest left out: their
- *  count, their times and their GPU times (as `trendOf` reads them), the squares of each and their
- *  products. */
+/** What a row of `sums` holds of the costs from one to the newest, the costliest and the cheapest
+ *  left out: their count, their times and their GPU times (as `trendOf` reads them), the squares of
+ *  each and their products. */
 const COUNT = 0,
   T = 1,
   Y = 2,
@@ -26,10 +34,12 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
 
 /**
  * The rise of the ring's GPU times, into `trend`, where four costs are filed at least, the
- * costliest left out (one spike reads no rise), read from where it began. Three fits are weighed:
- * the least-squares line through them all; costs that held then rose — their mean before a cost
- * and a line from it on, the cost from the fourth oldest to the fourth newest —; and costs that
- * held then held at another level — their mean before a cost and their mean from it on, to the
+ * costliest left out and the cheapest too from `LOW_TRIM` on (one spike reads no rise, one dip no
+ * rise as the costs come back from it: 40 ms once among 43 at 60 Hz read as a line from it a rise
+ * the costs to come carried past the schedule they held), read from where it began. Three fits are
+ * weighed: the least-squares line through them all; costs that held then rose — their mean before
+ * a cost and a line from it on, the cost from the fourth oldest to the fourth newest —; and costs
+ * that held then held at another level — their mean before a cost and their mean from it on, to the
  * second newest —, each split where it leaves the least residual. Where the rise leaves less than
  * both others by more than `SURE`² times its own variance, the slope of its line is read, with the
  * standard error that variance gives it: a drift that begins at its steepest after costs that held
@@ -45,15 +55,21 @@ export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
   if (n < 4) return
   let top = 0,
+    low = n - 1,
     every = 0
   for (let j = 1; j < n; j++) {
     if (gpuOf(costs, j) > gpuOf(costs, top)) top = j
     every = Math.max(every, timeOf(costs, j) - timeOf(costs, j - 1))
   }
-  // GPU times from the lower of the newest two (one of them is no spike): costs equal but the
-  // costliest, left out, sum to none — read as they are, their sums would cancel to a rounding
-  // whose residual, clamped at 0, leaves a slope of that rounding with no error to pass.
-  fill(costs, top, Math.min(gpuOf(costs, n - 1), gpuOf(costs, n - 2)))
+  // The cheapest, the newest of equals — never the costliest, the oldest of equals.
+  for (let j = n - 2; j >= 0; j--) if (gpuOf(costs, j) < gpuOf(costs, low)) low = j
+  if (n < LOW_TRIM) low = -1
+  // GPU times from the newest left in: costs equal but those left out sum to none — read as they
+  // are, their sums would cancel to a rounding whose residual, clamped at 0, leaves a slope of that
+  // rounding with no error to pass.
+  let base = n - 1
+  while (base === top || base === low) base--
+  fill(costs, top, low, gpuOf(costs, base))
   const m = sums[COUNT],
     { slope, spread, residual } = line(0)
   let from = 0,
@@ -70,7 +86,7 @@ export function trendOf(costs: Ring, trend: Trend) {
   }
   let rise = slope,
     error = Math.sqrt(residual / (m - 2) / spread)
-  if (from > 0 && Math.min(residual, step) - least > SURE * SURE * (least / (m - 4))) {
+  if (from > 0 && m > 4 && Math.min(residual, step) - least > SURE * SURE * (least / (m - 4))) {
     const after = line(from)
     rise = after.slope
     error = Math.sqrt(least / (m - 4) / after.spread)
@@ -81,15 +97,15 @@ export function trendOf(costs: Ring, trend: Trend) {
 }
 
 /** `sums` of the ring's costs, in one pass from the newest: their times from the newest, their GPU
- *  times from `base`, the `top`-th left out. */
-function fill(costs: Ring, top: number, base: number) {
+ *  times from `base`, the `top`-th and the `low`-th left out (-1: none). */
+function fill(costs: Ring, top: number, low: number, base: number) {
   const n = costs.count,
     newest = timeOf(costs, n - 1)
   sums.fill(0, n * MOMENTS, (n + 1) * MOMENTS)
   for (let j = n - 1; j >= 0; j--) {
     const s = j * MOMENTS,
       next = s + MOMENTS
-    if (j === top) {
+    if (j === top || j === low) {
       sums.copyWithin(s, next, next + MOMENTS)
       continue
     }
