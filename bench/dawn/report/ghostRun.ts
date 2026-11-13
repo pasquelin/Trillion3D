@@ -26,6 +26,7 @@ import {
 } from './ghostJudge.ts'
 import { judgeThreads } from '../ghost/judgePool.ts'
 import { poseMismatches, refuseOtherWorlds } from '../truth/samePoses.ts'
+import { refuseOtherPhases } from '../capture/phase.ts'
 import { shotName, type TruthRecord } from '../truth/record.ts'
 import { spread } from './summary.ts'
 
@@ -146,6 +147,8 @@ export async function ghostBlock(
   const segments = judgedSegments(report)
   const held = run.mode === 'judged' ? references : null
   if (held) for (const { captures } of segments) refuseOtherWorlds(captures, held)
+  // Live plays drawn at two phases are refused by name before a capture is judged.
+  for (const { captures } of segments) refuseOtherPhases(captures)
   const keep = { folder: run.folder, name: shotName, count: KEPT_FRAMES }
   const { paths, stills, aa } = await judgeGhost(segments, held, keep, { threads, say })
   const numbers = ghostNumbersOf(paths, stills)
