@@ -55,3 +55,26 @@ test('a still image under the temporal pass starts the motion pipelines, so the 
   await pipelinesSettled(kit.device)
   assert.equal(image().followed, true, 'the first moving image follows the layers')
 })
+
+/** The last image's view-projection the fixture's temporal pass keeps: the identity. */
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+test("a still image keeps the items' worlds known where they are the history's image's, and leaves them unknown where a moving image drew no pass", () => {
+  // Drawn, still, drawn: the layer stood, its matrix the last view-projection alone.
+  const kept = layerMotionScene([layerAt(0)])
+  kept.image()
+  kept.image(COLOUR_ONLY, true)
+  assert.deepEqual([...kept.image().table!], IDENTITY, 'known across the still image')
+  // Drawn; the layer moves on an image that draws no pass (no layer in its colour view); still; drawn:
+  // the worlds kept are the first image's, two images behind — every motion unknown, zeros.
+  const behind = layerMotionScene([layerAt(0)])
+  behind.image()
+  behind.items[0].matrix.makeTranslation(2, 0, -5)
+  behind.image({ colour: -1, responsive: -1 })
+  behind.image(COLOUR_ONLY, true)
+  const table = behind.image().table!
+  assert.ok(
+    table.subarray(0, 16).every((v) => v === 0),
+    `told from a world two images old: ${[...table.subarray(0, 16)]}`,
+  )
+})
