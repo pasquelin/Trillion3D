@@ -1,7 +1,6 @@
-// The reflections' last filter (`bilateralTop`, run in JavaScript by `shaderRun`) on a field of neighbours the test
-// writes: when it filters, how a neighbour is weighed by its plane, its normal and its luminance, and the heavier
-// tonemap its samples take while the pixel's history is new. The history's texels are told by the functions that
-// read them (`texelRadiance`, `historyValid`, …), the surface by the ones that read the targets.
+// The reflections' last filter (`bilateralTop`, run in JavaScript by `shaderRun`) on a field of neighbours the test writes: when it
+// filters, how a neighbour is weighed by its plane, its normal and its luminance, and the young history's law — its reach, taps, fade
+// and heavier tonemap. The texels are told by the functions that read them (`texelRadiance`, …), the surface by the targets' readers.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -22,7 +21,8 @@ interface Field {
   rough?: number
   normal?: Vec3
   lift?: number
-  /** The images a history holds (`ReflectionView.denoise.x`), the disocclusion frames (`spread.w`). */
+  /** The images a history holds (`ReflectionView.denoise.x`), the disocclusion frames (`spread.w`, the least a young history
+   *  is settled at; zero turns the young filter off). */
   frames?: number
   disocclusion?: number
   /** One tap of the disc for every neighbour, instead of the ring round the pixel, and the texels the neighbours are read at. */
@@ -167,20 +167,42 @@ test('a neighbour is the pixel plus the tap’s offset and a half, cut to a whol
   )
 })
 
-test('the neighbours read are the taps of the setting raised by the disocclusion and rounded by half: 4 to 8 at 0.4 is 5.6, six', () => {
-  const read: number[][] = []
-  // Two frames of disocclusion and 1.2 images held: a disocclusion of 0.4.
-  filtered({ own: history(0.5, 0, 1.2), other: history(2, 0, 12), read })
-  assert.equal(read.length, 6)
+test('the neighbours read are the setting’s, twice as many over the images plus one while young, never fewer: eight at none, six at half an image, four from one on', () => {
+  const read = (count: number) => {
+    const taps: number[][] = []
+    filtered({ own: history(0.5, 0, count), other: history(2, 0, 12), read: taps })
+    return taps.length
+  }
+  assert.deepEqual([read(0), read(0.5), read(1), read(3)], [8, 6, 4, 4])
 })
 
-test('a near mirror new to the screen is filtered over a pixel, though its lobe spans under one: a roughness of 0.03, one image held, its hit 20 m on', () => {
-  // The material's 0.03 drawn toward a mirror by the bias 0.1, as the rays are: 0.03 · 0.3² · (3 − 0.6), a lobe 3 r² wide,
-  // under an eighth of a pixel whatever its hit. One image of two disocclusion frames, half new: six neighbours, each
-  // weighed whole by plane and normal and half by luminance, in the tonemap c / (1 + c / 2): (0.4 + 6 · 0.5 · 1) / 4 = 0.85,
-  // turned back 0.85 / (1 − 0.425).
+test('a near mirror new to the screen is filtered over the young reach, though its lobe spans under a pixel: a roughness of 0.03, one image held, its hit 20 m on', () => {
+  // The material's 0.03 drawn toward a mirror as the rays are, 0.03 · 0.3² · (3 − 0.6): a lobe under an eighth of a pixel. Its law
+  // holds 2 + 10 · r / 0.05 images, its share young one less one over them: four neighbours 8 / √2 pixels round it, weighed whole by
+  // plane and normal, by the share for luminance and its square for a quiet pixel, in the tonemap c / (1 + share · c), turned back.
   const rough = 0.03 * 0.3 ** 2 * (3 - 2 * 0.3)
-  near(filtered({ own: history(0.5, 0, 1), other: history(2, 0, 1), rough }), 0.85 / 0.575, 'a pixel round it')
+  const share = 1 - 1 / (2 + (10 * rough) / 0.05)
+  const [w, tonemap] = [share ** 3, (c: number) => c / (1 + share * c)]
+  const mean = (tonemap(0.5) + 4 * w * tonemap(2)) / (1 + 4 * w)
+  const value = filtered({ own: history(0.5, 0, 1), other: history(2, 0, 1), rough })
+  near(value, mean / (1 - share * mean), 'a pixel round it')
+})
+
+test('a near mirror’s young history is filtered from its first image until it holds its law’s images, over a reach that narrows as it fills, the setting’s radius over √(images + 1); from them on its own, bit for bit', () => {
+  for (const count of [1, 2, 3, 4]) {
+    const read: number[][] = []
+    const value = filtered({ own: history(0.5, 0, count), other: history(2, 0, 12), rough: 0.02, read })
+    assert.ok(value > 0.5, `${count} images: ${value}`)
+    // Roughness 0.02, six images its law's; the taps at 0.9 of the radius, cut to whole pixels: 0.9 · 8 / √(count + 1), ±1.5.
+    const reach = Math.max(...read.map(([x, y]) => Math.hypot(x! - 32, y! - 16)))
+    near(reach, (0.9 * 8) / Math.sqrt(count + 1), `${count} images`, 1.5)
+  }
+  for (const count of [6, 12]) {
+    const read: number[][] = []
+    const own = history(0.5, 0, count)
+    assert.equal(filtered({ own, other: history(2, 0, 12), rough: 0.02, read }), 0.5, `${count} images`)
+    assert.equal(read.length, 0)
+  }
 })
 
 test('a true mirror, new or settled, and a settled pixel whose lobe spans under a pixel keep their own history bit for bit, reading no neighbour; a lobe narrower than a pixel at a unit depth reads no hit', () => {

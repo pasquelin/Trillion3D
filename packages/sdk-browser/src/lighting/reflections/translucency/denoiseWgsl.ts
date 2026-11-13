@@ -16,7 +16,8 @@ import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { STILL_PAST_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_DISC_WGSL } from '../resolveWgsl.ts'
-import { REFLECTION_FILTER_RADIUS_WGSL } from '../bilateralWgsl.ts'
+import { REFLECTION_YOUNG_FILTER_WGSL } from '../bilateralWgsl.ts'
+import { edgeWeight, weightedTonemap, weightedUntonemap } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import {
   REFLECTION_GROUP,
@@ -285,11 +286,8 @@ const SPATIAL_TEXT = `@group(0) @binding(${D.history}) var rttHistory:texture_2d
 @group(0) @binding(${D.past}) var rttPast:texture_2d<f32>;
 @group(0) @binding(${D.normals}) var rttNormals:texture_2d<f32>;
 @group(0) @binding(${D.finalRadiance}) var rttFinalRadiance:texture_storage_2d<${RTT_FINAL_FORMAT},write>;
-/** A radiance of the denoiser's space tonemapped by the disocclusion heavy, c / (1 + heavy L(c)), which keeps one firefly of a pixel new to the screen from lighting its neighbours; rttUntonemap turns it back. */
-fn rttTonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0+heavy*luminance(c));}
-fn rttUntonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0-heavy*luminance(c));}
-/** The spatial filter, after the temporal accumulation: a pixel whose history is short (its disocclusion, one minus its images over the disocclusion frames) or noisy (the standard deviation of its luminance the second moment gives, past half
- *  its luminance) takes the mean of a disc of neighbours, each weighed by its depth against the pixel's plane, its normal against the pixel's lobe, and its luminance against the pixel's spread; a converged, quiet pixel keeps its own. */
+/** The spatial filter, after the temporal accumulation, on the reflections' young history's law (REFLECTION_YOUNG_FILTER_WGSL): a pixel whose history is young (its share, one at no image, none once it holds the images its law holds) or noisy (the standard deviation of its luminance the second moment gives, past half
+ *  its luminance) takes the mean of a disc of neighbours, each weighed by its edge against the pixel's plane and lobe (edgeWeight), its luminance against the pixel's spread, and a quiet pixel's by the square of its share; a converged, quiet pixel keeps its own. */
 @compute @workgroup_size(8,8,1)
 fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(any(vec2f(id.xy)>=view.viewport.xy)){return;}
@@ -303,28 +301,27 @@ fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let normal=textureLoad(rttNormals,pixel,0);
  let N=normalize(normal.xyz);
  let rough=normal.a;
- var disocclusion=0.0;
- if(u32(reflectionMaxFrames(reflectionView.denoise.x,rough))>1u&&reflectionView.spread.w>0.0){
-  disocclusion=1.0-saturate(held.a/reflectionView.spread.w);
- }
- let young=disocclusion>0.01;
+ let share=reflectionYoungShare(held.a,rough);
+ let young=share>0.0;
  // The one rule of a last filter's radius (reflectionFilterRadius) over the transmitted lobe's term, the setting's radius times
  // saturate(8 r): a transmitted lobe spreads by the indices of refraction of both faces, not by the reflected lobe's 3 r².
- let radius=reflectionFilterRadius(reflectionView.spread.y*saturate(rough*8.0),rough,young);
+ let radius=reflectionFilterRadius(reflectionView.spread.y*saturate(rough*8.0),rough,share,held.a);
  let mine=reflectionDenoised(held.rgb);
  let lum=luminance(mine);
  let deviation=sqrt(max(past.y-lum*lum,0.0));
  let noisy=deviation/max(lum,0.1)>0.5;
  var result=held.rgb;
  if(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young)&&radius>=1.0){
-  let taps=u32(mix(f32(reflectionView.taps.y),f32(2u*reflectionView.taps.y),disocclusion)+0.5);
-  // The lobe's half angle, a normal weighs nothing past it: widened four times as the disocclusion grows.
-  let halfAngle=clamp((fastAtan(3.0*rough*rough)+0.01)*mix(1.0,4.0,disocclusion),0.01,0.5*PI);
+  let taps=reflectionFilterTaps(share,held.a);
+  // The lobe's half angle, a normal weighs nothing past it: widened four times as the history is young.
+  let halfAngle=clamp((fastAtan(3.0*rough*rough)+0.01)*mix(1.0,4.0,share),0.01,0.5*PI);
+  // A quiet young pixel's neighbours weigh the square of its share, fading out as its own images grow; a noisy one's, whole.
+  let reach=select(share*share,1.0,noisy);
   let size=vec2i(view.viewport.xy);
   let P=worldAt(vec2f(pixel)+vec2f(0.5),reflectionFrontDepth(pixel));
   let depth=reflectionLinearOfDevice(reflectionFrontDepth(pixel));
   let seed=reflectionReuseSeed(pixel%vec2i(2));
-  var sum=rttTonemap(mine,disocclusion);
+  var sum=weightedTonemap(mine,share);
   var total=1.0;
   for(var k=0u;k<taps;k++){
    let tap=vec2i(vec2f(pixel)+radius*reflectionReuseTap(k,taps,seed)+vec2f(0.5));
@@ -332,16 +329,15 @@ fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    let theirPast=textureLoad(rttPast,tap,0).rg;
    if(!(theirPast.x>0.0)){continue;}
    let off=abs(dot(worldAt(vec2f(tap)+vec2f(0.5),reflectionFrontDepth(tap))-P,N))/depth;
-   let level=exp2(-reflectionView.reach.w*off*off);
    let angle=fastAcos(saturate(dot(N,normalize(textureLoad(rttNormals,tap,0).xyz))));
    let across=1.0-saturate(angle/halfAngle);
    let theirs=reflectionDenoised(textureLoad(rttHistory,tap,0).rgb);
-   let near=mix(exp2(-abs(lum-luminance(theirs))/max(deviation,0.001)),1.0,disocclusion);
-   let w=level*across*near;
-   sum+=w*rttTonemap(theirs,disocclusion);
+   let near=mix(exp2(-abs(lum-luminance(theirs))/max(deviation,0.001)),1.0,share);
+   let w=edgeWeight(-reflectionView.reach.w,off,across)*near*reach;
+   sum+=w*weightedTonemap(theirs,share);
    total+=w;
   }
-  result=reflectionLinearUnder(rttUntonemap(sum/total,disocclusion),rtt.limits.y);
+  result=reflectionLinearUnder(weightedUntonemap(sum/total,share),rtt.limits.y);
  }
  textureStore(rttFinalRadiance,pixel,vec4f(result,0.0));
 }`
@@ -388,7 +384,10 @@ export const tracedTranslucencyDenoiseProgram = (entry: keyof typeof RTT_PASS_EN
             ...SHARED,
             ...TEMPORAL_BLOCKS,
             REFLECTION_DISC_WGSL,
-            REFLECTION_FILTER_RADIUS_WGSL,
+            REFLECTION_YOUNG_FILTER_WGSL,
+            weightedTonemap,
+            weightedUntonemap,
+            edgeWeight,
             PI,
             fastAcos,
             fastAtan,

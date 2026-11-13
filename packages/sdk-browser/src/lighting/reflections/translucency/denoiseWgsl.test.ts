@@ -45,13 +45,16 @@ test('the temporal pass reads the history where the light came from and at the f
   assert.match(text, /if\(fromSurface\.valid&&length\(window\.centre-hitY\)>/)
 })
 
-test('the spatial pass filters after the temporal one, by depth, normal and luminance, where the history is short or noisy, over a radius of a pixel or more by the reflections’ one rule: a pixel at least while young, none for a true mirror', () => {
+test('the spatial pass filters after the temporal one, by depth, normal and luminance, where the history is young or noisy, over a radius of a pixel or more by the reflections’ one law of a young history: its share, its reach and its taps by its images, none for a true mirror', () => {
   const text = code(RTT_SPATIAL_ENTRY)
   assert.match(text, /noisy\|\|young\)&&radius>=1\.0/)
+  assert.match(text, /let share=reflectionYoungShare\(held\.a,rough\);/)
   assert.match(
     text,
-    /let radius=reflectionFilterRadius\(reflectionView\.spread\.y\*saturate\(rough\*8\.0\),rough,young\);/,
+    /let radius=reflectionFilterRadius\(reflectionView\.spread\.y\*saturate\(rough\*8\.0\),rough,share,held\.a\);/,
   )
-  assert.match(text, /let w=level\*across\*near;/)
+  assert.match(text, /let taps=reflectionFilterTaps\(share,held\.a\);/)
+  assert.match(text, /let w=edgeWeight\(-reflectionView\.reach\.w,off,across\)\*near\*reach;/)
+  assert.match(text, /weightedUntonemap\(sum\/total,share\)/)
   assert.match(text, /reflectionReuseTap\(k,taps,seed\)/)
 })
