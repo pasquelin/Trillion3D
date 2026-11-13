@@ -19,10 +19,8 @@ import { askVelocityProgram, createVelocity } from './velocity.ts'
 import { executionOf } from './waveOps.ts'
 import { reducedResurrects } from './reducedReach.ts'
 import { writeTaaView } from './view.ts'
-import { wpoOf, type WpoSet } from '../../materials/graph/wpoProgram.ts'
-import { clockMoves, clocksReadBy } from '../../materials/graph/clocks.ts'
-import { graphClassOf } from '../../materials/graph/surfaceClasses.ts'
-import { presentClassKeys, type PresentClasses } from '../../gpu/core/presentClasses.ts'
+import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
+import { offsetsMoving } from '../../materials/graph/offsetClocks.ts'
 
 /**
  * THE VELOCITY STAGE OF THE IMAGE, once before the lighting: the motion of every render texel,
@@ -101,35 +99,10 @@ function deformationMoving({ vis }: WebgpuPagesRuntime) {
   return deformation.frame.moving.includes(1)
 }
 
-/** The clocks the offsets of the classes among `keys` read (`timeReadOf`), 0 for none: a class whose
- *  offset reads a clock moves its vertices with it; one whose colour alone reads it moves none. */
-export const offsetClocksOf = (keys: readonly number[]) =>
-  clocksReadBy(keys, (key) => {
-    const program = graphClassOf(key)?.program
-    return program && wpoOf(program)?.uses
-  })
-
-/** The offsets' clocks of each tally of drawn classes, made again only when its classes change. */
-const offsetClocksHeld = new WeakMap<PresentClasses, { revision: number; clocks: number }>()
-
-/** Whether an offset that reads a clock moved this image's vertices: one of the classes the last image
- *  drew (`drawnClasses`), its clock moving (`clockMoves`) — a placement at rest whose offsets sway with
- *  the clock is not still. A view with no such offset, or whose clocks stand, reads one tally. */
-function offsetsMoving(rt: WebgpuPagesRuntime) {
-  const drawn = rt.vis.drawnClasses,
-    keys = presentClassKeys(drawn)
-  let held = offsetClocksHeld.get(drawn)
-  if (!held || held.revision !== drawn.revision) {
-    held = { revision: drawn.revision, clocks: offsetClocksOf(keys) }
-    offsetClocksHeld.set(drawn, held)
-  }
-  return clockMoves(rt, held.clocks)
-}
-
 /** @internal Whether the image shows what the last one did: its history kept, the scene, the
- *  resources, the placements, the deformations and the offsets that read a clock as they were, and
- *  the camera where it stood. A still image adds to the count the temporal pass's convergence is told
- *  by, and has no motion to blur; any motion starts it again. */
+ *  resources, the placements, the deformations and the offsets that read a clock as they were
+ *  (`offsetsMoving`), and the camera where it stood. A still image adds to the count the temporal
+ *  pass's convergence is told by, and has no motion to blur; any motion starts it again. */
 export const imageStill = (
   rt: WebgpuPagesRuntime,
   state: TaaFrameState,

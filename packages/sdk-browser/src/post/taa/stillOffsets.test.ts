@@ -3,23 +3,14 @@
 // writes their vectors; a class whose colour alone reads the clock moves none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { programOf, type SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
-import { graphClassKey } from '../../materials/graph/surfaceClasses.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 import { createPresentClasses, noteClass } from '../../gpu/core/presentClasses.ts'
-import { imageStill, offsetClocksOf } from './velocityFrame.ts'
+import { imageStill } from './velocityFrame.ts'
+import { offsetClocksOf } from '../../materials/graph/offsetClocks.ts'
+import { classReadingTime } from '../../materials/graph/offsetClocks.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-
-/** The class key of a surface whose `output` reads the world's time. */
-function classReadingTime(output: 'worldPositionOffset' | 'emissive') {
-  const g = material.graph('surface')
-  g.output('baseColor', g.constant(1, 0, 0))
-  g.output(output, g.multiply(g.time(), g.constant(1, 0, 0)))
-  return graphClassKey(programOf({ graph: g }) as SurfaceProgram, 1)!
-}
 
 test("a class's offsets that read the world's time move its vertices with it; its colour reading it moves none", () => {
   assert.equal(offsetClocksOf([classReadingTime('worldPositionOffset')]), WORLD_TIME)
