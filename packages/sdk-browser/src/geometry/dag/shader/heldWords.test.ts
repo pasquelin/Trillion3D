@@ -4,6 +4,9 @@
 // camera cut's own `levelStep`, `queueAppend` and `cutPass` run over a level of entries, each opening
 // its node's children (`openNode` stood in: the pass read as a box reads it, a child appended), against
 // the same text with the held reads taken out — the descent as it was.
+// Mutants, each red here: the start held from the slot the level fills (`heldAfter=queueAfter(dst)`:
+// the second entry's children land behind the first's count, not the level's); the pass held as the
+// main pass's (`heldPass=CUT_MAIN`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -37,7 +40,8 @@ function level(code: string) {
   work[COUNTER.queueStart] = 1
   work[COUNTER.queue] = 2
   work[COUNTER.pass] = CUT_POST
-  const flags = new Array<number>(64).fill(0)
+  // The flags buffer's words, u32 as the device holds them: each entry its node, then its placement.
+  const flags = new Uint32Array(64)
   for (let s = 0; s < ENTRIES; s++) flags.set([10 + s, 40 + s], 2 * (START + s))
   const passes: number[] = []
   let loads = 0
