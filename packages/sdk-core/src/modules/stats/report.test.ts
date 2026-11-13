@@ -45,7 +45,7 @@ const span = (): StatsWindow => ({
       cpuMs: time(2),
       held: 0,
       refreshes: 1,
-      bound: 'pacing',
+      bound: 'display',
       waitMs: 10.7,
       toNextRefreshMs: null,
       rateAtNextRefresh: null,
@@ -55,6 +55,7 @@ const span = (): StatsWindow => ({
     images: [],
     cpu: { encode: time(0.3), submit: time(1.1), diagnostic: time(0.5) },
     gpu,
+    cadence: null,
   },
   gpu,
   cpuStages: [
@@ -110,6 +111,28 @@ test('the GPU rows keep the pipeline order, a time within its bound greyed, the 
   )
   const untimed = gpuRows.find((row) => row.key === 'gpu.untimed')!
   assert.ok(Math.abs(untimed.value! - 0.05) < 1e-9, 'the remainder leaves the views out')
+})
+
+test('the refreshes skipped are counted per image drawn, those given no tick in, and named by what left the most out', () => {
+  const window = span()
+  const cadence: TimeWindow['cadence'] = {
+    ticks: 27,
+    missed: 3,
+    drawn: 10,
+    leftOut: { drain: 1, saturated: 0, pace: 16, cap: 0, measuring: 0 },
+    heldSubmits: 0,
+    heldSubmitMs: null,
+    answerMs: null,
+    answerLateMs: null,
+    pace: null,
+  }
+  const counted = { ...window, time: { ...window.time!, cadence } }
+  const { summary } = statsReport(counted, statsParts(undefined))
+  assert.equal(summary.leftOut, 2, '1 + 16 left out and 3 given no tick, over 10 images')
+  assert.equal(summary.leftOutBy, 'pace')
+  assert.equal(summary.details.cadence, cadence, "the window's counts, for the hints")
+  const none = statsReport(window, statsParts(undefined)).summary
+  assert.deepEqual([none.leftOut, none.leftOutBy], [null, null], 'nothing counted, nothing said')
 })
 
 test('the CPU rows keep the engine order, the instrument last, then the rest', () => {
