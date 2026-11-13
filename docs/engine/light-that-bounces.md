@@ -316,7 +316,8 @@ depth at which the last eye (third column of the last view-projection's inverse,
 `ReflectionView.radianceInverse`) saw the mirror's plane at that texel (`temporalPlaneDepth`, affine on
 the screen), the plane its neighbours' points span (not its normal map's), the threshold not widened: a
 car's sill a fifth of the eye's height over a lake, 20 % nearer than the water behind it, is refused at
-any angle, the water kept; a rougher lobe's plane is its normal's, its threshold widened as the
+any angle, the water kept; a rougher lobe's plane faces the eye through its point (the surface's
+depth, never its lobe's normal, which a normal map may turn edge-on), its threshold widened as the
 surface's. An occluder's or another surface's texel there is refused, and a pixel left with no history
 is young. Where the surface keeps no history the hit's is taken alone, never weighed against that one's
 black. A point within 1/256 of a pixel of a texel's centre (a still view) reads that texel alone, one
