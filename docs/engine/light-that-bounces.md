@@ -189,7 +189,8 @@ history, the young history's filter's words laid over it where the temporal pass
   second image on, also 2^(−|difference| / deviation of the pixel's 3 × 3 occlusion). The
   material's occlusion is taken out of each light and the pixel's put back; the light averaged
   tonemapped. The result is never written back: the history keeps its own samples. A lit pixel that
-  read nothing and holds nothing takes its neighbours' four words (no black hole).
+  read nothing and holds nothing takes its neighbours' four words (no black hole), and keeps them as
+  its history — it has no sample of its own — so a still one counts up, settles and costs nothing.
 - One bit of the pixel's frames word (`SP_ASIDE`), written by the temporal pass where a count is
   young, is the one predicate every later pass reads. The temporal pass lists the 8 × 8 tiles that
   hold such a pixel; over that list alone the filter writes the pixel's history words into the
