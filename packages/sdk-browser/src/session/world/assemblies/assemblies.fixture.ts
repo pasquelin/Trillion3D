@@ -50,5 +50,5 @@ export const fakeBatch = (
 export const fakeMesh = (x = 0, fields: Record<string, unknown> = {}) => {
   const elements = new Array(16).fill(0)
   elements[12] = x
-  return { castShadow: true, matrixWorld: { elements }, ...fields } as unknown as Mesh
+  return { castShadow: true, _alive: true, matrixWorld: { elements }, ...fields } as unknown as Mesh
 }

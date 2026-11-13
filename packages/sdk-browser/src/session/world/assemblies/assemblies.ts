@@ -158,14 +158,15 @@ function reread(state: AssemblyState, joined: Joined) {
 }
 
 /** The objects the world names one by one now stand apart (`standsApart`): each one that came or
- *  went has its placements join their groups again — out of them, or back in. */
+ *  went has its placements join their groups again — out of them, or back in. One destroyed since
+ *  the last image (`_alive`) is walked no more: its placements left their cells with it. */
 function reapart(state: AssemblyState) {
   const named = new Set(state.named())
   const before = state.apart
   if (named.size === before.size && [...named].every((node) => before.has(node))) return
   state.apart = named
   for (const node of new Set([...before, ...named]))
-    if (before.has(node) !== named.has(node)) rejoin(state, node)
+    if (node._alive && before.has(node) !== named.has(node)) rejoin(state, node)
 }
 
 /** Every placement whose switches now name another group — or one, or none — leaves its cell and
