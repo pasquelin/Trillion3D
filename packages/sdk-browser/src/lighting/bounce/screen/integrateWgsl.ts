@@ -54,11 +54,14 @@ interface IntegrateBindings {
   numerical: boolean
 }
 
-/** The probes a pixel reads: their atlas places, their weights (normalised) and whether any weighs. */
+/** The probes a pixel reads: their atlas places, their weights (normalised), whether any weighs and whether they only estimate its light
+ *  (`estimated`: none stands on its plane). */
 const SP_PICKED = wgslBlock(
   'SP_PICKED',
   [spWeights],
-  `struct SpPicked{atlas:array<vec2u,4>,weights:vec4f,valid:bool,}
+  `struct SpPicked{atlas:array<vec2u,4>,weights:vec4f,valid:bool,estimated:bool,}
+/** The least sum of the gentler plane's weights an estimate leans on (\`spPickProbes\`): over the denormals, whatever the device does with them. */
+const SP_ESTIMATE_LEAST:f32=1e-30;
 fn spCornerProbe(tile:vec2u)->SpProbe{return spReadProbe(tile);}
 struct SpBest{place:vec2u,weight:vec2f,found:bool,}
 /** A corner whose weight falls under the minimum takes the best adaptive probe of its tile where one is better. */
@@ -95,8 +98,17 @@ fn spPickProbes(pixel:vec2u,offset:vec2f,s:SpSurface,depth:f32)->SpPicked{
   weights=fallback;
   valid=dot(weights,vec4f(1.0))>=SP_MIN_WEIGHT;
  }
- weights=select(vec4f(0.0),weights/max(dot(weights,vec4f(1.0)),SP_MIN_WEIGHT),valid);
- return SpPicked(atlas,weights,valid);
+ if(valid){return SpPicked(atlas,weights/max(dot(weights,vec4f(1.0)),SP_MIN_WEIGHT),true,false);}
+ // THE PIXEL NO PROBE STANDS FOR — a small surface the tile's probes and its adaptive samples all missed, or one the adaptive probes'
+ // room ran out for —: its light is estimated from the probes nearest its plane, the gentler plane's weights however little they weigh
+ // (the nearest plane outweighs the others by far: they fall exponentially with the square of its distance), else, where every probe
+ // lies too far off it for them, those on a lit surface by their place alone. Reading none, a pixel that held no history was written
+ // zero: black at every image it was missed — a car's rear face black and speckled some images, grey others. Where no probe round it
+ // stands on a lit surface it still reads none.
+ weights=select(found.near,fallback,dot(fallback,vec4f(1.0))>=SP_ESTIMATE_LEAST);
+ let sum=dot(weights,vec4f(1.0));
+ valid=sum>0.0;
+ return SpPicked(atlas,select(vec4f(0.0),weights/sum,valid),valid,valid);
 }
 /** The stochastic interpolation's one probe of the four \`picked\` (valid), drawn by the pixel's blue noise by their weights, weighed whole. */
 fn spPickOne(picked:SpPicked,pixel:vec2u)->SpPicked{
@@ -107,7 +119,7 @@ fn spPickOne(picked:SpPicked,pixel:vec2u)->SpPicked{
   if(draw>=picked.weights[corner]){draw-=picked.weights[corner];one=corner+1u;}else{break;}
  }
  let only=atlas[one];
- return SpPicked(array<vec2u,4>(only,only,only,only),vec4f(1.0,0.0,0.0,0.0),true);
+ return SpPicked(array<vec2u,4>(only,only,only,only),vec4f(1.0,0.0,0.0,0.0),true,picked.estimated);
 }`,
 )
 
@@ -553,7 +565,7 @@ fn spDiffuse(picked:SpPicked,pixel:vec2u,s:SpSurface,ao:f32,lit:vec3f,mode:u32)-
 const integrateEntry = (
   at: IntegrateBindings,
 ) => `/** What the probes give a lit pixel: its diffuse light in \`light.rgb\` and the share of it that moves in \`light.a\` (zero where no probe weighs), its rough specular and its back,
- *  and the relative deviation of the four probes it reads (\`noise\`, \`spProbesSpread\`). */
+ *  and the relative deviation of the four probes it reads (\`noise\`, \`spProbesSpread\`; -1 where they only estimate its light, \`SpPicked.estimated\`). */
 struct SpIntegrated{light:vec4f,rough:u32,back:u32,noise:f32,}
 /** The luminance of the light probe \`atlas\` gives along the normal \`N\`: its octahedral irradiance's texel there, or its constant harmonic. */
 fn spProbeLuminance(atlas:vec2u,N:vec3f)->f32{
@@ -606,7 +618,8 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  let lit=${at.bentNormal ? 'normalize(mix(sky.xyz,s.N,ao))' : 's.N'};
  let diffuse=spDiffuse(picked,pixel,s,ao,lit,mode);
  let e=blueNoiseScalar(cell,sp.size.w%8u);
- var out=SpIntegrated(vec4f(spStored(diffuse,e),spStoredMoving(max(moving,0.004))),0u,0u,sqrt(spread.y)/max(spread.x,1e-6));
+ // An estimate's noise is none measured: below zero, which the temporal pass reads as an estimate (\`estimated\`).
+ var out=SpIntegrated(vec4f(spStored(diffuse,e),spStoredMoving(max(moving,0.004))),0u,0u,select(sqrt(spread.y)/max(spread.x,1e-6),-1.0,picked.estimated));
  if(mode==SP_TILE_SIMPLE){out.rough=spPacked(diffuse*INVERSE_PI,e);}
  else{out.rough=spPacked(spRoughSpecular(pixel,s,picked,diffuse,vec4f(sky.xyz,ao),s.hair&&mode>=SP_TILE_COMPLETE),e);}
  if(withBack){out.back=spPacked(spPickedIrradiance(picked,-s.N,1.0),e);}
@@ -620,8 +633,12 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  * pixel and the frame, `jitterWidth`, halved from five to ten units of depth; kept only where the jittered pixel lies on the
  * pixel's own plane): the probes' footprints blur into each other where the surface is continuous, never across an edge. A corner
  * whose weight falls under the minimum takes the best adaptive probe of its tile (`spAdaptiveWeight`) where one is better; the
- * weights are then normalised, those of a gentler plane where the first leave none, and a pixel with none reads nothing (its
- * alpha is zero: the temporal pass leans on its history). With the stochastic interpolation one probe of the four is drawn by
+ * weights are then normalised, those of a gentler plane where the first leave none. A pixel both leave bare — no probe stands on its
+ * plane — has its light estimated (`SpPicked.estimated`, its noise -1): the gentler plane's weights however little they weigh, else
+ * the probes on a lit surface by their place alone; the temporal pass shows the estimate where the pixel holds no history and leans
+ * on a history where it holds one. Where it read nothing it held nothing and was black at every image a small surface was missed.
+ * Only a pixel no probe round it on a lit surface stands for reads nothing (its alpha is zero: the temporal pass leans on its
+ * history). With the stochastic interpolation one probe of the four is drawn by
  * the pixel's blue noise, weighed whole (`spPickOne`), the history averaging the draws over its images; where the fast update cuts that
  * history and the four disagree (`spReadsFour`: their luminance along the normal, `spProbeLuminance`, spread past an eighth of its mean)
  * the four are read: drawn there, a pixel between the dark probes under a moving car and the lit ones round it showed either, at a half. The

@@ -14,8 +14,9 @@ import { temporalShader } from './screen/temporalWgsl.ts'
 export const LONGEST = 10
 
 /** What the pixel reads: the integration's light with the share of it that moves in `w`, the relative deviation of the four probes it read
- *  (`noise`, 1 unless named: no change of its light is ever seen), this image's occlusion (the open sky's direction and its amount) with the
- *  mean and deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts (the light's frames, the fast
+ *  (`noise`, 1 unless named: no change of its light is ever seen; -1 a light the probes only estimated), this image's occlusion (the
+ *  open sky's direction and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light and
+ *  occlusion, its counts (the light's frames, the fast
  *  update, the occlusion's frames), the images its light is still held for after the fast update and its light's short memory (`short`: the
  *  luminance the last image read and its noise; unless named, its own light's luminance with a noise of 1) —, none for a pixel with no
  *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `pre` the box's pre-blur near what

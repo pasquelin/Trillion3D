@@ -66,5 +66,5 @@ test('the four probes’ spread is the noise of what the pixel reads, left besid
   const border = pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0, 0, 0, 0]).spread
   assert.ok(Math.abs(border[0]! - 0.6) < 1e-9 && Math.abs(border[1]! - 0.16) < 1e-9, `${border}`)
   assert.deepEqual(pick([1, 0, 0, 0], [0.7, 0.2, 0, 0], [0, 0, 0, 0]).spread, [0.7, 0], 'one probe: no spread')
-  assert.match(code, /0u,0u,sqrt\(spread\.y\)\/max\(spread\.x,1e-6\)\);/)
+  assert.match(code, /0u,0u,select\(sqrt\(spread\.y\)\/max\(spread\.x,1e-6\),-1\.0,picked\.estimated\)\);/)
 })
