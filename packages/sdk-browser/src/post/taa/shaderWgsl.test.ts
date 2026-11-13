@@ -73,12 +73,12 @@ test('shader bindings are those of the layout, and the uniform has the declared 
   // thresholds (`thin`, `thinFade`) and the matrix to the frame a pixel is resurrected from: no
   // filter weights, the window is evaluated where it is read. Then the eye in doubles, at which the
   // velocity stage takes a placement's two poses (`placementMotion`), and last the inverse of the
-  // matrix to the last view (`prevInvViewProj`), a fourth matrix, and the grid the shading analysis
-  // runs on (`shadingGrid`, `shadingStep`).
-  assert.equal(TAA_VIEW_BYTES, 4 * 64 + 21 * 16 + 2 * 16)
+  // matrix to the last view (`prevInvViewProj`), a fourth matrix, the grid the shading analysis
+  // runs on (`shadingGrid`, `shadingStep`), and the shading history's draw index (`draws`).
+  assert.equal(TAA_VIEW_BYTES, 4 * 64 + 21 * 16 + 2 * 16 + 16)
   assert.match(
     TAA_SHADER,
-    /struct TaaView\{prevViewProj:mat4x4f,invViewProj:mat4x4f,viewport:vec4f,params:vec4f,render:vec4f,jitter:vec4f,eye:vec4f,parallax:vec4f,rates:vec4f,depth:vec4f,radius:vec4f,prevRender:vec4f,analysisGrid:vec4f,quality:vec4f,preExposure:vec4f,history:vec4f,fraction:vec4f,resurrection:vec4f,resurrectGrid:vec4f,thin:vec4f,thinFade:vec4f,toResurrection:mat4x4f,exactEye:array<vec4u,2>,prevInvViewProj:mat4x4f,shadingGrid:vec4f,shadingStep:vec4f,\}/,
+    /struct TaaView\{prevViewProj:mat4x4f,invViewProj:mat4x4f,viewport:vec4f,params:vec4f,render:vec4f,jitter:vec4f,eye:vec4f,parallax:vec4f,rates:vec4f,depth:vec4f,radius:vec4f,prevRender:vec4f,analysisGrid:vec4f,quality:vec4f,preExposure:vec4f,history:vec4f,fraction:vec4f,resurrection:vec4f,resurrectGrid:vec4f,thin:vec4f,thinFade:vec4f,toResurrection:mat4x4f,exactEye:array<vec4u,2>,prevInvViewProj:mat4x4f,shadingGrid:vec4f,shadingStep:vec4f,draws:vec4u,\}/,
   )
   assert.doesNotMatch(TAA_SHADER, /view\.weights/)
 })

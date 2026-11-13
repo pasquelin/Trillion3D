@@ -110,6 +110,7 @@ export const TAA_VIEW = fieldLayout('TaaView', [
   ['prevInvViewProj', 'mat4x4f'],
   ['shadingGrid', 'vec4f'],
   ['shadingStep', 'vec4f'],
+  ['draws', 'vec4u'],
 ] as const)
 export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
 
@@ -181,6 +182,9 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   analysis runs on (`analysisGridWgsl.ts`); `shadingStep`: its step in render texels (`x`, 1 or 2,
  *   `analysisStepOf`), the step's inverse (`y`) and this image's grid, its render grid over the
  *   step rounded up (`zw`).
+ * - `draws`: the index the shading history's stochastic rounding draws by (`x`,
+ *   `TaaFrameState.guideDraw`): the noise clock's, or one more each image where the session freezes
+ *   its temporal sequences; none in `yzw`.
  */
 export const TAA_VIEW_WGSL = wgslBlock('TAA_VIEW_WGSL', [], TAA_VIEW.wgsl)
 

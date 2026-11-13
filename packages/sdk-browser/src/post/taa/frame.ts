@@ -21,7 +21,7 @@ import {
 import { dropTaaHistory } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
-import { temporalActive, type TaaFrameState } from './frameState.ts'
+import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
 import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
@@ -127,7 +127,14 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   if (temporal && (active || !rt.capture.capturing) && rt.context.freezeTemporalSequences !== true)
     temporal.frame.stochasticSample++
   // The resolve's own noise follows the noise clock, as the lighting's does: the final image of an establishment is drawn at zero.
-  if (temporal) temporal.frame.noise = noiseFrame(rt)
+  // The shading history draws by that index, and by one more each image where the clock is frozen.
+  if (temporal) {
+    temporal.frame.noise = noiseFrame(rt)
+    temporal.frame.guideDraw = guideDrawOf(
+      temporal.frame,
+      rt.context.freezeTemporalSequences === true,
+    )
+  }
   if (!temporal || !active) {
     // No temporal upscaler: the dynamic scale still steers a beauty image, which the composition
     // upscales spatially; a capture or a diagnostic view is drawn at the bounds' maximum.
