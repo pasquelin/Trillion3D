@@ -2,14 +2,14 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { LAYER_MOTION_BYTES } from './layerMotionWgsl.ts'
 
-/** What a view holds of its layers' motion (`layerMotion.ts`): its view and items' buffers and group,
- *  its target, the world each item was drawn at, and the image whose pass drew it whole. */
+/** What a view holds of its layers' motion (`layerMotion.ts`): its uniform — the view's head and the
+ *  items' steps — with the steps as last written (`packed`) and the group naming it, its target, the
+ *  world each item was drawn at, and the image whose pass drew it whole. */
 export interface LayerMotion {
   readonly device: GPUDevice
   readonly view: GPUBuffer
-  table: GPUBuffer | undefined
-  packed: Float32Array
-  group: GPUBindGroup | undefined
+  readonly packed: Float32Array
+  readonly group: GPUBindGroup
   texture: GPUTexture | undefined
   targetView: GPUTextureView | undefined
   width: number

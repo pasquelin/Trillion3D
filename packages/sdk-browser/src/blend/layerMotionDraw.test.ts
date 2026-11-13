@@ -65,7 +65,7 @@ test("a still image keeps the items' worlds known where they are the history's i
   const kept = layerMotionScene([layerAt(0)])
   kept.image()
   kept.image(COLOUR_ONLY, true)
-  assert.deepEqual([...kept.image().table!], IDENTITY, 'known across the still image')
+  assert.deepEqual([...kept.image().table!.subarray(0, 16)], IDENTITY, 'known across the still image')
   // Drawn; the layer moves on an image that draws no pass (no layer in its colour view); still; drawn:
   // the worlds kept are the first image's, two images behind — every motion unknown, zeros.
   const behind = layerMotionScene([layerAt(0)])
@@ -86,7 +86,7 @@ test("an image's layers drawn twice draw their motion once: the second draw neit
   const twice = image(COLOUR_ONLY, false, 2)
   assert.equal(twice.motionPasses.length, 1, 'one motion pass')
   assert.equal(twice.tables, 1, 'one table written')
-  assert.deepEqual([...twice.table!], IDENTITY, 'the layer stood: its motion known')
+  assert.deepEqual([...twice.table!.subarray(0, 16)], IDENTITY, 'the layer stood: its motion known')
   assert.equal(twice.followed, true)
 })
 
