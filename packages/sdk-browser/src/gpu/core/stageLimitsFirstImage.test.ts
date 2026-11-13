@@ -41,7 +41,8 @@ const KINDS = [
 ]
 const RANKS = Array.from({ length: WATER_BASE }, (_, rank) => rank)
 /** Every `FrontOutputs` the settings can pick (`frontOutputsFor`): the covering depth, the surface,
- *  its lobes, and the lit front layer's base colour with its tile mask. */
+ *  its lobes, and the lit front layer's base colour with its tile mask — 40 colour bytes a sample, which
+ *  a device at the default 32 draws in two passes (`blend/frontSplit.test.ts`). */
 const FRONT_OUTPUTS = [0, 1, 2, 3] as const
 
 /** `pipelines` and each of its members that draws by plan rank (`RankedPipelines`), told by its

@@ -2,7 +2,7 @@
 // variants.
 
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
-import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
+import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { DIAGNOSTIC_BLEND_WGSL } from '../../diagnostic/experiments/gpuVariant.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
 import { waterWgsl } from '../../blend/water/waterStageWgsl.ts'
@@ -62,6 +62,12 @@ export const BLEND_SHADERS: Record<string, string> = {
   // The front stage of the water's items in a world that holds an exclusion volume: the body's lane and the cut.
   FRONT_STAGE_WATER_EXCLUSION: blendFrontShader(2, undefined, [], undefined, true),
   FRONT_STAGE_WATER_EXCLUSION_DEPTH: blendFrontShader(0, undefined, [], undefined, true),
+  // The lit layer in two passes (a device that holds fewer colour bytes a sample than its five targets take): with graphs, cutting the
+  // water's surface, cut at a view's plane by distance and by pixel — each entry of the module guarded, the position invariant in each struct.
+  FRONT_STAGE_LIT_SPLIT_GRAPH: blendFrontSplitShader(undefined, blendGraphPrograms()),
+  FRONT_STAGE_LIT_SPLIT_WATER_EXCLUSION: blendFrontSplitShader(undefined, [], undefined, true),
+  FRONT_STAGE_LIT_SPLIT_CLIP: blendFrontSplitShader('distance'),
+  FRONT_STAGE_LIT_SPLIT_CLIP_PIXEL: blendFrontSplitShader('pixel'),
   // The translucent object shadows' depth stage for a world with an exclusion volume and a water among its graphs: the body's lane and the cut.
   BLEND_OBJECT_SHADOW_WATER_EXCLUSION: blendObjectShadowShader(
     undefined,
