@@ -42,16 +42,14 @@ test('a pixel the wheel just uncovered in its contact shadow keeps its shadow fr
 })
 
 test('a young pixel that holds a history is held to it, not to one image’s neighbourhood: the neighbours it takes keep still as its 3 × 3 swings', () => {
-  // Its occlusion holds three images, 0.6; its neighbours settled at 0.5 (left, above) and 0.7 (right, below); its 3 × 3 of this image
-  // swings with the image's noise, 0.5 then 0.7, a deviation of 0.1. Held to that mean, it took 0.53 then 0.67: a grain image after image.
-  const other = (t: number[]) => {
-    const settled = t[0]! > AT[0]! || t[1]! > AT[1]! ? 0.7 : 0.5
-    return { light: 1, occlusion: settled, frames: LONGEST, occlusionFrames: LONGEST }
-  }
-  const seen = [0.5, 0.7].map(
+  // Its occlusion holds three images, 0.6; every neighbour it reads (five taps at that age) settled at 0.65, half a deviation from it; its
+  // 3 × 3 of this image swings with the image's noise, 0.45 then 0.65, a deviation of 0.1. Held to that mean, its neighbours weighed a
+  // sixteenth, then whole: 0.61, then 0.64, a grain image after image.
+  const other = { light: 1, occlusion: 0.65, frames: LONGEST, occlusionFrames: LONGEST }
+  const seen = [0.45, 0.65].map(
     (hood) => filterField({ light: 1, occlusion: 0.6, frames: 3, hood, deviation: 0.1 }, other).occlusion!,
   )
-  near(seen[0], 0.6, 'its own history among both halves', 0.01)
+  assert.ok(seen[0]! > 0.635, `its neighbours taken, for they agree with its history: ${seen}`)
   near(seen[1], seen[0]!, 'the same at the next image', 1e-6)
 })
 
