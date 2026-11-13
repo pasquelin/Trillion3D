@@ -219,8 +219,8 @@ function submitMain(
 /** When the main image sent now is due on the display: the tick its frame began at and its delay,
  *  the pace's `presentsAfter` and a refresh (`createFlight`); NaN for another view's image, an
  *  image no tick began, a refresh not measured, or an image the pace does not space — shown as its
- *  work ends, the device's queue bounded by the admission alone (`interactiveFrame.ts`
- *  `deviceSaturated`), a loop with no GPU timer among them. The tick is read once, by its frame's
+ *  work ends, the device's queue bounded by the admission alone (`deviceAccount.ts` `saturated`),
+ *  a loop with no GPU timer among them. The tick is read once, by its frame's
  *  image. */
 function dueOf(rt: WebgpuPagesRuntime) {
   const { views } = rt
