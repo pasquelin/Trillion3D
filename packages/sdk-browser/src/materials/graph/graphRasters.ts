@@ -27,6 +27,12 @@ export interface GraphRasters {
 /** No graph output, on a device that lets a vertex stage read the atlas. */
 export const NO_RASTERS: GraphRasters = { pixelPrograms: [], offsets: [], textures: true }
 
+/** What the modules a session's graph outputs are written into are held by: those outputs, which
+ *  the session names from image to image and an edit replaces; for none, the device (`'none'`),
+ *  every session of no output sharing them. */
+export const rastersOwner = (rasters: GraphRasters): GraphRasters | 'none' =>
+  rasters.pixelPrograms.length || rasters.offsets.length ? rasters : 'none'
+
 /** `held` and the programs of `surfaces` joined, each once, by key. */
 const joined = <P extends RasterProgram>(held: readonly P[], added: Iterable<P | undefined>) => {
   const byKey = new Map(held.map((program) => [program.key, program]))
