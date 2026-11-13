@@ -320,19 +320,19 @@ const flickerReadText = (rows: LaneRows) => ` var flick:Flicker;
  // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[${Math.min(2, rows - 1)}])+f32(cellError[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(2.0));}`
 
 /** The histories and the rejection's input in the measurement space, and the texels the
- *  resurrected frame is closer to. The last image's shading history is held in 32 bits, the
- *  precision its update needs (`keptGuide`); the measures of it and of the input are made in 32 bits
- *  and rounded once to the program's precision, the one rounding of each its error counts
- *  (`guideErrorWgsl`). */
+ *  resurrected frame is closer to. The last image's shading history and the resurrected frame's
+ *  are held in 32 bits, the precision the update needs of the one the texel keeps (`keptGuide`); the
+ *  measures of them and of the input are made in 32 bits and rounded once to the program's
+ *  precision, the one rounding of each the comparison's error counts (`guideErrorWgsl`). */
 const historiesText = (
   rows: LaneRows,
   { F, V3, V4, cast, bounded }: RejectionTypes,
 ) => ` // The histories, the rejection's input and both in the measurement space.
  let resurrecting=RESURRECTION&&view.resurrection.x!=0.0;
- var guide:array<vec4f,${rows}>;var other:array<${V4},${rows}>;var blurIn:Px;
+ var guide:array<vec4f,${rows}>;var other:array<vec4f,${rows}>;var blurIn:Px;
  for(var r=0;r<${rows};r++){
   guide[r]=guideAt(back[r]);
-  if(resurrecting){other[r]=${cast(V4, 'resurrectedGuideAt(pixel[r],closest[r])')};}
+  if(resurrecting){other[r]=resurrectedGuideAt(pixel[r],closest[r]);}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
  }
  let blurred=blur3x3(blurIn);
@@ -347,7 +347,7 @@ const historiesText = (
  if(resurrecting){
   var gap:PxW1;
   for(var r=0;r<${rows};r++){
-   let ei=exposedInput[r];let past=other[r].rgb*other[r].rgb;
+   let ei=exposedInput[r];let past=${cast(V3, 'other[r].rgb*other[r].rgb')};
    let d=abs(ei-exposedHistory[r])-abs(ei-past);
    gap[r]=d.x+d.y+d.z;
   }
@@ -380,12 +380,12 @@ const holdText = (
  var resurrect:array<bool,${rows}>;`
 
 /** The resurrected frame's rejection, measured where some texel of the workgroup is closer. */
-const resurrectText = (rows: LaneRows, { F }: RejectionTypes) => ` if(resurrecting){
+const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(resurrecting){
   var worth=false;
   for(var r=0;r<${rows};r++){worth=worth||(closer[r]&&blend[r]<${wgslF32(NOT_GOOD_ENOUGH)}&&inner[r]);}
   if(anyThread(worth)){
    var exposedOther:PxW3;
-   for(var r=0;r<${rows};r++){exposedOther[r]=other[r].rgb*other[r].rgb;}
+   for(var r=0;r<${rows};r++){exposedOther[r]=${cast(V3, 'other[r].rgb*other[r].rgb')};}
    let otherBoxes=minMaxPairW3(exposedOther,heldInW3(exposedOther,inputBox));
    let otherInput=heldInW3(exposedInput,otherBoxes.second);
    let otherHistory=annihilateToGuideW3(exposedOther,exposedInput,otherBoxes.first);
@@ -410,7 +410,7 @@ const outputsText = (
 ) => ` // The history each pixel keeps, its edges' 3×3 minimum, and the outputs.
  var keptEdge:PxW1;
  for(var r=0;r<${rows};r++){
-  if(resurrect[r]){guide[r]=${cast('vec4f', 'other[r]')};}
+  if(resurrect[r]){guide[r]=other[r];}
   keptEdge[r]=${cast(F, 'guide[r].a')};
  }
  let historyEdge=min3x3W1(keptEdge);
