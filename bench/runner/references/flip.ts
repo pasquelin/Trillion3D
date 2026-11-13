@@ -173,17 +173,34 @@ function filteredLab([yy, cx, cz]: Planes, p: number, out: Float64Array) {
   )
 }
 
-/** The per-pixel LDR-FLIP error of `test` against `reference`, both sRGB RGBA8 of `w × h`, in
- *  [0, 1], row-major as the images are; alpha is not read. */
-export function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) {
-  const n = w * h,
-    ref = opponent(reference, n),
-    tst = opponent(test, n)
-  const [fr, ft] = [ref, tst].map(
-    ({ planes }) => planes.map((p, c) => csf(p, w, h, CSF[c])) as Planes,
-  )
-  const featRef = features(ref.luminance, w, h),
-    featTst = features(tst.luminance, w, h)
+/** What LDR-FLIP reads of one image, whichever image it is held to: its opponent planes filtered
+ *  by the contrast sensitivity (`csf`), and the edge and point strengths of its luminance
+ *  (`features`). Made once an image (`flipImage`), however many images it is held to. */
+export interface FlipImage {
+  width: number
+  height: number
+  planes: Planes
+  edges: Float32Array
+  points: Float32Array
+}
+
+/** What LDR-FLIP reads of `rgba`, an sRGB RGBA8 image of `w × h` (`FlipImage`). */
+export function flipImage(rgba: Uint8Array, w: number, h: number): FlipImage {
+  const { planes, luminance } = opponent(rgba, w * h)
+  const filtered = planes.map((p, c) => csf(p, w, h, CSF[c])) as Planes
+  const { edges, points } = features(luminance, w, h)
+  return { width: w, height: h, planes: filtered, edges, points }
+}
+
+/** The per-pixel LDR-FLIP error of `test` against `reference`, both read by `flipImage` at one
+ *  size, in [0, 1], row-major as the images are. */
+export function flipBetween(reference: FlipImage, test: FlipImage) {
+  if (reference.width !== test.width || reference.height !== test.height)
+    throw new Error(
+      `BENCH_FLIP_SIZE: an image of ${test.width}×${test.height} against one of ${reference.width}×${reference.height}`,
+    )
+  const n = reference.width * reference.height,
+    [fr, ft] = [reference.planes, test.planes]
   const labRef = new Float64Array(3),
     labTst = new Float64Array(3),
     out = new Float32Array(n)
@@ -191,13 +208,18 @@ export function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: n
     const e = hyab(filteredLab(fr, p, labRef), filteredLab(ft, p, labTst)) ** 0.7
     const colour = e < PCCMAX ? (0.95 / PCCMAX) * e : 0.95 + ((e - PCCMAX) / (CMAX - PCCMAX)) * 0.05
     const feature = Math.max(
-      Math.abs(featRef.edges[p] - featTst.edges[p]),
-      Math.abs(featRef.points[p] - featTst.points[p]),
+      Math.abs(reference.edges[p] - test.edges[p]),
+      Math.abs(reference.points[p] - test.points[p]),
     )
     out[p] = colour ** (1 - Math.sqrt(feature / Math.SQRT2))
   }
   return out
 }
+
+/** The per-pixel LDR-FLIP error of `test` against `reference`, both sRGB RGBA8 of `w × h`, in
+ *  [0, 1], row-major as the images are; alpha is not read. */
+export const flipMap = (reference: Uint8Array, test: Uint8Array, w: number, h: number) =>
+  flipBetween(flipImage(reference, w, h), flipImage(test, w, h))
 
 /** The mean LDR-FLIP error of `test` against `reference` (`flipMap`), 0 identical to 1. */
 export const flipMean = (reference: Uint8Array, test: Uint8Array, w: number, h: number) =>

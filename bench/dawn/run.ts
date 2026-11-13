@@ -48,7 +48,8 @@ import { slowSegments } from './report/slowPlays.ts'
 import { reportText } from './report/reportText.ts'
 import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
-import { ghostBlock, ghostFails, thresholdsFile } from './report/ghostRun.ts'
+import { ghostBlock, ghostFails, judgedSegments, thresholdsFile } from './report/ghostRun.ts'
+import { judgeThreads } from './ghost/judgePool.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
@@ -57,7 +58,7 @@ const label = `${options.name} ${options.scenario.name}${options.search}`
 const judgedFrom = options.truthFrom ?? options.ghostFrom
 const truths = !options.childReport && judgedFrom ? loadTruths(judgedFrom, options) : null
 
-takeBenchLock(label)
+const releaseLock = takeBenchLock(label)
 
 if (options.childReport) {
   // One play of a repeated run, in a process of its own: a fresh page, the same situation. Its
@@ -145,21 +146,33 @@ const { plays, replayed } = await repeatPlays(
 const mergedPlays = mergePlays(plays, { replayed, slow: slowSegments(plays) })
 const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : mergedPlays
 // A ghost run's plays held to their references, or to each other; its kept frames beside the report.
-const ghost =
-  options.ghost === 'judged' || options.ghost === 'aa'
-    ? ghostBlock(
-        merged,
-        {
-          mode: options.ghost,
-          page: options.name,
-          path: options.scenario.name,
-          folder: `${stem}-ghost`,
-          thresholds: thresholdsFile(options.name, options.scenario.name),
-          tighten: options.ghostTighten,
-        },
-        truths,
-      )
-    : null
+// The plays are over: the GPU is the machine's again, the bench lock given back, and the judging
+// runs on the CPU's threads (`judgeThreads`), said on a line a script can wait for.
+const judging = options.ghost === 'judged' || options.ghost === 'aa'
+if (judging) {
+  releaseLock()
+  const captures = judgedSegments(merged).reduce(
+    (sum, { captures }) => sum + (captures[0]?.length ?? 0),
+    0,
+  )
+  console.error(
+    `[bench] gpu free: the plays are over and the bench lock is given back; ${captures} captures judged on ${judgeThreads()} threads`,
+  )
+}
+const ghost = judging
+  ? await ghostBlock(
+      merged,
+      {
+        mode: options.ghost as 'judged' | 'aa',
+        page: options.name,
+        path: options.scenario.name,
+        folder: `${stem}-ghost`,
+        thresholds: thresholdsFile(options.name, options.scenario.name),
+        tighten: options.ghostTighten,
+      },
+      truths,
+    )
+  : null
 // Every pass's label read back to the engine's code: its file, line, function and shaders.
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
