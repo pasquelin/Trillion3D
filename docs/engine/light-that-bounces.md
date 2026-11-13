@@ -168,10 +168,36 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
   cache (`demandSurfaceCache`) as reflections do.
 
-Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), lighting's one
-binding (`screenIndirect`), each accumulated over frames by temporal pass (`temporalWgsl.ts`):
-diffuse light; rough specular reflection light; light at back of a thin double-sided transmitting
-sheet; open-sky direction short-range occlusion found, beside its amount.
+Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), each
+accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
+reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
+short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads the
+same words through the young history's filter (`ScreenProbeResources.display`).
+
+- Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
+  engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
+  the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
+  leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
+  above zero: a moved occluder is followed by the clamp, not by a cut history).
+- Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
+  occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
+  for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
+  probe tile / √(n + 1) pixels (16 at no image, 8 at three), 16 / (n + 1) taps from 4 to 16, turned by
+  the pixel's blue noise; a neighbour weighs 2^(−5000 · (distance to the pixel's plane / depth)²) ·
+  (1 − angle / half angle)², half angle a radian at no image down to 0.35 at the longest, same kind
+  only, times (1 − n / 8)² and its own history's images plus one; its occlusion's amount, from the
+  second image on, also 2^(−|difference| / deviation of the pixel's 3 × 3 occlusion). The
+  material's occlusion is taken out of each light and the pixel's put back; the light averaged
+  tonemapped. The result is never written back: the history keeps its own samples. A lit pixel that
+  read nothing and holds nothing takes its neighbours' four words (no black hole).
+- The temporal pass writes every pixel's words twice (history, lighting's) and lists the 8 × 8 tiles
+  that hold a young pixel; the filter runs over that list alone. A settled still image runs no
+  filter: its cost is one 16-byte store a pixel more in the temporal pass. Memory: one more
+  `rgba32uint` target a closure (24.1 MB at 1497 × 1007) and two words a tile.
+- `screenProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
+  images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
+  (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
+  image's probes it reads.
 
 - Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points turned by
   pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
