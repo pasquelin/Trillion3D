@@ -46,7 +46,7 @@ function sorting(layers: object[], objectShadowRead?: string) {
     diag: { engineDiagnostic() {} },
     run: { gate },
     vis: { blendPipelines: { oit: {}, objectShadowRead } },
-    blendState: { blendGpu: layers },
+    blendState: { blendGpu: layers, retiredItems: 0 },
     gpu: { device, translucency: { extent: [10, 10] } },
   } as never as WebgpuPagesRuntime
   return { device, causes, rt }
