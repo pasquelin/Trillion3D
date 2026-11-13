@@ -90,6 +90,7 @@ const own = () => ({
   youngMarks: {},
   shading: pair(),
   keptDepth: pair(),
+  short: pair(),
 })
 
 /** The resources of a view with the closures past the first described by `closures`. */
@@ -128,6 +129,7 @@ test('a group set is made again when an input comes back after another, never th
     history: pair(),
     shading: pair(),
     keptDepth: pair(),
+    short: pair(),
   }) as unknown as ScreenProbeResources
   const groupsOf = createScreenProbeGroups(device, kernels, resources, [])
   const a = inputsOf('a'),

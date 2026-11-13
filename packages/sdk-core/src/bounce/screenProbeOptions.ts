@@ -656,12 +656,15 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** The speed difference, over the probe's depth (a metre at least), from which the end of a ray
      *  counts as moving against its probe. Takes a finite number above 0. @defaultValue 0.005 */
     screenProbeRelativeSpeedThreshold: positive('screenProbeRelativeSpeedThreshold', 0.005),
-    /** The share of a pixel's light that must move (rays ending on moving surfaces) for its history
-     *  to give way entirely (taken as 0.001 at least). Takes a finite number above 0. @defaultValue
-     *  0.1 */
+    /** The share of a pixel's probes' rays that must end on moving surfaces for a mover to stand
+     *  over or beside it (taken as 0.001 at least): there the short-range occlusion's history the
+     *  clamp moves is taken to its neighbourhood's mean, and the stochastic interpolation reads the
+     *  four probes where they disagree. Takes a finite number above 0. @defaultValue 0.1 */
     screenProbeFastUpdateFraction: positive('screenProbeFastUpdateFraction', 0.1),
-    /** The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to
-     *  follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
+    /** The most the history gives way by where its light changed past its noise, from 0 to 1 (a
+     *  change leaves it one less this of the longest history at least): nearer 1, faster to follow
+     *  the change and noisier; 0 follows no change but at the history's pace. Takes a number from 0
+     *  to 1. @defaultValue 0.9 */
     screenProbeMaxFastUpdate: number('screenProbeMaxFastUpdate', 0.9, [0, 1]),
     /** Whether the importance sampling also follows the light that reaches the probe: each
      *  direction's probability is the cosine lobes' times the light's; false, the cosine lobes

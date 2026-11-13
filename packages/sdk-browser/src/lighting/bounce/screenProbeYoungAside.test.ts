@@ -32,7 +32,7 @@ import {
   near,
 } from './screenProbeYoung.fixture.ts'
 
-test('a settled pixel pays nothing: the temporal pass stores its three textures alone, sets no word aside and lists no tile, and the filter stores nothing', () => {
+test('a settled pixel pays nothing: the temporal pass stores its four textures alone, sets no word aside and lists no tile, and the filter stores nothing', () => {
   const seen = filterField({ light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 10 }, { light: 0.5, occlusion: 0.5, frames: 0 })
   assert.equal(seen.stored, undefined, 'nothing stored over the temporal pass’s words')
   assert.equal(seen.setAside, undefined, 'nor set aside')
@@ -43,7 +43,7 @@ test('a settled pixel pays nothing: the temporal pass stores its three textures 
     kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
   })
   assert.equal(settled.aside, false, 'its words are the history’s, which the lighting reads')
-  assert.equal(settled.stores.size, 3, 'the history’s words, the shading and the depth: no store more')
+  assert.equal(settled.stores.size, 4, 'the history’s words, the shading, the depth and the light’s short memory: no store more')
   assert.equal(settled.youngTiles.count, 0, 'and its tile is not listed')
   assert.ok(settled.youngMarks.every((mark) => mark === 0))
 })
@@ -155,7 +155,7 @@ test('the lighting reads the filtered words where the bit is up and the history�
 test('the temporal pass sets a young pixel’s words aside, stores no more than a settled one, and lists its tile once, the first to mark it', () => {
   const young = temporalPixel({ fresh: [1, 1, 1, 0.5], occlusion: [0, 1, 0, 0.9], hood: [[0, 1, 0, 0.9], [0, 0, 0, 0]] })
   assert.ok(young.aside)
-  assert.equal(young.stores.size, 3, 'the history’s words, the shading and the depth')
+  assert.equal(young.stores.size, 4, 'the history’s words, the shading, the depth and the light’s short memory')
   assert.deepEqual(young.youngTiles.entries, [1 | (1 << 16)], 'the tile (1, 1) of the pixel (10, 10)')
   assert.equal(young.youngTiles.count, 1)
   assert.deepEqual([young.youngTiles.x, young.youngTiles.y], [1, 1], 'one workgroup to dispatch')

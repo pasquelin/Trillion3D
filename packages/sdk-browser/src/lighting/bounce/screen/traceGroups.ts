@@ -372,6 +372,8 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       shadingOut: r.shading[turn],
       keptDepth: r.keptDepth[last],
       keptDepthOut: r.keptDepth[turn],
+      short: r.short[last],
+      shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
       ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
