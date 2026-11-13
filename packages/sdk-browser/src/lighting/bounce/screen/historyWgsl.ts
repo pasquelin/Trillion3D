@@ -43,7 +43,9 @@ export const SP_ASIDE = 1 << 20
  * young history's filter holds its neighbours' occlusion to (`youngWgsl.ts`). The bit above them says the pixel's words are set aside
  * (`SP_ASIDE`, `spAside`): the words the lighting reads there are not the history's, which are kept aside for the next image — the one
  * predicate the temporal pass writes and the young history's filter, the copy of its words over the history and the next image's copy back
- * all read; no count reads it. The pixel's device depth is another texture (`spHistoryDepth`).
+ * all read; no count reads it. The seven bits above it are the images the history holds past the longest at rest, a whole number up to
+ * `stillImages` (`spStillOf`, `spStillHeld`), which the light and the occlusion both hold beyond their own frames. The pixel's device depth
+ * is another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -72,6 +74,9 @@ fn spDeviationOf(deviation:f32)->u32{return u32(round(saturate(deviation)*255.0)
 fn spDeviationHeld(code:u32)->f32{return f32((code>>12u)&255u)/255.0;}
 const SP_ASIDE:u32=${SP_ASIDE}u;
 fn spAside(code:u32)->bool{return (code&SP_ASIDE)!=0u;}
+const SP_STILL_IMAGES:f32=${SCREEN_PROBE_CONSTANTS.stillImages}.0;
+fn spStillOf(still:f32)->u32{return u32(round(clamp(still,0.0,SP_STILL_IMAGES)))<<21u;}
+fn spStillHeld(code:u32)->f32{return f32((code>>21u)&127u);}
 `,
 )
 
@@ -193,12 +198,13 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  }
  return out;
 }
-/** What the last image kept at the point's history, weighed: its light's frames, its fast update, then its occlusion's frames; none where it has none. */
-fn spHistoryKept(h:SpHistory)->vec3f{
+/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the images it
+ *  holds past the longest at rest (\`spStillHeld\`); none where it has none. */
+fn spHistoryKept(h:SpHistory)->vec4f{
  var codes=h.codes;
- var kept=vec3f(0.0);
+ var kept=vec4f(0.0);
  for(var i=0u;i<4u;i++){
-  if(h.weights[i]>0.0){kept+=h.weights[i]*vec3f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]));}
+  if(h.weights[i]>0.0){kept+=h.weights[i]*vec4f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]),spStillHeld(codes[i]));}
  }
  return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
 }
