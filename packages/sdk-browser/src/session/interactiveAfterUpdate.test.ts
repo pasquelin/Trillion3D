@@ -8,9 +8,10 @@ import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 
 const listeners = { addEventListener() {}, removeEventListener() {} }
 
-test('a frame whose image waits for its slot is drawn after its tick, its image dated again first, the host’s hooks with it', async () => {
-  const frames = frameQueue(),
-    log: string[] = []
+/** The loop on a queue of display frames, its engine and its hooks noting each call in `log`; the
+ *  loop held — a family on its way — while `waits.now`. */
+function loop(log: string[], waits = { now: false }) {
+  const frames = frameQueue()
   const view = {
     requestAnimationFrame: frames.request,
     cancelAnimationFrame: frames.cancel,
@@ -25,7 +26,7 @@ test('a frame whose image waits for its slot is drawn after its tick, its image 
     ownedControls: [],
     state: { disposed: false },
     pendingFrame: async () => false,
-    frameWaits: () => undefined,
+    frameWaits: () => (waits.now ? Promise.resolve() : undefined),
     engine: {
       holdsFrame: () => false,
       skipsFrame: () => false,
@@ -45,8 +46,32 @@ test('a frame whose image waits for its slot is drawn after its tick, its image 
   })
   // The first image is drawn as the loop starts, in no tick.
   log.length = 0
+  return frames
+}
+
+const tasks = async () => {
+  for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate)
+}
+
+test('a frame whose image waits for its slot is drawn after its tick, its image dated again first, the host’s hooks with it', async () => {
+  const log: string[] = [],
+    frames = loop(log)
   assert.ok(frames.run())
   assert.deepEqual(log, ['tick'], 'nothing of the frame in its tick')
-  for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate)
+  await tasks()
   assert.deepEqual(log, ['tick', 'dated', 'before', 'render', 'after'])
+})
+
+test('a loop held since the tick dates its frame’s image again and draws none; one held at its tick posts none', async () => {
+  const log: string[] = [],
+    waits = { now: false },
+    frames = loop(log, waits)
+  assert.ok(frames.run())
+  waits.now = true
+  await tasks()
+  assert.deepEqual(log, ['tick', 'dated'], 'the date put back, no frame drawn')
+  log.length = 0
+  assert.ok(frames.run())
+  await tasks()
+  assert.deepEqual(log, [], 'held at its tick: no frame drawn after its update')
 })
