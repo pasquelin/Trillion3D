@@ -219,13 +219,9 @@ function followImages<T>(
       ending = 0
       world.invalidate?.()
     }
-    // Ended once the frame after the last one kept came and none waits for its slot; taken up
-    // again where none went on the canvas.
-    const settle = () => {
-      if (ending !== 2 || maker.waits()) return
-      if (retakes()) again()
-      else finish('ended')
-    }
+    // Ended once the frame after the last one kept came and none waits for its slot: that frame
+    // is offered again instead while none went on the canvas (the hook), never past it.
+    const settle = () => void (ending === 2 && !maker.waits() && finish('ended'))
     const maker = madeOnCanvas(canvas, keep, (error) => finish({ error }), settle)
     // The frame after the last one kept, waited for `NEXT_FRAME_WAIT_MS`; none on the canvas then,
     // the next image drawn is taken.
