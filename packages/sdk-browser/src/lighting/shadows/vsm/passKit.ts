@@ -7,7 +7,7 @@
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { PreparedPipeline } from '../../deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
+import { heldPipelines, preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 
 /** A compute pipeline and the layouts of its groups: `prepared` compiles it off the thread (the
@@ -43,14 +43,21 @@ interface VsmPipeSource {
   constants?: Record<string, number>
 }
 
-/** The device's modules, one a source whatever its entries, and its pipes, one an entry point of
- *  a source (`preparedPipelines`), made once a device (`oncePerDevice`). */
-const vsmKit = oncePerDevice((device: GPUDevice) => {
-  const modules = preparedPipelines(
+/** A table of what a kit makes: `preparedPipelines`, or `heldPipelines` for the sources a session's
+ *  programs are written into. */
+type KitTable = <K, T extends object>(
+  make: (key: K) => T,
+  id: (key: K) => unknown,
+) => { of(key: K): T }
+
+/** `device`'s modules, one a source whatever its entries, and its pipes, one an entry point of a
+ *  source, kept in `table`s. */
+function kitOf(device: GPUDevice, table: KitTable) {
+  const modules = table(
     ({ label, code }: VsmPipeSource) => device.createShaderModule({ label, code }),
     ({ code }) => code,
   )
-  const pipes = preparedPipelines(
+  const pipes = table(
     (source: VsmPipeSource): VsmComputePipe => {
       const { label, entryPoint } = source
       const layouts = source.groups.map((entries, k) =>
@@ -70,7 +77,14 @@ const vsmKit = oncePerDevice((device: GPUDevice) => {
       `${entryPoint}\n${constants ? JSON.stringify(constants) : ''}\n${code}`,
   )
   return pipes
-})
+}
+
+/** The device's kit of the engine's own sources (`preparedPipelines`), made once a device
+ *  (`oncePerDevice`). */
+const vsmKit = oncePerDevice((device: GPUDevice) => kitOf(device, preparedPipelines))
+/** The device's kit of the sources a session's programs are written into — the software raster of
+ *  its cutouts and offsets —, each kept while a session holds it (`heldPipelines`). */
+const vsmProgramKit = oncePerDevice((device: GPUDevice) => kitOf(device, heldPipelines))
 
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
@@ -84,6 +98,16 @@ export const vsmComputePipe = (
   groups: GPUBindGroupLayoutEntry[][],
   constants?: Record<string, number>,
 ): VsmComputePipe => vsmKit(device).of({ label, code, entryPoint, groups, constants })
+
+/** The pipe of `vsmComputePipe` for a source a session's programs are written into, kept while the
+ *  session holds it (`vsmProgramKit`). */
+export const vsmProgramPipe = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+  entryPoint: string,
+  groups: GPUBindGroupLayoutEntry[][],
+): VsmComputePipe => vsmProgramKit(device).of({ label, code, entryPoint, groups })
 
 /** A bind group of whole buffers in binding order, but for the entries that name their own window
  *  (a `GPUBufferBinding`, the raster's parameters). No `instanceof GPUBuffer`: the interface is no
