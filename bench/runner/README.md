@@ -9,6 +9,10 @@ Two benches, one per question:
 - **Images: the Chrome harness** (`bench/runner/`, this folder). Playwright drives the system Chrome:
   the engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
   time.
+- **Cadence: a site page in Chrome** (`bench/runner/sitePlay/`). An example page of the site played
+  in the system's Chrome on the real display, its numbers read off the engine's own stats panel: the
+  frame interval a viewer sees, which the bench's virtual clock cannot give
+  ([Site pages in Chrome](#site-pages-in-chrome)).
 
 The measurement rules (same input and budgets, `null` for the unmeasured, CPU and GPU never added):
 [CONTRIBUTING.md](../../CONTRIBUTING.md#measure-before-optimising). The CPU benchmarks of
@@ -421,3 +425,97 @@ Measurement, export and staging are separate; the report's format is the bench's
 `formatVersion: 1` holds runs and readings, original PNGs and public source JSON (no filesystem paths
 or commands); null stays distinct from zero, timing methods stay apart, no GPU pass sum stands for a
 frame, and no speedup verdict is drawn without repeated runs.
+
+## Site pages in Chrome
+
+    node bench/runner/sitePlay/sitePlay.ts --page <example> [--paths <step>,…] [--passes 3] [--warm 10]
+         [--engine site|<checkout> [--dirty]|<commit>] [--reload] [--lock <file>] [--lang fr]
+         [--width 1566 --height 1054 --dpr 2] [--turn <canvas heights>] [--timeout 1800]
+         [--view <view>,… --series <everyMs>,<forMs> [--definition 720|native]]
+         [--on-battery] [--alloc-gap <GB>|off] [--port 0] [--isolation on|off] [--site <dir>] [--out <dir>]
+
+The frame cadence a viewer judges exists only in a browser on its display: the Dawn bench's clock is
+virtual. This command plays one example page of the site (`<site>/dist/site/examples/<page>.html`,
+the site's checkout `--site`, else `$TRILLION3D_SITE`, else `Trillion3D-Site` beside the main
+checkout) in the system's Chrome, visible, in ONE tab sized to the boss's display by default (the
+page's canvas fills its viewport: 1566 × 1054 CSS px at ratio 2), opened once with
+`?workbench&lang=<lang>`: the stats panel opens on its why tab and publishes its instruments
+(`window.__workbench`, the site's `site/examples/kit/stats.ts`). The details window is then open,
+so the GPU is timed on every image, as when a viewer opens Details.
+
+- **The engine.** `site` (the default) serves the site's built tree as it stands, read only. A
+  checkout (`--engine <dir>`, refused with changed engine files unless `--dirty`) or a commit of this
+  repository (read out of git, no worktree made) is played from a scratch tree under
+  `.mesure/site-play/<stamp>/pages`: every entry of the built site linked, never copied, beside a
+  `runtime/` built from that engine the site's way (`sitePlay/runtime.ts` reads the site's
+  `scripts/docs/build-runtime.ts`; the portal is left out); removed at the end. The site's repository
+  is never written, its `.engine` never repointed. The site must be built (`dist/site`).
+- **The machine.** Refused on battery (`pmset -g batt`; `--on-battery` plays), or when the GPU
+  driver's allocation passes its use by more than 24 GB (`ioreg`; `--alloc-gap <GB>|off`): this
+  machine's driver wedged at 28 to 34 GB after device losses. The others' GPU use is read and
+  printed, `DISTURBED` past 30 %. The bench's GPU lock and `--lock <file>` are held throughout and
+  released on every exit; the page is served on a port of its own (4220, the site session's, is
+  refused), cross-origin isolated as the site serves it.
+- **Ready, warm.** The page is ready at the panel's own `ok` (mounted, no fault, its world drawn, its
+  time reader reading, a window read: 3 minutes at most), then warmed 10 s (`--warm`).
+- **Paths.** `--paths`, comma separated, each name once (default `idle`):
+  `<control>[:<seconds>]` presses the page's control of that key, found by its label in the page's
+  words (`examples/i18n/<lang>.json`), read 10 s by default; `<control>:moving` reads while the view
+  moves, for a camera path whose length on the clock is its frames over the frame rate (a
+  long-district path steps 1/60 s a frame), ended at the first panel window whose main images none
+  moved (`viewMoved`), 300 s at most; `turn[:<seconds>]` turns the view a full turn in its first
+  second by a pointer drag (one canvas height on an orbit, two on a person's head, in strokes that
+  stay on the canvas with the pointer lock refused meanwhile; another camera needs `--turn <canvas
+  heights>`), read 2 s by default; `idle[:<seconds>]` does nothing. Each path begins with the panel's
+  reset (↺): its windows hold that path alone.
+- **Passes.** Every path in turn, `--passes` times (3), all in the one page load (`--reload` loads the
+  page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,
+  `--timeout` or any refusal stops the play at once: what was read is written, the panel's report of
+  that moment as `stopped.json`, the page never reloaded. The tab is parked on the server's blank
+  page before Chrome closes.
+- **Pictures.** `--view <view>,… --series <everyMs>,<forMs>`: after the timed passes, one pass per
+  view, chosen in the panel's view list (a view the panel does not offer is refused before the first
+  pass), each path played again with the panel's own series running from its start (a picture every
+  `everyMs` for `forMs`, at `--definition`, 720 by default); the PNGs and their `index.json` under
+  `<run>/pictures/pictures-<view>-<path>/`. `--passes 0` takes the pictures alone. A pass of pictures
+  costs frames: its figures are no cadence reading.
+
+The mission's pages (`<main>` the main checkout; `--engine .worktrees/<branch>` plays a branch):
+
+    # long-district, its five camera paths, each read while it moves
+    node bench/runner/sitePlay/sitePlay.ts --page long-district --lock <main>/.loop/gpu.lock \
+      --paths forwardRun:moving,fastStrafe:moving,slowPan:moving,rotation:moving,highOrbit:moving
+    # its view turned a full turn in a second, read 3 s
+    node bench/runner/sitePlay/sitePlay.ts --page long-district --paths turn:3 --lock <main>/.loop/gpu.lock
+    # ragdoll-wall-slide: a shove read 6 s; then the wall in five views during a shove
+    node bench/runner/sitePlay/sitePlay.ts --page ragdoll-wall-slide --paths push:6 --lock <main>/.loop/gpu.lock
+    node bench/runner/sitePlay/sitePlay.ts --page ragdoll-wall-slide --paths push:6 --passes 0 \
+      --view shadows,taa-validity,taa-motion,indirect-diffuse,frame-difference --series 100,3000 \
+      --lock <main>/.loop/gpu.lock
+    # ragdoll-bump-and-sweep: its blow played by its `go` control
+    node bench/runner/sitePlay/sitePlay.ts --page ragdoll-bump-and-sweep --paths go:6 --lock <main>/.loop/gpu.lock
+
+**The report**, `.mesure/out/site-play/<stamp>-<page>.md` and `.json`, beside the folder
+`<stamp>-<page>/`: the panel's JSON per path and pass (`pass<k>-<path>.json`, what its JSON button
+saves), `stopped.json`, the pictures. The Markdown gives the setup (engine and its commit, site,
+Chrome, display, machine), then per path a row per pass:
+
+- `images read`: the images of the path, in the seconds read. A path's images are those drawn from
+  its press to its end on the world's clock (`TimeImage.atMs`); the world's start on the page's clock
+  is bounded from the panel's windows, so a path's edges are exact within a frame or two;
+- `interval p50`, `p95`, `max`: the frame interval of the drawn images (a held image draws none);
+  `images/s`: 1000 over the mean interval, as the panel says it;
+- `GPU p50`, `GPU p95`, `CPU p50`, `CPU p95`: the images that measured them, side by side, never
+  added;
+- `limited by (windows)`: what the panel said limited the frame in each second of the path
+  (`frame.bound` of its windows, counted: the GPU, the CPU, or what the loop counted leaving
+  refreshes out); `refreshes`, `wait`: the panel's own rule over the whole path (`explainWindow`:
+  refreshes of the median interval, the mean interval less the busier processor's mean);
+- `kinds`: the images by verdict (drawn, still, held on an answer, …); `end read`: whether the panel's
+  window holding the path's end landed (if not, its last images are missing);
+- `median (spread)`: each figure's median over the passes and their spread, the lowest to the
+  highest over the median. **REPLAY** flags a path whose interval median or 95th percentile spreads
+  past 5 %: play it again before reading it;
+- the fields beyond: every field of the panel's images and windows the play does not read by name
+  (the pace's state, as the engine adds it), summarised per pass where it stands, by its path: a
+  number's median, 95th percentile and sum over the pass's images or windows, a word's counts.
