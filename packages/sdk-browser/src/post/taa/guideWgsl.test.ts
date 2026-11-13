@@ -168,7 +168,7 @@ test('the half float history is handed to its target as a half float already, ro
   }
 })
 
-test('the 16-bit program keeps the shading history in 32 bits — read, blended and rounded — and measures it and the input in 32 bits, each rounded once', () => {
+test('the 16-bit program keeps the shading history and the resurrected frame’s in 32 bits — read, blended and rounded — and measures them and the input in 32 bits, each rounded once', () => {
   for (const format of FORMATS) {
     const text = wgslSource(rejectShadingShader(format, true))
     assert.match(text, /fn keptGuide\(input:vec3f,history:vec3f,taken:f32,g:vec2i\)->vec3f\{/)
@@ -180,6 +180,12 @@ test('the 16-bit program keeps the shading history in 32 bits — read, blended 
     )
     assert.match(text, /exposedInput\[r\]=vec3h\(linearToMeasure\(vec3f\(input\[r\]\)\*scale\)\);/)
     assert.match(text, /exposedHistory\[r\]=vec3h\(guide\[r\]\.rgb\*guide\[r\]\.rgb\);/)
+    // The frame a texel may be resurrected from, which it then keeps as its history.
+    assert.match(text, /var other:array<vec4f,\d>;/)
+    assert.match(text, /other\[r\]=resurrectedGuideAt\(pixel\[r\],closest\[r\]\);/)
+    assert.match(text, /let past=vec3h\(other\[r\]\.rgb\*other\[r\]\.rgb\);/)
+    assert.match(text, /exposedOther\[r\]=vec3h\(other\[r\]\.rgb\*other\[r\]\.rgb\);/)
+    assert.match(text, /if\(resurrect\[r\]\)\{guide\[r\]=other\[r\];\}/)
   }
 })
 
