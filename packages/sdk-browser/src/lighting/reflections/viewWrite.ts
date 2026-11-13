@@ -1,5 +1,6 @@
 import { flagIf } from '../../../../math/src/scalar/bits.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import {
   eyeToPixelSpread,
@@ -240,7 +241,7 @@ function createTraceWriter(staged: Float32Array) {
 
 /**
  * The writer of a view uniform `buffer`: it stages this image's view — the view-projection, the
- * lit image's view-projection and drawn size, the geometry of a
+ * lit image's view-projection, its inverse and its drawn size, the geometry of a
  * surface's thickness (`screenSlabInto`) with the world size of a
  * pixel at a unit clip `w` — 2 /
  * (height · |row y of the view-projection|), the projection's vertical scale —, whether the screen
@@ -256,11 +257,18 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
   const front = lanesOf(staged, 'front')
   const temporal = lanesOf(staged, 'temporal')
   const writeTrace = createTraceWriter(staged)
+  /** The inverse of the lit image's view-projection, made again at each call into the same doubles. */
+  const inverse = new Float64Array(16)
   let defaults: ReflectionSettings | undefined
   return (frame: ReflectionFrame, held: HeldImage) => {
     const m = frame.viewProjection
     copyMatrix4(staged, m, REFLECTION_VIEW_AT.viewProj)
     copyMatrix4(staged, held.viewProjection, REFLECTION_VIEW_AT.radianceViewProj)
+    copyMatrix4(
+      staged,
+      invertMatrix4(inverse, held.viewProjection),
+      REFLECTION_VIEW_AT.radianceInverse,
+    )
     const [, height] = frame.size
     staged[REFLECTION_VIEW_AT.radiance] = held.size[0]
     staged[REFLECTION_VIEW_AT.radiance + 1] = held.size[1]
