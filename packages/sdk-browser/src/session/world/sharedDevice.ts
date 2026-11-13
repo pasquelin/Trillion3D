@@ -96,7 +96,8 @@ export function pageWorldDevice(
     pending = Promise.resolve(),
     told: ((lostAt: number) => void) | undefined = regranted
   const ready = pending,
-    hearers = pageHearers(device)
+    page = pageHearers(device),
+    { hearers } = page
   const hear = (info: GPUDeviceLostInfo) => {
     hearers.delete(hear)
     const at = now()
@@ -107,7 +108,9 @@ export function pageWorldDevice(
     // After the sessions' own hearing of the loss, as the engine's device tells them.
     later(() => told?.(at), 0)
   }
-  hearers.add(hear)
+  // A world opened on a device already lost is told at once, as those drawing on it were.
+  if (page.lost) hear(page.lost)
+  else hearers.add(hear)
   return {
     ready,
     get pending() {
@@ -124,13 +127,18 @@ export function pageWorldDevice(
   }
 }
 
-/** The worlds drawing on each page device, heard lost by one listener the device keeps. */
+/** The worlds drawing on each page device, heard lost by one listener the device keeps, and its
+ *  loss once heard, for the worlds opened on it after. */
 const pageHearers = oncePerDevice((device: GPUDevice) => {
-  const hearers = new Set<(info: GPUDeviceLostInfo) => void>()
+  const page = {
+    hearers: new Set<(info: GPUDeviceLostInfo) => void>(),
+    lost: undefined as GPUDeviceLostInfo | undefined,
+  }
   void device.lost.then((info) => {
-    for (const hear of [...hearers]) hear(info)
+    page.lost = info
+    for (const hear of [...page.hearers]) hear(info)
   })
-  return hearers
+  return page
 })
 
 /** The device of a world: the page's (`pageWorldDevice`), else the engine's one
