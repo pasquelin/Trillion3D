@@ -114,15 +114,18 @@ export type Reading = {
 type Robust = { mean: number; high: number; at: number; highAt: number }
 
 /** The costs read from which the cheapest is left out too, the costliest with it (`robust`,
- *  `errorOf`, `framePaceTrend.ts` `trendOf`): three kept between them at the least. */
+ *  `errorOf`, `framePaceTrend.ts` `trendOf`): three kept between them at the least. Of equal
+ *  cheapest, the oldest: the newest of 43-ms costs just before a step to 55.9, left out, freed the
+ *  line through the window to read the step as a rise, the costs to come carried past every
+ *  schedule (60 Hz 43 ms lead 6 step: whole 5 for two seconds, then 3.41). */
 export const LOW_TRIM = 5
 
 /** `column` of the costs from the `k`-th oldest on, as one cost cannot move it either way: its mean
  *  and its highest but one, the costliest left out where three or more are read and the cheapest
  *  too where `LOW_TRIM` are — a spike, a page landing, a collection pause, a frame that drew less
  *  moves no schedule; a cost two frames show does —, and when they were filed, the mean's on
- *  average. The cheapest is the newest of equals, the costliest the oldest: never the same cost.
- *  Written into `read`. */
+ *  average. The cheapest and the costliest are each the oldest of equals (`cheapestOf`), the
+ *  newest where all are equal: never the same cost. Written into `read`. */
 function robust(costs: Ring, k: number, column: number, read: Robust) {
   let sum = 0,
     at = 0,
@@ -131,13 +134,15 @@ function robust(costs: Ring, k: number, column: number, read: Robust) {
     firstAt = 0,
     secondAt = 0,
     low = Infinity,
-    lowAt = 0
+    lowAt = 0,
+    lastAt = 0
   for (let j = k; j < costs.count; j++) {
     const i = slot(costs, j),
       value = costs.values[i * COLUMNS + column]
     sum += value
     at += costs.at[i]
-    if (value <= low) {
+    lastAt = costs.at[i]
+    if (value < low) {
       low = value
       lowAt = costs.at[i]
     }
@@ -155,6 +160,8 @@ function robust(costs: Ring, k: number, column: number, read: Robust) {
     trim = n >= 3 ? 1 : 0,
     floor = n >= LOW_TRIM ? 1 : 0,
     kept = n - trim - floor
+  // All equal: the costliest is the oldest, the cheapest the newest.
+  if (low === first) lowAt = lastAt
   read.mean = (sum - trim * first - floor * low) / kept
   read.high = trim ? second : first
   read.at = (at - trim * firstAt - floor * lowAt) / kept
