@@ -52,27 +52,40 @@ function penumbraOf({
     extra: [layers, layers, 0, 0],
     suns: [...suns, [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].slice(0, 4),
   }
-  const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
-    program,
-    ['pnSoften'],
-    {
-      dn,
-      dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-      dnNormals: { load: () => (normalRead(), [0, 0, 1, 0]) },
-      dnSrc: {
-        load: ([x, y]: number[], layer: number) => [
-          layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
-          0,
-          0,
-          1,
-        ],
-      },
+  const run = shaderRun<{
+    pnSoften: (p: number[], layer: number) => number[]
+    pnFill: (tile: number[], index: number, layer: number) => void
+  }>(program, ['pnSoften', 'pnFill'], {
+    dn,
+    dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
+    dnNormals: { load: () => (normalRead(), [0, 0, 1, 0]) },
+    dnSrc: {
+      load: ([x, y]: number[], layer: number) => [
+        layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
+        0,
+        0,
+        1,
+      ],
     },
-  )
+    // The group's memory: its tile's window (`pnFill`).
+    pnShares: [],
+    pnDistances: [],
+    pnDepths: [],
+  })
+  let filled = ''
+  /** The share of sun `layer` at pixel p as its group gives it: the window of its tile read by the group's 64 threads, then
+   *  the pixel's own filter. */
+  const soften = (p: number[], layer: number) => {
+    const tile = p.map((v) => v - (v % 8))
+    if (filled !== `${tile}/${layer}`)
+      for (let index = 0; index < 64; index++) run.pnFill(tile, index, layer)
+    filled = `${tile}/${layer}`
+    return run.pnSoften(p, layer)[0]!
+  }
   /** The shares of row 16 from column `from` to `to`, sun `layer`'s. */
   const row = (from: number, to: number, layer = 0) =>
-    Array.from({ length: to - from + 1 }, (_, i) => run.pnSoften([from + i, 16], layer)[0]!)
-  return { run, row }
+    Array.from({ length: to - from + 1 }, (_, i) => soften([from + i, 16], layer))
+  return { soften, row }
 }
 
 /** The pixels of `shares` strictly inside the penumbra. */
@@ -156,10 +169,9 @@ test('a lit pixel near no shadowed one, and a share the projection never shadowe
 /** Every share of sun 0 the program `program` gives over `world`, row by row, and the normals it read. */
 const imageOf = (world: World, program: string) => {
   let normals = 0
-  const { run } = penumbraOf({ ...world, program, normalRead: () => normals++ })
+  const { soften } = penumbraOf({ ...world, program, normalRead: () => normals++ })
   const shares: number[] = []
-  for (let y = 0; y < SIZE; y++)
-    for (let x = 0; x < SIZE; x++) shares.push(run.pnSoften([x, y], 0)[0]!)
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) shares.push(soften([x, y], 0))
   return { shares, normals }
 }
 
@@ -178,4 +190,27 @@ test('a tap past the disk is not read, every share bit for bit the one of a filt
     own.normals < reading.normals,
     `${own.normals} normals read, ${reading.normals} reading all`,
   )
+})
+
+// The window a tile's taps read, once in the group's memory: every share the one of the filter that reads each tap's texel
+// in the images (the shipped text, its window's six reads turned back into the images' own), on a square and an oblique
+// light, two walls, and the tiles at the target's border, whose taps the rect clamps.
+test('a tile’s window read once gives every share bit for bit the one of taps reading the images', () => {
+  const shipped = vsmPenumbraWgsl()
+  const reads = /pn(Share|Distance|Depth)\((\w+)\)/g
+  assert.equal(shipped.match(reads)?.length, 6)
+  const images = shipped.replace(reads, (_, read: string, q: string) =>
+    read === 'Share'
+      ? `dnLoad(${q},layer).r`
+      : read === 'Distance'
+        ? `dnLoad(${q},dn.extra.y+layer).r`
+        : `textureLoad(dnDepth,${q},0)`,
+  )
+  const worlds: World[] = [
+    {},
+    { suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] },
+    { wall: (x) => (x < EDGE ? 20 : 10), share: (x, y) => (x + y < 30 ? 0 : 1) },
+  ]
+  for (const world of worlds)
+    assert.deepEqual(imageOf(world, shipped).shares, imageOf(world, images).shares)
 })
