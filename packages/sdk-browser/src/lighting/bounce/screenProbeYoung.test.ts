@@ -10,6 +10,7 @@ import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { resetYoungTiles } from './screen/encode.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { youngCopyShader, youngShader } from './screen/youngWgsl.ts'
+import * as law from '../../../../math/src/wgsl/youngHistory.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 import { IMAGE_READS } from './screen/imageReads.fixture.ts'
 import { screenProbeFlags } from './screen/modeFlags.ts'
@@ -499,4 +500,22 @@ test('the view of the history’s frames gives the lighting a pixel’s counts i
     const counts = shown({ light: 1, occlusion: 0.9, frames, occlusionFrames: LONGEST, aside: true })
     for (const [k, c] of expected.entries()) near(counts[k], c, `${what}, channel ${k}`, 0.01)
   }
+})
+
+test('the young history’s one law: the weighted tonemap and back, the fade, the reach and the taps by the count, the edge weight', () => {
+  const run = shaderRun<{
+    weightedTonemap: (c: number[], heavy: number) => number[]
+    weightedUntonemap: (c: number[], heavy: number) => number[]
+    youngShare: (frames: number, settled: number) => number
+    youngRadius: (tile: number, frames: number) => number
+    youngTaps: (most: number, least: number, frames: number) => number
+    edgeWeight: (scale: number, away: number, across: number) => number
+  }>(wgslModule(...Object.values(law)), Object.keys(law), {})
+  near(run.weightedTonemap([1, 1, 1], 2)[0], 1 / 3, 'c / (1 + heavy · L)', 1e-6)
+  near(run.weightedUntonemap([1 / 3, 1 / 3, 1 / 3], 2)[0], 1, 'and back', 1e-5)
+  assert.deepEqual([0, 2, 8, 10].map((n) => run.youngShare(n, 8)), [1, 0.75, 0, 0])
+  near(run.youngRadius(16, 3), 8, 'the tile over √(n + 1)', 1e-6)
+  assert.deepEqual([0, 1, 3, 7].map((n) => run.youngTaps(16, 4, n)), [16, 8, 4, 4])
+  near(run.edgeWeight(-5000, 0, 0.5), 0.25, 'on the plane: the agreement squared', 1e-6)
+  near(run.edgeWeight(-5000, 0.01, 1), Math.SQRT1_2, '2^(scale · away²)', 1e-6)
 })

@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { Frame3, frameAround, intoFrame, outOfFrame } from '../../../../../math/src/wgsl/basis.ts'
-import { luminance } from '../../../../../math/src/wgsl/color.ts'
+import { weightedTonemap, weightedUntonemap } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { directionVisibility } from '../../../../../math/src/wgsl/lighting.ts'
 import { INVERSE_PI, PI, TWO_PI } from '../../../../../math/src/wgsl/constants.ts'
 import { equalAreaDecode, equalAreaEncode } from '../../../../../math/src/wgsl/octahedral.ts'
@@ -266,8 +266,8 @@ fn spRoughLevel()->u32{
  let texels=sqrt(1.0-cosHalf)*f32(sp.counts.w);
  return u32(floor(clamp(log2(texels),0.0,f32(SP_MIP_LEVELS-1u))+0.5));
 }
-fn spTonemap(c:vec3f)->vec3f{return c/(1.0+luminance(c));}
-fn spUntonemap(c:vec3f)->vec3f{return c/max(1.0-luminance(c),1e-4);}`
+fn spTonemap(c:vec3f)->vec3f{return weightedTonemap(c,1.0);}
+fn spUntonemap(c:vec3f)->vec3f{return weightedUntonemap(c,1.0);}`
 
 /** The rough specular of a lit pixel: the lobe's frame and widths, the samples drawn over the lobe or the sphere, their light averaged in the tonemapped space. */
 const roughSpecularBody = (
@@ -346,7 +346,8 @@ const roughSpecularWgsl = (lobes: number, extraAo: boolean, mips: number) =>
       outOfFrame,
       hammersley16,
       sampleSphereEven,
-      luminance,
+      weightedTonemap,
+      weightedUntonemap,
       INVERSE_PI,
       visibleGgxHalf,
       directionVisibility,

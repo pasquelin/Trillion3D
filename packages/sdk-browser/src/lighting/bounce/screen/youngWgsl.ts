@@ -1,9 +1,16 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { makeFinite3 } from '../../../../../math/src/wgsl/integer.ts'
+import {
+  edgeWeight,
+  weightedTonemap,
+  weightedUntonemap,
+  youngRadius,
+  youngShare,
+  youngTaps,
+} from '../../../../../math/src/wgsl/youngHistory.ts'
 import { SCREEN_PROBE_CONSTANTS as C } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
@@ -66,20 +73,20 @@ fn spYoungSettled()->f32{return min(SP_YOUNG_FRAMES,f32(sp.counts.x));}`,
   )
 
 /**
- * THE FOOTPRINT of the young history of a pixel whose history holds `frames` (`spYoungFootprint`): the radius it reads its neighbours over,
- * the probe tile (`sp.size.z`) over √(frames + 1) — the tile at no frame, half of it at three —; the neighbours it reads, sixteen over
- * frames + 1, four at least; the half angle past which a neighbour's normal weighs nothing, a radian for an empty history down to 0.35 radian
- * for the longest; and how young it is, 1 − frames / settled, one at no frame and nothing once settled: its neighbours keep its square
- * (`young²`), so that the filter fades out as the history's own samples grow and a settled pixel is its history's.
+ * THE FOOTPRINT of the young history of a pixel whose history holds `frames` (`spYoungFootprint`), by the young history's one law
+ * (`youngHistory.ts`): the radius it reads its neighbours over, the probe tile (`sp.size.z`) over √(frames + 1) — the tile at no frame, half
+ * of it at three —; the neighbours it reads, sixteen over frames + 1, four at least; the half angle past which a neighbour's normal weighs
+ * nothing, a radian for an empty history down to 0.35 radian for the longest; and how young it is against `spYoungSettled`, one at no frame
+ * and nothing once settled: its neighbours keep its square (`young²`), so that the filter fades out as the history's own samples grow and a
+ * settled pixel is its history's.
  */
 const SP_YOUNG_FOOTPRINT = wgslBlock(
   'SP_YOUNG_FOOTPRINT',
-  [],
+  [youngShare, youngRadius, youngTaps],
   `const SP_YOUNG_TAPS:f32=${C.youngTaps}.0;
 struct SpYoungFootprint{radius:f32,taps:u32,halfAngle:f32,young:f32,}
 fn spYoungFootprint(frames:f32)->SpYoungFootprint{
- let taps=u32(clamp(ceil(SP_YOUNG_TAPS/(frames+1.0)),4.0,SP_YOUNG_TAPS));
- return SpYoungFootprint(f32(sp.size.z)/sqrt(frames+1.0),taps,mix(0.35,1.0,saturate(1.0-frames/f32(sp.counts.x))),1.0-saturate(frames/spYoungSettled()));
+ return SpYoungFootprint(youngRadius(f32(sp.size.z),frames),youngTaps(SP_YOUNG_TAPS,4.0,frames),mix(0.35,1.0,youngShare(frames,f32(sp.counts.x))),youngShare(frames,spYoungSettled()));
 }`,
 )
 
@@ -87,7 +94,7 @@ fn spYoungFootprint(frames:f32)->SpYoungFootprint{
  *  occlusion and tonemap. */
 const SP_YOUNG_READS = wgslBlock(
   'SP_YOUNG_READS',
-  [BOUNCED_OCCLUSION, SURFACE_EMISSIVE_AO_WGSL, luminance],
+  [BOUNCED_OCCLUSION, SURFACE_EMISSIVE_AO_WGSL, weightedTonemap, weightedUntonemap],
   `@group(0) @binding(${B.words}) var wordsIn:texture_2d<u32>;
 @group(0) @binding(${B.base}) var sceneBase:texture_2d<f32>;
 @group(0) @binding(${B.flags}) var sceneFlags:texture_2d<u32>;
@@ -103,10 +110,10 @@ fn spMaterialOf(t:vec2i)->vec3f{
  let albedo=min(base.rgb*(1.0-base.a),vec3f(sp.foliage.w));
  return bouncedOcclusion(albedo,surfaceEmissiveAo(t,textureLoad(sceneFlags,t,0).r).a);
 }
-/** A light \`c\` tonemapped by \`heavy\` at the image's exposure, c / (1 + heavy · L(c) · exposure), and back: one bright sample of a young
- *  neighbour does not light the pixel. */
-fn spYoungTonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0+heavy*luminance(c)*view.preExposure.x);}
-fn spYoungUntonemap(c:vec3f,heavy:f32)->vec3f{return c/max(1.0-heavy*luminance(c)*view.preExposure.x,1e-4);}`,
+/** A light \`c\` tonemapped by \`heavy\` at the image's exposure (the young history's one tonemap, \`weightedTonemap\`), and back: one bright
+ *  sample of a young neighbour does not light the pixel. */
+fn spYoungTonemap(c:vec3f,heavy:f32)->vec3f{return weightedTonemap(c,heavy*view.preExposure.x);}
+fn spYoungUntonemap(c:vec3f,heavy:f32)->vec3f{return weightedUntonemap(c,heavy*view.preExposure.x);}`,
 )
 
 /** The sums the filter takes (`SpYoungSums`): the light, the back and the rough specular with their weight, the occlusion (the open sky's
@@ -145,13 +152,11 @@ fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:S
  let theirs=spHeldAt(tap);
  if(theirs.shading.x==0u||theirs.word.w==0u||spShadingFoliage(theirs.shading.x)!=foliage){return sums;}
  let away=abs(dot(worldAt(vec2f(tap)+vec2f(0.5),theirs.z)-P,N))/depth;
- let plane=exp2(SP_PLANE_SCALE*away*away);
  let angle=fastAcos(saturate(dot(N,normalize(spShadingNormal(theirs.shading.x)))));
  if(reach<=light.radius&&light.young>0.0){
   let material=spMaterialOf(tap);
   if(all(material>=vec3f(SP_YOUNG_LEAST))){
-   let across=1.0-saturate(angle/light.halfAngle);
-   let w=plane*across*across*light.young*light.young*(spFramesHeld(theirs.shading.y)+1.0);
+   let w=edgeWeight(SP_PLANE_SCALE,away,1.0-saturate(angle/light.halfAngle))*light.young*light.young*(spFramesHeld(theirs.shading.y)+1.0);
    sums.light=w*spYoungTonemap(unpackLight(theirs.word.x)/material,light.young);
    sums.back=w*spYoungTonemap(unpackLight(theirs.word.z),light.young);
    sums.rough=w*spYoungTonemap(unpackLight(theirs.word.y),light.young);
@@ -160,9 +165,8 @@ fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:S
  }
  if(reach<=shade.radius&&shade.young>0.0){
   let o=spBentUnpack(theirs.word.w);
-  let across=1.0-saturate(angle/shade.halfAngle);
   let stop=mix(1.0,exp2(-abs(o.w-mine.w)/deviation),saturate(occlusionFrames-1.0));
-  let w=plane*across*across*shade.young*shade.young*stop*(spOcclusionFramesHeld(theirs.shading.y)+1.0);
+  let w=edgeWeight(SP_PLANE_SCALE,away,1.0-saturate(angle/shade.halfAngle))*shade.young*shade.young*stop*(spOcclusionFramesHeld(theirs.shading.y)+1.0);
   sums.sky=w*vec4f(o.xyz*o.w,o.w);
   sums.shade=w;
  }
@@ -299,6 +303,7 @@ const SP_YOUNG = (bentNormal: boolean) =>
     [
       SP_YOUNG_READS,
       SP_YOUNG_FOOTPRINT,
+      edgeWeight,
       REFLECTION_DISC_WGSL,
       SP_BENT_WGSL,
       fastAcos,
