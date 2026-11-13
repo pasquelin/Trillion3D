@@ -43,9 +43,10 @@ export interface CaptureRun {
   readonly ended?: () => void
 }
 
-/** How long a capture waits for a drawn image before it ends (a stall), ms, counted in steps of
- *  `QUIET_STEP_MS`; for the frame after its last image, and the slots of the images it kept, at
- *  most (`followImages`); how often it tells. */
+/** How long a capture waits for a drawn image before it ends (a stall), and for one of the images
+ *  it took as its last on the canvas (`followImages`), ms, counted in steps of `QUIET_STEP_MS`; for
+ *  the frame after its last image, and the slots of the images it kept, at most; how often it
+ *  tells. */
 export const IMAGE_WAIT_MS = 5_000
 const QUIET_STEP_MS = 1_000,
   NEXT_FRAME_WAIT_MS = 250,
@@ -129,13 +130,15 @@ export type Keep<T> = (stamp: Stamp, canvas: HTMLCanvasElement) => T
 export const NOT_SHOWN = 'the image never went on the canvas while the capture ran'
 
 /** An image a capture kept: its metrics (a copy: the world writes its own in place, its views'
- *  too), its time (`atMs`, `clockAt`), the canvas's size at it, and what the capture made of it
- *  once it was on the canvas (`made`, `Keep`) — `null` where it never went there while the capture
- *  ran (`NOT_SHOWN`): an image drawn after it went first, or the capture ended before its slot. */
+ *  too), its time (`atMs`, `clockAt`), the canvas's size at it, whether it went on the canvas while
+ *  the capture ran (`shown`) and what the capture made of it then (`made`, `Keep`) — `null` where
+ *  it never went there (`NOT_SHOWN`): an image drawn after it went first, or the capture ended
+ *  before its slot. */
 export interface KeptImage<T> {
   readonly metrics: FrameMetrics
   readonly atMs: number
   readonly canvas: { readonly width: number; readonly height: number }
+  shown: boolean
   made: T | null
 }
 
@@ -151,6 +154,7 @@ function keptImage<T>(metrics: FrameMetrics, canvas: HTMLCanvasElement): KeptIma
     },
     atMs: clockAt(metrics),
     canvas: pictureOfCanvas('native', canvas),
+    shown: false,
     made: null,
   }
 }
@@ -173,7 +177,10 @@ interface Keeper<T> {
  * aborted: that frame makes the last row whole), once every image kept is on the canvas — within
  * `NEXT_FRAME_WAIT_MS`, else without what did not come —, or with what was kept once no image came
  * for `IMAGE_WAIT_MS` (`stalled`); refused when none was kept (stopped: `signal`'s reason; else
- * `CAPTURE_NO_IMAGE`), with no canvas, or as `keep` throws.
+ * `CAPTURE_NO_IMAGE`), with no canvas, or as `keep` throws. While none of the images kept went on
+ * the canvas, one `pick` took as its last (`'last'`, `retakes`) is not the last: the next image
+ * drawn is offered to `pick` again — the frame after it, or the first after its wait —, for
+ * `IMAGE_WAIT_MS` at most, the capture then ending with no image shown.
  */
 function followImages<T>(
   world: StatsSource,
@@ -185,10 +192,13 @@ function followImages<T>(
   if (!canvas) return Promise.reject(new Error('CAPTURE_NO_CANVAS: the world shows no canvas'))
   return new Promise((resolve, reject) => {
     const kept: KeptImage<T>[] = []
-    // `ending`: 0 while it runs, 1 once its last image is kept, 2 from the frame after.
+    // `ending`: 0 while it runs, 1 once its last image is kept, 2 from the frame after. `asLast`:
+    // that image was taken as the last (`'last'`), not ended by a stop or the signal.
     let done = false,
       ending = 0,
+      asLast = false,
       quiet = 0,
+      unshown = 0,
       nextFrame: ReturnType<typeof setTimeout> | undefined
     const finish = (how: 'ended' | 'stalled' | { error: unknown }) => {
       if (done) return
@@ -203,31 +213,51 @@ function followImages<T>(
       else if (signal?.aborted) reject(signal.reason)
       else reject(new Error(`CAPTURE_NO_IMAGE: no image drawn in ${IMAGE_WAIT_MS / 1000} s`))
     }
-    // Ended once the frame after the last one kept came and none waits for its slot.
-    const settle = () => void (ending === 2 && !maker.waits() && finish('ended'))
+    // Taken as the last, while no image kept went on the canvas: the next image is taken too.
+    const retakes = () => asLast && !maker.shown()
+    const again = () => {
+      ending = 0
+      world.invalidate?.()
+    }
+    // Ended once the frame after the last one kept came and none waits for its slot; taken up
+    // again where none went on the canvas.
+    const settle = () => {
+      if (ending !== 2 || maker.waits()) return
+      if (retakes()) again()
+      else finish('ended')
+    }
     const maker = madeOnCanvas(canvas, keep, (error) => finish({ error }), settle)
+    // The frame after the last one kept, waited for `NEXT_FRAME_WAIT_MS`; none on the canvas then,
+    // the next image drawn is taken.
+    const lapsed = () => (retakes() ? again() : finish('ended'))
     const last = () => {
       if (ending || done) return
       ending = 1
-      nextFrame = setTimeout(() => finish('ended'), NEXT_FRAME_WAIT_MS)
+      clearTimeout(nextFrame)
+      nextFrame = setTimeout(lapsed, NEXT_FRAME_WAIT_MS)
       world.invalidate?.()
     }
-    const aborted = () => (kept.length ? last() : finish('ended'))
+    const aborted = () => ((asLast = false), kept.length ? last() : finish('ended'))
     const watch = setInterval(() => {
-      if (++quiet * QUIET_STEP_MS >= IMAGE_WAIT_MS) finish('stalled')
+      if (++quiet * QUIET_STEP_MS >= IMAGE_WAIT_MS) return finish('stalled')
+      // Images drawn and taken, none of them on the canvas: ended without one at that bound.
+      if (retakes() && ++unshown * QUIET_STEP_MS >= IMAGE_WAIT_MS) finish('ended')
     }, QUIET_STEP_MS)
     const stop = unprofiledOnFrame(world)(({ metrics }) => {
-      if (ending) return ((ending = 2), settle())
+      if (ending) {
+        if (!retakes()) return ((ending = 2), settle())
+        ending = 0
+      }
       if (metrics.frameHeld || HELD_FRAME_VERDICTS.has(metrics.frameVerdict!)) return
       quiet = 0
       const asked = pick(metrics, kept.length)
-      if (asked === 'stop') return (last(), (ending = 2), settle())
+      if (asked === 'stop') return ((asLast = false), last(), (ending = 2), settle())
       if (asked === 'skip') return
       const one = keptImage<T>(metrics, canvas)
       kept.push(one)
       told(metrics)
       maker.take(one, metrics)
-      if (asked === 'last') last()
+      if (asked === 'last') ((asLast = true), last())
     })
     if (signal?.aborted) return aborted()
     signal?.addEventListener('abort', aborted)
@@ -240,7 +270,8 @@ function followImages<T>(
  * in its frame's task, where it went there with its frame (`take`); else held for its slot, where
  * the loop puts it, as it tells it (`../../../frame/loop/imageShown.ts`) — one a frame drawn after
  * it went there before is made nothing —, `heard` told after each; `failed` as `keep` throws, never
- * the loop's tick it runs in. `waits`: whether one kept still waits for its slot.
+ * the loop's tick it runs in. `waits`: whether one kept still waits for its slot; `shown`, whether
+ * one went on the canvas, made.
  */
 function madeOnCanvas<T>(
   canvas: HTMLCanvasElement,
@@ -249,9 +280,11 @@ function madeOnCanvas<T>(
   heard: () => void,
 ) {
   const waiting: [KeptImage<T>, Stamp][] = []
+  let shown = false
   const make = (one: KeptImage<T>, stamp: Stamp) => {
     try {
       one.made = keep(stamp, canvas)
+      one.shown = shown = true
     } catch (error) {
       // The capture ends on it: nothing more is made.
       waiting.length = 0
@@ -277,6 +310,7 @@ function madeOnCanvas<T>(
       else make(one, metrics)
     },
     waits: () => waiting.length > 0,
+    shown: () => shown,
     stop: slots.stop,
   }
 }

@@ -12,6 +12,9 @@ import { record } from './record.ts'
 import { series } from './series.ts'
 import { snap } from './snap.ts'
 
+// A capture that never ends fails the test rather than holding it.
+const BOUNDED = { timeout: 2_000 }
+
 /** A capture's zip as text: its files are stored as they are, each name followed by its bytes. */
 const textOf = async (zip: Blob) => new TextDecoder().decode(new Uint8Array(await zip.arrayBuffer()))
 
@@ -90,6 +93,97 @@ test('a snap of an image owed at its slot while the next frame is drawn waits fo
   assert.equal(kept.image, 7)
   assert.ok((await textOf(zip)).includes(`${kept.picture.file}canvas 7`), 'its own image')
 })
+
+test('a snap of an image a render between two ticks replaced on the canvas takes that render’s image', async (t) => {
+  pictureStandIns(t)
+  const { world, draw, nextTask } = drawnWorld()
+  const snapping = snap(world, 720, () => null)
+  await settle()
+  nextTask()
+  draw(7, 0, true)
+  // Before its slot, a render between two ticks puts its own image on the canvas with its frame:
+  // the one waiting is never put on after it.
+  nextTask()
+  draw(8, 8)
+  const { record: kept, zip } = await snapping
+  assert.equal(kept.image, 8)
+  assert.ok((await textOf(zip)).includes(`${kept.picture.file}canvas 8`), 'its own image')
+})
+
+test('a snap whose image never goes on the canvas within its wait takes the next image drawn', async (t) => {
+  pictureStandIns(t)
+  const { world, draw, nextTask } = drawnWorld()
+  const snapping = snap(world, 720, () => null)
+  await settle()
+  nextTask()
+  draw(7, 0, true)
+  // Its slot never comes: past the wait for the frame after it, the next image drawn is taken.
+  await new Promise((done) => setTimeout(done, 300))
+  nextTask()
+  draw(9, 300)
+  const { record: kept } = await snapping
+  assert.equal(kept.image, 9)
+})
+
+test(
+  'a snap whose images all wait for slots that never come is refused within its wait, by name',
+  BOUNDED,
+  async (t) => {
+    pictureStandIns(t)
+    t.mock.timers.enable({ apis: ['setInterval'] })
+    const { world, draw, nextTask } = drawnWorld({ timed: false })
+    const snapping = snap(world, 720, () => null)
+    await settle()
+    // An image drawn every second, each held for a slot that never comes.
+    for (let k = 0; k < 6; k++) {
+      nextTask()
+      draw(k, k * 1000, true)
+      t.mock.timers.tick(1000)
+    }
+    await assert.rejects(snapping, /CAPTURE_NO_PICTURE: .*never went on the canvas/)
+  },
+)
+
+test('a series ends at the wait for its last image’s slot when that slot never comes, the image with no picture', async (t) => {
+  pictureStandIns(t)
+  const { world, draw, present, nextTask } = drawnWorld()
+  const running = series(world, { definition: 720, everyMs: 10, forMs: 30 }, () => null)
+  await settle()
+  nextTask()
+  draw(0, 0, true)
+  nextTask()
+  present(0)
+  draw(1, 17, true)
+  // Its length past, image 1 still waiting for a slot that never comes.
+  nextTask()
+  draw(2, 34, true)
+  const { index } = await running
+  assert.deepEqual(
+    index.images.map((one) => [one.image, one.picture === null]),
+    [
+      [0, false],
+      [1, true],
+    ],
+  )
+  assert.equal(index.cut, null, 'ended past its wait, not by a stall')
+})
+
+test(
+  'a record none of whose images goes on the canvas is refused at its length, by name',
+  BOUNDED,
+  async (t) => {
+    videoStandIns(t)
+    const { world, draw, nextTask } = drawnWorld({ timed: false })
+    const running = record(world, { definition: 720, forMs: 40 }, () => null)
+    await settle()
+    // Each held for a slot that never comes.
+    for (let k = 0; k < 4; k++) {
+      nextTask()
+      draw(k, k * 16, true)
+    }
+    await assert.rejects(running, /CAPTURE_NO_PICTURE: .*never went on the canvas/)
+  },
+)
 
 test('an image a frame drawn after it replaced on the canvas has no picture; the next has its own', async (t) => {
   pictureStandIns(t)
