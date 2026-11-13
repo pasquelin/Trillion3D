@@ -239,7 +239,12 @@ test('a fragment of the clouds’ shade takes the shade its vertices gave it, fr
   const entries = [
     ...read.matchAll(/@fragment fn \w+\(in:VSOut\b[^{]*\{(\s*cloudShadeVertex=in\.extras1\.x;)?/g),
   ]
-  assert.equal(entries.length, 11, 'the lit, covered, responsive, holdout and transmissive ones')
+  // The layers' motion entries (`fsBlendMoved`, `fsTransmitMoved`) share the responsiveness ones' prologue.
+  assert.equal(
+    entries.length,
+    13,
+    'the lit, covered, responsive, motion, holdout and transmissive ones',
+  )
   assert.ok(
     entries.every(([, take]) => take),
     'each entry takes the shade first',
