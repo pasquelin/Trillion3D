@@ -17,6 +17,7 @@ import { noiseFrame } from './noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { writeAirlessFrame } from './airlessFrame.ts'
 import { atmosphereDeclared } from './airState.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /**
  * THE CLOUDS' SHADOW MAPS IN THE FRAME: what the clouds tell the frame of the maps
@@ -51,7 +52,9 @@ type Pair = [CloudShadowLightInput | undefined, CloudShadowLightInput | undefine
 const states = new WeakMap<WebgpuPagesRuntime, CloudShadowState>()
 /** The inputs made of a record, once for each: the store replaces a record at every change. */
 const inputs = new WeakMap<SceneLight, CloudShadowLightInput>()
-const pair: Pair = [undefined, undefined]
+/** The two lights' inputs the last image read, a session's lights' own: put back empty at its
+ *  close (`frameRecord`). */
+const pair = frameRecord<Pair>([undefined, undefined])
 
 /** The air's two lights as the clouds know them: the settings of the light the store holds for
  *  each index and the unit direction toward it; none for an index without a light. One array,

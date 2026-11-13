@@ -106,12 +106,12 @@ const inverseViewProj = new Float64Array(16),
 /** The jitter the raster drew the image with (`taaRenderJitter`), refilled each image. */
 const drawnJitter: [number, number] = [0, 0]
 /** The size of the image composed, the display's and the surfaces', refilled each image
- *  (`ComposeSource`). */
-const source = {
+ *  (`ComposeSource`): the session's own sizes until its close puts them back (`frameRecord`). */
+const source = frameRecord({
   drawn: [1, 1] as readonly number[],
   shown: [1, 1] as readonly number[],
   surface: [1, 1] as readonly number[],
-}
+})
 
 /** The frame-difference view's resources, when this image of the main view shows it
  *  (`followFrameDifference`). */
