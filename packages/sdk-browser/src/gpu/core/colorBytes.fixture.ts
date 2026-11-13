@@ -18,20 +18,44 @@ export function colorBytesPerSample(formats: readonly (GPUTextureFormat | undefi
 }
 
 /**
- * WebGPU's render target pixel byte cost and alignment of each colour format the engine draws
- * into (the spec's texture format capabilities table). An 8-bit four-channel format costs 8, not 4.
+ * WebGPU's render target pixel byte cost and alignment of every colour format a device renders to
+ * without a feature, and of the 11-11-10 float its feature makes renderable (the spec's texture format
+ * capabilities table): the one table the kit's device checks a pass against
+ * (`tests/kit/fakeDevice/pipelineRules.ts`). An 8-bit four-channel normalized format costs 8, not 4;
+ * an integer one 4.
  */
 const COLOR_TARGET_COST: Partial<Record<GPUTextureFormat, [cost: number, alignment: number]>> = {
   r8unorm: [1, 1],
   r8uint: [1, 1],
+  r8sint: [1, 1],
   rg8unorm: [2, 1],
+  rg8uint: [2, 1],
+  rg8sint: [2, 1],
   rgba8unorm: [8, 1],
+  'rgba8unorm-srgb': [8, 1],
+  rgba8uint: [4, 1],
+  rgba8sint: [4, 1],
   bgra8unorm: [8, 1],
+  'bgra8unorm-srgb': [8, 1],
+  r16uint: [2, 2],
+  r16sint: [2, 2],
   r16float: [2, 2],
+  rg16uint: [4, 2],
+  rg16sint: [4, 2],
+  rg16float: [4, 2],
+  rgba16uint: [8, 2],
+  rgba16sint: [8, 2],
+  rgba16float: [8, 2],
   r32uint: [4, 4],
+  r32sint: [4, 4],
   r32float: [4, 4],
   rg32uint: [8, 4],
-  rgba16float: [8, 2],
-  // The transparents' front lobes, which the front pass writes (`../../lighting/reflections/frontLayer.ts`).
+  rg32sint: [8, 4],
+  rg32float: [8, 4],
   rgba32uint: [16, 4],
+  rgba32sint: [16, 4],
+  rgba32float: [16, 4],
+  rgb10a2uint: [4, 4],
+  rgb10a2unorm: [8, 4],
+  rg11b10ufloat: [8, 4],
 }
