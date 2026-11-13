@@ -167,7 +167,7 @@ test('a ray the radiance cache answers keeps the distance it reads, but the furt
   assert.deepEqual(farOf(false, 655.03), { radiance: [7, 8, 9], distance: 200, stored: 200 })
 })
 
-test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the setting’s weight, dithers the result as the reference does, and leaves the radiance alone without a history', () => {
+test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the images their history holds, dithers the result as the reference does, and leaves the radiance alone without a history', () => {
   const all = screenProbeSources(
     kernelShapeOf(
       screenProbeSettings({ screenProbes: 'ultra', screenProbeTemporalFilterProbes: true }),
@@ -179,15 +179,14 @@ test('the temporal filter of the probes blends the last image’s probes on the 
     false,
   )
   const code = all.probeFilter!.code
-  assert.match(code, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return vec4f\(0\.0\);\}/)
+  assert.match(code, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return none;\}/)
   assert.match(code, /if\(exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT\)\{/)
   assert.match(code, /const SP_FILTER_PLANE_SCALE:f32=-10000;/)
   assert.match(code, /const SP_FILTER_MIN_WEIGHT:f32=0\.1;/)
-  assert.match(code, /var out=fresh;\n if\(probe\.depth>0\.0&&spFlag\(SP_FLAG_PROBE_TEMPORAL\)\)\{/)
-  assert.match(code, /mix\(fresh\.rgb,kept\.rgb,select\(0\.0,sp\.screen\.y,kept\.w>0\.0\)\)/)
+  assert.match(code, /var out=fresh;\n.*\n var images=1\.0;\n if\(probe\.depth>0\.0&&spFlag\(SP_FLAG_PROBE_TEMPORAL\)\)\{/)
   assert.match(code, /let dither=spTargetDither\(id\.xy,10\);/)
   assert.match(code, /out=vec4f\(spQuantize\(mixed,dither\),fresh\.w\);/)
-  // The composite goes into the history of this turn, which the filter reads beside the last turn’s; the spatial passes start from the filtered texture.
+  // The composite goes into the second gathered texture, which the filter reads beside the last turn’s history; the spatial passes start from the filtered texture.
   assert.doesNotMatch(all.composite!.code, /aoOut/)
 })
 

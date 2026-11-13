@@ -192,8 +192,8 @@ test('the screen probes parameters are the words of the settings and the image, 
   )
   assert.deepEqual(
     floats(at.screen),
-    [0.02, 0.5, 5, 0.5].map(Math.fround),
-    'the hair bias of the screen trace, the history weight of the probes’ temporal filter, the extra occlusion’s furthest hit and exponent',
+    [0.02, 2, 5, 0.5].map(Math.fround),
+    'the hair bias of the screen trace, the images the probes’ radiance history holds at most (a history weight of a half: two), the extra occlusion’s furthest hit and exponent',
   )
   assert.deepEqual(
     floats(at.leak),
