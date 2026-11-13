@@ -47,6 +47,7 @@ import { lightProfileResources } from '../lightProfile/frame.ts'
 import { lightProfileStandIn } from '../lightProfile/profileStandIn.ts'
 import { usedAxis } from './grids.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The device offset this image's view-projection is shifted by (`jitterViewProjection`): the
  *  render jitter (`taaRenderJitter`) over the target's size, none when the image is drawn steady; the
@@ -71,7 +72,10 @@ const reconstructs: [boolean, boolean] = [false, false]
 const firstPerson = new Float64Array(4)
 
 /** What the traced reflections of the closures past the first read of the frame, filled in place for the trace (`traceReflections`). */
-const closureInputs = { surfaces: undefined, tiles: undefined } as unknown as ClosureInputs
+const closureInputs = frameRecord({
+  surfaces: undefined,
+  tiles: undefined,
+} as unknown as ClosureInputs)
 
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward
  *  programs read: `traced`, whether the trace runs this image; unchanged, nothing is sent. */
