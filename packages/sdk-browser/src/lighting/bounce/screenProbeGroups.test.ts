@@ -64,6 +64,7 @@ const kernelsOf = (kernel: object, castKernel: (key: string) => object = () => k
     features: {},
     occlusion: kernel,
     temporal: kernel,
+    young: kernel,
     // The kernels over the probes: each one a kernel of the same kind, the levels of the filtered radiance none.
     cast: new Proxy({ mips: [] } as Record<string, unknown>, {
       get: (target, key: string) => (key in target ? target[key] : castKernel(key)),
@@ -82,6 +83,9 @@ const own = () => ({
   shortRangeGi: {},
   shortRangeGiHistory: pair(),
   history: pair(),
+  display: {},
+  young: {},
+  youngMarks: {},
   shading: pair(),
   keptDepth: pair(),
 })
@@ -166,6 +170,13 @@ test("the pixels of each closure past the first have groups of their own over th
     assert.ok(reads(closure.occlusion, a.flags), "under the first closure's flags")
     assert.ok(!reads(set.occlusion, a.closureNormals[at]))
     assert.ok(reads(closure.temporal, sets[at]!.history[0]), 'and keeps its own history')
+    // Its young history's filter reads what its own temporal pass wrote and writes its own words the lighting reads, over its own list.
+    const { history, display, young } = sets[at]!
+    assert.ok(reads(closure.young, history[0]) && reads(closure.young, display))
+    assert.ok(
+      entriesOf(closure.young).some((entry) => (entry.resource as GPUBufferBinding)?.buffer === young),
+    )
+    assert.ok(reads(closure.temporal, display), 'its temporal pass writes them first')
   }
   assert.ok(reads(set.occlusion, a.normals))
   assert.equal(groupsOf(0, a), set, 'the same inputs: the set held')

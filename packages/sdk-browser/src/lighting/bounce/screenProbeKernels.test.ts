@@ -107,6 +107,12 @@ test('every kernel reads the blue noise where the probes need a random number â€
       'blueNoiseScalar(id.xy,sp.frames.x)',
       'ditherLight(',
     ],
+    // The young history's filter turns its disc by the pixel's blue noise and rounds its words as the temporal pass does.
+    young: [
+      'blueNoiseVec2(vec2u(at),sp.frames.x)',
+      'blueNoiseScalar(vec2u(at),sp.frames.x)',
+      'ditherLight(',
+    ],
   }
   for (const [name, { code }] of Object.entries(sources)) {
     for (const call of reads[name as keyof typeof reads] ?? [])

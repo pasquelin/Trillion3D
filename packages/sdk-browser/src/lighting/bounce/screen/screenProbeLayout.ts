@@ -352,6 +352,14 @@ export const SCENE_RAY_WORDS = 1
 /** The side of the tiles of pixels the integration is classified and dispatched in. */
 export const INTEGRATE_TILE_SIDE = 8
 
+/** The side of the tiles of pixels the temporal pass is dispatched in, a workgroup each, which it lists those holding a young history by
+ *  (`youngWgsl.ts`) and the young history's filter runs over. */
+export const PIXEL_TILE_SIDE = 8
+
+/** The tiles of pixels (`PIXEL_TILE_SIDE`) of a view of the geometry's size: what the list of the young ones holds at most, and their marks. */
+export const pixelTiles = (g: Pick<ScreenProbeGeometry, 'width' | 'height'>) =>
+  ceilDiv(g.width, PIXEL_TILE_SIDE) * ceilDiv(g.height, PIXEL_TILE_SIDE)
+
 /** The bit of the lighting's screen probes word (`view.screenProbes.w`, `tellLighting`) that says the probes gathered the pixels of every closure a pixel holds, not the first alone:
  *  the lighting then reads a closure past the first from its layer of the history (`SCREEN_INDIRECT_CLOSURES_WGSL`). */
 export const SCREEN_CLOSURES_GATHERED = 8

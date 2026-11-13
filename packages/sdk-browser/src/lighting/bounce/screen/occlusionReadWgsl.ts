@@ -40,7 +40,7 @@ fn spOcclusionCell(pixel:vec2i,s:SpSurface,noise:f32)->SpOcclusionPick{
   if(!other.lit){continue;}
   let away=abs(dot(other.P-s.P,s.N))/depth;
   let angle=1.0-saturate(fastAcos(saturate(dot(other.N,s.N))));
-  weights[i]=triangle*exp2(-5000.0*away*away)*angle*angle;
+  weights[i]=triangle*exp2(SP_PLANE_SCALE*away*away)*angle*angle;
  }
  let reach=vec4f(weights.x,weights.x+weights.y,weights.x+weights.y+weights.z,weights.x+weights.y+weights.z+weights.w);
  let valid=reach.w>=SP_OCCLUSION_MIN_WEIGHT;

@@ -1,0 +1,284 @@
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { luminance } from '../../../../../math/src/wgsl/color.ts'
+import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
+import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
+import { makeFinite3 } from '../../../../../math/src/wgsl/integer.ts'
+import { SCREEN_PROBE_CONSTANTS as C } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
+import { listWgsl } from '../../../gpu/dispatch/list.ts'
+import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
+import { SURFACE_EMISSIVE_AO_WGSL } from '../../../materials/surface/surfaceEmission.ts'
+import { REFLECTION_DISC_WGSL } from '../../reflections/resolveWgsl.ts'
+import { spCommon, spParams } from './commonWgsl.ts'
+import { SP_BENT_WGSL, spHistoryDepth, spHistoryShading } from './historyWgsl.ts'
+import { BOUNCED_OCCLUSION } from './indirectWgsl.ts'
+import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
+
+/** The young history's filter's bindings: the uniform, what the temporal pass wrote this image (the words, the shading and the depths), the
+ *  words the lighting reads, the young tiles' list and marks, the base colour, the flags and the material's occlusion, and the blue noise. */
+export const YOUNG_BINDINGS = bindingTable({
+  params: [0, 'uniform'],
+  words: [1, 'uint'],
+  shading: [2, 'uint'],
+  keptDepth: [3, 'float'],
+  display: [4, { store: F.history }],
+  tiles: [5, 'buffer-read'],
+  marks: [6, 'buffer'],
+  base: [7, 'float'],
+  flags: [8, 'uint'],
+  emissiveAo: [9, 'float'],
+  blue: [10, 'float'],
+})
+
+const B = YOUNG_BINDINGS.at
+
+/**
+ * THE YOUNG TILES (`spYoungMark`, `spYoungSettled`): the tiles of `PIXEL_TILE_SIDE` pixels a side (`SP_GROUP`, the temporal pass's
+ * workgroup) that hold a pixel whose history is young — its light's or its occlusion's frames under `spYoungSettled`, the young frames held
+ * to the longest history —, listed once each by the temporal pass (the first pixel to set the tile's mark, `marks` of group 0, appends it to
+ * the list) and run by the young history's filter, which clears the marks of the tiles it runs for the next image: a tile not listed was not
+ * marked. A tile's mark is its rank in the image's tiles, row after row.
+ */
+export const spYoungTiles = (marks: number) =>
+  wgslBlock(
+    `spYoungTiles(${marks})`,
+    [],
+    `@group(0) @binding(${marks}) var<storage,read_write> youngMarks:array<atomic<u32>>;
+const SP_YOUNG_FRAMES:f32=${C.youngFrames}.0;
+fn spYoungMark(tile:vec2u)->u32{return tile.y*((sp.size.x+SP_GROUP-1u)/SP_GROUP)+tile.x;}
+fn spYoungSettled()->f32{return min(SP_YOUNG_FRAMES,f32(sp.counts.x));}`,
+  )
+
+/**
+ * THE FOOTPRINT of the young history of a pixel whose history holds `frames` (`spYoungFootprint`): the radius it reads its neighbours over,
+ * the probe tile (`sp.size.z`) over √(frames + 1) — the tile at no frame, half of it at three —; the neighbours it reads, sixteen over
+ * frames + 1, four at least; the half angle past which a neighbour's normal weighs nothing, a radian for an empty history down to 0.35 radian
+ * for the longest; and how young it is, 1 − frames / settled, one at no frame and nothing once settled: its neighbours keep its square
+ * (`young²`), so that the filter fades out as the history's own samples grow and a settled pixel is its history's.
+ */
+const SP_YOUNG_FOOTPRINT = wgslBlock(
+  'SP_YOUNG_FOOTPRINT',
+  [],
+  `const SP_YOUNG_TAPS:f32=${C.youngTaps}.0;
+struct SpYoungFootprint{radius:f32,taps:u32,halfAngle:f32,young:f32,}
+fn spYoungFootprint(frames:f32)->SpYoungFootprint{
+ let taps=u32(clamp(ceil(SP_YOUNG_TAPS/(frames+1.0)),4.0,SP_YOUNG_TAPS));
+ return SpYoungFootprint(f32(sp.size.z)/sqrt(frames+1.0),taps,mix(0.35,1.0,saturate(1.0-frames/f32(sp.counts.x))),1.0-saturate(frames/spYoungSettled()));
+}`,
+)
+
+/** What the young history's filter reads of a pixel: the words, the shading and the depth the temporal pass wrote, and its material's
+ *  occlusion and tonemap. */
+const SP_YOUNG_READS = wgslBlock(
+  'SP_YOUNG_READS',
+  [BOUNCED_OCCLUSION, SURFACE_EMISSIVE_AO_WGSL, luminance],
+  `@group(0) @binding(${B.words}) var wordsIn:texture_2d<u32>;
+@group(0) @binding(${B.base}) var sceneBase:texture_2d<f32>;
+@group(0) @binding(${B.flags}) var sceneFlags:texture_2d<u32>;
+@group(0) @binding(${B.emissiveAo}) var emissiveAo:texture_2d<f32>;
+/** What the temporal pass wrote of a pixel this image: its words, its shading and its device depth. */
+struct SpHeld{word:vec4u,shading:vec2u,z:f32,}
+fn spHeldAt(t:vec2i)->SpHeld{return SpHeld(textureLoad(wordsIn,t,0),textureLoad(shadingIn,t,0).xy,spKeptDepth(t));}
+/** The factor the material's own occlusion put the irradiance of the pixel \`t\` under (\`spDiffuse\`): its multiple bounces on the pixel's
+ *  albedo, the base colour not metal capped at \`sp.foliage.w\`; one where the setting applies none. */
+fn spMaterialOf(t:vec2i)->vec3f{
+ if(!spFlag(SP_FLAG_MATERIAL_AO)){return vec3f(1.0);}
+ let base=textureLoad(sceneBase,t,0);
+ let albedo=min(base.rgb*(1.0-base.a),vec3f(sp.foliage.w));
+ return bouncedOcclusion(albedo,surfaceEmissiveAo(t,textureLoad(sceneFlags,t,0).r).a);
+}
+/** A light \`c\` tonemapped by \`heavy\` at the image's exposure, c / (1 + heavy · L(c) · exposure), and back: one bright sample of a young
+ *  neighbour does not light the pixel. */
+fn spYoungTonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0+heavy*luminance(c)*view.preExposure.x);}
+fn spYoungUntonemap(c:vec3f,heavy:f32)->vec3f{return c/max(1.0-heavy*luminance(c)*view.preExposure.x,1e-4);}`,
+)
+
+/** The sums the filter takes (`SpYoungSums`): the light, the back and the rough specular with their weight, the occlusion (the open sky's
+ *  direction times its amount, then the amount) with its weight; `spYoungAdd` adds two. */
+const SP_YOUNG_SUMS = `struct SpYoungSums{light:vec3f,back:vec3f,rough:vec3f,lit:f32,sky:vec4f,shade:f32,}
+fn spYoungAdd(a:SpYoungSums,b:SpYoungSums)->SpYoungSums{
+ return SpYoungSums(a.light+b.light,a.back+b.back,a.rough+b.rough,a.lit+b.lit,a.sky+b.sky,a.shade+b.shade);
+}`
+
+/** What a pixel's own history adds to its sums: as many samples as it holds, of its light where its light is young and its material leaves
+ *  some (`material`), of its occlusion where its occlusion is young; none where it holds nothing (its neighbours stand for it whole). */
+const SP_YOUNG_OWN = `fn spYoungOwn(own:SpHeld,frames:f32,occlusionFrames:f32,light:SpYoungFootprint,shade:SpYoungFootprint,material:vec3f)->SpYoungSums{
+ var sums=SpYoungSums(vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0,vec4f(0.0),0.0);
+ if(own.word.w==0u){return sums;}
+ if(light.young>0.0&&all(material>=vec3f(SP_YOUNG_LEAST))){
+  sums.light=(frames+1.0)*spYoungTonemap(unpackLight(own.word.x)/material,light.young);
+  sums.back=(frames+1.0)*spYoungTonemap(unpackLight(own.word.z),light.young);
+  sums.lit=frames+1.0;
+ }
+ if(shade.young>0.0){
+  let mine=spBentUnpack(own.word.w);
+  sums.sky=(occlusionFrames+1.0)*vec4f(mine.xyz*mine.w,mine.w);
+  sums.shade=occlusionFrames+1.0;
+ }
+ return sums;
+}`
+
+/** What a neighbour adds to a pixel's sums. */
+const SP_YOUNG_TAP = `/** What the neighbour \`tap\`, \`reach\` pixels away, adds to the sums of the pixel of point \`P\`, normal \`N\` and kind \`foliage\` at the depth
+ *  \`depth\`: its light where it lies within the light's footprint \`light\` and its material leaves some, its occlusion where it lies within the
+ *  occlusion's \`shade\` (its amount against the pixel's own \`mine\`, over the \`deviation\` of the pixel's occlusion neighbourhood, from the
+ *  second frame of the occlusion's history on), each by its plane, its normal against the footprint's half angle, the square of how young the
+ *  footprint is and its own history's samples; a neighbour on no lit surface, that holds nothing or of the other kind adds nothing. */
+fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:SpYoungFootprint,shade:SpYoungFootprint,mine:vec4f,deviation:f32,occlusionFrames:f32)->SpYoungSums{
+ var sums=SpYoungSums(vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0,vec4f(0.0),0.0);
+ let theirs=spHeldAt(tap);
+ if(theirs.shading.x==0u||theirs.word.w==0u||spShadingFoliage(theirs.shading.x)!=foliage){return sums;}
+ let away=abs(dot(worldAt(vec2f(tap)+vec2f(0.5),theirs.z)-P,N))/depth;
+ let plane=exp2(SP_PLANE_SCALE*away*away);
+ let angle=fastAcos(saturate(dot(N,normalize(spShadingNormal(theirs.shading.x)))));
+ if(reach<=light.radius&&light.young>0.0){
+  let material=spMaterialOf(tap);
+  if(all(material>=vec3f(SP_YOUNG_LEAST))){
+   let across=1.0-saturate(angle/light.halfAngle);
+   let w=plane*across*across*light.young*light.young*(spFramesHeld(theirs.shading.y)+1.0);
+   sums.light=w*spYoungTonemap(unpackLight(theirs.word.x)/material,light.young);
+   sums.back=w*spYoungTonemap(unpackLight(theirs.word.z),light.young);
+   sums.rough=w*spYoungTonemap(unpackLight(theirs.word.y),light.young);
+   sums.lit=w;
+  }
+ }
+ if(reach<=shade.radius&&shade.young>0.0){
+  let o=spBentUnpack(theirs.word.w);
+  let across=1.0-saturate(angle/shade.halfAngle);
+  let stop=mix(1.0,exp2(-abs(o.w-mine.w)/deviation),saturate(occlusionFrames-1.0));
+  let w=plane*across*across*shade.young*shade.young*stop*(spOcclusionFramesHeld(theirs.shading.y)+1.0);
+  sums.sky=w*vec4f(o.xyz*o.w,o.w);
+  sums.shade=w;
+ }
+ return sums;
+}`
+
+/** The filter of one pixel: the sums over its own history and its neighbours', then its words. */
+const SP_YOUNG_FILTER = `/** The words the lighting reads of the pixel \`at\`, whose history \`own\` holds \`frames\` of light and \`occlusionFrames\` of occlusion, one of them young. */
+fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
+ let light=spYoungFootprint(frames);
+ let shade=spYoungFootprint(occlusionFrames);
+ let wide=spYoungFootprint(min(frames,occlusionFrames));
+ let N=normalize(spShadingNormal(own.shading.x));
+ let foliage=spShadingFoliage(own.shading.x);
+ let P=worldAt(vec2f(at)+vec2f(0.5),own.z);
+ let depth=spDepthOf(P);
+ let held=own.word.w!=0u;
+ let mine=spBentUnpack(own.word.w);
+ // The material's occlusion is read only where the light is filtered.
+ var material=vec3f(1.0);
+ if(light.young>0.0){material=spMaterialOf(at);}
+ var sums=spYoungOwn(own,frames,occlusionFrames,light,shade,material);
+ let deviation=max(spDeviationHeld(own.shading.y),SP_YOUNG_LEAST);
+ // The disc turned by the pixel's blue noise this image: the neighbours read differ from pixel to pixel and from image to image.
+ let seed=vec2u(blueNoiseVec2(vec2u(at),sp.frames.x)*65535.0);
+ let size=vec2i(sp.size.xy);
+ for(var k=0u;k<wide.taps;k++){
+  let offset=wide.radius*reflectionReuseTap(k,wide.taps,seed);
+  let tap=vec2i(vec2f(at)+offset+vec2f(0.5));
+  if(any(tap<vec2i(0))||any(tap>=size)||all(tap==at)){continue;}
+  sums=spYoungAdd(sums,spYoungTap(tap,length(offset),P,N,foliage,depth,light,shade,mine,deviation,occlusionFrames));
+ }
+ var word=own.word;
+ let dither=blueNoiseScalar(vec2u(at),sp.frames.x);
+ if(light.young>0.0&&sums.lit>0.0){
+  word.x=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.light/sums.lit,light.young)*material),vec3f(0.0)),dither));
+  word.z=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither));
+  // A pixel that holds nothing takes its neighbours' rough specular too; one that holds its own keeps it, which is its lobe's.
+  if(!held){word.y=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither));}
+ }
+ if(shade.young>0.0&&sums.shade>0.0){
+  let sky=sums.sky/sums.shade;
+  word.w=spBentPack(spYoungDirection(sky.xyz,N,mine,held)*clamp(sky.w,SP_YOUNG_LEAST,1.0));
+ }
+ return word;
+}`
+
+/** The direction of the open sky the filtered occlusion keeps: with the bent normal, the direction of the weighed sum of the neighbours'
+ *  (the pixel's normal where they cancel); else the pixel's own (its normal where it holds none), as the temporal pass writes it. */
+const spYoungDirection = (bentNormal: boolean) =>
+  bentNormal
+    ? `fn spYoungDirection(sum:vec3f,N:vec3f,mine:vec4f,held:bool)->vec3f{return select(N,normalize(sum),dot(sum,sum)>1e-8);}`
+    : `fn spYoungDirection(sum:vec3f,N:vec3f,mine:vec4f,held:bool)->vec3f{return select(N,mine.xyz,held);}`
+
+/** The pass over the young tiles: a workgroup a tile of the list, its mark cleared, each pixel whose history is young given the words its
+ *  filter makes; a pixel on no lit surface, or whose history and occlusion are both settled, keeps the words the temporal pass wrote. */
+const SP_YOUNG_ENTRY = `@group(0) @binding(${B.display}) var displayOut:texture_storage_2d<${F.history},write>;
+@compute @workgroup_size(SP_GROUP,SP_GROUP)
+fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
+ let index=flatIndex(wg,groups,1u);
+ if(index>=youngTiles.count){return;}
+ let entry=youngTiles.entries[index];
+ let tile=vec2u(entry&0xffffu,entry>>16u);
+ if(all(local.xy==vec2u(0u))){atomicStore(&youngMarks[spYoungMark(tile)],0u);}
+ let id=tile*SP_GROUP+local.xy;
+ if(any(id>=sp.size.xy)){return;}
+ let at=vec2i(id);
+ let own=spHeldAt(at);
+ let frames=spFramesHeld(own.shading.y);
+ let occlusionFrames=spOcclusionFramesHeld(own.shading.y);
+ if(own.shading.x==0u||min(frames,occlusionFrames)>=spYoungSettled()){return;}
+ textureStore(displayOut,at,spYoungFiltered(at,own,frames,occlusionFrames));
+}`
+
+/**
+ * THE YOUNG HISTORY'S FILTER, after the temporal pass (`youngFilter`): the words the lighting reads (`ScreenProbeView.indirect`) of a pixel
+ * whose history is young, made of its neighbours' as much as its history is short — never written back into the history, whose samples stay
+ * its own. The temporal pass writes every pixel's words as they are and lists the tiles that hold a young one (`spYoungTiles`); this pass runs
+ * those alone, so a settled image costs it nothing but the temporal pass's one more store a pixel.
+ *
+ * A pixel whose light and occlusion are both settled (`spYoungSettled` frames: eight, or the longest history where that is shorter) keeps its
+ * words bit for bit. Else each of the two, where its own count is young, is the mean of the pixel's history and its neighbours' over a
+ * footprint that shrinks as the count grows (`spYoungFootprint`, the light's frames for the light, the back and, for a pixel that holds
+ * nothing, the rough specular; the occlusion's for the occlusion): the neighbours on the reflections' stratified disc (`reflectionReuseTap`)
+ * turned by the pixel's blue noise this image, as many as the shorter history asks, each weighed by its plane — 2^(−5000 · (its distance to
+ * the pixel's plane over the depth)²), the occlusion texels' own test (`SP_PLANE_SCALE`) —, by its normal — (1 − angle / half angle)² —, by
+ * its kind (the pixels with backface diffuse light apart), by the square of how young the footprint is and by the samples its own history
+ * holds (its frames plus one, as the pixel's own weigh); its occlusion's amount from the second frame of the pixel's occlusion history on by
+ * how far it lies from the pixel's own over the deviation of the pixel's occlusion neighbourhood (`spDeviationHeld`). The material's
+ * occlusion, which the integration put the irradiance under, is taken out of each sample before and the pixel's put back after
+ * (`spMaterialOf`), so that no texture's detail is shared; the light is averaged tonemapped by how young it is (`spYoungTonemap`); the open sky's direction, with
+ * the bent normal, is the weighed sum's, unit. A rough specular is the pixel's lobe's: it is kept, but where the pixel holds nothing.
+ * The words are packed as the temporal pass packs them, dithered by the same blue noise.
+ */
+const SP_YOUNG = (bentNormal: boolean) =>
+  wgslBlock(
+    `SP_YOUNG(${bentNormal})`,
+    [
+      SP_YOUNG_READS,
+      SP_YOUNG_FOOTPRINT,
+      REFLECTION_DISC_WGSL,
+      SP_BENT_WGSL,
+      fastAcos,
+      packLight,
+      unpackLight,
+      ditherLight,
+      makeFinite3,
+      listWgsl({ name: 'youngTiles', group: 0, binding: B.tiles, entry: 'u32', append: false }),
+    ],
+    [
+      '/** The least amount an occlusion word holds, and the least share of light a material leaves that the filter reads back. */\nconst SP_YOUNG_LEAST:f32=1.0/255.0;',
+      SP_YOUNG_SUMS,
+      spYoungDirection(bentNormal),
+      SP_YOUNG_OWN,
+      SP_YOUNG_TAP,
+      SP_YOUNG_FILTER,
+      SP_YOUNG_ENTRY,
+    ].join('\n'),
+  )
+
+/** The young history's filter's program, with the occlusion's bent normal where `bentNormal`. */
+export const youngShader = (samples: readonly [number, number], bentNormal: boolean) =>
+  wgslProgram(
+    `${spParams(B.params)}
+${wgslConsts({ SP_GROUP: PIXEL_TILE_SIDE })}`,
+    [
+      spCommon(samples),
+      spHistoryShading(B.shading),
+      spHistoryDepth(B.keptDepth),
+      spYoungTiles(B.marks),
+      blueNoiseWgsl(0, B.blue),
+      SP_YOUNG(bentNormal),
+    ],
+  )
