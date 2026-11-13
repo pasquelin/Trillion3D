@@ -1,0 +1,166 @@
+// The shading history the shading rejection keeps (`guideWgsl.ts`), run in JavaScript from the
+// shipped text: where its rounding draws, that the rounding averages to the value, that a constant
+// input brings it to the two grid points around it and keeps it there, and that the 16-bit program
+// keeps it in 32 bits. The draw is an integer hash of the point the program hands `frameRandom` (the
+// shader's own hash multiplies 32-bit words a run in doubles does not wrap); the store's rounding is
+// made here as the target makes it.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { codeStepOf, quantizationError } from './colorSpaceWgsl.ts'
+import {
+  GUIDE_FORMATS as FORMATS,
+  type GuideFormat,
+  gridStepAt as stepAt,
+} from './guide.fixture.ts'
+import { REJECT_SHADING_STRIDE } from './rejectionNetworkWgsl.ts'
+import { rejectShadingShader } from './rejectionWgsl.ts'
+
+/** A draw in [0, 1) of an integer point: its words mixed, then an integer hash's finish. */
+const drawOf = (x: number, y: number, slot: number) => {
+  let h = (Math.imul(x, 0x8da6b343) ^ Math.imul(y, 0xd8163841) ^ Math.imul(slot, 0xcb1ab31f)) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
+}
+
+/** What the target keeps of a value written to it: a normalised channel the nearest code, a half
+ *  float the value cut toward zero to ten bits of mantissa — the roundings its dither is made for
+ *  (`ditherUnorm`, `ditherFloat`). */
+const stored = (format: GuideFormat, value: number[]) =>
+  value.map((v) => {
+    if (format === 'rgb10a2unorm') {
+      const codes = Math.round(1 / codeStepOf(format))
+      return Math.round(Math.min(Math.max(v, 0), 1) * codes) / codes
+    }
+    if (v <= 0) return 0
+    const step = stepAt(format, v)
+    return Math.floor(v / step) * step
+  })
+
+/** The linear exposed colour whose perceptual value is `g` (`perceptualToLinear`). */
+const linearOf = (g: number) => (0.17 * g) / (1 - g)
+
+/** The guide of `format` as the program keeps it at grid texel `g` in image `image` (the noise
+ *  clock's rank): what its target holds of `keptGuide`'s value. */
+const keeperOf = (format: GuideFormat) => {
+  const view = { jitter: [0, 0, 0, 0] }
+  const { keptGuide } = shaderRun<{
+    keptGuide: (input: number[], history: number[], taken: number, g: number[]) => number[]
+  }>(rejectShadingShader(format), ['keptGuide'], {
+    view,
+    frameRandom: (p: number[], slot: number) => [
+      drawOf(p[0], p[1], slot),
+      drawOf(p[1], p[0], slot),
+    ],
+  })
+  return (input: number[], history: number[], taken: number, g: number[], image: number) => {
+    view.jitter = [0, 0, image, image % 8]
+    return stored(format, keptGuide(input, history, taken, g))
+  }
+}
+
+test('the shading history rounds by a draw of its own grid texel and image: the same place of two workgroups rounds apart, and a texel’s rounding averages to the value', () => {
+  for (const format of FORMATS) {
+    const keep = keeperOf(format)
+    // A grid point in [0.5, 1), where the half float's step is 2^-11.
+    const base = stored(format, [0.625])[0]
+    const step = stepAt(format, base)
+    // Taken whole, the history is the input rounded: half a step past the grid point, it rounds up
+    // or down by the draw alone.
+    const halfway = Array(3).fill(linearOf(base + step / 2))
+    const roundings = (g: number[]) =>
+      Array.from({ length: 64 }, (_, n) => keep(halfway, [base, base, base], 1, g, n + 1)[0])
+    const at = roundings([7, 9])
+    const across = roundings([7 + REJECT_SHADING_STRIDE, 9]),
+      down = roundings([7, 9 + REJECT_SHADING_STRIDE])
+    assert.notDeepEqual(across, at, `${format}: a workgroup across`)
+    assert.notDeepEqual(down, at, `${format}: a workgroup down`)
+    // Unbiased over the images at one texel: an odd sixteenth of a step past the grid point, a
+    // sixteenth from every mean eight draws met again can make.
+    for (let k = 0; k < 8; k++) {
+      const value = base + ((2 * k + 1) / 16) * step
+      const input = Array(3).fill(linearOf(value))
+      const images = 4096
+      let sum = 0
+      for (let n = 1; n <= images; n++) sum += keep(input, [base, base, base], 1, [11, 5], n)[0]
+      assert.ok(
+        Math.abs(sum / images - value) < 0.05 * step,
+        `${format}, ${2 * k + 1}/16 of a step: the mean is ${(sum / images - base) / step} of it`,
+      )
+    }
+  }
+})
+
+test('a constant input brings the shading history from eight steps away to the two grid points around it and keeps it there, in deep shadow, mid grey and bright', () => {
+  // The share a whole history takes the image at, at half the display's side (`view.rates.y`).
+  const share = 1 / 65
+  for (const format of FORMATS) {
+    const keep = keeperOf(format)
+    for (let texel = 0; texel < 16; texel++) {
+      const g = [3 + 7 * texel, 2 + 5 * texel]
+      // A level a channel, at fractions of a step that differ by texel and channel.
+      const target = [0.05, 0.5, 0.9].map(
+        (level, c) => level + ((0.37 * texel + 0.29 * c) % 1) * stepAt(format, level),
+      )
+      const input = target.map(linearOf)
+      const away = texel % 2 ? 8 : -8
+      let history = stored(
+        format,
+        target.map((v) => v + away * stepAt(format, v)),
+      )
+      for (let image = 1; image <= 1400; image++) {
+        history = keep(input, history, share, g, image)
+        if (image > 1000)
+          history.forEach((h, c) =>
+            assert.ok(
+              Math.abs(h - target[c]) < stepAt(format, Math.max(h, target[c])),
+              `${format}, texel ${g}, channel ${c}, image ${image}: ${(h - target[c]) / stepAt(format, target[c])} steps off`,
+            ),
+          )
+      }
+    }
+  }
+})
+
+test('the 16-bit program keeps the shading history in 32 bits — read, blended and rounded — and measures it and the input in 32 bits, each rounded once', () => {
+  for (const format of FORMATS) {
+    const text = wgslSource(rejectShadingShader(format, true))
+    assert.match(text, /fn keptGuide\(input:vec3f,history:vec3f,taken:f32,g:vec2i\)->vec3f\{/)
+    assert.match(text, /var guide:array<vec4f,\d>;/)
+    assert.match(text, /guide\[r\]=guideAt\(back\[r\]\);/)
+    assert.match(
+      text,
+      /textureStore\(guideOut,g,vec4f\(keptGuide\(vec3f\(input\[r\]\)\*scale,guide\[r\]\.rgb,f32\(taken\),g\),edge\)\);/,
+    )
+    assert.match(text, /exposedInput\[r\]=vec3h\(linearToMeasure\(vec3f\(input\[r\]\)\*scale\)\);/)
+    assert.match(text, /exposedHistory\[r\]=vec3h\(guide\[r\]\.rgb\*guide\[r\]\.rgb\);/)
+  }
+})
+
+test('the history’s error the rejection widens by is its store’s step in the measurement space, and in 16 bits the program’s own rounding besides', () => {
+  const rounding = 10 * 2 ** -11
+  for (const format of FORMATS)
+    for (const half of [false, true]) {
+      const { guideError } = shaderRun<{ guideError: (m: number[]) => number[] }>(
+        rejectShadingShader(format, half),
+        ['guideError'],
+        // The 16-bit vectors are computed in double precision here: the arithmetic is what is compared.
+        { vec3h: builtins.vec3f },
+      )
+      const m = [0.0025, 0.25, 0.81]
+      // A code's distance for the ten-bit channels; for a half float at most `2^-10` of the value.
+      const step = Math.fround(codeStepOf(format)),
+        relative = quantizationError(format)
+      const expected = m.map((v) =>
+        format === 'rgb10a2unorm'
+          ? step * (2 * Math.sqrt(v) + step) + (half ? rounding * v : 0)
+          : Math.fround(relative * (2 + relative) + (half ? rounding : 0)) * v,
+      )
+      // To the nine digits the shader's literals are written with.
+      near(guideError(m), expected, `${format}${half ? ' in 16 bits' : ''}`, 1e-12)
+    }
+})
