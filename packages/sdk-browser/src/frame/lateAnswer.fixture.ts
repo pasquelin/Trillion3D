@@ -46,6 +46,28 @@ export const tailed =
   (i, end) =>
     end + ((i * GOLDEN) % 1 >= 1 - TAIL_SHARE ? tailMs : ms)
 
+/** The wall page's answers as measured (`TimeWindow.cadence.answerLateMs`): how late past the work,
+ *  ms, at a place in the spread of answers — 0.5 at the least, 4.7 at the median, 20 at the 95th
+ *  percentile, 25 at the most —, the answers between on the line through them. */
+const MEASURED = [
+  [0, 0.5],
+  [0.5, 4.7],
+  [0.95, 20],
+  [1, 25],
+] as const
+
+/** Answers as the wall page's came (`MEASURED`), image `i` at its place in an even spread of them
+ *  (`GOLDEN`): one in twenty past 20 ms, the longest 25 — so past the loop's reading of how late
+ *  answers come, the fourth latest of those of the last two seconds, two or three in a hundred. */
+export const measured: Answer = (i, end) => {
+  const place = (i * GOLDEN) % 1
+  let q = 1
+  while (MEASURED[q][0] < place) q++
+  const [from, low] = MEASURED[q - 1],
+    [to, high] = MEASURED[q]
+  return end + low + ((place - from) / (to - from)) * (high - low)
+}
+
 /** The grid's stage (`createStage`) whose device answers each frame's work when `answer` says,
  *  never before it answered the frame before: the answers of a play, from its first frame. */
 export async function lateStage(answer: Answer): Promise<Stage> {

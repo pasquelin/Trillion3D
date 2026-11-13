@@ -10,12 +10,16 @@
 // two refreshes do not hold, never let through faster than on the grid's device nor queued — every
 // image at one delay, none skipped, twice or out of order —; and one spike the loop's account of
 // the device cannot know, a device truly behind, still drained: the schedule shown before it shown
-// again a quarter second after it.
+// again a quarter second after it. Last the page's answers as measured — 4.7 ms at the median, one
+// in twenty past 20, the longest 25 — and a tick the browser gives 6 ms late: two or three answers
+// in a hundred come past the loop's reading of how late answers come, each read as a device
+// behind, so the forecast is no image twice or out of order and up to three in a hundred shown at
+// another delay or left out — not none.
 import { createStage, play, type Load, type Stage } from './paceGrid.fixture.ts'
-import { display } from './paceGridQueue.fixture.ts'
+import { display, type Events } from './paceGridQueue.fixture.ts'
 import { ALL, even, fixed, judge, keysOf, shows, tally } from './paceGridRule.fixture.ts'
 import { row, table, TAIL_MS } from './paceGridTable.fixture.ts'
-import { late, lateStage, onTicks, tailed, type Answer } from './lateAnswer.fixture.ts'
+import { late, lateStage, measured, onTicks, tailed, type Answer } from './lateAnswer.fixture.ts'
 
 /** When the pace is judged settled, and the end of a run, ms: the loop learns how late the answers
  *  come from the pace's first spaced images on. */
@@ -50,10 +54,11 @@ const PAGE_ANSWERS = ANSWERS[2]
 /** A steady cost: `gpu` ms of GPU behind `lead` ms of script. */
 const steady = (gpu: number, lead: number): Load => ({ gpu: () => gpu, lead: () => lead })
 
-/** `load` played on `stage` at `hz`: what its images begun once settled show, and what the engine
- *  said. */
-async function settled(stage: Promise<Stage>, hz: number, load: Load) {
-  const { shots, vsyncs, failures } = await play(await stage, display(hz, END_MS / 1000), load)
+/** `load` played on `stage` at `hz`, the display's `events` with it: what its images begun once
+ *  settled show, and what the engine said. */
+async function settled(stage: Promise<Stage>, hz: number, load: Load, events: Events = {}) {
+  const shown = display(hz, END_MS / 1000, events),
+    { shots, vsyncs, failures } = await play(await stage, shown, load)
   return { shown: judge(shots, vsyncs, SETTLE_MS, END_MS - TAIL_MS), failures }
 }
 
@@ -120,6 +125,36 @@ async function spikeRow() {
   }
 }
 
+/** Of the images a page shows a second, the share the measured answers may show at another delay
+ *  or leave out: the answers past the loop's reading of how late they come (`measured`). */
+const PAST_READING = 0.03
+/** The tick the browser gives late in the measured row, and by how much, ms. */
+const LATE_TICK = { at: 12000, by: 6 }
+
+/** The page's load on its answers as measured, a tick given late, held to it answered at once: no
+ *  image twice or out of order, and at most `PAST_READING` of them shown at another delay or left
+ *  out — none is not asked: an answer past the reading is a device behind to the loop. */
+async function measuredRow() {
+  const [hz, gpu, lead] = LOADS[0],
+    once = (await atOnceOf(hz, gpu, lead)).shown,
+    played = settled(lateStage(measured), hz, steady(gpu, lead), { late: LATE_TICK }),
+    { shown, failures } = await played,
+    breaks: string[] = []
+  let other = 0,
+    all = 0
+  for (const [delay, count] of shown.delays) {
+    all += count
+    if (!once.delays.has(delay)) other += count
+  }
+  const left = Math.max(0, 1 - shown.rate / once.rate),
+    share = other / Math.max(1, all) + left
+  if (shown.twice || shown.outOfOrder) breaks.push('b: twice or out of order')
+  if (share > PAST_READING) breaks.push(`${fixed(100 * share)} % at another delay or left out`)
+  if (failures.length) breaks.push(`engine said ${failures.join(' ')}`)
+  const body = `${shows(shown)}, ${fixed(100 * share)} % off; answered at once ${shows(once)}`
+  return { body, breaks }
+}
+
 /** A row's name: its load and the device's answers. */
 const headOf = ([hz, gpu, lead]: readonly [number, number, number], answers: string) =>
   `${hz} Hz ${gpu} ms lead ${lead}, answers ${answers}`
@@ -135,6 +170,7 @@ const ROWS: readonly (readonly [string, () => ReturnType<typeof spikeRow>])[] = 
   ...LOADS.flatMap((load) => rowsOf(load, false)),
   ...rowsOf(HEAVY, true),
   [headOf(LOADS[0], `${PAGE_ANSWERS[0]}, one ${SPIKE_MS}-ms spike`), spikeRow],
+  [headOf(LOADS[0], 'as measured, a tick 6 ms late'), measuredRow],
 ]
 
 table(
