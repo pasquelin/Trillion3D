@@ -24,15 +24,25 @@ const MOST = 2 * 255
  * be a generator that decodes each frame when it is asked: only three are held.
  */
 export function stillFlicker(frames: Iterable<Picture>): FlickerShares {
-  // How many (pixel, frame) pairs reach each second difference, 0 … 510: exact in doubles.
-  const counts = new Float64Array(MOST + 1)
-  let older: Picture | undefined,
-    previous: Picture | undefined,
-    read = 0
-  for (const frame of frames) {
+  const counts = new FlickerCounts()
+  for (const frame of frames) counts.add(frame)
+  return counts.result()
+}
+
+/** `stillFlicker` fed a frame at a time, as frames come (`add`), three held at most; its shares
+ *  once they are all in (`result`). */
+export class FlickerCounts {
+  /** How many (pixel, frame) pairs reach each second difference, 0 … 510: exact in doubles. */
+  readonly #counts = new Float64Array(MOST + 1)
+  #older: Picture | undefined
+  #previous: Picture | undefined
+  #read = 0
+
+  add(frame: Picture) {
+    const [older, previous, counts] = [this.#older, this.#previous, this.#counts]
     if (previous && (frame.width !== previous.width || frame.height !== previous.height))
       throw new Error(
-        `BENCH_GHOST_SIZE: frame ${read} is ${frame.width}×${frame.height}, the one before ${previous.width}×${previous.height}`,
+        `BENCH_GHOST_SIZE: frame ${this.#read} is ${frame.width}×${frame.height}, the one before ${previous.width}×${previous.height}`,
       )
     if (older && previous) {
       const [a, b, c] = [older.rgba, previous.rgba, frame.rgba]
@@ -42,12 +52,16 @@ export function stillFlicker(frames: Iterable<Picture>): FlickerShares {
         counts[most]++
       }
     }
-    ;[older, previous] = [previous, frame]
-    read++
+    ;[this.#older, this.#previous] = [previous, frame]
+    this.#read++
   }
-  if (!previous || read < 3)
-    throw new Error(`BENCH_GHOST_FRAMES: ${read} frames, a second difference needs 3`)
-  const pairs = (read - 2) * previous.width * previous.height
-  const over = (level: number) => counts.subarray(level + 1).reduce((s, n) => s + n, 0) / pairs
-  return { frames: read, over3: over(3), over10: over(10), over25: over(25) }
+
+  result(): FlickerShares {
+    const [previous, read, counts] = [this.#previous, this.#read, this.#counts]
+    if (!previous || read < 3)
+      throw new Error(`BENCH_GHOST_FRAMES: ${read} frames, a second difference needs 3`)
+    const pairs = (read - 2) * previous.width * previous.height
+    const over = (level: number) => counts.subarray(level + 1).reduce((s, n) => s + n, 0) / pairs
+    return { frames: read, over3: over(3), over10: over(10), over25: over(25) }
+  }
 }

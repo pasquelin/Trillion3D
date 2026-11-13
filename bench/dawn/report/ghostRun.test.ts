@@ -12,6 +12,10 @@ import { writeDepth, type CameraRecord } from '../truth/depthView.ts'
 import type { TruthRecord } from '../truth/record.ts'
 import { ghostBlock, ghostFails, type GhostRun } from './ghostRun.ts'
 
+/** The block of a run, its captures judged on two threads, said to no one. */
+const judge = (...[report, run, references]: Parameters<typeof ghostBlock>) =>
+  ghostBlock(report, run, references, { threads: 2, say: () => {} })
+
 const [W, H] = [4, 2]
 const grey = () => new Uint8Array(W * H * 4).fill(128)
 const camera: CameraRecord = {
@@ -73,9 +77,9 @@ function run(t: TestContext) {
   return { dir, references, segments, ghost }
 }
 
-test('each play’s frames are held to the reference of the same instant, a window opened where one uncovered', (t) => {
+test('each play’s frames are held to the reference of the same instant, a window opened where one uncovered', async (t) => {
   const { references, segments, ghost } = run(t)
-  const block = ghostBlock({ segments }, ghost, references)
+  const block = await judge({ segments }, ghost, references)
   const [path] = block.paths
   const [first, second] = path.plays
   assert.deepEqual(
@@ -96,9 +100,9 @@ test('each play’s frames are held to the reference of the same instant, a wind
   assert.equal(block.reference?.samples, 64)
 })
 
-test('every number by name, each play’s, their median and spread; the still view held to itself', (t) => {
+test('every number by name, each play’s, their median and spread; the still view held to itself', async (t) => {
   const { references, segments, ghost } = run(t)
-  const { numbers, stills } = ghostBlock({ segments }, ghost, references)
+  const { numbers, stills } = await judge({ segments }, ghost, references)
   const worst = numbers['walk.frame.mean.worst']
   assert.equal(worst.plays[0], 0)
   assert.ok(worst.plays[1]! > 0)
@@ -108,16 +112,16 @@ test('every number by name, each play’s, their median and spread; the still vi
   assert.equal(stills[0].plays[0].frames, 3)
 })
 
-test('the first play’s worst frames are kept as pictures, the mask beside the window’s', (t) => {
+test('the first play’s worst frames are kept as pictures, the mask beside the window’s', async (t) => {
   const { references, segments, ghost } = run(t)
-  const { paths } = ghostBlock({ segments }, ghost, references)
+  const { paths } = await judge({ segments }, ghost, references)
   assert.equal(paths[0].kept.length, 3 * 3 + 1)
   assert.ok(readdirSync(ghost.folder).some((file) => /^walk-\d-frame1-mask\.png$/.test(file)))
 })
 
-test('the A/A floor counts the pixels each play differs from the first by, and sizes it', (t) => {
+test('the A/A floor counts the pixels each play differs from the first by, and sizes it', async (t) => {
   const { references, segments, ghost } = run(t)
-  const { aa, floor } = ghostBlock({ segments }, { ...ghost, mode: 'aa' }, references)
+  const { aa, floor } = await judge({ segments }, { ...ghost, mode: 'aa' }, references)
   const walk = aa.filter(({ shot }) => shot.startsWith('walk'))
   assert.deepEqual(
     walk.map(({ differing }) => differing),
@@ -137,16 +141,16 @@ test('the A/A floor counts the pixels each play differs from the first by, and s
   assert.equal(floor?.mean.mean, white.mean[0] / 6, 'the mean over every capture held')
   assert.equal(floor?.p95.worst, white.p95[0])
   const alone = { segments: [{ ...segments[0], captures: [segments[0].captures[0]] }] }
-  assert.equal(ghostBlock(alone, { ...ghost, mode: 'aa' }, references).floor, null)
+  assert.equal((await judge(alone, { ...ghost, mode: 'aa' }, references)).floor, null)
 })
 
-test('the path’s thresholds are set by its first run, then held: a worse run fails by name', (t) => {
+test('the path’s thresholds are set by its first run, then held: a worse run fails by name', async (t) => {
   const { references, segments, ghost } = run(t)
-  const set = ghostBlock({ segments: [segments[0]] }, ghost, references)
+  const set = await judge({ segments: [segments[0]] }, ghost, references)
   assert.deepEqual([set.thresholds?.set, existsSync(ghost.thresholds)], [true, true])
   assert.equal(ghostFails(set), false)
   const worse = [{ ...segments[0], captures: [segments[0].captures[1], segments[0].captures[1]] }]
-  const held = ghostBlock({ segments: worse }, ghost, references)
+  const held = await judge({ segments: worse }, ghost, references)
   assert.equal(held.thresholds?.set, false)
   const failures = held.thresholds!.failures
   assert.ok(
@@ -156,12 +160,12 @@ test('the path’s thresholds are set by its first run, then held: a worse run f
   assert.equal(ghostFails(held), true)
 })
 
-test('plays of another world than the references’ are refused by name', (t) => {
+test('plays of another world than the references’ are refused by name', async (t) => {
   const { references, segments, ghost } = run(t)
   const moved = segments[0].captures.map((play) =>
     play.map((capture) => ({ ...capture, poses: '3:aa' })),
   )
   for (const record of references.values()) record.poses = '3:bb'
   const elsewhere = { segments: [{ name: 'walk', captures: moved }] }
-  assert.throws(() => ghostBlock(elsewhere, ghost, references), { message: /^BENCH_GHOST_POSES/ })
+  await assert.rejects(judge(elsewhere, ghost, references), { message: /^BENCH_GHOST_POSES/ })
 })
