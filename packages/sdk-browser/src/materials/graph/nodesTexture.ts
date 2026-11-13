@@ -17,7 +17,7 @@ function textureValue(s: State, n: GraphNode): Value {
   if (!texture) throw graphError(`${n.kind} requires a texture`, { node: n.id })
   const name = (n.props.name as string) || undefined
   const key = name ? `parameter:${name}` : `texture:${texture.id}`
-  return slotWord(s.slots.texture(key, texture, name))
+  return slotWord(s.slots.texture(key, n.id, name))
 }
 
 /** The texture a sample reads: the one wired to it, else its own. */
