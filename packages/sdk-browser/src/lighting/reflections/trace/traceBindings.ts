@@ -53,7 +53,7 @@ export const REFLECTION_LAYER_WGSL = wgslBlock('REFLECTION_LAYER_WGSL', [], '')
  * placement in the cache) —, the
  * textures each kernel reads or writes (`../grids.ts`: the fresh grid the
  * trace writes, `traceOut`, and the resolve reads, `freshIn`; the resolved pixels the resolve writes,
- * `resolvedOut`, and the accumulation reads, `temporalIn`; the history the
+ * `resolvedOut`, and the accumulation and the last pass, for its hit's distance, read, `temporalIn`; the history the
  * accumulation reads, `historyIn`, and writes, `historyOut`, the last pass reads, `bilateralIn`; and the
  * surfaces' vectors the velocity stage drew, `vectors`, by which the accumulation carries the history of a surface
  * that moves by itself and a screen hit finds where it stood in the last image; the depth the last image kept, `depthHistory`,
@@ -314,8 +314,9 @@ function answerLayouts(layout: LayoutOf) {
   // forward fragments read.
   const opaque = [computeStorageTextureEntry(B.target, HDR_FORMAT, 'write-only', '2d-array')]
   const front = [computeStorageTextureEntry(B.frontTarget, FRONT_TRACED_FORMAT)]
-  // The last pass reads the history; the clear empties it and the resolved pixels.
-  const last = [sampledEntry(B.bilateralIn)]
+  // The last pass reads the history and the resolved pixels, a hit's distance its filter's radius takes (`bilateralFootprint`); the
+  // clear empties both.
+  const last = [sampledEntry(B.bilateralIn), sampledEntry(B.temporalIn)]
   const history = computeStorageTextureEntry(B.historyOut, REFLECTION_HISTORY_FORMAT)
   const clear = [storageEntry(B.resolvedOut), history]
   return {

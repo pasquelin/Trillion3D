@@ -28,9 +28,14 @@ interface Field {
   /** One tap of the disc for every neighbour, instead of the ring round the pixel, and the texels the neighbours are read at. */
   tap?: number[]
   read?: number[][]
+  /** The hit's distance the pixel's resolved texel holds (20 m by default), and the texels the hit is read at. */
+  hit?: number
+  fresh?: number[][]
 }
 
 const COORD = [32, 16]
+/** The resolved pixels, the texels a hit's distance is read from. */
+const RESOLVED = {}
 const filtered = (f: Field) => {
   const run = shaderRun<{
     bilateralTop: (coord: number[], own: object, held: Texel, layer: number) => number[]
@@ -40,6 +45,8 @@ const filtered = (f: Field) => {
       spread: [8, 8, 0, f.disocclusion ?? 2],
       taps: [5, 4, 1024, 0],
       reach: [0, 0, 0, 10000],
+      // A perspective whose pixel is a millimetre wide a metre away.
+      slab: [0.001, 0, 0, 1],
     },
     reflectionDone: () => true,
     reflectionViewport: () => [64, 32],
@@ -47,7 +54,10 @@ const filtered = (f: Field) => {
     surfacePointAt: () => [0, 0, 10 + (f.lift ?? 0)],
     surfaceNormalAt: () => [...(f.normal ?? [0, 0, 1]), 0],
     bilateralIn: {},
-    textureLoad: (_: object, at: number[]) => (f.read?.push(at), f.other),
+    temporalIn: RESOLVED,
+    freshHit: () => f.hit ?? 20,
+    textureLoad: (texture: object, at: number[]) =>
+      texture === RESOLVED ? (f.fresh?.push(at), [0, 0]) : (f.read?.push(at), f.other),
     texelRadiance: (t: number[]) => [t[0], t[0], t[0]],
     historyValid: (t: number[]) => t[1] > 0,
     historyMoment: (t: number[]) => t[2],
@@ -79,8 +89,11 @@ const history = (radiance: number, spread: number, count: number): Texel => [
   count,
 ]
 
-test('a converged, quiet pixel keeps its own history, and so does a mirror, whatever its spread', () => {
-  near(filtered({ own: history(0.5, 0, 12), other: history(2, 0, 12) }), 0.5, 'quiet')
+test('a converged, quiet pixel keeps its own history, reading nothing more, and so does a mirror, whatever its spread', () => {
+  const read: number[][] = []
+  const fresh: number[][] = []
+  near(filtered({ own: history(0.5, 0, 12), other: history(2, 0, 12), read, fresh }), 0.5, 'quiet')
+  assert.deepEqual([read, fresh], [[], []], 'no neighbour, no hit')
   near(
     filtered({ own: history(0.5, 0.9, 12), other: history(2, 0, 12), rough: 0.01 }),
     0.5,
@@ -159,6 +172,34 @@ test('the neighbours read are the taps of the setting raised by the disocclusion
   // Two frames of disocclusion and 1.2 images held: a disocclusion of 0.4.
   filtered({ own: history(0.5, 0, 1.2), other: history(2, 0, 12), read })
   assert.equal(read.length, 6)
+})
+
+test('a near mirror new to the screen is filtered over a pixel, though its lobe spans under one: a roughness of 0.03, one image held, its hit 20 m on', () => {
+  // The material's 0.03 drawn toward a mirror by the bias 0.1, as the rays are: 0.03 · 0.3² · (3 − 0.6), a lobe 3 r² wide,
+  // under an eighth of a pixel whatever its hit. One image of two disocclusion frames, half new: six neighbours, each
+  // weighed whole by plane and normal and half by luminance, in the tonemap c / (1 + c / 2): (0.4 + 6 · 0.5 · 1) / 4 = 0.85,
+  // turned back 0.85 / (1 − 0.425).
+  const rough = 0.03 * 0.3 ** 2 * (3 - 2 * 0.3)
+  near(filtered({ own: history(0.5, 0, 1), other: history(2, 0, 1), rough }), 0.85 / 0.575, 'a pixel round it')
+})
+
+test('a true mirror, new or settled, and a settled pixel whose lobe spans under a pixel keep their own history bit for bit, reading no neighbour; a lobe narrower than a pixel at a unit depth reads no hit', () => {
+  // Roughness, images held, the hit's distance, the hits read: a mirror new and settled; a near mirror settled; a rough lobe settled
+  // whose ray met the scene 5 cm on, 0.05 · 0.12 / (0.001 · 10.05) = 0.6 pixel.
+  const cases: [number, number, number, number][] = [
+    [0, 0, 20, 0],
+    [0, 12, 20, 0],
+    [0.0065, 12, 20, 0],
+    [0.2, 12, 0.05, 1],
+  ]
+  for (const [rough, count, hit, reads] of cases) {
+    const read: number[][] = []
+    const fresh: number[][] = []
+    const own = history(0.3, 0.9, count)
+    const value = filtered({ own, other: history(2, 0, 12), rough, hit, read, fresh })
+    assert.equal(value, 0.3, `kept bit for bit: ${rough}, ${count} images`)
+    assert.deepEqual([read.length, fresh.length], [0, reads], `${rough}: neighbours and hits read`)
+  }
 })
 
 /** The pass's blend and shares (`bilateralBlended`, `bilateralShares`), the roughness's share of a ray standing as `1 − α`. */
