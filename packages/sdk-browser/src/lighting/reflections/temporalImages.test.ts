@@ -118,7 +118,7 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
     historyDepth: (t: Texel) => t[4],
     reflectionDenoised: (c: number[]) => c,
     freshHit: () => 20,
-    temporalHitMotion: () => ({ known, shift }),
+    temporalHitMotion: () => ({ known, shift, moves: false }),
     reflectionBlock: () => [1, 1],
     reflectionJitter: () => [0, 0],
     // The 3 × 3's least and most the box's own bounds, so that a mirror's box is a rough lobe's, unless `high` says.

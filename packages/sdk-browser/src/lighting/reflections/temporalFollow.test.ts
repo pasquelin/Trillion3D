@@ -11,7 +11,7 @@ import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 
-type Motion = { known: boolean; shift: number[] }
+type Motion = { known: boolean; shift: number[]; moves: boolean }
 
 const SIZE = [64, 32]
 /** A view through the identity shifted by `x`, `y` and `z` in device position and depth. */
@@ -46,8 +46,10 @@ interface Scene {
   last?: number[]
   jitter?: number[]
   layer?: number
-  /** Whether the image is still (`ReflectionView.temporal.w`, the velocity stage's `imageStill`): not by default. */
+  /** Whether the image is still (`ReflectionView.temporal.w`'s lowest bit, the velocity stage's `imageStill`), and whether nothing in it
+   *  moves by itself (its second bit, `imageMovers`): neither by default. */
   still?: boolean
+  noMovers?: boolean
 }
 const motion = (hit: number, scene: Scene = {}) => {
   const [jx, jy, lx, ly] = scene.jitter ?? [0, 0, 0, 0]
@@ -68,7 +70,7 @@ const motion = (hit: number, scene: Scene = {}) => {
       radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), last)]),
       radiance: [...SIZE, 0, 0],
       jitter: [jx, jy, lx, ly],
-      temporal: [0, 0, 0, scene.still ? 1 : 0],
+      temporal: [0, 0, 0, (scene.still ? 1 : 0) | (scene.noMovers ? 2 : 0)],
       denoise: [12, 1, 0.03, 10],
       slab: [0.001, 0, 0, 0],
     },
@@ -90,7 +92,7 @@ const near = (a: number[], b: number[], what: string) =>
 test('a still hit is known under a moving camera, its image unshifted; so is a ray that met nothing', () => {
   for (const last of [shifted(0), shifted(0.1, 0, 0.25)]) {
     const still = motion(0.25, { last })
-    assert.equal(still.known, true)
+    assert.deepEqual([still.known, still.moves], [true, false])
     near(still.shift, [0, 0, 0], 'still')
   }
   // 655 m, the longest a texel holds: the environment, though its point lies off the screen.
@@ -113,7 +115,7 @@ test('a hit the screen shows moving is followed: its image moved by its motion m
       jitter: [...jitter],
       words: [vector, codec.withDepthStep(0, delta[2] - 2.5 * camera), 0, 0],
     })
-    assert.equal(followed.known, true)
+    assert.deepEqual([followed.known, followed.moves], [true, true])
     near(followed.shift, expected, `the camera moved ${camera}, the jitters ${jitter}`)
   }
 })
@@ -141,4 +143,14 @@ test('on a still image every hit is known still — off the screen, behind somet
     assert.equal(still.known, true, `${hit} ${JSON.stringify(scene)}`)
     near(still.shift, [0, 0, 0], 'unshifted')
   }
+})
+
+test('on an image where nothing moves by itself every hit moved by the camera alone: known still, no vector read', () => {
+  // The hit's pixel says it moves (a vector of its own): the image's word says nothing does, and wins — no vector is read.
+  const moving = { words: [codec.encodeOwnVector([0.02, 0.01], true), 0, 0, 0] }
+  assert.deepEqual([motion(0.25, moving).known, motion(0.25, moving).moves], [true, true], 'read where movers may move')
+  const alone = motion(0.25, { ...moving, noMovers: true })
+  assert.deepEqual([alone.known, alone.moves], [true, false])
+  near(alone.shift, [0, 0, 0], 'unshifted')
+  assert.equal(motion(3, { noMovers: true }).known, true, 'off the screen too')
 })

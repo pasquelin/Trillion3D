@@ -61,9 +61,13 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   in), texels without a history left out; none kept, none. A point within `REFLECTION_STILL_READ` of a texel's centre
  *   — a still view's, the change of jitter taken out — reads that texel alone: one read, not four; where that texel holds another
  *   surface (an edge the change of jitter moves the pixel across), the four round where the last image drew the point, bilinearly.
- *   A near mirror's hit whose motion
+ *   A hit whose motion
  *   is known — still, or moving on the screen, its motion mirrored across the mirror's plane (`temporalHitMotion`) — has its history
- *   read where its image stood; any other hit's, where a still hit's image would stand. A still image (`reflectionImageStill`, the
+ *   read where its image stood, whatever the lobe; any other hit's, where a still hit's image would stand. A history whose texels
+ *   reflected what moves by itself (`historyMover`, the hit followed when it was written) holds it where it stood: the surface's, which
+ *   follows the surface, is never kept; the hit's only where this image's hit was followed too — where the mover's reflection left the
+ *   pixel neither is, so no trail of it is left (a wheel's on a road). On an image where nothing moves by itself
+ *   (`reflectionNoMovers`) no hit's motion is read: every one moved by the camera alone. A still image (`reflectionImageStill`, the
  *   engine's own stillness of the image) reads no neighbour: its hit's image lies where its mirror's point does, whatever the curvature.
  *   No history either where there is none to read (`reflectionView.traced`): an image whose screen is not traced, or whose history the
  *   settings turn off.
@@ -199,12 +203,16 @@ fn temporalOwnDepth(coord:vec2i,nowZ:f32,cameraZ:f32)->f32{
  if(!hasOwnMotion(words.r)){return 0.0;}
  return depthStepOf(words.g)-(nowZ-cameraZ);
 }
-/** Whether the image is still, the engine's own word for it (\`ReflectionView.temporal.w\`, the velocity stage's \`imageStill\`): its
- *  camera where it stood, nothing in it moved. */
-fn reflectionImageStill()->bool{return reflectionView.temporal.w!=0u;}
+/** Whether the image is still, the engine's own word for it (\`ReflectionView.temporal.w\`'s lowest bit, the velocity stage's
+ *  \`imageStill\`): its camera where it stood, nothing in it moved. */
+fn reflectionImageStill()->bool{return (reflectionView.temporal.w&1u)!=0u;}
+/** Whether nothing in the image moves by itself (\`ReflectionView.temporal.w\`'s second bit, the velocity stage's \`imageMovers\`): every
+ *  point of it moves by the camera alone. */
+fn reflectionNoMovers()->bool{return (reflectionView.temporal.w&2u)!=0u;}
 /** A history: its radiance in the denoiser's space, its luminance's second moment there, its count,
- *  whether it holds, and whether it was read at rest — a still view's one texel, which softens nothing. */
-struct TemporalHistory{radiance:vec3f,moment:f32,count:f32,valid:bool,still:bool,}
+ *  whether it holds, whether it was read at rest — a still view's one texel, which softens nothing —, and whether what it reflected
+ *  moved by itself (\`historyMover\`, any texel it kept). */
+struct TemporalHistory{radiance:vec3f,moment:f32,count:f32,valid:bool,still:bool,mover:bool,}
 /** Whether the history texel \`t\` holds one the read keeps: one that holds, of the surface the read expects — its depth within
  *  \`threshold\` of \`depth\`, the depth the read expects that surface at in the last view, as a share of it (none kept where it expects
  *  none, a depth of zero). */
@@ -245,7 +253,7 @@ fn temporalExpected(expect:TemporalExpect,texel:vec2f)->f32{
 /** The history at \`screen\`, pixels of the last image, its four texels bilinearly, each kept where it holds what the read expects
  *  (\`temporalKeeps\`, \`temporalExpected\`). */
 fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
- var held=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
+ var held=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);
  let size=reflectionView.radiance.xy;
  if(any(screen<vec2f(0.0))||any(screen>size)){return held;}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
@@ -256,6 +264,7 @@ fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  var weights=0.0;
  var count=0.0;
  var kept=false;
+ var mover=false;
  for(var k=0u;k<4u;k++){
   let o=vec2u(k&1u,k>>1u);
   let texel=corner+vec2i(o);
@@ -263,13 +272,14 @@ fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
   if(!temporalKeeps(t,temporalExpected(expect,vec2f(texel)),expect.threshold)){continue;}
   let w=mix(1.0-f.x,f.x,f32(o.x))*mix(1.0-f.y,f.y,f32(o.y));
   kept=kept||w>0.01;
+  mover=mover||(w>0.01&&historyMover(t));
   sum+=w*reflectionDenoised(texelRadiance(t.xy));
   moment+=w*historyMoment(t);
   count+=w*historyCount(t);
   weights+=w;
  }
  if(!kept){return held;}
- return TemporalHistory(sum/weights,moment/weights,count/weights,true,false);
+ return TemporalHistory(sum/weights,moment/weights,count/weights,true,false,mover);
 }
 /** The history at \`screen\`, pixels of the last image, the change of jitter taken out, \`seen\` the place the last image drew the point at
  *  (the jitter left in), its texels kept where they hold what the read expects. A point within \`REFLECTION_STILL_READ\` of a texel's
@@ -279,13 +289,13 @@ fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  *  point reads its four, bilinearly. */
 fn temporalHistory(screen:vec2f,seen:vec2f,expect:TemporalExpect)->TemporalHistory{
  let size=reflectionView.radiance.xy;
- if(any(screen<vec2f(0.0))||any(screen>size)){return TemporalHistory(vec3f(0.0),0.0,0.0,false,false);}
+ if(any(screen<vec2f(0.0))||any(screen>size)){return TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
  let nearest=round(at);
  if(!all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){return temporalBilinear(screen,expect);}
  let t=textureLoad(historyIn,vec2i(nearest),0);
  if(temporalKeeps(t,temporalExpected(expect,nearest),expect.threshold)){
-  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true);
+  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true,historyMover(t));
  }
  return temporalBilinear(seen,expect);
 }
@@ -367,13 +377,14 @@ fn temporalCurvedRead(camera:vec4f,image:vec4f,bend:vec2f,facing:f32)->TemporalC
  let e=length(off*0.5*reflectionView.radiance.xy);
  return TemporalCurved(past,image.w>0.0&&x.z!=0.0&&y.z!=0.0,select(1.0,1.0+0.5/max(e,1e-30),seen));
 }
-/** What the accumulation knows of the motion of a near mirror's hit since the last image: whether it knows it (\`known\`), and how far
- *  the hit's image (\`temporalHitPoint\`) moved by the hit's own motion (\`shift\`, in the world). */
-struct TemporalHitMotion{known:bool,shift:vec3f,}
+/** What the accumulation knows of the motion of a pixel's hit since the last image: whether it knows it (\`known\`), how far the hit's
+ *  image (\`temporalHitPoint\`) moved by the hit's own motion (\`shift\`, in the world), and whether it was followed, the hit moving by
+ *  itself (\`moves\`). */
+struct TemporalHitMotion{known:bool,shift:vec3f,moves:bool,}
 /** The motion of the hit of the pixel \`coord\`, its point \`P\` seen from \`V\`, its lobe's normal \`N\`, its ray met \`hit\` metres on
  *  along the mirror direction:
- *  - still on a still image (\`reflectionImageStill\`): nothing in it moved since the last image, the hit no more than the rest, on the
- *    screen or off it, seen or hidden, on either surface;
+ *  - still on a still image (\`reflectionImageStill\`) and on one where nothing moves by itself (\`reflectionNoMovers\`): the hit moved
+ *    by the camera alone, if at all, on the screen or off it, seen or hidden, on either surface — no vector is read;
  *  - unknown on a mirror that moves by itself (its vector says so: its reflection moves by the mirror's motion mirrored, which the
  *    surface's own motion follows only roughly) and on the transparents' front surface, which has no vector;
  *  - still for a ray that met nothing within the longest ray a texel holds (\`REFLECTION_DISTANCE_MAX\`, within a half's step there):
@@ -386,9 +397,9 @@ struct TemporalHitMotion{known:bool,shift:vec3f,}
  *    world through the last view's inverse (\`ReflectionView.radianceInverse\`), exactly —, the hit less it, mirrored across the
  *    mirror's plane. */
 fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMotion{
- let unknown=TemporalHitMotion(false,vec3f(0.0));
- let still=TemporalHitMotion(true,vec3f(0.0));
- if(reflectionImageStill()){return still;}
+ let unknown=TemporalHitMotion(false,vec3f(0.0),false);
+ let still=TemporalHitMotion(true,vec3f(0.0),false);
+ if(reflectionImageStill()||reflectionNoMovers()){return still;}
  if(REFLECTION_LAYER!=0u||hasOwnMotion(temporalVectorsAt(coord).r)){return unknown;}
  if(hit>=REFLECTION_DISTANCE_MAX-0.5){return still;}
  let H=P+reflect(-V,N)*hit;
@@ -407,12 +418,7 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  let before=reflectionView.radianceInverse*vec4f(raster,past.z,1.0);
  if(before.w==0.0){return unknown;}
  let own=H-before.xyz/before.w;
- return TemporalHitMotion(true,own-2.0*dot(own,N)*N);
-}
-/** Whether a lobe of roughness \`rough\`, as it is traced, is a near mirror's, traced at full resolution: rougher than a true mirror,
- *  smoother than \`REFLECTION_MIRROR_ROUGHNESS\`, where the history read from the surface holds fewer images than the setting's. */
-fn temporalNearMirror(rough:f32)->bool{
- return all(reflectionBlock()==vec2u(1u))&&rough>0.0&&rough<REFLECTION_MIRROR_ROUGHNESS;
+ return TemporalHitMotion(true,own-2.0*dot(own,N)*N,true);
 }
 /** The images a pixel's history holds at most, \`rough\` the roughness of the lobe it traces, \`still\` whether the history it carries is
  *  the one read from its hit, a hit whose motion is known (\`temporalHitMotion\`), read at rest — a still view's one texel
@@ -452,6 +458,8 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let P=surfacePointAt(layer,coord);
  let V=viewToEye(P);
  var count=0.0;
+ // Whether the pixel's hit moves by itself and was followed (\`temporalHitMotion\`): what its history is told it reflected (\`historyPack\`).
+ var moverHit=false;
  if(reflectionView.traced.x!=0u&&reflectionDone(REFLECTION_TEMPORAL)){
   // The interleaved gradient noise at the pixel, the image's turn modulo eight.
   let noise=interleavedGradientNoise(vec2f(coord),f32(reflectionView.temporal.y));
@@ -467,8 +475,8 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   let depth=select(reflectionLinearDepth(camera),reflectionLinearOfDevice(camera.z/camera.w-own.z),own.z!=0.0);
   // Where the last image drew a point: where it is read, less the change of jitter \`stillPast\` puts back.
   let jitterMoved=stillPast(vec4f(0.0,0.0,0.0,1.0));
-  var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
-  // Whether the motion of a near mirror's hit is known: still, or followed on the screen.
+  var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);
+  // Whether the motion of the pixel's hit is known: still, or followed on the screen.
   var known=false;
   // The most images a mirror's hit's read can hold (\`temporalCurvedRead\`): none bound but on a curved mirror in motion.
   var held=reflectionView.denoise.x;
@@ -478,13 +486,13 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   if(s*(sqrt(s)+top.w)>0.5){
    let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
    var image=temporalHitPoint(P,V,hit);
-   // A near mirror's hit whose motion is known is read where its image stood: at rest, its one texel, the setting's images. Any other
-   // where a still hit's image would stand, under the short law.
-   if(temporalNearMirror(top.w)){
-    let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
-    known=motion.known;
-    image-=motion.shift;
-   }
+   // A hit whose motion is known is read where its image stood, whatever the lobe — a hit moving by itself followed, the history then
+   // carried by following it alone —; a near mirror's so known holds, at rest, the setting's images. Any other where a still hit's image
+   // would stand, a near mirror's under the short law.
+   let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
+   known=motion.known;
+   moverHit=motion.moves;
+   image-=motion.shift;
    // A mirror's lobe in motion reads its neighbours: its curvature and the plane of its geometry, against which its texels are held
    // to the threshold itself. A still image reads none, its mirror flat, its plane through its point, which its own texel holds; a rougher
    // lobe neither: its plane faces the eye through its point — the surface's depth, as its own history is read, the threshold widened as
@@ -501,12 +509,17 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
     fromHit=temporalHistory(ndcToPixel(read.past-own.xy,size),ndcToPixel(read.past-jitterMoved-own.xy,size),expect);
    }
   }
-  var fromSurface=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
+  var fromSurface=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);
   if(camera.w>0.0){
    let expect=TemporalExpect(depth,TemporalPlane(vec3f(0.0),0.0),false,widened);
    let past=stillPast(camera)-own.xy;
    fromSurface=temporalHistory(ndcToPixel(past,size),ndcToPixel(past-jitterMoved,size),expect);
   }
+  // A history that reflected what moves by itself holds it where it stood: the surface's, which follows the surface, never stands for it;
+  // the hit's only where this image's hit was followed, its history read where its image stood. Where the mover's reflection left the
+  // pixel, neither is kept: no trail of it.
+  if(fromSurface.mover){fromSurface.valid=false;}
+  if(fromHit.mover&&!moverHit){fromHit.valid=false;}
   if(fromSurface.valid||fromHit.valid){
    let reconstructed=any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
    let window=temporalWindow(local,mine.xyz);
@@ -553,7 +566,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   }
  }
  // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- return historyPack(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count);
+ return historyPack(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit);
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn temporalSurface(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){

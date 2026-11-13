@@ -100,9 +100,15 @@ function deformationMoving({ vis }: WebgpuPagesRuntime) {
   return deformation.frame.moving.includes(1)
 }
 
+/** @internal Whether something in the image moves by itself: a placement moved (`moved`), a
+ *  deformation or an offset that reads a clock (`offsetsMoving`). Where nothing does, every point of
+ *  the image moves by the camera alone. */
+export const imageMovers = (rt: WebgpuPagesRuntime, moved: boolean) =>
+  moved || deformationMoving(rt) || offsetsMoving(rt)
+
 /** @internal Whether the image shows what the last one did: its history kept, the scene, the
  *  resources, the placements, the deformations and the offsets that read a clock as they were
- *  (`offsetsMoving`), and the camera where it stood. A still image adds to the count the temporal
+ *  (`imageMovers`), and the camera where it stood. A still image adds to the count the temporal
  *  pass's convergence is told by, and has no motion to blur; any motion starts it again. */
 export const imageStill = (
   rt: WebgpuPagesRuntime,
@@ -114,11 +120,9 @@ export const imageStill = (
   state.hasHistory &&
   !scan &&
   rt.run.gate.revisions.resources === state.resourcesSeen &&
-  !moved &&
-  !deformationMoving(rt) &&
   state.before.image !== NEVER_SEEN &&
   sameMatrixBits(state.before.viewProjection, cam.viewProjection) &&
-  !offsetsMoving(rt)
+  !imageMovers(rt, moved)
 
 /** Keeps this image, drawn on the `render` grid, as the one the next is measured against: the
  *  scene and resources it saw, the camera's view and eye, the grid. The last pass that reads the
@@ -216,6 +220,8 @@ export function encodeVelocity(
   rt.run.gpuDrawCalls++
   velocity.scan = scan
   velocity.moved = moved
+  // A scene that changed may have placed anew what it holds: something may move by itself.
+  velocity.movers = scan || imageMovers(rt, moved)
   velocity.still = imageStill(rt, state, cam, scan, moved)
   velocity.measured = true
   if (!gpu.temporal?.frame.active) keepImage(rt, state, cam, gpu.targetSize)

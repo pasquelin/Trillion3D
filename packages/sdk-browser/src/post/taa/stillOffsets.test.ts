@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 import { createPresentClasses, noteClass } from '../../gpu/core/presentClasses.ts'
-import { imageStill } from './velocityFrame.ts'
+import { imageMovers, imageStill } from './velocityFrame.ts'
 import { offsetClocksOf } from '../../materials/graph/offsetClocks.ts'
 import { classReadingTime } from '../../materials/graph/offsetClocks.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -67,4 +67,18 @@ test('an image whose drawn offsets sway with a moving clock is not still; the cl
   assert.equal(imageStill(rt, state, cam, false, false), false, "the world's time moved")
   rt.run.drawnTime = 2
   assert.equal(imageStill(rt, state, cam, false, false), true, 'the time the last image drew at')
+})
+
+test('something moves by itself where a placement moved or an offset sways with a moving clock; a camera that moved alone moves nothing', () => {
+  const drawnClasses = createPresentClasses()
+  noteClass(drawnClasses, classReadingTime('worldPositionOffset'), 1)
+  const rt = {
+    run: { gate: { revisions: { resources: 0 } }, drawnTime: 2 },
+    context: { worldClock: Float64Array.from([2]) },
+    vis: { drawnClasses },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(imageMovers(rt, false), false, 'the clock standing: nothing')
+  assert.equal(imageMovers(rt, true), true, 'a placement moved')
+  rt.context.worldClock![0] = 3
+  assert.equal(imageMovers(rt, false), true, 'the offsets sway')
 })

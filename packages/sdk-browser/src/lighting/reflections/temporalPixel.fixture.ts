@@ -6,11 +6,13 @@ import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 
 type Vec2 = [number, number]
 
-/** What a pixel stores (`historyPack`): its light, the second moment of its luminance and the images its history counts. */
+/** What a pixel stores (`historyPack`): its light, the second moment of its luminance, the images its history counts and whether
+ *  what it reflected moves by itself. */
 export interface Stored {
   light: number[]
   moment: number
   count: number
+  mover: boolean
 }
 
 /** What the pixel (20, 10) of the opaque surface stores, its resolved light (0.5, 0.25, 0.125), its point the origin with the
@@ -35,10 +37,11 @@ export const temporalPixelOf = (rough: number, scope: object) =>
       reflectionToneScale: () => 0,
       makeFinite3: (c: number[]) => c,
       makeFinite: (x: number) => x,
-      historyPack: (light: number[], _depth: number, moment: number, count: number) => ({
+      historyPack: (light: number[], _d: number, moment: number, count: number, mover: boolean) => ({
         light,
         moment,
         count,
+        mover,
       }),
       ...scope,
     },

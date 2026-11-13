@@ -181,7 +181,7 @@ test('a history carries its second moment with the light the clamp left it at, a
   assert.doesNotMatch(text, /variance/, 'the history stores a moment, never a variance')
   assert.match(
     text,
-    /historyPack\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count\)/,
+    /historyPack\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count,moverHit\)/,
   )
 })
 
