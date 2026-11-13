@@ -266,50 +266,45 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
    let held=select(fromHit.count,fromSurface.count,alpha>0.5);
-   // The reflections' short law (temporalMostImages): the transparents' front surface has no vector, so the motion of what is seen
+   // The reflections' short law (reflectionHistoryLaw): the transparents' front surface has no vector, so the motion of what is seen
    // through it is never known, and a near mirror's history at full resolution keeps two images lerped up by its roughness.
-   var most=reflectionView.denoise.x;
-   if(block==1u){most=reflectionMaxFrames(most,rough);}
-   count=accumulationCount(held*trust,1.0,most);
+   count=accumulationCount(held*trust,1.0,reflectionHistoryLaw(rough,block==1u));
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    moment=mix(mix(fromHit.moment,fromSurface.moment,alpha),moment,fresh);
    lighting=mix(fromYcocg(clamped),lighting,fresh);
   }
  }
- // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- // Turned back under the most a path brings back (rtt.limits.y), the traced translucency's ceiling, never past it.
- textureStore(rttHistoryOut,pixel,vec4f(reflectionLinearUnder(max(makeFinite3(lighting),vec3f(0.0)),rtt.limits.y),count));
+ textureStore(rttHistoryOut,pixel,rttStored(lighting,count));
  textureStore(rttPastOut,pixel,vec4f(reflectionLinearOfDevice(frontZ),max(makeFinite(moment),0.0),0.0,0.0));
+}
+/** The history a pixel stores of its accumulated \`lighting\` (the denoiser's space) and its \`count\`: neither an infinity nor a NaN reaches
+ *  it, the radiance made finite, then held above zero, and turned back under the most a path brings back (rtt.limits.y), the traced
+ *  translucency's ceiling, never past it. */
+fn rttStored(lighting:vec3f,count:f32)->vec4f{
+ return vec4f(reflectionLinearUnder(max(makeFinite3(lighting),vec3f(0.0)),rtt.limits.y),count);
 }`
 
 const SPATIAL_TEXT = `@group(0) @binding(${D.history}) var rttHistory:texture_2d<f32>;
 @group(0) @binding(${D.past}) var rttPast:texture_2d<f32>;
 @group(0) @binding(${D.normals}) var rttNormals:texture_2d<f32>;
 @group(0) @binding(${D.finalRadiance}) var rttFinalRadiance:texture_storage_2d<${RTT_FINAL_FORMAT},write>;
-/** The spatial filter, after the temporal accumulation, on the reflections' young history's law (REFLECTION_YOUNG_FILTER_WGSL): a pixel whose history is young (its share, one at no image, none once it holds the images its law holds) or noisy (the standard deviation of its luminance the second moment gives, past half
+/** The spatial filter, after the temporal accumulation, on the reflections' young history's law (REFLECTION_YOUNG_FILTER_WGSL), at the pixel \`pixel\` whose history is \`held\` and its past
+ *  \`past\` (its front depth, its luminance's second moment): a pixel whose history is young (its share, one at no image, none once it holds the images the accumulation's law holds, reflectionHistoryLaw) or noisy (the standard deviation of its luminance the second moment gives, past half
  *  its luminance) takes the mean of a disc of neighbours, each weighed by its edge against the pixel's plane and lobe (edgeWeight), its luminance against the pixel's spread, and a quiet pixel's by the square of its share; a converged, quiet pixel keeps its own. */
-@compute @workgroup_size(8,8,1)
-fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
- if(any(vec2f(id.xy)>=view.viewport.xy)){return;}
- let pixel=vec2i(id.xy);
- let past=textureLoad(rttPast,pixel,0).rg;
- if(!(past.x>0.0)){
-  textureStore(rttFinalRadiance,pixel,vec4f(0.0));
-  return;
- }
- let held=textureLoad(rttHistory,pixel,0);
+fn rttSpatial(pixel:vec2i,held:vec4f,past:vec2f)->vec3f{
  let normal=textureLoad(rttNormals,pixel,0);
  let N=normalize(normal.xyz);
  let rough=normal.a;
- let share=reflectionYoungShare(held.a,rough);
- let young=share>0.0;
- // The one rule of a last filter's radius (reflectionFilterRadius) over the transmitted lobe's term, the setting's radius times
- // saturate(8 r): a transmitted lobe spreads by the indices of refraction of both faces, not by the reflected lobe's 3 r².
- let radius=reflectionFilterRadius(reflectionView.spread.y*saturate(rough*8.0),rough,share,held.a);
  let mine=reflectionDenoised(held.rgb);
  let lum=luminance(mine);
  let deviation=sqrt(max(past.y-lum*lum,0.0));
  let noisy=deviation/max(lum,0.1)>0.5;
+ let share=reflectionYoungShare(held.a,reflectionHistoryLaw(rough,rtt.size.z==1u),noisy);
+ let young=share>0.0;
+ // The one rule of a last filter's radius (reflectionFilterRadius) over the transmitted lobe's term, the setting's radius times
+ // saturate(8 r): a transmitted lobe spreads by the indices of refraction of both faces, not by the reflected lobe's 3 r². A smooth
+ // front's path is its answer, kept as it is.
+ let radius=reflectionFilterRadius(reflectionView.spread.y*saturate(rough*8.0),!(rough>0.0),share,held.a);
  var result=held.rgb;
  if(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young)&&radius>=1.0){
   let taps=reflectionFilterTaps(share,held.a);
@@ -339,7 +334,18 @@ fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   }
   result=reflectionLinearUnder(weightedUntonemap(sum/total,share),rtt.limits.y);
  }
- textureStore(rttFinalRadiance,pixel,vec4f(result,0.0));
+ return result;
+}
+@compute @workgroup_size(8,8,1)
+fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
+ if(any(vec2f(id.xy)>=view.viewport.xy)){return;}
+ let pixel=vec2i(id.xy);
+ let past=textureLoad(rttPast,pixel,0).rg;
+ if(!(past.x>0.0)){
+  textureStore(rttFinalRadiance,pixel,vec4f(0.0));
+  return;
+ }
+ textureStore(rttFinalRadiance,pixel,vec4f(rttSpatial(pixel,textureLoad(rttHistory,pixel,0),past),0.0));
 }`
 
 const SHARED = [

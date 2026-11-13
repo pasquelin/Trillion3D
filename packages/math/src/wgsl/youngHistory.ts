@@ -2,8 +2,12 @@ import { luminance } from './color.ts'
 import { wgslFn } from './decl.ts'
 
 /*
- * THE YOUNG HISTORY'S FILTER LAW, one for every denoiser that spreads a pixel whose history is young over its neighbours (the screen
- * probes' young history and their integration's tonemap take it; the reflections' bilateral and their front layer's are to):
+ * THE YOUNG HISTORY'S FILTER LAW, one for every denoiser that spreads a pixel whose history is young over its neighbours: the screen
+ * probes' young history and their integration's tonemap, the reflections' last filter of both surfaces and the traced translucency's
+ * (`REFLECTION_YOUNG_FILTER_WGSL`), whose composition is the reference's spatial filter's — the pixel's own sample weighing one, a quiet
+ * pixel's neighbours by the share's square, a disc of taps seeded per 2 × 2 block, `heavy` the share alone, their radiance pre-exposed
+ * already — where the probes weigh their own by its images and turn their taps by the noise; the denoiser of the reflections' texels
+ * tonemaps by `weightedTonemap` too (`reflectionDenoised`):
  * - `weightedTonemap`, `weightedUntonemap`: a radiance `c` tonemapped by `heavy`, c / (1 + heavy · L(c)), and back, held off the pole: one
  *   bright sample of a neighbour does not light the pixel; `heavy` carries the exposure where the radiance is not exposed, and how young the
  *   history is where the tonemap fades with it;
