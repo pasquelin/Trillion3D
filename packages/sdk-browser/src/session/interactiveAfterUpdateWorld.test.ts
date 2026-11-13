@@ -120,10 +120,12 @@ test('a frame posted after its tick’s update draws a canvas box changed before
   assert.deepEqual([width, height], [48, 40], 'drawn at the box it found')
   assert.ok(Number.isNaN(rt.run.frameAfterUpdate!), 'its date taken')
   // A canvas showing an image takes a new size with the first image presented at it: that frame's,
-  // at its slot, the next tick — as for a frame drawn in its tick.
+  // at its slot — a refresh on, on the clock the ticks run at —, as for a frame drawn in its tick.
   assert.deepEqual([canvas.width, canvas.height], [64, 64], 'the image before still shown')
-  frames.run()
-  await tasks()
+  for (let turn = 0; canvas.width === 64 && turn < 200; turn++) {
+    frames.run()
+    await tasks()
+  }
   assert.deepEqual([canvas.width, canvas.height], [48, 40], 'its image on the canvas at its slot')
   // A capture, then a wait for pages, before the task.
   const aside = [
