@@ -29,7 +29,7 @@ test('the reach of each root’s deformation is written in the buffer’s fourth
   rt.lights.mobility.touch(3)
   upload()
   assert.deepEqual(reach(), [0, 2.5, 0, 7])
-  // One root’s reach changes: its entry alone goes up, in the three sections a run writes.
+  // One root’s reach changes: its entry alone goes up, in each section a run writes.
   roots[1]!.deformReach = 4
   rt.lights.mobility.touch(1)
   upload()
