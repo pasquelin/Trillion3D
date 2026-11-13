@@ -182,8 +182,9 @@ export const colorSpacesWgsl = (p: Precision) =>
  * The noise the passes dither and decide by:
  * - `interleavedGradientNoise`, of a pixel position at frame `frame`;
  * - `frameRandom`, a 16-bit draw in [0, 1) of a pixel and a slot — the image's rank among eight
- *   (`view.jitter.w`), or its unbounded rank (`view.jitter.z`) where a texel must never meet a draw
- *   again —, from the 3D integer hash (`rand3dPcg16`);
+ *   (`view.jitter.w`), or the noise clock's index (`view.jitter.z`), which runs on through a burst
+ *   of changes, where a texel must not meet the same eight draws again —, from the 3D integer hash
+ *   (`rand3dPcg16`);
  * - `ditherUnorm`, a unit channel rounded stochastically in its target: moved by its step times the
  *   draw less a half, so the target's rounding to the nearest code averages to the value (`step`,
  *   the distance between two codes of its target's format, `codeStepOf`);

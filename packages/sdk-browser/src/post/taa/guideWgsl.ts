@@ -33,13 +33,15 @@ import {
  *   16-bit share's complement (1 − 1/65 held as 1 − 1/64) leaks the history away from it. The
  *   history is read in 32 bits (`guideAt`) and blended as itself plus the share of the difference,
  *   the sum's the one rounding.
- * - Drawn at the texel and the image: `frameRandom` of the grid texel `g` and of the image's
- *   unbounded rank (`view.jitter.z`, the noise clock). A draw a texel meets again every eight images
- *   leaves gaps no share of a step crosses, where the history stops short of the input; one taken from
- *   a lane's place in its workgroup is the same draw every 26 texels, a lattice. Unbiased at each
- *   texel over the images, the rounding moves the history a step with the probability of the blend's
- *   fraction of one: from any value it reaches the two grid points around a constant input and never
- *   leaves them (`guideError`).
+ * - Drawn at the texel and the image: `frameRandom` of the grid texel `g` and of the noise clock's
+ *   index (`view.jitter.z`), which runs on through a burst of changes — a draw a texel met every
+ *   eight images would leave gaps no share of a step crosses, where the history stops short of the
+ *   input, and one of a lane's place in its workgroup is the same every 26 texels, a lattice.
+ *   Unbiased at each texel over the images, the rounding moves the history a step with the
+ *   probability of the blend's fraction of one: from any value it reaches the two grid points around
+ *   a constant input and never leaves them (`guideError`). The index starts again at each burst and
+ *   stays at zero where a session freezes its temporal sequences: a texel then rounds by one draw,
+ *   and a history that comes from further than a step may stop short of the input.
  */
 export const guideKeptWgsl = (format: GPUTextureFormat) =>
   wgslBlock(
@@ -72,15 +74,17 @@ const HALF_COMPARISON_ROUNDING = 10 * (quantizationError('rgba16float') / 2)
  * change of the shading.
  * - The store's step `s`. Every image the history moves between its last value and the input and is
  *   rounded onto the grid point below or above (`keptGuide`): it stands on one of the two grid points
- *   around the value it follows, less than `s` from it. Squared, `(g + s)² − g² = s(2g + s)` past
- *   the stored `g`. The rejection compares the 3×3 binomial blur of the history, `m = Σ wₖgₖ²`,
- *   off by at most `Σ wₖ s(2gₖ + s) ≤ s(2√m + s)` (the weights sum to one, `Σ wₖgₖ ≤ √m`): for a
- *   normalised store, `s` its codes' distance; for a half float, `s ≤ g·2^-10`, so
+ *   around the value it follows, less than `s` from it. The rejection holds the history and the
+ *   input to each other, each held value between the two (`heldInW3`), and compares their 3×3
+ *   binomial blurs: at a texel the held history `aₖ` lies within `s(2gₖ + s)` of the held input,
+ *   `gₖ` the lesser of the two perceptual values, no more than `√aₖ`; over the blur `m = Σ wₖaₖ`, by
+ *   at most `Σ wₖ s(2√aₖ + s) ≤ s(2√m + s)` (the weights sum to one, the root is concave): for a
+ *   normalised store, `s` its codes' distance; for a half float, `s ≤ gₖ·2^-10`, so
  *   `m·2^-10(2 + 2^-10)`.
  * - In the 16-bit program, its own rounding of the comparison, `HALF_COMPARISON_ROUNDING` of `m`;
  *   none in 32 bits, whose ten roundings come to about a thousandth of the display's step.
- * A change of the shading past the display's step and this is still rejected, by the factor it was
- * before less this share of the change.
+ * A change of the shading past the display's step and this is still rejected; the share of the
+ * history it keeps rises by this widening over the change.
  */
 export const guideErrorWgsl = (format: GPUTextureFormat, p: Precision) => {
   const rounding = p === HALF_PRECISION ? HALF_COMPARISON_ROUNDING : 0
