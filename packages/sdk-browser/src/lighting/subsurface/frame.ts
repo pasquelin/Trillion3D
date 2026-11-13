@@ -43,6 +43,7 @@ import { debugCursor } from '../manyLightsSampled/debug/cursor.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { registeredSubsurfaceProfiles } from './registry.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What the settings, the accumulation and the targets' size decide: the shape of the programs, the spec of the view and the pipelines of
  *  the shape, made again only when one of the four moves. */
@@ -207,8 +208,8 @@ function neededOf(rt: WebgpuPagesRuntime, state: SubsurfaceScattering, table: Pr
 /** Whether the velocity pass is on and measured the vectors of this image. */
 const hasMeasuredVectors = (velocity: Velocity) => velocity.active && velocity.measured
 
-/** The image's words, refilled. */
-const image: SubsurfaceImage = {
+/** The image's words, refilled: the last image's sizes and camera, until a session's close. */
+const image: SubsurfaceImage = frameRecord({
   drawn: [1, 1],
   allocated: [1, 1],
   sub: [1, 1],
@@ -223,7 +224,7 @@ const image: SubsurfaceImage = {
   jitter: [0, 0],
   vectors: false,
   historyValid: false,
-}
+})
 
 /** The profile table, made again when the profiles or the sampling channel changed; the one held. */
 function refreshProfileTable(device: GPUDevice, state: SubsurfaceScattering) {

@@ -17,6 +17,7 @@ import { vsmHairProjectionBytes } from '../projection/hairProjectionPass.ts'
 import { vsmProjectionHeldBytes } from '../projection/projectionStore.ts'
 import { vsmRenderContextBytes, type VsmRenderStats } from '../render/renderPass.ts'
 import { vsmThrottleBytes } from '../throttle.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The diagnostics of a set's last frame (`EngineVsm.stats`). */
 export interface VsmEngineStats {
@@ -95,17 +96,20 @@ function vsmStage(name: string): VsmStage | undefined {
   return 'shadowVsmPageManagementMs'
 }
 
-/** The stage times of the last sample: made once an image, read by the metrics each time. */
-let timedSample: GpuPassTimings | null | undefined,
-  timedStages: Record<VsmStage, number | null> | undefined
+/** The stage times of the last sample: made once an image, read by the metrics each time; the
+ *  sample is its session's, let go at its close. */
+const timed = frameRecord({
+  sample: undefined as GpuPassTimings | null | undefined,
+  stages: undefined as Record<VsmStage, number | null> | undefined,
+})
 
 function stageTimes(sample: GpuPassTimings | null | undefined) {
-  if (timedStages && sample === timedSample) return timedStages
+  if (timed.stages && sample === timed.sample) return timed.stages
   const totals = gpuTotalsBy(sample, vsmStage),
     times = {} as Record<VsmStage, number | null>
   for (const stage of VSM_STAGES) times[stage] = totals.get(stage) ?? null
-  timedSample = sample
-  return (timedStages = times)
+  timed.sample = sample
+  return (timed.stages = times)
 }
 
 /** Whether a timed pass is of the shadow raster's budget: the raster's passes (`vsm.render…`: the

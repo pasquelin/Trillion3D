@@ -79,10 +79,11 @@ import { lightDrawViewOf, type LightDrawView } from '../../../lightDrawRange.ts'
 import { castDiffStages, followRoots, prepareCastDiff } from '../../casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { prepareCasterDecode } from '../../casters/casterFeed.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
 /** The view the local lights' shadow gate reads (`vsmLocalShadowGate`), rewritten by each call. */
-const gateView: VsmGateView = { projection: [], eye: [], width: 0, height: 0 }
+const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
 
 /** What a frame's lights are read from besides the view: the store's revision, the shadow settings' revision and whether the scene
  *  has distance fields. */
