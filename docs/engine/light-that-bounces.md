@@ -178,7 +178,12 @@ history, the young history's filter's words laid over it where the temporal pass
   engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
   leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
-  above zero: a moved occluder is followed by the clamp, not by a cut history).
+  above zero: a moved occluder is followed by the clamp, not by a cut history). How far the clamp
+  moved the history cuts the occlusion's count past a dead zone of the box's deviation and a step of
+  the word, which a still view's noise stays under; where motion was seen (the fast update running,
+  or the 7 images the light is held after it) past the step alone. With the whole zone the darkness a
+  wheel left on the still road under a moving body, up to twice the deviation off, was held at the
+  box's edge with all its images: a wheel-shaped patch behind each wheel until the car had passed.
 - The light held after what moved, no setting. For the 7 images after the fast update last ran
   (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
   word count them down whatever the hold does), the light's and rough specular's history is held to
