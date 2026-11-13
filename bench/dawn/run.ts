@@ -254,7 +254,7 @@ if (options.truth) console.log(`references: ${options.truthDir}`)
 // A play drawn in a view whose world could not draw something ends by name, its report written:
 // no view of a scene that is not the page's is read.
 if (options.view)
-  refuseNewRefusals(`the view ${options.view}`, [], [
+  refuseNewRefusals(`the view ${options.view}`, null, [
     ...new Set(merged.segments.flatMap(({ refusals }) => refusals ?? [])),
   ])
 process.exit(merged.errors.length || ghostFails(ghost) ? 1 : 0)
