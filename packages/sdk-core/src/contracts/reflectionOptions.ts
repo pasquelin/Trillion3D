@@ -125,7 +125,7 @@ import {
  * THE DENOISER: a pixel resolves its reflection from the rays round it (`reflectionReconstruction`, over
  * `reflectionReconstructionRadius` pixels, weighing them on the roughness times `reflectionReconstructionRoughnessScale`), accumulates it over `reflectionMaxFramesAccumulated` images under a
  * clamp (`reflectionTemporal`, `reflectionNeighborhoodClampScale`, `reflectionHistoryDistanceThreshold`) and filters
- * it last where its history is short (`reflectionBilateralFilter`, over `reflectionBilateralRadius` pixels, `reflectionBilateralSamples`
+ * it last where its history is short (`reflectionBilateralFilter`, over its lobe's footprint on the screen, `reflectionBilateralRadius` pixels at most, `reflectionBilateralSamples`
  * neighbours, `reflectionBilateralDisocclusionFrames` images of boost and the depth weight `reflectionBilateralDepthWeightScale`); a lobe rougher than
  * `reflectionMaxRoughnessToTrace` casts no ray (a pixel of the subsurface or two-sided foliage models, past
  * `reflectionMaxRoughnessToTraceForFoliage`, −1 by default: the level's row), the probes' field answering it, over a fade of
@@ -452,8 +452,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  the surface (on by default; it is a part of the temporal pass, so it does nothing while
      *  reflectionTemporal is off). @defaultValue true */
     reflectionBilateralFilter: flag('reflectionBilateralFilter', true),
-    /** Pixels: the reach of that filter (8 by default). Takes a finite number of pixels above 0.
-     *  @defaultValue 8 */
+    /** Pixels: the most that filter reaches (8 by default); within it, the footprint on the screen
+     *  of the lobe a pixel traces, a pixel at least while its history is young. Takes a finite
+     *  number of pixels above 0. @defaultValue 8 */
     reflectionBilateralRadius: positive(
       'reflectionBilateralRadius',
       8,
