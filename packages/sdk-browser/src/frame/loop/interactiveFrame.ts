@@ -107,7 +107,14 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   const at = frameStart(),
     { scale } = rt.views.main,
     device = accountOf(rt.run)
-  readDevice(device, rt.run.gpuFramesInFlight, at, scale.presentsAfter > 0, scale.pace.reading)
+  readDevice(
+    device,
+    rt.run.gpuFramesInFlight,
+    at,
+    scale.refreshMs ?? Number.NaN,
+    scale.presentsAfter > 0,
+    scale.pace.reading,
+  )
   // Every display frame the browser gives, drawn or not: one it did not give makes no frame late;
   // and whether the device's answer for the last image has come (`../framePace.ts` `slipped`) —
   // the answer itself: a slip is filed where the pace spaces no image, where the account knows no

@@ -9,8 +9,10 @@
 // (`lateness`); one awaited past that is what a device behind the account looks like, and every
 // image awaited is on it then. Where the pace spaces no image on its reading, an image's end is not
 // known: it is on the device till its answer, as the answers alone say. No clock is read and no
-// answer timed: ticks, the pace's reading and the count of answers at each tick. State in fields
-// and typed arrays: a tick makes no object.
+// answer timed: ticks, the pace's reading and the count of answers at each tick — an answer seen
+// still to come only at a tick the browser gave a refresh after the one before, the main thread
+// holding the answers no longer than it held that tick. State in fields and typed arrays: a tick
+// makes no object.
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { cpuClockResolutionMs } from '../../diagnostic/time/stopwatch.ts'
 import type { Reading } from '../framePaceWindow.ts'
@@ -48,8 +50,9 @@ export function createDeviceAccount() {
     lags: new Float64Array(ANSWERS),
     filed: 0,
     lateness: -Infinity,
-    /** At the last tick read: the images whose answers are awaited, and of them those the device
-     *  runs by the account (`readDevice`). */
+    /** At the last tick read, ms: the images whose answers are awaited, and of them those the
+     *  device runs by the account (`readDevice`). */
+    read: Number.NaN,
     awaited: 0,
     running: 0,
   }
@@ -132,7 +135,10 @@ function fileLag(a: DeviceAccount, slot: number) {
  * THE DEVICE AT THE TICK `at`, `awaited` of its main images' answers still to come
  * (`gpuFramesInFlight`), the device answering in the order it took them: the images taken since
  * placed (`place`), on the pace's `costs` where it spaces its images (`spaced`); the answers come
- * since filed (`fileLag`); the images awaited seen at `at`; and the images on the device
+ * since filed (`fileLag`); the images awaited seen at `at` where the browser gave it a refresh
+ * (`period`) after the last tick read — under one and a half: a tick it gave later, the main thread
+ * held it, and the answers with it, so an answer seen awaited there is no answer's own lateness;
+ * and the images on the device
  * (`running`) — every one awaited where the oldest is awaited past its end by more than the
  * answers' lateness and the clock's step (the device behind the account), or where the account does
  * not hold them all (an answer counted that it never took, more than it keeps); else those whose
@@ -142,9 +148,12 @@ export function readDevice(
   a: DeviceAccount,
   awaited: number,
   at: number,
+  period: number,
   spaced: boolean,
   costs: Costs,
 ) {
+  const onTime = at - a.read < 1.5 * period
+  a.read = at
   place(a, spaced, costs)
   const first = a.took - awaited
   for (; a.answered < first; a.answered++)
@@ -157,7 +166,7 @@ export function readDevice(
   let running = 0
   for (let k = first; k < a.took; k++) {
     const slot = k % KEPT
-    a.seen[slot] = at
+    if (onTime) a.seen[slot] = at
     if (a.ends[slot] > at) running++
   }
   const behind = awaited > 0 && at - a.ends[first % KEPT] > a.lateness + cpuClockResolutionMs()
