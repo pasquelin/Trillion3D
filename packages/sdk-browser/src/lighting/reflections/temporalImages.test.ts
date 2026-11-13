@@ -21,10 +21,12 @@ const SIZE = [64, 32]
 const MIRROR = 10
 /** The last view, orthographic and oblique: a world point (x, y, z) at device (x / 4 + z / 160 + bx, y / 4 + by), its depth 10 − z, so
  *  that the pixel's point, the origin, stands at the centre of texel (20, 10) — or half a texel right of it where the view `moved` —, and
- *  its hit's image 20 m behind the mirror four pixels left of it, at texel (16, 10). The rays of that view lean along (−1/40, 0, 1). */
-function lastView(moved: boolean) {
+ *  its hit's image 20 m behind the mirror four pixels left of it, at texel (16, 10): the camera turned since the last image, its image
+ *  moved four pixels against its mirror's. The rays of that view lean along (−1/40, 0, 1). `straight`, the last view looked along −z as
+ *  this one: no parallax, the image read where its mirror is. */
+function lastView(moved: boolean, straight = false) {
   const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, 1 / 160, 0, -1, 0, bx, 1 - 10.5 / 16, MIRROR, 1]
+  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, straight ? 0 : 1 / 160, 0, -1, 0, bx, 1 - 10.5 / 16, MIRROR, 1]
   return { radianceViewProj: new Mat(m), radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]) }
 }
 
@@ -36,6 +38,9 @@ type Texel = [number, number, number, number, number]
  *  (`occluded`, at half the mirror's depth), and the texels each read loaded (`loads`). */
 interface Run {
   moved?: boolean
+  straight?: boolean
+  /** The angle, in degrees, the mirror's normal turns by a pixel away from the pixel's, convex: a curved mirror (flat by default). */
+  bent?: number
   known?: boolean
   shift?: number[]
   missing?: (x: number) => boolean
@@ -48,7 +53,8 @@ interface Run {
  *  `surface`, each of eleven images at the mirror's depth; the neighbourhood centred on 0.5 with an extent of 0.1. */
 function stored(rough: number, hit: number, surface: number, run: Run = {}) {
   const { moved = false, known = true, shift = [0, 0, 0], loads = [] } = run
-  const { missing = () => false, occluded = () => false } = run
+  const { missing = () => false, occluded = () => false, straight = false, bent = 0 } = run
+  const turn = Math.tan((bent * Math.PI) / 180)
   const HISTORY = {}
   const texel = ([x]: number[]): Texel => [
     x! <= 18 ? hit : surface,
@@ -66,11 +72,18 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
       jitter: [0, 0, 0, 0],
       slab: [0.01, 0, 1, 0],
       viewProj: IDENTITY,
-      ...lastView(moved),
+      ...lastView(moved, straight),
     },
     historyIn: HISTORY,
     reflectionDone: () => true,
-    view: { preExposure: [1, 0, 0, 0] },
+    view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
+    // The mirror, the plane z = 0, a pixel 10 cm across, its point at (20, 10) the origin; its normal +z there, turning by `bent` a
+    // pixel away.
+    surfacePointAt: (_: number, at: number[]) => [(at[0]! - 20) / 10, (at[1]! - 10) / 10, 0],
+    surfaceNormalAt: (at: number[]) => {
+      const n = [(at[0]! - 20) * turn, (at[1]! - 10) * turn, 1]
+      return [...n.map((v) => v / Math.hypot(...n)), 0.02]
+    },
     interleavedGradientNoise: () => 0.5,
     temporalOwnMotion: () => [0, 0],
     temporalOwnDepth: () => 0,
@@ -127,6 +140,23 @@ test('a near mirror’s hit followed on the screen is read where its image stood
   // Half a metre: four pixels further left, texel 12.
   assert.equal(counted(0.02, 0.5, 0.9, { shift: [0.5, 0, 0], loads }), 12)
   assert.deepEqual(loads[0], [12, 10])
+})
+
+test('a mirror’s hit’s history holds no more images than keep it within half a pixel of where a curved mirror’s image stood: none fewer on a flat mirror or with no parallax', () => {
+  // The image moved four pixels against its mirror (the camera turned); the mirror's normal turns 5° a pixel (10 cm), convex: a power
+  // g = 2 · 20 m · sin 5° · 0.1 / 0.01 ≈ 34.9 along each axis, the image 20 / 35.9 m behind the mirror, not 20 — the orthographic view
+  // misses g / (1 + g) of the image's motion: 4 · 0.972 pixels an image, so 1 + 0.5 / 3.89 images.
+  const g = (2 * 20 * Math.sin((5 * Math.PI) / 180) * 0.1) / 0.01
+  const share = g / (1 + g)
+  near(counted(0.02, 0.5, 0.9, { bent: 5 }), 1 + 0.5 / (4 * share), 'curved')
+  // A true mirror and a moving view alike.
+  near(counted(0, 0.5, 0.9, { bent: 5 }), 1 + 0.5 / (4 * share), 'a true mirror, curved')
+  near(counted(0.02, 0.5, 0.9, { bent: 5, moved: true }), 1 + 0.5 / (4 * share), 'in motion, curved')
+  // A flat mirror: the setting's twelve; a curved one whose image did not move against it: twelve.
+  assert.equal(counted(0.02, 0.5, 0.9), 12)
+  assert.equal(counted(0.02, 0.5, 0.5, { bent: 5, straight: true }), 12)
+  // A lobe past the mirror's roughness: its own law, the setting's.
+  assert.equal(counted(0.06, 0.5, 0.9, { bent: 5 }), 12)
 })
 
 test('a history is read at rest from one texel, in motion from four, whatever the roughness: no read loads more', () => {

@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { ndcToPixel, pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
+import { ndcToPixel, pixelToNdc, slabPerspective } from '../../../../math/src/wgsl/projection.ts'
 import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
 import { makeFinite, makeFinite3 } from '../../../../math/src/wgsl/integer.ts'
 import { REFLECTION_HISTORY_FORMAT } from './grids.ts'
@@ -69,7 +69,9 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
  *   resolution, for a history read from the surface, from a hit whose motion is not known or bilinearly, and for a true mirror's,
  *   two lerped to the setting's by the top layer's roughness over `REFLECTION_MIRROR_ROUGHNESS` (`reflectionMaxFrames`); for a near
- *   mirror's known hit's history read at rest, a still view's one texel, which softens nothing, the setting's —; the resolved value taken at
+ *   mirror's known hit's history read at rest, a still view's one texel, which softens nothing, the setting's; a mirror's hit's history
+ *   whose image moved against its mirror, no more than keep it within half a pixel of where a curved mirror's image stood
+ *   (`temporalCurvedShare`) —; the resolved value taken at
  *   one over that count.
  *   What is stored is made finite and held above zero.
  *
@@ -90,6 +92,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     YCOCG_WGSL,
     ndcToPixel,
     pixelToNdc,
+    slabPerspective,
     SURFACE_PAST_WGSL,
     STILL_PAST_WGSL,
     REFLECTION_VECTORS_WGSL,
@@ -244,6 +247,41 @@ fn temporalMirrorDepth(P:vec3f,N:vec3f,image:vec3f)->f32{
  if(crossing.w<=0.0){return 0.0;}
  return reflectionLinearDepth(crossing);
 }
+/** The share of the motion of a hit's image on the last image's screen, relative to its mirror's, that the flat mirror's image
+ *  (\`temporalHitPoint\`) misplaces where the mirror at \`P\`, of normal \`N\`, seen at the pixel \`coord\` \`depth\` metres down the view,
+ *  curves — its hit \`hit\` metres on. Along each axis of the screen, the neighbour on the side nearer flat (the other may be another
+ *  surface): the mirror's curvature there, the change of its normal along the step to it over the step's length squared, convex
+ *  positive, sets the power g = 2 · curvature · hit, and a mirror of that power shows the hit hit / (1 + g) behind it rather than hit — a
+ *  car door of a 2 m radius shows a facade 30 m off about 1 m behind it. Its image then moves on the screen as a point at that distance
+ *  does: the share of the flat image's motion it misses is |1/near − 1/far| / |1/depth − 1/far| under a perspective (the parallax of the
+ *  three distances along the pixel's ray), |g / (1 + g)| under an orthographic projection; past the mirror's focus (1 + g at or under
+ *  zero) the image is anywhere: the whole motion and more. The larger share of the two axes. Ripples of a normal map count as curvature:
+ *  their reflection is no flat mirror's either. */
+fn temporalCurvedShare(coord:vec2i,P:vec3f,N:vec3f,depth:f32,hit:f32)->f32{
+ let last=vec2i(reflectionViewport())-vec2i(1);
+ var worst=0.0;
+ for(var axis=0;axis<2;axis++){
+  var bend=0.0;
+  var seen=false;
+  for(var side=-1;side<=1;side+=2){
+   let at=clamp(coord+select(vec2i(0,side),vec2i(side,0),axis==0),vec2i(0),last);
+   if(all(at==coord)){continue;}
+   let step=surfacePointAt(REFLECTION_LAYER,at)-P;
+   let span=dot(step,step);
+   if(!(span>0.0)){continue;}
+   let g=2.0*hit*dot(normalize(surfaceNormalAt(at).xyz)-N,step)/span;
+   if(!seen||abs(g)<abs(bend)){bend=g;}
+   seen=true;
+  }
+  if(!seen){continue;}
+  if(1.0+bend<=0.001){return 1000.0;}
+  let far=depth+hit;
+  let near=depth+hit/(1.0+bend);
+  let share=select(abs(bend/(1.0+bend)),abs(1.0/near-1.0/far)/max(abs(1.0/depth-1.0/far),1e-30),slabPerspective(reflectionView.slab));
+  worst=max(worst,share);
+ }
+ return worst;
+}
 /** What the accumulation knows of the motion of a near mirror's hit since the last image: whether it knows it (\`known\`), and how far
  *  the hit's image (\`temporalHitPoint\`) moved by the hit's own motion (\`shift\`, in the world). */
 struct TemporalHitMotion{known:bool,shift:vec3f,}
@@ -326,11 +364,14 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false);
   // Whether the motion of a near mirror's hit is known: still, or followed on the screen.
   var known=false;
+  // The hit's distance, and how far, in pixels of the last image, the place its history is read at lies from the mirror's own.
+  var hit=0.0;
+  var parallax=0.0;
   // The dominant-direction factor of the lobe it traces, r its roughness: s·(√s + r), s = 1 − r
   // (Lagarde & de Rousiers 2014).
   let s=saturate(1.0-top.w);
   if(s*(sqrt(s)+top.w)>0.5){
-   let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
+   hit=freshHit(textureLoad(temporalIn,coord,0).xy);
    var image=temporalHitPoint(P,V,hit);
    // A near mirror's hit whose motion is known is read where its image stood: at rest, its one texel, the setting's images. Any other
    // where a still hit's image would stand, under the short law.
@@ -342,7 +383,9 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // Its texels kept where they hold this mirror: the depth the last eye saw its plane at there, moved by the mirror's own step.
    let plane=temporalMirrorDepth(P,top.xyz,image);
    let mirror=select(0.0,plane+depth-reflectionLinearDepth(camera),plane>0.0);
-   fromHit=temporalHistory(reflectionView.radianceViewProj*vec4f(image,1.0),own,mirror,top.xyz,V,noise);
+   let imageClip=reflectionView.radianceViewProj*vec4f(image,1.0);
+   fromHit=temporalHistory(imageClip,own,mirror,top.xyz,V,noise);
+   if(imageClip.w>0.0&&camera.w>0.0){parallax=length((stillPast(imageClip)-stillPast(camera))*0.5*reflectionView.radiance.xy);}
   }
   let fromSurface=temporalHistory(camera,own,depth,top.xyz,V,noise);
   if(fromSurface.valid||fromHit.valid){
@@ -366,7 +409,14 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // The history chosen: the surface's past 0.5 of it, else the hit's alone, whose count it carries.
    let surfaceChosen=alpha>0.5;
    let held=select(fromHit.count,fromSurface.count,surfaceChosen);
-   count=accumulationCount(held*trust,1.0,temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen));
+   var most=temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen);
+   // A mirror's hit's history, read where a flat mirror's image stood, holds no more images than keep it within half a pixel of where the
+   // curved mirror's image stood: a history of n images under a misplacement of e pixels an image lags (n − 1) e behind it.
+   if(!surfaceChosen&&parallax>0.0&&REFLECTION_LAYER==0u&&top.w<REFLECTION_MIRROR_ROUGHNESS){
+    let misplaced=parallax*temporalCurvedShare(coord,P,top.xyz,surfaceLinearDepth(P),hit);
+    if(misplaced>0.0){most=min(most,1.0+0.5/misplaced);}
+   }
+   count=accumulationCount(held*trust,1.0,most);
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    let kept=fromYcocg(clamped);
    moment=mix(heldMoment,moment,fresh);
