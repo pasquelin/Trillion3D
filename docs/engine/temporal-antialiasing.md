@@ -36,9 +36,11 @@ formats are storable only under `texture-formats-tier1`.
 (`historyFormatsOf`, `session/gpuDevice.ts`.) The LDR luma the anti-aliaser browses is an `r8unorm`
 storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer. The
 update dithers the colour to the format's precision and cuts it to the format's bits before it is
-stored (`ditherIntoFloat`): WGSL leaves the rounding of a conversion to a narrower float to the
-device, so the store is handed a value it holds as it is and every device keeps the same colour.
-The depth of field's history does the same.
+stored (`ditherIntoFloat`), in 32 bits whatever the program's precision — a 16-bit program makes its
+last blend again in 32 bits and converts the cut value, which a half float holds: WGSL leaves the
+rounding of a conversion to a narrower float, and of a 16-bit add, to the device, so the store is
+handed a value it holds as it is and every device keeps the same colour. The depth of field's
+history does the same.
 
 The frames follow a sequence (`frameSequenceOf`):
 
@@ -199,7 +201,8 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
 - With `shader-f16` the shading rejection and the spatial anti-aliaser run in half floats
   (`rejectShadingShader`'s and `spatialAntiAliasingShader`'s `half`); the shading history the
   rejection keeps, and the frame a texel may be resurrected from, are read, updated and rounded in
-  32 bits. The rejection compares in offsets, so its 16 and 32 bits reject alike (below).
+  32 bits, and so is the colour history's last blend and its rounding. The rejection compares in
+  offsets, so its 16 and 32 bits reject alike (below).
 - A changed setting compiles its programs off the frame. A program a driver refuses is replaced: wave
   programs by plain ones, then the packed formats' by the core's (`createTaaResolves`).
 
