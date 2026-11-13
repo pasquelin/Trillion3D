@@ -128,6 +128,10 @@ export type FrontStagePipelines = RankedPipelines & {
   /** Starts the culls' compiles, no frame waiting for them (`PreparedPipeline.start`). */
   start(): void
   prepare(): Promise<unknown>
+  /** The second pass's culls of the lit layer a device draws in two (`FRONT_SPLIT_OUTPUTS`,
+   *  `splitStage`): the base colour alone, tested equal over the depth the first wrote; none where
+   *  one pass holds the layer. Compiled with the set. */
+  readonly base?: FrontStagePipelines
 }
 
 /** What a transparent pass compiles per blend variant (`variantOf`: a blending mode in a lighting program): each
