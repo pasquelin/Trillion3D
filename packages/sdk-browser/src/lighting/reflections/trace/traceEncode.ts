@@ -41,6 +41,7 @@ import {
   type TraceLayouts,
   type TraceResources,
 } from './traceGroups.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The kernels' entries on their module, the opaque surface's then the front one's, each compiled for its surface's layer (`REFLECTION_LAYER_WGSL`): what reads the surface's block of pixels (`reflectionBlock`) reads its own. */
 const ENTRIES = {
@@ -231,7 +232,7 @@ function closuresTraced(
 const litSides = new WeakMap<ClosureSide, { normals: GPUTextureView; side: LitSide }>()
 
 /** The closure sides traced this image as the hit lighting lights them, written in place each image. */
-const litScratch: LitSide[] = []
+const litScratch: LitSide[] = frameRecord([])
 
 /** `side` as the hit lighting lights its traces: its grids and the pixels it traces for. */
 function litSideOf(side: ClosureSide, inputs: TraceInputs): LitSide {
@@ -332,9 +333,9 @@ interface TraceRun {
 }
 
 /** The image's trace as its passes read it, refilled at each image: an image allocates none. */
-const traceRun = {} as TraceRun
+const traceRun = frameRecord({} as TraceRun)
 /** The image's trace through the scene's triangles, refilled at each image. */
-const tracedScene = {} as TracedScene
+const tracedScene = frameRecord({} as TracedScene)
 
 /** `hardware` and its groups over the image's scene rays `rays`, its hits' buffers sized on `grid`. */
 function tracedSceneOf(

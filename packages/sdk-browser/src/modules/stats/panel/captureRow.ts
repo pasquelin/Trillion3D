@@ -18,6 +18,7 @@ import {
 } from './capture.ts'
 import { RECORD_MOST } from './record.ts'
 import { SERIES_MOST, type SeriesOptions } from './series.ts'
+import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** The icons of the capture's buttons, drawn as text (`︎`: never as an emoji). */
 const CAMERA = '\u{1F4F7}︎',
@@ -208,7 +209,7 @@ function bindSeries(
     )
   let stopping: AbortController | null = null
   button.addEventListener('click', () => {
-    if (stopping) return void stopping.abort()
+    if (stopping) return void stopping.abort(ABANDONED)
     if (pressed(button)) return // Its images ended: its zip is being made.
     const controller = (stopping = new AbortController())
     told.started()
@@ -235,6 +236,6 @@ function bindSeries(
   })
   return () => {
     unbound = true
-    stopping?.abort()
+    stopping?.abort(ABANDONED)
   }
 }

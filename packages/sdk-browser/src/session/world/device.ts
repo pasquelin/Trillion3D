@@ -3,6 +3,7 @@ import { log } from '../../diagnostic/events/log.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { webgpuLost } from '../../api/capability/capabilities.ts'
 import { later } from '../../frame/scheduling.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
  * @internal The waits before a device is asked for again after each loss in a row, ms: the GPU's memory has
@@ -113,7 +114,7 @@ export function holdWorldDevice(
     },
     /** Gives the device back and stops a wait for the next; a grant pending, once it arrives. */
     dispose() {
-      disposal.abort()
+      disposal.abort(ABANDONED)
       gpuDevice?.destroy()
     },
   }

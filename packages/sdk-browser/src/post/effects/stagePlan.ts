@@ -5,6 +5,7 @@ import { showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { wanted as finishWanted } from '../finish/wanted.ts'
 import { KIND_RULES } from './kindRules.ts'
 import { readsMotion } from './kindSettings.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The stages of the chain that run around the temporal pass: on the lit image before it, on the image
  *  it resolved after it. */
@@ -20,10 +21,10 @@ interface StagePlan {
 
 /** The passes that draw and the plan of each stage, rewritten by each ask: an image allocates none. */
 const drawing: Record<PlanStage, EffectPass[]> = { 'before-resolve': [], 'after-resolve': [] }
-const plans: Record<PlanStage, StagePlan> = {
+const plans: Record<PlanStage, StagePlan> = frameRecord({
   'before-resolve': { passes: drawing['before-resolve'], motion: false },
   'after-resolve': { passes: drawing['after-resolve'], motion: false },
-}
+})
 
 /** The image's plan of `stage`, none where the chain holds no pass on it that draws: the view's settings
  *  of the kinds are then not read. */
@@ -38,7 +39,7 @@ export function stagePlan(rt: WebgpuPagesRuntime, stage: PlanStage): StagePlan |
 }
 
 /** The passes of the chain that draw, rewritten by each ask: a frame allocates none. */
-const asking: EffectPass[] = []
+const asking: EffectPass[] = frameRecord([])
 
 /** Asks, off the frame, the programs each pass of the chain that draws needs beyond its kind's own
  *  compile (`KIND_RULES[kind].ask`): nothing for a view whose image the finishing leaves as it is, nor

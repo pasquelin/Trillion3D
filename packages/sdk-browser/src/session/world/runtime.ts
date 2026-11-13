@@ -1,4 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { reportUncaught } from '../../diagnostic/events/thrown.ts'
 import { createRequestLoop } from './requestLoop.ts'
 import { drawnFrom } from './drawnFrom.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -35,6 +36,7 @@ import {
   type WorldReopens,
   type WorldRuntimeParts,
 } from './runtimeParts.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** The session drawing a world, fed by a per-frame change list: what the scene asks is resolved
  *  off the frame (`contents.ts`), applied once before each frame — rows taken, parked or grown
@@ -281,15 +283,18 @@ function askedRender(
     closed: () => state.disposed,
     // Drawn past the page's call: said, and reported as an uncaught error is (`interactive.ts`).
     failed(error) {
-      console.error('[trillion3d] A frame asked by world.render() failed', error)
-      inputs.canvas.ownerDocument?.defaultView?.reportError?.(error)
+      reportUncaught(
+        'A frame asked by world.render() failed',
+        error,
+        inputs.canvas.ownerDocument?.defaultView,
+      )
     },
   })
 }
 
 /** The world let go: its modules, its session and what tracks it, its contents, and its scene's links. */
 function disposeRuntime({ inputs, state, contents, track }: WorldRuntimeParts) {
-  state.disposed = true
+  state.ending.abort(ABANDONED)
   inputs.modules.dispose()
   state.explorer?.dispose()
   track.dispose(state.explorer)

@@ -62,6 +62,7 @@ import { drawsLit, lightViewCode, showsRaw } from '../../visibility/shader/shade
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/localFogGpu.ts'
 import { volumetricLightmapOf } from '../../lighting/volumetricLightmap/frame.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** Whether the image shows the lit image as the lighting draws it — a lit view that paints no raw
  *  values (`showsRaw`) —: what the air and the fog are laid over; the unlit view and the views that
@@ -312,7 +313,7 @@ export function startLobedProgram(rt: WebgpuPagesRuntime) {
 /** The lightings whose lobed lit program a frame entry found settled (`startLobedProgram`). */
 const lobedSettled = new WeakSet<object>()
 
-const contractResources: DirectLightResources = {}
+const contractResources: DirectLightResources = frameRecord({})
 
 /** The program-key fields of the lit image: the lists' width and the cuts of the light code, written into `into`. */
 function litKeyInto(rt: WebgpuPagesRuntime, into: DirectLightResources, active: boolean) {
@@ -343,7 +344,7 @@ export function toonUnifiedOf(rt: WebgpuPagesRuntime, lit: boolean, direct?: Dir
   return view === 0 || view === 3
 }
 
-const pickResources: DirectLightResources = {}
+const pickResources: DirectLightResources = frameRecord({})
 
 /** The tables of the lit program as the frame planned them at its entry (`planLitTables`), by runtime. */
 const planned = new WeakMap<WebgpuPagesRuntime, { sky: boolean; capsule: boolean }>()

@@ -43,6 +43,7 @@ import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
 import { executionOf } from './waveOps.ts'
 import { remakeTemporalFormats } from './prepare.ts'
 import { fuseMotionBlur, motionBlurPlanned } from '../../frame/render/effectsFrame.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The size the translucency the image was composed with was drawn at (`shownTranslucencyDrawn`), rewritten by each image. */
 const translucencyDrawn = new Float32Array(2)
@@ -52,7 +53,7 @@ const historyTerms = {} as { -readonly [K in keyof TaaHistoryTerms]: TaaHistoryT
 const settings = {} as TemporalValues
 
 /** What the thin coverage measure reads of this image, rewritten by each. */
-const measured = {} as MeasuredScene
+const measured = frameRecord({} as MeasuredScene)
 
 /** The image each view's measures were last taken for. */
 const measuredAt = new WeakMap<object, number>()

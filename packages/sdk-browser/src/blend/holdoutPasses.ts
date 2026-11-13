@@ -13,6 +13,7 @@ import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { ALPHA_ONLY } from '../materials/surface/materialBlending.ts'
 import { HOLDOUT_FORMAT } from './holdout.ts'
 import { HOLDOUT_APPLY_WGSL, HOLDOUT_START_WGSL } from './holdoutWgsl.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /** The two passes' pipelines and the layout they read one texture through, made once for the device. */
 const passes = oncePerDevice((device: GPUDevice) => {
@@ -59,7 +60,7 @@ export const holdoutPassesReady = (device: GPUDevice) => {
   return chainReady(start, apply, applyCovered)
 }
 
-const copyTarget = heldColour({ loadOp: 'clear', storeOp: 'store' })
+const copyTarget = frameRecord(heldColour({ loadOp: 'clear', storeOp: 'store' }))
 /** The full-screen passes' descriptor, held: its label, target and load are those of the pass. */
 const COPY: GPURenderPassDescriptor = { colorAttachments: [copyTarget] }
 

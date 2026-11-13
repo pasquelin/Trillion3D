@@ -77,6 +77,7 @@ import { encodeSkyCapture } from './encodeSkyLight.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /**
  * The image's exposure words. Exposure is not a light: it sets conversion of radiance into an image,
@@ -104,7 +105,7 @@ const viewpoint = new Float64Array(3)
 const viewForward = new Float64Array(3)
 let orthographic = false
 /** What the image drew, for the probes' marks, refilled each image. */
-const drawn = createMarkSurface()
+const drawn = frameRecord(createMarkSurface())
 /** What a runtime keeps for the marks of the cells its lit passes read: the strands' marker and the list of the image's markers, made once. */
 interface Marking {
   readonly hair: PoolMarker

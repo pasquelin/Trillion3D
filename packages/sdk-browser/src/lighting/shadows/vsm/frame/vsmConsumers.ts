@@ -2,6 +2,7 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { DeferredPlaceholders } from '../../../deferred/setup.ts'
 import { vsmProjectionShared } from '../projection/projectionStore.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What every non-mask read of the maps binds — the translucent layers, the fog, the volumes, the
  *  air and the clouds —: the maps, the pool's first slice and the projection's view and noise. */
@@ -14,11 +15,13 @@ type VsmConsumer = {
   noise: GPUTextureView
 }
 
-const consumer = {} as VsmConsumer & {
-  /** The pool's edge bounds (`../edgeBoundsWgsl.ts`): read by the blends' trace alone, where their
-   *  layout holds them (`vsmEdgesOrStandIn`); never copied into what the other reads bind. */
-  edges: GPUBuffer
-}
+const consumer = frameRecord(
+  {} as VsmConsumer & {
+    /** The pool's edge bounds (`../edgeBoundsWgsl.ts`): read by the blends' trace alone, where their
+     *  layout holds them (`vsmEdgesOrStandIn`); never copied into what the other reads bind. */
+    edges: GPUBuffer
+  },
+)
 
 /** The engine's maps when this frame projects some, else none. */
 function projectedVsm(rt: WebgpuPagesRuntime) {
@@ -43,7 +46,7 @@ export function vsmConsumerResources(rt: WebgpuPagesRuntime) {
   return consumer
 }
 
-const standIns = {} as VsmConsumer
+const standIns = frameRecord({} as VsmConsumer)
 
 /** What a pass that reads the maps whether or not this frame projects some binds: the resources
  *  `vsm` holds (`vsmConsumerResources`), each its stand-in where there are none — the edge bounds

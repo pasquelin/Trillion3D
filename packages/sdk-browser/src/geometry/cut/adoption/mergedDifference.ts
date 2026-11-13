@@ -1,8 +1,9 @@
 import type { PageRec } from '../../selection/types.ts'
 import type { HeldList } from './heldList.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The records of the ids that entered, in order, while a difference is merged. */
-const enteredRecords: PageRec[] = []
+const enteredRecords: PageRec[] = frameRecord([])
 
 /** Copies the first `count` ids into `published`, and says whether they never decrease. */
 function publishSorted(published: Int32Array, ids: ArrayLike<number>, count: number) {

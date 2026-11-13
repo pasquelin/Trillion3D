@@ -3,6 +3,7 @@ import { listDemand } from './lists/listCap.ts'
 import type { ListFeedback } from './lists/listFeedback.ts'
 import type { CutListCaps } from './lists/cutListCaps.ts'
 import type { SelectionResult } from '../../gpu/core/selection.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** Where a readback's lists lie and what they are read into: the bytes copied, the drawn list's
  *  first word, the requests' priorities' first word, their page counts', and the read's arrays.
@@ -54,4 +55,4 @@ export function readDagSlot(range: ArrayBuffer, read: SlotRead, lists: SlotLists
 const slotAt = { drawn: 0, priorities: 0, counts: 0 }
 /** What a read hands back, written at each read: both callers take its fields at once
  *  (`dispatchRead.ts`, `asideSlots.ts`). */
-const slotLanded = { parsed: undefined as unknown as SelectionResult, demand: 0 }
+const slotLanded = frameRecord({ parsed: undefined as unknown as SelectionResult, demand: 0 })

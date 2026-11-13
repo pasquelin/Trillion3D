@@ -4,7 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked } from './checked.ts'
+import { watchActivity } from './activityWatch.ts'
 import { activityWaits, silentFetch } from './activityWatch.fixture.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const URL_ = 'http://cache/pages/0003.bin'
 const turn = () => new Promise((wake) => setImmediate(wake))
@@ -59,6 +61,27 @@ test('a body that stops in the middle fails after a wait; one that keeps coming 
   assert.equal((rest.error as DOMException | undefined)?.name, 'TimeoutError')
 })
 
+test("a long body's waits are each taken off by their own end: none piles onto one signal", async (t) => {
+  const time = activityWaits(t)
+  let body!: ReadableStreamDefaultController<Uint8Array>
+  t.mock.method(globalThis, 'fetch', async () => {
+    const stream = new ReadableStream<Uint8Array>({ start: (control) => void (body = control) })
+    return new Response(stream, { status: 200 })
+  })
+  const bytes = watched((await checked(URL_, undefined, 1)).arrayBuffer())
+  for (let chunk = 0; chunk < 3; chunk++) {
+    body.enqueue(new Uint8Array([chunk]))
+    await turn()
+    await time.elapse()
+  }
+  body.close()
+  await turn()
+  assert.deepEqual([bytes.settled, bytes.error], [true, undefined])
+  assert.ok(time.ends.length > 3, 'a wait armed again after each one a byte came in')
+  assert.equal(new Set(time.ends).size, time.ends.length, 'each wait its own end')
+  assert.ok(time.ends.at(-1)!.aborted, 'the last one taken off as the body ends')
+})
+
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {
   const time = activityWaits(t)
   t.mock.method(globalThis, 'fetch', silentFetch)
@@ -67,4 +90,24 @@ test("the caller's abort keeps its own reason, and nothing waits after it", asyn
   caller.abort(new Error('the view moved on'))
   await assert.rejects(read, /the view moved on/)
   await time.elapse()
+})
+
+test('an ended watch is let go at once, never held by its wait until the wait runs out', async (t) => {
+  // The platform holds a wait until its 30 s go by: these are held, never run out — by hand, as a
+  // mock keeps each call's stack, and the stack the closures that made it.
+  const { timeout } = AbortSignal,
+    held: AbortController[] = []
+  AbortSignal.timeout = () => {
+    const wait = new AbortController()
+    held.push(wait)
+    return wait.signal
+  }
+  t.after(() => void (AbortSignal.timeout = timeout))
+  const signal = (() => {
+    const watch = watchActivity(undefined)
+    watch.end()
+    return new WeakRef(watch.signal)
+  })()
+  assert.equal(held.length, 1, 'its wait, armed')
+  assert.ok(await collectUntil(() => !signal.deref()), 'its wait names it no more')
 })

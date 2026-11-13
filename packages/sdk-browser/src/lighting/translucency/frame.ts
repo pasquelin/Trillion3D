@@ -94,6 +94,12 @@ const inputs: {
   sampleCells: undefined,
 }
 
+/** What `inputs` holds of the lights outside an image: its own stand-ins, none of a session's store.
+ *  Given back at each image's end with its GPU objects, not at a session's close: `inputs` is no frame
+ *  record (`frameRecord`), as it holds the stamped settings `resolved` as a part, which a rest would
+ *  empty while their stamp still vouches for them. */
+const NO_LIGHTS = { ...inputs.lights }
+
 /** The image the translucency volume's own samples are drawn for (`sampleCells`), set while `withVolume` runs. */
 const sampling: { rt?: WebgpuPagesRuntime; cam?: EngineCamera } = {}
 const sampleCells: NonNullable<TranslucencyInputs['sampleCells']> = (pass, cascades, dim) =>
@@ -190,16 +196,23 @@ function withVolume<T>(
   try {
     return use(volume, inputs as TranslucencyInputs)
   } finally {
-    inputs.lightBuffer =
-      inputs.vsm =
-      inputs.lightFunction =
-      inputs.cloudShadow =
-      inputs.ambientCubemap =
-      inputs.mlVolume =
-      inputs.sampleCells =
-        undefined
-    sampling.rt = sampling.cam = undefined
+    letGoImage()
   }
+}
+
+/** What `inputs` and `sampling` named of an image let go once its uses returned: its GPU objects,
+ *  its lights' store, its runtime and camera. */
+function letGoImage() {
+  inputs.lightBuffer =
+    inputs.vsm =
+    inputs.lightFunction =
+    inputs.cloudShadow =
+    inputs.ambientCubemap =
+    inputs.mlVolume =
+    inputs.sampleCells =
+      undefined
+  sampling.rt = sampling.cam = undefined
+  Object.assign(inputs.lights, NO_LIGHTS)
 }
 
 /**

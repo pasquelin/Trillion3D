@@ -3,6 +3,7 @@ import type { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
 import type { BodyLedger } from './bodies/bodyLedger.ts'
 import { createSimulatedIds } from './simulatedIds.ts'
 import { readShared } from './cooked/cookedReads.ts'
+import { ABANDONED } from '../../../sdk-core/src/runtime/abandoned.ts'
 
 /** What a cooked object is to the bodies built from it: a tile's or a hull's shape, restored in
  *  the module; or a soft body's settings, written whole into each one made from them. */
@@ -89,7 +90,7 @@ export class SharedShapes {
    *  forgotten, refused or not, once released. */
   letGo(shape: SharedShape) {
     if (--shape.holders) return
-    shape.abort?.abort()
+    shape.abort?.abort(ABANDONED)
     shape.read = shape.abort = shape.landed = null
     if (shape.handle >= 0) this.list(shape)
     this.forget(shape)

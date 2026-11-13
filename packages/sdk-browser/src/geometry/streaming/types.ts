@@ -163,5 +163,4 @@ export type StreamContext = {
   }
   /** `undefined` when nobody listens: `emit?.(…)` then builds nothing (`lazyDiagnostic`). */
   emit: LazyDiagnostic | undefined
-  abortError: () => DOMException
 }
