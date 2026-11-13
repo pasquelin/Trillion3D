@@ -512,7 +512,7 @@ export function submitColorCopy(
   width: number,
   presented = false,
 ) {
-  const { run, timing } = rt
+  const { timing } = rt
   const owned = encoder === timing.frameEncoder
   // Whatever ended before the queue took the commands, they are neither run nor kept (`submitCommands`);
   // the timer image of an image the queue refused is dropped, as an abandoned one's — whether the

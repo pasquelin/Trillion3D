@@ -152,8 +152,7 @@ levels follow the same count, asked again by each frame that wants them. A reque
 nothing for 30 s — no answer, then no byte of its body; Unreal's `HttpConnectionTimeout` and
 `HttpActivityTimeout` — fails as the network does (`TimeoutError`); a slow body that keeps coming is
 never cut. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for
-the network). `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's
-403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
+the network). `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
 (`blueNoise.bin`, 3 MB) is asked at a low priority when a lit session opens, and no image waits
 for it: until it lands the images read a white noise of the same size, and the light's histories
 (surface cache, screen probes, temporal antialiasing) begin once it is in. Unreadable, the white
