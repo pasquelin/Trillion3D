@@ -17,7 +17,15 @@ import {
   ATLAS_BIN_OFFSETS_ENTRY,
   ATLAS_BIN_SCATTER_ENTRY,
 } from './atlasBinWgsl.ts'
-import type { AtlasFrame } from './atlasRaster.ts'
+import {
+  atlasStages,
+  atlasTiers,
+  createAtlasRaster,
+  type AtlasFrame,
+} from './atlasRaster.ts'
+import { vsmLayout } from '../../vsm/layout.ts'
+import { shadowPageLayout } from '../../casters/pageGroup.ts'
+import { NO_RASTERS } from '../../../../materials/graph/graphRasters.ts'
 
 /** The casters' pipelines of the pool raster (`vsm.render.raster<t>`) and of the atlas (`vsm.render.atlas.raster.<t>`). */
 const TIER_LABEL = /^vsm\.render\.(raster|atlas\.raster\.)\d+$/
@@ -112,4 +120,29 @@ test('a classic frame makes no group, no pass descriptor and no passes’ object
   assert.ok(made > 0, 'the groups over the grown texture')
   assert.notEqual(passes.groups, groups)
   assert.equal(atlas.passes, passes)
+})
+
+// A set made again for a written setting — the classic maps turned on, the pages kept or not — has its plan swap in every
+// pipeline its first frame binds, the atlas's among them, at once (`atlasStages`, `framePipelinesCompiled`): the rest grid's row
+// `shadows.shadowVirtualEnable = false` (`restGridSettings4.test.ts`), whose views drawn after the main one were held a frame
+// on each pipeline its frames asked, one group an image (`vsm.render.atlas.raster.3` the last), the main one's 9 images past 7.
+// That holds only where the atlas the frame makes binds the pipelines the plan asked: the device's, never an atlas's own.
+test('every atlas of a layout binds the pipelines its plan swaps in ahead of its first frame', () => {
+  const { fake } = sunSet()
+  const layout = vsmLayout({
+    ...{ coverMode: 'suns' as const, fullMapCapacity: 63, poolPages: 256 },
+    ...{ classic: true, cacheEnabled: true },
+  })
+  const pageLayout = shadowPageLayout(fake.device)
+  const tiers = atlasTiers(vsmRenderTiersDrawn({ twoSided: true, voxels: false }))
+  const asked = { layers: 2, buckets: 2, tiers }
+  const stages = atlasStages(fake.device, layout, pageLayout, NO_RASTERS, asked)
+  const [first, again] = [0, 1].map(() => createAtlasRaster(fake.device, layout, pageLayout))
+  assert.equal(again.tiers, first.tiers, 'the tiers of a set made again: the device’s')
+  assert.equal(again.copyIn, first.copyIn, 'its copies in')
+  const drawn = [...first.copyIn, ...tiers.map((t) => first.tiers[t]!)]
+  assert.ok(
+    drawn.every((pipeline) => stages.includes(pipeline)),
+    'every copy in and tier the frame binds, asked ahead',
+  )
 })
