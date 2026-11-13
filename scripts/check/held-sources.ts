@@ -10,3 +10,14 @@ const NOT_ENGINE = /\.(test|fixture|bench)\.ts$|\.d\.ts$/
 /** Whether `path`, from the repository, is a source a page runs: the engine's, its tests, fixtures,
  *  benches and declarations left out. */
 export const isHeldSource = (path: string) => ENGINE.test(path) && !NOT_ENGINE.test(path)
+
+/** The gate's own files: a change to its reading or to its baseline can report a write or a stale
+ *  name where no engine source changed. */
+const GATE = new Set([
+  'scripts/check/check-held.ts',
+  'scripts/check/held-sources.ts',
+  HELD_BASELINE,
+])
+
+/** Whether a change to `path` is read by `check:held`: an engine source, or the gate itself. */
+export const heldReads = (path: string) => isHeldSource(path) || GATE.has(path)
