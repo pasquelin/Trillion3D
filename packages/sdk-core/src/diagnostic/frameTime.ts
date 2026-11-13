@@ -300,8 +300,9 @@ export interface TimeWindow {
       /** What it sized its schedule on, ms: the GPU's mean and high, the main thread's mean and
        *  high — a high the highest but one of its window —, the frames' mean work (the larger of
        *  the two a frame), and `untimed`, the median of the last 31 `untimedMs` read (five at
-       *  least), which a whole spacing's give is weighed on where it passes an image's present
-       *  (0.25 ms); `null` unread, the present alone weighed. */
+       *  least) beside the work as it stands — dropped once the GPU mean moved past its spread —,
+       *  which a whole spacing's give is weighed on where it passes an image's present (0.25 ms);
+       *  `null` unread, the present alone weighed. */
       readonly reading: {
         readonly gpuMean: number
         readonly gpu: number

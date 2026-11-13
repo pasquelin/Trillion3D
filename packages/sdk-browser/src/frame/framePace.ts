@@ -28,6 +28,7 @@ import {
   delayOf,
   FRAME_MARGIN_MS,
   holds,
+  PRESENT_MS,
   stay,
   type Schedule,
 } from './framePaceLaw.ts'
@@ -226,7 +227,30 @@ export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number
  *  whole spacing's give is weighed on once enough are read (`framePaceWindow.ts` `keepUntimed`,
  *  `framePaceLaw.ts` `wholeHolds`). */
 export function paceUntimed(p: FramePace, ms: number) {
-  if (ms >= 0) p.reading.untimed = keepUntimed(p.untimed, ms)
+  if (ms >= 0) p.reading.untimed = keepUntimed(p.untimed, ms, p.reading)
+}
+
+/**
+ * The gaps kept belong to the work they were read beside: kept whatever their age while it stands,
+ * so the schedule they refused, which chains no image and reads none, never comes back for them
+ * alone; dropped at once where the work's GPU mean moved past that reading's spread — its high less
+ * its mean, an image's present at least —, either way: a scene twice as heavy, another render
+ * scale, a quality step. Their median is then unread (the law as before it was read) until five
+ * gaps of the new work are, which a schedule that chains images reads at once and one that does not
+ * needs not.
+ */
+export function renewUntimed(p: FramePace) {
+  const { untimed, reading } = p
+  const spread = Math.max(untimed.spread, PRESENT_MS)
+  if (!untimed.count || Math.abs(reading.gpuMean - untimed.gpuMean) <= spread) return
+  clearUntimed(untimed)
+  reading.untimed = Number.NaN
+}
+
+/** The costs read from the `k`-th on (`measure`), the gaps kept renewed by them (`renewUntimed`). */
+function measured(p: FramePace, k: number) {
+  measure(p.costs, k, p.reading)
+  renewUntimed(p)
 }
 
 /** A display frame the browser began at `now`, the loop drawing it or not (`interactiveFrame.ts`):
@@ -302,7 +326,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   if (p.trend.slope > 0 || p.trend.falls) p.stirred = now
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
-    measure(costs, firstSince(costs, firstLate(frames)), reading)
+    measured(p, firstSince(costs, firstLate(frames)))
     // Slower, the frames are judged anew: those late at the faster pace would slow it again.
     clearRing(frames)
     choose(comingOf(p, period), period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
@@ -310,7 +334,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     else wholeAt(p, Math.min(Math.floor(p.spacing) + 1, most), period)
     return
   }
-  measure(costs, 0, reading)
+  measured(p, 0)
   choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
   // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
   // refresh: its images keep the delay their work gives them, one spike moving nothing. One whose
@@ -325,8 +349,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
-  if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
-    measure(costs, 0, reading)
+  if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu)) measured(p, 0)
   const noise = SURE * errorOf(costs),
     coming = comingOf(p, period),
     to = turned(p, noise, period, held, most, late, now - p.stirred >= SAMPLE_MS),
