@@ -287,6 +287,21 @@ image's history, nor the last image's to the resurrected frame's:
 - the update sends every texel of a resurrected quad to that frame, and blends the grid's words
   bilinearly only among grid texels all resurrected or none (`analysisAt`).
 
+The restarting texels of a quad whose texels restart apart — the one-quad ring along a
+disocclusion's edges — restart: no word of the grid measures the history they would take. The grid
+measures the frame at the quad's closest texel's depth (`quadClosest`, `resurrectedGuideAt`),
+against the quad's mean colour (`quadColor`). In a mixed quad that texel is the occluder. The
+restarting texels behind it would take the frame at their own depth, `f·T·(1/z_near − 1/z_far)`
+render pixels away, with `T` the camera's travel since that frame (31 to 62 images). That is 46 to
+92 render pixels for an occluder at 2 m before a wall at 6 m, a 1497-pixel render at a 90° field of
+view, and a strafe at 0.25 m/s at 42 images a second. Only a camera that turns without travelling
+reads one place, and it reveals nothing. A moving object under a still camera does read one place,
+but against a mean that is half the object. While the scene moves, the speed clamp holds every
+moving history at four samples, the resurrected one's too (its vector spans the camera's travel).
+A restarted texel gains the image's weight each image, 0.353/16 of a display pixel's samples on
+average at a ratio of 1.76 (`historyKernel.test.ts`). So it reaches those four samples within
+0.25 / 0.022 ≈ 11 images, 0.27 s at 42 images a second. That is all the ring lags.
+
 Where it showed: `taa-validity` holds the resurrected frame's validity from the first image a pixel
 is resurrected (white at once where that frame was whole), and `taa-rejection` the resurrected
 frame's rejection there. The views 4 to 9 (`taa-flicker` to `taa-material-history`) run the
@@ -304,7 +319,8 @@ first image that shows a view, counted in the history's bytes and given back wit
 were: the view's is a program of its own (`viewed`), compiled off the frame when a view is first
 shown. Until it is, or where the device binds no storage texture more
 (`maxStorageTexturesPerShaderStage`), the beauty's program draws the view in place of the colour,
-which its history then holds.
+which its history then holds: whatever the view, its weights are then its own, only the analysis
+the beauty's.
 
 At the history pixel:
 
