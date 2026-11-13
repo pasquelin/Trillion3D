@@ -85,7 +85,7 @@
   manifest the bytes it serves, `served.releaseWith`), or bounded and device-wide by design;
   `pnpm run check:held` reads every such write of the engine's sources — through a local alias, a
   table a module state holds (`map.get(key)!.add`, `state.byKey.set`), a value of a type
-  parameter or `this` too; a `WeakMap`'s values, which live by their key, and the state a factory
+  parameter or `this` too; a `WeakMap`'s values and a `WeakSet`'s entries, which live by their key, and the state a factory
   keeps in its own closure are not read — and names each one in
   `scripts/check/check-held-baseline.json` with why it may stay.
 - **The jitter stays in the image**: the cut reads it only in the render matrix its boxes are

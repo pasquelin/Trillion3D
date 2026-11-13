@@ -126,7 +126,11 @@ test('the held-state gate follows the engine sources, its reading and its baseli
   const engine = 'packages/sdk-browser/src/frame/frameRecord.ts'
   assert.ok(changedSteps([engine], [engine], 0).includes('check:held'))
   assert.ok(changedSteps([engine], [], 0).includes('check:held'), 'deleted')
-  for (const gate of ['scripts/check/check-held-baseline.json', 'scripts/check/check-held.ts'])
+  for (const gate of [
+    'scripts/check/check-held-baseline.json',
+    'scripts/check/check-held.ts',
+    'tsconfig.browser.json',
+  ])
     assert.ok(changedSteps([gate], [gate], 0).includes('check:held'), gate)
   for (const alone of [
     'scripts/check/changed-steps.ts',
