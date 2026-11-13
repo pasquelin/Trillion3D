@@ -4,6 +4,7 @@ import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { transformHalfExtent } from '../../../../../math/src/wgsl/geometry.ts'
 import { HIZ_FOOTPRINT_WGSL } from '../../../visibility/hiz/gpu/footprintWgsl.ts'
 import { DAG_INF } from './infDecl.ts'
+import { DAG_HELD_WORDS_WGSL } from './heldWordsWgsl.ts'
 
 /** The group of the cut's occlusion, and its bindings: the pyramid and its levels
  *  (`../occlusion.ts`), past the rows' closure's own bindings of that group, which the same program
@@ -120,11 +121,11 @@ fn coversCentre(r:vec4i)->bool{return all(r.zw>=r.xy);}
 function dagOcclusionWgsl(pyramid: boolean) {
   return wgslBlock(
     pyramid ? 'DAG_OCCLUSION_WGSL' : 'DAG_CUT_PASS_WGSL',
-    pyramid ? [PYRAMID_BOX_WGSL, NO_INDEX] : [],
+    pyramid ? [PYRAMID_BOX_WGSL, NO_INDEX, DAG_HELD_WORDS_WGSL] : [DAG_HELD_WORDS_WGSL],
     `${pyramid ? PYRAMID_BINDINGS : ''}${wgslConsts({ OCCLUSION_TWO_PASS, CUT_MAIN, CUT_POST, BOX_CULLED, BOX_SEEN, BOX_OCCLUDED })}
 ${pyramid ? PYRAMID_CLIP : ''}/** The cut's pass, which the main pass's prepare and the post pass's open write (\`dagPrepare\`,
- *  \`dagPostPrepare\`). */
-fn cutPass()->u32{return atomicLoad(&work[passWord()]);}
+ *  \`dagPostPrepare\`): as a level's thread holds it (\`heldPass\`), else read. */
+fn cutPass()->u32{if(heldPass!=NO_INDEX){return heldPass;}return atomicLoad(&work[passWord()]);}
 ${pyramid ? PYRAMID_SIGHT : ''}`,
   )
 }
