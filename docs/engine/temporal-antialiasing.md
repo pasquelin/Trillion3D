@@ -35,7 +35,10 @@ formats are storable only under `texture-formats-tier1`.
 
 (`historyFormatsOf`, `session/gpuDevice.ts`.) The LDR luma the anti-aliaser browses is an `r8unorm`
 storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer. The
-update dithers the colour to the format's precision.
+update dithers the colour to the format's precision and cuts it to the format's bits before it is
+stored (`ditherIntoFloat`): WGSL leaves the rounding of a conversion to a narrower float to the
+device, so the store is handed a value it holds as it is and every device keeps the same colour.
+The depth of field's history does the same.
 
 The frames follow a sequence (`frameSequenceOf`):
 
@@ -165,7 +168,8 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
   workgroup memory.
 - With `shader-f16` the shading rejection and the spatial anti-aliaser run in half floats
   (`rejectShadingShader`'s and `spatialAntiAliasingShader`'s `half`); the shading history the
-  rejection keeps is read, updated and rounded in 32 bits.
+  rejection keeps, and the frame a texel may be resurrected from, are read, updated and rounded in
+  32 bits. The rejection compares in offsets, so its 16 and 32 bits reject alike (below).
 - A changed setting compiles its programs off the frame. A program a driver refuses is replaced: wave
   programs by plain ones, then the packed formats' by the core's (`createTaaResolves`).
 
@@ -179,7 +183,11 @@ passes error and count on.
 
 (`rejectionWgsl.ts`.) One dispatch, a workgroup of 256 lanes (512 where the device grants them) over
 32 × 32 texels of the analysis grid, writing the inner 26 × 26 (the three texels each side, six
-render texels at the step 2, are only read; the tile's neighbourhood wraps past its edge). In order:
+render texels at the step 2, are only read). Past its edge the tile reads its own edge, as the load
+reads the screen's: a texel near a seam sees a neighbourhood cut at the seam, never the tile's other
+side. The chain reads six texels deep, ten with the flicker measure, so the written texels within
+that of a seam hold a little of the cut (`rejectionSeams.test.ts` counts it against the same
+rejection run untiled). In order:
 
 1. the flicker measure, where the level rejects by it;
 2. rejection of the last image's history;
@@ -201,20 +209,25 @@ does not change, the history is never rejected, and it fills:
 - The history is updated in 32 bits whatever the program's precision: its least move in an image,
   the share a whole history takes (1/65 at half the display's side) of one step, is about `2^-16`,
   which 16-bit math rounds away.
-- It is rounded stochastically onto its grid by a draw of its own grid texel and of the noise
-  clock's index (`view.jitter.z`), which runs on through a burst of changes: unbiased at each texel
-  over the images, so from any value it reaches the two grid points around a constant input and
-  stays on them; no draw comes back at a texel every eight images, none repeats from one workgroup
-  to the next. A half float is cut to its ten bits before it is stored, so every device stores the
-  same value. With the temporal sequences frozen (a test setting) the index stays at zero: a texel
-  rounds by one draw, and a history that comes from further than a step may stop short of the image
-  and stay partly rejected.
+- It is rounded stochastically onto its grid by a draw of its own grid texel and of the image's
+  draw index (`view.draws.x`, `guideDrawOf`): the noise clock's, which runs on through a burst of
+  changes, and one more each image where the temporal sequences are frozen (a test setting), whose
+  noise clock stands at zero. Unbiased at each texel over the images, so from any value it reaches
+  the two grid points around a constant input and stays on them; no draw comes back at a texel
+  every eight images, none repeats from one workgroup to the next. A half float is cut to its ten
+  bits before it is stored, so every device stores the same value.
 - The rejection widens its clamp, past the display's step, by how far such a history may stand
   from the value it follows, in the measurement space: one step `s` of its store, `s(2√m + s)` for
-  the ten-bit codes over the 3×3 blur `m` of the history, `m·2^-10(2 + 2^-10)` for half floats; in
-  the 16-bit program, also its own rounding of the comparison, ten roundings of `2^-11` of `m`. A
+  the ten-bit codes over the 3×3 blur `m` of the history, `m·2^-10(2 + 2^-10)` for half floats. A
   larger change of the shading is still rejected, a little less than before: the share of the
   history it keeps rises by that widening over the change.
+- The rejection compares the history as its offset from the filtered input, and the box as its
+  bounds' offsets from it (`measureRejection`): the same values, each rounded at an offset's size,
+  never at the colour's. In half floats a colour's rounding is the display's half step itself; an
+  offset's is a small share of it. So the 16-bit program needs no widening of its own: a history
+  its store rounds is never rejected in either precision, and a change is rejected alike, but where
+  it stands right at the clamp's edge (`rejectionPrecision.test.ts` runs both at their own
+  precisions).
 
 ## Resurrection
 
