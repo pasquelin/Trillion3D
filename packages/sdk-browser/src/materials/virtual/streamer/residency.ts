@@ -186,9 +186,11 @@ function slotHolders(parts: Parts, seats: ReadonlySet<Seat>, registered: Registe
     const apart = heldApart(texture, registered)
     if (apart) seat.hooks.onHeldApart?.(texture, apart)
   }
-  /** The slot's source, the leaving seat's, becomes a holder's: its texels are the same. */
+  /** The slot's source, the leaving seat's, becomes a holder's: its texels are the same; the
+   *  leaving seat's cache read from no more. */
   function handOver(kind: Kind, slot: number, held: Map<Seat, Source>) {
     const entry = atlasOf(kind).textures[slot]
+    sources.letGo(entry)
     entry.source = held.values().next().value!
     sources.hold(entry)
   }
