@@ -8,6 +8,7 @@ import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
 import { createClock, runFrames, settleLoading } from '../capture/frames.ts'
 import { referenceEnvironment } from '../truth/settings.ts'
+import { watchDepth } from '../capture/depth.ts'
 import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
@@ -36,6 +37,9 @@ export async function openPlay(options: BenchOptions) {
   if (options.truth) {
     mkdirSync(options.truthDir, { recursive: true })
     referenceEnvironment(process.env, options.reference)
+    // A ghost's reference keeps its depth where a window's mask reads it: the engine's depth
+    // targets watched from before its session makes them.
+    if (options.ghost) watchDepth()
   }
   const opened = performance.now()
   const [world] = await runPage(options.file, options.engine.root, page.scripts)

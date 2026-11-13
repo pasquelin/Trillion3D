@@ -15,7 +15,9 @@ import { openPlay } from './openPlay.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
 import { runShots } from './trackFrames.ts'
-import { shotFrames } from './shots.ts'
+import { depthShots, shotFrames } from './shots.ts'
+import { readDepth } from '../capture/depth.ts'
+import { cameraRecord } from '../truth/depthView.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
@@ -67,6 +69,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // but its last; a reference play draws none of a still view, held to no reference.
     const along = shotFrames(segment, options.ghost !== null)
     const captured = captures && !!segment.capture && !(options.truth && segment.stand)
+    // The frames whose reference keeps its depth: a window's first and the one before it.
+    const depthAt = options.ghost && segment.shots ? depthShots(segment.shots) : new Set<number>()
     // The camera's image now — its last frame's, or image `frame`'s of a path —, its truth in a truth
     // run; none where the segment is not captured. Each capture is kept under its camera's name
     // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
@@ -77,8 +81,16 @@ export async function playScenario(options: BenchOptions, stem: string) {
         .current
       if (!captured || !current) return null
       const shot = shotName(segment.name, frame)
+      const { width, height } = current
       const capture = options.truth
-        ? await takeTruth(world, current, clock, options, { segment: segment.name, shot })
+        ? await takeTruth(world, current, clock, options, {
+            segment: segment.name,
+            shot,
+            ...(options.ghost && {
+              camera: cameraRecord(world.camera, width / height, options.reference.factor),
+            }),
+            depth: depthAt.has(frame!) ? () => readDepth(gpu, device, width, height) : undefined,
+          })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
       taken.push({ shot, path: capture.path })

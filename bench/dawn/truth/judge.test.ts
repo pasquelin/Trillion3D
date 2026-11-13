@@ -126,7 +126,8 @@ test('the report says each camera’s FLIP, spread and the truth it was held to;
 })
 
 test('a still view is held to no truth: its frames are held to one another', () => {
-  const still = { name: 'start', stand: true, captures: [[{ shot: 'start-f00000', path: 'x.png' }]] }
+  const captures = [[{ shot: 'start-f00000', path: 'x.png' }]]
+  const still = { name: 'start', stand: true, captures }
   const judged = withTruth({ segments: [still] } as unknown as BenchReport, new Map())
   assert.deepEqual(judged.segments[0].truth, [])
 })

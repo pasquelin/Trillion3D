@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import type { ReferenceSettings } from './settings.ts'
+import type { CameraRecord } from './depthView.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import type { Scenario } from '../runs/scenario.ts'
 import { shotFrames } from '../runs/shots.ts'
@@ -49,6 +50,13 @@ export interface TruthRecord extends TruthSubject {
   secondsToHold: number
   /** The PNG of the truth, beside the record. */
   image: string
+  /** The world's poses at the frame (`../capture/poses.ts`): a live play's capture of the camera
+   *  bears its own, the same where the two plays reached the same world. */
+  poses?: string
+  /** The camera it was drawn from, and its depth in metres where a window's mask reads it
+   *  (`depthView.ts`). */
+  camera?: CameraRecord
+  depth?: string
 }
 
 /** What a truth is judged against: what the run plays, on what; a ghost's reference, at what
