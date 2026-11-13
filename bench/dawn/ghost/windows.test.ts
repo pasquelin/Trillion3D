@@ -24,8 +24,14 @@ test('each window reads its mask over its eight frames; mean and worst are taken
     { frame: 10, pixels: 1, errors: offsets.map((i) => (20 + 2 * i) / 128) },
     { frame: 12, pixels: 2, errors: offsets.map((i) => (60 + i) / 128) },
   ])
-  assert.deepEqual(found.mean, offsets.map((i) => (80 + 3 * i) / 256))
-  assert.deepEqual(found.worst, offsets.map((i) => (60 + i) / 128))
+  assert.deepEqual(
+    found.mean,
+    offsets.map((i) => (80 + 3 * i) / 256),
+  )
+  assert.deepEqual(
+    found.worst,
+    offsets.map((i) => (60 + i) / 128),
+  )
 })
 
 test('a frame left out, or past the path’s end, leaves a null; none where no window holds one', () => {

@@ -22,7 +22,10 @@ test('a picture against itself maps to zeros, one value a pixel, and flipMean is
     other = picture(24, 16, (x, y) => (x * 7 + y * 11) % 256)
   const same = flipMap(ramp, ramp, 24, 16)
   assert.equal(same.length, 24 * 16)
-  assert.ok(same.every((e) => e === 0), 'no error anywhere')
+  assert.ok(
+    same.every((e) => e === 0),
+    'no error anywhere',
+  )
   assert.equal(mapWorst(same), 0)
   assert.equal(flipMean(ramp, other, 24, 16), mean(flipMap(ramp, other, 24, 16)), 'bit for bit')
 })

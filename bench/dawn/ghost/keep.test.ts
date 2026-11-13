@@ -98,5 +98,9 @@ test('the maps held are the worst frames’, in the order of the path’s rankin
     ],
   )
   const ranked = judgePath(errors.map((error, frame) => ({ frame, error }))).worstFrames
-  assert.deepEqual(held.map(({ frame }) => frame), ranked.slice(0, 2), 'as worstFrames ranks')
+  assert.deepEqual(
+    held.map(({ frame }) => frame),
+    ranked.slice(0, 2),
+    'as worstFrames ranks',
+  )
 })

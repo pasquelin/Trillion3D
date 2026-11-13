@@ -4,6 +4,7 @@
 // Frames come one at a time and nothing waits for the path's end: a window holds its mask only
 // while it is open, so a path holds at most eight masks, never a map.
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mapMeanIn } from '../../runner/references/flip.ts'
 
 /** The frames a window reads: the one its mask was made at and the seven after it. */
@@ -68,7 +69,7 @@ export class DisocclusionWindows {
     return {
       windows: this.windows.map((window) => ({ ...window, errors: [...window.errors] })),
       mean: offsets.map((errors) => (errors.length ? mean(errors) : null)),
-      worst: offsets.map((errors) => (errors.length ? Math.max(...errors) : null)),
+      worst: offsets.map((errors) => (errors.length ? maxOf(errors) : null)),
     }
   }
 }
