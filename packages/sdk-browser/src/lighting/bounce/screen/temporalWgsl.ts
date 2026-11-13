@@ -2,6 +2,8 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { makeFinite3 } from '../../../../../math/src/wgsl/integer.ts'
+import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
+import { edgeWeight } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { downsampleBase } from '../../../../../math/src/wgsl/sampling.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
@@ -74,10 +76,14 @@ fn spOcclusionInTile(pick:SpOcclusionPick,local:vec2u)->vec2i{
  let downsample=i32(SP_OCCLUSION_DOWNSAMPLE);
  return vec2i((vec2i(local)+vec2i(downsample-1))/vec2i(downsample))+pick.moved;
 }
-/** The mean and the deviation of the texel picked and of the eight round it that lie in the workgroup's tile. */
-fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u)->array<vec4f,2>{
+/** The mean and the deviation of the texel picked and of the eight round it that lie in the workgroup's tile, each weighed by how far
+ *  the surface its cell stands for lies on the pixel's surface \`s\` — the young history's one edge weight (\`edgeWeight\`: its distance to
+ *  the pixel's plane over the depth, its normal's), as the pick weighs its texels —: a floor's neighbourhood holds the floor's texels, not
+ *  the dark ones of an object standing on it, nor a texel that shows no lit surface. */
+fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u,s:SpSurface)->array<vec4f,2>{
  let inTile=spOcclusionInTile(pick,local);
  let centre=spOcclusionTexel(pick.cell);
+ let depth=spDepthOf(s.P);
  var sum=centre;
  var square=centre*centre;
  var taps=1.0;
@@ -85,10 +91,14 @@ fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u)->array<vec4f,2>{
   let offset=vec2i(i%3-1,i/3-1);
   let at=inTile+offset;
   if(i==4||any(at<vec2i(0))||any(at>=vec2i(SP_TILE_SIDE))){continue;}
+  let cell=clamp(pick.cell+offset,vec2i(0),spOcclusionLast());
+  let other=spSurfaceAt(spOcclusionPixel(vec2u(cell)));
+  if(!other.lit){continue;}
+  let w=edgeWeight(SP_PLANE_SCALE,abs(dot(other.P-s.P,s.N))/depth,1.0-saturate(fastAcos(saturate(dot(other.N,s.N)))));
   let value=spOcclusionTexel(pick.cell+offset);
-  sum+=value;
-  square+=value*value;
-  taps+=1.0;
+  sum+=w*value;
+  square+=w*value*value;
+  taps+=w;
  }
  let mean=sum/taps;
  return array<vec4f,2>(mean,sqrt(max(square/taps-mean*mean,vec4f(0.0))));
@@ -122,7 +132,7 @@ const SP_LIGHT_RANGE = `fn spLightRange(at:vec2i,light:vec3f,rough:vec3f)->array
 const SP_TEMPORAL_HOODS = (bentNormal: boolean) =>
   wgslBlock(
     `SP_TEMPORAL_HOODS(${bentNormal})`,
-    [spOcclusionRead(B.occlusion, bentNormal)],
+    [spOcclusionRead(B.occlusion, bentNormal), edgeWeight, fastAcos],
     SP_OCCLUSION_HOOD,
   )
 
@@ -329,7 +339,7 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
    historyRough=clamp(historyRough,range[2],range[3]);
   }
   if(clamps){
-   let hood=spOcclusionHood(pick,local);
+   let hood=spOcclusionHood(pick,local,s);
    let spread=hood[1]*sp.occlusion.w;
    historyOcclusion=clamp(historyOcclusion,hood[0]-spread,hood[0]+spread);
    deviation=hood[1].w;
