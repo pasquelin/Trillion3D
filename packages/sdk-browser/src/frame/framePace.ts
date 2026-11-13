@@ -185,9 +185,17 @@ export const presentsAfter = (p: FramePace) => Math.ceil(p.spacing) - (p.late ? 
 const nextInterval = (p: FramePace) =>
   p.slotted ? Math.max(1, Math.floor(p.ahead + p.spacing + 0.5)) : Math.ceil(p.spacing)
 
-/** The pace back at every refresh, nothing measured: another display, another frame cap, a GPU
- *  timer gone silent, an image withheld from the page. */
+/** The pace back at every refresh, nothing measured: a display of another size, a GPU timer gone
+ *  silent, an image withheld from the page. */
 export function resetPace(p: FramePace) {
+  restart(p)
+  clearRing(p.costs)
+  clearUntimed(p.untimed)
+  p.reading.untimed = Number.NaN
+}
+
+/** The pace back at every refresh, its frames begun again, its costs kept. */
+function restart(p: FramePace) {
   p.spacing = p.interval = 1
   p.ahead = 0
   p.late = false
@@ -197,9 +205,26 @@ export function resetPace(p: FramePace) {
   p.dense = false
   p.onDevice = p.wasOnDevice = -1
   clearRing(p.frames)
-  clearRing(p.costs)
-  clearUntimed(p.untimed)
-  p.reading.untimed = Number.NaN
+}
+
+/**
+ * The pace on another refresh of `period` ms — the display's, or the cadence the browser gives the
+ * page — or under another frame cap (`cadence.ts` `resetFrameCap`): the frames, drawn and judged on
+ * the refresh before, begin again; the costs, the device's, are kept, and where the pace spaced its
+ * frames on them, the schedule they hold on this refresh is taken at once. Begun again at every
+ * refresh, a loop the device cannot follow there showed its images at the delays its queue gave
+ * them till its window spanned the sample time anew, and turned then: 20 ms from 120 Hz to 60 at
+ * delays 2 and 3 for 2.5 s, then 1.26.
+ */
+export function repaceOn(p: FramePace, period: number) {
+  const paced = p.spacing > 1 || p.late
+  restart(p)
+  if (!paced || !p.costs.count || !(period > 0)) return
+  measured(p, 0)
+  const most = slowest(period)
+  choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, p.slotted && p.alone, most, p.fit)
+  take(p, p.fit, most, period)
+  p.interval = nextInterval(p)
 }
 
 /** Whether the loop's images go on the canvas at their slot and whether the main view's is the only
@@ -299,7 +324,14 @@ export function paceFrame(
   spans: number,
   cpu = 0,
 ) {
-  if (!(gap > 0 && gap < PAUSE_MS)) return
+  if (!(gap > 0 && gap < PAUSE_MS)) {
+    // A pause past the sample time — a hidden page — leaves no frame of the window within it: the
+    // frames begin again. Else the last before it, which `slide` keeps, spans the sample with the
+    // first after it, one frame judged as a window: 25 ms at 60 Hz back from 5 s hidden, its first
+    // frame a tick late, turned to whole 2 at once and back to 1.56 two seconds on.
+    if (gap >= SAMPLE_MS) clearRing(p.frames)
+    return
+  }
   const withheld = p.tickGap >= 1.5 * period && cpu <= gap - period
   push(
     p.frames,
