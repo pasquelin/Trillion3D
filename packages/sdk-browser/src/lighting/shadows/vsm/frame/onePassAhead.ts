@@ -4,10 +4,11 @@ import { localsPipeline, pipelinesFor, sunsHairPass } from '../projection/projec
 import type { VsmLayout } from '../layout.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
 import { shadowsOnePass } from './vsmGates.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The pipelines the last start read, and the device, set layout and variant it read them for: a frame whose stand reads them
  *  again, nothing made. */
-const ahead = {
+const ahead = frameRecord({
   device: undefined as GPUDevice | undefined,
   layout: undefined as VsmLayout | undefined,
   format: '',
@@ -15,7 +16,7 @@ const ahead = {
   hair: false,
   locals: undefined as unknown as PreparedPipeline<unknown>,
   sunsHair: undefined as unknown as PreparedPipeline<unknown>,
-}
+})
 
 /** The variant's local lights' pipeline and the suns' strands pass of `layout` on `device` (`ahead`), looked up again only where
  *  one of them changed. */

@@ -35,6 +35,7 @@ import { createShadowPrograms, type ShadowPrograms } from './shadowPrograms.ts'
 import { VSM_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'
 import { DICE_LAYERS, VSM_TESS_DICE_POOL_BINDING, VSM_TESS_DICE_SPECS } from './shadowDiceWgsl.ts'
 import { VSM_WINDOW_BIAS_BINDING, VSM_WINDOW_SPECS } from './shadowWindowWgsl.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /**
  * THE SHADOW MAPS' TESSELLATION OF A FRAME (`VsmShadowTessellation`), as the view passes of the
@@ -81,7 +82,7 @@ type PassLists = {
 /** The groups over a tessellation's buffers, made again with its instance. */
 const groupsOf = new WeakMap<object, ReturnType<typeof createTessellationGroups>>()
 /** The frame's geometry the groups read, rewritten in place. */
-const geometry = {} as TessInput
+const geometry = frameRecord({} as TessInput)
 
 /** The geometry and atlas the image's raster reads (`visibilityRasterStages`), its clusters the
  *  casters', or none while one is missing. */
