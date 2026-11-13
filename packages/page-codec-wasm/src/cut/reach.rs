@@ -51,7 +51,10 @@ pub fn joint_balls(
     let mut still = None;
     for v in vertices {
         let at = row(v) * influences;
-        if !weights[at..at + influences].iter().any(|&w| surely_weighs(w)) {
+        if !weights[at..at + influences]
+            .iter()
+            .any(|&w| surely_weighs(w))
+        {
             still = Some(grown(still, &positions[v as usize * 3..][..3]));
         }
         for i in at..at + influences {
@@ -78,7 +81,14 @@ pub fn joint_balls(
 fn grown(held: Option<[f32; 6]>, p: &[f32]) -> [f32; 6] {
     let [x, y, z] = [p[0], p[1], p[2]];
     let [lx, ly, lz, hx, hy, hz] = held.unwrap_or([x, y, z, x, y, z]);
-    [lx.min(x), ly.min(y), lz.min(z), hx.max(x), hy.max(y), hz.max(z)]
+    [
+        lx.min(x),
+        ly.min(y),
+        lz.min(z),
+        hx.max(x),
+        hy.max(y),
+        hz.max(z),
+    ]
 }
 
 /// The balls of what a primitive's pages decode, the vertices the GPU skins (`Balls`): every

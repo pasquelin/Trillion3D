@@ -49,7 +49,10 @@ fn a_skinned_cut_bounds_every_decoded_vertex_by_the_balls_of_its_joints() {
     let vertices = 0..(positions.len() / 3) as u32;
     let rows = (&joints[..], &weights[..], deformation.influences);
     let rest = joint_balls(&positions, vertices, |v| v as usize, rows);
-    assert!(outside_balls(pages(), &rest) > 0, "a vertex the grid moved off its ball");
+    assert!(
+        outside_balls(pages(), &rest) > 0,
+        "a vertex the grid moved off its ball"
+    );
     assert_eq!(outside_balls(pages(), &cut.reach.balls), 0);
     assert_eq!(cut.reach.balls.still, None, "every vertex weighs a joint");
     let most = (positions.len() / 3 - 1) as f32 * 0.001;
