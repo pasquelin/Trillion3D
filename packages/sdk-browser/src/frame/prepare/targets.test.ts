@@ -3,7 +3,8 @@ import { runtime } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { makeTargets, targetsFit } from './targets.ts'
+import { buildTargets, makeTargets, targetsFit } from './targets.ts'
+import { emptySet, releaseSet, tradeSet } from './targetsSet.ts'
 import { frameTargetAllocation } from './targetAllocation.ts'
 import { dropLayerMotion } from '../../blend/layerMotionHeld.ts'
 import { requestFrameTargets } from './targetGrant.ts'
@@ -166,6 +167,98 @@ test("the layers' motion target is made with the frame's targets whose plan coun
   const dropped = made()
   assert.ok(!dropped.motion, 'refused at this size: none made')
   assert.equal(counted.bytes - dropped.bytes, 64 * 32 * 4, 'nor counted')
+})
+
+// The target is a member of the frame's target set (V11 H2): a set built beside those in place — as
+// `buildAside` builds one, the groups traded with an empty set, built, traded back — makes its own and
+// leaves theirs; the swap trades it in and gives the old one back with its set; its bytes are those
+// of the plan the set was built at, whether that plan counted it or, refused at that size, did not;
+// and a need that comes or goes asks the set again (`targetsHold`), no frame making or freeing it.
+test("the layers' motion target is a member of the frame's target set: built beside, swapped, dropped, its bytes the plan's", () => {
+  const { rt } = runtime()
+  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
+  Object.assign(rt, {
+    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
+    vis: { asIsShown: false },
+    capture: { capturing: false },
+  })
+  rt.gpu.temporalLevel = 'max'
+  const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
+  const planned = frameTargetAllocation(rt, native(64, 32))
+  makeTargets(rt, device, native(64, 32), planned)
+  const inPlace = rt.gpu.layerMotion!
+  assert.ok(inPlace, 'made with the set in place')
+  const inPlaceBytes = rt.gpu.targetBytes
+  // A set beside at the size in place, its plan counting the target: its own made, theirs left.
+  const twin = emptySet(),
+    keep = emptySet()
+  tradeSet(rt, keep, twin)
+  buildTargets(rt, device, native(64, 32), planned, true)
+  tradeSet(rt, twin, keep)
+  assert.ok(twin.gpu.layerMotion && twin.gpu.layerMotion !== inPlace, 'the set beside makes its own')
+  assert.equal(rt.gpu.layerMotion, inPlace, 'the set in place keeps its own target')
+  assert.equal(rt.gpu.targetBytes, inPlaceBytes, 'and its bytes')
+  releaseSet(twin.gpu, twin.vis)
+  // Built beside at another render size, whose plan the budget refused with the target.
+  assert.equal(dropLayerMotion(rt, 32, 16), true)
+  const besidePlan = frameTargetAllocation(rt, native(32, 16))
+  const beside = emptySet(),
+    held = emptySet()
+  tradeSet(rt, held, beside)
+  buildTargets(rt, device, native(32, 16), besidePlan, true)
+  tradeSet(rt, beside, held)
+  assert.equal(rt.gpu.layerMotion, inPlace, 'the set in place keeps its own target')
+  assert.equal(rt.gpu.targetBytes, inPlaceBytes, 'and its bytes')
+  assert.equal(beside.gpu.layerMotion, undefined, 'the set beside, its plan refused with it, holds none')
+  // The plan's bytes and the history's render-size targets counted with them (`ensureTaaTargets`).
+  const besideBytes = besidePlan + ensureTaaTargets(rt, native(32, 16), true)
+  assert.equal(beside.gpu.targetBytes, besideBytes, "its bytes its plan's, the target's not among them")
+  // Swapped in, as `swapAsideTargets` does: the old set and its target given back.
+  const old = emptySet()
+  tradeSet(rt, old, beside)
+  releaseSet(old.gpu, old.vis)
+  assert.equal(old.gpu.layerMotion, undefined, 'given back with its set')
+  assert.equal(rt.gpu.layerMotion, undefined, 'the set swapped in holds none')
+  assert.equal(rt.gpu.targetBytes, besideBytes, 'the bytes counted are the set in place, exactly')
+})
+
+// The set holds the target exactly where its plan counts it (`programsMoved`): a need that comes or
+// goes — the temporal pass turned, the first layer, the programs' sorting — asks the set again
+// (`targetsHold`), never a target made or freed within a frame.
+test("frame targets whose layers' motion target is not the one their plan counts are asked again", () => {
+  const { rt } = runtime()
+  const scaled = {
+    width: 64,
+    height: 32,
+    renderWidth: 32,
+    renderHeight: 16,
+    scale: 0.5,
+    apart: true,
+  }
+  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
+  Object.assign(rt.gpu, {
+    hdrTexture: {},
+    displayTexture: {},
+    surfaces: { width: 32, height: 16, hasSubsurface: false },
+    reflection: { front: { wanted: true } },
+    translucency: { active: true },
+    feedbackTexture: {},
+    allocatedSize: [32, 16],
+    displaySize: [64, 32],
+  })
+  Object.assign(rt, {
+    feedbackAB: undefined,
+    vis: { visTexture: {} },
+    blendState: { blendGpu: [glass], retiredItems: 0, refracts: false, refractGranted: false },
+  })
+  rt.gpu.temporalLevel = 'off'
+  assert.equal(targetsFit(rt, scaled), true, 'none counted, none held')
+  rt.gpu.temporalLevel = 'max'
+  assert.equal(targetsFit(rt, scaled), false, 'counted now, none held: asked again')
+  rt.gpu.layerMotion = { texture: {}, view: {}, drawnAt: -1 } as never
+  assert.equal(targetsFit(rt, scaled), true, 'counted and held')
+  assert.equal(dropLayerMotion(rt, 32, 16), true)
+  assert.equal(targetsFit(rt, scaled), false, 'refused at this size, held: asked again without it')
 })
 
 // Without a blend that carries a responsiveness into the temporal pass the frame targets hold no

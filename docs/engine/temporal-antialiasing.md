@@ -499,16 +499,16 @@ the share does not count either. The motion pipelines are started by every image
 under the temporal pass and never waited for: an image that finds one still compiling — a new light
 key's first images — follows no layer's motion.
 
-The target, 4 bytes a pixel at the targets' size, is counted in the plan of the frame's targets
-while the temporal pass runs over layers that draw a motion (`programsMoved`), funded with them before
-the pools, and made with them; a plan of that size the budget refuses for memory is asked again
-without it (`dropLayerMotion`), and the images drawn at that size follow no layer's motion. Where
-the frame needs it and the targets in place were built without it, the pass makes it within the
-frame and adds its bytes to `gpu.targetBytes` then. It is bound whenever it is made, read by an
-image whose pass drew it (`TaaView.layers`), so the analysis's groups stay from a moving image to a
-still one; it is given back with the frame's targets and by the draw the temporal pass reads once no
-layer is drawn, the temporal pass is off or the layers are drawn smaller — an image where that draw
-does not run (the camera under water, the traced translucency) keeps it. Cost on a moving image: each
+The target, 4 bytes a pixel at the targets' size, is a member of the frame's target set
+(`gpu.layerMotion`, one of a view's targets): counted in their plan while the temporal pass runs over
+layers that draw a motion (`programsMoved`), funded with them before the pools, made with them
+(`buildTargets`) — a set built beside those in place makes its own —, traded and given back with
+them. A need that comes or goes — the temporal pass turned, the first layer, the programs' sorting —
+asks the set again (`targetsHold`); no frame makes, frees or counts it. A plan of a size the budget
+refuses for memory is asked again without it (`dropLayerMotion`), and the images drawn at that size
+follow no layer's motion. It is bound wherever the set holds it, read by an image whose pass drew it
+(`TaaView.layers`), so the analysis's groups stay from a moving image to a still one; the layers
+drawn smaller keep it unwritten. Cost on a moving image: each
 layer's vertices and fragments drawn once more, the target cleared and each covered pixel writing 4
 bytes blended (6.03 MB cleared and stored at 1497×1007); 144 bytes of view and 64 bytes for each item
 whose matrix changed; in the reprojection, 4 bytes a texel for the layer's motion, 16 for the

@@ -4,16 +4,10 @@ import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { ITEM_DEFORM_WORD, ITEM_WPO_WORD } from './items.ts'
-import {
-  heldLayerMotion,
-  programsMoved,
-  releaseLayerMotionTarget,
-  type LayerMotion,
-} from './layerMotionHeld.ts'
-import { LAYER_MOTION_FORMAT } from './responsive.ts'
+import { createLayerMotionTarget, heldLayerMotion } from './layerMotionHeld.ts'
+import { viewKey } from '../frame/backend/state/viewKey.ts'
 import {
   LAYER_MOTION_BINDINGS,
-  LAYER_MOTION_BYTES,
   LAYER_MOTION_ITEM_BYTES,
   LAYER_MOTION_ITEMS,
   LAYER_MOTION_UNIFORM_BYTES,
@@ -40,11 +34,11 @@ import {
  * world each item stands at is kept for the next image, as the history's image's where that image drew
  * the pass or was still (`LayerMotion.worldsAt`), every motion unknown else.
  *
- * The target (`LAYER_MOTION_FORMAT`, four bytes a pixel at the targets' size) is one of the frame's
- * targets: their plan counts it where the temporal pass runs over layers that draw a motion
- * (`programsMoved`, `frameTargetAllocation`), funded with them before the pools, and `gpu.targetBytes`
- * as it is made; it is freed with the frame's targets (`disposeLayerMotion`) and once no layer is drawn,
- * the temporal pass is off or the layers are drawn smaller (`retireLayerMotion`).
+ * The target (`LAYER_MOTION_FORMAT`, four bytes a pixel at the targets' size) is a member of the
+ * frame's target set (`gpu.layerMotion`): their plan counts it where the temporal pass runs over
+ * layers that draw a motion (`programsMoved`, `frameTargetAllocation`), funded with them before the
+ * pools, made with them (`buildTargets`), traded and given back with them (`targetsSet.ts`); a need
+ * that comes or goes asks the targets again (`targetsHold`). No frame makes nor frees it.
  */
 /** The view uniform's words: this image's view-projection without jitter, the last image's, then the
  *  render grid. */
@@ -128,7 +122,8 @@ export function writeLayerMotions(
 /** The view's layers' motion, made at its first image that draws it: its uniform — the view's head and
  *  the items' steps (`LAYER_MOTION_ITEMS`) — and the group naming it. */
 function layerMotionOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  let made = heldLayerMotion.get(rt.gpu)
+  const key = viewKey(rt.gpu)
+  let made = heldLayerMotion.get(key)
   if (!made || made.device !== device) {
     const view = device.createBuffer({
       label: 'Trillion3D layers motion view',
@@ -144,58 +139,25 @@ function layerMotionOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         layout: layerMotionLayout(device),
         entries: [{ binding: LAYER_MOTION_BINDINGS.view, resource: { buffer: view } }],
       }),
-      texture: undefined,
-      targetView: undefined,
-      width: 0,
-      height: 0,
       drawnWorld: new WeakMap(),
       worldsAt: -1,
-      drawnAt: -1,
     }
-    heldLayerMotion.set(rt.gpu, made)
+    heldLayerMotion.set(key, made)
   }
   return made
 }
 
-/** The target at the targets' size, made where it is not: its bytes are the frame's targets', funded
- *  with them before the pools (`programsMoved`, `frameTargetAllocation`), and counted in
- *  `gpu.targetBytes` as it is made, as the responsiveness target's are. */
-function targetOf(rt: WebgpuPagesRuntime, made: LayerMotion) {
-  const { gpu } = rt,
-    [width, height] = gpu.allocatedSize
-  if (made.texture && made.width === width && made.height === height) return made.targetView!
-  // Made after the frame's targets, whose plan did not hold it: counted as it is made.
-  releaseLayerMotionTarget(rt, made)
-  gpu.targetBytes += width * height * LAYER_MOTION_BYTES
-  return createTarget(made, width, height)
-}
-
-/** The target of `width`×`height` made into `made`. */
-function createTarget(made: LayerMotion, width: number, height: number) {
-  made.texture = made.device.createTexture({
-    label: 'Trillion3D layers motion',
-    size: { width, height },
-    format: LAYER_MOTION_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  made.targetView = made.texture.createView()
-  made.width = width
-  made.height = height
-  return made.targetView
-}
-
-/** Makes the target with the frame's targets of the render size `width`×`height`, whose plan counted
- *  it (`programsMoved`, `frameTargetAllocation`): its bytes are theirs, as the responsiveness target's
- *  made with them are (`buildTargets`). */
+/** Makes the target into the set of frame targets being built at the render size `width`×`height`
+ *  (`buildTargets`), whose plan counted it (`programsMoved`, `frameTargetAllocation`): its bytes are
+ *  the set's, made, traded and given back with it — a set built beside those in place holds its own,
+ *  theirs untouched. */
 export function makeLayerMotionTarget(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   width: number,
   height: number,
 ) {
-  const made = layerMotionOf(rt, device)
-  made.texture?.destroy()
-  createTarget(made, width, height)
+  rt.gpu.layerMotion = createLayerMotionTarget(device, width, height)
 }
 
 /**
@@ -212,15 +174,16 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (velocity.still) {
     // Nothing moved: worlds kept as the history's image's are this image's too; worlds an image that
     // moved and drew no pass left behind stay behind.
-    const held = heldLayerMotion.get(gpu)
+    const held = heldLayerMotion.get(viewKey(gpu))
     if (held && held.worldsAt === state.seen) held.worldsAt = run.frame
     return undefined
   }
-  // The frame's targets count none here — the budget refused the plan holding it at this size
-  // (`dropLayerMotion`) —: no target made, the image follows no layer's motion.
-  if (!programsMoved(rt)) return undefined
+  // The frame's targets hold none — their plan did not count it (`programsMoved`): the budget refused
+  // it at this size (`dropLayerMotion`), or the set in place was built before the need, which the
+  // next frame's entry asks again (`targetsHold`) —: the image follows no layer's motion.
+  const target = gpu.layerMotion?.view
+  if (!target) return undefined
   const made = layerMotionOf(rt, device)
-  const target = targetOf(rt, made)
   const items = blendState.blendGpu,
     { packed } = made
   // The worlds kept are the history's image's where it drew the pass or was still; else no motion is told.
