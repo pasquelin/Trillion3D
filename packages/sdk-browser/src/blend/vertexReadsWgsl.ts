@@ -63,8 +63,11 @@ fn clusterIdentity(entry:u32)->u32{return clusterSpans[arrayLength(&clusterSpans
  *  the diagnostic views' cluster word (in any other view, the bits of the item's opacity clip), `material` the rank of the item's surface record with the
  *  cull mode a doubtful triangle leaves to the fragment stage above it (`facing.ts`). */
 export const WORDS = { tri: 'words.x', diagId: 'words.y', material: 'words.z' } as const
-/** The fourth word of `words`, present in the programs that sort their layers per pixel (`ordered`): the primitive's place in the paint order. */
+/** The fourth word of `words`, in the programs that sort their layers per pixel (`ordered`): the primitive's place in the paint order. */
 export const ORDER_WORD = 'words.w'
+/** The same word in every other program: the rank of the item the vertex belongs to, which the layers'
+ *  motion stage reads its item's motion at (`layerMotionOf`). */
+export const ITEM_WORD = 'words.w'
 
 /** Where `tri` carries, above the triangle's rank in its cluster (`VIS_TRIANGLE_BITS`), a lobed
  *  program's UV channels word (`channelsOf`): read from the record by the vertex stage, which reads
@@ -136,7 +139,7 @@ const vsOutMembers = (
   '@location(4) tangent:vec4f',
   '@location(5) bitangent:vec4f',
   `@location(6) bary:${copies ? 'vec4f' : 'vec3f'}`,
-  `@location(7) @interpolate(flat) words:${ordered ? 'vec4u' : 'vec3u'}`,
+  '@location(7) @interpolate(flat) words:vec4u',
   `@location(8) @interpolate(flat) ids:${ids}`,
   '@location(9) @interpolate(flat) maps:vec4u',
   '@location(10) @interpolate(flat) alphaAo:vec4f',
@@ -165,7 +168,8 @@ export const vsOutWgsl = (
 // as-is: the six maps, their factors and the flags, constant over the call, therefore FLAT.
 // \`words\` holds three of them (\`WORDS\`): the triangle's rank, the diagnostic word and the rank of
 // the item's surface record, which a transmissive fragment reads its volume from (\`materialAt\`);
-// above that rank, the cull mode a doubtful triangle leaves to the fragment stage (facing.ts).
+// above that rank, the cull mode a doubtful triangle leaves to the fragment stage (facing.ts); in its
+// fourth the item's rank (\`ITEM_WORD\`), or the paint order where the layers are sorted per pixel.
 // \`alphaAo\` carries, after the alpha test and the occlusion strength, a dashed line's dash and gap.
 struct VSOut{${vsOutMembers(uv, ids, extras, ordered, copies).join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSOut', vsOutMembers(uv, ids, extras, ordered, copies))}` : ''}`,
   )

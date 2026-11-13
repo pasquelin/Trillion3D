@@ -56,7 +56,7 @@ test('an ask is written by the vertex stage lane by lane, or whole, and read by 
 test('the triangle’s rank, the diagnostic word and the surface record’s rank share one flat member of the stage’s output', () => {
   for (const lobes of [true, false]) {
     const code = wgslModule(blendVertexWgsl(lobes))
-    assert.match(code, /@location\(7\) @interpolate\(flat\) words:vec3u/)
+    assert.match(code, /@location\(7\) @interpolate\(flat\) words:vec4u/)
     const struct = /struct VSOut\{([^}]*)\}/.exec(code)![1]
     for (const old of ['tri:', 'diagId:', 'material:']) assert.ok(!struct.includes(old), old)
     for (const old of [/\bout\.tri\b/, /\bout\.diagId\b/, /\bout\.material\b/])
