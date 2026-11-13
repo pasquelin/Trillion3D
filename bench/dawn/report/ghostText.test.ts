@@ -1,6 +1,7 @@
 // The ghost section of a report: none for a run that is no ghost run; what it was held to, whether
 // its plays reached one world, its thresholds, every number with its plays, median and spread, each
-// path's frames and windows, the still views, the kept pictures and the A/A floor.
+// path's frames and windows, the still views, the kept pictures and the A/A floor — its size, and
+// the captures that differ most.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ghostSection } from './ghostText.ts'
@@ -31,7 +32,14 @@ const block = (more: Partial<GhostBlock> = {}): GhostBlock => ({
   ],
   stills: [{ segment: 'end', plays: [{ frames: 64, over3: 0.01, over10: 0.001, over25: 0 }] }],
   numbers: { 'forwardRun.frame.mean.mean': { plays: [0.03, 0.04], median: 0.035, spread: 0.01 } },
-  aa: [{ shot: 'forwardRun-f00011', differing: [0, 12] }],
+  aa: [{ shot: 'forwardRun-f00011', differing: [0, 12], mean: [0, 0.02], p95: [0, 0.05] }],
+  floor: {
+    captures: 2,
+    differing: 1,
+    pixels: 12,
+    mean: { mean: 0.01, worst: 0.02, shot: 'forwardRun-f00011', play: 3 },
+    p95: { mean: 0.025, worst: 0.05, shot: 'forwardRun-f00011', play: 3 },
+  },
   poses: [],
   thresholds: held(),
   ...more,
@@ -64,8 +72,14 @@ test('the section says what the run was held to, its numbers, frames, windows, s
   assert.match(text, /- kept\/forwardRun-1-frame11-live\.png/)
   assert.match(
     text,
-    /A\/A floor: 1 of 2 captures differ from the first play’s; 12 pixels at most, 12 in all/,
+    /A\/A floor: 1 of 2 captures differ from the first play’s \(0 expected\), 12 pixels at most\. Their image error, the floor every other number stands on: mean 0\.0100 over the captures, 0\.0200 at most \(`forwardRun-f00011`, play 3\); 95th percentile 0\.0250 over them, 0\.0500 at most \(`forwardRun-f00011`, play 3\)\./,
   )
+  assert.match(
+    text,
+    /\| forwardRun-f00011 \| 3 \| 12 \| 0\.0200 \| 0\.0500 \|/,
+    'a capture that differs',
+  )
+  assert.doesNotMatch(text, /\| forwardRun-f00011 \| 2 \|/, 'none for a play equal to the first')
 })
 
 test('thresholds passed and plays of another world are said first, by name', () => {
@@ -79,7 +93,7 @@ test('thresholds passed and plays of another world are said first, by name', () 
   assert.match(text, /\*\*1 thresholds passed\*\* \(`t\.json`\):\n- a = 2, above its threshold 1/)
   const set = ghostSection(block({ thresholds: held([], true) }))
   assert.ok(set.some((line) => line.startsWith('Thresholds set from this run')))
-  const alone = block({ mode: 'aa', reference: null, thresholds: null, aa: [] })
+  const alone = block({ mode: 'aa', reference: null, thresholds: null, aa: [], floor: null })
   const aa = ghostSection(alone).join('\n')
   assert.match(aa, /Two live plays held to each other/)
   assert.match(aa, /A\/A floor: one play, none read/)
