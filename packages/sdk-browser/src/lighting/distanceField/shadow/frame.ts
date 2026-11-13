@@ -7,11 +7,12 @@ import { DFSH_CULL_GROUP, DFSH_OFFSET_GROUP, DFSH_PARAMS_STRIDE } from './layout
 import type { DfshSettings } from './params.ts'
 import type { DfshPrograms } from './pipelines.ts'
 import type { DfshView } from './view.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 const LABEL = 'Trillion3D sun distance-field shadow'
 const CULL_PASS: GPUComputePassDescriptor = { label: `${LABEL} cull` }
 const OFFSETS_PASS: GPUComputePassDescriptor = { label: `${LABEL} offsets` }
-const SCATTER = tileScatterTargets(LABEL)
+const SCATTER = frameRecord(tileScatterTargets(LABEL))
 /** The image's compute passes that follow one another, one pass but on a frame timed per pass. */
 const steps = new ComputeRun()
 
