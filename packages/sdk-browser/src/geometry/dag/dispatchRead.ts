@@ -8,6 +8,7 @@ import type { MainCut } from './dispatch.ts'
 import { countWord, priorityWord } from './readoutWords.ts'
 import { askListCap } from './queueGrowth.ts'
 import { stampAsked } from './asking.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 // The readback side of the main view's dispatch (`dispatch.ts`): a buffer of its ring taken, the
 // copy read behind the reads in flight, parsed and adopted when it may be.
@@ -65,7 +66,7 @@ export function chainMain(read: () => Promise<void>, { cut: { state } }: MainCop
 }
 
 /** Where a main readback's lists lie, written at each landing and read within it. */
-const mainSlot = slotRead()
+const mainSlot = frameRecord(slotRead())
 
 /** A main readback mapped (the ring's `read`): parsed into the arrays of its turn and adopted when
  *  it may be. */
