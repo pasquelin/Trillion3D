@@ -2627,8 +2627,8 @@
       "id": "T3D-W248",
       "code": "SKIN_JOINT_UNKNOWN",
       "level": "warn",
-      "message": "Vertices of a skinned primitive name joints its skin does not have, and those weights are left out of its pages; the note names the skin's joint count, the highest joint named past it and the weights left out.",
-      "cause": "A `JOINTS_n` value at or past the joint count of the skin a node draws the mesh through (`skins[].joints`, the fewest of its skins): a joint index names a joint of the skin, so each vertex is weighed by the joints its skin has, its other weights summed as before, and the job goes on",
+      "message": "Vertices of a skinned primitive name joints its skin does not have, and those weights are left out of its pages; the note names the mesh and the skin as the file names them, the skin's joint count, the highest joint named past it and the weights left out.",
+      "cause": "A `JOINTS_n` value at or past the joint count of the skin a node draws the mesh through (`skins[].joints`, the fewest of its skins), or, for a mesh cut at run time, of the skeleton it is drawn through: a joint index names a joint of the skin, so each vertex is weighed by the joints its skin has, its other weights summed as before, and the job goes on",
       "action": "Export the mesh again with its skin, or bind its vertices to joints the skin lists."
     },
     {

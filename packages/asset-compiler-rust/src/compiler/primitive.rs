@@ -1,4 +1,4 @@
-use crate::compiler::pages::record::deform::unknown_joints;
+use crate::compiler::pages::record::deform::{unknown_joints, SkinJoints};
 use crate::compiler::pages::record::Deformation;
 use crate::compiler::primitive::warn::primitive_event;
 use crate::compiler::source::assembly::plan::{AssemblyPlan, RootParent};
@@ -35,9 +35,9 @@ pub(crate) struct PrimitiveInputs<'a> {
     /// The source meshes drawn through a skin alone, whose primitives cook no collider: the
     /// model's collision is its ragdoll (`physics_cook::skinned_meshes`).
     pub skinned: &'a BTreeSet<usize>,
-    /// Per source mesh a node draws through a skin, the fewest joints its skins have: a weight on
-    /// a joint past them is left out and told (`pages::record::deform::unknown_joints`).
-    pub skin_joints: &'a BTreeMap<usize, usize>,
+    /// Per source mesh a node draws through a skin, the skin of the fewest joints: a weight on a
+    /// joint past them is left out and told (`pages::record::deform::unknown_joints`).
+    pub skin_joints: &'a BTreeMap<usize, SkinJoints>,
     /// The source meshes a merged layer may take (`Hlod::merged_meshes`) and what the merged
     /// layers take of them (`chain::merged_lods`), none for a job with no merged layer: the LODs
     /// of the other meshes are never cut for the merge (`flatten::merge::Lods`).
@@ -201,7 +201,7 @@ pub(crate) fn compile_primitive(
     let mesh = *(inputs.mesh_map.get(&old)).ok_or_else(|| invalid("Missing mesh mapping"))?;
     let shaping = shaping_of(inputs, &read, old)?;
     let (mut deformation, attributes) = page_data(inputs, &read, old)?;
-    let unknown = unknown_joints(&mut deformation, inputs.skin_joints.get(&old).copied());
+    let unknown = unknown_joints(&mut deformation, inputs.skin_joints.get(&old));
     // The displacement baked into its triangles (`displaced.rs`): its build reads the mesh as made.
     let declared = displaced::Source::declared(read.pos, attributes, read.indices);
     let source = match inputs.fallbacks.get(&(old, primitive)) {

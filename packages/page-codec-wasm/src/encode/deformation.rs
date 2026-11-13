@@ -44,6 +44,37 @@ impl Deformation {
             (None, None) => 0,
         }
     }
+
+    /// Every weight of its skin on a joint at or past `joints` — one the skin does not have — left
+    /// out, as a load at best leaves out what it cannot read: its weight zero and its joint 0, so
+    /// the GPU's blend weighs the vertex by the joints it does have (`deformSkin`, over their
+    /// total). The one rule of the compiler (`unknown_joints`) and of the run-time cut
+    /// (`runtime_cut`). What went, none where every joint is the skin's, for no skin, or for a soft
+    /// body's, whose joints are its simulation's vertices.
+    pub fn leave_unknown_joints(&mut self, joints: usize) -> Option<UnknownJoints> {
+        let (Some((ids, weights)), None) = (self.skin.as_mut(), self.soft_source) else {
+            return None;
+        };
+        let mut unknown: Option<UnknownJoints> = None;
+        for (id, weight) in ids.iter_mut().zip(weights.iter_mut()) {
+            if (*id as usize) < joints {
+                continue;
+            }
+            let told = unknown.get_or_insert_default();
+            told.highest = told.highest.max(*id);
+            told.weights += usize::from(*weight != 0.0);
+            (*id, *weight) = (0, 0.0);
+        }
+        unknown
+    }
+}
+
+/// What `Deformation::leave_unknown_joints` left out: the highest joint named past the skin's, and
+/// how many weights went that were not zero.
+#[derive(Debug, Default, PartialEq)]
+pub struct UnknownJoints {
+    pub highest: u32,
+    pub weights: usize,
 }
 
 impl PageDeformation {

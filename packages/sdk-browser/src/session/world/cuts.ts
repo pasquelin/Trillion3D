@@ -23,7 +23,7 @@ import { served } from '../../geometry/streaming/served.ts'
 import { longTaskSlots } from '../../geometry/work/host.ts'
 import { createBuildRoom } from './buildRoom.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { noticeMissingVertices } from '../../diagnostic/world/worldNotices.ts'
+import { noticeMissingVertices, noticeUnknownJoints } from '../../diagnostic/world/worldNotices.ts'
 
 /**
  * A geometry resource: triangles cut into pages once, whatever number of geometry objects carry
@@ -69,7 +69,9 @@ export const drawnOptionsOf = (material: Material) => ({
  * rasters apply. Whether it blends sets the grid its pages sit on (`cutDrawnTriangles`). Two
  * meshes equal on these draw the same pages, whatever else they wear — but the waves that carry one
  * (`mesh.waves`): they move its vertices after the cut, which the error of a coarser level does not
- * hold, so a carried surface is cut on its own, with no level (`refinable`).
+ * hold, so a carried surface is cut on its own, with no level (`refinable`). Nor the skeleton
+ * that bends it, but for its joints: its cut leaves out a weight on a joint past them, as the
+ * compiler does (`DrawnDeformation.skinJoints`).
  */
 function readingOf(mesh: Mesh) {
   const material = firstMaterial(mesh.material)!
@@ -77,6 +79,7 @@ function readingOf(mesh: Mesh) {
   const options = {
     ...drawnOptionsOf(material),
     center: center ? ([center.x, center.y] as const) : undefined,
+    skinJoints: mesh.skeleton?.bones.length,
   }
   // Drawn blended as its surface is (`materials/surface.ts`): a mode that composes with the background
   // blends whatever `transparent` says.
@@ -366,10 +369,11 @@ function swapIn(
   for (const mesh of first.users) state.reread(mesh)
 }
 
-/** The resource of a content, cut when the table holds none; a geometry object that is not
- *  the first to bring this content is counted as folded. */
-function resourceOf(state: CutsState, content: Content, fresh: boolean) {
-  const { byKey, counts } = state
+/** The resource of a content `mesh` draws, cut when the table holds none; a geometry object that
+ *  is not the first to bring this content is counted as folded. A weight the cut left out on a
+ *  joint past its skeleton's is told, once a cut (`noticeUnknownJoints`). */
+function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Mesh) {
+  const { byKey, counts, notices } = state
   const { key, drawn, blended, doubleSided, carried } = content,
     packed = content.packed
   content.packed = null
@@ -380,11 +384,18 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean) {
   }
   // A content read again after its resource was released packs its triangles again.
   counts.cuts++
+  const told = (runtime: RuntimePrimitive) => {
+    const { unknownJoints } = runtime,
+      joints = drawn.deformation?.skinJoints
+    if (notices && unknownJoints && joints !== undefined)
+      noticeUnknownJoints(notices, mesh, joints, unknownJoints)
+    return runtime
+  }
   const cut: Promise<Cut | null> = cutRuntimePrimitive(
     packed ?? packDrawn(drawn, blended, false),
     drawn,
   ).then(
-    (runtime) => newResource({ key, drawn, doubleSided }, runtime),
+    (runtime) => newResource({ key, drawn, doubleSided }, told(runtime)),
     // A failed cut leaves no trace: the next mesh with this content tries again.
     () => {
       if (byKey.get(key) === cut) byKey.delete(key)
@@ -468,7 +479,7 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
   }
   const content = await reading!.read
   // The world gone while its content was read: nothing is cut for it (`cutOf`).
-  const resource = content && !state.disposed ? await resourceOf(state, content, fresh) : null
+  const resource = content && !state.disposed ? await resourceOf(state, content, fresh, mesh) : null
   // A resource its refinement replaced while this read awaited it: the refined one is worn.
   const refined =
     resource && state.superseded.has(resource) && (await state.byKey.get(resource.key))

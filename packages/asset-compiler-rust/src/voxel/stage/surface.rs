@@ -160,7 +160,7 @@ fn triangle_joints(
     let mut deformation = page_deformation(inputs.g, inputs.bin, p, count, &BTreeSet::new())?;
     // A weight on a joint the skin does not have is left out as the pages leave it out; the
     // primitive's compile told it.
-    unknown_joints(&mut deformation, inputs.skin_joints.get(&mesh).copied());
+    unknown_joints(&mut deformation, inputs.skin_joints.get(&mesh));
     let Some((joints, weights)) = deformation.skin else {
         return Ok(None);
     };

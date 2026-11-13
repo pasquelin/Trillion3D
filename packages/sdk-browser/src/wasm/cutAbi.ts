@@ -14,12 +14,12 @@ export const CUT_LEVELS = 2
 /**
  * The layout of the answer, raised by every change of it.
  */
-export const CUT_VERSION = 4
+export const CUT_VERSION = 5
 
 /**
  * Words of the answer's header (`header`).
  */
-export const CUT_HEADER_WORDS = 13
+export const CUT_HEADER_WORDS = 15
 
 /**
  * Words of a page (`page`).
@@ -82,6 +82,8 @@ export const HEADER = {
   BALLS: 10,
   TARGETS: 11,
   STILL: 12,
+  UNKNOWN_JOINT: 13,
+  UNKNOWN_WEIGHTS: 14,
 } as const
 
 /** A page's words. */
