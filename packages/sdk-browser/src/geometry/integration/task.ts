@@ -1,4 +1,5 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
+import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 import {
   createPageIntegrationPlan,
   planPageIntegration,
@@ -19,15 +20,6 @@ import type { PageIntegrationPlan } from '../../../../sdk-core/src/page/integrat
  *  every card it ever made. */
 export const PAGE_SPECS_KEPT = 4096
 
-/** `key` made the one asked last of `kept`, given `value`: past `PAGE_SPECS_KEPT`, the one asked
- *  longest ago goes — the runner's cards, and what the host knows the lane keeps, in one order. */
-export function askedLast<K, V>(kept: Map<K, V>, key: K, value: V) {
-  kept.delete(key)
-  kept.set(key, value)
-  if (kept.size > PAGE_SPECS_KEPT) kept.delete(kept.keys().next().value!)
-  return value
-}
-
 /**
  * Integration-contract task, once for both transports: the worker runs it on its thread, the
  * fallback runs it on the main thread, and both return the same answer.
@@ -45,7 +37,7 @@ export function createPageIntegrationRunner() {
   const run = (request: PageIntegrationRequest): PageIntegrationAnswer => {
     const started = cpuNow()
     const kept = request.specs ? new Int32Array(request.specs) : specsByUrl.get(request.url)
-    const specs = kept && askedLast(specsByUrl, request.url, kept)
+    const specs = kept && askedLast(specsByUrl, request.url, kept, PAGE_SPECS_KEPT)
     if (!specs)
       return {
         protocol: PAGE_INTEGRATION_PROTOCOL,
