@@ -218,9 +218,12 @@ passes error and count on.
 32 × 32 texels of the analysis grid, writing the inner 26 × 26 (the three texels each side, six
 render texels at the step 2, are only read). Past its edge the tile reads its own edge, as the load
 reads the screen's: a texel near a seam sees a neighbourhood cut at the seam, never the tile's other
-side. The chain reads six texels deep, ten with the flicker measure, so the written texels within
-that of a seam hold a little of the cut (`rejectionSeams.test.ts` counts it against the same
-rejection run untiled). In order:
+side. That cure is partial: the chain reads six texels deep, ten with the flicker measure, so the
+written texels three to five in from a seam (three to nine) — 276 of the 676 a workgroup writes, 532
+with the flicker measure — still read a neighbourhood cut there. `rejectionSeams.test.ts` prints how
+far that moves their rejection against the same rejection run untiled; a margin of the chain's reach
+would make them exact at 69 % more workgroups (four to seven times as many with the flicker measure).
+In order:
 
 1. the flicker measure, where the level rejects by it;
 2. rejection of the last image's history;
