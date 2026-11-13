@@ -187,19 +187,22 @@ async function stepRow(hz: number, cost: number, lead: Lead) {
 }
 
 /** The refresh bounds a drifting cost crosses, image to image: its GPU time and margin, and its
- *  lead, GPU time, margin and present, each passing a whole number of refreshes. */
+ *  lead, GPU time, margin and present, each passing a whole number of refreshes, `n + 1`; and, `n`
+ *  the same, a frame begun `n` refreshes after another (a fraction's short interval), its work
+ *  behind that one's, ending past its image's `n + 1`: lead, two GPU times, margin, two presents past
+ *  `2n + 1` refreshes, no fraction holding there — 20 ms behind 2 at 60 Hz till 23.25 ms. */
 function crossingsOf(shots: readonly Shot[], hz: number, from: number, to: number) {
   const period = 1000 / hz,
-    bounds = (shot: Shot) => [
-      Math.ceil((shot.gpu + MARGIN_MS) / period),
-      Math.ceil((shot.lead + shot.gpu + MARGIN_MS + PRESENT_MS) / period),
-    ]
+    pair = (shot: Shot) => shot.lead + 2 * shot.gpu + MARGIN_MS + 2 * PRESENT_MS
   let crossings = 0,
     last: number[] | undefined
   for (const shot of shots) {
     if (shot.at < from || shot.at >= to) continue
-    const now = bounds(shot)
+    const n = Math.ceil((shot.gpu + MARGIN_MS) / period) - 1,
+      serial = Math.ceil((shot.lead + shot.gpu + MARGIN_MS + PRESENT_MS) / period),
+      now = [n, serial, pair(shot) > (2 * n + 1) * period ? 1 : 0]
     if (last) crossings += Number(now[0] !== last[0]) + Number(now[1] !== last[1])
+    if (last && now[0] === last[0]) crossings += Number(now[2] !== last[2])
     last = now
   }
   return crossings
