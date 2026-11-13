@@ -247,7 +247,7 @@ pub(crate) fn compile_primitive(
     dag.warnings.extend(unknown);
     announce(inputs.progress, (mesh, primitive), &mut dag, &carrying);
     let parents = carrying.parents(old, dag.parents);
-    let reach = crate::geometry_page::deform::reach(&deformation, &dag.joint_balls);
+    let reach = crate::geometry_page::deform::reach(&deformation, &dag.balls);
     // The voxels sample the triangles their seed's ranks index: a baked mesh's, kept for them.
     let mut voxel_seed = dag.voxel_seed;
     if !voxel_seed.groups.is_empty() {

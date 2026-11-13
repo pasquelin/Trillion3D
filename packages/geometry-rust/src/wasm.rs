@@ -17,7 +17,9 @@
 //! 10. an assembly's parents, `CUT_PARENT_FLOATS` doubles a placement, in its order: the error and
 //!     the ball of the group that replaces its root in its part's space, a radius of 0 for none;
 //! 11. the reach of its deformation (`runtime::Reach`): each joint's ball, four doubles —
-//!     `header::BALLS` of them —, then each morph target's radius, a double — `header::TARGETS`;
+//!     `header::BALLS` of them —, then each morph target's radius, a double — `header::TARGETS` —,
+//!     then the box `lo.xyz, hi.xyz` of the vertices no joint moves, `header::STILL` doubles: six,
+//!     or none where every vertex has a weight;
 //! 12. a level cut's roots (`RootCover`): `CUT_COVER_FLOATS` doubles — their error, then their
 //!     ball —, the count of their attribute columns and each one's flag and width, their
 //!     positions, their corners, then each column over their vertices.
@@ -35,9 +37,9 @@ pub const CUT_ORDERED: u32 = 1;
 /// The cut builds the coarser levels of a static surface (`runtime::Drawn::levels`).
 pub const CUT_LEVELS: u32 = 2;
 /// The layout of the answer, raised by every change of it.
-pub const CUT_VERSION: u32 = 3;
+pub const CUT_VERSION: u32 = 4;
 /// Words of the answer's header (`header`).
-pub const CUT_HEADER_WORDS: usize = 12;
+pub const CUT_HEADER_WORDS: usize = 13;
 /// Words of a page (`page`).
 pub const CUT_PAGE_WORDS: usize = 12;
 /// Words of a group (`group`).
@@ -70,6 +72,7 @@ pub mod header {
     pub const COVER_CORNERS: usize = 9;
     pub const BALLS: usize = 10;
     pub const TARGETS: usize = 11;
+    pub const STILL: usize = 12;
 }
 
 /// A page's words: its corners, its geometry, its first corner in its draw order, its header's

@@ -40,7 +40,7 @@ export type Deformed = {
   world: MatrixElements
   mesh: DeformedMesh
   shape: RecordShape
-  reach: { joints: ArrayLike<number>; targets: ArrayLike<number> }
+  reach: { joints: ArrayLike<number>; targets: ArrayLike<number>; still?: ArrayLike<number> }
   /** The record of a track of the animation banks (`bankTracks.ts`), no placement's: it skins in
    *  both frames, and the GPU writes its two palettes every image (`bankWgsl.ts`). */
   readonly track?: true

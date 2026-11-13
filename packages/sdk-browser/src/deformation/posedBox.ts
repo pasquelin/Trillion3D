@@ -92,6 +92,30 @@ export function posedBallBox(
   return true
 }
 
+/**
+ * The box a skin's vertices lie in under the palette at `at` (`posedBallBox`, over `reach.joints`)
+ * joined with the box of those no joint moves (`reach.still`, the compiler's `lo.xyz, hi.xyz`, `[]`
+ * for none: the blend leaves a vertex whose weights total zero where it lies, in no joint's ball —
+ * `drawn_balls`), written at `out[o..o+6]`. Returns false, `out` untouched, where it bounds
+ * nothing: no `still` — a record older than it, whose vertices of no weight are not known —, one
+ * that is not a box of finite bounds, or no posed box.
+ */
+export function posedSkinBox(
+  palette: ArrayLike<number>,
+  at: number,
+  joints: number,
+  reach: { joints: ArrayLike<number>; still?: ArrayLike<number> },
+  out: Float32Array,
+  o = 0,
+) {
+  const still = reach.still
+  if (!still || (still.length !== 0 && still.length !== 6)) return false
+  for (let k = 0; k < still.length; k++) if (!Number.isFinite(still[k])) return false
+  if (!posedBallBox(palette, at, joints, reach.joints, out, o)) return false
+  if (still.length) joinBox(out, o, still, 0)
+  return true
+}
+
 /** Joins box `b` (at `bo`) into box `a` (at `ao`), each `lo.xyz, hi.xyz`. */
 export function joinBox(a: Float32Array, ao: number, b: ArrayLike<number>, bo: number) {
   for (let k = 0; k < 3; k++) {

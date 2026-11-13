@@ -1,10 +1,10 @@
 //! A run-time cut of a skin says how far its deformation moves it as the compiler says it of a
 //! compiled primitive (`Reach`): every vertex its pages decode lies in the ball of each joint that
-//! moves it, where the balls of its rest positions miss some; each target's radius is its largest
-//! displacement.
+//! moves it, where the balls of its rest positions miss some, or in the box of those no joint
+//! moves; each target's radius is its largest displacement.
 use super::*;
 use crate::testing::outside_balls;
-use trillion3d_page_codec::cut::reach::joint_balls;
+use trillion3d_page_codec::cut::reach::{joint_balls, Balls};
 use trillion3d_page_codec::encode::deformation::MorphTarget;
 
 /// A displaced grid of `n × n` quads, each vertex moved by a joint of its own at full weight — a
@@ -50,9 +50,37 @@ fn a_skinned_cut_bounds_every_decoded_vertex_by_the_balls_of_its_joints() {
     let rows = (&joints[..], &weights[..], deformation.influences);
     let rest = joint_balls(&positions, vertices, |v| v as usize, rows);
     assert!(outside_balls(pages(), &rest) > 0, "a vertex the grid moved off its ball");
-    assert_eq!(outside_balls(pages(), &cut.reach.joints), 0);
+    assert_eq!(outside_balls(pages(), &cut.reach.balls), 0);
+    assert_eq!(cut.reach.balls.still, None, "every vertex weighs a joint");
     let most = (positions.len() / 3 - 1) as f32 * 0.001;
     assert_eq!(cut.reach.targets, [f64::from(most)]);
-    let still = grid_cut(12, true, false).reach;
-    assert!(still.joints.is_empty() && still.targets.is_empty());
+    let fixed = grid_cut(12, true, false).reach;
+    assert!(fixed.balls == Balls::default() && fixed.targets.is_empty());
+}
+
+// Behaviour: the blend leaves a vertex whose weights total zero where it lies, in no joint's ball:
+// the cut's box of such vertices holds each where its page decodes it.
+#[test]
+fn a_skinned_cut_bounds_every_vertex_no_weight_moves_by_its_still_box() {
+    let (positions, indices, mut deformation) = skinned(12);
+    let (_, weights) = deformation.skin.as_mut().expect("a skin");
+    for row in weights.chunks_mut(4).step_by(5) {
+        row[0] = 0.0;
+    }
+    let drawn = Drawn {
+        indices: &indices,
+        positions: &positions,
+        attributes: &[],
+        deformation: &deformation,
+        ordered: false,
+        levels: true,
+    };
+    let cut = cut(&drawn).expect("cut");
+    let pages = || cut.pages.iter().map(|page| &page.page.bytes[..]);
+    let joints = Balls {
+        joints: cut.reach.balls.joints.clone(),
+        still: None,
+    };
+    assert!(outside_balls(pages(), &joints) > 0, "a vertex in no ball");
+    assert_eq!(outside_balls(pages(), &cut.reach.balls), 0);
 }
