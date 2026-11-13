@@ -31,3 +31,15 @@ test('two materials on one profile share its row, which lasts while either wears
   dispose(b)
   assert.equal(holdSubsurfaceProfile(a, undefined), 0, 'no profile: the default skin')
 })
+
+test("a record's hook run twice gives its row back once: the other wearer keeps it", () => {
+  const [a, b] = [record(), record()]
+  const skin = { meanFreePathDistance: 0.44 }
+  const row = holdSubsurfaceProfile(a, skin)
+  holdSubsurfaceProfile(b, skin)
+  dispose(a)
+  dispose(a)
+  assert.equal(registeredSubsurfaceProfiles().profiles[row - 1].meanFreePathDistance, 0.44)
+  assert.equal(holdSubsurfaceProfile(record(), skin), row, 'still the row of the one wearing it')
+  dispose(b)
+})
