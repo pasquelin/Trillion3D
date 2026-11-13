@@ -92,3 +92,43 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   assert.equal(classes.counts.size + cardClasses.counts.size, 0, 'their classes let go')
   assert.equal(casterClocks.counts.size, 0, 'and the clocks of the casters that left the pool')
 })
+
+// Load at best: a page whose bytes never come is flagged so beside its residency, where the cut
+// reads it (`PageResidency.refused`): a root among them holds its sibling roots back no longer.
+test('a page given up for good is flagged as the journal names it, noted for the cut and told; taken back, unflagged', () => {
+  const pages = [page('lost', {})]
+  const clusters = createClusterState(pages, undefined, () => -1)
+  const refused = new Set<string>(),
+    told: number[] = []
+  const residency = createClusterResidency({
+    ...{ clusters, packedPages: pages, roots: [{ pages }], cacheReady: () => true },
+    follower: { sync() {}, dirty: false },
+    target: () => ({
+      device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
+      buffer: { size: CLUSTER_INFO_BYTES } as GPUBuffer,
+      infoShift: new Uint32Array(1),
+      placement: { baseOfRoot: new Int32Array([0]), packedCount: 1 },
+      measure() {},
+    }),
+    write: () => ({ words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0, clocks: 0 }),
+    ...{ classes: createPresentClasses(), drawnClasses: createPresentClasses() },
+    ...{ cardClasses: createPresentClasses(), displacedClasses: createPresentClasses() },
+    ...{ casterClocks: createPresentClasses(), onResidenceChange() {} },
+    refused: (rec) => refused.has(rec.url),
+    onRefused: (at) => void told.push(at),
+  })
+  const named = () => {
+    clusters.touchPage(0)
+    residency.sync()
+    return [...clusters.residencyChanges.pages]
+  }
+  refused.add('lost')
+  assert.deepEqual(named(), [0], 'noted for the cut')
+  assert.deepEqual([clusters.refusedFlag(0), clusters.residency.refused?.(0)], [1, 1])
+  assert.deepEqual(told, [0], 'told: the rays read it again')
+  assert.deepEqual([...clusters.residentPages().pages], [0], 'a cut made anew reads it')
+  assert.deepEqual(named(), [], 'named again unmoved: nothing noted')
+  refused.delete('lost')
+  assert.deepEqual(named(), [0], 'taken back: noted')
+  assert.deepEqual([clusters.refusedFlag(0), told], [0, [0, 0]])
+})

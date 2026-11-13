@@ -13,14 +13,23 @@ import { createWebgpuResidencyQueue } from '../../geometry/residency/queue.ts'
 import { createPageParents } from '../../geometry/selection/pageParents.ts'
 import { createGroupClosure } from '../../geometry/cut/groupClosure.ts'
 import { acceptPage, dropPage } from '../io/pageApi.ts'
-import { geometryFailedAhead, readGeometryAhead } from '../../geometry/rows/page/pageSlots.ts'
+import {
+  geometryFailedAhead,
+  pageAddress,
+  readGeometryAhead,
+} from '../../geometry/rows/page/pageSlots.ts'
 import { markWebgpuLost } from '../io/lost.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The clusters' residency: the residency follower, the writer of cluster records and the pass
- *  that brings them level with the pool (`../../geometry/clusters/clusterResidency.ts`). */
-export function createClusterSyncFor(rt: WebgpuPagesCore) {
+ *  that brings them level with the pool (`../../geometry/clusters/clusterResidency.ts`), each page
+ *  it names read given up for good or not as the streaming has it (`residency.refused`) — a ray's
+ *  record reading it again once it moved. */
+export function createClusterSyncFor(
+  rt: WebgpuPagesCore,
+  residency: Pick<ReturnType<typeof createWebgpuResidencyQueue>, 'refused'>,
+) {
   const { run, gpu } = rt,
     { clusters, packedPages } = rt.layout
   const follower = createResidencyFollower({
@@ -73,12 +82,24 @@ export function createClusterSyncFor(rt: WebgpuPagesCore) {
     casterClocks: rt.vis.casterClocks,
     // Origin of the resource change: the page enters residency or leaves it.
     onResidenceChange: () => run.gate.resourcesChanged(CAUSE.pageResidence),
+    refused: residency.refused,
+    onRefused: (page) => rt.rays?.moved(page),
   })
 }
 
+/** `pages` given up for good, or taken back (`residency.refuse`): each packed rank of each named to
+ *  the clusters' pass, which reads the refusal where it is true and flags it for the cut and the
+ *  rays (`createClusterSyncFor`); the next image reads it. */
+function refusalMoved(rt: WebgpuPagesCore, pages: readonly PageRec[]) {
+  const { clusters } = rt.layout
+  for (const page of pages) clusters.instances.each(pageAddress(page), clusters.touchPage)
+  rt.run.gate.resourcesChanged(CAUSE.pageResidence)
+}
+
 /** The bootstrap cover: the pages read before the first cut. One it cannot read or load leaves the
- *  cover (`leaveRootCover`), is never streamed again (`residency.refuse`), and its geometry is said
- *  by name (`onContentRefused`): the session draws the rest. */
+ *  cover (`leaveRootCover`), is given up for good (`residency.refuse`) — never streamed again, and
+ *  no root waits for it in the cut —, and its geometry is said by name (`onContentRefused`): the
+ *  session draws the rest. */
 export function createBootstrapFor(
   rt: WebgpuPagesCore,
   hasBytes: (rec: PageRec) => boolean,
@@ -180,6 +201,7 @@ export function createResidencyFor(
     read,
     invalid,
     coverRank: coverRankOf(context),
+    refusalMoved: (pages) => refusalMoved(rt, pages),
     signal: context.signal,
     markLost: (error) => markWebgpuLost(rt, { reason: 'residency', message: String(error) }),
     traceEnabled: diag.traceEnabled,

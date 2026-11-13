@@ -21,7 +21,7 @@ import {
 } from './worldRoots.fixture.ts'
 import { createPageStreamer } from '../streaming/pageStreamer.ts'
 import { createPageCache } from '../streaming/pageCache.ts'
-import { createWorldBundles } from './worldBundles.ts'
+import { createWorldBundles, type BundleMove } from './worldBundles.ts'
 import type { PageQueue } from '../streaming/types.ts'
 
 type Dag = ReturnType<typeof worldRootsDag>
@@ -205,13 +205,13 @@ test('a watcher is told each bundle as the cells start or stop holding it', () =
   // Cell 0 holds bundles 1 and 3, cell 1 bundles 2 and 3 (`worldRootsFixture`).
   const { bundles, hold, stop } = bundlesOf()
   hold(0)
-  const told: [number, boolean][] = []
-  const unwatch = bundles.watch((bundle, held) => void told.push([bundle, held]))
+  const told: [number, BundleMove][] = []
+  const unwatch = bundles.watch((bundle, move) => void told.push([bundle, move]))
   assert.deepEqual(
     told,
     [
-      [1, true],
-      [3, true],
+      [1, 'held'],
+      [3, 'held'],
     ],
     'what is held already, first',
   )
@@ -219,10 +219,10 @@ test('a watcher is told each bundle as the cells start or stop holding it', () =
   bundles.release(0)
   bundles.release(1)
   assert.deepEqual(told.slice(2), [
-    [2, true],
-    [1, false],
-    [2, false],
-    [3, false],
+    [2, 'held'],
+    [1, 'released'],
+    [2, 'released'],
+    [3, 'released'],
   ])
   unwatch()
   hold(0)
@@ -230,28 +230,58 @@ test('a watcher is told each bundle as the cells start or stop holding it', () =
   stop.abort()
 })
 
-test("a hold refused for good takes its bundles' roots out at once, its cell still held", async () => {
-  const { bundles } = bundlesOf()
-  const refusing = {
+/** A session's queue whose reads are refused for good while `refusing.now`, and land after. */
+function refusingQueue() {
+  const refusing = { now: true }
+  const queue = {
     signal: new AbortController().signal,
     admit: () => {},
     pin: () => {},
+    unpin: () => {},
     readBytes: async () => {
-      throw new Error('PAGE_STREAM_FAILED: refused for good')
+      if (refusing.now) throw new Error('PAGE_STREAM_FAILED: refused for good')
+      return new Uint8Array(4)
     },
   } as unknown as PageQueue
-  bundles.bind(refusing)
-  const told: [number, boolean][] = []
-  bundles.watch((bundle, held) => void told.push([bundle, held]))
+  return { queue, refusing }
+}
+
+/** The bundles `told` names as `move`, ascending. */
+const toldAs = (told: [number, BundleMove][], move: BundleMove) =>
+  told
+    .filter(([, was]) => was === move)
+    .map(([bundle]) => bundle)
+    .sort()
+
+test("a hold refused for good gives its bundles' roots up at once — told failed, never released —, its cell still held", async () => {
+  const { bundles } = bundlesOf()
+  bundles.bind(refusingQueue().queue)
+  const told: [number, BundleMove][] = []
+  bundles.watch((bundle, move) => void told.push([bundle, move]))
   await assert.rejects(bundles.hold(0), /PAGE_STREAM_FAILED/)
-  assert.deepEqual(
-    told
-      .filter(([, held]) => !held)
-      .map(([bundle]) => bundle)
-      .sort(),
-    [1, 3],
-  )
+  assert.deepEqual(toldAs(told, 'failed'), [1, 3])
+  assert.deepEqual(toldAs(told, 'released'), [], 'a failure is no release')
   assert.deepEqual(bundles.held(), [], 'no root that can never load stays followed')
+  const late: [number, BundleMove][] = []
+  bundles.watch((bundle, move) => void late.push([bundle, move]))
+  assert.deepEqual(toldAs(late, 'failed'), [1, 3], 'a watcher come later hears it failed')
   bundles.release(0)
   assert.equal(told.length, 4, 'its leave tells nothing more')
+})
+
+test('a bundle refused for good, held anew by a cell, is told held again: its read, landing now, is waited for', async () => {
+  const { bundles } = bundlesOf()
+  const { queue, refusing } = refusingQueue()
+  bundles.bind(queue)
+  const told: [number, BundleMove][] = []
+  bundles.watch((bundle, move) => void told.push([bundle, move]))
+  await assert.rejects(bundles.hold(0), /PAGE_STREAM_FAILED/)
+  bundles.release(0)
+  refusing.now = false
+  await bundles.hold(0)
+  assert.deepEqual(told.slice(4), [
+    [1, 'held'],
+    [3, 'held'],
+  ])
+  assert.deepEqual(bundles.held(), [1, 3], 'followed again, its roots loading')
 })

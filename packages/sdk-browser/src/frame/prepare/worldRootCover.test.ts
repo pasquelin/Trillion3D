@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { coverHeldRoots, withWorldRoot } from './worldRoot.ts'
 import { placed, scene } from './worldRoot.fixture.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'
 
 test("a held cell's roots gain a holder while it holds them, until the backend ends", async (t) => {
   const { context, hold, opaque } = await scene(t)
@@ -22,7 +23,12 @@ test("a held cell's roots gain a holder while it holds them, until the backend e
     ...{ context, layout: { selectionRoots }, signal: ends.signal },
     run: { gate: { resourcesChanged: () => woken++ } },
   }
-  coverHeldRoots(rt as unknown as Parameters<typeof coverHeldRoots>[0], { holdCover })
+  const refused: boolean[] = []
+  coverHeldRoots(
+    rt as unknown as Parameters<typeof coverHeldRoots>[0],
+    { holdCover },
+    { refuse: (_pages, value) => void refused.push(value) },
+  )
   // Cell 0 holds root pages 1 and 3 (the table's `hlod`): every cluster of each joins the cover with
   // its cell — bundle 1's HLOD 1 root, and bundle 3's three level 0 clusters beside it.
   const copiesOf = (bundle: number) =>
@@ -49,4 +55,38 @@ test("a held cell's roots gain a holder while it holds them, until the backend e
   hold.release(0)
   await hold.hold(0)
   assert.equal(told.length, 8, 'nothing followed past the end')
+  assert.ok(
+    refused.every((value) => !value),
+    'a bundle held is never given up: only taken back',
+  )
+})
+
+// Load at best: a bundle whose read is refused for good leaves the cover and is given up, so the
+// readable roots of its cell's actor draw without its own; a cell holding it anew takes it back.
+test('a bundle refused for good leaves the cover and is given up; held anew, it is taken back', () => {
+  let tell = (_bundle: number, _move: BundleMove) => {}
+  const world = {
+    watch: (watcher: typeof tell) => ((tell = watcher), () => {}),
+    held: () => [],
+  }
+  const pages = [{ url: 'r0' }, { url: 'r1' }] as unknown as PageRec[]
+  const root = { hlod: {}, pagesOf: (bundle: number) => (bundle === 5 ? pages : []) }
+  const rt = {
+    ...{ context: { worldRoots: world }, layout: { selectionRoots: [root] } },
+    ...{ signal: new AbortController().signal, run: { gate: { resourcesChanged() {} } } },
+  }
+  const covered: boolean[] = [],
+    refused: boolean[] = []
+  coverHeldRoots(
+    rt as unknown as Parameters<typeof coverHeldRoots>[0],
+    { holdCover: (_pages, held) => void covered.push(held) },
+    { refuse: (given, value) => void refused.push(given === pages && value) },
+  )
+  for (const move of ['held', 'failed', 'held', 'released'] as const) tell(5, move)
+  assert.deepEqual(covered, [true, false, true, false], 'in the cover while held, out once failed')
+  assert.deepEqual(
+    refused,
+    [false, true, false],
+    'given up once failed, taken back once held anew; a release gives nothing up',
+  )
 })

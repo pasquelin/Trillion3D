@@ -10,7 +10,7 @@ import {
   type ViewReadbacks,
 } from './queueState.ts'
 import { followDepartures, loadCover, start, victims } from './queueStarts.ts'
-import { hostPages, paceFrame, pumpOn } from './queueInstalls.ts'
+import { hostPages, paceFrame, pumpOn, refuseUnit } from './queueInstalls.ts'
 
 /**
  * THE STREAMING OF THE GEOMETRY POOL, once per update — an update a frame, the views' readbacks
@@ -74,11 +74,13 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
      *  them (`./queueInstalls.ts`). */
     hostPages: () => hostPages(s),
     /** `pages` given up for good — the root cover's that its opening could not read
-     *  (`../../frame/loop/bootstrap.ts`): their streaming pages are never started, as one whose
-     *  bytes failed for good is not, so no image waits for them. */
-    refuse(pages: readonly PageRec[]) {
+     *  (`../../frame/loop/bootstrap.ts`), an HLOD bundle whose read was given up
+     *  (`../../frame/prepare/worldRoot.ts`) —: their streaming pages are never started, as one
+     *  whose bytes failed for good is not, so no image waits for them; or taken back (`value`
+     *  false), a cell holding that bundle anew. Who reads the refusal is told (`refuseUnit`). */
+    refuse(pages: readonly PageRec[], value = true) {
       const { tracking } = s.o
-      for (const page of pages) s.refused.add(tracking.units.of(tracking.keyOf(page)))
+      for (const page of pages) refuseUnit(s, tracking.units.of(tracking.keyOf(page)), value)
     },
     /** Whether `page`'s streaming page was given up for good (`refuse`, its bytes failed). */
     refused: (page: PageRec) => s.refused.has(s.o.tracking.units.of(s.o.tracking.keyOf(page))),
