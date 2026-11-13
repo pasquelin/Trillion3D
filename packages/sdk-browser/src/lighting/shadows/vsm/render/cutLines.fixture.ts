@@ -21,7 +21,7 @@ export function scopeAt(code: string, line: number) {
     /@\w+(?:\([^()]*\))?/g,
     ' ',
   )
-  const frames: { names: Set<string>; returns?: boolean }[] = [
+  const frames: { names: Set<string>; returns?: boolean; fn?: string }[] = [
     { names: new Set(topLevelNames(code)) },
   ]
   let chunk = ''
@@ -37,10 +37,11 @@ export function scopeAt(code: string, line: number) {
     if (c === '}') frames.pop()
     else {
       // A function's parameters are its body's names.
-      const header = /\bfn\s+\w+\s*\(([^)]*)\)\s*(->)?[^{]*$/.exec(chunk)
+      const header = /\bfn\s+(\w+)\s*\(([^)]*)\)\s*(->)?[^{]*$/.exec(chunk)
       frames.push({
-        names: new Set(header ? [...header[1].matchAll(/(\w+)\s*:/g)].map((m) => m[1]) : []),
-        returns: header ? !!header[2] : frames.at(-1)!.returns,
+        names: new Set(header ? [...header[2].matchAll(/(\w+)\s*:/g)].map((m) => m[1]) : []),
+        returns: header ? !!header[3] : frames.at(-1)!.returns,
+        fn: header ? header[1] : frames.at(-1)!.fn,
       })
     }
     chunk = ''
@@ -49,7 +50,62 @@ export function scopeAt(code: string, line: number) {
   return {
     names: new Set(frames.flatMap((frame) => [...frame.names])),
     returns: frames.at(-1)!.returns,
+    fn: frames.at(-1)!.fn,
   }
+}
+
+/** The functions of `text` (comments out): by name, whether an attribute makes it an entry, and
+ *  where its body opens and closes. */
+function functionsOf(text: string) {
+  const found = new Map<string, { entry: boolean; open: number; close: number }>()
+  for (const m of text.matchAll(/((?:@\w+(?:\([^()]*\))?\s*)*)\bfn\s+(\w+)\s*\(/g)) {
+    const open = text.indexOf('{', m.index)
+    let depth = 0,
+      close = text.length
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === '{') depth++
+      else if (text[i] === '}' && --depth === 0) {
+        close = i
+        break
+      }
+    }
+    found.set(m[2], { entry: /@(?:compute|vertex|fragment)\b/.test(m[1]), open, close })
+  }
+  return found
+}
+
+/**
+ * Whether a cut in function `name` ends its kernel's work for the threads that reach it: `name` is
+ * an entry, or every call of it is the last statement of its caller's body, a function that does
+ * so in turn. A helper whose caller goes on after the call — stores, sums, another slice — ends no
+ * kernel: its variant would return to work the cut does not stop, and the dissection's steps, each
+ * a cut less the one before, would book that work to the wrong one or twice.
+ */
+export function endsKernel(code: string, name: string, seen = new Set<string>()): boolean {
+  const text = withoutComments(code)
+  const functions = functionsOf(text)
+  const own = functions.get(name)
+  if (!own) return false
+  if (own.entry) return true
+  if (seen.has(name)) return false
+  seen.add(name)
+  const calls = [...text.matchAll(new RegExp(`(?<![\\w.])(?<!\\bfn\\s+)${name}\\s*\\(`, 'g'))]
+  return (
+    calls.length > 0 &&
+    calls.every((call) => {
+      const caller = [...functions].find(([, f]) => call.index > f.open && call.index < f.close)
+      if (!caller) return false
+      // The call's statement ends at the first `;` outside its parentheses.
+      let depth = 0,
+        end = call.index
+      for (; end < caller[1].close; end++) {
+        if (text[end] === '(') depth++
+        else if (text[end] === ')') depth--
+        else if (text[end] === ';' && depth === 0) break
+      }
+      return !text.slice(end + 1, caller[1].close).trim() && endsKernel(code, caller[0], seen)
+    })
+  )
 }
 
 /** The names a statement uses: neither a member after a dot nor a word of the language. */
@@ -62,7 +118,9 @@ const usedIn = (statement: string) =>
  *  names, its braces and its return go. */
 export function cutFault(code: string, cut: Cut) {
   const scope = scopeAt(code, cut.line)
-  if (scope.returns === undefined) return `${cut.name}: outside a function`
+  if (scope.returns === undefined || !scope.fn) return `${cut.name}: outside a function`
+  if (!endsKernel(code, scope.fn))
+    return `${cut.name}: in ${scope.fn}, whose caller goes on after the call`
   const unknown = usedIn(`${cut.keep} ${cut.value}`).filter((name) => !scope.names.has(name))
   if (unknown.length) return `${cut.name}: ${unknown.join(', ')} not in scope`
   const variant = cutAt(code, cut.name)
