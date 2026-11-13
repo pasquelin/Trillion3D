@@ -45,8 +45,11 @@ export type ReflectionFrame = {
   /** The engine's index of the frame, which the noise of the view turns with (`ReflectionView.temporal`: `y` modulo eight, `z` as it is): zero when absent. */
   frameIndex?: number
   /** Whether the image is still — its camera where it stood, nothing in it moved — as the velocity stage measured it (`imageStill`,
-   *  `ReflectionView.temporal.w`): not when absent. */
+   *  `ReflectionView.temporal.w`'s lowest bit): not when absent. */
   still?: boolean
+  /** Whether something in the image moves by itself — a placement, a deformation, an offset that reads a clock — as the velocity
+   *  stage measured it (`imageMovers`; `ReflectionView.temporal.w`'s second bit set where nothing does): it may when absent. */
+  movers?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
   /** The centimetres a texel of a card may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface cache's
@@ -285,7 +288,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     temporal[0] = frame.turn ?? 0
     temporal[1] = (frame.frameIndex ?? 0) % NOISE_FRAMES
     temporal[2] = frame.frameIndex ?? 0
-    temporal[3] = frame.still ? 1 : 0
+    temporal[3] = (frame.still ? 1 : 0) | (frame.still || frame.movers === false ? 2 : 0)
     staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
     staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
     staged[REFLECTION_VIEW_AT.jitter + 2] = held.jitter[0]

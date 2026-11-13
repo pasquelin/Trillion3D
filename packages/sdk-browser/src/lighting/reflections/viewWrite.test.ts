@@ -150,13 +150,20 @@ test('the tile jitter turns with the engine’s frame index itself, not the peri
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 2], 14)
 })
 
-test('the view says whether the image is still, the velocity stage’s word: one still, none in motion or unsaid', () => {
+test('the view says whether the image is still and whether anything in it moves by itself, the velocity stage’s words: a bit each, none unsaid', () => {
   const { sent, write, held, frame } = stillView({ still: true })
   write(frame, held)
-  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 1)
+  // Still, so nothing moves by itself: both bits.
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 3)
   frame.still = false
   write(frame, held)
-  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'in motion, movers unsaid: they may move')
+  frame.movers = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 2, 'the camera alone moved')
+  frame.movers = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'something moves by itself')
   const unsaid = stillView({})
   unsaid.write(unsaid.frame, unsaid.held)
   assert.equal(unsaid.sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
