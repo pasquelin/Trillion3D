@@ -1,12 +1,14 @@
 use super::climb::{Assembly, Role};
 use crate::dag::assembly::{Parent, RootCover};
 use crate::dag::DagStrategy;
+use crate::geometry_page::deform::drawn_balls;
 use crate::hlod::chain::SourceCover;
 use crate::ray_tracing::{primitive_tree, PrimitiveTree, Traced};
 use crate::*;
 use paged::{page_dag, Collider, Paged};
 use read::{read_dag, Read};
 use trillion3d_page_codec::bits::grid::PageGrid;
+use trillion3d_page_codec::encode::deformation::Deformation;
 mod paged;
 mod read;
 pub(crate) struct DagResult {
@@ -37,9 +39,15 @@ pub(crate) struct DagResult {
     /// The tree its coarse cut is traced through (`ray_tracing`), none when the cut holds no
     /// triangle.
     pub ray_tracing: Option<PrimitiveTree>,
+    /// Each joint's ball over the vertices its pages decode (`geometry_page::deform::drawn_balls`),
+    /// which its reach publishes; none without a skin.
+    pub joint_balls: Vec<[f64; 4]>,
 }
 /// What a primitive's DAG is built under.
-pub(crate) struct DagInputs {
+pub(crate) struct DagInputs<'a> {
+    /// The deformation its pages carry (`encode_page`), whose joints' balls are measured over
+    /// what the pages decode (`drawn_balls`).
+    pub deformation: &'a Deformation,
     /// What the merged layers take of its source, none when none does: a blended primitive's
     /// source cover merges into the world's HLOD as any (`SourceCover::of`), with the LODs it
     /// names (`Lods::of`).
@@ -79,11 +87,12 @@ pub(crate) type EncodePage<'e> = &'e (dyn Fn(
 impl DagResult {
     /// What the stages of a primitive's DAG leave, with the roots it keeps for the assemblies that
     /// place it (`cover`), the group that replaces each instance's root (`parents`) and the stage
-    /// milliseconds (`timings`), and the tree of its cut (`ray_tracing`).
+    /// milliseconds (`timings`), the tree of its cut (`ray_tracing`) and its joints' balls
+    /// (`joint_balls`).
     fn of(
         (read, paged): (Read, Paged),
         (cover, parents): (Option<RootCover>, Vec<Option<Parent>>),
-        ray_tracing: Option<PrimitiveTree>,
+        (ray_tracing, joint_balls): (Option<PrimitiveTree>, Vec<[f64; 4]>),
         timings: Value,
     ) -> Self {
         Self {
@@ -101,6 +110,7 @@ impl DagResult {
             cover,
             parents,
             ray_tracing,
+            joint_balls,
         }
     }
 }
@@ -111,7 +121,7 @@ impl DagResult {
 pub(crate) fn build_dag_primitive(
     o: &Options,
     (pos, carried, index_values): (&[f32], &[&encode::Attribute], &[u32]),
-    inputs: DagInputs,
+    inputs: DagInputs<'_>,
     assembly: Assembly<'_>,
     encode_packed: EncodePage<'_>,
 ) -> Result<DagResult> {
@@ -154,17 +164,22 @@ pub(crate) fn build_dag_primitive(
     let ray_tracing = primitive_tree(pos, &carried, &built.clusters, inputs.traced)?;
     laps.lap("rayTracingMs");
     let to_page = (read.grid, inputs.root_pages, inputs.scale, collider);
+    // Every vertex at the position its pages decode it to: what the culling boxes and the joints'
+    // balls are measured over.
+    let decoded = read.grid.decoded(pos);
     let paged = page_dag(
         (o, &mut laps),
-        (&built, pos, &carried),
+        (&built, (pos, &decoded), &carried),
         to_page,
         encode_packed,
     )?;
+    let origin = (built.grown.as_ref()).map_or(&[][..], |grown| grown.origin.as_slice());
+    let balls = drawn_balls(inputs.deformation, &built.clusters, &decoded, origin);
     laps.lap("reportMs");
     Ok(DagResult::of(
         (read, paged),
         (cover, parents),
-        ray_tracing,
+        (ray_tracing, balls),
         laps.report(),
     ))
 }

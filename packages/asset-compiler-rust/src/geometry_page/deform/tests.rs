@@ -1,4 +1,6 @@
-//! A skinned, morphed page written by the compiler reads back through the shared decoder.
+//! A skinned, morphed page written by the compiler reads back through the shared decoder; the
+//! joints' balls hold what its pages decode (`balls.rs`).
+mod balls;
 
 use super::declare_soft;
 use super::reach::reach;
@@ -59,7 +61,10 @@ fn soft_ids_survive_welding_permutation_and_reduction_origins() {
     declare_soft(&mut deformation, &source, 0, &POSITIONS).expect("soft mapping");
     // The declared kind reaches the manifest: the runtime draws a cloth on both faces.
     assert_eq!(deformation.soft_source, Some("cloth"));
-    assert_eq!(reach(&deformation, &POSITIONS)["softKind"], "cloth");
+    assert_eq!(reach(&deformation, &[])["softKind"], "cloth");
+    // Its simulation's vertices, the four positions welded to three, and no ball.
+    assert_eq!(reach(&deformation, &[])["softVertices"], 3);
+    assert_eq!(reach(&deformation, &[])["joints"], serde_json::json!([]));
     let mut positions = POSITIONS.to_vec();
     // A reduction's new point follows source vertex 2's displacement, not its absolute position.
     positions.extend([0.25, 1.0, 0.0]);
@@ -121,7 +126,7 @@ fn all_influences_and_float_weights_survive_large_joint_separation() {
     let page = encode_deformed(&[0, 1, 2], &POSITIONS[..9], &[], (&half, &[]), grid()).unwrap();
     let decoded = trillion3d_page_codec::decode(&page.bytes, 1 << 24).unwrap();
     assert_eq!(decoded.attribute(13).unwrap()[1] * 1000.0, 500.0);
-    let reach = reach(&half, &POSITIONS[..9]);
+    let reach = reach(&half, &[]);
     let delta = decoded.attribute(14).unwrap();
     let radius =
         trillion3d_math::vector::vecn::length([0, 1, 2].map(|axis| f64::from(delta[axis])));
