@@ -189,6 +189,8 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
     return undefined
   }
   const made = layerMotionOf(rt, device)
+  // Drawn once an image: a second ask neither clears the target nor writes the table again.
+  if (made.worldsAt === run.frame) return undefined
   const target = targetOf(rt, made)
   if (!target) return undefined
   const items = blendState.blendGpu

@@ -207,7 +207,8 @@ export type BlendRuns = {
  * first (`composeTranslucency`). Virtual-texture feedback is opened by `feedbackAttachment`, which
  * alone knows whether a pass of the frame already wrote it; the function says whether it opened a
  * pass. `key`, the frame's lights' key (`directLightResources`, resolved here when not given), picks
- * the program (`createForwardVariants`).
+ * the program (`createForwardVariants`). `motion`: the draw is the one whose translucency the temporal
+ * pass reads, which alone draws the layers' motion (`drawLayerMotion`).
  */
 export function drawBlendPass(
   rt: WebgpuPagesRuntime,
@@ -215,6 +216,7 @@ export function drawBlendPass(
   encoder: GPUCommandEncoder,
   key?: Partial<ContractKey>,
   views: DrawViews = ALL_VIEWS,
+  motion = false,
 ): boolean {
   const { gpu, blendState } = rt,
     filter = gpu.displayFilter?.active ? gpu.displayFilter : undefined
@@ -256,7 +258,7 @@ export function drawBlendPass(
   )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
-  encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
+  if (motion) encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
   if (target.apart) {
     encoded += layReducedFeedback(rt, device, encoder)
     selectReduced(encoder, rt, false)

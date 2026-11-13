@@ -138,12 +138,14 @@ export function layerMotionScene(
   } as unknown as WebgpuPagesRuntime
   blendState.lighting = blendLightResources(rt)
 
-  /** The table the pass wrote this image, its floats: none where it wrote none. */
-  const tableWritten = (from: number) => {
-    const write = kit.writes
+  /** The writes of the items' table since the write `from`. */
+  const tableWrites = (from: number) =>
+    kit.writes
       .slice(from)
       .filter(({ buffer }) => (buffer as { label?: string }).label === 'Trillion3D layers motion items')
-      .at(-1)
+  /** The last table the pass wrote since the write `from`, its floats: none where it wrote none. */
+  const tableWritten = (from: number) => {
+    const write = tableWrites(from).at(-1)
     return write && new Float32Array(Uint8Array.from(write.data as Uint8Array).buffer)
   }
 
@@ -152,16 +154,16 @@ export function layerMotionScene(
     kit,
     items,
     /** Draws the next image's layers with `views`, the velocity stage finding it `still` or not, as
-     *  many times as `draws` says: the passes each draw began, the drawIndirect offsets of each, the
-     *  table written and whether the temporal pass follows the layers' motion. The temporal pass then
-     *  keeps the image as the history's. */
-    image(views: DrawViews = COLOUR_ONLY, still = false, draws = 1) {
+     *  many times as `draws` says, each the draw the temporal pass reads where `motion`: the
+     *  drawIndirect offsets of each pass begun, the last table written and whether the temporal pass
+     *  follows the layers' motion. The temporal pass then keeps the image as the history's. */
+    image(views: DrawViews = COLOUR_ONLY, still = false, draws = 1, motion = true) {
       rt.run.frame++
       velocity.still = still
       const passes = kit.passes.length,
         writes = kit.writes.length
       for (let k = 0; k < draws; k++)
-        drawBlendPass(rt, kit.device, kit.device.createCommandEncoder(), undefined, views)
+        drawBlendPass(rt, kit.device, kit.device.createCommandEncoder(), undefined, views, motion)
       const drawn = kit.passes.slice(passes)
       const offsets = (label: string) =>
         drawn
@@ -171,6 +173,7 @@ export function layerMotionScene(
         motionPasses: offsets(BLEND_LAYER_MOTION_PASS),
         colourPasses: offsets(TRANSPARENTS_PASS),
         table: tableWritten(writes),
+        tables: tableWrites(writes).length,
         followed: layerMotionThisImage(rt) !== undefined,
       }
       temporal.seen = rt.run.frame
