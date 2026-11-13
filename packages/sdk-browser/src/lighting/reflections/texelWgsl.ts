@@ -72,6 +72,7 @@ fn reflectionToneScale()->f32{return select(0.0,view.preExposure.x/reflectionVie
 fn reflectionDenoised(c:vec3f)->vec3f{return c/(1.0+luminance(c)*reflectionToneScale());}
 fn reflectionLinear(d:vec3f)->vec3f{return d/max(1.0-luminance(d)*reflectionToneScale(),REFLECTION_EPSILON);}
 /** The images a history of a lobe of roughness \`rough\` holds at most where it does not follow what a mirror shows (\`temporalMostImages\`):
- *  the setting's \`frames\`, lerped down to two as the roughness falls under \`REFLECTION_MIRROR_ROUGHNESS\`. */
-fn reflectionMaxFrames(frames:f32,rough:f32)->f32{return mix(2.0,frames,saturate(rough/REFLECTION_MIRROR_ROUGHNESS));}`,
+ *  the setting's \`frames\`, lerped down to two as the roughness falls under \`REFLECTION_MIRROR_ROUGHNESS\` — never past the setting's: a
+ *  setting of one image holds one. */
+fn reflectionMaxFrames(frames:f32,rough:f32)->f32{return mix(min(2.0,frames),frames,saturate(rough/REFLECTION_MIRROR_ROUGHNESS));}`,
 )
