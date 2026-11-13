@@ -25,7 +25,6 @@ import {
   delayOf,
   FRAME_MARGIN_MS,
   holds,
-  PRESENT_MS,
   stay,
   type Schedule,
 } from './framePaceLaw.ts'
@@ -38,8 +37,7 @@ const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / p
 
 /**
  * THE LOOP'S AUTOMATIC FRAME PACE: frames begun `spacing` refreshes apart, any real number from 1 —
- * the frames' cost and its present over the refresh, a run's margin at its end —, on the whole
- * refreshes the display's ticks
+ * the frames' cost and a margin over the refresh —, on the whole refreshes the display's ticks
  * fall on, spread as evenly as they allow: `floor` and `ceil` of the spacing in the evenest order
  * (each frame carries what its whole interval left of the spacing to the next, `ahead`; 2.25 is
  * 2, 2, 2, 3 in turn), as many images a second as the cost allows where a whole number of
@@ -119,8 +117,8 @@ export function createFramePace() {
     /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
      *  waits for them to read neither for the sample time (`turned`). */
     stirred: -Infinity,
-    /** Whether the schedule in force, with no margin, no longer holds the reading raised by its
-     *  present and its noise (`repace`): every image's cost is then timed (`timesEvery`). */
+    /** Whether the schedule in force, with no margin, no longer holds the reading raised by the
+     *  margin and its noise (`repace`): every image's cost is then timed (`timesEvery`). */
     dense: false,
     coming: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The reading moved by its noise, either way (`turned`), then the costs to come raised by it
@@ -150,7 +148,7 @@ export const wantsCosts = (p: FramePace) =>
   p.spacing > 1 || p.late || p.frames.sums[WORK] > 0 || p.frames.sums[SLIP] > 0
 
 /** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
- *  with less room over its reading than its present and the reading's noise (`dense`) — a fraction
+ *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
  *  whose chain spends its margin on its presents, a schedule kept in its band. A rise its costs
  *  would show half a second apart shows its images late before it is read: 37 ms at 120 Hz is
  *  4.56 refreshes at delay 5, the frame after a short interval 0.25 ms to spare. */
@@ -315,10 +313,9 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   // several refreshes, at once: the frame it would wait for would be as far apart as the delay it
   // leaves, a pause at the slowest, which the pace never spaces.
   if (waits) p.ahead = Math.max(p.ahead, by + 1 - p.spacing)
-  // The schedule taken, with no margin, against the reading raised by what an image is given beside
-  // its work — its present — and its noise: a rise filed one image in twelve would take that room
-  // before it is read (`timesEvery`).
-  p.dense = !holds(p, shift(reading, PRESENT_MS + noise, p.moved), period, p.slotted, held)
+  // The schedule taken, with no margin, against the reading raised by the margin and its noise: a
+  // rise filed one image in twelve would take that room before it is read (`timesEvery`).
+  p.dense = !holds(p, shift(reading, FRAME_MARGIN_MS + noise, p.moved), period, p.slotted, held)
 }
 
 /** The reading carried by the rise the costs read to the last frame begun before the next cost is
