@@ -7,6 +7,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { stampCause, type WhyRecord } from '../../diagnostic/why/record.ts'
 import {
   breakView,
+  cutView,
   enterFrame,
   gateState,
   held,
@@ -95,6 +96,9 @@ export function createFrameGateCore(holdValues: number, why?: WhyRecord) {
      *  `hold` its own (`breakHeldFrame`): that hold alone breaks, and that view's image alone
      *  names `cause`. */
     breakView: (cause: number, hold?: ViewHold) => breakView(core, cause, hold),
+    /** Cuts the drawn view as a camera cut does: its histories dropped at its next image
+     *  (`cutView`). */
+    cutView: () => cutView(core),
     /** Keeps the frame the drawn view has just produced (`keepWebgpuFrame`), with the causes
      *  stamped so far: its next image names those stamped after. */
     keep: () => core.own.hold.keep(revisions, why?.bumps ?? 0),

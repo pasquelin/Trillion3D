@@ -24,6 +24,7 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import type { MeshEdges, MeshEdgesOptions } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import { resolveMeshEdges } from './meshEdgesOption.ts'
+import type { ImageSequences } from '../../frame/render/imageSequences.ts'
 
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's
@@ -249,6 +250,23 @@ const diagnosticFrameHandle = (state: DiagnosticState) => ({
     state.freeze = frozen
     state.explorer()?.freezeCut(frozen)
     state.invalidate()
+  },
+  /** The indices the main view's next image draws from, read between two frames: what has
+   *  arrived, the clocks, the noise's and the jitter's ranks (`ImageSequences`); `null` before the
+   *  world's session opened. Two runs of one sequence of frames on a fixed time step draw one
+   *  image only where they agree. */
+  sequences(): ImageSequences | null {
+    return state.explorer()?.imageSequences() ?? null
+  },
+  /** Restarts the main view's image sequences as its first image finds them — the view cut, its
+   *  histories dropped, the noise counted from its next image (`restartImageSequences`) —, so
+   *  runs that reached one view by loadings of other lengths draw on one phase from there. A
+   *  world on a fixed time step alone (`WorldOptions.fixedTimeStep`): refused by name on the wall
+   *  clock (`SEQUENCES_NOT_FIXED`) and before its session opened (`SEQUENCES_NO_SESSION`). */
+  restartSequences() {
+    const session = state.explorer()
+    if (!session) throw new Error('SEQUENCES_NO_SESSION: the world has no session open')
+    session.restartSequences()
   },
   /** What the main view's next image computes, and where, in world metres: its cut's clusters
    *  by level and state, the shadow pages each light maps, the reflections' rays, the lights

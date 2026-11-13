@@ -56,6 +56,17 @@ export function createExplorerDiagnosticApi(inputs: Inputs) {
       check()
       engine.freezeCut(frozen)
     },
+    /** The indices the main view's next image draws from (`ImageSequences`). */
+    imageSequences() {
+      check()
+      return engine.imageSequences()
+    },
+    /** Restarts the main view's image sequences, on a fixed time step alone
+     *  (`restartImageSequences`). */
+    restartSequences() {
+      check()
+      engine.restartSequences()
+    },
     /** Shows one HLOD cell's stand-in whatever its distance, alone or over the rest, from the next
      *  frame on, or none (`null`): `view` as `world.diagnostic.hlodCell` takes it
      *  (`../geometry/hlod/hlodSolo.ts`), refused as it is. */

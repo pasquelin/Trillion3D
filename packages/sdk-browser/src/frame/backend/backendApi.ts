@@ -19,6 +19,7 @@ import {
 } from './state/persistentView.ts'
 import { captureImage, drawnCamera, rasterView, syncResident } from '../io/hostApi.ts'
 import { freezeWebgpuCut } from '../render/cutFreeze.ts'
+import { imageSequences, restartImageSequences } from '../render/imageSequences.ts'
 import { pendingUrls, retainedRanks } from '../io/hostLists.ts'
 import { acceptPage, dropPage } from '../io/pageApi.ts'
 import { createArrivalSpecs } from '../../geometry/integration/arrivalSpecs.ts'
@@ -56,7 +57,13 @@ import { claimWebgpuDevice, markWebgpuLost, stopped } from '../io/lost.ts'
 import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigin.ts'
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
-import { holdsWebgpuFrame, pendingWebgpuFrame, skipsWebgpuFrame } from '../loop/interactiveFrame.ts'
+import {
+  beginsAfterUpdate,
+  drawsAfterUpdate,
+  holdsWebgpuFrame,
+  pendingWebgpuFrame,
+  skipsWebgpuFrame,
+} from '../loop/interactiveFrame.ts'
 import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
@@ -231,9 +238,13 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     feedbackAbSpatial: async () => (await views()).feedbackAbSpatial(rt),
     inspectFrame: async () => (await views()).inspectFrame(rt),
     freezeCut: (frozen) => freezeWebgpuCut(rt, frozen),
+    imageSequences: () => imageSequences(rt),
+    restartSequences: () => restartImageSequences(rt),
     pendingFrame: () => pendingWebgpuFrame(rt),
     holdsFrame: () => holdsWebgpuFrame(rt),
     skipsFrame: () => skipsWebgpuFrame(rt),
+    drawsAfterUpdate: () => drawsAfterUpdate(rt),
+    beginsAfterUpdate: () => beginsAfterUpdate(rt),
     initialLoad: () => run.initialLoad,
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),

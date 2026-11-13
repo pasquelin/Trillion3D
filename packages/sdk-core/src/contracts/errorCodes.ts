@@ -89,7 +89,7 @@ const ENGINE_ERROR_CODES = [
     'CAPTURE_SIZE',
   ],
   ['INVALID_MODULE_OPTION', 'MODULE_MISSING'],
-  ['INVALID_FIXED_TIME_STEP'],
+  ['INVALID_FIXED_TIME_STEP', 'SEQUENCES_NOT_FIXED'],
   ['INVALID_SEQUENCE'],
   ['PARTICLE_BURST'],
   // Thrown by the engine, with codes of their own.
