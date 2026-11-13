@@ -29,9 +29,12 @@ fn dilatedVector(n:vec2i)->vec2f{
 )
 
 /** How far apart, in render pixels on an axis, the layers' own motion must be from the scene's
- *  behind them for a pixel to follow it: a 64th, past the motion's rounding in the vectors' codec
- *  and in the layers' half floats at the speeds where it matters. */
+ *  behind them for a pixel to follow it: a 64th, past the motion's rounding in the vectors' codec,
+ *  or — faster — the step of the half float the layers' motion is stored in at that speed, `2^-10` of
+ *  it (`LAYER_APART_SHARE`): a layer moving with the scene behind it is never told apart by its
+ *  store's rounding. */
 export const LAYER_APART = 1 / 64
+export const LAYER_APART_SHARE = 2 ** -10
 
 /**
  * THE VECTOR A PIXEL'S HISTORY FOLLOWS (`followedVector`) at render texel `n`, read by the passes
@@ -44,7 +47,8 @@ export const LAYER_APART = 1 / 64
  *   the pixel's own; its vector is the dilated one there (`dilatedVector`);
  * - where the layers' light holds more than half of the pixel's perceptual luma
  *   (`translucencyRatio`) and the nearest layer over it drew a motion of its own more than
- *   `LAYER_APART` from the scene's (`layerMotionAt`), the history follows the layer (`layered`);
+ *   `LAYER_APART` (or its store's step, `LAYER_APART_SHARE`) from the scene's (`layerMotionAt`), the
+ *   history follows the layer (`layered`);
  *   where the layer's light holds less, it follows the scene and the layer's motion is told apart
  *   (`astray`: the shading rejection reads the light the layers add sharp there, and lifts no clamp
  *   by its share); where the layers' pass could not tell the layer's motion — a deformed or offset
@@ -84,7 +88,8 @@ fn followedVector(n:vec2i)->TaaFollowed{
   // A motion the layers' pass could not tell — a deformed or offset layer, a particle, which draws
   // none —, or no layer at all: the scene's, as on a still image.
   if(own.z==0.0){return TaaFollowed(behind,seen,false,false);}
-  if(any(abs(pixelVelocity(own.xy-behind))>vec2f(${wgslF32(LAYER_APART)}))){
+  let apart=max(vec2f(${wgslF32(LAYER_APART)}),abs(pixelVelocity(own.xy))*${wgslF32(LAYER_APART_SHARE)});
+  if(any(abs(pixelVelocity(own.xy-behind))>apart)){
    let holds=layersShareAt(n)>0.5;
    return TaaFollowed(select(behind,own.xy,holds),seen,holds,!holds);
   }
