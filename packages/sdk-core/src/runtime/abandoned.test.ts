@@ -3,7 +3,7 @@
 // makes an error that holds the frames it was made on — a world's dispose, and what it closed over.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ABANDONED, SESSION_CLOSED } from './abandoned.ts'
+import { ABANDONED, SESSION_CLOSED_REASON } from './abandoned.ts'
 import { collectUntil } from './collect.fixture.ts'
 
 /** A signal aborted by a closing call over `world`, kept; and `world`, held weakly. */
@@ -25,6 +25,6 @@ test('a signal its owner let go, kept, holds nothing of the call that let it go'
 })
 
 test('the reasons are one each, an AbortError the callers read as an abort', () => {
-  for (const reason of [ABANDONED, SESSION_CLOSED]) assert.equal(reason.name, 'AbortError')
-  assert.equal(SESSION_CLOSED.message, 'The session closed')
+  for (const reason of [ABANDONED, SESSION_CLOSED_REASON]) assert.equal(reason.name, 'AbortError')
+  assert.equal(SESSION_CLOSED_REASON.message, 'The session closed')
 })

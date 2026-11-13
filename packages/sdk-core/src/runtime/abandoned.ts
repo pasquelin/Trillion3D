@@ -10,4 +10,4 @@
 export const ABANDONED = new DOMException('Abandoned: its owner let it go', 'AbortError')
 
 /** What a closed session was reading or waiting for. */
-export const SESSION_CLOSED = new DOMException('The session closed', 'AbortError')
+export const SESSION_CLOSED_REASON = new DOMException('The session closed', 'AbortError')
