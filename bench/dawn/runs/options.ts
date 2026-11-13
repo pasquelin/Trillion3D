@@ -14,6 +14,7 @@ import {
   GHOST_OPTIONS,
   ghostMode,
   ghostScenario,
+  readAnchorAsk,
   readStride,
 } from './ghostOptions.ts'
 import { namesOverride, readOverride } from './worldOverride.ts'
@@ -168,6 +169,8 @@ export function benchOptions(args = process.argv.slice(2)) {
     ghostTighten: values['ghost-tighten'],
     /** The display intervals a live ghost play's world lives a frame (`--step-ms`, `readStride`). */
     ghostStride: readStride(values['step-ms'], ghost),
+    /** Whether the run writes its path's anchor again from its references (`--ghost-anchor write`). */
+    ghostAnchorWrite: readAnchorAsk(values['ghost-anchor'], ghost),
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
     timeoutS: drawing

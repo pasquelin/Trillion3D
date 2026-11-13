@@ -108,6 +108,9 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     /** The formats of the engine's temporal textures as the middle play's segment left them. */
     taaFormats: mid.taaFormats ?? {},
     sameImages,
+    /** What the middle play drew at the segment's end (`../ghost/census.ts`): a frame time is
+     *  never read without it. */
+    census: mid.census,
   }
 }
 
