@@ -72,7 +72,10 @@ interface SunFog {
   readonly device: GPUDevice
   /** The view block (`SunFogView`), read by the pass that draws the texture and by the volume. */
   readonly viewBuffer: GPUBuffer
+  /** The programs of a plain material by whether it reads its map, those of a graph by its
+   *  compiled program, kept while it is — its graph's —, an edit's going with the graph. */
   readonly programs: Map<string, Program>
+  readonly graphs: WeakMap<object, Program>
   texture?: GPUTexture
   view?: GPUTextureView
   side: number
@@ -132,6 +135,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       }),
       next: { data: new Uint8Array(0), view: new Float32Array(SUN_FOG_VIEW_FLOATS) },
       programs: new Map(),
+      graphs: new WeakMap(),
       side: 0,
       givenBytes: 0,
       groupOf: [],
@@ -146,8 +150,8 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** The program of a material over the texture: its layout (the sun's block and the material's, the maps' where it reads any, the view), its pipeline. */
 function programOf(state: SunFog, p: StandaloneMaskProgram) {
-  const key = p.graph ? `graph|${p.graph.compiled.key}` : `plain|${p.mapped}`
-  let program = state.programs.get(key)
+  const key = p.graph ? 'graph' : `plain|${p.mapped}`
+  let program = p.graph ? state.graphs.get(p.graph) : state.programs.get(key)
   if (!program) {
     const { device } = state
     const label = `Trillion3D fog sun light function ${key}`
@@ -168,7 +172,9 @@ function programOf(state: SunFog, p: StandaloneMaskProgram) {
       device,
       fullscreenDescriptor(device, module, layout, 'sunTexel', targets, label),
     )
-    state.programs.set(key, (program = { layout, pipeline }))
+    program = { layout, pipeline }
+    if (p.graph) state.graphs.set(p.graph, program)
+    else state.programs.set(key, program)
   }
   return program
 }
