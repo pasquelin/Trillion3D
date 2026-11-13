@@ -199,7 +199,8 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): 
   rt.run.imageRevision = 1
   Object.assign(rt.diag, { diagnosticFailure: (code: string) => void failures.push(code) })
   if (pacer) rt.views.main.scale = pacer
-  stage.presenter.submitted()
+  // A run begins with its display written and on no canvas (`canvasRecord`'s `written`).
+  stage.presenter.submitted(stage.image)
   return {
     rt,
     stage,
@@ -260,8 +261,9 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.sampled = sampled(s, i)
   s.shots.push(shot)
   // Its composition: a display colour the canvas does not hold yet, put on the canvas with the
-  // frame's submit or at its slot, whose due the slot records (`presentDue`).
-  s.stage.presenter.submitted()
+  // frame's submit or at its slot, whose due the slot records (`presentDue`): the frame wrote the
+  // display the canvas showed, which then holds no image known (`written`).
+  s.stage.presenter.submitted(s.stage.image)
   rt.gpu.composedDisplay = s.stage.image
   const slot = waitsForSlot(rt)
   if (slot) shot.due = rt.run.presentDue
