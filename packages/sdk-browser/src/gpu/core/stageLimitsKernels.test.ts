@@ -245,7 +245,7 @@ test("every kernel of the screen probes fits WebGPU's default limits at the leve
     }
 })
 
-test("the screen probes' temporal pass binds the storage textures it bound before the young history — three, four with the integration reduced, six and seven with the short-range illumination —, the young history's filter two and its copy one", () => {
+test("the screen probes' temporal pass binds four storage textures, the integration reduced or not (its light's short memory written, a reduced integration's offsets read as sampled), seven with the short-range illumination, the young history's filter two and its copy one", () => {
   const storageTextures = (entries: readonly GPUBindGroupLayoutEntry[]) =>
     entries.filter((entry) => entry.storageTexture).length
   for (const bentNormal of [false, true])
@@ -253,7 +253,7 @@ test("the screen probes' temporal pass binds the storage textures it bound befor
       [false, true].flatMap((gi) =>
         [1, 2].map((integrate) => storageTextures(temporalEntries(bentNormal, integrate, gi))),
       ),
-      [3, 4, 6, 7],
+      [4, 4, 7, 7],
       `the bent normal ${bentNormal}`,
     )
   assert.equal(storageTextures(YOUNG_BINDINGS.entries), 2, 'the filtered words and the words set aside')
