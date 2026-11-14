@@ -62,7 +62,53 @@ const SP_PICKED = wgslBlock(
   `struct SpPicked{atlas:array<vec2u,4>,weights:vec4f,valid:bool,estimated:bool,}
 /** The least sum of the gentler plane's weights an estimate leans on (\`spPickProbes\`): over the denormals, whatever the device does with them. */
 const SP_ESTIMATE_LEAST:f32=1e-30;
+/** What the corners but one may hold of the weights' sum for the pixel to rest on that one alone (\`spLoneCorner\`): a 256th. */
+const SP_LONE_REST:f32=0.00390625;
+/** The points the image's surface is read at on the way from a pixel to the one probe it rests on (\`spOnSurfaceOnScreen\`), the probe's
+ *  own last, and the most that surface may move off the pixel's plane from one point to the next: two of the pixel's footprints a pixel
+ *  of the way, a surface turned under some 63° from the pixel's plane. */
+const SP_WAY_POINTS:u32=16u;
+const SP_WAY_SLOPE:f32=2.0;
 fn spCornerProbe(tile:vec2u)->SpProbe{return spReadProbe(tile);}
+/** The corner the weights \`w\` rest on alone — the others holding no more than \`SP_LONE_REST\` of their sum —, 4 where none does. */
+fn spLoneCorner(w:vec4f)->u32{
+ let sum=dot(w,vec4f(1.0));
+ let most=max(max(w.x,w.y),max(w.z,w.w));
+ if(!(sum>0.0)||sum-most>sum*SP_LONE_REST){return 4u;}
+ for(var corner=0u;corner<3u;corner++){if(w[corner]==most){return corner;}}
+ return 3u;
+}
+/**
+ * Whether the probe at the atlas place \`place\` stands on the surface of the pixel \`pixel\` (\`s\`) as the image shows it: the image's
+ * surface, read at \`SP_WAY_POINTS\` points along the way from the pixel to the probe's pixel (the probe's own point last), moves off the
+ * pixel's plane by no more from one point to the next than \`SP_WAY_SLOPE\` of the pixel's footprints a pixel of the way, and the way
+ * crosses no sky. A probe behind a step of the surface — a car's wheel under its bumper for a pixel of its rear face, a recess, an object
+ * behind — is not on it, however near its plane: the plane test (\`spInterpolation\`) weighs a distance to the plane, never the way to it.
+ */
+fn spOnSurfaceOnScreen(pixel:vec2u,s:SpSurface,place:vec2u)->bool{
+ let word=probePixels[spIndexOf(place)];
+ let here=vec2f(pixel);
+ let way=vec2f(f32(word&0xffffu),f32(word>>16u))-here;
+ let pixels=length(way);
+ if(pixels<1.0){return true;}
+ let footprint=distance(worldAt(here+vec2f(1.5,0.5),s.z),s.P);
+ let plane=dot(s.P,s.N);
+ let probe=dot(spReadProbe(place).P,s.N)-plane;
+ let most=SP_WAY_SLOPE*footprint*pixels/f32(SP_WAY_POINTS);
+ var before=0.0;
+ for(var k=1u;k<=SP_WAY_POINTS;k++){
+  var off=probe;
+  if(k<SP_WAY_POINTS){
+   let texel=floor(here+way*(f32(k)/f32(SP_WAY_POINTS)));
+   let z=hizOpaqueDepth(vec2i(texel));
+   if(!(z>0.0)){return false;}
+   off=dot(worldAt(texel+vec2f(0.5),z),s.N)-plane;
+  }
+  if(!(abs(off-before)<=most)){return false;}
+  before=off;
+ }
+ return true;
+}
 struct SpBest{place:vec2u,weight:vec2f,found:bool,}
 /** A corner whose weight falls under the minimum takes the best adaptive probe of its tile where one is better. */
 fn spAdaptiveCorner(tile:vec2u,pixel:vec2u,s:SpSurface,depth:f32,weight:f32)->SpBest{
@@ -98,6 +144,22 @@ fn spPickProbes(pixel:vec2u,offset:vec2f,s:SpSurface,depth:f32)->SpPicked{
   weights=fallback;
   valid=dot(weights,vec4f(1.0))>=SP_MIN_WEIGHT;
  }
+ // THE ONE PROBE THE WEIGHTS REST ON, NOT ON THE PIXEL'S SURFACE AS THE IMAGE SHOWS IT (\`spOnSurfaceOnScreen\`) — a car's wheel under its
+ // bumper, half weighed by the plane test for a pixel of its rear face 47 cm in front of it at 47 m, the three other corners on the road —:
+ // normalised, it was the pixel's whole light, a probe in the wheel's dark nook for an open face, black at the images the tile's jitter
+ // put it there. It is no reading of the pixel: the pixel is estimated from the probes round it, that one left out; read as before where
+ // no other round it stands on a lit surface. Any other pixel reads its probes as before, bit for bit.
+ var near=found.near;
+ let lone=select(4u,spLoneCorner(weights),valid&&!s.foliage);
+ if(lone<4u&&!spOnSurfaceOnScreen(pixel,s,atlas[lone])){
+  var others=near;
+  others[lone]=0.0;
+  if(dot(others,vec4f(1.0))>0.0){
+   valid=false;
+   near=others;
+   fallback[lone]=0.0;
+  }
+ }
  if(valid){return SpPicked(atlas,weights/max(dot(weights,vec4f(1.0)),SP_MIN_WEIGHT),true,false);}
  // THE PIXEL NO PROBE STANDS FOR — a small surface the tile's probes and its adaptive samples all missed, or one the adaptive probes'
  // room ran out for —: its light is estimated from the probes nearest its plane, the gentler plane's weights however little they weigh
@@ -105,7 +167,7 @@ fn spPickProbes(pixel:vec2u,offset:vec2f,s:SpSurface,depth:f32)->SpPicked{
  // lies too far off it for them, those on a lit surface by their place alone. Reading none, a pixel that held no history was written
  // zero: black at every image it was missed — a car's rear face black and speckled some images, grey others. Where no probe round it
  // stands on a lit surface it still reads none.
- weights=select(found.near,fallback,dot(fallback,vec4f(1.0))>=SP_ESTIMATE_LEAST);
+ weights=select(near,fallback,dot(fallback,vec4f(1.0))>=SP_ESTIMATE_LEAST);
  let sum=dot(weights,vec4f(1.0));
  valid=sum>0.0;
  return SpPicked(atlas,select(vec4f(0.0),weights/sum,valid),valid,valid);
