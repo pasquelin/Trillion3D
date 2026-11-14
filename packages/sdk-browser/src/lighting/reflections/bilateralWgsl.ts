@@ -43,7 +43,13 @@ import { HIT_LIGHT_WGSL } from './hitLighting/constants.ts'
  */
 export const REFLECTION_YOUNG_FILTER_WGSL = wgslBlock(
   'REFLECTION_YOUNG_FILTER_WGSL',
-  [reflectionBindingsWgsl(REFLECTION_GROUP), REFLECTION_TEXEL_WGSL, youngShare, youngRadius, youngTaps],
+  [
+    reflectionBindingsWgsl(REFLECTION_GROUP),
+    REFLECTION_TEXEL_WGSL,
+    youngShare,
+    youngRadius,
+    youngTaps,
+  ],
   `fn reflectionFilterTaps(share:f32,frames:f32)->u32{
  let least=reflectionView.taps.y;
  return select(least,youngTaps(f32(2u*least),f32(least),frames),share>0.0);
@@ -146,9 +152,14 @@ const BILATERAL_ENTRIES = [
  *  shadows, `rtSample`) or sends its paths on past a first bounce along normals the noise draws — a true mirror's one ray then carries
  *  per-image noise: its answer is not exact; in a module whose hits the cards light, never (the default, which the lit one replaces): the
  *  module holds no word of the hit lighting it does not run. */
-const BILATERAL_HIT_NOISY = wgslFn('bilateralHitNoisy', [], 'fn bilateralHitNoisy()->bool{return false;}', {
-  weak: true,
-})
+const BILATERAL_HIT_NOISY = wgslFn(
+  'bilateralHitNoisy',
+  [],
+  'fn bilateralHitNoisy()->bool{return false;}',
+  {
+    weak: true,
+  },
+)
 export const BILATERAL_HIT_NOISY_LIT = wgslFn(
   'bilateralHitNoisy',
   [HIT_LIGHT_WGSL],
