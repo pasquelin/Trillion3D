@@ -17,6 +17,7 @@ import type {
   RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import {
   boundedControl,
   RAGDOLL_CONTROLS,
@@ -47,6 +48,10 @@ export interface PartOwner {
   _posed(): void
   _collided(): void
 }
+
+/** The status bits that last for a rig's life whatever its mode: a part torn off, a joint broken
+ *  until the tuning makes it whole. */
+export const LASTING = RAGDOLL_STATUS.torn | RAGDOLL_STATUS.broken
 
 /** Whether part `k`'s bit is set in `bits`, a bit a part by rank as the simulation tells them
  *  (broken, torn): its first 32 parts. */
