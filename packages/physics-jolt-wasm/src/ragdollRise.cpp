@@ -55,18 +55,23 @@ bool through(const Rig &rig, int stage, const Leg &lead, Vec3 up) {
 /// Whether `rig` rises at this step for `act`: it moves on the ground (`movesLying`), not lain back.
 bool rises(const Rig &rig, const Act &act) { return movesLying(rig, act) && stageOf(act) != LAIN; }
 
-/// Each free arm of `rig` pressed straight down from its shoulder onto the ground `rise.hand` ahead
-/// of it, its elbow back and out — what pushes its trunk up off the ground —, its goal `share` of
-/// the way there from where its hand stands, its joints at `w` of what lifts `lift` of its weight on
-/// their bones.
-void armsDown(Rig &rig, float lift, float share, float w, Vec3 up) {
+/// Each free arm of `rig` brought onto the ground `rise.hand` ahead of its shoulder, then pressed
+/// straight down from its shoulder there, its elbow back and out — what pushes its trunk up off the
+/// ground —: its goal its hand just over the ground there, as a crawl's reaching hand's, `press` of
+/// the way from it to a whole arm under its shoulder — an arm left stretched out ahead along the
+/// ground would press at its whole length's lever, past what lifts the trunk —; `share` of the way
+/// there from where its hand stands, its joints at `w` of what lifts `lift` of its weight on their
+/// bones.
+void armsDown(Rig &rig, float lift, float share, float press, float w, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   Vec3 ahead = headWay(rig, up), right = rightNow(rig);
-  float farthest = rig.tuned[TUNE_AIM_FARTHEST];
+  float farthest = rig.tuned[TUNE_AIM_FARTHEST], ground = groundLain(rig, up);
   for (int s = 0; s < 2; ++s) {
     if (!armFree(rig, s)) continue;
     const Arm &arm = r.arms[s];
-    Vec3 tip = handTip(rig, arm), goal = shoulderOf(rig, arm, Pose::Loose) + ahead * rig.tuned[TUNE_RISE_HAND] - up * armReach(arm);
+    Vec3 plant = shoulderOf(rig, arm, Pose::Loose) + ahead * rig.tuned[TUNE_RISE_HAND];
+    Vec3 over = flat(plant, up) + up * (ground + rig.parts[endOf(arm)].radius);
+    Vec3 tip = handTip(rig, arm), goal = over + (plant - up * armReach(arm) - over) * press;
     armTo(rig, arm, tip + (goal - tip) * share, right * signOf(s) - ahead, Pose::Loose, farthest);
     bearArm(rig, arm, lift, w);
   }
@@ -181,13 +186,15 @@ void askRise(Rig &rig, Act &act, float w, float dt, Vec3 up) {
 /// it lies lower on (`lowerSide`); its leading leg the side named, else its right.
 void poseRise(Rig &rig, const Act &act, float w, Vec3 up) {
   if (!rises(rig, act)) return;
-  float share = w * smooth(sinceStage(act) / rig.tuned[TUNE_RISE_PACE]);
+  float paces = sinceStage(act) / rig.tuned[TUNE_RISE_PACE], share = w * smooth(paces);
   int lead = namedSide(act, 1), stage = stageOf(act);
   if (stage == TURN) return turnOver(rig, namedSide(act, lowerSide(rig, up)), share, up);
   // Each limb's share of its weight — each joint's motor no stronger.
   float lift = rig.tuned[TUNE_RISE_STRENGTH];
   holdTrunk(rig, w);
-  if (stage != UP) armsDown(rig, lift, share, w, up);
+  // Up on its arms, its hands come onto the ground over a pace, then press over another; on its
+  // hands already, they press.
+  if (stage != UP) armsDown(rig, lift, share, stage == PUSH ? smooth(paces - 1) : 1.0f, w, up);
   for (int s = 0; s < 2; ++s) legAt(rig, s, stage, s == lead, lift, share, w);
 }
 

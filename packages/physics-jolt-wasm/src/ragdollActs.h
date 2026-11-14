@@ -314,8 +314,10 @@
 //     its back its right) — its trunk turned `rise.twist` about
 //     its length that way (`bendTrunk`), the other knee drawn up `rise.kneel` and across, the other
 //     arm over its chest past its far shoulder —, till its pelvis's front is within `rise.prone` of
-//     straight down; PUSH, its hands pressed straight down from its shoulders `rise.hand` ahead of
-//     them, its legs straight, till its shoulders stand `rise.arms` over the ground; KNEES, its hips
+//     straight down; PUSH, its hands brought onto the ground `rise.hand` ahead of its shoulders over
+//     a pace — from wherever they lie, never pressed stretched out ahead, at their whole length's
+//     lever —, then pressed straight down from its shoulders over another, its legs straight, till
+//     its shoulders stand `rise.arms` over the ground; KNEES, its hips
 //     and knees folded `rise.kneel` under it, till its pelvis stands `rise.hips` up; FOOT, the
 //     leading leg's hip and knee `rise.lunge`, till that sole is down `rise.foot` ahead of its hip;
 //     UP, its hands off the ground, that hip and knee `rise.kneel`, the other hip straight, till its
