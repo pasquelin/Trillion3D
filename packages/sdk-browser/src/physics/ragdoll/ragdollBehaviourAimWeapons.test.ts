@@ -3,12 +3,20 @@
 // a weapon in each hand, each on its own point. Realism: a person aims a pistol at arm's length on
 // the eye line and a rifle from the shoulder, upright, the other hand under its fore-end, both
 // steady under the weapon's weight; with two pistols each hand takes its own target; aiming does
-// not unbalance the body.
+// not unbalance the body; floating, nothing bearing it, the weapon's weight turns the body.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { block, centreOf, HUMANOID, pointOf, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import {
+  block,
+  centreOf,
+  HUMANOID,
+  lineOf,
+  pointOf,
+  STEP,
+  tipOf,
+} from './ragdollBehaviour.fixture.ts'
 import { at, DEG, deg, n, placed, rankOf, tuned, wayTo } from './ragdollBehaviourBody.fixture.ts'
 import {
   aimBody,
@@ -147,21 +155,37 @@ test('one pistol named for both hands, aim(P1, -1) then aim(P2, 1): held once, b
   assert.ok(off <= 2 * DEG, `its muzzle line ${deg(off)} off the right hand's point at most`)
 })
 
-/** How far off the point a weightless body's pistol line may stand as it ends its aim, rad: its
- *  body floating where it stood; a pistol's 1 kg borne by its hand's hold alone sags it some 13°. */
-const WEIGHTLESS_OFF = 4 * DEG
+/** How far a floating body's chest may turn from upright as its bare arm aims, rad; how much
+ *  further a pistol's 1 kg at arm's length turns it, at least: the weight's some 7 N·m about their
+ *  centre, on some 12 kg·m², turns a free body some 2.7 rad over the aim's 3 s. */
+const BARE_TURN = 0.3
+const PISTOL_TURN = 1
 
-// What the body is asked to weigh is its own: the world's gravity still pulls what it holds.
-test("weightless, a pistol in its hand weighs as the world makes it: borne as the hand's own, its muzzle line stays on the point", async () => {
-  const body = await aimBody()
-  const { ragdoll, run } = body
-  ragdoll.act('weightless')
-  run.run(30)
-  const held = armed(body, 1, PISTOL)
-  const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
-  const point = eye.add(wayTo(Math.PI / 4, 0).multiplyScalar(FAR))
-  ragdoll.aim(point, 1)
-  run.run(Math.round(AIMED / STEP))
-  const off = muzzleOff(run.poses[held], PISTOL, point)
-  assert.ok(off <= WEIGHTLESS_OFF, `its muzzle line ${deg(off)} off the point at the end`)
+// What the body is asked to weigh is its own: the world's gravity still pulls what it holds, and a
+// body that floats has nothing to bear that weight against — its holds give it no turn of its whole
+// (`takeBack`): the weight turns the two about their centre, as a diver's held weight turns him.
+test("weightless, a pistol in its hand weighs as the world makes it: the floating body turns under it, the pistol's side down, where it aims bare upright", async () => {
+  /** The floating body aiming 45° aside, with the pistol or bare: its chest's most turn from
+   *  upright, and how far its up leans to its right at the end. */
+  const turned = async (pistol: boolean) => {
+    const body = await aimBody()
+    const { ragdoll, run } = body
+    ragdoll.act('weightless')
+    run.run(30)
+    if (pistol) armed(body, 1, PISTOL)
+    const chest = rankOf(ragdoll, 'chest')
+    const eye = centreOf(ragdoll, rankOf(ragdoll, 'head'))
+    ragdoll.aim(eye.add(wayTo(Math.PI / 4, 0).multiplyScalar(FAR)), 1)
+    let most = 0
+    run.run(Math.round(AIMED / STEP), () => {
+      most = Math.max(most, Math.acos(Math.min(1, lineOf(ragdoll, chest).y)))
+    })
+    return { most, right: lineOf(ragdoll, chest).x }
+  }
+  const [bare, held] = [await turned(false), await turned(true)]
+  assert.ok(bare.most <= BARE_TURN, `bare, its chest turned ${deg(bare.most)} from upright`)
+  assert.ok(
+    held.most >= bare.most + PISTOL_TURN && held.right > 0,
+    `with the pistol, its chest turned ${deg(held.most)}, its up ${n(held.right)} to its right`,
+  )
 })
