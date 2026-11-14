@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
-import { choose, delayOf, FRAME_MARGIN_MS } from './framePaceLaw.ts'
+import { choose, delayOf, FRAME_MARGIN_MS, holds } from './framePaceLaw.ts'
 
 /** Images a GPU time is filed after its frame's begin, as the engine's timer files them. */
 const LAG = 2
@@ -132,4 +132,16 @@ test('in a held band a frame begun after a long interval waits for the run behin
   choose(r, 1000 / 144, FRAME_MARGIN_MS, true, true, MOST, out)
   assert.equal(delayOf(out), 3)
   assert.ok(Math.abs(out.spacing - 1.584) < 0.001, `${out.spacing}: its work and margin`)
+})
+
+test('a schedule holds a cost with no margin only where each interval holds its work and its present: 1.305 refreshes at 144 Hz holds 8.6 ms, not 8.9', () => {
+  // 8.9 ms and a present of 0.25 are 1.318 refreshes: at 1.305 the device falls 0.09 ms behind at
+  // each image, past the ten intervals a run is checked over, till an image misses its refresh —
+  // a cost drifting up through 8.9 ms behind it, delay 3 kept, images shown at 4.
+  const reading = (gpu: number) => ({
+      ...{ work: gpu, gpuMean: gpu, gpu, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 },
+    }),
+    held = { spacing: 1.305, late: true }
+  assert.equal(holds(held, reading(8.6), 1000 / 144, true, true), true, '8.6 ms with room')
+  assert.equal(holds(held, reading(8.9), 1000 / 144, true, true), false, '8.9 ms and its present')
 })
