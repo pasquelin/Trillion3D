@@ -5,6 +5,7 @@ import { rootWorldBox } from '../../../../geometry/selection/rootWorld.ts'
 import { shadowRootAt, shadowRootCount } from '../../casters/shadowRoots.ts'
 import { MOBILITY_OFTEN_MOVING, MOBILITY_SHADOWLESS } from '../../mobilityBits.ts'
 import {
+  CascadeSphere,
   cascadeCount,
   cascadeSphereAt,
   createCascadeRange,
@@ -73,7 +74,7 @@ const view: Written<ViewCascadeSettings> = {
 const tan = { tanX: 0, tanY: 0 }
 const forward = new Float64Array(3)
 const sunCascades = createSunCascades()
-const sphere = { depth: 0, radius: 0 }
+const sphere = new CascadeSphere()
 const range = createCascadeRange()
 const lightFrame: { direction: readonly [number, number, number]; rotation: ArrayLike<number> } =
   frameRecord({ direction: [0, 0, 0], rotation: [] })

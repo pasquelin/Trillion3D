@@ -173,6 +173,14 @@ export function cascadeRange(
   return into
 }
 
+/** A cascade's bounding sphere as a record its reader keeps and writes again: its centre's depth along the view axis and its radius,
+ *  an instance of its own shape. An object written `{ depth, … }` shares the shape of every object whose first field is `depth` — a
+ *  decal scene's holds its depth view there —, its `depth` then held as any value, and each number written into it boxed. */
+export class CascadeSphere {
+  depth = 0
+  radius = 0
+}
+
 /** The sphere that bounds the slice of the view's frustum between depths `near` and `far` (`tanX`, `tanY` the tangents of its half fields), as its centre's depth along the view axis
  *  and its radius: the centre that makes the far and near corners equally far, held between the planes; the radius reaches the farthest corner, at least 1. */
 export function cascadeSphere(
@@ -180,7 +188,7 @@ export function cascadeSphere(
   far: number,
   tanX: number,
   tanY: number,
-  into = { depth: 0, radius: 0 },
+  into = new CascadeSphere(),
 ) {
   sphereRange.near = near
   sphereRange.far = far
@@ -204,7 +212,7 @@ export interface ViewTangents {
 export function cascadeSphereIn(
   range: { readonly near: number; readonly far: number },
   tan: ViewTangents,
-  into = { depth: 0, radius: 0 },
+  into = new CascadeSphere(),
 ) {
   const near = range.near
   const far = range.far
@@ -231,7 +239,7 @@ export function cascadeSphereOf(
   index: number,
   tanX: number,
   tanY: number,
-  into = { depth: 0, radius: 0 },
+  into = new CascadeSphere(),
   range = createCascadeRange(),
 ) {
   sphereTan.tanX = tanX
@@ -245,7 +253,7 @@ export function cascadeSphereAt(
   view: ViewCascadeSettings,
   index: number,
   tan: ViewTangents,
-  into = { depth: 0, radius: 0 },
+  into = new CascadeSphere(),
   range = createCascadeRange(),
 ) {
   cascadeRange(sun, view, index, range)
