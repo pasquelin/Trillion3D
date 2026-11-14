@@ -59,9 +59,10 @@ function flagsOf(wearing: readonly TracedRoot[]) {
 }
 
 /** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them; and what its
- *  trees and their flags were read at — the cut's list of roots and how many, the roots let go for good (`rootsLeft`, whose surface
- *  goes), the surfaces' writes (`surfacesRevision`). Asked again at the same, nothing a tree or its flags come from moved: the roots
- *  are not walked, nothing is made. */
+ *  trees and their flags were read at — the cut's list of roots and how many, the compactions of their ranks (`ranksEpoch`: a list
+ *  compacted in place holds other roots at the same count), the roots let go for good (`rootsLeft`, whose surface goes), the
+ *  surfaces' writes (`surfacesRevision`). Asked again at the same, nothing a tree or its flags come from moved: the roots are not
+ *  walked, nothing is made. */
 interface Held {
   readonly file: RayTracing | undefined
   /** The trees held and the flags each was written with. */
@@ -69,6 +70,7 @@ interface Held {
   readonly made: RayTracing | undefined
   roots: readonly unknown[]
   count: number
+  epoch: number
   left: number
   surfaces: number
 }
@@ -80,6 +82,7 @@ type Layout = Pick<WebgpuPagesRuntime, 'layout'>['layout']
 const readAt = (before: Held, layout: Layout) =>
   before.roots === layout.selectionRoots &&
   before.count === layout.selectionRoots.length &&
+  before.epoch === layout.ranksEpoch &&
   before.left === layout.rootsLeft &&
   before.surfaces === surfacesRevision()
 
@@ -87,6 +90,7 @@ const readAt = (before: Held, layout: Layout) =>
 function noteRead(record: Held, layout: Layout) {
   record.roots = layout.selectionRoots
   record.count = layout.selectionRoots.length
+  record.epoch = layout.ranksEpoch
   record.left = layout.rootsLeft
   record.surfaces = surfacesRevision()
 }
@@ -205,6 +209,7 @@ export function rayTracingOf(
     made,
     roots: layout.selectionRoots,
     count: 0,
+    epoch: 0,
     left: 0,
     surfaces: 0,
   }

@@ -99,6 +99,24 @@ test('the roots are walked again only where a tree or its flags may have moved: 
   assert.ok(reads > afterLeft, 'read again for a root appended')
 })
 
+// A compaction that lets roots go and an adoption that joins as many in the same step: the list,
+// its count and the roots let go read as they did, its roots others.
+test('a list compacted in place holds other roots at the same count: the structure is made again', () => {
+  const roots = [root(4, tree, surface('front'))]
+  const rt = scene(roots)
+  const layout = rt.layout as { ranksEpoch: number }
+  layout.ranksEpoch = 0
+  const made = rayTracingOf(rt)!
+  roots[0] = root(4, tree, surface('double'))
+  layout.ranksEpoch++
+  const again = rayTracingOf(rt)!
+  assert.notEqual(again, made)
+  assert.ok(
+    (again.records[2] & RAY_TRACING_FLAG_TWO_SIDED) !== 0,
+    'the flags of the root now there',
+  )
+})
+
 test('a primitive placed by two materials is double-sided and masked where one is, translucent where both are', () => {
   const [a, b] = [surface('front', true), surface('double', true)]
   const flags = (...worn: ReturnType<typeof surface>[]) =>
