@@ -38,16 +38,13 @@ bool bears(const RagdollPartState &part) { return part.leg >= 0 || ofTrunk(part)
 
 /// What the joint of `part` pulled it by over the last step, N·s: its constraint's impulse on the
 /// part (`jointPull`'s) less what pressed the part onto its parent's end — the push along the
-/// parent's bone, from its centre through the joint — and its own end onto the joint — the push
-/// along its own bone, from the joint through its centre —, which bone bears on bone: a knee landed
-/// on, an arm pushed against its hold, a braced arm's weight up into its shoulder tear no flesh.
+/// parent's bone, from its centre through the joint —, which bone bears on bone: a knee landed on,
+/// an arm pushed against its hold, tears no flesh.
 float pullOn(const RagdollPartState &part) {
   const SwingTwistConstraint &joint = *part.constraint;
-  Vec3 pull = joint.GetTotalLambdaPosition();
-  Vec3 parent = (joint.GetBody1()->GetRotation() * joint.GetConstraintToBody1Matrix().GetTranslation()).NormalizedOr(Vec3::sZero());
-  Vec3 own = -(joint.GetBody2()->GetRotation() * joint.GetConstraintToBody2Matrix().GetTranslation()).NormalizedOr(Vec3::sZero());
-  for (Vec3 bone : {parent, own}) pull -= std::max(pull.Dot(bone), 0.0f) * bone;
-  return pull.Length();
+  Vec3 impulse = joint.GetTotalLambdaPosition();
+  Vec3 bone = (joint.GetBody1()->GetRotation() * joint.GetConstraintToBody1Matrix().GetTranslation()).NormalizedOr(Vec3::sZero());
+  return (impulse - std::max(impulse.Dot(bone), 0.0f) * bone).Length();
 }
 
 }  // namespace
