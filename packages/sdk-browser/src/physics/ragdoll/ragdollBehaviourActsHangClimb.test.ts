@@ -250,8 +250,8 @@ test('a page’s weak grab let go of before it, the ladder’s grips are its own
 })
 
 /** A kick across its right shin, N·s, and the flesh it is asked to stand, MPa: its knee tears
- *  (`ragdollBehaviourActsMediaTear.test.ts`). */
-const KICK = 45
+ *  (`ragdollBehaviourActsMediaTear.test.ts`'s, measured there: 45 N·s tears nothing). */
+const KICK = 90
 const FLESH = 0.05
 
 test('a calf torn off on the ladder, it has no two legs to climb by: it lets go of the rungs, every part where a body can be', async () => {
