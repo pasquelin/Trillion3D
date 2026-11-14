@@ -9,6 +9,8 @@ import type { WebgpuResidencySets } from '../../residency/sets.ts'
 import type { WebgpuPagesCore } from '../../../frame/backend/runtime.ts'
 import type { WebgpuView } from '../../../frame/backend/state/view.ts'
 import { captureDrawn } from '../../../frame/view/viewTrade.ts'
+import { holdRanks } from '../../../placement/ranks/rankMap.ts'
+import { renumberPublication } from './publicationRanks.ts'
 import {
   NO_IDS,
   adoptAsideCut,
@@ -33,6 +35,8 @@ export function createWebgpuCutPublication(
 ) {
   const { run, views } = rt
   const p = publicationOf(rt, residencySets, closure)
+  // Every view's differences, the closure and the pending pages follow a compaction of the ranks.
+  holdRanks(rt.layout, 'publication', (map) => renumberPublication(p, map))
   const cutAdopter = cutAdopterOf(p)
   // Before the first readback the image asks the cache for the pinned cover and nothing else.
   // Read here and not retained: this publication's lifetime is that of the engine, and a list that

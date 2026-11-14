@@ -8,6 +8,7 @@ import { createSparseInts } from './sparseInts.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import { rootOfPacked } from '../selection/placements.ts'
+import { renumberRanks, renumberSparse, type RankMap } from '../../placement/ranks/rankMap.ts'
 
 /**
  * What the cache must hold for the cut to draw what it asks for: whole groups, closed upward.
@@ -156,6 +157,23 @@ function settleDelta(w: Walk) {
   touched.length = 0
 }
 
+/** `w` at the ranks a compaction gives (`../../placement/ranks/rankMap.ts`), between two images:
+ *  the groups and pages held at their new packed ranks, the difference last published too, and each
+ *  shared page list's holder at its new rank — those let go dropped, a page list being shared by
+ *  the placements of one source, which leave together. What a walk touches is empty between two. */
+function renumberWalk(w: Walk, { roots, packed }: RankMap) {
+  renumberSparse(w.heldGroups, packed)
+  renumberSparse(w.heldPages, packed)
+  const { delta } = w
+  delta.enteredCount = renumberRanks(delta.entered, packed, delta.enteredCount)
+  delta.exitedCount = renumberRanks(delta.exited, packed, delta.exitedCount)
+  for (const [pages, rank] of w.holder) {
+    const now = roots.of(rank)
+    if (now < 0) w.holder.delete(pages)
+    else w.holder.set(pages, now)
+  }
+}
+
 /**
  * Every table is sparse (`./sparseInts.ts`): it holds the groups and pages the cut closes over,
  * never the placements' catalogue (#483 rule 6). A placement's pages are packed contiguously from
@@ -211,5 +229,8 @@ export function createGroupClosure(
       enterAll(w, cut.exited, cut.exitedCount, -1)
       settleDelta(w)
     },
+    /** Follows a compaction of the session's ranks (`renumberWalk`), the pages of the roots it lets
+     *  go left first, through `apply`, by the cut that holds them. */
+    renumber: (map: RankMap) => renumberWalk(w, map),
   })
 }

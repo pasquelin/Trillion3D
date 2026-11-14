@@ -129,18 +129,32 @@ export function compactList<T>(list: T[], r: Renumbering) {
 }
 
 /** `ranks`, `count` of them, each renumbered in place by `r`, those let go dropped: an increasing
- *  list stays increasing. Returns how many stay. */
+ *  list stays increasing. `beside`, an entry a rank of theirs — a record list beside its packed
+ *  ranks —, follows them, cut to the entries that stay. Returns how many stay. */
 export function renumberRanks(
   ranks: { [k: number]: number; length: number },
   r: Renumbering,
   count = ranks.length,
+  beside?: unknown[],
 ) {
   let kept = 0
   for (let k = 0; k < count; k++) {
     const now = r.of(ranks[k])
-    if (now >= 0) ranks[kept++] = now
+    if (now < 0) continue
+    if (beside) beside[kept] = beside[k]
+    ranks[kept++] = now
   }
+  if (beside) beside.length = kept
   return kept
+}
+
+/** The first `count` of `ranks` that `r` keeps, as they are, in their order, where it lets one go:
+ *  the list a difference lets the others leave by, as any rank leaves it
+ *  (`../../geometry/cut/adoption/publicationRanks.ts`); none where it keeps them all. */
+export function keptRanks(ranks: ArrayLike<number>, count: number, r: Renumbering) {
+  const kept: number[] = []
+  for (let k = 0; k < count; k++) if (r.of(ranks[k]) >= 0) kept.push(ranks[k])
+  return kept.length < count ? kept : undefined
 }
 
 /** `map`, keyed by rank, its keys renumbered by `r`, those let go dropped. */
