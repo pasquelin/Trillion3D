@@ -35,8 +35,9 @@ import {
   type Schedule,
 } from './framePaceLaw.ts'
 
-/** A reading of nothing yet (`Reading`), one for each the pace keeps. */
-const unread = (): Reading => ({
+/** A reading of nothing yet (`Reading`), one for each the pace keeps — and the device account's
+ *  of a loop's own ring (`loop/interactiveFrame.ts` `ownCosts`). */
+export const unread = (): Reading => ({
   work: 0,
   gpuMean: 0,
   gpu: 0,
