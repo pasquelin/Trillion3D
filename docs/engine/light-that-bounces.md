@@ -483,6 +483,13 @@ where its layer moves by nothing of its own, `frontStillAt`), the history its te
 (`temporalHeld`): a grazing facade's pixel, a rough frame under one image's jitter and the glass under
 the next's, lost the glass's history at every image the frame came round; the last pass reflects it
 as a pixel with none (no filter run). +1 depth, vector and history load at those pixels alone.
+The front surface hands its history on so too where it reflects nothing at the pixel this image —
+the jitter put the pixel on a tower's mullion beside the pane it showed the image before —, its place
+told by the opaque surface's point there, the front layer holding none: a pixel on a mullion's edge,
+on the pane one image in two, read its history back from none every time it came back to the pane,
+never past a count of one or two — the readback's `glass-pixel` of `stillRun200` (#1598) —, where it
+now grows as at a standing view. The last pass reads no history of a neighbour with no surface's
+normal (the front absent there, `bilateralTop`): its depth is none.
 The front surface stands where no see-through surface moves by itself (`layerMovers`, the view's
 third bit of `ReflectionView.temporal.w`): no transparent item's pose moved this image (the walk of
 the poses stamps the image, `posesMovedAt`, sky surfaces aside, as does a whole write of the
