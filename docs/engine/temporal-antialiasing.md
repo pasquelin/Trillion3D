@@ -457,9 +457,12 @@ cap interval — the display's refresh unless the page caps its frames — or th
 (`frame/scale/scaleAim.ts`): where the history's cost at the floor (each frame's time brought there
 by its area) passes the refresh's target, the fewest whole refreshes whose target holds it, never
 more than the slowest that shows 30 images a second (4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165); a
-faster aim only where the images' cost as drawn leaves a tenth of its target free, an image's time
-falling with its area only in part. The loop begins its frames that many refreshes apart and the
-pace slots their images; the scale rises to the most the aim holds.
+faster aim only where the floor's cost leaves a tenth of its target free. Each frame's time is
+brought to the floor by its scale's ratio to the power the history's times go as (the slope of
+their logarithms on those of their scales, within 0 and 2, learnt where the scales spread 5 % and
+kept where they do not; 2, the area, at first): an image's shadows, fields and geometry fall with
+none of its area. The loop begins its frames that many refreshes apart and the pace slots their
+images; the scale rises to the most the aim holds.
 
 The scale never follows the camera: a view whose camera stands is drawn at the scale the controller
 holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`). A switch at the stop

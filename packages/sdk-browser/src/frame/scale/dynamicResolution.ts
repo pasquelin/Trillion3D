@@ -306,22 +306,64 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   h.next[b] = clamp(clamp(next, min, m.top), MIN_FRACTION, MAX_FRACTION)
 }
 
-/** The GPU time the render scale's history reads, ms, weighed as the browse weighs its frames
- *  (`dynamicResolutionFrameWeightExponent` a frame back), into `into`: at the bounds' floor
- *  (`floorMs`), each frame's time brought there by the square of the ratio of the scales — the area
- *  drawn, as the fit's own square root says —, and as drawn (`drawnMs`); NaN with none. What the
- *  render scale's aim is judged on (`scaleAim.ts`). Fields only: a frame boxes no number. */
-export function floorCost(
-  h: DynamicResolution,
-  f: Fraction,
-  into: { floorMs: number; drawnMs: number },
-) {
+/** The least spread of the history's scales, the standard deviation of their logarithms, over which
+ *  it reads how its GPU time follows the scale (`learnExponent`): 5 %, past a frame's noise. */
+const EXPONENT_SPREAD = 0.05
+
+/** What the history is read into (`weighCosts`): how its GPU time follows the scale, the power of
+ *  the scale it goes as (`exponent`: 2 the area alone, 0 none of it), learnt where the history spans
+ *  scales and kept where it does not; and its time at the bounds' floor, ms. */
+type CostReading = { exponent: number; floorMs: number }
+
+/**
+ * The power of the scale the GPU time of the render scale's history goes as, into `into.exponent`:
+ * the slope of the logarithms of its times on those of its scales, weighed as the browse weighs
+ * its frames, within 0 and 2 — the area, as the fit's own square root says, or less, an image's
+ * shadows, fields and geometry falling with none of it. Kept as it stood where the history's scales
+ * spread under `EXPONENT_SPREAD`: one scale says nothing of another.
+ */
+function learnExponent(h: DynamicResolution, f: Fraction, size: number, into: CostReading) {
+  const from = RENDER_SCALE * h.capacity,
+    decay = f.rules.dynamicResolutionFrameWeightExponent
+  let w = 0,
+    sx = 0,
+    sy = 0,
+    sxx = 0,
+    sxy = 0,
+    weight = 1
+  for (let back = 0; back < size; back++) {
+    const slot = (h.newest - back + h.capacity) % h.capacity,
+      ms = h.gpuMs[from + slot],
+      at = h.fractions[from + slot]
+    if (!(ms > 0) || !(at > 0)) continue
+    const x = Math.log(at),
+      y = Math.log(ms)
+    w += weight
+    sx += weight * x
+    sy += weight * y
+    sxx += weight * x * x
+    sxy += weight * x * y
+    weight *= decay
+  }
+  if (!(w > 0)) return
+  const spread = sxx / w - (sx / w) * (sx / w)
+  if (!(spread >= EXPONENT_SPREAD * EXPONENT_SPREAD)) return
+  into.exponent = clamp((sxy / w - (sx / w) * (sy / w)) / spread, 0, 2)
+}
+
+/** The GPU time the render scale's history reads at the bounds' floor, ms, into `into.floorMs`:
+ *  each frame's time brought there by its scale's ratio to it to the power the history shows
+ *  (`learnExponent`), weighed as the browse weighs its frames
+ *  (`dynamicResolutionFrameWeightExponent` a frame back); NaN with none. What the render scale's
+ *  aim is judged on (`scaleAim.ts`). Fields only: a frame boxes no number. */
+export function weighCosts(h: DynamicResolution, f: Fraction, into: CostReading) {
   const size = Math.min(h.size, h.sizes[RENDER_SCALE]),
     from = RENDER_SCALE * h.capacity,
     floor = f.bounds.min,
     decay = f.rules.dynamicResolutionFrameWeightExponent
+  learnExponent(h, f, size, into)
+  const k = into.exponent
   let atFloor = 0,
-    drawn = 0,
     total = 0,
     weight = 1
   for (let back = 0; back < size; back++) {
@@ -329,13 +371,11 @@ export function floorCost(
       ms = h.gpuMs[from + slot],
       at = h.fractions[from + slot]
     if (ms < 0 || !(at > 0)) continue
-    atFloor += weight * ms * (floor / at) * (floor / at)
-    drawn += weight * ms
+    atFloor += weight * ms * Math.pow(floor / at, k)
     total += weight
     weight *= decay
   }
   into.floorMs = total > 0 ? atFloor / total : Number.NaN
-  into.drawnMs = total > 0 ? drawn / total : Number.NaN
 }
 
 /** The fractions of the next frame written into `f.s`, `f.edge` and `f.vsm`, on the frame time budget
