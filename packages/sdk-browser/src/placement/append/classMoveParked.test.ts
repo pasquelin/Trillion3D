@@ -209,8 +209,7 @@ test('a compaction of the ranks keeps a parked generation at its roots’ and it
     [, item] = rt.blendState.blendGpu
   gone.rows!.live[0] = 0
   releaseWebgpuPlacements(rt, gone)
-  const stay = roots.filter((root) => !root.left)
-  compactSession(rt, compactionOf(rt, stay))
+  compactSession(rt, compactionOf(rt, new Set(roots.filter((root) => !root.left))))
   assert.deepEqual([roots.indexOf(blended), rt.blendState.blendGpu.indexOf(item)], [1, 0])
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'drawn again, in the write')
   assert.ok(!blended.retired && !item.retired, 'the parked generation and its item drawn again')

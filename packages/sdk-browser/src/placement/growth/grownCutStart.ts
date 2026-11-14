@@ -215,10 +215,10 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
 
 /** The ranks the adoption of a cut packed over `roots` gives the session's, where it lets any go:
  *  those of `roots` the session holds stay in their order — those a cut adopted while it was made
- *  took among them —, every other leaves (`compactionOf`); none where every one stays. */
+ *  took among them —, every other leaves (`compactionOf`); none where every one stays, as where
+ *  the session holds no root let go for good (`rootsLeft`): the cut packed every other. */
 function compactionFor(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[]) {
-  const session = rt.layout.selectionRoots,
-    held = new Set(session)
-  const stay = roots.filter((root) => held.has(root))
-  return stay.length < session.length ? compactionOf(rt, stay) : undefined
+  if (!rt.layout.rootsLeft) return undefined
+  const map = compactionOf(rt, new Set(roots))
+  return map.roots.kept < map.roots.before ? map : undefined
 }
