@@ -25,6 +25,9 @@ const inline = createPageIntegrationRunner()
 /** The addresses whose card the lane keeps, asked in the lane's order (`askedLast`): one it let go
  *  since is refused, and sent its card again. */
 let laneKnown = new Map<string, true>()
+/** The lane `laneKnown` names the cards of: one made since — its idle hold let the last go
+ *  (`createWorkerLatch`) — keeps none. */
+let knownBy: object | undefined
 /** The lane keeps cards of page ranks a compaction renumbered: its next request tells it to let
  *  go of them all (`forgetPageIntegrationCards`). */
 let laneForgets = false
@@ -87,6 +90,10 @@ export function planArrival(
   specs: Int32Array | undefined,
 ): ArrivalPlan | undefined | Promise<ArrivalPlan | undefined> {
   const open = lane.open()
+  if (open && open !== knownBy) {
+    laneKnown = new Map()
+    knownBy = open
+  }
   // Without a record, and without a record already known to the lane, there is nothing to
   // plan: the inline fallback says so at once rather than sending a message for a refusal.
   if (!open || (!specs && !laneKnown.has(url))) return planArrivalHere(url, words, specs)
@@ -133,6 +140,7 @@ export function forgetPageIntegrationCards() {
 export function releasePageIntegration() {
   lane.release()
   laneKnown = new Map()
+  knownBy = undefined
   inline.forget()
   counters.plans = 0
   counters.offThread = 0
