@@ -6,7 +6,6 @@ import { altSetOf } from '../materials/graph/state.ts'
 import {
   isProgram,
   programOf,
-  usesOf,
   type GraphSurface,
   type SurfaceProgram,
 } from '../materials/graph/surfaceProgram.ts'
@@ -289,11 +288,11 @@ export function graphProgramsOf(
   return [...found.values()].sort((a, b) => a.id - b.id)
 }
 
-/** What the program of the transparent pass of id `id` reads, none where no program is. */
-const usesOfBlend = (id: number) => usesOf('blend', id)
+/** What a program reads. */
+const usesOfProgram = (program: SurfaceProgram) => program.compiled.uses
 
-/** The clocks the programs of the transparent pass among `ids` — those a pass's modules hold the
- *  functions of (`BlendPipelines.graphs`) — read (`timeReadOf`), 0 for none: their fragments change
- *  from one image to the next where one moved (`clockMoves`). */
-export const blendGraphsAnimated = (ids: readonly number[] | undefined) =>
-  clocksReadBy(ids, usesOfBlend)
+/** The clocks the programs of the transparent pass among `graphs` — those a pass's modules hold the
+ *  functions of —, read (`timeReadOf`), 0 for none: their fragments change from one image to the
+ *  next where one moved (`clockMoves`), worked out as the modules are built (`BlendPipelines.graphClocks`). */
+export const blendGraphsAnimated = (graphs: readonly SurfaceProgram[] | undefined) =>
+  clocksReadBy(graphs, usesOfProgram)

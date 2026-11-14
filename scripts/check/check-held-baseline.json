@@ -120,7 +120,6 @@
   "packages/sdk-browser/src/materials/graph/surfaceClasses.ts:classes": "The page's graph classes by key slot, at most `FEATURE_CLASS_KEYS`: each names its program's kind, id and compiled text alone, never a world's graph.",
   "packages/sdk-browser/src/materials/graph/surfaceClasses.ts:releases": "The classes the censuses released, compacted against the class table: page-wide classes, each its program's compiled text alone.",
   "packages/sdk-browser/src/materials/graph/surfaceClasses.ts:wornBy": "Each session's census of the classes it wears, keyed by its visibility state; the session's close takes its entry out (forgetGraphClassWearer in frame/io/drops.ts disposeVis, after which shadeCensus is unset so no census adds it again).",
-  "packages/sdk-browser/src/materials/graph/surfaceProgram.ts:known": "What each distinct program text uses (Uses: flags and a set mask), at the id the surfaces' values carry for the page's life: never its graph nor its values.",
   "packages/sdk-browser/src/materials/table/graphRecord.ts:scratch": "A Uint32Array a graph's record words are written into before they are compared and copied: numbers only, naming nothing of a session.",
   "packages/sdk-browser/src/materials/texture/blockDecodeMore.ts:PARSED": "Each BC6H mode's fields parsed once, keyed by the module's own mode constants: numbers only, bounded by the modes.",
   "packages/sdk-browser/src/materials/texture/rawTexels.ts:band": "One ArrayBuffer band raw texels go up through, of at least BAND_BYTES: bytes only, naming nothing of a session.",
