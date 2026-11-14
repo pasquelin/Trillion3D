@@ -60,7 +60,8 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
     BLEND_SHADER,
     /if\(!unlit\)\{\s+if\(BLEND_LIGHTING!=L_UNLIT&&blendLit\(flags\)\)\{[^]*?rgb=litSurface\([^;]*s\.emissive,[^;]+\);\s+\}\s+\}\s+(?:\/\/.*\s+)+if\(!\(\(flags&1048576u\)!=0u\)\)\{[^]*?rgb=rgb\*fog\.a\+fog\.rgb\*inscatterShare\(alpha\);\s+\}\s+\}\s+\}else\{rgb\+=s\.emissive;\}/,
   )
-  assert.match(TRANSMIT_SHADER, /let fogFree=unlit\|\|\(flags&1048576u\)!=0u;/)
+  // A view of the lit image lays no fog over a layer, as the fog pass lays none over a surface under one (`litViewWgsl.ts`).
+  assert.match(TRANSMIT_SHADER, /let fogFree=unlit\|\|viewed\|\|\(flags&1048576u\)!=0u;/)
   assert.match(
     TRANSMIT_SHADER,
     /var fog=vec4f\(0\.0,0\.0,0\.0,1\.0\);\s+if\(!fogFree\)\{fog=blendFog\(in\);\}/,
@@ -73,7 +74,7 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
   // (`clearCoatNormal`), in the gap before the clip plane, in the struct's 16-byte alignment.
   assert.match(
     wgslSource(BLEND_VIEW_WGSL),
-    /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,\}/,
+    /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,\}/,
   )
   // The clip plane of the view's, a vec4 behind them at the next 16 bytes (`clipPlane`): 240 bytes, the
   // clock in the gap the plane's alignment left, then the copy of the tone table's baking words, then the translucency
@@ -81,7 +82,7 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
   // slices' law), then the holdout word (`holdout`), the heterogeneous volumes' camera map's switch and factor (`volumeCamera`, `volumeCameraFactor`:
   // they take two of the three words the holdout leaves before the next 16-byte boundary, so the size does not move), the normal curvature's three
   // words on their 16-byte boundary, then the pair of the size a reduced translucent layer draws at (`reduced`), past the vec3's 16 bytes,
-  // which the struct's 16-byte alignment pads to 48 bytes.
+  // and the view of the lit image the layers show a term of (`lightView`) in the word after it, which the struct's 16-byte alignment pads to 48 bytes.
   assert.equal(BLEND_VIEW_SIZE, 240 + BAKE_BYTES + 7 * 16 + 48)
 })
 

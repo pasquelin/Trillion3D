@@ -41,7 +41,10 @@ function water() {
 
 /** Develop's digests of the same texts, printed there; the front stage's, the object shadow's and the
  *  radiance mark's retaken when the vertex stage they share came to carry the item's rank in its fourth
- *  flat word (`ITEM_WORD`, 13951859de), the layers' motion stage reading its item's motion at it. */
+ *  flat word (`ITEM_WORD`, 13951859de), the layers' motion stage reading its item's motion at it. Every
+ *  one but the graphs' blocks to retake (#1598) when the view gained the view of the lit image
+ *  (`BlendView.lightView`) and every lit layer — the blend's, the transmissive stages', the water's —
+ *  came to show that view's term in place of its light (`litViewWgsl.ts`). */
 const DEVELOP = {
   module: '4364cf1a67625eba5bca8e95b9904b617768c87f84c8267371210b5a6da06367',
   front: '41ec4a4516c45ebc177b11b23a0b46872f97a6ab8f86063a09aeced53bf5de1f',

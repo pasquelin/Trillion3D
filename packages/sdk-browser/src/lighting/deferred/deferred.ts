@@ -366,6 +366,11 @@ function lightingOf(parts: LightingParts) {
     get litProgram() {
       return state.active
     },
+    /** The view of the lit image the frame is lit for (`setLightView`, `LIT_VIEWS`), zero the lit image: the translucent layers show the
+     *  same term (`../../blend/uniforms.ts`, `BlendView.lightView`). */
+    get lightView() {
+      return state.lightView
+    },
     /** Writes the view uniform of this image (`view.ts`). */
     update: viewUpdate(state, view),
     /** Select and lazily compile the active lighting program. */

@@ -46,8 +46,9 @@ export const BOUNCE_LIGHT_VIEW = 4
  * THE VIEWS OF THE LIT IMAGE: drawn through the normal pipeline — the resolve at code zero, the
  * lighting, the temporal pass — and shown by a step of it rather than painted by `diagnosticColor`.
  * `light` is the term the lighting program outputs in place of the lit surface (`view.views.x`,
- * `../../lighting/deferred/litSurfaceWgsl.ts`): 1 the reflection alone, 2 the shadowed lights'
- * visibility, 3 the lighting on a white surface, 4 the irradiance the screen probes' words hold
+ * `../../lighting/deferred/litSurfaceWgsl.ts`), and every translucent layer's program in place of its light, by the
+ * same rules (`BlendView.lightView`, `../../lighting/direct/litViewWgsl.ts`): 1 the reflection alone, 2 the shadowed lights'
+ * visibility, 3 the lighting on a grey surface of no metal and no specular, 4 the irradiance the screen probes' words hold
  * (`BOUNCE_LIGHT_VIEW`: the view of their history's frames, whose counts the young history's filter
  * gives the lighting in place of their light, `../../lighting/bounce/screen/youngWgsl.ts`), 5 the indirect light alone on a diffuse grey of 0.18; 0 the lit surface itself. `chain`, whether the
  * image keeps the rest of the beauty chain — effects, particles, display layers — which a view of
