@@ -38,6 +38,7 @@ import {
 } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
 import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
+import { taaWanted } from '../backend/state/gpu.ts'
 import { skyOcclusionRead } from '../../lighting/distanceField/ao/state.ts'
 import { skyOcclusionPlanned } from '../render/encodeSkyOcclusion.ts'
 import { toonDataOn, toonTexelsOf } from '../../lighting/toon/buffer.ts'
@@ -169,8 +170,9 @@ const heldVariant = (rt: WebgpuPagesRuntime): BlendVariant => {
  *  vertex (the project switch `cloudShadowOnTranslucent`, `../../blend/cloudVertex.ts`), how their
  *  fragments read a light's shadow (the project switches `shadowTranslucentQuality` and
  *  `shadowTranslucentLocalLights`, `../../lighting/direct/shadowWgsl.ts`), whether they light a
- *  rectangle light as a rectangle (`translucentRectLights`), and whether the settings trace the
- *  transparents' front layer (`reflectionFrontLayer`, the front stage compiled). */
+ *  rectangle light as a rectangle (`translucentRectLights`), whether the settings trace the
+ *  transparents' front layer (`reflectionFrontLayer`, the front stage compiled), and whether the
+ *  temporal pass runs (`layerMotion`: the layers' motion pass started with each program). */
 export const blendContext = (rt: WebgpuPagesRuntime) => {
   const lit = (pass: LitPass) => ({
     precompile: wantsContractLighting(rt),
@@ -192,6 +194,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     closures: limitOf(rt.vis),
     rasters: rt.vis.rasters,
     frontLayer: tracesFrontLayer(rt.context),
+    layerMotion: taaWanted(rt.gpu),
     waterReflects: waterTraces(rt),
     radianceMark:
       readScreenProbeSetting(rt, 'screenProbeTranslucencyReflectionsRadianceCache') ||
