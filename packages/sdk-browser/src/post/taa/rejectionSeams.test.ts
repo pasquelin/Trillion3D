@@ -35,10 +35,10 @@ test('a written texel never reads the tile’s other side: a change there leaves
   const changed = (x: number, y: number) =>
     x >= far || y >= far ? movingField(x + 101, y + 57) : movingField(x, y)
   const run = (field: typeof movingField, networkAt?: FieldRun['networkAt']) =>
-    tileBlends(
-      { program: PROGRAM, field, size: 4 * TILE, flicker: false, networkAt },
-      [-REJECT_SHADING_OVERSCAN, -REJECT_SHADING_OVERSCAN],
-    )
+    tileBlends({ program: PROGRAM, field, size: 4 * TILE, flicker: false, networkAt }, [
+      -REJECT_SHADING_OVERSCAN,
+      -REJECT_SHADING_OVERSCAN,
+    ])
   /** The written texels whose reach, in the tile, stops short of the far band. */
   const near = (at: number) => {
     const x = at % TILE,
@@ -78,7 +78,9 @@ test('the rejection a tile writes stands from the untiled one only within the ch
       for (const flickered of [true, false]) {
         const texels = untiled
           .map((_, at) => at)
-          .filter((at) => compared(at) && flickeredAt(at % size, Math.floor(at / size)) === flickered)
+          .filter(
+            (at) => compared(at) && flickeredAt(at % size, Math.floor(at / size)) === flickered,
+          )
         const error = texels.map((at) => errors[at]),
           blend = texels.map((at) => untiled[at])
         const largest = (v: number[]) => Math.max(0, ...v.filter(Number.isFinite))

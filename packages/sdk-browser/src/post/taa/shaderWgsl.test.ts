@@ -234,7 +234,11 @@ const halfTowardZero = (value: number) => {
 // nearest and one that rounds it toward zero convert it alike, and the store takes it as it is.
 test('the colour a 16-bit history update hands its store is one, whether the device rounds a half float to the nearest or toward zero', () => {
   const single = (value: unknown): unknown =>
-    typeof value === 'number' ? Math.fround(value) : Array.isArray(value) ? value.map(single) : value
+    typeof value === 'number'
+      ? Math.fround(value)
+      : Array.isArray(value)
+        ? value.map(single)
+        : value
   const b = builtins as unknown as Record<string, (...values: unknown[]) => unknown>
   for (const format of STORED_FORMATS) {
     const program = wgslProgram(

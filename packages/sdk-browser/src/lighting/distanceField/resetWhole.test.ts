@@ -11,7 +11,10 @@ import {
   GLOBAL_DISTANCE_FIELD_RULES,
   type GlobalDistanceFieldSettings,
 } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import { clipmapExtent, numClipmaps } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import {
+  clipmapExtent,
+  numClipmaps,
+} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
 import { createRegionState, endFrame, planRegions } from './updateRegions.ts'

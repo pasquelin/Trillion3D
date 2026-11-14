@@ -8,7 +8,10 @@ import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smal
 
 /** The marches from each probe: along its normal, then four about it at each of 30°, 60° and 85°. */
 export const PROBE_DIRECTIONS = 13
-export const DIRECTION_NAMES = ['N', ...[30, 60, 85].flatMap((d) => [0, 1, 2, 3].map((k) => `${d}°${k}`))]
+export const DIRECTION_NAMES = [
+  'N',
+  ...[30, 60, 85].flatMap((d) => [0, 1, 2, 3].map((k) => `${d}°${k}`)),
+]
 /** A march that met something nearer than this, centimetres, met the probe's own surface. */
 export const NEAR_CM = 30
 export const NONE = 0xffffffff
@@ -53,8 +56,7 @@ export function probeWindow(
   integrate: number,
 ): ProbeWindow {
   const [x, y] = pixel
-  const held = (at: number, size: number, count: number) =>
-    Math.max(0, Math.min(at, size - count))
+  const held = (at: number, size: number, count: number) => Math.max(0, Math.min(at, size - count))
   const w = Math.min(5, g.tilesX),
     h = Math.min(3, g.tilesY)
   const tx = held(Math.floor(x / g.tile) - 2, g.tilesX, w),
@@ -120,10 +122,18 @@ function blockAt(words: Uint32Array, window: ProbeWindow, p: number) {
     pixel: [at(5) & 0xffff, at(5) >>> 16],
     moving: f32(at(6)),
     rays: {
-      light: [0, 1, 2].map((k) => mean(rays.map((r) => r.light), k)),
+      light: [0, 1, 2].map((k) =>
+        mean(
+          rays.map((r) => r.light),
+          k,
+        ),
+      ),
       black: share((r) => luminance(r.light) < 1e-5),
       moving: share((r) => (r.end & 1) === 1),
-      end: mean(rays.map((r) => [f32(r.end & 0x7ffffffe)]), 0),
+      end: mean(
+        rays.map((r) => [f32(r.end & 0x7ffffffe)]),
+        0,
+      ),
     },
     gather: { light: [0, 1, 2].map((k) => mean(gathered, k)), code: mean(gathered, 3) },
     marches,
@@ -150,7 +160,8 @@ export function adaptiveBlocks(words: Uint32Array, window: ProbeWindow) {
     const at = { tile: [tx + (t % w), ty + Math.floor(t / w)], rank: q % S }
     const block = blockAt(words, window, w * h + q)
     if (block.index === NONE) return []
-    if (block.index === BEYOND) return [{ ...at, beyond: words[(w * h + q) * blockWords(window) + 5] }]
+    if (block.index === BEYOND)
+      return [{ ...at, beyond: words[(w * h + q) * blockWords(window) + 5] }]
     return [{ ...at, ...block }]
   }).flat()
 }

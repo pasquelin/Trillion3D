@@ -12,7 +12,8 @@ import { gitSays, type EngineRoot } from './engineRoot.ts'
 
 /** A module's imports of a value by a relative path — `import … from`, `export … from`, a literal
  *  `import()` —; an `import type` loads nothing and is left out. */
-const IMPORT = /^(?!\s*import\s+type\b).*?(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)['"](\.\.?\/[^'"]+)['"]/gm
+const IMPORT =
+  /^(?!\s*import\s+type\b).*?(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)['"](\.\.?\/[^'"]+)['"]/gm
 
 /** The files of the instrument the ghost mask is made by: its projection and its test. */
 const MASK = ['bench/dawn/truth/depthView.ts', 'bench/dawn/ghost/disocclusion.ts']
@@ -118,7 +119,9 @@ export function instrumentLines(
   const commit = engine.commit.slice(0, 10)
   const differ = differingFrom(root, engine.commit, reads.all, git)
   if (differ === null)
-    return [`instrument: ${reads.all.length} engine and kit modules read from the bench's tree ${root}, not compared to ${commit}: no repository here holds it`]
+    return [
+      `instrument: ${reads.all.length} engine and kit modules read from the bench's tree ${root}, not compared to ${commit}: no repository here holds it`,
+    ]
   // A checkout's own changes to the instrument; a tree exported out of git has none of its own.
   const dirty = existsSync(join(root, '.git'))
     ? lines(git(root, 'status', '--porcelain', '--', 'bench/dawn', 'bench/kit', 'bench/runner'))

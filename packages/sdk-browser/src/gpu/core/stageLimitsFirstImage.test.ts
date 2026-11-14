@@ -83,7 +83,11 @@ for (const world of [PLAIN_VARIANT, { ...PLAIN_VARIANT, objectShadow: true }] as
   test(`every pipeline a blend program makes at its first images fits WebGPU's default limits${world.objectShadow ? ', its object shadow read' : ''}`, async () => {
     const { device, pipelineLayouts: layouts } = fakeDevice()
     const failures: unknown[] = []
-    const lit = { precompile: true, key: FULL_CONTRACT, onFailure: (e: unknown) => failures.push(e) }
+    const lit = {
+      precompile: true,
+      key: FULL_CONTRACT,
+      onFailure: (e: unknown) => failures.push(e),
+    }
     const { blendPipelines } = await createWebgpuBlendPipelines(
       device,
       items(),

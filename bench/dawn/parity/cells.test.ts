@@ -46,10 +46,13 @@ test('a reference run’s captures are those its layout asked, at their file nam
   )
   const { view, group, shots } = referenceShots(dir)
   assert.deepEqual([view, group], ['final', 't1a'])
-  assert.deepEqual([...shots.get('home_still')!], [
-    [0, join(dir, 'shots', 'home_still_f00000.png')],
-    [179, join(dir, 'shots', 'home_still_f00179.png')],
-  ])
+  assert.deepEqual(
+    [...shots.get('home_still')!],
+    [
+      [0, join(dir, 'shots', 'home_still_f00000.png')],
+      [179, join(dir, 'shots', 'home_still_f00179.png')],
+    ],
+  )
   assert.equal(frameTag(7), 'f00007')
 })
 

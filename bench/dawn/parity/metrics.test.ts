@@ -20,7 +20,18 @@ test('an image settles where its moves stay at the floor, a quarter and a tenth 
     [15, 0.003],
   ]
   assert.equal(settleFrames(curve, 0.003, 10), 3)
-  assert.equal(settleFrames([[11, 0.001], [12, 0.5]], 0.001, 10), null, 'it moves again: not settled')
+  assert.equal(
+    settleFrames(
+      [
+        [11, 0.001],
+        [12, 0.5],
+      ],
+      0.001,
+      10,
+    ),
+    null,
+    'it moves again: not settled',
+  )
   assert.equal(settleFrames([], 0, 10), null)
 })
 
@@ -33,10 +44,17 @@ test('a still window’s noise leaves out the moving objects’ boxes of both im
   const box = [0.5, 0.5, 1, 1, 'driving car 3'] as const
   const cell = cellOf({ windows: { still: [[10, 12]] }, objects: { 11: [box], 12: [box] } })
   const loads: number[] = []
-  const metrics = cellMetrics(cell, [10, 11, 12], (frame) => (loads.push(frame), pictures.get(frame)!))
+  const metrics = cellMetrics(
+    cell,
+    [10, 11, 12],
+    (frame) => (loads.push(frame), pictures.get(frame)!),
+  )
   assert.deepEqual(loads, [10, 11, 12])
   const all = metrics.still!.tiles.all
-  assert.deepEqual([metrics.still!.pairs, all.pixels, all.over8, all.over16], [2, 72, 2 / 72, 2 / 72])
+  assert.deepEqual(
+    [metrics.still!.pairs, all.pixels, all.over8, all.over16],
+    [2, 72, 2 / 72, 2 / 72],
+  )
   assert.equal(all.mean, 40 / 72)
   assert.equal(metrics.still!.tiles.r0c0.over8, 2 / 8, 'the pixel that moved, in its tile')
   assert.equal(metrics.moving, null)
@@ -47,7 +65,11 @@ test('the trail is read where the focus stood four images before and stands no m
   // A block 100 px wide moving 20 px an image along a strip 1000 × 20: at image 4 its trail behind it
   // (x 0 to 70, out of its grown boxes at images 4 and 12) is 40 levels over the clean image 12.
   const boxes = Array.from({ length: 30 }, (_, f) => [f / 50, 0, f / 50 + 0.1, 1] as const)
-  const at4 = block(block(grey(1000, 20, 50), [0, 0, 70, 20], [90, 90, 90]), [80, 0, 180, 20], [200, 0, 0])
+  const at4 = block(
+    block(grey(1000, 20, 50), [0, 0, 70, 20], [90, 90, 90]),
+    [80, 0, 180, 20],
+    [200, 0, 0],
+  )
   const at12 = block(grey(1000, 20, 50), [240, 0, 340, 20], [200, 0, 0])
   const cell = cellOf({ trail: true, focusBoxes: boxes })
   const pictures = new Map([

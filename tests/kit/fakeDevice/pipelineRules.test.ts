@@ -8,7 +8,13 @@ import { fakeDevice } from './fakeDevice.ts'
 import { assertRefused } from '../gpuErrors.ts'
 
 /** The lit front layer's targets: covering depth, flags, normal, lobes, base colour. */
-const FRONT_LIT: GPUTextureFormat[] = ['r32float', 'r32uint', 'rgba16float', 'rgba32uint', 'rgba16float']
+const FRONT_LIT: GPUTextureFormat[] = [
+  'r32float',
+  'r32uint',
+  'rgba16float',
+  'rgba32uint',
+  'rgba16float',
+]
 
 const STAGES = `@vertex fn vs()->@builtin(position) vec4f{return vec4f(0.0);}
 @fragment fn fs(){}`
@@ -73,7 +79,10 @@ test('each stage hands on or takes sixteen inter-stage variables, a front face o
   const { device } = fakeDevice()
   const stages = (count: number, face = false, extra: Partial<GPURenderPipelineDescriptor> = {}) =>
     render(device, ['rgba8unorm'], extra, interStage(count, face))
-  assertRefused(() => stages(17), /vertex stage inter-stage variables \(17\) exceeds the maximum \(16/)
+  assertRefused(
+    () => stages(17),
+    /vertex stage inter-stage variables \(17\) exceeds the maximum \(16/,
+  )
   stages(16)
   assertRefused(() => stages(16, true), /fragment stage inter-stage variables \(17\)/)
   stages(15, true)
@@ -102,12 +111,19 @@ test('a pipeline reads eight vertex buffers, sixteen attributes, strides of 2048
   buffers(8)
   assertRefused(() => buffers(1, 17), /the vertex attributes \(17\) exceeds the maximum \(16/)
   buffers(1, 16)
-  assertRefused(() => buffers(1, 1, 2052), /a vertex buffer stride \(2052\) exceeds the maximum \(2048/)
+  assertRefused(
+    () => buffers(1, 1, 2052),
+    /a vertex buffer stride \(2052\) exceeds the maximum \(2048/,
+  )
   buffers(1, 1, 2048)
 })
 
 test('a workgroup holds 256 invocations, 256 along x and y and 64 along z, its overrides read', () => {
-  const compute = (code: string, constants?: Record<string, number>, limits?: Record<string, number>) => {
+  const compute = (
+    code: string,
+    constants?: Record<string, number>,
+    limits?: Record<string, number>,
+  ) => {
     const { device } = fakeDevice({ limits })
     const module = device.createShaderModule({ code })
     return device.createComputePipeline({
@@ -116,9 +132,18 @@ test('a workgroup holds 256 invocations, 256 along x and y and 64 along z, its o
     })
   }
   const sized = (size: string) => `@compute @workgroup_size(${size}) fn main(){}`
-  assertRefused(() => compute(sized('512')), /the workgroup size x \(512\) exceeds the maximum \(256/)
-  assertRefused(() => compute(sized('8, 8, 128')), /the workgroup size z \(128\) exceeds the maximum \(64/)
-  assertRefused(() => compute(sized('16, 16, 2')), /the workgroup invocations \(512\) exceeds the maximum \(256/)
+  assertRefused(
+    () => compute(sized('512')),
+    /the workgroup size x \(512\) exceeds the maximum \(256/,
+  )
+  assertRefused(
+    () => compute(sized('8, 8, 128')),
+    /the workgroup size z \(128\) exceeds the maximum \(64/,
+  )
+  assertRefused(
+    () => compute(sized('16, 16, 2')),
+    /the workgroup invocations \(512\) exceeds the maximum \(256/,
+  )
   compute(sized('16, 16'))
   const override = `override WG: u32 = 64;\n${sized('WG')}`
   compute(override)
@@ -126,5 +151,8 @@ test('a workgroup holds 256 invocations, 256 along x and y and 64 along z, its o
   assertRefused(() => compute(`const N = 300u;\n${sized('N')}`), /the workgroup size x \(300\)/)
   // A size the text computes is not read, so not refused.
   compute(sized('WG * 8'))
-  compute(sized('512'), undefined, { maxComputeWorkgroupSizeX: 512, maxComputeInvocationsPerWorkgroup: 512 })
+  compute(sized('512'), undefined, {
+    maxComputeWorkgroupSizeX: 512,
+    maxComputeInvocationsPerWorkgroup: 512,
+  })
 })

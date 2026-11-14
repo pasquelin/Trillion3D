@@ -17,7 +17,11 @@ import { STILL_PAST_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_DISC_WGSL } from '../resolveWgsl.ts'
 import { REFLECTION_YOUNG_FILTER_WGSL } from '../bilateralWgsl.ts'
-import { edgeWeight, weightedTonemap, weightedUntonemap } from '../../../../../math/src/wgsl/youngHistory.ts'
+import {
+  edgeWeight,
+  weightedTonemap,
+  weightedUntonemap,
+} from '../../../../../math/src/wgsl/youngHistory.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import {
   REFLECTION_GROUP,

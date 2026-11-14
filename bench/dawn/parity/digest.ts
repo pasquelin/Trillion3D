@@ -54,7 +54,8 @@ function checkOursView(report: string, ours: string | null) {
   const inputs: string[] = JSON.parse(readFileSync(report, 'utf8')).inputs ?? []
   const drawn = inputs.find((line) => line.startsWith('drawn in the view '))
   const seen = drawn ? drawn.slice('drawn in the view '.length).split(' ')[0] : null
-  if (seen !== ours) fail(`${report} was drawn in the view ${seen ?? '(none)'}, not ${ours ?? '(none)'}`)
+  if (seen !== ours)
+    fail(`${report} was drawn in the view ${seen ?? '(none)'}, not ${ours ?? '(none)'}`)
 }
 
 /** Where a key image's crop is centred: the focus box there where it covers enough, else the cell's region. */
@@ -78,7 +79,10 @@ function pictures(folder: string, cell: MatrixCell, frame: number, view: string,
     written.preview = `${stem}-preview.png`
     writePng(join(folder, written.preview), shrink(picture, PREVIEW_FACTOR))
     written.crop = `${stem}-crop.png`
-    writePng(join(folder, written.crop), cut(picture, around(cropCentre(cell, frame), CROP[0], CROP[1], picture)))
+    writePng(
+      join(folder, written.crop),
+      cut(picture, around(cropCentre(cell, frame), CROP[0], CROP[1], picture)),
+    )
   }
   return written
 }
@@ -103,11 +107,17 @@ function main() {
       engine === 'ours' ? oursGroup(file) : (JSON.parse(readFileSync(file, 'utf8')).map as string)
     const cells = engine === 'ours' ? oursTiming(file) : referenceTiming(file)
     mkdirSync(join(out, engine, 'timing'), { recursive: true })
-    writeFileSync(join(out, engine, 'timing', `${group}.json`), JSON.stringify({ engine, group, run, cells }, null, 1))
-    console.log(`timing of ${Object.keys(cells).length} cells: ${join(out, engine, 'timing', `${group}.json`)}`)
+    writeFileSync(
+      join(out, engine, 'timing', `${group}.json`),
+      JSON.stringify({ engine, group, run, cells }, null, 1),
+    )
+    console.log(
+      `timing of ${Object.keys(cells).length} cells: ${join(out, engine, 'timing', `${group}.json`)}`,
+    )
     return
   }
-  if (!matrix.views[view]) fail(`--view ${view}; one of ${Object.keys(matrix.views).join(', ')}, timing`)
+  if (!matrix.views[view])
+    fail(`--view ${view}; one of ${Object.keys(matrix.views).join(', ')}, timing`)
   let group: string, shots: RunShots
   if (engine === 'ours') {
     checkOursView(run, matrix.views[view].ours)
@@ -134,11 +144,18 @@ function main() {
         kept[frame] = pictures(folder, cell, frame, view, load(frame))
     digest[name] = { metrics, frames, missing, pictures: kept }
     read.push(...frames.map((f) => taken.get(f)!))
-    console.log(`${name}: ${frames.length} captures read${missing.length ? `, ${missing.length} MISSING` : ''}`)
+    console.log(
+      `${name}: ${frames.length} captures read${missing.length ? `, ${missing.length} MISSING` : ''}`,
+    )
   }
-  writeFileSync(join(folder, 'digest.json'), JSON.stringify({ engine, view, group, run, cells: digest }, null, 1))
+  writeFileSync(
+    join(folder, 'digest.json'),
+    JSON.stringify({ engine, view, group, run, cells: digest }, null, 1),
+  )
   if (values.delete) for (const file of read) rmSync(file, { force: true })
-  console.log(`digest: ${join(folder, 'digest.json')}${values.delete ? ` (${read.length} captures deleted)` : ''}`)
+  console.log(
+    `digest: ${join(folder, 'digest.json')}${values.delete ? ` (${read.length} captures deleted)` : ''}`,
+  )
 }
 
 if (import.meta.main) main()

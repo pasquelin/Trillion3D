@@ -31,10 +31,22 @@ const worstTile = (metrics: CellMetrics): [string, number] | null => {
 /** One view of one cell judged. */
 export function judgeView(ours: CellMetrics, reference: CellMetrics): ViewJudged {
   return {
-    stillNoise: judgeLower(ours.still?.tiles.all.over8, reference.still?.tiles.all.over8, TOLERANCES.share),
-    stillNoise16: judgeLower(ours.still?.tiles.all.over16, reference.still?.tiles.all.over16, TOLERANCES.share),
+    stillNoise: judgeLower(
+      ours.still?.tiles.all.over8,
+      reference.still?.tiles.all.over8,
+      TOLERANCES.share,
+    ),
+    stillNoise16: judgeLower(
+      ours.still?.tiles.all.over16,
+      reference.still?.tiles.all.over16,
+      TOLERANCES.share,
+    ),
     trail: judgeLower(ours.trail?.all.mean, reference.trail?.all.mean, TOLERANCES.levels),
-    settle: judgeLower(ours.recover?.settleFrames, reference.recover?.settleFrames, TOLERANCES.frames),
+    settle: judgeLower(
+      ours.recover?.settleFrames,
+      reference.recover?.settleFrames,
+      TOLERANCES.frames,
+    ),
     moving: { ours: ours.moving?.all.mean ?? null, reference: reference.moving?.all.mean ?? null },
     worstTile: { ours: worstTile(ours), reference: worstTile(reference) },
   }
@@ -43,7 +55,10 @@ export function judgeView(ours: CellMetrics, reference: CellMetrics): ViewJudged
 /** One engine's history smear on `cell`: the mean move between its final image and its image without
  *  temporal antialiasing at the same images (`pairs`, thumbnails of both), over the focus box where
  *  the cell has one there, else over the whole image; `null` where no image pairs. */
-export function smear(cell: MatrixCell, pairs: readonly { frame: number; final: Picture; noTaa: Picture }[]) {
+export function smear(
+  cell: MatrixCell,
+  pairs: readonly { frame: number; final: Picture; noTaa: Picture }[],
+) {
   if (!pairs.length) return null
   return meanChange(
     pairs.map(({ frame, final, noTaa }) => {
@@ -68,7 +83,10 @@ export type CellReport = {
     p95: Judged
   }
   smear: Judged
-  views: Record<string, { judged: ViewJudged | null; pictures: string[]; ran: { ours: boolean; reference: boolean } }>
+  views: Record<
+    string,
+    { judged: ViewJudged | null; pictures: string[]; ran: { ours: boolean; reference: boolean } }
+  >
 }
 
 /** The timing of a cell judged. */
@@ -89,7 +107,9 @@ export function viewLine(judged: ViewJudged | null) {
     ['trail', judged.trail, 2],
     ['settle (images)', judged.settle, 0],
   ] as const
-  const said = parts.filter(([, j]) => j.verdict).map(([name, j, digits]) => `${name}: ${verdictText(j, digits)}`)
+  const said = parts
+    .filter(([, j]) => j.verdict)
+    .map(([name, j, digits]) => `${name}: ${verdictText(j, digits)}`)
   return said.length ? said.join('; ') : 'pictures only'
 }
 
@@ -107,7 +127,10 @@ export function tally(cells: readonly CellReport[]) {
 }
 
 const ms = (j: Judged) => (j.verdict ? `${j.ours!.toFixed(2)} / ${j.reference!.toFixed(2)}` : 'n/a')
-const word = (j: Judged) => (j.verdict ? `${j.verdict}${j.ratio && j.verdict !== 'equal' ? ` ${j.ratio.toFixed(2)}×` : ''}` : 'n/a')
+const word = (j: Judged) =>
+  j.verdict
+    ? `${j.verdict}${j.ratio && j.verdict !== 'equal' ? ` ${j.ratio.toFixed(2)}×` : ''}`
+    : 'n/a'
 
 /** The report as Markdown: the tally, one row a cell, then each cell's families and views. */
 export function reportMarkdown(cells: readonly CellReport[]) {
@@ -129,13 +152,20 @@ export function reportMarkdown(cells: readonly CellReport[]) {
   for (const c of cells) {
     lines.push('', `## ${c.name} (tier ${c.tier}, group ${c.group})`, '', c.description, '')
     const [o, r] = [c.timing.ours?.families ?? {}, c.timing.reference?.families ?? {}]
-    lines.push(`- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}`)
+    lines.push(
+      `- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}`,
+    )
     lines.push(
       `- families, ms ours / ref: ${FAMILIES.map((f) => `${f} ${(o[f] ?? 0).toFixed(2)} / ${(r[f] ?? 0).toFixed(2)}`).join(', ')}`,
     )
-    lines.push(`- history smear (final against no temporal AA, a sixteenth size): ${verdictText(c.smear, 2)}`)
+    lines.push(
+      `- history smear (final against no temporal AA, a sixteenth size): ${verdictText(c.smear, 2)}`,
+    )
     for (const [view, v] of Object.entries(c.views)) {
-      const ran = v.ran.ours && v.ran.reference ? '' : ` (ran: ours ${v.ran.ours}, reference ${v.ran.reference})`
+      const ran =
+        v.ran.ours && v.ran.reference
+          ? ''
+          : ` (ran: ours ${v.ran.ours}, reference ${v.ran.reference})`
       lines.push(`- ${view}${ran}: ${viewLine(v.judged)}`)
       for (const picture of v.pictures) lines.push(`  - ![${c.name} ${view}](${picture})`)
     }

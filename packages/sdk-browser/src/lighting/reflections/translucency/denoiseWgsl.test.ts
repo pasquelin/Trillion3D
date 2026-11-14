@@ -49,7 +49,13 @@ const [NORMALS, PAST, HISTORY] = [{}, {}, {}]
 /** The shipped spatial pass and store under a view whose denoiser's space is that of the tonemap `range` (huge by default: linear
  *  light), the paths' ceiling `ceiling`, the rays' far above; the pixel (32, 16) and its neighbours of roughness `rough`, its history
  *  `own`, theirs `other` (radiance and images, grey), their spread none. */
-function shipped(rough: number, other: number[], range = 1e9, ceiling = 1e6, read: number[][] = []) {
+function shipped(
+  rough: number,
+  other: number[],
+  range = 1e9,
+  ceiling = 1e6,
+  read: number[][] = [],
+) {
   return shaderRun<{
     rttSpatial: (pixel: number[], held: number[], past: number[]) => number[]
   }>(code(RTT_SPATIAL_ENTRY), ['rttSpatial'], {
@@ -69,7 +75,9 @@ function shipped(rough: number, other: number[], range = 1e9, ceiling = 1e6, rea
     textureLoad: (texture: object, at: number[]) => {
       if (texture === NORMALS) return [0, 0, 1, rough]
       read.push(at)
-      return texture === PAST ? [10, other[0]! * other[0]!, 0, 0] : [other[0], other[0], other[0], other[1]]
+      return texture === PAST
+        ? [10, other[0]! * other[0]!, 0, 0]
+        : [other[0], other[0], other[0], other[1]]
     },
     worldAt: () => [0, 0, 10],
     reflectionFrontDepth: () => 0.5,
@@ -82,7 +90,8 @@ function shipped(rough: number, other: number[], range = 1e9, ceiling = 1e6, rea
     ],
   })
 }
-const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`)
+const near = (a: number, b: number, what: string) =>
+  assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`)
 
 test('the spatial pass weighs a quiet young pixel’s neighbours by the cube of its share — its square, and the luminance weight gone to the share —, in the tonemap of the share; a settled one keeps its own; a smooth front its path', () => {
   // Roughness 0.3, twelve images its law, one held: share 11 / 12, four taps at the setting's 8 pixels.
@@ -90,13 +99,23 @@ test('the spatial pass weighs a quiet young pixel’s neighbours by the cube of 
   const tonemap = (c: number) => c / (1 + share * c)
   const w = share ** 3
   const mean = (tonemap(0.5) + 4 * w * tonemap(2)) / (1 + 4 * w)
-  near(shipped(0.3, [2, 12]).rttSpatial([32, 16], [0.5, 0.5, 0.5, 1], [10, 0.25])[0]!, mean / (1 - share * mean), 'young')
+  near(
+    shipped(0.3, [2, 12]).rttSpatial([32, 16], [0.5, 0.5, 0.5, 1], [10, 0.25])[0]!,
+    mean / (1 - share * mean),
+    'young',
+  )
   // Settled, quiet: its own, no neighbour read.
   const read: number[][] = []
-  assert.deepEqual(shipped(0.3, [2, 12], 1e9, 1e6, read).rttSpatial([32, 16], [0.5, 0.5, 0.5, 12], [10, 0.25]), [0.5, 0.5, 0.5])
+  assert.deepEqual(
+    shipped(0.3, [2, 12], 1e9, 1e6, read).rttSpatial([32, 16], [0.5, 0.5, 0.5, 12], [10, 0.25]),
+    [0.5, 0.5, 0.5],
+  )
   assert.equal(read.length, 0)
   // A smooth front, young and noisy: its path, as it is.
-  assert.deepEqual(shipped(0, [2, 12]).rttSpatial([32, 16], [0.5, 0.5, 0.5, 0], [10, 1]), [0.5, 0.5, 0.5])
+  assert.deepEqual(
+    shipped(0, [2, 12]).rttSpatial([32, 16], [0.5, 0.5, 0.5, 0], [10, 1]),
+    [0.5, 0.5, 0.5],
+  )
 })
 
 test('the traced translucency turns its light back under its paths’ ceiling (`rtt.limits.y`), the filter’s mean as the history’s store, never under the rays’', () => {
@@ -114,6 +133,10 @@ test('the traced translucency turns its light back under its paths’ ceiling (`
   assert.ok(Math.abs(stored[0]! - 20) < 1e-4, `${stored}`)
   assert.equal(stored[3], 3)
   // A young pixel among neighbours as bright: their mean, 8, comes back at 20, not at the rays' 40.
-  const filteredLight = shipped(0.3, [40, 0], 10, 20).rttSpatial([32, 16], [40, 40, 40, 0], [10, 1600])[0]!
+  const filteredLight = shipped(0.3, [40, 0], 10, 20).rttSpatial(
+    [32, 16],
+    [40, 40, 40, 0],
+    [10, 1600],
+  )[0]!
   assert.ok(Math.abs(filteredLight - 20) < 1e-4, `${filteredLight}`)
 })

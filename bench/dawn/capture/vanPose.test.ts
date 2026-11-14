@@ -64,7 +64,10 @@ test("a pixel's ray goes through its centre, rows top first; its point is under 
   close(ahead.eye, [1, 2, 3])
   close(ahead.dir, [0, 0, -1])
   const corner = pixelRay(camera([0, 0, 0]), 2, 2, 0, 0).dir
-  close(corner, [-0.5, 0.5, -1].map((v) => v / Math.hypot(0.5, 0.5, 1)))
+  close(
+    corner,
+    [-0.5, 0.5, -1].map((v) => v / Math.hypot(0.5, 0.5, 1)),
+  )
   const turned = camera([0, 1.7, 12], 1)
   close(pixelRay(turned, 3, 3, 1, 1).dir, [-1, 0, 0])
   const { eye, dir } = pixelRay(turned, 2634, 1772, 1440, 880)
@@ -261,14 +264,26 @@ test('the report says each stage in images of the motion: level +0.00, one image
   assert.match(line('gpu instance 33'), /placement 41 \(cpu 41\), mesh cards 51 \(cpu 51\)/)
   assert.match(line('(c) along'), /the field's surface at 50\.0 cm = -1\.00 images$/)
   assert.equal(lines.filter((l) => / \| (-1\.0|0\.0)$/.test(l)).length, PROBE_OFFSETS.length)
-  assert.match(lines.find((l) => /^\[bench\] van-pose +-60 /.test(l))!, / 33:0 - - - /)
+  assert.match(
+    lines.find((l) => /^\[bench\] van-pose +-60 /.test(l))!,
+    / 33:0 - - - /,
+  )
 })
 
 test('a stage the device did not read is said unread; a first read has no motion to count in', () => {
   const { cpu, gpu } = lagging()
   const lines = reportLines({ ...cpu, step: null, frame: null }, { ...gpu, rootWorld: null })
   assert.match(lines[0], /\(frame held\).*motion unknown an image$/)
-  assert.match(lines.find((l) => l.includes("roots' double world"))!, /unread$/)
-  assert.match(lines.find((l) => l.includes('bounds centre'))!, /Δ \(0\.00, 0\.00, 50\.00\) cm;/)
-  assert.match(lines.find((l) => l.includes('(c) along'))!, /surface at 50\.0 cm$/)
+  assert.match(
+    lines.find((l) => l.includes("roots' double world"))!,
+    /unread$/,
+  )
+  assert.match(
+    lines.find((l) => l.includes('bounds centre'))!,
+    /Δ \(0\.00, 0\.00, 50\.00\) cm;/,
+  )
+  assert.match(
+    lines.find((l) => l.includes('(c) along'))!,
+    /surface at 50\.0 cm$/,
+  )
 })

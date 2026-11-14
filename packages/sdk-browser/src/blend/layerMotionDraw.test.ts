@@ -70,7 +70,7 @@ test('a draw whose translucency the temporal pass does not read draws no motion'
 // Each layer's motion is its placement's, from the cut's poses the vertex stage reads (`layerBefore`):
 // the CPU writes the view alone, once an image that draws the pass, whatever the layers — none on a
 // still image —, and the image after a still one follows the layers as any other.
-test("the view alone is written, once an image that draws the pass, nothing per item: both view-projections anchored at the eye, the grid the image draws at, the eye", () => {
+test('the view alone is written, once an image that draws the pass, nothing per item: both view-projections anchored at the eye, the grid the image draws at, the eye', () => {
   const { image, rt } = layerMotionScene([layerAt(-1), layerAt(1)])
   const camera = rt.run.gate.cam as { eye: number[]; viewProjection: Float64Array }
   camera.eye = [2, 0, 0]
@@ -92,7 +92,7 @@ test("the view alone is written, once an image that draws the pass, nothing per 
 // The target is a member of the frame's target set (`gpu.layerMotion`), made, traded and given back
 // with it: a set whose plan counted none — the budget refused it at that size, or the set in place
 // was built before the need — holds none, and no frame makes, frees or counts one.
-test("an image whose frame targets hold no motion target draws no pass, makes none, counts no byte, and the temporal pass follows no layer", () => {
+test('an image whose frame targets hold no motion target draws no pass, makes none, counts no byte, and the temporal pass follows no layer', () => {
   const { image, rt, kit } = layerMotionScene([layerAt(0)])
   const held = rt.gpu.layerMotion
   assert.equal(image().followed, true, 'the set holds it: followed')

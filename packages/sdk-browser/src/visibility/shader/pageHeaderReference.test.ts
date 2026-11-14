@@ -130,8 +130,7 @@ function firstDifference(code: string): string | null {
     const whole = run.pageHeaderFor(row, true) as Header
     for (const key of Object.keys(want)) {
       if (!same(whole[key], want[key])) return `${name}: whole header ${key}`
-      if (POINT.includes(key) && !same(part[key], want[key]))
-        return `${name}: part ${key}`
+      if (POINT.includes(key) && !same(part[key], want[key])) return `${name}: part ${key}`
     }
     if (!same(run.pageHeader(row), whole)) return `${name}: pageHeader is not the whole`
     // What the stages do with the part: the corners and positions of the JavaScript decoder.

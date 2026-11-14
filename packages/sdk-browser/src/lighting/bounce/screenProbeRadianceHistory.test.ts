@@ -21,7 +21,11 @@ function filtered(kept: History, most: number) {
     probeFilterShader(8, [4, 2]),
     ['probeFilter'],
     {
-      sp: { grid: [4, 4, 4, 0], mode: [0, 0, F.probeTemporal | F.exactLight, 0], screen: [0, most, 0, 0] },
+      sp: {
+        grid: [4, 4, 4, 0],
+        mode: [0, 0, F.probeTemporal | F.exactLight, 0],
+        screen: [0, most, 0, 0],
+      },
       filtered: out,
       historyOut,
       composite: {},
@@ -30,7 +34,8 @@ function filtered(kept: History, most: number) {
       spHistoryRadiance: () => kept,
       spTargetDither: () => 0.5,
       textureLoad: () => [1, 1, 1, 7],
-      textureStore: (texture: object, _at: number[], value: number[]) => void stores.set(texture, value),
+      textureStore: (texture: object, _at: number[], value: number[]) =>
+        void stores.set(texture, value),
     },
   )
   probeFilter([0, 0, 0])

@@ -48,7 +48,8 @@ export function faceProbes(
   const point = line.origin.map((v) => v / CM)
   const size = [image.width, image.height]
   const canvas = pixelOf(view.camera, size[0], size[1], point)
-  if (!canvas) return counted.then((census) => [`[bench] van-pose   (s) the face lies behind the eye`, census])
+  if (!canvas)
+    return counted.then((census) => [`[bench] van-pose   (s) the face lies behind the eye`, census])
   const pixel = imagePixel(canvas, size, [g.width, g.height])
   const window = probeWindow(g, g, pixel, probes.kernels?.features.integrate ?? 1)
   const m = view.camera.matrixWorld.elements

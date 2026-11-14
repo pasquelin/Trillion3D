@@ -73,8 +73,14 @@ test('a fragment that covers no sample adds nothing, and no backtick is in the p
   const sorted = blendShader({}, { oit: true })
   // A helper invocation's stores and atomics are none in WGSL: the stage spends no sample mask, which
   // would be its seventeenth inter-stage variable with two extras (`interStage.test.ts`).
-  assert.ok(sorted.includes('@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool)->BlendOut{'))
-  assert.ok(sorted.includes('if(alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){'))
+  assert.ok(
+    sorted.includes(
+      '@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool)->BlendOut{',
+    ),
+  )
+  assert.ok(
+    sorted.includes('if(alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){'),
+  )
   // The spill is summed by atomic adds, six sums and a flag word; nothing is stored whole, so nothing depends on the order.
   assert.equal(sorted.split('atomicAdd(&oit[header+word],step)').length - 1, 1)
   assert.equal(sorted.split('oitSpillAdd(header,').length - 1, 6)

@@ -145,8 +145,7 @@ test('a change of the shading is rejected alike in 16 bits and in 32, to a half 
           ['heldMeasured'],
           scopeAt(round, sixteen),
         )
-        const column = (m: number) =>
-          Array.from({ length: LANE_ROWS_GUARANTEED }, () => [m, m, m])
+        const column = (m: number) => Array.from({ length: LANE_ROWS_GUARANTEED }, () => [m, m, m])
         return heldMeasured(column(input), column(history), NONE, NONE, false).blend[0]
       })
       const where = `${format}: ${input} against ${history}`
@@ -178,7 +177,10 @@ test('on a moving field the two precisions’ rejections are measured against ea
     most = Math.max(most, Math.abs(b16[at] - blend))
     if (b16[at] < 1 !== blend < 1) apart++
   })
-  assert.ok(b32.some((blend, at) => written(at) && blend < 1), 'the field moves: some rejection')
+  assert.ok(
+    b32.some((blend, at) => written(at) && blend < 1),
+    'the field moves: some rejection',
+  )
   t.diagnostic(
     `${count} texels: the blends differ by ${most} at most, ${apart} rejected in one precision alone`,
   )

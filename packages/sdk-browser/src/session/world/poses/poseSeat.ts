@@ -1,13 +1,7 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import {
-  drawnAs,
-  dropInstanceMarks,
-  touchRows,
-  type Handed,
-  type PoseState,
-} from './poseState.ts'
+import { drawnAs, dropInstanceMarks, touchRows, type Handed, type PoseState } from './poseState.ts'
 import { rowsOf } from '../seats.ts'
 import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'

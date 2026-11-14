@@ -30,9 +30,13 @@ export function creationSites(sources: readonly { path: string; text: string }[]
   return sources.flatMap(({ path, text }) =>
     /\.(?:test|fixture)\.ts$/.test(path)
       ? []
-      : text.split('\n').flatMap((line, at) =>
-          SITE.test(line) && !/^\s*export (?:function|const)/.test(line) ? [`${path}:${at + 1}`] : [],
-        ),
+      : text
+          .split('\n')
+          .flatMap((line, at) =>
+            SITE.test(line) && !/^\s*export (?:function|const)/.test(line)
+              ? [`${path}:${at + 1}`]
+              : [],
+          ),
   )
 }
 
@@ -56,13 +60,21 @@ export function unbuiltSites(sites: readonly string[], noted: Iterable<string>) 
 
 if (import.meta.main) {
   const into = process.argv[2]
-  if (!into) throw new Error('usage: node scripts/check/gpu-sites.ts <directory the run noted into>')
+  if (!into)
+    throw new Error('usage: node scripts/check/gpu-sites.ts <directory the run noted into>')
   const sources = filesUnder(join(REPOSITORY_ROOT, ENGINE))
     .filter((file) => file.endsWith('.ts'))
-    .map((file) => ({ path: posixPath(relative(REPOSITORY_ROOT, file)), text: readFileSync(file, 'utf8') }))
-  const noted = readdirSync(into).flatMap((name) => readFileSync(join(into, name), 'utf8').split('\n'))
+    .map((file) => ({
+      path: posixPath(relative(REPOSITORY_ROOT, file)),
+      text: readFileSync(file, 'utf8'),
+    }))
+  const noted = readdirSync(into).flatMap((name) =>
+    readFileSync(join(into, name), 'utf8').split('\n'),
+  )
   const sites = creationSites(sources)
   const unbuilt = unbuiltSites(sites, noted)
-  console.log(`${sites.length - unbuilt.length} of ${sites.length} creation sites built at WebGPU's defaults; never built:`)
+  console.log(
+    `${sites.length - unbuilt.length} of ${sites.length} creation sites built at WebGPU's defaults; never built:`,
+  )
   for (const site of unbuilt) console.log(`  ${site}`)
 }

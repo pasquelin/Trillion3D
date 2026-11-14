@@ -56,7 +56,10 @@ export function createFrontStages(
 ) {
   const sets: FrontStagePipelines[] = [],
     cutSets: FrontStagePipelines[] = []
-  const split = !holdsColorTargets(device.limits, FRONT_OUTPUTS[3].map(({ format }) => format))
+  const split = !holdsColorTargets(
+    device.limits,
+    FRONT_OUTPUTS[3].map(({ format }) => format),
+  )
   // The pass that lights the layer marks the tiles it writes (`FrontTiles`), through a group of its own.
   const groupsOf = (outputs: FrontOutputs, cut: boolean) => [
     ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),

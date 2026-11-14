@@ -12,7 +12,13 @@ import { filtered, history } from './bilateralTop.fixture.ts'
  *  and how many neighbours it read. */
 function reflected(rough: number, count: number, spread = 0, more: object = {}) {
   const read: number[][] = []
-  const value = filtered({ own: history(0.5, spread, count), other: history(2, 0, 12), rough, read, ...more })
+  const value = filtered({
+    own: history(0.5, spread, count),
+    other: history(2, 0, 12),
+    rough,
+    read,
+    ...more,
+  })
   return { value, reads: read.length }
 }
 const OWN = { value: 0.5, reads: 0 }

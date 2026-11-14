@@ -169,8 +169,13 @@ const FIXED: Record<string, Type> = {
  *  a depth texture's `f32`. */
 function texelOf(type: Type) {
   if (/^texture_depth/.test(type)) return 'f32'
-  const kind = /<(u32|i32|f32)/.exec(type)?.[1] ?? /^texture_storage_\w+<\w*?(uint|sint)/.exec(type)?.[1]
-  return kind === 'u32' || kind === 'uint' ? 'vec4u' : kind === 'i32' || kind === 'sint' ? 'vec4i' : 'vec4f'
+  const kind =
+    /<(u32|i32|f32)/.exec(type)?.[1] ?? /^texture_storage_\w+<\w*?(uint|sint)/.exec(type)?.[1]
+  return kind === 'u32' || kind === 'uint'
+    ? 'vec4u'
+    : kind === 'i32' || kind === 'sint'
+      ? 'vec4i'
+      : 'vec4f'
 }
 
 /** The type of the call of `name` on arguments of `args`' types: a constructor's or a cast's, a
@@ -188,7 +193,8 @@ export function callType(name: string, args: readonly Type[], types: ProgramType
   if (types.members(name)) return name
   if (name === 'dot') return SCALAR_OF[kindOf(args[0] ?? '')] ?? ''
   if (/^texture(Load|Gather|Sample)/.test(name)) return texelOf(args[0] ?? '')
-  if (/^atomic|^workgroupUniformLoad$/.test(name)) return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
+  if (/^atomic|^workgroupUniformLoad$/.test(name))
+    return /^ptr<(.*)>$/.exec(args[0] ?? '')?.[1] ?? ''
   if (AS_FIRST.test(name)) return args[0] || (name === 'select' ? (args[1] ?? '') : '')
   if (AS_ARGUMENTS.has(name)) return args.find(concreteNumber) ?? args.find(Boolean) ?? ''
   return FIXED[name] ?? types.returns.get(name) ?? ''

@@ -71,8 +71,29 @@ test('the GPU reads a placement’s posed box, an empty one past the count, and 
   const held = vsmRootPosedBox(1)
   assert.deepEqual(held, [box.slice(0, 3), box.slice(3)])
   assert.equal(vsmPosedBounds(held), true)
-  assert.deepEqual(vsmRootPosedBox(ROOTS), [[0, 0, 0], [0, 0, 0]], 'past the count: none')
+  assert.deepEqual(
+    vsmRootPosedBox(ROOTS),
+    [
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+    'past the count: none',
+  )
   assert.equal(vsmPosedBounds(vsmRootPosedBox(0)), false, 'zeros, none written')
-  assert.equal(vsmPosedBounds([[0, 0, 0], [1, 0, 1]]), true, 'flat on an axis, still a box')
-  assert.equal(vsmPosedBounds([[0, 2, 0], [1, 1, 1]]), false, 'turned inside out on an axis')
+  assert.equal(
+    vsmPosedBounds([
+      [0, 0, 0],
+      [1, 0, 1],
+    ]),
+    true,
+    'flat on an axis, still a box',
+  )
+  assert.equal(
+    vsmPosedBounds([
+      [0, 2, 0],
+      [1, 1, 1],
+    ]),
+    false,
+    'turned inside out on an axis',
+  )
 })

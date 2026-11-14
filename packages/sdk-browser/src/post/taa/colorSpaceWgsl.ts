@@ -57,8 +57,7 @@ const mantissaMasksOf = (format: GPUTextureFormat) =>
 export const isNormalizedFormat = (format: GPUTextureFormat) => format.endsWith('unorm')
 /** The distance between two codes of the coarsest channel of a normalised `format`,
  *  `1/(2^bits − 1)`: what a stochastic rounding into it moves a channel by (`ditherUnorm`). */
-export const codeStepOf = (format: GPUTextureFormat) =>
-  1 / (2 ** minOf(mantissaBitsOf(format)) - 1)
+export const codeStepOf = (format: GPUTextureFormat) => 1 / (2 ** minOf(mantissaBitsOf(format)) - 1)
 
 /** The words a pixel of the scene colour the shading rejection hands the history update takes in
  *  its buffer (`sceneColorWgsl`): four half floats in two, whatever the history's colour format.

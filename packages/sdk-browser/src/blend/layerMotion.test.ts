@@ -46,7 +46,8 @@ const pixels = (vpNow: number[], vpThen: number[], now: number[], then: number[]
  *  view-projection and the last's, both anchored at the eye as the pass writes them. */
 function runAt(now: number[], then: number[], eye: number[], vpNow: number[], vpThen: number[]) {
   const anchor = eye.map(Math.fround),
-    anchored = (vp: number[]) => builtins.mat4x4f(...matrixAtRenderOrigin(new Float64Array(16), vp, anchor))
+    anchored = (vp: number[]) =>
+      builtins.mat4x4f(...matrixAtRenderOrigin(new Float64Array(16), vp, anchor))
   return shaderRun<Run>(LAYER_MOTION_WGSL, ['layerBefore', 'layerMotionOf'], {
     layerMotionView: {
       now: anchored(vpNow),

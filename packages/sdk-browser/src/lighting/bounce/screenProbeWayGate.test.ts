@@ -47,7 +47,15 @@ function runOn(screen: Screen) {
     },
     worldAt: pointAt,
   })
-  const surface = (x: number, N: number[]) => ({ lit: true, P: point([x, 8]), N, z: z(x), hair: false, foliage: false, backface: false })
+  const surface = (x: number, N: number[]) => ({
+    lit: true,
+    P: point([x, 8]),
+    N,
+    z: z(x),
+    hair: false,
+    foliage: false,
+    backface: false,
+  })
   /** The image's own normal at the pixel `x` of row 8, its shading normal `N`. */
   const normal = (x: number, N: number[]) => run.spDepthNormal([x, 8], point([x, 8]), z(x), N)
   return { run, point, surface, normal, reads }
@@ -68,18 +76,26 @@ test('the image’s own normal: the depth’s tangents, each toward the neighbou
 
 test('the placement: a sample on a plane seen at a slant is covered by the probe of that plane, which the walk along the facing normal refused', () => {
   const { run, point, surface } = runOn(slant)
-  assert.equal(run.spSampleSees([10, 8], surface(10, FACING), [25, 8], point([25, 8])), true, 'on the plane: it covers the sample')
+  assert.equal(
+    run.spSampleSees([10, 8], surface(10, FACING), [25, 8], point([25, 8])),
+    true,
+    'on the plane: it covers the sample',
+  )
   // The walk along the facing normal alone, as it was: walked, failed — each step of the plane moves past the most it allows.
   const P = point([10, 8])
   const Q = point([25, 8])
   const way = run.spWayTo([10, 8], P, surface(10, FACING).z, [25, 8])
   assert.equal(run.spWayCanFail(way, P, FACING, Q), true)
-  assert.equal(run.spOnSurfaceOnScreen([10, 8], P, FACING, surface(10, FACING).z, [25, 8], Q), false)
+  assert.equal(
+    run.spOnSurfaceOnScreen([10, 8], P, FACING, surface(10, FACING).z, [25, 8], Q),
+    false,
+  )
 })
 
 test('the placement: a probe behind a step is refused, as before, under a relief map’s normal too', () => {
   const { run, point, surface } = runOn(step)
-  for (const N of [FACING, RELIEF]) assert.equal(run.spSampleSees([10, 8], surface(10, N), [25, 8], point([25, 8])), false, `${N}`)
+  for (const N of [FACING, RELIEF])
+    assert.equal(run.spSampleSees([10, 8], surface(10, N), [25, 8], point([25, 8])), false, `${N}`)
 })
 
 test('the placement: a probe on the shading plane is not walked, the first test alone answering — no depth read for the image’s normal', () => {

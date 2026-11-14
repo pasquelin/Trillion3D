@@ -37,7 +37,9 @@ export function readInstrument(kind?: string, at?: string) {
     )
   const segments = (at ?? '').split(',').map((s) => s.trim())
   if (!segments.every(Boolean))
-    throw new Error(`usage: --instrument ${named} reads at --instrument-at '<segment>[,<segment>]…'`)
+    throw new Error(
+      `usage: --instrument ${named} reads at --instrument-at '<segment>[,<segment>]…'`,
+    )
   return { kind: named, pixel: [xy[0], xy[1]] as const, at: segments }
 }
 export type InstrumentAsk = NonNullable<ReturnType<typeof readInstrument>>

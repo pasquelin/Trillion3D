@@ -58,7 +58,8 @@ function traced(field: typeof BAND, meets: number) {
       msdf: MSDF,
       msdfCellIndex: () => 0,
       msdfTraceCell: (ray: { maxTrace: number }) => (
-        reaches.push(ray.maxTrace), { distance: Math.min(ray.maxTrace, meets), object: 0 }
+        reaches.push(ray.maxTrace),
+        { distance: Math.min(ray.maxTrace, meets), object: 0 }
       ),
       msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
       view: { camera: [0, -10, 0, 1] },
@@ -104,7 +105,10 @@ test('the band is four half voxels of the field over the surface’s plane, the 
     shaderRun<{
       reflectionFieldBand: (N: number[], R: number[], eye: number) => number
       reflectionMeshReach: (handover: number, band: number, most: number) => number
-    }>(PROGRAM, ['reflectionFieldBand', 'reflectionMeshReach'], { reflectionView: field, msdf: MSDF })
+    }>(PROGRAM, ['reflectionFieldBand', 'reflectionMeshReach'], {
+      reflectionView: field,
+      msdf: MSDF,
+    })
   const { reflectionFieldBand: band, reflectionMeshReach: reach } = law(BAND)
   const at = (degrees: number, eye: number) => reach(1.8, band(UP, toward(degrees), eye), 100)
   const half = 4 * (25 / 140)

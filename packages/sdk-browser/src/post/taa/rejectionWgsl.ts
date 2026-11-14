@@ -195,12 +195,7 @@ const measureText = (rows: LaneRows, p: Precision) =>
   `\n${[measureHeadText(rows, p), measureRelaxText(rows, p), measureEnergyText(rows, p)].join('\n')}`
 /** The measure's block: the history's own error is that of its store, `guideFormat`
  *  (`guideErrorWgsl`). */
-const measureWgsl = (
-  rows: LaneRows,
-  p: Precision,
-  guideFormat: GPUTextureFormat,
-  wave?: Wave,
-) =>
+const measureWgsl = (rows: LaneRows, p: Precision, guideFormat: GPUTextureFormat, wave?: Wave) =>
   wgslBlock(
     `REJECT_SHADING_MEASURE${p.S}${rowsSuffix(rows)}_${guideFormat}_WGSL`,
     [
@@ -327,7 +322,12 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
  *  Both are called only where the share is some, in branches the uniform's layers' word holds
  *  (`TaaView.layers.x`): an image whose layers' motion is not followed takes none of them, and keeps
  *  of them the share's array alone, zeros. A share of none gives the input and the lift as they are. */
-const layeredText = ({ F, V3, S, cast }: RejectionTypes) => `fn layeredInput(held:${V3},composed:vec3f,share:${F},most:f32)->${V3}{
+const layeredText = ({
+  F,
+  V3,
+  S,
+  cast,
+}: RejectionTypes) => `fn layeredInput(held:${V3},composed:vec3f,share:${F},most:f32)->${V3}{
  return ${cast(V3, `min(mix(${cast('vec3f', 'held')},composed,${cast('f32', 'share')}),vec3f(${S ? `min(most,${wgslF32(HALF_MAX)})` : 'most'}))`)};
 }
 fn layeredLift(lift:${F},share:${F})->${F}{return min(lift,1.0-share);}`
@@ -561,12 +561,7 @@ const outputsText = (
  }
 }`
 
-const entryText = (
-  rows: LaneRows,
-  t: RejectionTypes,
-  wave: Wave | undefined,
-  reduced: boolean,
-) =>
+const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, reduced: boolean) =>
   [
     entryHeadText(rows, t, wave),
     loadText(rows, reduced, t),

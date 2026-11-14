@@ -48,7 +48,11 @@ test("a census is read from a frame's metrics, the scene's node count and the wo
 
 test('the words that moved: nodes, lights and refusals exactly, the streamed counts past a quarter', () => {
   const held = censusOf(metrics, 57, 0)
-  assert.deepEqual(censusMoves(held, censusOf({ ...metrics, clusters: 10_000 }, 57, 0)), [], 'streaming moves a count a little')
+  assert.deepEqual(
+    censusMoves(held, censusOf({ ...metrics, clusters: 10_000 }, 57, 0)),
+    [],
+    'streaming moves a count a little',
+  )
   assert.deepEqual(
     censusMoves(held, censusOf({ ...metrics, clusters: 4500, drawnTriangles: 1_100_000 }, 57, 0)),
     ['clusters 9120→4500', 'triangles 2400000→1100000'],
@@ -58,7 +62,11 @@ test('the words that moved: nodes, lights and refusals exactly, the streamed cou
     'nodes 57→56',
     'lights 2→1',
   ])
-  assert.deepEqual(censusMoves(held, { clusters: 1 }), ['clusters 9120→1'], 'a word one lacks moves none')
+  assert.deepEqual(
+    censusMoves(held, { clusters: 1 }),
+    ['clusters 9120→1'],
+    'a word one lacks moves none',
+  )
   // A small object whose cut was refused: still a node, its clusters within a quarter — the
   // refusal the world says is what moves.
   const small = censusOf({ ...metrics, clusters: 9000 }, 57, 1)
@@ -78,13 +86,17 @@ test('what the world could not draw is read beside a session refused at its open
   const { count, first } = refusalsOf(world)
   assert.equal(count, 11)
   assert.equal(first.length, 8, 'the first eight kept')
-  assert.equal(first[0], 'session: SDK_WASM_CONTRACT: the kernels module was built for other layouts')
+  assert.equal(
+    first[0],
+    'session: SDK_WASM_CONTRACT: the kernels module was built for other layouts',
+  )
   assert.equal(first[1], 'mesh 0: cut failed')
   assert.deepEqual(refusalsOf({ diagnostic: {} }), { count: 0, first: [] })
   assert.deepEqual(newRefusals(['a: x'], ['a: x', 'b: y']), ['b: y'])
   assert.doesNotThrow(() => refuseNewRefusals('the references', ['a: x'], ['a: x']))
   assert.throws(() => refuseNewRefusals('the references', ['a: x'], ['a: x', 'b: y']), {
-    message: "BENCH_WORLD_REFUSED: the references: the world could not draw one thing the anchor's world drew: b: y",
+    message:
+      "BENCH_WORLD_REFUSED: the references: the world could not draw one thing the anchor's world drew: b: y",
   })
   // An anchor that refused nothing is still an anchor: what its world drew is what is held.
   assert.throws(

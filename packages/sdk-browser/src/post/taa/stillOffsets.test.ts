@@ -43,7 +43,11 @@ test('a still view whose offset reads the time times zero is still at every imag
     const cam = { viewProjection } as unknown as EngineCamera
     for (let image = 1; image <= 60; image++) {
       rt.context.worldClock![0] = image / 60
-      assert.equal(imageStill(rt, state, cam, false, false), still, `amplitude ${amplitude}, image ${image}`)
+      assert.equal(
+        imageStill(rt, state, cam, false, false),
+        still,
+        `amplitude ${amplitude}, image ${image}`,
+      )
       rt.run.drawnTime = image / 60
     }
   }

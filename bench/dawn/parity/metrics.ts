@@ -11,7 +11,15 @@
 //   read only where the camera stands.
 import type { Picture } from '../ghost/judge.ts'
 import type { MatrixCell, Window } from './cells.ts'
-import { change, changeByTile, meanChange, regionMask, toPixels, type Change, type Share } from './regions.ts'
+import {
+  change,
+  changeByTile,
+  meanChange,
+  regionMask,
+  toPixels,
+  type Change,
+  type Share,
+} from './regions.ts'
 
 /** Images back to where a moving object stood, and forward to the image a trail is held to. */
 const TRAIL_BACK = 4
@@ -26,12 +34,20 @@ export type CellMetrics = {
   frames: number
   still: { pairs: number; tiles: Record<string, Change> } | null
   moving: { pairs: number; all: Change } | null
-  recover: { from: number; curve: [number, number][]; floor: number; settleFrames: number | null } | null
+  recover: {
+    from: number
+    curve: [number, number][]
+    floor: number
+    settleFrames: number | null
+  } | null
   trail: { pairs: number; all: Change; worst: { frame: number; mean: number } | null } | null
 }
 
 /** The pairs of consecutive images both captured inside `windows`. */
-export const consecutivePairs = (windows: readonly Window[] | undefined, have: ReadonlySet<number>) =>
+export const consecutivePairs = (
+  windows: readonly Window[] | undefined,
+  have: ReadonlySet<number>,
+) =>
   (windows ?? []).flatMap(([a, b]) => {
     const pairs: [number, number][] = []
     for (let f = a; f < b; f++) if (have.has(f) && have.has(f + 1)) pairs.push([f, f + 1])
@@ -72,7 +88,9 @@ export function cellMetrics(
     return picture
   }
   const objectsAt = (frame: number, width: number, height: number) =>
-    (cell.objects[String(frame)] ?? []).map(([x0, y0, x1, y1]) => toPixels([x0, y0, x1, y1], width, height))
+    (cell.objects[String(frame)] ?? []).map(([x0, y0, x1, y1]) =>
+      toPixels([x0, y0, x1, y1], width, height),
+    )
 
   const stillPairs = consecutivePairs(cell.windows.still, have)
   const still = stillPairs.length
@@ -80,7 +98,11 @@ export function cellMetrics(
         const byTile = stillPairs.map(([f, g]) => {
           const [a, b] = [read(f), read(g)]
           const outside = [...objectsAt(f, a.width, a.height), ...objectsAt(g, a.width, a.height)]
-          return changeByTile(a, b, outside.length ? regionMask(a.width, a.height, null, outside) : null)
+          return changeByTile(
+            a,
+            b,
+            outside.length ? regionMask(a.width, a.height, null, outside) : null,
+          )
         })
         const tiles = Object.fromEntries(
           Object.keys(byTile[0]).map((tile) => [tile, meanChange(byTile.map((t) => t[tile]))]),
@@ -107,7 +129,10 @@ export function cellMetrics(
           const mask = outside.length ? regionMask(a.width, a.height, null, outside) : null
           return [g, changeByTile(a, b, mask).all.over8]
         })
-        const tail = curve.slice(-3).map(([, share]) => share).sort((x, y) => x - y)
+        const tail = curve
+          .slice(-3)
+          .map(([, share]) => share)
+          .sort((x, y) => x - y)
         const floor = still?.tiles.all.over8 ?? tail[(tail.length - 1) >> 1]
         const from = recovering[0]
         return { from, curve, floor, settleFrames: settleFrames(curve, floor, from) }
@@ -116,7 +141,9 @@ export function cellMetrics(
 
   const trailPairs =
     cell.trail && cell.focusBoxes
-      ? taken.filter((f) => f >= TRAIL_BACK && have.has(f + TRAIL_AHEAD) && cell.focusBoxes![f - TRAIL_BACK])
+      ? taken.filter(
+          (f) => f >= TRAIL_BACK && have.has(f + TRAIL_AHEAD) && cell.focusBoxes![f - TRAIL_BACK],
+        )
       : []
   const trailChanges: { frame: number; change: Change }[] = []
   for (const f of trailPairs) {
@@ -125,7 +152,12 @@ export function cellMetrics(
     const outside = [boxes[f], boxes[f + TRAIL_AHEAD]]
       .filter((box): box is Share => box !== null)
       .map((box) => toPixels(grown(box, TRAIL_MARGIN), a.width, a.height))
-    const mask = regionMask(a.width, a.height, toPixels(boxes[f - TRAIL_BACK]!, a.width, a.height), outside)
+    const mask = regionMask(
+      a.width,
+      a.height,
+      toPixels(boxes[f - TRAIL_BACK]!, a.width, a.height),
+      outside,
+    )
     const measured = change(a, b, mask)
     if (measured.pixels >= TRAIL_PIXELS) trailChanges.push({ frame: f, change: measured })
   }

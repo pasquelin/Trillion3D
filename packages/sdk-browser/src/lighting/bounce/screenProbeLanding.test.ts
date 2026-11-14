@@ -75,7 +75,11 @@ test('kernels the device refuses are said once to the store’s hearer, in the d
   late.kernelsFor(fakeDevice({ failCompile: true }).device, settings, WORD_LIGHT_FORMAT)
   late.kernelsFor(fakeDevice().device, settings, WORD_LIGHT_FORMAT)
   await landed()
-  assert.deepEqual(moved, [], 'the old device’s refusal is none of the store’s, the new one compiled')
+  assert.deepEqual(
+    moved,
+    [],
+    'the old device’s refusal is none of the store’s, the new one compiled',
+  )
 })
 
 test('the view’s store says the device’s refusal of the screen probes once, as an error: every image is lit without them from then on', async () => {

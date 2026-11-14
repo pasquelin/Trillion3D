@@ -61,7 +61,11 @@ test('a frame drawn onto the canvas with its frame whatever the pace drops the i
   const { rt, taken, draw } = await paced(2)
   assert.equal(draw(0), 0, 'drawn at refresh 0, waiting for refresh 2')
   rt.run.presentFrom = HZ120
-  assert.equal(waitsForSlot(rt, true), false, 'drawn at refresh 1 onto the canvas, waiting for none')
+  assert.equal(
+    waitsForSlot(rt, true),
+    false,
+    'drawn at refresh 1 onto the canvas, waiting for none',
+  )
   assert.ok(Number.isNaN(rt.run.presentDue) && rt.run.presentImage === -1, 'none waits')
   presentAtSlot(rt, 3 * HZ120, true, true, true)
   assert.equal(taken(), 0, 'nothing put on after it')

@@ -45,7 +45,9 @@ if (process.env.GPU_ERRORS_PROBE) {
   test('probe pass scope', () => {
     const { device } = fakeDevice(BACKEND)
     const pass = device.createCommandEncoder().beginComputePass()
-    swallowed(() => pass.setBindGroup(0, { layout: { entries: [] } } as unknown as GPUBindGroup, [0]))
+    swallowed(() =>
+      pass.setBindGroup(0, { layout: { entries: [] } } as unknown as GPUBindGroup, [0]),
+    )
   })
   test('probe auto within', () => void autoPipeline(fakeDevice().device, 8))
   test('probe auto past', () => swallowed(() => autoPipeline(fakeDevice().device, 9)))
@@ -66,7 +68,12 @@ if (process.env.GPU_ERRORS_PROBE) {
     const { NODE_TEST_CONTEXT: _runner, ...env } = process.env
     const run = spawnSync(
       process.execPath,
-      ['--experimental-strip-types', '--test', '--test-reporter=tap', fileURLToPath(import.meta.url)],
+      [
+        '--experimental-strip-types',
+        '--test',
+        '--test-reporter=tap',
+        fileURLToPath(import.meta.url),
+      ],
       { env: { ...env, GPU_ERRORS_PROBE: '1' }, encoding: 'utf8' },
     )
     const report = run.stdout
@@ -74,7 +81,14 @@ if (process.env.GPU_ERRORS_PROBE) {
     const failed = (name: string) => new RegExp(`^not ok \\d+ - probe ${name}$`, 'm').test(report)
     assert.notEqual(run.status, 0, 'the probes that raised what they did not ask for fail the run')
     for (const name of ['asked', 'asserted', 'auto within']) assert.ok(passed(name), name)
-    for (const name of ['unasked', 'said, none raised', 'pass scope', 'auto past', 'uncaptured', 'popped'])
+    for (const name of [
+      'unasked',
+      'said, none raised',
+      'pass scope',
+      'auto past',
+      'uncaptured',
+      'popped',
+    ])
       assert.ok(failed(name), name)
     assert.match(report, /probe unasked: its device refused what it did not ask for/)
     assert.match(report, /mappedAtCreation with a size of 6/)

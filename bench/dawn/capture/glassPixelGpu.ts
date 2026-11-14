@@ -42,7 +42,10 @@ export type GlassEngine = Awaited<ReturnType<typeof loadGlassEngine>>
 /** The entry, its tile `side` the accumulation's; `motion` where the program reads the layers' motion (`frontMotion`). Its group 2
  *  holds the ask — the pixel and its tile's origin; the dispatch's mode (0 the replay, 1 the texel the image wrote) and its words' base —
  *  and the words. */
-export const glassEntryWgsl = (side: number, motion: boolean) => `struct GlassAsk{pixel:vec4u,mode:vec4u}
+export const glassEntryWgsl = (
+  side: number,
+  motion: boolean,
+) => `struct GlassAsk{pixel:vec4u,mode:vec4u}
 @group(2) @binding(0) var<uniform> glassAsk:GlassAsk;
 @group(2) @binding(1) var<storage,read_write> glassOut:array<u32>;
 var<private> glassGates:u32;
@@ -101,7 +104,8 @@ const kernel = {
 /** Makes the kernel over the view's reflection stages as they stand, off the frame, where none is made or being made for them. */
 export function prepareGlass(engine: GlassEngine, device: GPUDevice, rt: WebgpuPagesRuntime) {
   const stages = rt.vis.reflectionPipelines
-  if (!stages || [kernel.made?.stages, kernel.making, kernel.refused?.stages].includes(stages)) return
+  if (!stages || [kernel.made?.stages, kernel.making, kernel.refused?.stages].includes(stages))
+    return
   kernel.making = stages
   const program = engine.trace.reflectionTraceShader(
     false,
@@ -139,7 +143,8 @@ export function prepareGlass(engine: GlassEngine, device: GPUDevice, rt: WebgpuP
   void device.popErrorScope().then((error) => {
     if (kernel.making !== stages) return
     kernel.making = undefined
-    if (error) kernel.refused = { stages, why: `the entry did not compile: ${error.message.slice(0, 600)}` }
+    if (error)
+      kernel.refused = { stages, why: `the entry did not compile: ${error.message.slice(0, 600)}` }
     else kernel.made = { stages, own, pipelines, missing }
   })
 }

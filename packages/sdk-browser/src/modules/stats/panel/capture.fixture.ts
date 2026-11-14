@@ -104,7 +104,10 @@ export function videoStandIns(
       const element = {
         getContext: () => ({
           canvas: element,
-          drawImage: (...args: unknown[]) => (copy(...args), copied(args[0] as Held, args.slice(1))),
+          drawImage: (...args: unknown[]) => (
+            copy(...args),
+            copied(args[0] as Held, args.slice(1))
+          ),
           fillRect() {},
           fillText: (text: string) => void video.stamps.push(text),
           measureText: (text: string) => ({ width: text.length * 8 }),
