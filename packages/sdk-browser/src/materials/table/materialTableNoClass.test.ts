@@ -1,7 +1,7 @@
 // The material table reads what a surface brings to its rows ahead of them, as a row without
 // geometry has it (`materialSummary.ts`, `readAhead`): the features of its class and its graph's
-// program, and no class of that program (`rowFlags`, `graphClasses` false) — none of its rows is
-// without geometry, and each makes the class it wears where it is written. Where the table made
+// program, and no class of that program (`rowFeatures`; `rowFlags` makes one) — none of its rows
+// is without geometry, and each makes the class it wears where it is written. Where the table made
 // one: every graph a page wore took a class no row wore, and a key with it, at each edit.
 import test from 'node:test'
 import assert from 'node:assert/strict'

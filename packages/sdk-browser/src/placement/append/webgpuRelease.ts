@@ -24,7 +24,12 @@ import { dropPage } from '../../frame/io/pageApi.ts'
 import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shut } from '../growth/growthOf.ts'
-import { forgetLandingAsk, pendingClassMoves, sourcesJoining } from './classMoves.ts'
+import {
+  forgetLandingAsk,
+  pendingClassMoves,
+  sourcePrimitive,
+  sourcesJoining,
+} from './classMoves.ts'
 import { releaseParked, retire, type Ranked } from './classMoveParked.ts'
 
 /** The roots that read a row of `source`, one per row a root reads, with their ranks. */
@@ -62,13 +67,11 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
 /** Whether a source the session draws, or one whose join is on its way, other than `source`
  *  draws `source`'s primitive: the pages its roots read are theirs too. */
 function primitiveShared(rt: WebgpuPagesRuntime, source: DrawSource) {
-  const { collector } = rt.setup
-  const primitiveOf = (drawn: DrawSource) =>
-    collector.primitiveOf({ meshes: drawn.mesh, primitives: drawn.primitives })
-  const primitive = primitiveOf(source)
+  const primitive = sourcePrimitive(rt, source)
   if (!primitive) return false
   for (const drawn of [rt.context.draws, sourcesJoining(rt)])
-    for (const other of drawn) if (other !== source && primitiveOf(other) === primitive) return true
+    for (const other of drawn)
+      if (other !== source && sourcePrimitive(rt, other) === primitive) return true
   return false
 }
 

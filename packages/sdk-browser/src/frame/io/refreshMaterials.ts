@@ -20,6 +20,7 @@ import {
   movesPasses,
   moveWebgpuClasses,
 } from '../../placement/append/classMove.ts'
+import { sourcePrimitive } from '../../placement/append/classMoves.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What `source`'s pass reads of the surface it wears once `alpha` is written: the one an
@@ -55,9 +56,8 @@ const COMPILED_BLENDED = 'its primitive was compiled into the blended pass, whic
  */
 export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaChange) {
   if (!movesPasses(alpha)) return undefined
-  const { collector } = rt.setup
   for (const source of classMoveWearers(rt, alpha)) {
-    const primitive = collector.primitiveOf({ meshes: source.mesh, primitives: source.primitives })
+    const primitive = sourcePrimitive(rt, source)
     if (!primitive) continue
     const after = surfaceAfter(alpha, source)
     if (primitive.pass === 'clustered-blend' && !surfaceBlends(after)) return COMPILED_BLENDED
