@@ -38,6 +38,10 @@ const recordTableMaker =
     return { texture, size, held, view: arrayView(texture), capacity: heldRecords(layout, size) }
   }
 
+/** What a held write's or copy's descriptor names between two of them: no texture — one named
+ *  past its write would be kept by the descriptor once a growth destroyed it. */
+const RELEASED = undefined as unknown as GPUTexture
+
 /** The host's writes of a record table's texels: one write's descriptors are held and filled again
  *  at each piece, the queue reads them when called, so a write allocates nothing. */
 function recordWriter(
@@ -76,8 +80,9 @@ function recordWriter(
     sending.dataOffset = dataOffset
     sending.first = first
     texelPieces(layout, field, first, count, send)
-    // The caller's bytes are not held past its write.
+    // The caller's bytes are not held past its write, nor the table's texture: a growth destroys it.
     sending.data = none
+    destination.texture = RELEASED
   }
   /** Field `field` of the `count` records from `first`, `data` holding them from `dataOffset`
    *  bytes, each record's field after the other. */
@@ -128,6 +133,8 @@ function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
       copying = encoder
       texelPieces(layout, field, from, count, copyPiece)
       copying = undefined
+      // Neither texture is held past its copy: a growth destroys a table's.
+      copyFrom.texture = copyTo.texture = RELEASED
       return
     }
     for (let t = 0; t < count;) {
