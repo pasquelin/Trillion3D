@@ -45,10 +45,14 @@ fn spOnSurfaceOnScreen(pixel:vec2u,P:vec3f,N:vec3f,z:f32,to:vec2u,Q:vec3f)->bool
  let plane=dot(P,N);
  let probe=dot(Q,N)-plane;
  var before=0.0;
+ var last=vec2f(-1.0);
  for(var k=1u;k<=SP_WAY_POINTS;k++){
   var off=probe;
   if(k<SP_WAY_POINTS){
    let texel=floor(here+along*(f32(k)/f32(SP_WAY_POINTS)));
+   // A point on the texel of the one before it reads the same surface: a step of nothing, not read again.
+   if(all(texel==last)){continue;}
+   last=texel;
    let depth=hizOpaqueDepth(vec2i(texel));
    if(!(depth>0.0)){return false;}
    off=dot(worldAt(texel+vec2f(0.5),depth),N)-plane;

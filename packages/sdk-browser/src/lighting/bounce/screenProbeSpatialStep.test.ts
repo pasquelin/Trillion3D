@@ -44,8 +44,9 @@ function weight(screen: Screen, depth: number, path: 'surface' | 'angle' = 'surf
   const pixels = new Array(16).fill(0)
   pixels[1] = NEIGHBOUR_AT[0]! | (NEIGHBOUR_AT[1]! << 16)
   const run = shaderRun<{
+    spPairWeight: (...args: unknown[]) => number
     spGatherNeighbour: (...args: unknown[]) => { light: number[]; ao: number }
-  }>(program, ['spGatherNeighbour'], {
+  }>(program, ['spPairWeight', 'spGatherNeighbour'], {
     sp: { grid: [4, 4, 4, 0], spatial: [1000, (10 * Math.PI) / 180, 0, 0], size: [64, 64, 16, 0] },
     spReadProbe: () => probeAt(NEIGHBOUR_AT, depth),
     gatherIn: {},
@@ -56,8 +57,11 @@ function weight(screen: Screen, depth: number, path: 'surface' | 'angle' = 'surf
     worldAt: pointAt,
   })
   const own = probeAt(OWN_AT, 10)
+  const neighbour = probeAt(NEIGHBOUR_AT, depth)
   const surface = path === 'surface'
-  return run.spGatherNeighbour([1, 0], [0, 0], own, OWN_AT, [0, 0, 1], 100, surface, surface).light[3]!
+  // The pair's weight, made once for the two probes (`spPairOf`), then the texel's.
+  const pair = [...neighbour.P, run.spPairWeight(own, OWN_AT, neighbour, NEIGHBOUR_AT, surface, surface)]
+  return run.spGatherNeighbour([1, 0], [0, 0], own, [0, 0, 1], 100, surface, pair).light[3]!
 }
 
 /** The weight by the neighbour's depth and its plane (`spFilterPosition`, `spSameSurface`): 15 cm off at 10 m. */
@@ -83,7 +87,7 @@ test('a probe that does not move weighs its neighbours by the angle to their hit
   assert.equal(stepped, weight(flat, 10.15, 'angle'))
 })
 
-test('the kernel hands each neighbour the probe’s own pixel', () => {
-  assert.match(program, /let pixel=spPixelOf\(atlas\);/)
-  assert.match(program, /spGatherNeighbour\(vec2i\(tile\)\+SP_NEIGHBOUR_OFFSETS\[k\],t,probe,pixel,direction,ownHit,relax,surface\)/)
+test('the pair of two probes is weighed from their own pixels, and each texel reads its pair', () => {
+  assert.match(program, /spPairWeight\(own,spPixelOf\(atlas\),probe,spPixelOf\(neighbour\),relax,moving&&!own\.foliage\)/)
+  assert.match(program, /spGatherNeighbour\(vec2i\(tile\)\+SP_NEIGHBOUR_OFFSETS\[k\],t,probe,direction,ownHit,relax,spPairs\[row\+k\]\)/)
 })

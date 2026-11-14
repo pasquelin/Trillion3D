@@ -93,72 +93,116 @@ fn spSeenOnSurface(own:SpProbe,pixel:vec2u,other:SpProbe,to:vec2u)->bool{
  if(!spWayCanFail(spWayTo(pixel,own.P,z,to),own.P,own.N,other.P)){return true;}
  return spOnSurfaceOnScreen(pixel,own.P,own.N,z,to,other.P);
 }
+/** The weight of the neighbour's probe \`probe\` at the pixel \`to\` for the probe \`own\` at the pixel \`pixel\`, what the two probes alone give
+ *  (\`spPairOf\`): by its depth (\`spFilterPosition\`) — and, \`relax\`ed, whatever the angle, by how far it stands on the probe's surface where
+ *  \`surface\` (\`spSameSurface\`), none behind a step of that surface as the image shows it (\`spSeenOnSurface\`) —; the angle to its hit, a
+ *  texel's, is the texel's (\`spGatherNeighbour\`). */
+fn spPairWeight(own:SpProbe,pixel:vec2u,probe:SpProbe,to:vec2u,relax:bool,surface:bool)->f32{
+ let position=spFilterPosition(probe.depth,own.depth);
+ if(position<=0.0||!relax){return position;}
+ var angleWeight=1.0;
+ if(surface){
+  angleWeight=spSameSurface(own,probe);
+  if(angleWeight>0.0&&!spSeenOnSurface(own,pixel,probe,to)){angleWeight=0.0;}
+ }
+ return position*angleWeight;
+}
+/** What the probe at \`atlas\` and its neighbour \`k\` (\`SP_NEIGHBOUR_OFFSETS\`) give each other, the same for every texel: the neighbour's point and
+ *  its weight (\`spPairWeight\`), none where there is no such neighbour — off the grid, or past the four a probe that does not move reads. */
+fn spPairOf(atlas:vec2u,k:u32)->vec4f{
+ if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return vec4f(0.0);}
+ let own=spProbeOrDead(atlas);
+ if(!(own.depth>0.0)){return vec4f(0.0);}
+ let index=spIndexOf(atlas);
+ let moving=probeMoving[index]>0.01;
+ if(k>=select(4u,12u,moving)){return vec4f(0.0);}
+ let tile=vec2i(spProbeTile(index,probePixels[index]))+SP_NEIGHBOUR_OFFSETS[k];
+ if(any(tile<vec2i(0))||any(tile>=vec2i(sp.grid.xy))){return vec4f(0.0);}
+ let neighbour=vec2u(tile);
+ let probe=spReadProbe(neighbour);
+ let relax=disocclusion[index]!=0u||moving;
+ return vec4f(probe.P,spPairWeight(own,spPixelOf(atlas),probe,spPixelOf(neighbour),relax,moving&&!own.foliage));
+}
 /** What a neighbour gives a texel: its weighted light, its weight in \`light.w\`, and its weighted extra ambient occlusion. */
 struct SpNeighbour{light:vec4f,ao:f32,}
-/** The weighted light of texel \`t\` of the probe of tile \`tile\` for the probe \`own\` at the pixel \`pixel\` (\`hit\` its own hit distance there),
- *  none for a neighbour that gives none: by the angle to the neighbour's hit, or, \`relax\`ed, whatever the angle — by how far it stands on
- *  the probe's surface where \`surface\` (\`spSameSurface\`), none behind a step of that surface as the image shows it (\`spSeenOnSurface\`). */
-fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,pixel:vec2u,direction:vec3f,hit:f32,relax:bool,surface:bool)->SpNeighbour{
+/** The weighted light of texel \`t\` of the probe of tile \`tile\` for the probe \`own\` (\`hit\` its own hit distance there), what the pair \`pair\`
+ *  of the two probes gives (\`spPairOf\`: the neighbour's point, its weight), none for a neighbour that gives none: by the angle to the neighbour's
+ *  hit beside that weight, or, \`relax\`ed, that weight alone. */
+fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,relax:bool,pair:vec4f)->SpNeighbour{
  let none=SpNeighbour(vec4f(0.0),0.0);
- if(any(tile<vec2i(0))||any(tile>=vec2i(sp.grid.xy))){return none;}
+ if(!(pair.w>0.0)){return none;}
  let atlas=vec2u(tile);
- let probe=spReadProbe(atlas);
- let position=spFilterPosition(probe.depth,own.depth);
- if(position<=0.0){return none;}
  let kept=textureLoad(gatherIn,vec2i(atlas*SP_GATHER+t),0);
  let keptHit=spHitFromCode(kept.w);
  if(keptHit<0.0){return none;}
- var angleWeight=1.0;
+ var weight=pair.w;
  if(!relax){
   let reach=select(keptHit,min(keptHit,hit),hit>=0.0);
-  let toHit=probe.P+direction*reach-own.P;
+  let toHit=pair.xyz+direction*reach-own.P;
   let angle=fastAcos(dot(toHit,direction)/max(length(toHit),1e-6));
-  angleWeight=1.0-saturate(angle/sp.spatial.y);
- }else if(surface){
-  angleWeight=spSameSurface(own,probe);
-  if(angleWeight>0.0&&!spSeenOnSurface(own,pixel,probe,spPixelOf(atlas))){angleWeight=0.0;}
+  weight=pair.w*(1.0-saturate(angle/sp.spatial.y));
  }
- let weight=position*angleWeight;
  ${extraAo ? 'let ao=textureLoad(aoIn,vec2i(atlas*SP_GATHER+t),0).r*weight;' : 'let ao=0.0;'}
  return SpNeighbour(vec4f(kept.rgb*weight,weight),ao);
 }`
 
-/** The kernel: the texel's own light and its neighbours' summed, quantized with a dither. */
-const spatialKernel = (extraAo: boolean) => `@compute @workgroup_size(8,8)
-fn spatialFilter(@builtin(global_invocation_id) id:vec3u){
- let atlas=id.xy/SP_GATHER;
+/** The kernel: the pairs of the probes its workgroup holds made once (\`spFillPairs\`), then each texel's own light and its neighbours'
+ *  summed, quantized with a dither (\`spFilterTexel\`). */
+const spatialKernel = (extraAo: boolean) => `/** The pairs of the probes the workgroup holds (\`spPairOf\`), each probe's \`SP_NEIGHBOUR_COUNT\` in a row, the probes row by row from the first. */
+var<workgroup> spPairs:array<vec4f,SP_GROUP_PAIRS>;
+const SP_NEIGHBOUR_COUNT:u32=12u;
+/** The probes of the atlas the workgroup \`wg\`'s eight by eight texels lie in: the first, and how many along each axis. */
+struct SpGroupProbes{first:vec2u,span:vec2u,}
+fn spGroupProbes(wg:vec2u)->SpGroupProbes{
+ let first=(wg*8u)/SP_GATHER;
+ return SpGroupProbes(first,(wg*8u+vec2u(7u))/SP_GATHER-first+vec2u(1u));
+}
+/** Each lane of the workgroup \`wg\` makes its share of the pairs of its probes. */
+fn spFillPairs(wg:vec2u,lane:u32){
+ let probes=spGroupProbes(wg);
+ for(var pair=lane;pair<probes.span.x*probes.span.y*SP_NEIGHBOUR_COUNT;pair+=64u){
+  let p=pair/SP_NEIGHBOUR_COUNT;
+  spPairs[pair]=spPairOf(probes.first+vec2u(p%probes.span.x,p/probes.span.x),pair%SP_NEIGHBOUR_COUNT);
+ }
+}
+/** The texel \`id\` of the workgroup \`wg\` filtered, its probe's pairs made. */
+fn spFilterTexel(id:vec2u,wg:vec2u){
+ let atlas=id/SP_GATHER;
  if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return;}
- let t=id.xy%SP_GATHER;
+ let t=id%SP_GATHER;
  let index=spIndexOf(atlas);
- let own=textureLoad(gatherIn,vec2i(id.xy),0);
+ let own=textureLoad(gatherIn,vec2i(id),0);
  let probe=spProbeOrDead(atlas);
  var out=vec4f(0.0,0.0,0.0,own.w);
  var occlusion=1.0;
  let ownHit=spHitFromCode(own.w);
  if(probe.depth>0.0){
   let tile=spProbeTile(index,probePixels[index]);
-  let pixel=spPixelOf(atlas);
   let direction=equalAreaDecode((vec2f(t)+blueNoiseVec2(tile,sp.mode.w))/f32(SP_GATHER));
   let moving=probeMoving[index]>0.01;
   let relax=disocclusion[index]!=0u||moving;
-  // A probe that moves takes its neighbours whatever their hits' angle, eight more of them, but on its own surface alone: weighed by
-  // their depth alone, a moving car's rear face took the light of the road under its rear bumper, at its depth, in its shadow, whose
-  // rays toward the eye meet the underbody. A probe with backface diffuse light, whose normal says little of the light it gathers,
-  // keeps them all.
-  let surface=moving&&!probe.foliage;
+  // A probe that moves takes its neighbours whatever their hits' angle, eight more of them, but on its own surface alone (\`spPairWeight\`).
+  let probes=spGroupProbes(wg);
+  let row=((atlas.y-probes.first.y)*probes.span.x+atlas.x-probes.first.x)*SP_NEIGHBOUR_COUNT;
   var total=select(vec4f(0.0),vec4f(own.rgb,1.0),ownHit>=0.0);
-  var totalAo=${extraAo ? 'select(0.0,textureLoad(aoIn,vec2i(id.xy),0).r,ownHit>=0.0)' : '0.0'};
+  var totalAo=${extraAo ? 'select(0.0,textureLoad(aoIn,vec2i(id),0).r,ownHit>=0.0)' : '0.0'};
   for(var k=0u;k<select(4u,12u,moving);k++){
-   let near=spGatherNeighbour(vec2i(tile)+SP_NEIGHBOUR_OFFSETS[k],t,probe,pixel,direction,ownHit,relax,surface);
+   let near=spGatherNeighbour(vec2i(tile)+SP_NEIGHBOUR_OFFSETS[k],t,probe,direction,ownHit,relax,spPairs[row+k]);
    total+=near.light;
    totalAo+=near.ao;
   }
-  let dither=blueNoiseScalar(id.xy,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u);
+  let dither=blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u);
   out=vec4f(spQuantize(select(vec3f(0.0),total.rgb/total.w,total.w>0.0),dither),own.w);
   occlusion=select(0.0,totalAo/total.w,total.w>0.0);
  }
- textureStore(gatherOut,vec2i(id.xy),out);
-${extraAo ? ' textureStore(aoOut,vec2i(id.xy),vec4f(spExtraAoFiltered(occlusion),0.0,0.0,0.0));' : ''}
+ textureStore(gatherOut,vec2i(id),out);
+${extraAo ? ' textureStore(aoOut,vec2i(id),vec4f(spExtraAoFiltered(occlusion),0.0,0.0,0.0));' : ''}
+}
+@compute @workgroup_size(8,8)
+fn spatialFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){
+ spFillPairs(wg.xy,lane);
+ workgroupBarrier();
+ spFilterTexel(id.xy,wg.xy);
 }`
 
 /**
@@ -178,7 +222,10 @@ ${extraAo ? ' textureStore(aoOut,vec2i(id.xy),vec4f(spExtraAoFiltered(occlusion)
  * eye meet the underbody. On its surface as the image shows it, too (`spSeenOnSurface`, #1598): the plane weighs a distance over the depth,
  * and a car's wheel 47 cm behind its rear face at 47 m weighed a fifth of the face's own — at each of the three passes, with nothing to
  * offset it where the face's own probes stand alone, its adaptive ones being no probe's neighbours: the face's light was its wheel's nook's
- * by 0.82 a pass, 0.55 after three, dark slate where the truth is grey. A probe under that hundredth, disoccluded or not, weighs its neighbours as before. A texel that received no ray (a distance
+ * by 0.82 a pass, 0.55 after three, dark slate where the truth is grey. A probe under that hundredth, disoccluded or not, weighs its neighbours as before.
+ * What two probes give each other alone — the neighbour's record, its depth's weight and, relaxed, its surface's and its way's — is made once
+ * for each pair of the probes a workgroup's texels lie in (`spFillPairs`, in workgroup memory), not at every texel: the angle to a neighbour's
+ * hit, the texel's, stays the texel's. A texel that received no ray (a distance
  * of `-1`) gives none and takes none; the distance is the composite's code (`spHitCode`), carried through the passes. The light a pass writes is
  * as an 11-11-10 target holds it (`spQuantize`), dithered by the blue noise of the texel at the frame, the pass's rank and eleven. With the extra
  * ambient occlusion the same weights average it (`aoIn`, `aoOut`): `ao` is the weighted occlusion of the neighbour, its weight in `w` of the
@@ -191,6 +238,16 @@ const spSpatial = (extraAo: boolean) =>
     [spatialDeclarations(extraAo), spatialNeighbour(extraAo), spatialKernel(extraAo)].join('\n'),
   )
 
+/** The most probes of the atlas along an axis the eight texels of a workgroup's side lie in, for probes of `gather` texels a side: one
+ *  where the side or the gather holds the other a whole number of times, past it where a side straddles two probes (the pairs a workgroup
+ *  makes, `spFillPairs`). */
+export function groupSpan(gather: number) {
+  let most = 1
+  for (let side = 0; side < 8 * gather; side += 8)
+    most = Math.max(most, Math.floor((side + 7) / gather) - Math.floor(side / gather) + 1)
+  return most
+}
+
 /** The spatial filter's program over `gather × gather` texels a probe and `samples` of a tile; with the extra ambient occlusion where `extraAo`. */
 export const spatialFilterShader = (
   gather: number,
@@ -199,7 +256,7 @@ export const spatialFilterShader = (
 ) =>
   wgslProgram(
     `${spParams(B.params)}
-${wgslConsts({ SP_GATHER: gather })}`,
+${wgslConsts({ SP_GATHER: gather, SP_GROUP_PAIRS: groupSpan(gather) ** 2 * 12 })}`,
     [
       spCommon(samples),
       spProbes(B.info, B.normal, B.counts),
