@@ -76,7 +76,8 @@ function framesOf(ring: Rows, span: RowSpan) {
       gpuMs = finiteOrNull(rows[at + FRAME_WORD.gpuMs])
     const refreshMs = finiteOrNull(rows[at + FRAME_WORD.refreshMs])
     if (!held && intervalMs !== null) intervals.push(intervalMs)
-    const explained = explainFrame({ intervalMs, refreshMs, cpuMs, gpuMs, held })
+    const besideMs = finiteOrNull(rows[at + FRAME_WORD.outsideMs]),
+      explained = explainFrame({ intervalMs, refreshMs, cpuMs, gpuMs, besideMs, held })
     images.push({
       frame: rows[at + FRAME_WORD.frame],
       image: rows[at + FRAME_WORD.image],
@@ -85,7 +86,7 @@ function framesOf(ring: Rows, span: RowSpan) {
       intervalMs,
       cpuMs,
       gpuMs,
-      outsideMs: finiteOrNull(rows[at + FRAME_WORD.outsideMs]),
+      outsideMs: besideMs,
       refreshes: explained.refreshes,
       bound: explained.bound,
       waitMs: explained.waitMs,
@@ -396,6 +397,7 @@ function windowOf(time: TimeRecord, frames: RowSpan): TimeWindow {
       refreshMs,
       cpuMs: timeStat(wordOf(ring, frames, FRAME_WORD.cpuMs, true), clockMs),
       gpuMs: gpu.frame,
+      besideMs: gpu.outside?.mean ?? null,
       intervalBoundMs: clockMs,
       cadence,
     }),

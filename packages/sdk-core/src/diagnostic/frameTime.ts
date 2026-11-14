@@ -54,12 +54,15 @@ export interface FrameExplained {
   readonly toNextRefreshMs: number | null
 }
 
-/** What `explainFrame` reads of an image, ms, `null` unmeasured. */
+/** What `explainFrame` reads of an image, ms, `null` unmeasured: and `besideMs`, what the device
+ *  ran beside the image over its frame — the work outside the images (`TimeImage.outsideMs`) —,
+ *  which the GPU's hold counts with the image's own (`boundOf`). */
 interface FrameTimes {
   readonly intervalMs: number | null
   readonly refreshMs: number | null
   readonly cpuMs: number | null
   readonly gpuMs: number | null
+  readonly besideMs?: number | null
   readonly held: boolean
 }
 
@@ -92,19 +95,23 @@ function boundOver(cpu: number | null, gpu: number | null, floorMs: number): Fra
 /** What held `refreshes` refreshes of `refreshMs` (`boundOver`; one refresh, the display) and what
  *  it must give up for one fewer. With the refreshes unknown (no interval measured yet), the floor
  *  is one refresh, the budget: a processor past it bounds the frame all the same, and the saving
- *  is unknown. */
+ *  is unknown. The GPU's time is all the device ran over the frame: the image's and what it ran
+ *  beside it (`besideMs`, unread none) — 31.5 ms of image and 6.9 of work outside the images pass
+ *  four refreshes at 120 Hz, which the image alone does not. */
 function boundOf(
   refreshes: number | null,
   refreshMs: number | null,
   cpuMs: number | null,
   gpuMs: number | null,
+  besideMs: number | null,
 ) {
   const refresh = finiteOrNull(refreshMs)
   if (refresh === null) return { bound: null, toNextRefreshMs: null }
   if (refreshes === 1) return { bound: 'display' as const, toNextRefreshMs: null }
   const floorMs = refreshes === null ? refresh : (refreshes - 1) * refresh,
     cpu = finiteOrNull(cpuMs),
-    gpu = finiteOrNull(gpuMs)
+    image = finiteOrNull(gpuMs),
+    gpu = image === null ? null : image + (finiteOrNull(besideMs) ?? 0)
   const bound = boundOver(cpu, gpu, floorMs)
   const busy = bound === 'gpu' ? gpu : bound === 'cpu' ? cpu : null
   return {
@@ -128,7 +135,7 @@ export function explainFrame(times: FrameTimes): FrameExplained {
   return {
     refreshes,
     waitMs: waitOf(intervalMs, cpuMs, gpuMs),
-    ...boundOf(refreshes, refreshMs, cpuMs, gpuMs),
+    ...boundOf(refreshes, refreshMs, cpuMs, gpuMs, times.besideMs ?? null),
   }
 }
 

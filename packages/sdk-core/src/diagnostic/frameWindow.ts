@@ -55,6 +55,9 @@ interface WindowTimes {
   readonly refreshMs: number | null
   readonly cpuMs: TimeStat | null
   readonly gpuMs: TimeStat | null
+  /** What the device ran beside the image over a frame, mean ms (`GpuTimeWindow.outside`): counted
+   *  with the GPU's time where it holds the frame (`explainFrame`); `null` unread. */
+  readonly besideMs?: number | null
   /** The bound of each interval: the CPU clock's resolution (a difference of two reads on its
    *  grid errs by less than one step). */
   readonly intervalBoundMs: number
@@ -108,6 +111,7 @@ export function explainWindow(times: WindowTimes): FrameWindow {
       refreshMs: times.refreshMs,
       cpuMs: times.cpuMs?.mean ?? null,
       gpuMs: times.gpuMs?.mean ?? null,
+      besideMs: times.besideMs ?? null,
       held: false,
     })
   const { refreshes, bound, toNextRefreshMs } = drawnAt(intervalMs?.p50)

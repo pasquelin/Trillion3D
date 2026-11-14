@@ -76,3 +76,14 @@ test('a held frame is bound by nothing, and one refresh by the display', () => {
   assert.equal(fast.bound, 'display', "an image every refresh: the display's own rate")
   assert.equal(fast.toNextRefreshMs, null, 'no refresh to save under one')
 })
+
+// "Limited by" compared the image's GPU time alone with the refreshes: 31.5 ms of image beside
+// 6.9 ms a frame of work outside the images read "frame pace" at 24 a second, the device full.
+test('the GPU holds a frame with the work it ran beside the image: 31.5 ms and 6.9 outside the images pass four refreshes', () => {
+  const times = { intervalMs: 5 * REFRESH, refreshMs: REFRESH, cpuMs: 4.3, gpuMs: 31.5, held: false }
+  assert.equal(explainFrame(times).bound, null, 'the image alone passes no four refreshes')
+  const image = explainFrame({ ...times, besideMs: 6.9 })
+  assert.equal(image.bound, 'gpu')
+  assert.ok(Math.abs(image.toNextRefreshMs! - (38.4 - 4 * REFRESH)) < 1e-9)
+  assert.ok(Math.abs(image.waitMs! - (5 * REFRESH - 31.5)) < 1e-9, "the wait: the image's GPU's")
+})

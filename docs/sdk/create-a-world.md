@@ -329,7 +329,8 @@ page's frame cap interval or the render scale's aim, the slower); `frame`: the d
 `intervalMs`, the `rate` (1000 over the mean),
 `cpuMs` (the main thread), `held` (frames whose verdict drew no image), `waitMs` (the mean interval
 less the busier processor's mean: a difference, not a measured wait), the median interval explained
-(`refreshes`; `bound` `gpu` or `cpu` where that processor alone passes the refreshes before the last,
+(`refreshes`; `bound` `gpu` or `cpu` where that processor alone passes the refreshes before the last —
+the GPU's time with the work outside the images (`gpu.outside`, an image's `outsideMs`) —,
 `display` at one refresh, else what `cadence` counted leaving the most refreshes out — `pace`,
 `drain`, `saturated`, `cap`, `browser` —, `null` with nothing counted; `toNextRefreshMs` and the
 `rateAtNextRefresh` it buys), the `shares` of images at each refresh count and the `stutters`;
