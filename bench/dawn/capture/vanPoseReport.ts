@@ -15,23 +15,29 @@ export const CM = 100
  *  890: row 880 lies above it). */
 const DEFAULT_PIXEL: [number, number] = [1455, 930]
 
+/** The instruments a play may read beside its images: the van's pose (`vanPose.ts`), a glass pixel's reflection (`glassPixel.ts`). */
+const INSTRUMENTS = ['van-pose', 'glass-pixel'] as const
+
 /** What `--instrument` and `--instrument-at` ask, `null` where no instrument is: refused by name
  *  where they do not read as an instrument and the segments it reads at. */
 export function readInstrument(kind?: string, at?: string) {
   if (kind === undefined) {
-    if (at !== undefined) throw new Error('usage: --instrument-at goes with --instrument van-pose')
+    if (at !== undefined) throw new Error('usage: --instrument-at goes with --instrument')
     return null
   }
   const [name, pixel, ...rest] = kind.split(':')
-  const xy = pixel === undefined ? DEFAULT_PIXEL : pixel.split(',').map(Number)
-  if (name !== 'van-pose' || rest.length || xy.length !== 2 || !xy.every((v) => v >= 0))
-    throw new Error(`BENCH_INSTRUMENT: --instrument ${kind}: van-pose[:<x>,<y>] is the one`)
+  const named = INSTRUMENTS.find((known) => known === name)
+  // The van's pose reads at its pixel by default; the glass pixel's reflection (`glassPixel.ts`) names its own.
+  const fallback = named === 'van-pose' ? DEFAULT_PIXEL : []
+  const xy = pixel === undefined ? fallback : pixel.split(',').map(Number)
+  if (!named || rest.length || xy.length !== 2 || !xy.every((v) => v >= 0))
+    throw new Error(
+      `BENCH_INSTRUMENT: --instrument ${kind}: van-pose[:<x>,<y>] or glass-pixel:<x>,<y>`,
+    )
   const segments = (at ?? '').split(',').map((s) => s.trim())
   if (!segments.every(Boolean))
-    throw new Error(
-      "usage: --instrument van-pose reads at --instrument-at '<segment>[,<segment>]…'",
-    )
-  return { kind: 'van-pose' as const, pixel: [xy[0], xy[1]] as const, at: segments }
+    throw new Error(`usage: --instrument ${named} reads at --instrument-at '<segment>[,<segment>]…'`)
+  return { kind: named, pixel: [xy[0], xy[1]] as const, at: segments }
 }
 export type InstrumentAsk = NonNullable<ReturnType<typeof readInstrument>>
 
