@@ -11,7 +11,7 @@ import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
 import { blendSceneWithRecords } from './plan/plan.fixture.ts'
-import { BLEND_ITEM_WORDS, blendItemWords } from './items.ts'
+import { BLEND_ITEM_WORDS, NO_PLACEMENT, blendItemWords } from './items.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import { refreshWebgpuMaterials } from '../frame/io/refreshMaterials.ts'
 import { createMaterialTable } from '../materials/table/materialTable.ts'
@@ -103,10 +103,11 @@ test('a copy’s random number or fade group moved, or the groups’ table, writ
   blendState.copyFades = table
   refreshBlendScene(rt, device)
   assert.equal(rt.vis.drawsCopies, true, 'an item of a copy: the session draws copies')
-  // The copies' record: the random number in word 23, the fade group's word in word 28.
+  // The copies' record: the random number in word 28, the fade group's word in word 29, past the
+  // plain record's 28 words (word 23 is the item's placement, `itemRecord.test.ts`).
   const words = (i: number) => [
-    blendState.itemPacked[i * COPY + 23],
-    blendState.itemInts[i * COPY + 28],
+    blendState.itemPacked[i * COPY + 28],
+    blendState.itemInts[i * COPY + 29],
   ]
   const record = COPY * 4
   assert.deepEqual([0, 1, 2, 3].map(words), [
@@ -166,7 +167,7 @@ test('a session whose first copy is translucent writes its copy’s words at its
   refreshBlendScene(rt, device)
   assert.equal(rt.vis.drawsCopies, true)
   assert.ok(blendState.copyFades, 'the groups’ table taken in the same write')
-  assert.equal(blendState.itemPacked[COPY + 23], Math.fround(0.3), 'its random number, at once')
+  assert.equal(blendState.itemPacked[COPY + 28], Math.fround(0.3), 'its random number, at once')
 })
 
 test('records of 28 words — programs whose graphs read no copy — carry no copy word, whatever the table', () => {
@@ -177,7 +178,8 @@ test('records of 28 words — programs whose graphs read no copy — carry no co
   blendState.copyFades = Uint32Array.of(0, 7, 0x1234_5678)
   refreshBlendScene(rt, device)
   assert.equal(blendState.itemPacked.length, 4 * BLEND_ITEM_WORDS)
-  assert.equal(blendState.itemPacked[BLEND_ITEM_WORDS + 23], 0, 'the padding left as it was')
+  // No word of the record is free for a copy's: word 23 holds its placement, none here.
+  assert.equal(blendState.itemInts[BLEND_ITEM_WORDS + 23], NO_PLACEMENT, 'its placement alone')
   writes.clear()
   seatInstanceData(rows, 1, 0.5, 1)
   refreshBlendScene(rt, device, 'proxies')
