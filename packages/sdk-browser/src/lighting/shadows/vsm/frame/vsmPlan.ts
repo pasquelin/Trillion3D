@@ -3,7 +3,10 @@
 import { prepareDenoise } from '../denoise/denoisePass.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
-import { sourceRadiusOf, spotConesInto } from '../../../../../../sdk-core/src/scene/light/fields.ts'
+import {
+  spotConesInto,
+  writeSourceRadius,
+} from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { hasDistanceFields } from '../../../distanceField/frame.ts'
@@ -519,7 +522,7 @@ export function writeProjectionLight(
   into.firstPersonMapId = undefined
   into.position = light.position!
   into.radius = light.range!
-  into.sourceRadius = sourceRadiusOf(light)
+  writeSourceRadius(light, into)
   if (light.kind === 'spot') spotConesInto(light, cones)
   into.coneAngle = light.kind === 'spot' ? cones[1]! : 0
   return into as VsmProjectionLight

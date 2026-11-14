@@ -173,11 +173,14 @@ const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => {
   return [Math.max(RECT_MIN_SIDE, width), Math.max(RECT_MIN_SIDE, height)]
 }
 
-/** The radius of the source its shadow's rays spread over, in metres: a point or a spot's emitter
- *  radius (0 for none), half a rectangle's width (`rectSidesOf`'s, read here: a frame that reads it
- *  makes no pair of sides). */
-export const sourceRadiusOf = (light: SceneLight) =>
-  light.kind === 'rect' ? Math.max(RECT_MIN_SIDE, light.size![0]) / 2 : (light.emitterRadius ?? 0)
+/** The radius of the source its shadow's rays spread over, in metres, written into `into`: a point
+ *  or a spot's emitter radius (0 for none), half a rectangle's width (`rectSidesOf`'s, read here: a
+ *  frame that reads it makes no pair of sides). Written in each branch, at each frame: the half
+ *  width worked out and the number a lamp holds, met in one value, would box the half width. */
+export function writeSourceRadius(light: SceneLight, into: { sourceRadius: number }) {
+  if (light.kind === 'rect') into.sourceRadius = Math.max(RECT_MIN_SIDE, light.size![0]) / 2
+  else into.sourceRadius = light.emitterRadius ?? 0
+}
 
 /** The kelvin of a light that names none: the white of the working space. */
 export const DEFAULT_TEMPERATURE_KELVIN = 6500
