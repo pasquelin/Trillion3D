@@ -532,6 +532,12 @@ const spTemporalTaken = (bentNormal: boolean, gi: boolean) =>
  let hooded=(clamps&&kept.held>0.0)||(occluded&&spFlag(SP_FLAG_YOUNG_HISTORY)&&occlusionFrames<spYoungSettled());
  var hood=array<vec4f,2>(vec4f(0.0),vec4f(0.0));
  if(hooded){hood=spOcclusionHood(pick,local,s);}
+ // THE OCCLUSION'S OWN SAMPLE where its clamp holds it: its neighbourhood's mean, the box's centre, not its one texel. A texel is one draw
+ // of two slices and three steps a side, and under a mover the texels of one 3 × 3 spread over the whole range (0.41 ± 0.42 under a van at
+ // \`high\`): where a count was cut the clamp showed the pixel its one draw whole, and the pre-blur near what moves took it at a weight of
+ // one, past its bell (0.43 where the neighbourhood held 0.18 ± 0.12) — a speckle its neighbours did not share —, and a settled history
+ // kept a fifth of one draw's deviation (its eleventh's share). The pre-blur takes the mean as the pixel's own.
+ if(hooded&&clamps){occlusion=hood[0];}
  if(kept.held>0.0){
   // THE BOX'S PRE-BLUR near what moves (\`spPreBlur\`): a quarter of a probe tile, its neighbours weighed on the pixel's side of an
   // occluder's edge too — their occlusion against the mean and the deviation of the pixel's 3 × 3 (a thirty-second at least), so that the
@@ -705,7 +711,8 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) =>
  * surface. A pixel no moving light reached and no change past its noise is written bit for bit as before. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
- * followed, not ghosted. How far the clamp moved it cuts its count, past a dead zone of the box's spread and a step of the word that a
+ * followed, not ghosted. Where the clamp holds it, the occlusion's fresh sample is that mean, not the pixel's one texel (one draw of a few
+ * samples, which under a mover spread over the whole range from texel to texel). How far the clamp moved it cuts its count, past a dead zone of the box's spread and a step of the word that a
  * still view's noise stays under; where a mover stands over or beside the pixel (the fast update at its most) past the step alone, so
  * that the darkness a wheel leaves on the still road under a moving body goes at the first image it is gone; where the pre-blur holds
  * (near what moves, as the light's) the occlusion's fresh sample is its pre-blur and its history is held to that box instead, its count cut

@@ -143,8 +143,8 @@ test('the open sky weighs the rough specular only where the occlusion is applied
 
 test('near a moving object the occlusion keeps its own count: the fast update cuts the light’s history to an image, not the occlusion’s', () => {
   // A history of ten images (occlusion 0.5, light 0) under a fresh light half of which moves (the fast update at its most, 0.9), the
-  // fresh light round the pixel from 0 to 1 (it holds the history's), and a fresh occlusion of 0.9 whose neighbourhood holds the
-  // history's 0.5 within its deviation: no clamp.
+  // fresh light round the pixel from 0 to 1 (it holds the history's), and a texel of 0.9 whose neighbourhood, 0.7 ± 0.3, holds the
+  // history's 0.5 within its deviation: no clamp. The occlusion's fresh sample is that neighbourhood's mean, not the pixel's one texel.
   const moving = {
     fresh: [1, 1, 1, 0.5],
     around: (t: number[]) => (t[0]! < 10 ? [0, 0, 0, 0.5] : [1, 1, 1, 0.5]),
@@ -159,20 +159,21 @@ test('near a moving object the occlusion keeps its own count: the fast update cu
   // The light's history is cut to (1 − 0.9) · 10 = one frame: the new light takes a half.
   assert.ok(Math.abs(pixel.light[0] - 0.5) < 0.01, `light ${pixel.light}`)
   assert.ok(pixel.frames < 1, `the light holds an image: ${pixel.frames}`)
-  // The occlusion's is not: 0.5 + 0.4 / 11 (it would be 0.7 with the light's share).
-  assert.ok(Math.abs(pixel.occlusion - (0.5 + 0.4 / 11)) < 3e-3, `occlusion ${pixel.occlusion}`)
+  // The occlusion's is not: 0.5 + 0.2 / 11, the mean an eleventh (0.6 with the light's share; 0.5 + 0.4 / 11 with the one texel).
+  assert.ok(Math.abs(pixel.occlusion - (0.5 + 0.2 / 11)) < 3e-3, `occlusion ${pixel.occlusion}`)
   assert.equal(pixel.occlusionFrames, LONGEST, 'and keeps its ten images')
-  // Where no clamp holds the occlusion's history (its scale zero), the fast update cuts it as the light's: no trail behind the object.
+  // Where no clamp holds the occlusion's history (its scale zero), the fast update cuts it as the light's: no trail behind the object;
+  // and the pixel's own texel is its sample, as the search found it.
   const unclamped = temporalPixel({ ...moving, clamp: 0 })
   assert.ok(Math.abs(unclamped.occlusion - 0.7) < 3e-3, `occlusion ${unclamped.occlusion}`)
   assert.equal(unclamped.occlusionFrames, unclamped.frames)
-  // A pixel with no history takes this image's whole and counts none, either way.
+  // A pixel with no history takes this image's neighbourhood's mean whole and counts none, either way.
   const fresh = temporalPixel({
     fresh: [1, 1, 1, 0.5],
     occlusion: [0, 1, 0, 0.9],
     hood: moving.hood,
   })
-  assert.ok(Math.abs(fresh.occlusion - 0.9) < 3e-3, `occlusion ${fresh.occlusion}`)
+  assert.ok(Math.abs(fresh.occlusion - 0.7) < 3e-3, `occlusion ${fresh.occlusion}`)
   assert.deepEqual([fresh.frames, fresh.occlusionFrames], [0, 0])
 })
 

@@ -160,7 +160,7 @@ const contact = (held: number, pre?: number, wide?: number) =>
 
 test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth, following the wheel, not the 3 × 3 box’s nor the raw rays', () => {
   // The contact's darkness 0.35 kept where the wheel was; the pre-blurred road 0.6. In the 3 × 3 box (0.3 to 0.6) the history stayed at
-  // 0.35 with its images, this image's 0.2 an eleventh: the dark speckle round the contact.
+  // 0.35 with its images, crept up by an eleventh of the way an image: the dark speckle round the contact.
   const left = contact(0.35, 0.6)
   assert.ok(Math.abs(left.occlusion - 0.6) < 0.04, `the road's occlusion now: ${left.occlusion}`)
   assert.ok(
@@ -173,11 +173,16 @@ test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth,
     Math.abs(agreed.occlusion - (0.6 + 0.01 / 11)) < 3e-3,
     `an eleventh of the pre-blur: ${agreed.occlusion}`,
   )
-  // Where no pre-blur holds, the 3 × 3 clamp's law: the floor.
+  // Where no pre-blur holds, the 3 × 3 clamp's law: the floor, its fresh sample the box's mean, not this image's few rays.
   const floor = contact(0.35)
   assert.ok(
-    Math.abs(floor.occlusion - (0.35 + (0.2 - 0.35) / 11)) < 3e-3,
+    Math.abs(floor.occlusion - (0.35 + (0.45 - 0.35) / 11)) < 3e-3,
     `the 3 × 3 box's law: ${floor.occlusion}`,
+  )
+  assert.deepEqual(
+    agreed.asked.map(({ own }) => own),
+    [[0, 1, 0, 0.45]],
+    'the pre-blur takes the box’s mean as the pixel’s own occlusion, not its one texel',
   )
 })
 
