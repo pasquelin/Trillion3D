@@ -833,6 +833,10 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'catching.inside':
     "How far within what comes each hand's surface aims past its side face, in its hand's radii: it meets it, and closes on it as it touches.",
   'catching.ahead': 'How far ahead it reads where what comes meets it.',
+  'catching.speed':
+    "The fastest its arms sweep to meet what comes, and how long they take to come up to that speed and to slow from it: a catch's quick reach, a quarter turn of its arm in some 0.3 s — where an aim's deliberate one takes twice that (`aim.speed`, `aim.rise`).",
+  'catching.rise':
+    "The fastest its arms sweep to meet what comes, and how long they take to come up to that speed and to slow from it: a catch's quick reach, a quarter turn of its arm in some 0.3 s — where an aim's deliberate one takes twice that (`aim.speed`, `aim.rise`).",
   swing:
     "`act('swing')`: what a hand holds swung at a point — a bat, a sword (with `strike`'s tone and lean, and `throwing`'s whip: `twistLead`, `elbowFrom`, `wristFrom`, `driveMost`).",
   'swing.windUp': 'How long its wind-up takes.',
