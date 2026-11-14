@@ -1,7 +1,7 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { keepCanvasImage, releaseCanvasImage } from '../../gpu/core/canvasHandover.ts'
 import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** Why a world's session opens again: a lost device, an option the engine cannot take in place
  *  (a budget split, a scope), or its page shown again after it was hidden a while (`pageLeave.ts`). Content never does: every mesh, material, model and partition joins
@@ -15,19 +15,40 @@ type Reopening = { causes: Set<ReopenCause>; start: number; frames: number; tick
  *  in flight, and the wait on each session's end. */
 type ReopenState = {
   wanted: Set<ReopenCause>
-  ends: WeakMap<object, { promise: Promise<void>; end: () => void }>
+  ends: WeakMap<object, End>
   reopening: Reopening | null
   since: number
   frame: ((callback: () => void) => unknown) | undefined
 }
 
-const endOf = ({ ends }: ReopenState, session: object) => {
-  let known = ends.get(session)
-  if (!known) {
-    const { promise, resolve: end } = createDeferred<void>()
-    ends.set(session, (known = { promise, end }))
-  }
-  return known
+/** A session's close: whether it came, and the waits it ends (`untilEnded`) — each one there
+ *  until it is over. */
+type End = { over: boolean; readonly waits: Set<() => void> }
+const newEnd = (): End => ({ over: false, waits: new Set() })
+const endOf = ({ ends }: ReopenState, session: object) => entryOf(ends, session, newEnd)
+
+/** `session` closed: every wait on it ends. */
+function endSession(state: ReopenState, session: object) {
+  const end = endOf(state, session)
+  end.over = true
+  for (const stop of end.waits) stop()
+  end.waits.clear()
+}
+
+/** Settles once `waited` has — rejected as it rejects — or `session` closed, whichever comes first:
+ *  the wait leaves the session's once over, so a session that lives long holds none of the waits it
+ *  outlived, where a race against one promise of its close kept a reaction of every one. */
+function untilEnded(state: ReopenState, session: object, waited: Promise<unknown>) {
+  const end = endOf(state, session)
+  if (end.over) return Promise.resolve()
+  return new Promise<void>((resolve, reject) => {
+    const stop = () => resolve()
+    end.waits.add(stop)
+    waited.then(
+      () => (end.waits.delete(stop), resolve()),
+      (error: unknown) => (end.waits.delete(stop), reject(error)),
+    )
+  })
 }
 
 /** The reopen in flight is over: said, drawn or not. */
@@ -80,7 +101,7 @@ function joinReopen(state: ReopenState, causes: ReopenCause[], start: number) {
  * closes until the next one draws (`canvasHandover.ts`); each reopen is said once that next image
  * is drawn, under `session-reopen`: its causes, its duration — from a device's loss, for one —,
  * the display frames it showed no new image through, and the pages the world's cache still held
- * (`kept`), none of which is fetched again. A session's close ends what waited on it (`ended`): a wait carries on with
+ * (`kept`), none of which is fetched again. A session's close ends what waited on it (`untilEnded`): a wait carries on with
  * the next session rather than failing with the one that closed.
  */
 export function worldReopens(
@@ -114,7 +135,7 @@ export function worldReopens(
       state.wanted.clear()
       state.since = Infinity
       if (!previous) return
-      endOf(state, previous).end()
+      endSession(state, previous)
       joinReopen(state, causes, start)
     },
     /** A session drew: the reopen that led to it is said. */
@@ -129,12 +150,12 @@ export function worldReopens(
       releaseCanvasImage(canvas)
       settle(false)
     },
-    /** Settles once `session` has closed. */
-    ended: (session: object) => endOf(state, session).promise,
+    /** Settles once `waited` has or `session` closed (`untilEnded`). */
+    untilEnded: (session: object, waited: Promise<unknown>) => untilEnded(state, session, waited),
     /** The world is gone: a reopen in flight is said undrawn, its canvas released, and every
      *  wait on its sessions ends. */
     dispose(last: object | null) {
-      if (last) endOf(state, last).end()
+      if (last) endSession(state, last)
       releaseCanvasImage(canvas, true)
       settle(false)
     },

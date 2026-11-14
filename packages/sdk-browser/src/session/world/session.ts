@@ -171,7 +171,8 @@ export async function awaitViewPages(
     drawable(wait: ImageWait): Promise<unknown>
     /** Whether the wait still waits on a mesh's hand-over (`readiness.ts`, `handingOf`). */
     handing(wait: ImageWait): boolean
-    ended(session: MeasuredWorld): Promise<void>
+    /** Settles once `waited` has, or `session` closed (`reopen.ts`, `untilEnded`). */
+    untilEnded(session: MeasuredWorld, waited: Promise<unknown>): Promise<void>
     /** The models the world holds: whose page a failure names. */
     models: Iterable<LoadedModel>
   },
@@ -188,7 +189,7 @@ export async function awaitViewPages(
     const pages = current.awaitPages({ image: false, onProgress })
     pages.catch(() => {}) // a session closed first: what it says then is no one's to hear
     try {
-      await Promise.race([pages, runtime.ended(current)])
+      await runtime.untilEnded(current, pages)
     } catch (error) {
       if (session() === current) throw namedPageFailure(error, runtime.models)
     }
