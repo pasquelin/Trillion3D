@@ -31,11 +31,19 @@ export interface Written {
   readonly floats: Float32Array
 }
 
-/** The length in words of each command a ragdoll's world writes, read from its words `w`. */
+/** The length in words of each command a ragdoll's world writes, read from its words `w`: a body
+ *  the page moves or pushes (the node follower's, the session host's) one of an opcode and a slot,
+ *  then a vector and — moved — a turn. */
 const LENGTHS: Record<number, (w: Uint32Array) => number> = {
   [OP.filter]: () => FILTER_WORDS,
   [OP.add]: (w) => ADD_WORDS + w[23] * 3 + w[24],
   [OP.remove]: () => 2,
+  [OP.teleport]: () => 9,
+  [OP.moveKinematic]: () => 9,
+  [OP.velocity]: () => 5,
+  [OP.angularVelocity]: () => 5,
+  [OP.impulse]: () => 5,
+  [OP.wake]: () => 2,
   [OP.gravity]: () => 4,
   [OP.impulseAt]: () => 8,
   [OP.joint]: (w) => JOINT_WORDS + w[7],
