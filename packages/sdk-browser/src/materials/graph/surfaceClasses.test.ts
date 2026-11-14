@@ -7,7 +7,6 @@ import assert from 'node:assert/strict'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 import {
   classIdentity,
-  classLetGo,
   classStands,
   forgetGraphClassWearer,
   graphClassKey,
@@ -29,6 +28,9 @@ const program = (name: string) => ({ compiled: { key: name } }) as unknown as Su
 const censuses = (wearer: object, keys: number[], count = 3) => {
   for (let k = 0; k < count; k++) releaseGraphClasses(keys, wearer)
 }
+
+/** Whether the class of `key` was let go: its key stands for it no more (`classStands`). */
+const letGo = (key: number) => !classStands(key, classIdentity(key))
 
 test("a world's census frees none of the classes another world wears", () => {
   const preview = {},
@@ -100,14 +102,14 @@ test('a class no world wears is let go two censuses on: its pipelines held no mo
   const { held } = pipelinesKept(shared)
   // Worn by none from the next census on: released, then let go two censuses later.
   censuses(wearer, [], 2)
-  assert.ok(!classLetGo(key) && pipelinesKept(shared).held === held, 'a census after: kept')
+  assert.ok(!letGo(key) && pipelinesKept(shared).held === held, 'a census after: kept')
   censuses(wearer, [], 1)
-  assert.ok(classLetGo(key), 'let go')
+  assert.ok(letGo(key), 'let go')
   assert.equal(classStands(key, made), false, 'out of every set of its pipelines')
   assert.deepEqual(pipelinesKept(shared), { kept: 1, held: held - 1 }, 'kept a while, by none')
   // The shape given back: its class again, its pipeline found made.
   assert.equal(graphClassKey(program('a class edited away'), 8), key)
-  assert.ok(!classLetGo(key) && classStands(key, made), 'in use once more')
+  assert.ok(!letGo(key) && classStands(key, made), 'in use once more')
   await buildComputePipeline(handle, describe(), made)
   assert.equal(computePipelines.length, 1, 'compiled once')
   assert.equal(pipelinesKept(shared).held, held, 'held again')
@@ -126,7 +128,7 @@ test('a pipeline asked for a class after it was let go goes once another class t
   const made = graphClassOf(key)!
   const wearer = {}
   censuses(wearer, [], 3)
-  assert.ok(classLetGo(key), 'worn by none: let go')
+  assert.ok(letGo(key), 'worn by none: let go')
   const { held } = pipelinesKept(shared)
   const code = '@compute @workgroup_size(1) fn late() {}'
   const module = handle.createShaderModule({ code })

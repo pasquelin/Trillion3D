@@ -204,7 +204,7 @@ export function censusGate() {
 
 /** Whether the class of `key` was let go: released `LET_GO` censuses ago or more, none wearing it
  *  since; never one of the features. */
-export function classLetGo(key: number) {
+function classLetGo(key: number) {
   const made = graphClassOf(key)
   return made?.released !== undefined && census - made.released >= LET_GO
 }
