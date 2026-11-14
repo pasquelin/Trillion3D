@@ -83,3 +83,34 @@ test('a rebuild another graph asks keeps the programs of a join on its way', asy
   worn()
   assert.equal(rt.vis.rasterRebuild, undefined)
 })
+
+// Two joins of one list on their way each hold its programs until their own end
+// (`wornWhileJoining`): where the list itself was held, the first join that ended let go of the
+// programs the other still brings.
+test('of two joins of one list on their way, the first that ends leaves the other holding its programs', async () => {
+  const armedRt = armed(),
+    { rt } = armedRt
+  // The rebuild is said (`material-graph-rasters-late`).
+  Object.assign(rt.diag, { engineDiagnostic() {} })
+  const scene = census([5])
+  const coming = cutOut(6),
+    fresh = cutOut(7)
+  Object.assign(rt.vis, {
+    shadeCensus: scene,
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([{ graph: coming }]),
+    visBindGroupLayout: {},
+  })
+  const pages = [{ material: { graph: coming } } as unknown as PageRec]
+  const ended = wornWhileJoining(rt, pages),
+    still = wornWhileJoining(rt, pages)
+  ended()
+  scene.surfaces.push({ graph: fresh })
+  scene.moved()
+  askFramePipelines(rt)
+  const both = graphRastersOf([{ graph: coming }, { graph: fresh }])
+  assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the other join’s kept')
+  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  still()
+  assert.equal(rt.vis.rasterRebuild, undefined)
+})
