@@ -174,9 +174,10 @@ const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => {
 }
 
 /** The radius of the source its shadow's rays spread over, in metres: a point or a spot's emitter
- *  radius (0 for none), half a rectangle's width. */
+ *  radius (0 for none), half a rectangle's width (`rectSidesOf`'s, read here: a frame that reads it
+ *  makes no pair of sides). */
 export const sourceRadiusOf = (light: SceneLight) =>
-  light.kind === 'rect' ? rectSidesOf(light)[0] / 2 : (light.emitterRadius ?? 0)
+  light.kind === 'rect' ? Math.max(RECT_MIN_SIDE, light.size![0]) / 2 : (light.emitterRadius ?? 0)
 
 /** The kelvin of a light that names none: the white of the working space. */
 export const DEFAULT_TEMPERATURE_KELVIN = 6500
