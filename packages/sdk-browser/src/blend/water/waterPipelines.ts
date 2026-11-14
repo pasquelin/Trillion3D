@@ -32,7 +32,7 @@ const waterEntries = (): GPUBindGroupLayoutEntry[] => [
   {
     binding: WATER_BINDINGS.specular,
     visibility: STAGE.fragment,
-    texture: { sampleType: 'float' },
+    texture: { sampleType: 'uint' },
   },
   {
     binding: WATER_BINDINGS.waterDepth,
@@ -128,7 +128,9 @@ export interface WaterPipelines {
   prepare(): Promise<unknown>
 }
 
-/** The colour targets of the water's shading: the scene, the request, the surface and the separated sun. */
+/** The colour targets of the water's shading: the scene, the request, the surface and the separated
+ *  sun — 32 bytes a sample with all five, WebGPU's default `maxColorAttachmentBytesPerSample` (the
+ *  reflectance in an integer target, `WATER_SPECULAR_FORMAT`). */
 const waterShadeTargets = (feedback: boolean, separate: boolean) => [
   { format: HDR_FORMAT },
   feedback ? { format: FEEDBACK_FORMAT } : null,

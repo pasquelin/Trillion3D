@@ -13,7 +13,9 @@ skip it except two (`drawBlendRuns`, `water: 'only' | 'with'`); the front pass d
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
    coverage and specular share, ambient, `waterVolume` (the reference's
    `EvaluateWaterVolumeLighting`, on the bilateral read of the copy's depth; sun = forward directional light), fog;
-   writes water normal, roughness, reflectance and flag beside;
+   writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
+   an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
+   default 32 colour bytes a sample);
 7. water velocity (`waterVelocity`, `csWaterIds`);
 8. where `singleLayerWaterShadersSupportVsmFiltering` holds, sun kept apart (`waterSunSplit`: written
    to a fifth target, in-scattering too);

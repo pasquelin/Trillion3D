@@ -97,7 +97,8 @@ function composeEntries(setup: CloudSetup, under: boolean) {
       // Behind the water the depth is the water pass's linear copy (a float texture read by load alone), else the scene's own.
       computeTextureEntry(b.sceneDepth, under ? 'unfilterable-float' : 'depth', '2d', stage),
       computeSamplerEntry(b.sampler, 'filtering', stage),
-      computeTextureEntry(b.water, 'float', '2d', stage),
+      // The water's reflectance and flag, in bytes of an integer target (`WATER_SPECULAR_FORMAT`).
+      computeTextureEntry(b.water, 'uint', '2d', stage),
     ]
     imageEntries.set(kind, entries)
   }
