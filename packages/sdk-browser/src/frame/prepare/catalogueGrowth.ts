@@ -107,6 +107,21 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   return { grown: { pageBytes: setup.pageBytes, widths } satisfies GrownPages, cover }
 }
 
+/** `pages`, which the catalogue took (`growCatalogue`), leave the session for good
+ *  (`PageRec.left`) — their join refused once it took them, or their source or generation let go
+ *  (`../../placement/append/classMoveParked.ts`) —: the census counts out the surfaces they wore
+ *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go. Their ranks
+ *  stay: the tables a rank names only grow. */
+export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
+  const left: PageRec[] = []
+  for (const rec of pages) {
+    if (rec.left) continue
+    rec.left = true
+    left.push(rec)
+  }
+  if (left.length) rt.vis.shadeCensus?.count(left, -1)
+}
+
 /** The cover the roots added hold whatever the view, listed by the catalogue: the pool holds it
  *  beside its streaming slots. Their root pages join the catalogue's (`addRootUrls`). */
 function growCover(setup: WebgpuPagesRuntime['setup'], roots: readonly ClusterRoot<PageRec>[]) {

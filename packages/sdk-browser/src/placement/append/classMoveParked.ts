@@ -30,6 +30,7 @@ import { drawnBlendItems, transparentPassOff } from '../../blend/drawnItems.ts'
 import { readsVolume } from '../../materials/surface/blendLightSource.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
+import { leaveCatalogue } from '../../frame/prepare/catalogueGrowth.ts'
 
 /** A root and its rank among the roots the cut walks. */
 export type Ranked = { root: ClusterRoot<PageRec>; rank: number }
@@ -98,26 +99,24 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
 }
 
 /** The records of `roots`, let go for good, let go of their pages' bytes, as a released source's
- *  do, and leave (`PageRec.left`): each packed page of theirs is named to the cluster residency,
- *  which lets their cluster records go and the classes they wore with them
+ *  do, and leave the catalogue (`leaveCatalogue`): each packed page of theirs is named to the
+ *  cluster residency, which lets their cluster records go and the classes they wore with them
  *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
- *  wore (`ShadeCensus.count`), once each — the pages themselves stay where another source reads
- *  them (`webgpuRelease.ts`). */
+ *  wore, once each — the pages themselves stay where another source reads them
+ *  (`webgpuRelease.ts`). */
 function letGoForGood(rt: WebgpuPagesRuntime, roots: readonly Ranked[]) {
   const { clusters, placement } = rt.layout,
-    left: PageRec[] = []
+    records: PageRec[] = []
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
     for (let offset = 0; offset < root.pages.length; offset++) {
       const rec = root.pages[offset]
       rec.array = undefined
       if (base !== undefined) clusters.touchPage(base + offset)
-      if (rec.left) continue
-      rec.left = true
-      left.push(rec)
+      records.push(rec)
     }
   }
-  if (left.length) rt.vis.shadeCensus?.count(left, -1)
+  leaveCatalogue(rt, records)
 }
 
 /** Whether `generation` can ever be drawn again (`takesBack`): it covers every row of the rows it
