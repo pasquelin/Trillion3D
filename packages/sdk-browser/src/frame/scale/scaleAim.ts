@@ -24,7 +24,7 @@ export const slowestAim = (period: number) =>
   Math.max(1, Math.floor(SECOND_MS / LEAST_IMAGE_RATE / period + GRID_TOLERANCE))
 
 /** `slowestAim` of a reading's refresh, read from its field: a frame passes no number. */
-const slowestOf = (r: { period: number }) =>
+export const slowestOf = (r: { period: number }) =>
   Math.max(1, Math.floor(SECOND_MS / LEAST_IMAGE_RATE / r.period + GRID_TOLERANCE))
 
 /** What the aim is judged on (`aimAfter`), written in place at each GPU time the controller fits

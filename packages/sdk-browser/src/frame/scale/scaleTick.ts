@@ -11,8 +11,9 @@ import { samePeriod, type createRefreshClock } from '../refreshClock.ts'
 import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
-import { recordFrame, refreshFraction, weighCosts } from './dynamicResolution.ts'
-import { aimAfter } from './scaleAim.ts'
+import { newestCosts, recordFrame, refreshFraction, weighCosts } from './dynamicResolution.ts'
+import { aimAfter, slowestOf } from './scaleAim.ts'
+import { judgeGuard, resetGuard } from './scaleGuard.ts'
 import { readBeside } from '../framePaceLaw.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
@@ -31,13 +32,14 @@ export interface ScaleParts {
  * and forgets the dynamic resolution's history. A timer silent for `HISTORY` images is none: the
  * dynamic resolution has nothing to record, its history forgotten and its fraction back to 1 —
  * the frame drawn at the bounds' maximum, since without a cost to fit there is no reason to draw
- * below it —, its aim back at the refresh and the pace at every refresh. A frame drawn on a known
- * refresh is one of the pace's (`paceDrawn`), but one whose image the page is not shown
- * (`withheld`).
+ * below it —, the default fraction's guard back at it (`resetGuard`), its aim back at the refresh
+ * and the pace at every refresh. A frame drawn on a known refresh is one of the pace's
+ * (`paceDrawn`), but one whose image the page is not shown (`withheld`), which the guard reads not.
  */
 export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: boolean) {
   const { w, refresh, cap } = p,
     moved = displayMoved(p.display)
+  w.guard.withheld = withheld
   if (moved) {
     p.memory.uncap()
     refresh.reset()
@@ -52,6 +54,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   const gpu = timed && w.images - w.timedAt < HISTORY
   if (w.timed && !gpu) {
     forgetHistory(w)
+    resetGuard(w.guard)
     forgetAim(cap)
     resetPace(cap.pace)
   }
@@ -90,26 +93,59 @@ function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean
  *  over-budget headroom — and what the device runs each frame beside the image, as the pace reads it
  *  (`readBeside`), written in place: none past the refresh where the page names its budget or the
  *  refresh is not measured yet. */
-function aimFrom({ w, refresh, cap }: ScaleParts) {
-  const { rules, aimed } = w
+function aimFrom(p: ScaleParts) {
+  const { w, refresh, cap } = p,
+    { rules, aimed } = w
   readBeside(cap.pace.reading, aimed)
   if (rules.dynamicResolutionFrameTimeBudgetMs > 0 || !refresh.settled) return forgetAim(cap)
   weighCosts(w.dynamic, w, aimed)
+  readRefresh(p, aimed)
+  aimed.aim = cap.aim
+  cap.aim = aimAfter(aimed)
+}
+
+/** The refresh and the share of an interval the fit targets — its headroom and its over-budget
+ *  headroom —, written into `aimed`. */
+function readRefresh({ w, refresh }: ScaleParts, aimed: ScaleWindow['aimed']) {
+  const { rules } = w
   aimed.period = refresh.display
   aimed.fit =
     (1 - rules.dynamicResolutionOverBudgetHeadroomPercent / 100) *
     (1 - rules.dynamicResolutionHeadroomPercent / 100)
-  aimed.aim = cap.aim
-  cap.aim = aimAfter(aimed)
+}
+
+/**
+ * The GPU time of an image drawn at the default fraction or under it, `gpuMs` at `scale`, the times
+ * of its visibility passes and shadow raster `edgeMs` and `vsmMs`, for its guard (`scaleGuard.ts`):
+ * one frame of the history, then the guard judged on the middle of its newest times at its rung
+ * (`newestCosts`) against the image's share of the slowest aim's interval (`slowestOf`: 30 images a
+ * second) — what the device runs beside it each frame off it (`readBeside`), the fit's headroom off
+ * the rest. None while the guard is off, the session withholds its image or the refresh is not
+ * measured yet. The pace keeps its law: the guard only lowers what it weighs.
+ */
+function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number, vsmMs: number) {
+  const { w, refresh, cap } = p,
+    { guard: g, aimed } = w
+  if (!g.on || g.withheld) return
+  recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
+  if (!refresh.settled) return
+  readBeside(cap.pace.reading, aimed)
+  readRefresh(p, aimed)
+  g.reading.at = g.scale
+  newestCosts(w.dynamic, w, g.reading)
+  g.target = (slowestOf(aimed) * aimed.period - aimed.beside) * aimed.fit
+  g.now = cap.drawnAt
+  judgeGuard(g)
 }
 
 /**
  * The GPU busy time of an image drawn at `scale`, `gpuMs`, null where the timer read none, and the
  * time of its visibility passes, `edgeMs`, and of its shadow raster's, `vsmMs` (`NO_TIMING` where
  * none): a cost of the pace's where the pace spaces such frames (`paces`), and one frame of the
- * history, then the aim judged (`aimFrom`) and the fractions refreshed (`dynamicResolution.ts`).
- * An image not drawn at the controller's scale (`steered`), or of a scale that is fixed or a timer
- * silent, is recorded by none. The budget is the page's (`dynamicResolutionFrameTimeBudgetMs`),
+ * history, then the aim judged (`aimFrom`) and the fractions refreshed (`dynamicResolution.ts`); of
+ * a scale that is fixed, one of its guard's where it is the default fraction (`guardFrame`). An
+ * image not drawn at the controller's scale (`steered`), or a timer silent, is recorded by none, nor
+ * one of a scale the page names. The budget is the page's (`dynamicResolutionFrameTimeBudgetMs`),
  * else the frame cap's interval or the aim's, the slower (`frameTimeBudget`), less what a frame
  * must take to be over it.
  */
@@ -126,13 +162,14 @@ export function observeFrame(
   w.timedAt = w.images
   // An image drawn above the least scale the dynamic resolution could still lower to fit the
   // refresh is no cost of the pace's (`paceDrawn`): read a frame or two late, it would be filed
-  // after the pace begins. Nor is one drawn above the scale now in force: the controller dropped
-  // since, and its time would read the frames to come far costlier than they are — a time of the
-  // full scale filed as the pace begins beside an aim, the pace would space its frames past the aim
-  // till that time left its window.
-  if (paces(p, scale > w.bounds.min) && !(w.bounds.auto && scale > Math.min(w.s, w.max)))
-    paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
-  if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
+  // after the pace begins. Nor is one drawn above the scale now in force, the controller's or the
+  // default fraction's guard's: it dropped since, and its time would read the frames to come far
+  // costlier than they are — a time of the full scale filed as the pace begins beside an aim, the
+  // pace would space its frames past the aim till that time left its window.
+  const above = w.bounds.auto ? scale > Math.min(w.s, w.max) : w.guard.on && scale > w.guard.scale
+  if (paces(p, scale > w.bounds.min) && !above) paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
+  if (!steered || !w.timed || !(scale > 0)) return
+  if (!w.bounds.auto) return guardFrame(p, gpuMs, scale, edgeMs, vsmMs)
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
   aimFrom(p)
   const {

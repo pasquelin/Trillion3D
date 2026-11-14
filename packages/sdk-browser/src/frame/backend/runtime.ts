@@ -161,7 +161,13 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
       () => layout.selectionRoots.length,
       (context.time ??= createTimeRecord()),
     ),
-    scale = createScaleControl(context.renderScale, context.maxFrameRate)
+    // A world on its own clock — a fixed time step, a reference: the bench's deterministic mode —
+    // draws every image at the scale it asks: the default fraction's guard never acts there.
+    scale = createScaleControl(
+      context.renderScale,
+      context.maxFrameRate,
+      context.worldImageClock !== true,
+    )
   // The last forced draw let go (`WebgpuTimingState.forced`), the noise's final image is drawn
   // once more, at its canonical phase (`beginNoiseImage`): the view is held on the image a session
   // never measured holds, never on the last forced one.

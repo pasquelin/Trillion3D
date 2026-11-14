@@ -48,14 +48,16 @@ function sessionCadence(rt: WebgpuPagesRuntime) {
  * before that submission —, `UNMEASURED_EVERY` one it does not (a texture convergence's); every
  * image of a view drawn beside the main one (`beside`), its time read by the next measured one
  * (`besideMs`). At a fixed render scale, one in `READER_EVERY` and its neighbour while the frame
- * pace wants its frames' cost (`ScaleControl.pacing`) — every one while its schedule has less room
- * than its margin and the reading's noise (`ScaleControl.timesEvery`), so that a rise is read
- * before it takes that room —, else none (`NEVER`). It alone consumes these samples (`feedScale`);
- * the readers' cadence (`readersEvery`) only adds samples of their own.
+ * pace wants its frames' cost (`ScaleControl.pacing`) or the default fraction's guard holds the
+ * scale under it (`ScaleControl.guarding`), which steps back up on them — every one while the
+ * pace's schedule has less room than its margin and the reading's noise (`ScaleControl.timesEvery`),
+ * so that a rise is read before it takes that room —, else none (`NEVER`). It alone consumes these
+ * samples (`feedScale`); the readers' cadence (`readersEvery`) only adds samples of their own.
  */
 const controllerEvery = (rt: WebgpuPagesRuntime, beside: boolean) => () => {
   const { scale } = rt.views.main
-  if (!scale.bounds.auto) return scale.pacing ? (scale.timesEvery ? 1 : READER_EVERY) : NEVER
+  if (!scale.bounds.auto)
+    return scale.pacing || scale.guarding ? (scale.timesEvery ? 1 : READER_EVERY) : NEVER
   return beside || scale.steered ? 1 : UNMEASURED_EVERY
 }
 
@@ -262,11 +264,12 @@ function timersOf(rt: WebgpuPagesRuntime, images: GpuTiming) {
 }
 
 /** The work outside the images the engine times for its own weighing: one round in
- *  `READER_EVERY` while the render scale is a controller's or the frame pace wants its frames' cost
- *  (`ScaleControl.pacing`), none while a fixed scale's loop keeps up at every refresh. */
+ *  `READER_EVERY` while the render scale is a controller's, the frame pace wants its frames' cost
+ *  (`ScaleControl.pacing`) or the default fraction's guard holds the scale under it
+ *  (`ScaleControl.guarding`), none while a fixed scale's loop keeps up at every refresh. */
 const engineOutsideEvery = ({ views }: WebgpuPagesRuntime) => {
   const { scale } = views.main
-  return scale.bounds.auto || scale.pacing ? READER_EVERY : NEVER
+  return scale.bounds.auto || scale.pacing || scale.guarding ? READER_EVERY : NEVER
 }
 
 /** The cadence the work outside the images is admitted at: the engine's, or the readers' while one

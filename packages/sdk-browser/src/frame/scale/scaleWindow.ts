@@ -5,6 +5,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
 import { createAimReading } from './scaleAim.ts'
+import { createScaleGuard } from './scaleGuard.ts'
 
 /**
  * The state of the render scale controller (`scaleControl.ts`), fields of one object stored in
@@ -17,15 +18,17 @@ import { createAimReading } from './scaleAim.ts'
  * time of the engine's last image; `at` the refresh the history was learnt on; the images drawn
  * and the one the last GPU time came at; the display frames the loop held to measure the refresh
  * on, and whether the last one was; whether the GPU timer answers; `aimed`, what the render
- * scale's aim is judged on, written in place (`scaleAim.ts`).
+ * scale's aim is judged on, written in place (`scaleAim.ts`); `guard`, the default fraction's
+ * guard, which may act where the controller `governs` (`scaleGuard.ts`).
  */
-export function createScaleWindow(bounds: RenderScaleBounds) {
+export function createScaleWindow(bounds: RenderScaleBounds, governs: boolean) {
   return {
     bounds,
     s: 1,
     max: bounds.max,
     dynamic: createDynamicResolution(),
     aimed: createAimReading(),
+    guard: createScaleGuard(governs),
     edge: 1,
     edgeBudgetMs: 0,
     edgeMin: DEFAULT_CUT_EDGE_SCALE_MIN_PERCENT / 100,

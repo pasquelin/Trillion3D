@@ -41,12 +41,14 @@ computed on an ask or a release; the frame path reads one integer. Closed, no pa
 | the stage profile (`stageProfile: true`)                                            | 3                                                               |
 | a listened channel, `?profile`, `?trillion3dGpuLog=1` (read once), the stats module | `READER_EVERY`, 12                                              |
 | debug mode, while on (`setDebugMode`)                                               | 12                                                              |
-| none, at a fixed render scale                                                       | never                                                           |
+| a fixed render scale, while the pace wants its frames' cost or the guard holds it   | 12, every image while the pace's schedule is tight              |
 
 **The main image's sampling is the render-scale controller's, as if no reader were open**
 (`diagnostic/time/gpu/admission.ts`). An image is decided at its first timed submission, after
 `drawFrameAt` set its steering, by the engine's own cadence (`controllerEvery`): 1 for an image the
-controller measures, 6 for one it does not, none at a fixed render scale; the images counted by their
+controller measures, 6 for one it does not; at a fixed render scale 12 while the frame pace wants its
+frames' cost or the default fraction's guard holds the scale under it (`ScaleControl.guarding`), none
+else; the images counted by their
 number (`run.frame`: an image drawn or held still moves it on, a frame held on an answer does not); the
 cadence's last image moved when an image opens; the image right after one sampled at the cadence sampled
 too (its neighbour, for the device's idle between them); a readback of the controller's own two free —
@@ -174,8 +176,8 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   make theirs through the raw door (`rawEncoder`) and are never timed as outside work; a capture's images go
   untimed. A round is one main frame, held or drawn (the frame's round); it is admitted at its opening
   alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings: at the engine's cadence —
-  one round in 12 while the render scale is a controller's or the frame pace wants its frames' cost, none
-  while a fixed scale's loop keeps up at every refresh — or the readers' while one is open, the denser,
+  one round in 12 while the render scale is a controller's, the frame pace wants its frames' cost or the
+  default fraction's guard holds the scale under it, none while a fixed scale's loop keeps up at every refresh — or the readers' while one is open, the denser,
   counted in main frames, held ones included, and while a readback of the outside timer's own is free;
   refused, it refuses nothing else. Each round read tells the main view's scale control what the device ran
   beside the image (`ScaleControl.between`): the pace keeps the median of the last 31

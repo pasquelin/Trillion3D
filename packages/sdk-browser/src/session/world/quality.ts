@@ -40,7 +40,8 @@ export interface QualityResolution {
   /** Whether the frame budget picks the scale by what each frame costs. @defaultValue false */
   dynamic?: boolean
   /** The engine's own resolution, `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`): the
-   *  display's default fraction, fixed, the render scale a page leaves unset; `dynamic`, the frame
+   *  display's default fraction, held while it shows 30 images a second, the render scale a page
+   *  leaves unset; `dynamic`, the frame
    *  budget's choice up to that fraction (`AUTO_RESOLUTION`, the render scale `'auto'`). `mode` and
    *  `scale` are then not read. Read where the page asked no scale or `'auto'`, and not enumerable
    *  there, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks that field. */
@@ -58,7 +59,7 @@ export interface WorldQualityOptions {
   /** Groups the page sets to a level of their own, over the preset. */
   groups?: Partial<Record<QualityGroup, QualityLevel>>
   /** The resolution; `WorldOptions.renderScale`, when given, wins. The engine's own by default:
-   *  the display's default fraction, fixed (`renderScaleBounds`).
+   *  the display's default fraction, held while it shows 30 images a second (`renderScaleBounds`).
    *  @defaultValue {"mode": "native", "standard": true} */
   resolution?: QualityResolution
 }
