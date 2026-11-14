@@ -152,16 +152,40 @@ function releaseIn(s: Follow, base: number, cell: number) {
   for (const child of s.below[cell]) s.warmth.release(base, child)
 }
 
+/** Whether cell slot `slot` is wished (`CELL_TOLD.wished`). */
+const wishedAt = (s: Follow, slot: number) => (s.told[slot] & CELL_TOLD.wished) !== 0
+
+/** Whether the parent of cell `cell` at `base` is wished and not visible yet: it shows first, its
+ *  actor drawn over the cell until then. */
+function parentPending(s: Follow, base: number, cell: number) {
+  const up = s.world.parent[cell]
+  return up >= 0 && s.visible[base + up] === 0 && wishedAt(s, base + up)
+}
+
+/** Whether a child of cell `cell` at `base` is visible and wished no more: it hides first, what
+ *  it draws drawn until then. */
+function childLeaving(s: Follow, base: number, cell: number) {
+  for (const child of s.below[cell])
+    if (s.visible[base + child] === 1 && !wishedAt(s, base + child)) return true
+  return false
+}
+
 /** Whether cell slot `at` is visible now: shown or hidden where it may, as it is wished and
- *  loaded and warmed up — the visible it was, otherwise. */
+ *  loaded and warmed up — the visible it was, otherwise. A swap is one image for both sides: a cell
+ *  shows once its parent, wished, has shown, and hides once its children wished no more have hidden,
+ *  so its parent's actor never stands over what it draws, nor its own over its children's. A parent
+ *  wished no more stays as it is, its actor drawn over a child still wished (`writeState`). */
 function nextVisible(s: Follow, at: number, wished: boolean) {
   const cell = at % s.world.cells,
     base = at - cell
   const was = s.visible[at]
-  if (was && !wished && s.ready.warmedOut(base, cell)) return 0
+  if (was) {
+    const hides = !wished && !childLeaving(s, base, cell) && s.ready.warmedOut(base, cell)
+    return hides ? 0 : was
+  }
   if (
-    !was &&
     wished &&
+    !parentPending(s, base, cell) &&
     !s.warmth.blocking &&
     s.ready.loaded(base, cell) &&
     s.ready.warmedIn(base, cell)
@@ -214,9 +238,13 @@ function settle(s: Follow, at: number) {
   const was = s.visible[at]
   s.visible[at] = nextVisible(s, at, wished)
   writeState(s, at)
-  // A cell whose content is lost, or held back by a child's actor that failed, waits for nothing.
-  const waits = (s.told[at] & CELL_TOLD.lost) === 0 && !s.ready.waitsOnFailed(base, cell)
-  s.unshown.set(at, wished && !s.visible[at] && waits)
+  // A cell whose content is lost, held back by a child's actor that failed, or under a parent
+  // wished that waits for nothing, waits for nothing; its children follow what it waits for.
+  const up = s.world.parent[cell]
+  const above = up < 0 || !parentPending(s, base, cell) || s.unshown.has(base + up)
+  const waits = (s.told[at] & CELL_TOLD.lost) === 0 && !s.ready.waitsOnFailed(base, cell) && above
+  if (s.unshown.set(at, wished && !s.visible[at] && waits))
+    for (const child of s.below[cell]) s.marks.mark(base + child)
   if (s.visible[at] === was) {
     // Hidden and wished no more, it lets the actors in it go.
     if (!s.visible[at] && !wished) releaseIn(s, base, cell)
@@ -227,7 +255,9 @@ function settle(s: Follow, at: number) {
   if (!s.visible[at]) s.warmth.release(base, cell)
   s.revision++
   s.moves.note(base / cells, cell)
+  // Its children show or hide after it, its parent hides after it.
   for (const child of s.below[cell]) s.marks.mark(base + child)
+  if (up >= 0) s.marks.mark(base + up)
 }
 
 /** The cells and files waiting switched, the links and words that moved ready to go up: whether
@@ -251,9 +281,10 @@ export function tell(s: Follow, at: number, word: number) {
   // Its actor's rows placed or parked count in its readiness (`worldPlacements.ts`).
   if (moved & CELL_TOLD.rows) s.placed.missing[at] += word & CELL_TOLD.rows ? -1 : 1
   s.told[at] = word
-  // Its parent's load counts its actor, whose hold may have failed.
+  // Its parent's load counts its actor, whose hold may have failed; its parent hides after it.
   markWithParent(s.marks, s.world, at)
-  if (!(moved & CELL_TOLD.dormant)) return
+  // Its children draw in it or not, and show after it.
+  if (!(moved & (CELL_TOLD.dormant | CELL_TOLD.wished))) return
   const cell = at % s.world.cells
   for (const child of s.below[cell]) s.marks.mark(at - cell + child)
 }
