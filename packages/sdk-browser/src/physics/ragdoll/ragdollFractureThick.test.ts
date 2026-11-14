@@ -1,10 +1,11 @@
 // A joint breaks by its bone, not by its capsule (`ragdollFracture.cpp`, `fracture.density`, which
-// the `fracture` row sets): the row's blow across the forearm breaks the right elbow alone of the
-// test humanoid drawn with every capsule half as thick again — a forearm's 4 cm a 6.2 cm one, as a
+// the `fracture` row sets): the row's blow on the hand breaks the right elbow alone of the test
+// humanoid drawn with every capsule half as thick again — a forearm's 4 cm a 6.2 cm one, as a
 // heavier build or a coat fits it — at the same masses, as it does of the plain humanoid
 // (`ragdollLimitsInPlace.test.ts`): its capsules hold their mass more thinly than a person's, its
 // bones are no thicker. The humanoid's own hand, a light part on a wide capsule, has its bone
-// narrowed so: the same blow on it breaks its wrist, where its capsule's would break its elbow.
+// narrowed so: the same blow across its forearm, whose hand lags it, breaks its wrist, which its
+// capsule's would stand.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
@@ -44,10 +45,10 @@ test("the fracture row's blow breaks the elbow alone of a humanoid drawn half as
   assert.ok(standing, 'on its feet')
 })
 
-test("the same blow on the humanoid's hand breaks its wrist alone: a light hand's bone is narrower than its capsule", async () => {
+test("the same blow across the humanoid's forearm breaks its wrist alone: a light hand's bone is narrower than its capsule", async () => {
   const { parts } = await broken(withPerson, {
     kind: 'hit',
-    role: 'hand',
+    role: 'lowerArm',
     side: 1,
     toward: 'back',
     speed: 0.45,
