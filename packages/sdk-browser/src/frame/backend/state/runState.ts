@@ -194,6 +194,7 @@ function runFlight(): Pick<
   WebgpuRunState,
   | 'presentFrom'
   | 'presentDue'
+  | 'slotPut'
   | 'gpuFramesInFlight'
   | 'submittedDone'
   | 'submittedAt'
