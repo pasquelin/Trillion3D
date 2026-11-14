@@ -30,7 +30,7 @@ test('the physics world’s published bounds are the ones its options and its ru
     passes(() => physicsState(() => {}, new Object3D(), { [field]: value }))
   assert.deepEqual(
     bounded('WorldPhysicsOptions').map(([field]) => field),
-    ['simulationRange', 'step', 'restitutionThreshold'],
+    ['simulationRange', 'step', 'restitutionThreshold', 'penetrationSlop'],
   )
   assert.deepEqual(wrongProbes('WorldPhysicsOptions', made), [])
   // The running physics' fields by name, through the members of a fresh world's handle.
@@ -46,7 +46,7 @@ test('the physics world’s published bounds are the ones its options and its ru
     })
   assert.deepEqual(
     bounded('PhysicsFields').map(([field]) => field),
-    ['timeScale', 'simulationRange', 'fixedStep', 'restitutionThreshold'],
+    ['restitutionThreshold', 'penetrationSlop', 'timeScale', 'simulationRange', 'fixedStep'],
   )
   assert.deepEqual(wrongProbes('PhysicsFields', running), [])
 })
