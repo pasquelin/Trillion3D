@@ -47,6 +47,7 @@ import {
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
 } from './fieldShadowWgsl.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const TRACE_PASS: GPUComputePassDescriptor = { label: `${LABEL} trace` }
 const UPSAMPLE_PASS: GPUComputePassDescriptor = { label: `${LABEL} upsample` }
@@ -66,11 +67,18 @@ const slice: Written<FrustumSlice> = {
   ...{ near: 0, far: 0, centre: 0, radius: 0 },
 }
 type Listing = { toLight: readonly [number, number, number]; bounds: VolumeBounds }
-const listed: Listing[] = Array.from({ length: DFSH_MAX_LIGHTS }, () => ({
-  toLight: [0, 0, 0],
-  bounds: createVolumeBounds(),
-}))
-const volume = { eye: [0, 0, 0] as ArrayLike<number>, reach: 0, suns: listed, count: 0 }
+const listed: Listing[] = frameRecord(
+  Array.from({ length: DFSH_MAX_LIGHTS }, () => ({
+    toLight: [0, 0, 0],
+    bounds: createVolumeBounds(),
+  })),
+)
+const volume = frameRecord({
+  eye: [0, 0, 0] as ArrayLike<number>,
+  reach: 0,
+  suns: listed,
+  count: 0,
+})
 
 /** @internal The frame's suns that have the cascade, written into the run's records, and the stamp of the lists: how many. Asked at each
  *  image, it makes nothing. */

@@ -201,7 +201,7 @@ export interface VsmClipmap {
 }
 
 /** What a level asks of its cache entry (`VsmMapCache.updateLevel`), written before each ask. */
-const levelAsk = createLevelAsk()
+const levelAsk = frameRecord(createLevelAsk())
 
 /** A level's radius in centimetres (float). */
 function vsmClipmapLevelRadiusCm(absoluteLevel: number) {
