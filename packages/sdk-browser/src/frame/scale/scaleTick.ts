@@ -35,8 +35,10 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   refresh.tick(now)
   const period = refresh.display
   if (moved || (refresh.settled && !samePeriod(period, w.at))) {
+    // Measured, from a refresh measured before on this display: the costs follow it.
+    const followed = refresh.settled && Number.isFinite(w.at)
     w.at = refresh.settled ? period : Number.NaN
-    resetFrameCap(cap, period, refresh.settled)
+    resetFrameCap(cap, period, followed)
     forgetHistory(w)
   }
   const gpu = timed && w.images - w.timedAt < HISTORY
