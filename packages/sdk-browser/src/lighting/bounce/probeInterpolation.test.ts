@@ -29,6 +29,7 @@ function interpolationOf() {
       N: number[],
       depth: number,
       foliage: boolean,
+      seen: number[],
     ) => { w: number[]; fallback: number[]; near: number[]; tile: number[] }
   }>(wgslModule(spCommon([4, 2]), spWeights), ['spInterpolation'], {
     sp: {
@@ -48,10 +49,10 @@ function interpolationOf() {
   return {
     at,
     pixel: (x: number, z: number, foliage = false) =>
-      spInterpolation([x, z], [0, 0], [x, 0, z], [0, 1, 0], 10, foliage),
+      spInterpolation([x, z], [0, 0], [x, 0, z], [0, 1, 0], 10, foliage, [0, 0, 0]),
     /** The same pixel read from a place moved by `noise`. */
     moved: (x: number, z: number, noise: number[]) =>
-      spInterpolation([x, z], noise, [x, 0, z], [0, 1, 0], 10, false),
+      spInterpolation([x, z], noise, [x, 0, z], [0, 1, 0], 10, false, [0, 0, 0]),
   }
 }
 

@@ -17,8 +17,9 @@ import { PICK_HEAD, PICK_SLOT, pickWords } from './vanPickReport.ts'
 const LABEL = 'bench van-pose pick'
 const ENTRY = 'vanPick'
 
-/** The entry `vanPick`, appended to the integration's program: its group 2 holds the ask (the cell, the window's tiles) and the words. */
-const PICK_WGSL = `struct VanAsk{cell:vec4u,window:vec4u}
+/** The entry `vanPick`, appended to the integration's program: its group 2 holds the ask (the cell, the window's tiles) and the words. The
+ *  probes are weighed as the program weighs them: with the image's normal where it reads one (`seen`, `spEyeNormal`, #1598). */
+const pickWgsl = (seen: boolean) => `struct VanAsk{cell:vec4u,window:vec4u}
 @group(2) @binding(0) var<uniform> vanAsk:VanAsk;
 @group(2) @binding(1) var<storage,read_write> vanPicked:array<u32>;
 fn vanF(i:u32,v:f32){vanPicked[i]=bitcast<u32>(v);}
@@ -36,12 +37,12 @@ fn vanKind(s:SpSurface)->u32{return select(0u,1u,s.lit)|select(0u,2u,s.foliage)|
  vanF(9u,depth);
  let offset=spJitterOffset(pixel,s,depth);
  vanF(10u,offset.x);vanF(11u,offset.y);
- let found=spInterpolation(pixel,offset,s.P,s.N,depth,s.foliage);
+${seen ? ' var seen=vec3f(0.0);\n if(!s.foliage){seen=spEyeNormal(pixel,s.P,s.z,s.N);}\n' : ''} let found=spInterpolation(pixel,offset,s.P,s.N,depth,s.foliage${seen ? ',seen' : ''});
  vanV4(12u,found.w);vanV4(16u,found.fallback);vanV4(20u,found.near);
  vanPicked[24]=vanPack(found.tile);
  for(var corner=0u;corner<4u;corner++){
   let tile=min(found.tile+vec2u(corner%2u,corner/2u),sp.grid.xy-vec2u(1u));
-  let best=spAdaptiveCorner(tile,pixel,s,depth,0.0);
+  let best=spAdaptiveCorner(tile,pixel,s,depth,0.0${seen ? ',seen' : ''});
   let o=25u+4u*corner;
   vanPicked[o]=vanPack(best.place);vanF(o+1u,best.weight.x);vanF(o+2u,best.weight.y);
   vanPicked[o+3u]=select(0u,1u,best.found);
@@ -83,7 +84,7 @@ fn vanKind(s:SpSurface)->u32{return select(0u,1u,s.lit)|select(0u,2u,s.foliage)|
    let word=probePixels[index];
    vanPicked[o]=2u;vanPicked[o+2u]=index;vanPicked[o+3u]=vanPack(place);vanPicked[o+4u]=word;
    vanV(o+6u,probe.P);vanF(o+9u,probe.depth);vanV(o+10u,probe.N);vanF(o+13u,probe.speed);
-   let weight=spAdaptiveWeight(pixel,s.P,s.N,depth,s.foliage,vec2u(word&0xffffu,word>>16u),probe.P);
+   let weight=spAdaptiveWeight(pixel,s.P,s.N,depth,s.foliage,vec2u(word&0xffffu,word>>16u),probe.P${seen ? ',seen' : ''});
    vanF(o+18u,weight.x);vanF(o+19u,weight.y);
    vanF(o+20u,spProbeLuminance(place,s.N));
   }
@@ -98,14 +99,14 @@ type PickPipeline = {
 }
 let made: PickPipeline | undefined
 
-/** The pipeline over the view's integration as it stands, or why there is none. */
-function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime) {
+/** The view's integration kernel as it stands and its program as the engine writes it (the occlusion's reduction and the integral
+ *  method the readbacks need not), or why there is none: what a readback appends its entry to. */
+export function integrationOf(engine: Engine, rt: WebgpuPagesRuntime) {
   const view = rt.gpu.screenProbes
   const kernels = view?.kernels
   const integration = kernels?.cast.integrate ?? kernels?.cast.integrateEvery
   const g = view?.image
   if (!kernels || !integration || !g) return 'the view integrates no probes yet'
-  if (made?.of === integration.layout) return made
   const { features } = kernels
   const code = engine.integrate.integrateShader(
     1,
@@ -117,17 +118,37 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
     features.gatherMips,
     !!kernels.cast.integrate,
   )
+  return { layout: integration.layout, code, integrate: features.integrate, size: [g.width, g.height] as const }
+}
+
+/** The groups the integration of this image read — its own of the turn the hand-over turned from, as its records are
+ *  (`readScreenProbes`), and the reflection group —, or none. */
+export function imageGroupsOf(engine: Engine, rt: WebgpuPagesRuntime) {
+  const view = rt.gpu.screenProbes
+  const inputs = rt.bounce.screen?.inputs
+  const integrate = view && inputs && view.groups?.((1 - view.turn) as 0 | 1, inputs).integrate
+  const reflection = engine.reflectImage.reflectionGroupOf(rt)
+  return integrate && reflection ? ([integrate, reflection] as const) : undefined
+}
+
+/** The pipeline over the view's integration as it stands, or why there is none. */
+function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime) {
+  const integration = integrationOf(engine, rt)
+  if (typeof integration === 'string') return integration
+  if (made?.of === integration.layout) return made
+  const { code } = integration
   const { computeBufferEntry } = engine.bindings
   const own = device.createBindGroupLayout({
     label: LABEL,
     entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
   })
   const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
+  const pick = pickWgsl(code.includes('fn spEyeNormal('))
   const pipeline = device.createComputePipeline({
     label: LABEL,
     layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
     compute: {
-      module: device.createShaderModule({ label: LABEL, code: `${code}\n${PICK_WGSL}` }),
+      module: device.createShaderModule({ label: LABEL, code: `${code}\n${pick}` }),
       entryPoint: ENTRY,
     },
   })
@@ -142,14 +163,9 @@ export async function readPick(
   rt: WebgpuPagesRuntime,
   window: ProbeWindow,
 ): Promise<{ words?: Uint32Array; error: string | null }> {
-  const view = rt.gpu.screenProbes
-  const inputs = rt.bounce.screen?.inputs
-  // This image's groups are those of the turn the hand-over turned from, as its records are
-  // (`readScreenProbes`).
-  const integrate = view && inputs && view.groups?.((1 - view.turn) as 0 | 1, inputs).integrate
-  const reflection = engine.reflectImage.reflectionGroupOf(rt)
-  if (!integrate || !reflection)
-    return { error: 'the image left no integration group or no reflection group' }
+  const groups = imageGroupsOf(engine, rt)
+  if (!groups) return { error: 'the image left no integration group or no reflection group' }
+  const [integrate, reflection] = groups
   const { device } = io
   device.pushErrorScope('validation')
   const pick = pickPipeline(engine, device, rt)
