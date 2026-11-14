@@ -5,6 +5,8 @@
 // whose nearest corner is nearest winning a sample. A box enclosing another at its centre — a mesh drawn
 // over another, a touch larger — wins it. A sample no box covers is the rest: the ground, the sky.
 import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** An instanced mesh as an image drew it: its world matrix and its instances' matrices in its own
  *  frame (16 numbers each, column-major), their count, and its geometry's box. */
@@ -80,8 +82,8 @@ export function boxSilhouette(
 export function fillHull(grid: OwnerGrid, hull: readonly Point[], near: number, k: number) {
   const { stride, columns, rows, owner, depth } = grid
   const ys = hull.map((p) => p[1])
-  const first = Math.max(0, Math.ceil((Math.min(...ys) - 0.5) / stride))
-  const last = Math.min(rows - 1, Math.floor((Math.max(...ys) - 0.5) / stride))
+  const first = Math.max(0, ceilDiv(minOf(ys) - 0.5, stride))
+  const last = Math.min(rows - 1, Math.floor((maxOf(ys) - 0.5) / stride))
   for (let row = first; row <= last; row++) {
     const y = row * stride + 0.5
     let left = Infinity,
@@ -94,7 +96,7 @@ export function fillHull(grid: OwnerGrid, hull: readonly Point[], near: number, 
       left = Math.min(left, x)
       right = Math.max(right, x)
     }
-    const from = Math.max(0, Math.ceil((left - 0.5) / stride))
+    const from = Math.max(0, ceilDiv(left - 0.5, stride))
     const to = Math.min(columns - 1, Math.floor((right - 0.5) / stride))
     for (let column = from; column <= to; column++) {
       const s = row * columns + column
@@ -115,8 +117,8 @@ export function ownerGrid(
   height: number,
   stride: number,
 ): OwnerGrid {
-  const columns = Math.ceil(width / stride),
-    rows = Math.ceil(height / stride)
+  const columns = ceilDiv(width, stride),
+    rows = ceilDiv(height, stride)
   const grid: OwnerGrid = {
     ...{ width, height, stride, columns, rows },
     owner: new Int32Array(columns * rows).fill(-1),

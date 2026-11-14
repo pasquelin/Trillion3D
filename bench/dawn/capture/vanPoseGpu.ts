@@ -6,6 +6,7 @@
 // raised, and uncounted (`BenchGpu.quiet`).
 import { fromF64Words } from '../../../packages/math/src/float/bits.ts'
 import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
 import {
@@ -132,7 +133,10 @@ export async function readPoseGpu(
       encoder.copyBufferToBuffer(data, record * dataBytes, staging, at + boundsBytes, dataBytes)
     })
     if (kernel)
-      made.push(...encodeProbe(engine, device, rt, kernel, ask, { encoder, staging, at: probeAt }))
+      appendAll(
+        made,
+        encodeProbe(engine, device, rt, kernel, ask, { encoder, staging, at: probeAt }),
+      )
     device.queue.submit([encoder.finish()])
     scope = device.popErrorScope()
   })

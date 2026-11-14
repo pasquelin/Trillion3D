@@ -6,6 +6,7 @@
 // with the display's masks as without them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 import { display, shotOf, type Display, type Shot } from './paceGridQueue.fixture.ts'
 import { broken, judge, shows, underC } from './paceGridRule.fixture.ts'
 
@@ -31,7 +32,7 @@ type StandIn = {
 /** `law`'s window on `shown`: 120 images from refresh 10. */
 function windowOf(shown: Display, law: StandIn) {
   const shots: Shot[] = [],
-    long = Math.max(...law.gaps)
+    long = maxOf(law.gaps)
   for (let i = 0, k = 10, run = 0; i < 120; i++) {
     const after = i >= (law.turnAt ?? Infinity) ? 2 : 1,
       shot = shotOf(k, shown.vsyncs[k], COST, 0, after, 1000 / GIVEN)

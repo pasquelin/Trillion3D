@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
@@ -180,8 +181,8 @@ function readImage({ world, gpu, browser, captures }: ViewLogRig) {
   const rows = gpu.quiet(() => readTexture(device, texture, 4))
   // The samples are kept as soon as the image lands, the whole image let go.
   const sampled = rows.then((bytes) => {
-    const columns = Math.ceil(width / STRIDE),
-      lines = Math.ceil(height / STRIDE)
+    const columns = ceilDiv(width, STRIDE),
+      lines = ceilDiv(height, STRIDE)
     const rgba = new Uint8Array(columns * lines * 4)
     const [r, b] = format.startsWith('bgra') ? [2, 0] : [0, 2]
     for (let y = 0; y < lines; y++)

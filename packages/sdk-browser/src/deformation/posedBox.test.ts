@@ -8,6 +8,8 @@ import assert from 'node:assert/strict'
 import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import { mulberry32, type Random } from '../../../math/src/sequence/random.ts'
 import { f32Up } from '../../../math/src/float/bits.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
+import { length3 } from '../../../math/src/vector/vector.ts'
 import { joinBox, posedBallBox } from './posedBox.ts'
 
 const f = Math.fround
@@ -43,10 +45,10 @@ function randomSkin(random: Random, joints: number, count: number) {
   const reach = new Float32Array(joints * 4)
   members.forEach((held, j) => {
     if (!held.length) return void reach.set([f(span(random, -3, 3)), 0, 0, 0], j * 4)
-    const lo = [0, 1, 2].map((a) => Math.min(...held.map((v) => v[a])))
-    const hi = [0, 1, 2].map((a) => Math.max(...held.map((v) => v[a])))
+    const lo = [0, 1, 2].map((a) => minOf(held.map((v) => v[a])))
+    const hi = [0, 1, 2].map((a) => maxOf(held.map((v) => v[a])))
     const c = lo.map((l, a) => f((l + hi[a]) / 2))
-    const r = Math.max(...held.map((v) => Math.hypot(v[0] - c[0], v[1] - c[1], v[2] - c[2])))
+    const r = maxOf(held.map((v) => length3(v[0] - c[0], v[1] - c[1], v[2] - c[2])))
     reach.set([c[0], c[1], c[2], f32Up(r * (1 + 2 ** -20))], j * 4)
   })
   return { vertices, influences, reach }

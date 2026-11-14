@@ -1,6 +1,7 @@
 // Runs whole WGSL functions — vectors, swizzles, matrices, loops — in JavaScript, where
 // `shaderFunctions` (`shaderRule.fixture.ts`) takes scalar ones. The shipped text is parsed, not
 // matched: an edit of the shader is what the test runs.
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { reachedFunctions } from './shaderRule.fixture.ts'
 import { builtins } from './shaderRunBuiltins.fixture.ts'
 import { structMakers, structZero } from './shaderRunStructs.fixture.ts'
@@ -56,7 +57,7 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
       const at = listed.findIndex(([, , name, by]) =>
         listed.every(([, , other]) => other === name || !new RegExp(`\\b${other}\\b`).test(by)),
       )
-      declared.push(...listed.splice(Math.max(at, 0), 1))
+      appendAll(declared, listed.splice(Math.max(at, 0), 1))
     }
     const named = (name: string, by: string) => new RegExp(`\\b${name}\\b`).test(by)
     const taken = new Set<string>()

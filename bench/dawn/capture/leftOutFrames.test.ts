@@ -8,6 +8,7 @@
 // out: fifty segments draw 13 images); giving more at a standing clock (`clock.frozen` unread).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import {
   LEFT_OUT_MOST,
   REFRESH_MS,
@@ -77,7 +78,7 @@ async function fiftySegments() {
   clock.step = REFRESH_MS * 3
   const records: FrameRecord[] = []
   for (let s = 0; s < 50; s++)
-    records.push(...(await runFrames(paced.rig, clock, imagesPlayed(3, 3))))
+    appendAll(records, await runFrames(paced.rig, clock, imagesPlayed(3, 3)))
   return { ...paced, records }
 }
 

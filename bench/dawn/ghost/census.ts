@@ -5,6 +5,7 @@
 // pool refused, the streaming pages the pool could not hold. Two draws of one scene hold the same
 // objects, lights and refusals, and their counts within a small share of each other: a count from
 // streaming moves a little with the order pages land in, a missing wall moves it by half.
+import { clampLowWins } from '../../../packages/math/src/scalar/reals.ts'
 
 /** The words of a census. */
 export type Census = Record<string, number>
@@ -56,8 +57,7 @@ export function censusMoves(held: Census, census: Census, scaleFree = false) {
   for (const [word, { share }] of Object.entries(RULES)) {
     const [a, b] = [held[word], census[word]]
     if (a === undefined || b === undefined || (scaleFree && share !== undefined)) continue
-    const apart =
-      share === undefined ? a !== b : Math.max(a, b) / Math.max(1, Math.min(a, b)) - 1 > share
+    const apart = share === undefined ? a !== b : Math.max(a, b) / clampLowWins(a, 1, b) - 1 > share
     if (apart) moved.push(`${word} ${a}→${b}`)
   }
   return moved

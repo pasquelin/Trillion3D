@@ -5,6 +5,7 @@
 // or in front of it only (a crease over the floor, the face's probe for a pixel of the wheel) — and those the walk writes again, a probe
 // behind left out or one in front only. An engine whose plane weight reads the image's normal (`spEyeNormal`, round 13): the lit cells,
 // and those whose uniform corners lose more than a 256th, more than an eighth, of their weight to the term. Said in one line.
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
 import type { Engine } from './vanPoseProbe.ts'
@@ -143,9 +144,7 @@ export async function readCensus(
     const pass = encoder.beginComputePass({ label: LABEL })
     pass.setPipeline(census.pipeline)
     for (const [at, bound] of [...groups, group].entries()) pass.setBindGroup(at, bound)
-    const cells = integration.size.map((side) =>
-      Math.ceil(Math.ceil(side / integration.integrate) / 8),
-    )
+    const cells = integration.size.map((side) => ceilDiv(ceilDiv(side, integration.integrate), 8))
     pass.dispatchWorkgroups(cells[0]!, cells[1]!)
     pass.end()
     encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)
