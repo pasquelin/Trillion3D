@@ -85,29 +85,37 @@ test('the transparents’ front surface, which has no vector to tell its motion,
 })
 
 test('the last pass reflects a history handed on by a pixel no ray answers as it reflects none: the environment, no filter run', () => {
+  // The environment through the base lobe (`reflectionEnvironmentOf`), which the shipped `bilateralEnvironment` reads for the front
+  // surface alone — the opaque one leaves its rough light to the opaque resolve and reads none.
   const ENVIRONMENT = [0.3, 0.2, 0.1]
+  const OWN = { N: [0, 0, 1], V: [0, 0, 1], rough: 0.5 }
   let filtered = 0
-  const seen = (layer: number, share: number[]) =>
-    shaderRun<{ bilateralSeen: (coord: number[], own: object, layer: number) => { ray: number[]; field: number[]; share: number[] } }>(
+  type Seen = { ray: number[]; field: number[]; share: number[] }
+  const seen = (layer: number, share: number[], held = true) => {
+    const out = shaderRun<{ bilateralSeen: (coord: number[], own: object, layer: number) => Seen }>(
       wgslModule(REFLECTION_BILATERAL_WGSL),
       ['bilateralSeen'],
       {
         bilateralIn: {},
         textureLoad: () => TEXEL,
-        historyValid: () => true,
+        historyValid: () => held,
         bilateralShares: () => share,
-        bilateralEnvironment: () => ENVIRONMENT,
+        reflectionEnvironmentOf: () => ({ base: ENVIRONMENT, coat: [0, 0, 0] }),
         bilateralTop: () => (filtered++, [9, 9, 9]),
       },
-    ).bilateralSeen([20, 10], {}, layer)
+    ).bilateralSeen([20, 10], OWN, layer)
+    return { ray: out.ray.map(Number), field: out.field.map(Number), share: out.share.map(Number) }
+  }
   for (const layer of [0, 1]) {
-    const none = seen(layer, [0, 0])
-    assert.deepEqual(none.ray.map(Number), [0, 0, 0], `${layer}`)
-    assert.deepEqual(none.field.map(Number), layer === 1 ? ENVIRONMENT : [0, 0, 0], `${layer}`)
-    assert.deepEqual(none.share.map(Number), [0, 0], `${layer}`)
+    const handed = seen(layer, [0, 0])
+    // As a pixel with no history at all reflects, bit for bit.
+    assert.deepEqual(handed, seen(layer, [0, 0], false), `${layer}`)
+    assert.deepEqual(handed.ray, [0, 0, 0], `${layer}`)
+    assert.deepEqual(handed.field, layer === 1 ? ENVIRONMENT : [0, 0, 0], `${layer}`)
+    assert.deepEqual(handed.share, [0, 0], `${layer}`)
   }
   assert.equal(filtered, 0)
   // A pixel a ray answers reads its history through the filter, as before.
-  assert.deepEqual(seen(0, [1, 0]).ray.map(Number), [9, 9, 9])
+  assert.deepEqual(seen(0, [1, 0]).ray, [9, 9, 9])
   assert.equal(filtered, 1)
 })
