@@ -333,15 +333,7 @@ export function createScreenProbeStore(
     ...sceneKernels(own, shapeOf, caches),
     occlusionFor(device, wanted) {
       own(device)
-      const { shape } = shapeOf(wanted)
-      // The field's occlusion is blended in no time: its texture holds no motion of its occluders (`ensureFieldOcclusion`).
-      const source = occlusionSource({ ...shape, occlusion: { ...shape.occlusion, moving: false } })
-      const key = `occlusion|${source.key}`
-      if (!kernels.has(key)) startKernels(device, kernels, [['occlusion', source]], askedBy(device))
-      const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
-      // The image asks it to draw: without it, it draws none of the occlusion.
-      if (!kernel) store.drawnWithout = true
-      return kernel
+      return fieldOcclusionKernel(store, device, shapeOf(wanted).shape, kernels, askedBy)
     },
     fieldOcclusion: undefined,
     noVectors: stands.vectors,
@@ -358,6 +350,26 @@ export function createScreenProbeStore(
     },
   }
   return store
+}
+
+/** The field's short-range occlusion kernel of `shape` (`ScreenProbeStore.occlusionFor`), asked of
+ *  `device` (`askedBy`) where it is not compiled yet: none until it lands, the image that asks it
+ *  drawn without it meanwhile (`drawnWithout`). */
+function fieldOcclusionKernel(
+  store: ScreenProbeStore,
+  device: GPUDevice,
+  shape: KernelShape,
+  kernels: Map<string, KernelEntry>,
+  askedBy: (device: GPUDevice) => Asker,
+) {
+  // The field's occlusion is blended in no time: its texture holds no motion of its occluders (`ensureFieldOcclusion`).
+  const source = occlusionSource({ ...shape, occlusion: { ...shape.occlusion, moving: false } })
+  const key = `occlusion|${source.key}`
+  if (!kernels.has(key)) startKernels(device, kernels, [['occlusion', source]], askedBy(device))
+  const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
+  // The image asks it to draw: without it, it draws none of the occlusion.
+  if (!kernel) store.drawnWithout = true
+  return kernel
 }
 
 /** The kernels of the shape `asked` from what is compiled, those missing asked of `device` together off the frame (the frames

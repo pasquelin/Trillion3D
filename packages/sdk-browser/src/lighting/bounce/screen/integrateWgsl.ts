@@ -613,10 +613,10 @@ fn spDiffuse(picked:SpPicked,pixel:vec2u,s:SpSurface,ao:f32,lit:vec3f,mode:u32)-
  return light;
 }`
 
-/** What the probes give a lit pixel: its diffuse light, its rough specular and, where asked, its back. */
-const integrateEntry = (
-  at: IntegrateBindings,
-) => `/** What the probes give a lit pixel: its diffuse light in \`light.rgb\` and the share of it that moves in \`light.a\` (zero where no probe weighs), its rough specular and its back,
+/** What a pixel reads of the probes beside their light (`SpIntegrated`): their luminance along its
+ *  normal and its spread, and whether it reads the four where the stochastic interpolation would
+ *  draw one (`spReadsFour`). */
+const SP_PROBES_READ = `/** What the probes give a lit pixel: its diffuse light in \`light.rgb\` and the share of it that moves in \`light.a\` (zero where no probe weighs), its rough specular and its back,
  *  and the relative deviation of the four probes it reads (\`noise\`, \`spProbesSpread\`; -1 where they only estimate its light, \`SpPicked.estimated\`). */
 struct SpIntegrated{light:vec4f,rough:u32,back:u32,noise:f32,}
 /** The luminance of the light probe \`atlas\` gives along the normal \`N\`: its octahedral irradiance's texel there, or its constant harmonic. */
@@ -650,7 +650,12 @@ fn spReadsFour(picked:SpPicked)->bool{
  }
  return spFastAmount(moving)>0.0;
 }
-fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
+`
+
+/** A lit pixel's integration (`spIntegrate`): its diffuse light, its rough specular and, where
+ *  asked, its back, the diffuse light read at the bent normal where the occlusion keeps one. */
+const spIntegrateFn = (at: IntegrateBindings) =>
+  `fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
  let depth=spDepthOf(s.P);
  var picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
  if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u,0.0);}
@@ -677,6 +682,9 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  if(withBack){out.back=spPacked(spPickedIrradiance(picked,-s.N,1.0),e);}
  return out;
 }`
+
+/** What the probes give a lit pixel: its diffuse light, its rough specular and, where asked, its back. */
+const integrateEntry = (at: IntegrateBindings) => SP_PROBES_READ + spIntegrateFn(at)
 
 /**
  * THE INTEGRATION: each pixel reads its irradiance from the probes round it (`spIntegrate`, which the integration's kernel calls for

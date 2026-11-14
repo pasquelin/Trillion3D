@@ -114,25 +114,9 @@ const SP_TILE_COUNT_OVERFLOW = wgslBlock(
 fn spTileCount()->u32{return ((sp.size.x+${SIDE - 1}u)/${SIDE}u)*((sp.size.y+${SIDE - 1}u)/${SIDE}u);}`,
 )
 
-/**
- * THE CLASSIFICATION OF THE TILES of cells the integration is dispatched over, in three entries. `tileInit` empties the workgroups of the integration of each of its three modes
- * (`INTEGRATE_TILE_MODE`) to (0, 1, 1) and their counts to zero (`args`). `tileClassify`, a workgroup a tile of `INTEGRATE_TILE_SIDE` cells on a side, marks each lit pixel of the tile's block of pixels (the cells' pixels,
- * all of them where the integration is downsampled, not only the ones it lights) with the bit of the mode it needs (`spTileBitOf`: the complete mode for hair; the sampled one for a pixel that samples its
- * BRDF or has a rough specular to sample, `spRoughLerp`; the simple one else), and lists the tile in the most complete mode its pixels need (`tiles`, a list of the tile count's size for each mode, the entry the tile's coordinates in
- * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere, the integration not reaching it, and its texels' light,
- * rough specular and back are cleared where a reader reaches them (the light held after what moved, a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
- * where a mode holds more tiles than a dispatch's axis.
- */
-const tileClassification = (overflow: boolean) =>
-  wgslBlock(
-    overflow ? 'TILE_CLASSIFICATION(overflow)' : 'TILE_CLASSIFICATION',
-    [
-      SP_ROUGH_LERP,
-      SP_DIFFUSE_METHOD,
-      overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT,
-      ...(overflow ? [overflowTilesBlock(T.overflow)] : []),
-    ],
-    `const SP_ARGS_WORDS:u32=${INTEGRATE_TILE_ARGS_WORDS}u;
+/** The classification's words and targets, and its first entry (`tileInit`): the workgroups of
+ *  each mode's integration emptied and their counts zeroed. */
+const TILE_INIT_WGSL = `const SP_ARGS_WORDS:u32=${INTEGRATE_TILE_ARGS_WORDS}u;
 const SP_COUNTS_AT:u32=${INTEGRATE_TILE_COUNTS_AT}u;
 @group(0) @binding(${T.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
 @group(0) @binding(${T.tiles}) var<storage,read_write> tileList:array<u32>;
@@ -142,7 +126,13 @@ var<workgroup> tileModes:atomic<u32>;
 fn tileInit(){
  for(var word=0u;word<SP_ARGS_WORDS;word++){atomicStore(&tileArgs[word],select(0u,1u,word<SP_COUNTS_AT&&word%3u!=0u));}
 }
-@compute @workgroup_size(${SIDE},${SIDE})
+`
+
+/** The classification's second entry (`tileClassify`): each lit pixel of a tile marked with the bit
+ *  of the mode it needs, the tile listed in the most complete one; over the tiles of a closure past
+ *  the first where `overflow`. */
+const tileClassifyWgsl = (overflow: boolean) =>
+  `@compute @workgroup_size(${SIDE},${SIDE})
 fn tileClassify(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
 ${overflow ? ' let entry=overflowTileAt(group);\n' : ''} if(lane==0u){atomicStore(&tileModes,0u);}
  workgroupBarrier();
@@ -182,14 +172,38 @@ ${
   tileList[mode*spTileCount()+place]=${overflow ? 'entry.x|(entry.y<<16u)' : 'group.x|(group.y<<16u)'};
  }
 }
-@compute @workgroup_size(1)
+`
+
+/** The classification's last entry (`tileFinish`): each count turned into the workgroups of its
+ *  dispatch. */
+const TILE_FINISH_WGSL = `@compute @workgroup_size(1)
 fn tileFinish(){
  for(var mode=0u;mode<${INTEGRATE_TILE_MODE_COUNT}u;mode++){
   let tiles=atomicLoad(&tileArgs[SP_COUNTS_AT+mode]);
   atomicStore(&tileArgs[mode*3u],min(tiles,SP_TILE_ROW));
   atomicStore(&tileArgs[mode*3u+1u],max((tiles+SP_TILE_ROW-1u)/SP_TILE_ROW,1u));
  }
-}`,
+}`
+
+/**
+ * THE CLASSIFICATION OF THE TILES of cells the integration is dispatched over, in three entries. `tileInit` empties the workgroups of the integration of each of its three modes
+ * (`INTEGRATE_TILE_MODE`) to (0, 1, 1) and their counts to zero (`args`). `tileClassify`, a workgroup a tile of `INTEGRATE_TILE_SIDE` cells on a side, marks each lit pixel of the tile's block of pixels (the cells' pixels,
+ * all of them where the integration is downsampled, not only the ones it lights) with the bit of the mode it needs (`spTileBitOf`: the complete mode for hair; the sampled one for a pixel that samples its
+ * BRDF or has a rough specular to sample, `spRoughLerp`; the simple one else), and lists the tile in the most complete mode its pixels need (`tiles`, a list of the tile count's size for each mode, the entry the tile's coordinates in
+ * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere, the integration not reaching it, and its texels' light,
+ * rough specular and back are cleared where a reader reaches them (the light held after what moved, a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
+ * where a mode holds more tiles than a dispatch's axis.
+ */
+const tileClassification = (overflow: boolean) =>
+  wgslBlock(
+    overflow ? 'TILE_CLASSIFICATION(overflow)' : 'TILE_CLASSIFICATION',
+    [
+      SP_ROUGH_LERP,
+      SP_DIFFUSE_METHOD,
+      overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT,
+      ...(overflow ? [overflowTilesBlock(T.overflow)] : []),
+    ],
+    TILE_INIT_WGSL + tileClassifyWgsl(overflow) + TILE_FINISH_WGSL,
   )
 
 const TILE_CLASSIFICATION = tileClassification(false)
