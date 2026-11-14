@@ -372,8 +372,8 @@ export const traceLayouts = (
 /** The bits of a clear tile's word (`clearOut`, `../tiles.ts`) that tell what the tile already holds empty, which its clear does not write
  *  again (`../bilateralWgsl.ts`): its resolved pixels, its history of the image's parity. Past the 14 bits of the tile's row
  *  (`reflectionTileOrigin`), 131072 pixels down. */
-export const REFLECTION_EMPTY_RESOLVED = 0x80000000
-export const REFLECTION_EMPTY_HISTORY = 0x40000000
+const REFLECTION_EMPTY_RESOLVED = 0x80000000
+const REFLECTION_EMPTY_HISTORY = 0x40000000
 
 /** The tiles a kernel runs over (`../tiles.ts`): the list the classification wrote — its head, the
  *  dispatch's arguments and the count, then a tile a word, x in the low half, y in the 14 bits above, in tiles
