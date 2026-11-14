@@ -57,6 +57,8 @@ const config: KnipConfig = {
         'bench/dawn/{laws/sweep,laws/cook,laws/table,model/run}.ts',
         // The water and anisotropy costs on Dawn, launched by hand.
         'bench/dawn/costs/{waterCost,anisotropyCost}.ts',
+        // The reference matrix's digest of a run and its report, launched by hand (#1598).
+        'bench/dawn/parity/{digest,compare}.ts',
         'bench/runner/trajectory/trajectory.ts',
         'bench/runner/references/reference.ts',
         // Compiled by path by the public types audit (`public-types-audit.test.ts`), never imported.
