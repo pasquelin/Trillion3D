@@ -84,9 +84,11 @@ test('every kernel reads the blue noise where the probes need a random number â€
     probeFilter: ['spTargetDither(id.xy,10)'],
     fixup: ['spTargetDither(id.xy,0)'],
     mip1: ['spTargetDither(id.xy,i32(SP_MIP_LEVEL)+13)'],
+    // The texel's dither is drawn where the entry hands it its texel (`spFilterTexel(id.xy,â€¦)`, its `id`): the same noise as ever.
     spatial: [
       'blueNoiseVec2(tile,sp.mode.w)',
-      'blueNoiseScalar(id.xy,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u)',
+      'spFilterTexel(id.xy,wg.xy)',
+      'blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u)',
     ],
     rays: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     traceScreen: [
