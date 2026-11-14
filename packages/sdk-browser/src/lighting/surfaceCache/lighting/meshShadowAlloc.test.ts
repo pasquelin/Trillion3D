@@ -5,9 +5,12 @@
 // groups, the offsets and a group of the lists. No context is made for the closures that make the
 // store and the view, which read the calls' arguments (64 bytes each an image); a sun's bounds are
 // made again only once it or the reach moved; and the parameters' words worked out of no small
-// integer are written where they are worked, none boxed at a call. Measured as the optimiser compiles
-// it, escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): the
-// image's writes and commands dropped, an object made an image weighs sixteen bytes at least.
+// integer are written where they are worked, none boxed at a call; a sun's length is compared, and
+// its direction made unit, where the reads see a sun's direction alone (`castingSun`, `towardSun`):
+// the shared vector helpers' reads are any caller's, each double boxed, 64 bytes an image with two
+// suns. Measured as the optimiser compiles it, escape analysis off, on a process of its own
+// (`heapGrowth.fixture.ts`, imported first): the image's writes and commands dropped, an object made
+// an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
