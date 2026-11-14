@@ -38,8 +38,9 @@ const recordTableMaker =
     return { texture, size, held, view: arrayView(texture), capacity: heldRecords(layout, size) }
   }
 
-/** What a held write's or copy's descriptor names between two of them: no texture — one named
- *  past its write would be kept by the descriptor once a growth destroyed it. */
+/** What a held write's or copy's descriptor names before its first and between two of them: no
+ *  texture — one named past its write, or from the table's making, would be kept by the descriptor
+ *  once a growth destroyed it (a table the GPU alone writes is never written by the host). */
 const RELEASED = undefined as unknown as GPUTexture
 
 /** The host's writes of a record table's texels: one write's descriptors are held and filled again
@@ -52,7 +53,7 @@ function recordWriter(
 ) {
   const origin = [0, 0, 0],
     extent = [0, 0, 1],
-    destination: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin },
+    destination: GPUTexelCopyTextureInfo = { texture: RELEASED, origin },
     source: GPUTexelCopyBufferLayout = { offset: 0, bytesPerRow: 0 },
     none = new ArrayBuffer(0),
     sending = { data: none, dataOffset: 0, first: 0 }
@@ -104,8 +105,8 @@ function recordWriter(
 function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
   const origin = [0, 0, 0],
     extent = [0, 0, 1],
-    copyFrom: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin },
-    copyTo: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin }
+    copyFrom: GPUTexelCopyTextureInfo = { texture: RELEASED, origin },
+    copyTo: GPUTexelCopyTextureInfo = { texture: RELEASED, origin }
   let copying: GPUCommandEncoder | undefined
   const copyPiece: PieceVisit = (x, y, layer, width, rows) => {
     origin[0] = x
