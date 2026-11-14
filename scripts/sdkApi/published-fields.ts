@@ -97,12 +97,13 @@ export function publishedFields(): Field[] {
 /** A unit's symbol after a number (`4 m`, `0.4 s`), never one glued to a word (`EV100s`) nor a
  *  part of a compound unit (`N·m`, `m/s`, `rad/s`, `kg/m³`). */
 const AFTER_NUMBER = '(?<=\\d )'
-/** Words that make the next one a rate or an inverse (`a second`, `per metre`), not its unit. */
-const NOT_AFTER = '(?<!\\b(?:per|a) )'
+/** Words that make the next one a rate or an inverse (`a second`, `per metre`), or a length an
+ *  area or a volume (`cubic metres`), not its unit. */
+const NOT_AFTER = '(?<!\\b(?:per|a|square|cubic) )'
 const word = (pattern: string) => new RegExp(pattern, 'i')
 /** The words a meaning counts a value of each unit in. */
 export const NAMED: Readonly<Record<SettingUnit, RegExp>> = {
-  millimetres: word(`\\bmillimetres?\\b|${AFTER_NUMBER}mm\\b`),
+  millimetres: word(`${NOT_AFTER}\\bmillimetres?\\b|${AFTER_NUMBER}mm\\b`),
   centimetres: word(`${NOT_AFTER}\\bcentimetres?\\b|${AFTER_NUMBER}cm\\b`),
   metres: word(
     `${NOT_AFTER}\\b(?:metre|meter)s?\\b(?! (?:a|per) second)|(?<=(?:\\d|,) )m\\b(?![/²³·])`,
