@@ -16,7 +16,7 @@ import {
   VSM_PROJECTION_LIGHT_WORD,
   VSM_PROJECTION_LIGHT_WORDS,
 } from '../shadows/vsm/projection/projectionView.ts'
-import { projectionLight } from '../shadows/vsm/frame/vsmPlan.ts'
+import { createProjectionLight, writeProjectionLight } from '../shadows/vsm/frame/vsmPlan.ts'
 import type { LightRecord, V3 } from './lightReach.fixture.ts'
 
 type Reaches = (offset: V3, range: number, cosEdge: number, forward: V3, rect: boolean) => boolean
@@ -50,11 +50,15 @@ export function shadesOf(code: string) {
   }
 }
 
-/** The records the projection's host writes for `lights` (`projectionLight`), as its shader reads
+/** The records the projection's host writes for `lights` (`writeProjectionLight`), as its shader reads
  *  them, the eye at the origin. */
 export function projectionRecords(lights: readonly SceneLight[]) {
   const kit = projectionKit()
-  kit.project(lights.map((light, k) => projectionLight(light, 8192 + 6 * k)))
+  kit.project(
+    lights.map((light, k) =>
+      writeProjectionLight(light, 8192 + 6 * k, undefined, createProjectionLight()),
+    ),
+  )
   const upload = kit.upload()
   if (!upload) throw new Error('the projection wrote no view')
   const words = upload.size! / 4
