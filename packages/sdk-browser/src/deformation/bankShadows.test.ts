@@ -152,8 +152,8 @@ test('a view votes for the crowds it draws alone: a parked view, a view whose cu
   assert.equal(parked.image(0.25, 0.25), 0, 'no change: it stays on its rest pages')
   // A view whose cut keeps other objects (`castersFilter`, a face of the sky meshes' capture).
   const { tracks } = crowd(false, 0.5, far)
-  const voter = (eye: ArrayLike<number>, hidden?: Uint32Array) => ({
-    ...{ eye, multiple2: 1, hidden, skyAlone: false },
+  const voter = (eye: ArrayLike<number>, leftOut?: Uint32Array) => ({
+    ...{ eye, multiple2: 1, leftOut, skyAlone: false },
   })
   tracks.write(1, true)
   tracks.play([voter(far.eye), voter(near.eye, new Uint32Array([1]))], -1)
