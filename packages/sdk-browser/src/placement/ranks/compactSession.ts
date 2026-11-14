@@ -87,6 +87,7 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   setup.hostRanks.layOut(true)
   followItemRanks(rt, map.items)
   placeDeformation(rt, true)
+  layout.rootsLeft -= map.roots.before - map.roots.kept
   // Every reader that kept what it read of the roots by their count or index reads them again.
   layout.ranksEpoch++
   layout.rootIndex.revision++

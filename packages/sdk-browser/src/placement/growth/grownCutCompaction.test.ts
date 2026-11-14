@@ -2,7 +2,9 @@
 // `makeCut`), at a room sized from those that stay: it lands with the ranks its adoption gives the
 // session's, which lets the others' go before any root joins (`../ranks/compactSession.ts`) — the
 // roots that stay take the first ranks, their worlds with them —, and it takes the poses of the
-// running cut each at its new rank (`adoptCut`'s `ranks`).
+// running cut each at its new rank (`adoptCut`'s `ranks`). Such a cut is asked, no root joining,
+// once the roots let go number at least those that stay and 64 (`compactionDue`); and the tables
+// that name a rank of the session's beside the layout's follow every compaction (`holdRanks`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { session } from '../append/appendSession.fixture.ts'
@@ -11,7 +13,7 @@ import { askNodeRoom } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
-import type { Renumbering } from '../ranks/rankMap.ts'
+import { ranksHeldBy, type Renumbering } from '../ranks/rankMap.ts'
 
 test('a cut made beside packs the roots that stay alone, and its adoption gives them the first ranks', async () => {
   const world = await session(2)
@@ -47,6 +49,44 @@ test('a cut made beside packs the roots that stay alone, and its adoption gives 
       Array.from(Float32Array.from(joined.world.elements)),
       'its world at its rank',
     )
+  } finally {
+    await world.dispose()
+  }
+})
+
+test('the roots let go outnumbering those that stay, and 64 at least, ask a cut beside, no root joining', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    /** A source of `count` rows joined, then let go for good. */
+    const joinAndLeave = async (count: number) => {
+      assert.equal((await world.join(count)).refused, undefined)
+      releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    }
+    await joinAndLeave(63)
+    assert.equal(rt.layout.rootsLeft, 63)
+    assert.equal(startGrownCut(rt), false)
+    assert.equal(rt.growth?.making, undefined, 'fewer than 64 let go: no cut asked')
+    await joinAndLeave(1)
+    assert.equal(startGrownCut(rt), false)
+    assert.ok(rt.growth?.making, 'a cut asked beside the running one')
+    await rt.growth.making
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.equal(rt.layout.selectionRoots.length, 1, 'the opened root alone')
+    assert.equal(rt.layout.rootsLeft, 0)
+    assert.equal(startGrownCut(rt), false)
+    assert.equal(rt.growth.making, undefined, 'none asked again')
+  } finally {
+    await world.dispose()
+  }
+})
+
+test('the roots’ offset rows, the streaming’s readbacks and the descents’ requests follow every compaction', async () => {
+  const world = await session(1)
+  try {
+    const held = ranksHeldBy(world.rt.layout)
+    for (const name of ['rootOffsets', 'readbacks', 'descentRequests'])
+      assert.ok(held.includes(name), `${name} among ${held}`)
   } finally {
     await world.dispose()
   }

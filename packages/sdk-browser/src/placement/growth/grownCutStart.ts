@@ -8,6 +8,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
 import { compactionOf } from '../ranks/compactSession.ts'
+import { growing } from './growthOf.ts'
 
 /** THE GROWN CUT STARTED (`webgpuGrowth.ts`), at frame entry: the roots appended in place into a
  *  cut's room — the running one's, or one made beside it for fewer roots —, which join that very
@@ -17,13 +18,33 @@ import { compactionOf } from '../ranks/compactSession.ts'
  *  adoption lets their ranks go (`../ranks/compactSession.ts`), so the tables a rank names hold the
  *  roots that stay and the room the cut keeps for them, whatever joined and left before. */
 
+/** The roots let go for good the session's ranks hold at least before a cut is made beside the
+ *  running one to let them go, however few roots stay: a few ranks held cost less than a cut. */
+const LEFT_ROOTS_MIN = 64
+
+/** Whether the roots let go for good that the session's ranks still hold (`rootsLeft`) number at
+ *  least those that stay, and `LEFT_ROOTS_MIN`: a cut made beside the running one, no root joining,
+ *  lets them go (`makeCut`) — the tables a rank names hold at most twice the roots that stay and
+ *  `LEFT_ROOTS_MIN` more, however many joined and left. Not while the last such cut the device
+ *  refused stands for as many (`GrowthInFlight.refusedLeft`). */
+export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layout' | 'growth'>) {
+  const left = layout.rootsLeft
+  return (
+    left >= Math.max(layout.selectionRoots.length - left, LEFT_ROOTS_MIN) &&
+    left !== growth?.refusedLeft
+  )
+}
+
 /** At frame entry: the roots the growths since the last image brought, appended in place into the
  *  room of a cut made beside the running one for fewer roots (`takenBeside`), or of the running
- *  one, or a cut over every root made beside it at a grown capacity. True when they wait in a
- *  cut's room for this image's adoption (`adoptGrownCut`). */
+ *  one, or a cut over every root made beside it at a grown capacity — one asked too where the
+ *  roots let go for good come to outnumber those that stay (`compactionDue`). True when they wait
+ *  in a cut's room for this image's adoption (`adoptGrownCut`). */
 export function startGrownCut(rt: WebgpuPagesRuntime) {
+  const compact = compactionDue(rt)
+  if (compact) growing(rt)
   const growth = rt.growth
-  if (!growth?.asked) return false
+  if (!growth || (!growth.asked && !compact)) return false
   const cut = rt.run.gpuSelection
   // A list growing between two frames takes no root: asked again at the next frame entry, rather
   // than a whole cut packed for a growth that ends within a frame or two. Nor while a cut is made
@@ -37,8 +58,9 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
   // A cut that cannot take the groups above its instances' roots — short of nodes for them, or its
   // leaves holding no ball — takes none in place: another is made, that can.
   if (!starved && takenBeside(rt, growth)) return true
-  // Copies alone bring no root: the running cut holds what they join.
-  if (cut && !starved && (!added.length || cut.appendRoots(added))) {
+  // Copies alone bring no root: the running cut holds what they join — unless its ranks are to be
+  // let go of the roots let go for good, which a cut made beside does.
+  if (cut && !starved && !compact && (!added.length || cut.appendRoots(added))) {
     // The worlds the host sends hold theirs at once, at their ranks.
     holdGrownWorlds(
       rt.layout.worldUpdates,
@@ -172,6 +194,8 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   if (!cut) {
     rt.run.movedWorlds.since = undefined
     growth.asked = false
+    // Nor is a cut asked again to let the roots let go for good go until more of them are.
+    growth.refusedLeft = rt.layout.rootsLeft
     const cause = error === undefined ? refused : `${refused}: ${String(error)}`
     return rt.context.onContentRefused?.(
       'the rows the scene gained',
