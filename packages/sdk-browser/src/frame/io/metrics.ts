@@ -30,6 +30,7 @@ import { disposeVis, dropGpuSelection } from './drops.ts'
 import { releaseTargets } from '../prepare/targets.ts'
 import { disposeBlendResources } from '../../blend/resources.ts'
 import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
+import { releaseRadianceMark } from '../../blend/radianceMark.ts'
 import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mapping.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compileLedger.ts'
@@ -343,6 +344,7 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   blendState.visibleBlend.length = 0
   disposeBlendResources(blendState)
   releaseObjectShadowDraw(rt)
+  releaseRadianceMark(rt)
   blendState.kernels = undefined
 }
 
