@@ -65,3 +65,20 @@ test('two worlds on one device share the stand-ins, destroyed once the last lets
   later.release()
   assert.equal(destroyedOf(gpu), 2, 'and the last claim gone, ends it')
 })
+
+/** A stand-in made of another, asking it through the maker it was given (as the light profile's
+ *  asks the rect atlas's). */
+const built = oncePerSharedDevice((device) => ({ part: standIn(device) }))
+
+// Behaviour: a stand-in made of another asks it through the maker it was given, and gets the
+// tenure's own: one buffer, destroyed once. Mutant: `once` resolving its device by the session
+// handle alone (`sharedGpuDevice`) opens a second tenure under the maker and makes the part again.
+test('a stand-in made of another binds the tenure’s own, destroyed once at its end', () => {
+  const gpu = fakeDevice()
+  const world = holdDeviceTenure(gpu.device)
+  const claim = claimGpuDevice(gpu.device, deviceOwner())
+  assert.equal(built(claim.device).part, standIn(claim.device), 'the same buffer')
+  claim.release()
+  world()
+  assert.equal(destroyedOf(gpu), 1, 'one made, one destroyed')
+})
