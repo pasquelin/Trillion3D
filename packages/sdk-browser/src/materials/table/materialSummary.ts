@@ -1,5 +1,5 @@
 import type { MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts'
-import { emptySurfaceRow, rowFlags, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
+import { emptySurfaceRow, rowFeatures, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { neverCulled } from '../../visibility/shader/spriteWgsl.ts'
 import { FLAG_DISPLACED } from '../../visibility/types.ts'
 import { surfaceEmitsLight, surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
@@ -46,7 +46,7 @@ const blendedSurface = (mat: MaterialSurface) =>
 /** What a surface brings to its rows, read ahead of them (`readAhead`): its row — the one row
  *  ahead, which `summarize` hands the surface, taking its former row for the next read, so no row
  *  is copied —, and its flags and the features of its resolve class as a row without geometry has
- *  them (`rowFlags`), no class of its graph made — none of its rows is without geometry. One object
+ *  them (`rowFeatures`), no class of its graph made — none of its rows is without geometry. One object
  *  a table (`MaterialRecords.ahead`), refilled by each read: valid until the next. The table's own,
  *  not the module's: its row names the program of the last surface read (`SurfaceRow.graph`), its
  *  world's graph and textures with it, which a closed session lets go. */
@@ -58,9 +58,9 @@ export type Ahead = ReturnType<typeof aheadRecord>
  *  (`materialHold.ts`). */
 export function readAhead(ahead: Ahead, mat: MaterialSurface, layers: MaterialLayers): Ahead {
   const row = surfaceRow(mat, layers, ahead.row),
-    { flags, classKey } = rowFlags(row, undefined, layers.textures, false)
+    { flags, features } = rowFeatures(row, undefined, layers.textures)
   ahead.flags = flags
-  ahead.features = classKey
+  ahead.features = features
   return ahead
 }
 
@@ -84,7 +84,7 @@ export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
 /**
  * What the rows and items of `mat` read of it beside its record, into `seen`: what it brings to
  * each row (`surfaceRow`), its flags' surface bits and its resolve class's features, as a row
- * without geometry has them (`rowFlags`), and the program of its graph, whether its vertices are moved (`SurfaceRow.wpo`), and its facts. True when a former summary of it moved — a row of
+ * without geometry has them (`rowFeatures`), and the program of its graph, whether its vertices are moved (`SurfaceRow.wpo`), and its facts. True when a former summary of it moved — a row of
  * it must be written again —, or when a blended or transmitting surface's record did (`changed`):
  * never on its `first`. `ahead` is what `mat` brings to its rows, `readAhead`'s answer and the
  * last read made — the table reads a written surface once —: the row ahead becomes the surface's
