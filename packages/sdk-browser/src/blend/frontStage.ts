@@ -60,28 +60,6 @@ export function createFrontStages(
     device.limits,
     FRONT_OUTPUTS[3].map(({ format }) => format),
   )
-  // The pass that lights the layer marks the tiles it writes (`FrontTiles`), through a group of its own.
-  const groupsOf = (outputs: FrontOutputs, cut: boolean) => [
-    ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),
-    ...(cut ? [waterTableLayout(device)] : []),
-  ]
-  /** The culls of `module`'s fragment `entryPoint` writing `written`, on the groups of `outputs`, its depth written where `write`
-   *  and tested as `depth` says (near or equal where none: `stageDescriptors`). */
-  const culls = (
-    module: () => GPUShaderModule,
-    entryPoint: string,
-    written: readonly FragmentOutput[],
-    outputs: FrontOutputs,
-    cut: boolean,
-    write: boolean,
-    depth?: typeof EQUAL_DEPTH,
-  ) =>
-    stageOfCulls(device, () => {
-      const made = module()
-      const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
-      const layout = radianceMarkBlendLayout(device)
-      return stageDescriptors(device, made, layout, fragment, write, groupsOf(outputs, cut), depth)
-    })
   const setOf = (outputs: FrontOutputs, cut: boolean): FrontStagePipelines => {
     if (outputs !== 3 || !split) {
       const module = moduleOf(() =>
@@ -90,7 +68,7 @@ export function createFrontStages(
           code: blendFrontShader(outputs, clipping, graphs, offsets, cut),
         }),
       )
-      return culls(module, 'fsFront', FRONT_OUTPUTS[outputs], outputs, cut, true)
+      return frontCulls(device, module, 'fsFront', FRONT_OUTPUTS[outputs], outputs, cut, true)
     }
     const module = moduleOf(() =>
       device.createShaderModule({
@@ -100,8 +78,8 @@ export function createFrontStages(
     )
     const [surface, base] = FRONT_SPLIT_OUTPUTS
     return splitStage(
-      culls(module, 'fsFront', surface, 3, cut, true),
-      culls(module, 'fsFrontBase', base, 3, cut, false, EQUAL_DEPTH),
+      frontCulls(device, module, 'fsFront', surface, 3, cut, true),
+      frontCulls(device, module, 'fsFrontBase', base, 3, cut, false, EQUAL_DEPTH),
     )
   }
   // The set of the variant that cuts the water's surface exists where the programs are the variant for a world with exclusion volumes.
@@ -113,6 +91,34 @@ export function createFrontStages(
 
 /** The depth the second pass of a split lit layer tests (`splitStage`): the one the first wrote, equal — written by none. */
 const EQUAL_DEPTH = { format: DEPTH_FORMAT, depthCompare: 'equal' } as const
+
+/** The groups a front stage of `outputs` binds past the items': the pass that lights the layer
+ *  marks the tiles it writes (`FrontTiles`), through a group of its own; the variant that cuts the
+ *  water's surface (`cut`) its table's. */
+const frontGroupsOf = (device: GPUDevice, outputs: FrontOutputs, cut: boolean) => [
+  ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),
+  ...(cut ? [waterTableLayout(device)] : []),
+]
+
+/** The culls of `module`'s fragment `entryPoint` writing `written`, on the groups of `outputs`, its depth written where `write`
+ *  and tested as `depth` says (near or equal where none: `stageDescriptors`). */
+const frontCulls = (
+  device: GPUDevice,
+  module: () => GPUShaderModule,
+  entryPoint: string,
+  written: readonly FragmentOutput[],
+  outputs: FrontOutputs,
+  cut: boolean,
+  write: boolean,
+  depth?: typeof EQUAL_DEPTH,
+) =>
+  stageOfCulls(device, () => {
+    const made = module()
+    const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
+    const layout = radianceMarkBlendLayout(device)
+    const groups = frontGroupsOf(device, outputs, cut)
+    return stageDescriptors(device, made, layout, fragment, write, groups, depth)
+  })
 
 /** A front stage's module, `make`'s, made once at its first ask: nothing is compiled before. */
 function moduleOf(make: () => GPUShaderModule) {

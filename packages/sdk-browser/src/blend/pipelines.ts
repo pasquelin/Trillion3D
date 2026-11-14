@@ -666,6 +666,23 @@ function catchUpReach(
   }
 }
 
+/** The single-layer water's pipelines of `module`, in a scene that holds some (`setup.water`). */
+function waterOf(setup: BlendProgramSetup, module: GPUShaderModule) {
+  const { device, layout, feedback } = setup
+  return setup.water
+    ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
+    : undefined
+}
+
+/** The stage of `module` that collects the layers a pixel sorts, in a program that sorts them
+ *  (`setup.oit`). */
+function oitOf(setup: BlendProgramSetup, module: GPUShaderModule) {
+  const { device, layout, feedback } = setup
+  return setup.oit
+    ? createOitPipelines(device, module, layout, feedback, foldsDepth(setup.objectShadowRead))
+    : undefined
+}
+
 /** The module lit with the code `key` leaves in, and its pipelines, each made at its first use or by
  *  `precompile`. */
 async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise<BlendProgram> {
@@ -685,9 +702,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
         pipelines.at(...a),
       )
     : undefined
-  const water = setup.water
-    ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
-    : undefined
+  const water = waterOf(setup, module)
   const blendsCatchUp = blendCatchUp(device, reach, set, responsiveBlends, holdoutBlends, !!variant)
   const others = otherStages(reach, transmission, dualPasses, water)
   // What the program is built with is awaited here; what the scene reaches later is asked, the
@@ -723,9 +738,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     // reads the item's rank: it draws no layers' motion, the image following none.
     moved: setup.oit ? undefined : movedOf(transmission, movedBlends),
     holdout: holdoutOf(transmission, holdoutBlends),
-    oit: setup.oit
-      ? createOitPipelines(device, module, layout, feedback, foldsDepth(setup.objectShadowRead))
-      : undefined,
+    oit: oitOf(setup, module),
     at: blendAtOf(transmission, set),
   }
   return { module, pipelines }
