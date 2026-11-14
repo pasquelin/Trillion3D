@@ -367,9 +367,14 @@ function learnExponent(
   into.exponent = clamp((sxy / w - (sx / w) * (sy / w)) / spread, 0, 2)
 }
 
-/** The share of the newest needs the high one holds (`weighCosts`): fifteen images in sixteen, a
- *  lone hitch of the history's sixteen past it. */
+/** The share of the newest needs the high one holds (`weighCosts`, `newestCosts`): fifteen images
+ *  in sixteen, a lone hitch of the history's sixteen past it. */
 const HIGH_SHARE = 15 / 16
+
+/** How far the high one of the `n` first of `sorted`, ascending, passes `middle` (`HIGH_SHARE`):
+ *  their sway, 0 with none. */
+const swayOver = (sorted: Float64Array, n: number, middle: number) =>
+  n > 0 ? sorted[Math.max(n >> 1, Math.floor(HIGH_SHARE * (n - 1)))] - middle : 0
 
 /**
  * What the newest images of the render scale's history need at the bounds' floor, into `into`:
@@ -405,18 +410,19 @@ export function weighCosts(h: DynamicResolution, f: Fraction, into: CostReading)
   const middle = n > 0 ? (needs[(n - 1) >> 1] + needs[n >> 1]) / 2 : Number.NaN
   into.count = n
   into.needMs = middle
-  into.swayMs = n > 0 ? needs[Math.max(n >> 1, Math.floor(HIGH_SHARE * (n - 1)))] - middle : 0
+  into.swayMs = swayOver(needs, n, middle)
 }
 
 /** What the newest times are read into (`newestCosts`): the power learnt as `weighCosts` learns
  *  it, the scale they are brought to (`at`), the newest times its reader takes (`fresh`: those
- *  since its last step), and those times ascending, the first `count` of `costs`, whose length is
- *  the most read. */
+ *  since its last step), those times ascending, the first `count` of `costs`, whose length is the
+ *  most read, and how far the high one passes the middle one (`swayMs`, `weighCosts`'s). */
 type NewestCosts = {
   exponent: number
   at: number
   fresh: number
   count: number
+  swayMs: number
   costs: Float64Array
 }
 
@@ -424,8 +430,9 @@ type NewestCosts = {
  * The newest GPU times of the render scale's history, the `into.fresh` newest and
  * `into.costs.length` at most, each brought to the scale `into.at` by its scale's ratio to it to
  * the power the `into.costs.length` newest show (`learnExponent`), into `into.costs` in ascending
- * order, `into.count` of them: a frame's middle one is past a lone hitch, which a weighed mean
- * carries for the whole ring. The power is read where the times are, never over the whole ring:
+ * order, `into.count` of them, and how far the high one of fifteen in sixteen passes their middle
+ * (`into.swayMs`): a frame's middle one is past a lone hitch, which a weighed mean carries for the
+ * whole ring. The power is read where the times are, never over the whole ring:
  * the scene's cost moves as well as the scale, and a ring that holds a scene's rise at one scale
  * and a step under it reads the rise as the scale's — 2 ms of a light scene at the fraction, 31.5
  * of the boss's frame there, then 20.8 three sixteenths down read a power of 0, every rung the same
@@ -451,6 +458,7 @@ export function newestCosts(h: DynamicResolution, f: Fraction, into: NewestCosts
     costs[i] = cost
   }
   into.count = n
+  into.swayMs = swayOver(costs, n, costs[n >> 1])
 }
 
 /** The fractions of the next frame written into `f.s`, `f.edge` and `f.vsm`, on the frame time budget
