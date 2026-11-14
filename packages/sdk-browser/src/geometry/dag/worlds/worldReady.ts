@@ -10,8 +10,9 @@
  * that stands for it drawing on over its children, a swap never made rather than a hole where the
  * failed actor's area would be drawn by nothing. Such a cell waits for nothing (`waitsOnFailed`):
  * no first image waits for it to show. A cell may turn visible once the actors in it — its
- * children's — are warmed up, and invisible once its own actor, when loaded, is: its parent
- * visible, or none, the actor always loaded.
+ * children's — are warmed up, and invisible once its own actor — drawn then, its parent visible,
+ * or none, the actor always loaded — is resident and warmed up: a top whose actor failed stays
+ * shown, its children's actors drawn, never its own unread one over the world.
  *
  * Cost: O(children of the cell) per question.
  */
@@ -71,10 +72,14 @@ export function createCellReadiness(state: ReadyState) {
         if (usable(base, child)) ready = warmth.ready(base, child, cell, base + cell) && ready
       return ready
     },
-    /** Whether cell `cell` at `base` may turn invisible: its own actor warmed up, when loaded. */
+    /** Whether cell `cell` at `base` may turn invisible: its own actor, drawn once it hides — its
+     *  parent visible, or none, the actor always loaded —, resident and warmed up. One that stands
+     *  for nothing waits for nothing; one not resident — on its way, or its hold failed for good —
+     *  keeps the cell shown, what it draws drawn until a resident actor replaces it. */
     warmedOut(base: number, cell: number) {
       const up = parent[cell]
-      if (!usable(base, cell) || (up >= 0 && !visible[base + up])) return true
+      if (!stands(cell) || (up >= 0 && !visible[base + up])) return true
+      if (missing[base + cell] !== 0) return false
       return warmth.ready(base, cell, cell, base + cell)
     },
   }
