@@ -391,7 +391,8 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     /** Whether a pixel's reflection is accumulated over the images before it (on by default); off,
      *  it is the image's rays alone. @defaultValue true */
     reflectionTemporal: flag('reflectionTemporal', true),
-    /** The images a pixel's reflection averages at most (12 by default). Takes a whole number of at
+    /** The images a pixel's reflection averages at most (12 by default); a mirror's read at rest up
+     *  to eight times as many, one set for each turn of its rays' noise. Takes a whole number of at
      *  least 1. @defaultValue 12 */
     reflectionMaxFramesAccumulated: count('reflectionMaxFramesAccumulated', 12, 1),
     /** The width of the clamp that pulls the history back to the pixels round it, in standard

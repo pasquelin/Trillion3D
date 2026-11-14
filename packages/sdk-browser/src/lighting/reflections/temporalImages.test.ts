@@ -2,8 +2,9 @@
 // histories read as the shipped text reads them (`temporalHistory`, no stand-in): a near mirror's history read at rest from a hit whose
 // motion is known, a still view's one texel, holds the setting's images; one read in motion, from its surface, from a hit whose motion is
 // not known, and a true mirror's, the short law, two lerped up to the setting's by the roughness over the mirror's; a block of pixels a
-// ray and a rough lobe, the setting's. A hit's history is read where it holds this mirror alone, and is never weighed against a
-// surface's history that holds none.
+// ray and a rough lobe, the setting's; at rest, where the clamp leaves it in place, any settles and grows past them
+// (`temporalSettled.test.ts`). A hit's history is read where it holds this mirror alone, and is never weighed against a surface's history
+// that holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -133,7 +134,7 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
 const counted = (rough: number, hit: number, surface: number, run: Run = {}) =>
   stored(rough, hit, surface, run).count
 
-test('a near mirror’s hit’s history read at rest holds the setting’s images; in motion, from its surface, and a true mirror’s, the short law', () => {
+test('a near mirror’s hit’s history read at rest holds the setting’s images; in motion, from its surface, and a true mirror’s in motion, the short law', () => {
   // Roughness 0.02 and 0.01, the hit's history at the neighbourhood's centre, a still view's one texel: the setting's twelve, its
   // eleven images and this one.
   assert.equal(counted(0.02, 0.5, 0.9), 12)
@@ -145,22 +146,28 @@ test('a near mirror’s hit’s history read at rest holds the setting’s image
     // The surface's history at the centre: 0.8 of it and a fifth of the hit's, 0.58, held to 0.52 by the extent, trusted at
     // 0.75 · (1 − 0.06 / 0.1) + 0.25 = 0.55: 11 · 0.55 + 1 = 7.05 images, held to 6.
     near(counted(0.02, 0.9, 0.5, { moved }), 6, 'read from its surface')
-    // A true mirror: two, though its hit's history matches.
-    assert.equal(counted(0, 0.5, 0.9, { moved }), 2)
   }
+  // A true mirror: two in motion, though its hit's history matches; at rest, the clamp leaving it in place, settled: its eleven and this
+  // one, on toward 96 (temporalSettled.test.ts).
+  assert.equal(counted(0, 0.5, 0.9, { moved: true }), 2)
+  assert.equal(counted(0, 0.5, 0.9), 12)
   // Roughness 0.05, the mirror's: the short law is the setting's. The roughness as a device holds it, the f32 nearest 0.05, which the
   // shader's constant is (a double's 0.05 lies under it and reads a hair short of the mirror's roughness: 11.99999986).
   assert.equal(counted(Math.fround(0.05), 0.5, 0.9, { moved: true, known: false }), 12)
 })
 
-test('a near mirror’s hit whose motion is not known — off the screen, behind something, on a moving mirror — keeps the short law, at rest as in motion, read where a still hit’s image would stand', () => {
+test('a near mirror’s hit whose motion is not known — off the screen, behind something, on a moving mirror — keeps the short law in motion, settles at rest where the clamp leaves it in place, read where a still hit’s image would stand', () => {
   for (const moved of [false, true]) {
     const loads: number[][] = []
-    near(counted(0.02, 0.5, 0.9, { moved, known: false, loads }), 6, 'the short law')
+    // In motion the short law; at rest, settled: its eleven images and this one, on past the short law.
+    near(counted(0.02, 0.5, 0.9, { moved, known: false, loads }), moved ? 6 : 12, 'the law')
     // Its hit read first, where its image stands: texel 16 alone at rest (a still view's texel, yet not known), its four in motion.
     assert.deepEqual(loads[0], [16, 10])
     assert.equal(loads.length, moved ? 8 : 2, `${loads}`)
   }
+  // At rest, a history the clamp moves is no settled one: the hit's 0.9 held to 0.6, trusted at a quarter, 11 · 0.25 + 1 = 3.75, under
+  // the short law's 6.
+  near(counted(0.02, 0.9, 0.9, { known: false }), 3.75, 'clamped')
 })
 
 test('a near mirror’s hit followed on the screen is read where its image stood: its image less the shift its motion mirrored gives', () => {
@@ -274,9 +281,10 @@ test('a mirror’s hit’s texels are held to its plane within the threshold its
 })
 
 test('a mirror’s history is held within the least and the most of the 3 × 3 round it: a still highlight keeps its light, never past the brightest ray; a rough lobe’s within the mean ± the extent, as before', () => {
-  // A true mirror, its hit's history 1.5 (the surface's farther, 2.5) where a ray of the 3 × 3 brings 2: kept whole, two images —
-  // the mean of 1.5 and 0.5.
-  near(stored(0, 1.5, 2.5, { high: 2 }).light[0]!, 1, 'a highlight kept')
+  // A true mirror, its hit's history 1.5 (the surface's farther, 2.5) where a ray of the 3 × 3 brings 2: kept whole, two images in
+  // motion — the mean of 1.5 and 0.5 —, its eleven and this one at rest, settled.
+  near(stored(0, 1.5, 2.5, { high: 2, moved: true }).light[0]!, 1, 'a highlight kept')
+  near(stored(0, 1.5, 2.5, { high: 2 }).light[0]!, 1.5 - 1 / 12, 'a highlight kept, settled')
   // A history of 2.5 held to the 3 × 3's most, 2, trusted at a quarter: never past the brightest ray.
   assert.ok(stored(0, 2.5, 3, { high: 2 }).light[0]! <= 2)
   // A lobe of 0.05: the mean ± the extent, 0.6, as before: 0.6 + (0.5 − 0.6) / 3.75.

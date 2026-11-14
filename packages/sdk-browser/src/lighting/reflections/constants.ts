@@ -40,6 +40,11 @@ export const REFLECTION_CONSTANTS = {
    *  1/256, past the rounding of a still view's reprojection, the change of jitter taken out, and under any motion a history's
    *  image shows. A still view reads one texel of each history, not four. */
   REFLECTION_STILL_READ: 1 / 256,
+  /** The images the view's noise turns over before it repeats: the frame index modulo it (`ReflectionView.temporal.y`), which every draw
+   *  of a ray's way from image to image reads — a hit's chance at the screen's border, the depth it is held to, the march's step, the
+   *  resolve's discs, the history's threshold. A mirror's history settled at rest holds the setting's images for each of them
+   *  (`temporalPixel`): its rays' answers, which those draws turn between, averaged over every turn as often as the setting asks. */
+  REFLECTION_NOISE_TURNS: 8,
   /** The floor of the reflections' normalised lengths, of a sum of upsample weights and of a hit's slab: under it, the value is none. Under math's
    *  `DIVISOR_FLOOR` (1e-20) on purpose: these values can fall between the two — an axis a hair
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
