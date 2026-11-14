@@ -66,8 +66,10 @@ for (const [kind, build] of [
     const { rested, past, worst, rest, finite } = dropped(world, ragdoll, 8)
     assert.ok(finite, 'a part went non-finite')
     assert.ok(rested, 'it came to rest')
-    assert.ok(past <= 0, `no part through the floor as it landed: part ${worst} ${n(past)} m past`)
-    assert.ok(rest > -SINK, `at rest, no part sunk past the slop: ${n(rest)} m`)
+    // Each told with the other: which of the two a red is.
+    const depths = `landing, part ${worst} ${n(past)} m past its bound; at rest, lowest ${n(rest)} m`
+    assert.ok(rest > -SINK, `at rest, no part sunk past the slop: ${depths}`)
+    assert.ok(past <= 0, `no part through the floor as it landed: ${depths}`)
     const [inside, told] = within(worstJoint(ragdoll))
     assert.ok(inside, `its joints within their limits: ${told}`)
     assert.ok(ragdoll.is('passive') && ragdoll.is('fallen'), 'told passive, and fallen')
