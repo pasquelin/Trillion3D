@@ -128,15 +128,7 @@ function writeViewHeader(view: ViewWords, inputs: ViewInputs, count: number, sun
   u[rays + 2] = trace.shadowSamplesPerRayDirectional
   u[rays + 3] = trace.shadowSamplesPerRayLocal
   const { classic } = inputs
-  if (classic)
-    writeClassicView(
-      f,
-      VSM_PROJECTION_VIEW_WORD.classic,
-      classic.suns,
-      classic.settings,
-      classic.nearCentimetres,
-      classic.cascadeResolution,
-    )
+  if (classic) writeClassicView(f, VSM_PROJECTION_VIEW_WORD.classic, classic)
 }
 
 /** The header's screen words (`screenRayScale` on) from view-to-clip `v2c`. */
