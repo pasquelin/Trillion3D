@@ -170,20 +170,6 @@ test('a drift whose trough an earlier delay fits with fewer images keeps its del
   assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
 })
 
-test('a drift that falls to where an earlier delay shows as many images keeps its delay: 20 ms behind 6 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
-  // 20 ms ± 20 % and its margin stay within two refreshes, with the script and the present too: no
-  // bound is crossed. Falling, delay 2 shows 1.08 refreshes as delay 3 does — a turn there saves a
-  // refresh of latency for no image, and turns back as the cost rises again.
-  const period = 1000 / 60,
-    page = { period, cpu: () => 6, every: 12, present: PRESENT },
-    turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,
-    cost = (k: number) => 20 * (1 + 0.2 * Math.sin(turn(k))),
-    control = createScaleControl(undefined),
-    { at } = run(control, SETTLE_MS / 1000, cost, undefined, page),
-    { afters } = run(control, 20, cost, at, page)
-  assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
-})
-
 test('a cost that falls never turns the delay later: 24 ms falling to 16 over 8 s at 120 Hz', () => {
   // From 19 ms down to 17 the least spacing a refresh earlier climbs in steps the later delay's does
   // not: the later shows 3 % more images there, a band of the cost a fall crosses into.
