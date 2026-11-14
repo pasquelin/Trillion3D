@@ -39,8 +39,12 @@ export const cutTablesAt = (resources: {
 
 /** The lists' caps the session asks of the cut from its next cut on (`GpuSelection.holdLists`):
  *  caps that lay the flags out as they are hold from now; others are laid out before the next cut
- *  (`queueDagGrowth`), unless the device refused them already. */
+ *  (`queueDagGrowth`), unless the device refused them already. Asked while the tables are made
+ *  again, they wait for an image's ask after: read against the caps and the flags the remaking
+ *  replaces, the caps it lays out would ask it once more, and others be overwritten as it ends
+ *  (`reshapeLists`). */
 export function holdListCaps(resources: DagResources, state: DagRuntimeState, wanted: CutListCaps) {
+  if (state.growing) return
   const caps = limitedCaps(wanted, resources.device.limits)
   const asked = state.reshape?.caps ?? resources.listCaps
   if (sameListCaps(asked, caps) || (state.refusedCaps && sameListCaps(state.refusedCaps, caps)))
