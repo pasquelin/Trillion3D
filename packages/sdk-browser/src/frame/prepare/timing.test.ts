@@ -176,7 +176,7 @@ test('the loop’s account of the device is told what the image ran: its end mov
   // The image of round 0, the harness's, ended by the account 1 ms after it began.
   const account = createDeviceAccount()
   deviceTook(account, 0, 0, false, false)
-  readDevice(account, 1, 1, Number.NaN, true, { cpu: 0, gpu: 1, gpuMean: 1 })
+  readDevice(account, 1, 1, Number.NaN, true, { cpu: 0, gpu: 1, gpuMean: 1, untimed: Number.NaN })
   assert.equal(account.ends[0], 1)
   const pairs: [bigint, bigint][] = [
     [1n, 3n],
