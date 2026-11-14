@@ -37,7 +37,7 @@ const WORLDS = 'Trillion3D DAG worlds'
 
 /** What `armInstrument` watches from before the page opens: the runtime its engine made, the
  *  cut's worlds tables made and each one's views. */
-const watched = {
+export const watched = {
   armed: false,
   runtime: null as WebgpuPagesRuntime | null,
   tables: [] as GPUTexture[],

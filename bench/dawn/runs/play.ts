@@ -18,6 +18,7 @@ import { runShots } from './trackFrames.ts'
 import { depthShots, imagesPlayed, shotFrames, strided } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { openInstrument } from '../capture/vanPose.ts'
+import { openGlassPixel } from '../capture/glassPixel.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
 import { phaseOf } from '../capture/phase.ts'
@@ -53,8 +54,9 @@ export async function playScenario(options: BenchOptions, stem: string) {
     (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null }).current
   // What the play reads of the engine beside its images, at the segments it names (`--instrument`).
   const { instrument: asked } = options
+  const open = asked?.kind === 'glass-pixel' ? openGlassPixel : openInstrument
   const instrument = asked
-    ? await openInstrument(asked, options.engine.root, { world, gpu, device, canvas: canvasNow })
+    ? await open(asked, options.engine.root, { world, gpu, device, canvas: canvasNow })
     : null
   const segments = []
   // Each variant plays every segment, in order; without variants the scenario plays once, as it is.
