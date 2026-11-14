@@ -25,9 +25,8 @@ import {
 import { meshShadowLayoutEntries } from '../../../surfaceCache/lighting/meshShadowWgsl.ts'
 import { createSunCascades, sunCascadesOf } from '../../vsm/frame/vsmDense.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
-import { fieldReachOf, viewCascadesOf } from '../classicView.ts'
+import { fieldReachOf, viewCascadesAt } from '../classicView.ts'
 import { shadowFadeout, type ViewCascadeSettings, type Written } from '../cascadeSplits.ts'
-import { nearInCentimetres } from '../denseEntries.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import {
   createFieldCascade,
@@ -395,7 +394,7 @@ export function cascadeSuns(
   into: readonly CascadeSun[],
 ) {
   const { rt, plan, cam } = frame
-  viewCascadesOf(shadows, nearInCentimetres(cam.near), viewCascades)
+  viewCascadesAt(shadows, cam, viewCascades)
   cascadeInput.farTransitionScale = shadows.distanceFieldFarTransitionScale
   cascadeInput.tan = tan
   let count = 0
