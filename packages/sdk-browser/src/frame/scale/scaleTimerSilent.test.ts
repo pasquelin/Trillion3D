@@ -4,11 +4,13 @@ import { refreshControl, simulate } from './scaleFit.fixture.ts'
 import { HISTORY } from './scaleTargets.ts'
 
 // A timer that answers but whose samples carry no time was stepped on neither the times nor
-// the intervals: a page drawn in 40 ms on a 120 Hz display stayed at the display's size.
-/** The scale of each of `frames` images of a timed device, each 40·s² ms at scale `s`, its GPU
+// the intervals: a page drawn in 40 ms on a 120 Hz display stayed at the display's size. Its
+// images here cost four times that at full scale: 40 ms at the floor, which holds no aim of 30
+// images a second (`scaleAim.ts`), so the floor is where the times lead.
+/** The scale of each of `frames` images of a timed device, each 160·s² ms at scale `s`, its GPU
  *  sample arriving two images late with `measured(ms)` as its time. */
 function silent(frames: number, measured: (ms: number) => number | null) {
-  return simulate(refreshControl('auto'), frames, { gpu: (s) => 40 * s * s, measured }).scales
+  return simulate(refreshControl('auto'), frames, { gpu: (s) => 160 * s * s, measured }).scales
 }
 
 /** The first image drawn at the floor, within `frames` of `scales`, and none after it at 1. */
@@ -21,7 +23,7 @@ function floorWithin(scales: number[], frames: number) {
   )
 }
 
-test('40 ms GPU times drop the scale to its floor within the history', () => {
+test('160 ms GPU times drop the scale to its floor within the history', () => {
   floorWithin(
     silent(240, (ms) => ms),
     2 * HISTORY,

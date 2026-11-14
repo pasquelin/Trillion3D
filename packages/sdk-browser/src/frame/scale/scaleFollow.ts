@@ -1,4 +1,4 @@
-import { resetFrameCap, type createFrameCap } from '../cadence.ts'
+import { forgetAim, resetFrameCap, type createFrameCap } from '../cadence.ts'
 import type { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale, type RenderScaleBounds } from './renderScaleOption.ts'
 import type { createTargetCap } from './scaleTargets.ts'
@@ -7,7 +7,7 @@ import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 /** What the controller's bounds and budget follow (`scaleControl.ts`): the scale the page asked
  *  (`set`), the drawing-buffer size of the view (`fit`) and the page's frame cap (`capFrames`).
  *  Each one that moves them puts the targets at their new maximum, uncapped, and the history
- *  forgotten. */
+ *  forgotten, the aim with it (`../cadence.ts` `forgetAim`). */
 export function createScaleFollow(
   w: ScaleWindow,
   targets: ReturnType<typeof createTargetCap>,
@@ -22,6 +22,7 @@ export function createScaleFollow(
     targets.reset(next.max)
     w.max = next.max
     forgetHistory(w)
+    forgetAim(cap)
   }
   return {
     /** The scale the page asked last (`set`), none for the default. */

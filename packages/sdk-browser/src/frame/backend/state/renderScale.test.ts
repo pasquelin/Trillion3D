@@ -159,7 +159,8 @@ test('switched back on, the targets made off stay, whatever the controller asks'
   assert.equal(sizeOf(rt).renderWidth, 3456)
   rt.gpu.temporalLevel = 'max'
   assert.equal(sizeOf(rt).renderWidth, 3456, 'on again: the same targets')
-  lowered(control, 40)
+  // 40 ms at the floor: past 30 images a second's target, the floor (`scaleAim.ts`).
+  lowered(control, 160)
   assert.equal(control.wanted(), 0.5)
   assert.equal(sizeOf(rt).renderWidth, 3456, 'the controller moved: nothing remade')
 })
@@ -211,8 +212,8 @@ test('the targets are made at the bounds maximum whatever the controller draws i
     clock = lowered(control, 12)
   assert.ok(control.wanted() < 0.875, `a 12 ms frame at 120 Hz draws at ${control.wanted()}`)
   assert.deepEqual(sizeOf(rt), full)
-  lowered(control, 40, clock)
-  assert.equal(control.wanted(), 0.5, 'a 40 ms frame drops to the minimum')
+  lowered(control, 160, clock)
+  assert.equal(control.wanted(), 0.5, 'a frame the floor cannot hold at 30 a second: the minimum')
   assert.deepEqual(sizeOf(rt), full, 'nothing to remake')
   const bounded = runtime({ min: 0.5, max: 0.8 }).rt
   assert.deepEqual(sizeOf(bounded), { ...full, renderWidth: 2768, renderHeight: 1792, scale: 0.8 })

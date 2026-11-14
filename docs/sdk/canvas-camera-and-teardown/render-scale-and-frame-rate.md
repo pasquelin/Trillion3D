@@ -10,10 +10,19 @@ temporal antialiasing rebuilds the image.
 - `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
   frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
-  the page caps its frames). The floor is the lesser of 0.5 and half the default's pixels (about
-  0.39 on 2880×1800, 0.35 from 3840×2160 on). The scale follows the frame's time, never the
-  camera: a still view is drawn as a moving one. Without GPU timestamps the scale stays at the
-  default.
+  the page caps its frames, or the aim where it is slower). The floor is the lesser of 0.5 and half
+  the default's pixels (about 0.39 on 2880×1800, 0.35 from 3840×2160 on). The scale follows the
+  frame's time, never the camera: a still view is drawn as a moving one. Without GPU timestamps the
+  scale stays at the default.
+- The aim (`scale/scaleAim.ts`): where the floor cannot hold the display's refresh, the controller
+  fits its images to the best whole divisor of the refresh the floor holds — never one under 30
+  images a second (120 Hz: 60, 40 or 30; 60 Hz: 30; 144 Hz: 36 at the slowest) —, begins its
+  frames that many refreshes apart, and raises the scale to the most that interval holds: 22 ms at
+  the floor of a 120 Hz display shows 40 a second over the floor, where it showed 43 at the floor
+  itself; 31.5 ms, 30 a second. The aim turns slower as soon as the floor's cost passes its target
+  (the budget less its headroom), faster only once the images' cost as drawn leaves a tenth of a
+  faster target free, so a cost swaying about a target turns it once. The panel's budget is the
+  interval aimed at.
 - `{ min, max }` bounds it (`max` absent: the default fraction; `min` absent: the controller's
   floor), a number fixes it. What a page asks is kept within 1/3 and 1 (`MIN_RENDER_SCALE`, the
   coarsest resolution mode's); the default fraction itself never goes under 0.5. A read gives the
@@ -87,8 +96,10 @@ slowed on its costs. When more than a tenth of two seconds
 of frames come late, the spacing grows in one step to what the frames since the first late one
 hold, the next whole refresh where they hold the one in force; none late, it comes back as soon
 as the window holds a better schedule — never a pause apart, every paced frame judged. Images
-withheld while the view loads pace nothing. `'auto'` render scale, while it can lower its cost,
-fits the cap's interval itself and is never paced; without GPU timestamps nothing is.
+withheld while the view loads pace nothing. `'auto'` render scale, while it can lower its cost
+to fit one refresh, fits it itself and is never paced; fitted to more than one — the cap's interval
+or its aim —, its frames are begun that many refreshes apart and the pace slots their images;
+without GPU timestamps nothing is paced.
 
 The CPU lead's bound: a frame begun on an idle device ends its CPU time `c` and its GPU time `g`
 on; the next, begun a short interval `n = floor(s)` later and holding its submit, waits for it.

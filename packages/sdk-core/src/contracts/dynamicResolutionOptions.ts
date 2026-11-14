@@ -30,7 +30,9 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *  the order the heuristic reads them:
  *  - `dynamicResolutionFrameTimeBudgetMs`, 0, the frame's GPU time budget the render scale is
  *    fitted to, in milliseconds; 0 is the page's frame cap interval, the display's refresh unless
- *    the page caps the frame rate (`packages/sdk-browser/src/frame/cadence.ts`), where the
+ *    the page caps the frame rate (`packages/sdk-browser/src/frame/cadence.ts`), or the render
+ *    scale's aim where slower — the best whole divisor of the refresh the scale's floor holds, 30
+ *    images a second at least (`packages/sdk-browser/src/frame/scale/scaleAim.ts`) —, where the
  *    reference fixes 33.3, a frame of 30 a second;
  *  - `dynamicResolutionThrottlingMaxPercent`, 0 — none —, the most the render scale may be, in
  *    percent of the display, when above 0, within the page's bounds, whatever the budget allows;
