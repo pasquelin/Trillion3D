@@ -83,9 +83,11 @@ function $sw(value: Vec | Record<string, unknown>, name: string) {
 }
 
 /** The JavaScript text assigning `value` to the translated `target`: through `$set` where the
- *  target is a swizzle's one component, through its pointer's `set` where it is `*p`. */
+ *  target is a swizzle's one component, or a structure's member spelled as a swizzle of several
+ *  (`s.rgb`: WGSL assigns no swizzle of several components, so such a target is a member), through
+ *  its pointer's `set` where it is `*p`. */
 export const assigned = (target: string, value: string) => {
-  const part = /^\$sw\((.*),"(\w)"\)$/.exec(target),
+  const part = /^\$sw\((.*),"(\w+)"\)$/.exec(target),
     pointer = /^\$deref\((.*)\)$/.exec(target)
   if (pointer) return `${pointer[1]}.set(${value})`
   return part ? `$set(${part[1]},"${part[2]}",${value})` : `${target}=${value}`
