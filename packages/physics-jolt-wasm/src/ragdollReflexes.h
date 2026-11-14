@@ -358,7 +358,8 @@
 //    the feet or a roll —, its arms circling circle on through the impact (law 9: what they took of
 //    its spin they keep), never bracing; spread, its windmill turns its trunk level, not upright, its hands
 //    brace (law 2) and its chin is tucked (`curl.neck`). `roll.ready` before its impact its legs
-//    come down under it as its animation holds them, at its muscle. A sole come down within
+//    come down under it as its animation holds them — on its FEET, its knees bent as its stance's
+//    (`balance.legReach`) —, at its muscle. A sole come down within
 //    `body.touchGap` of that impact's height, or under it, with a surface under it within that gap —
 //    a sole hanging beside a wall, a table or a ledge the chest's path meets is in the air —, after
 //    none was, faster than a drop of `fall.land` lands — on what gives under it (a bed), however
