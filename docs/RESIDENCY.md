@@ -75,7 +75,12 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   (`pages/pool/resize.ts`, `bufferBytes`): the pages a join brings land in the room the last growth
   left, the buffer kept, nothing probed nor copied. A probe asks the device the bytes of the buffer
   the pool is laid out in next (`resizedBytes`), and is let go as it is made
-  (`residency/poolGrants.ts`, `probeOnly`): no frame is drawn beside one.
+  (`residency/poolGrants.ts`, `probeOnly`): no frame is drawn beside one. A source let go leaves
+  the census with its streaming pages (`frame/prepare/catalogueGrowth.ts`, `forgetCatalogueUnits`):
+  their homes are holes from the pool's next layout on, which the pages joining after them take
+  first fit, holes beside each other one, those at the span's end given back (`pages/pool/homes.ts`,
+  `freeHomes`), and the root region comes down to the root pages left: a cell merged again and again
+  holds the pool at one cell's bytes.
 - A packed rank finds its root (`rootOfPacked`, `geometry/selection/placements.ts`) by one read and a
   short scan, never a search over all the roots: the index keeps each root's first rank and, for
   each 16 packed ranks, the root of the first one (`bucketRoot`, 4 bytes for 16 ranks: 20 KB for

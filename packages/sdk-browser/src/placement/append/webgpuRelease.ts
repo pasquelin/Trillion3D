@@ -19,6 +19,7 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { coverPagesOf, leaveRootCover } from '../../frame/prepare/rootCover.ts'
+import { forgetCatalogueUnits } from '../../frame/prepare/catalogueGrowth.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
@@ -78,14 +79,16 @@ function primitiveShared(rt: WebgpuPagesRuntime, source: DrawSource) {
 }
 
 /** The pages `roots` read let go: out of the cover — their holder let go where they took one
- *  (`held`) — and its list, the pool, the streamer's catalogue with their cached bytes, and the
- *  host's tables with their index bytes (see the module's note). */
+ *  (`held`) — and its list, the pool — their homes with them (`forgetCatalogueUnits`) —, the
+ *  streamer's catalogue with their cached bytes, and the host's tables with their index bytes (see
+ *  the module's note). */
 function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[], held: boolean) {
   uncover(rt, roots, held)
   const requests = new Set<string>(),
-    urls = new Set<string>()
+    urls = new Set<string>(),
+    records = recordsOf(roots)
   const { sourceBytes } = rt.setup
-  for (const rec of recordsOf(roots)) {
+  for (const rec of records) {
     const address = pageAddress(rec)
     requests.add(pageRequestUrl(rec))
     urls.add(rec.url)
@@ -93,6 +96,7 @@ function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>
     sourceBytes.delete(address)
     unpool(rt, address)
   }
+  forgetCatalogueUnits(rt, records)
   rt.context.forgetPages?.([...urls])
   for (const url of requests) dropPage(rt, url)
 }
