@@ -232,9 +232,11 @@ test('a cut of the view leaves the previous image’s pyramid standing for nothi
     'another view’s depth hides nothing',
   )
   assert.equal(previousPyramid(rt), undefined, 'nor a patch')
-  renderWebgpuPages(rt, cut)
-  await flushWebgpuPages(rt)
-  assert.equal((rt.run.selectionUniforms.occlusion ?? 0) & 1, 1, 'the cut’s own image stands next')
+  assert.equal(
+    pyramidSources.get(rt.views.active)?.revision,
+    rt.run.gate.temporalRevision,
+    'the cut’s own image built the pyramid its next image tests against',
+  )
   const whenMissing = await primed({ hizPrime: 'whenMissing', hizPrimeFarFieldOnly: false })
   whenMissing.rt.run.gate.cutView()
   renderWebgpuPages(whenMissing.rt, camera())
