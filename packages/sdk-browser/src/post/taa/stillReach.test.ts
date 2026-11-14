@@ -6,11 +6,14 @@
 // Mutants, each red here: `standCamera` counting a moved camera (`frame.stood + 1` always);
 // `cameraStood` not asking a history (`frame.hasHistory &&` dropped); `dropTaaHistory` keeping the
 // count (`frame.stood = 0` dropped); the reach grown from the first image stood (`frame.stood` for
-// `frame.stood - filled`).
+// `frame.stood - filled`); the velocity stage not counting (`standCamera` dropped from
+// `encodeVelocity`); the pass not telling the reach (`layerTerms.reach` left 0 in `layersOf`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { TAA_VIEW } from './bindingsWgsl.ts'
+import { runtime } from './frame.fixture.ts'
 import { createTaaFrameState } from './frameState.ts'
 import { STILL_HISTORIES } from './historyWgsl.ts'
 import { upscalePhases } from './jitter.ts'
@@ -69,4 +72,27 @@ test("a still pixel's reach grows from a history filled to a history forgotten, 
   assert.ok(Math.abs(reachAt((filled + forgotten) / 2) - (STILL_HISTORIES - 1) / 2) < 1e-12)
   assert.equal(reachAt(forgotten), STILL_HISTORIES - 1, 'forgotten')
   assert.equal(reachAt(10 * forgotten), STILL_HISTORIES - 1)
+})
+
+test('an image where something moves under a camera that stood tells the pass the reach grown; a still image and a moved camera none', () => {
+  const { rt, cam, temporal, frame } = runtime()
+  const selection = rt.run.gpuSelection as unknown as { posesMoving: boolean }
+  const reachOf = (uniform: Float32Array | null) => uniform![TAA_VIEW.at.layers + 3]
+  // A placement moves by itself at every image: none is still.
+  selection.posesMoving = true
+  const reaches = Array.from({ length: 140 }, () => reachOf(frame(true)))
+  const filled = taaHistoryImages(temporal.frame, 64, 64),
+    forgotten = taaForgettingImages(temporal.frame, 64, 64)
+  assert.ok(forgotten < reaches.length, `${forgotten} images to forget`)
+  assert.ok(reaches.slice(0, filled).every((reach) => reach === 0), 'none until a history fills')
+  assert.ok(reaches.every((reach, i) => i === 0 || reach >= reaches[i - 1]), 'growing')
+  assert.equal(reaches.at(-1), STILL_HISTORIES - 1, 'whole once a history forgot the view before')
+  // Nothing moves: the view of a still image, held once whole, is told none.
+  selection.posesMoving = false
+  assert.equal(reachOf(frame(true)), 0, 'a still image')
+  // The camera moves: the count starts again.
+  selection.posesMoving = true
+  cam.viewProjection = Float64Array.from(IDENTITY_MATRIX4, (v, i) => (i === 12 ? 0.25 : v))
+  assert.equal(reachOf(frame(true)), 0, 'a moved camera')
+  assert.equal(temporal.frame.stood, 0)
 })
