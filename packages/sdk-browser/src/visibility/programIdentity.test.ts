@@ -23,13 +23,16 @@ import { VIS_SHADER } from './shader/visShader.fixture.ts'
 import { maskGraphSets } from '../gpu/core/engineShaders.mask.fixture.ts'
 import { CUSTOM_DEPTH_SHADERS } from '../gpu/core/engineShaders.customDepth.fixture.ts'
 
-/** Develop's digests of the same texts, printed there. */
+/** Develop's digests of the same texts, printed there. Decode, raster and shade pinned again 14/11 for
+ *  the coplanar layers of placed objects (f5a0fae2b7, fb9c3da4ca, b8701ccde4): the decode lifts a
+ *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads a
+ *  card's rank in the low bits of that bias (`cardRowRank`) — no word of a copy. */
 const DEVELOP = {
-  decode: '982f9df1a013d0f2268ee7a16501cfac2b8aed5ed8a8c67c2589440050cf5b24',
+  decode: '42f89e7b64410535fd3c44d908d69548562a27fb1216e6b8a5b6fefefde0411c',
   bins: '2d6dde383c1fd6a11d2d4cc629ce1b4b339b43bf8384383913b63b927f17d1a7',
-  raster: 'aa6ca3b7bb9320926877b920b8ba6f4a7afa4bb34747f019461a6d1a087aaf87',
+  raster: '1f22bfd735d630055b3dd2748ae5aaacbed1e8fad1c901fbae9f0d8b1c4e6da3',
   tessellation: '47ea6554942dfb94f9aa870ea0bef18607f5a83ac2842b191f5998d088397f1b',
-  shade: 'b60ffe26d59067ec2ef35f704aeb133bcebfa5bb73261db3f91775f0527dfcec',
+  shade: 'a984f505d54f906cb3ee21b71a3853902ae652e70262a21d29bf224bef7b4cc9',
   customDepth: 'bf5292ea9eb52eba3558ecb1bdadb2f4a1947b051f8ddd0aed32d8ccf08a5d3c',
 }
 
