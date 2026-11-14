@@ -1,3 +1,5 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+
 /** The history's side and the render grid's: one workgroup of the plain program, ratio one. */
 export const SIDE = 8
 
@@ -6,7 +8,7 @@ export const SIDE = 8
 export const gridTexture = (fill: (x: number) => number[]) => {
   const texels = Array.from({ length: SIDE * SIDE }, (_, i) => [...fill(i % SIDE)])
   const at = (p: number[]) => {
-    const [x, y] = p.map((v) => Math.min(Math.max(v, 0), SIDE - 1))
+    const [x, y] = p.map((v) => clamp(v, 0, SIDE - 1))
     return texels[y * SIDE + x]
   }
   return {

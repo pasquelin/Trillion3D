@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
-import { gridTexture } from './gridTexture.fixture.ts'
+import { SIDE, gridTexture } from './gridTexture.fixture.ts'
 
 type Texel = number[]
 
