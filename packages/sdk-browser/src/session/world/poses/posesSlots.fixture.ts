@@ -6,6 +6,7 @@
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
+import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { createPlacementRows, type PlacementRows } from '../../../placement/rows/rows.ts'
 import { followWebgpuPlacements } from '../../../placement/webgpuPlacements.ts'
@@ -15,7 +16,10 @@ import { recordWordAt } from '../../../gpu/core/recordTexture.fixture.ts'
 import { WORLD_TABLE } from '../../../geometry/dag/worlds/worldTable.ts'
 import { createPreviousPoses } from '../../../geometry/dag/previousPoses.ts'
 import type { Seat } from '../batches.ts'
-import { noModels } from '../models/models.fixture.ts'
+import { loadedModel, meshLinks, noModels } from '../models/models.fixture.ts'
+import { createWorldModels } from '../models/models.ts'
+import { ModelInstances } from '../models/modelInstances.ts'
+import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from './poses.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakeTexture } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -170,4 +174,36 @@ export function lookout(capacity: number, moving = false, stale = false) {
       return Array.from(new Float32Array(texture.words!.slice(at, at + 16).buffer))
     },
   }
+}
+
+/** A lookout of eight slots holding boxes 1 to 4, one frame drawn, and the poses its four slots were drawn at. */
+export function litFour() {
+  const lit = lookout(8)
+  lit.show([box(1), box(2), box(3), box(4)])
+  lit.frame()
+  return { lit, drawn: [0, 1, 2, 3].map(lit.poseAt) }
+}
+
+/** A model of four copies of a mesh, one box each, in a scene the world's poses apply: its rows, its poses, and `told`, what
+ *  each `apply()` tells the rows of the copies that took another's place — as (rows, pairs of the slot left and the slot taken). */
+export function grassRows() {
+  const grass = new ModelInstances(loadedModel(meshLinks(1)).loaded, 4)
+  for (let at = 0; at < 4; at++) grass.setMatrixAt(at, box(at))
+  const scene = new Object3D()
+  scene.add(grass)
+  scene.updateMatrixWorld(true)
+  const models = createWorldModels(createWorldRanks())
+  const [{ rows }] = models.drawsOf(grass).rowed
+  const poses = createWorldPoses()
+  const told: [PlacementRows, number[]][] = []
+  const apply = () =>
+    poses.apply(
+      scene,
+      new Map(),
+      models,
+      () => {},
+      undefined,
+      (on, moves, count) => told.push([on, Array.from(moves).slice(0, count * 2)]),
+    )
+  return { grass, models, rows, poses, told, apply }
 }

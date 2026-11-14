@@ -5,19 +5,14 @@
 // write. Run as the engine runs a frame, over a fake device (`posesSlots.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
-import { createPlacementRows, type PlacementRows } from '../../../placement/rows/rows.ts'
+import { createPlacementRows } from '../../../placement/rows/rows.ts'
 import type { Seat } from '../batches.ts'
 import type { RowFollowSend } from './poseState.ts'
-import { createWorldModels } from '../models/models.ts'
-import { createWorldRanks } from '../ranks.ts'
-import { loadedModel, meshLinks } from '../models/models.fixture.ts'
 import { placementIndex } from '../models/loadedModel.ts'
-import { ModelInstances } from '../models/modelInstances.ts'
 import { createWorldPoses } from './poses.ts'
-import { box, lookout } from './posesSlots.fixture.ts'
+import { box, grassRows, litFour, lookout } from './posesSlots.fixture.ts'
 
 test('a cut packed frames before it replaces the running one: each box follows the pose it was drawn at, not the one it had when the cut was packed', () => {
   const lit = lookout(8)
@@ -36,10 +31,7 @@ test('a cut packed frames before it replaces the running one: each box follows t
 })
 
 test('a cut replacing the running one after a held frame keeps the follows that frame copied', () => {
-  const lit = lookout(8)
-  lit.show([box(1), box(2), box(3), box(4)])
-  lit.frame()
-  const drawn = [0, 1, 2, 3].map(lit.poseAt)
+  const { lit, drawn } = litFour()
   lit.show([box(2), box(3), box(4)], 3)
   // Held: the follows are copied as it opens, nothing drawn. The next frame writes nothing, and the
   // scene's grown cut replaces the running one in it.
@@ -92,24 +84,7 @@ test('a mesh of one row handed over tells its new row the row it left', () => {
 })
 
 test('copies of a model compacted then written outside a frame’s write are told at the next one', () => {
-  const grass = new ModelInstances(loadedModel(meshLinks(1)).loaded, 4)
-  for (let at = 0; at < 4; at++) grass.setMatrixAt(at, box(at))
-  const scene = new Object3D()
-  scene.add(grass)
-  scene.updateMatrixWorld(true)
-  const models = createWorldModels(createWorldRanks())
-  const [{ rows }] = models.drawsOf(grass).rowed
-  const poses = createWorldPoses()
-  const told: [PlacementRows, number[]][] = []
-  const apply = () =>
-    poses.apply(
-      scene,
-      new Map(),
-      models,
-      () => {},
-      undefined,
-      (on, moves, count) => told.push([on, Array.from(moves).slice(0, count * 2)]),
-    )
+  const { grass, models, rows, poses, told, apply } = grassRows()
   poses.moved(grass)
   apply()
   // Copies 1 and 2 moved to the front, the model then written whole as it joins (`writeModel`).
