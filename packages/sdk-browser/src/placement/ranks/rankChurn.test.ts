@@ -36,11 +36,11 @@ function held(rt: WebgpuPagesRuntime) {
   const { selectionRoots: roots } = rt.layout,
     { blendGpu: items, table } = rt.blendState,
     records = rt.setup.allPages
+  // An item's entries are its range, aligned on a group (`TransparentTable.itemRanges`).
   let entries = 0
-  table?.pagedItems.forEach((item, rank) => {
+  for (const [rank, item] of (table?.pagedItems ?? []).entries())
     if (!item.left)
-      entries += Math.ceil(table.itemRanges[rank * 2 + 1] / TRANSPARENT_GROUP) * TRANSPARENT_GROUP
-  })
+      entries += Math.ceil(table!.itemRanges[rank * 2 + 1] / TRANSPARENT_GROUP) * TRANSPARENT_GROUP
   return {
     roots: [roots.length, roots.filter((root) => !root.left).length],
     records: [records.length, records.filter((rec) => !rec.left).length],
@@ -62,8 +62,14 @@ function hear(rt: WebgpuPagesRuntime) {
     park = cut.parkWorld.bind(cut),
     mark = cut.markWorld.bind(cut)
   words.set(cut, given)
-  cut.parkWorld = (rank, parked) => (given.parks.set(rank, parked), park(rank, parked))
-  cut.markWorld = (rank, word) => (given.marks.set(rank, word), mark(rank, word))
+  cut.parkWorld = (rank, parked) => {
+    given.parks.set(rank, parked)
+    park(rank, parked)
+  }
+  cut.markWorld = (rank, word) => {
+    given.marks.set(rank, word)
+    mark(rank, word)
+  }
 }
 
 /** Every root of `rt` that stays at its rank in the cut that draws it — its park and its mark,
