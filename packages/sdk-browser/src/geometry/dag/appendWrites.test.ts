@@ -35,7 +35,7 @@ async function roomOf1200() {
 }
 
 test('an append sends the worlds it added, not the room’s', async () => {
-  const { roots, capacity, packed, gpu, selection } = await roomOf1200()
+  const { roots, capacity, gpu, selection } = await roomOf1200()
   const before = gpu.textureWrites.length
   assert.equal(selection.appendRoots(roots.slice(1200)), true)
   const into = (label: string) =>
@@ -62,7 +62,7 @@ test('an append sends the worlds it added, not the room’s', async () => {
 // An appended placement a parent composes stands, at its first drawn frame, where that frame's
 // roots pass composed it, not at the pose the append sent (#1598).
 test('a placement appended in place takes as its previous pose the one its first drawn frame posed', async () => {
-  const { roots, capacity, packed, gpu, selection } = await roomOf1200()
+  const { roots, packed, selection } = await roomOf1200()
   assert.equal(selection.appendRoots(roots.slice(1200)), true)
   selection.keepPoses()
   selection.posesDrawn()
