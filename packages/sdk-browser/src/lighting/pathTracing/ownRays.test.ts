@@ -12,6 +12,7 @@ import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { SCENE_TRACE_PARAMS } from '../rays/sceneTrace/sceneTraceWgsl.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 
 /** A world drawing a floor under a sun, wearing `worn`, on a device left at WebGPU's limits: four storage textures a stage;
  *  `heard` hears the engine's diagnostics. */
@@ -35,6 +36,24 @@ const traceBuffers = (world: ReturnType<typeof engineWorld>) =>
   world.gpu.buffers.filter(({ label }) => label?.startsWith('Trillion3D scene trace'))
 const traces = (world: ReturnType<typeof engineWorld>) => traceBuffers(world).length
 
+/** The path tracer's pass of an image. */
+const SAMPLE = 'Trillion3D path tracer sample'
+
+/** `world`'s frames led until `done` reads true after one, each frame's verdict and the samples of the path tracer it encoded. */
+async function frames(world: ReturnType<typeof engineWorld>, done: () => boolean) {
+  const each: { verdict: string; samples: number }[] = []
+  for (let frame = 0; frame < 80; frame++) {
+    assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
+    const at = world.gpu.computePasses.length
+    const metrics = world.runtime.render() as FrameMetrics | null
+    await Promise.all([new Promise((settle) => setTimeout(settle, 16)), world.runtime.settled()])
+    const samples = passes(world, at).filter((label) => label === SAMPLE).length
+    each.push({ verdict: metrics?.frameVerdict ?? 'none', samples })
+    if (done()) return each
+  }
+  return assert.fail('the frames end')
+}
+
 test('a world whose surface cache holds no card is path traced', async (t) => {
   const world = await litFloor(t)
   const session = world.runtime.explorer!
@@ -51,13 +70,25 @@ test('a world whose surface cache lights is path traced at every image through t
   const world = await litFloor(t)
   const before = traces(world)
   world.runtime.explorer!.setPathTracing('pathTracing', true)
-  await running(world, () => passes(world).includes('Trillion3D path tracer sample'))
+  await running(world, () => passes(world).includes(SAMPLE))
   const from = world.gpu.computePasses.length
-  // Up to an image the cache's lighting runs in: until then it has no rays to lend the tracer.
-  await running(world, () => passes(world, from).includes('Trillion3D surface cache lighting'))
+  // Up to an image the cache's lighting runs in: until then it has no rays to lend the tracer. Each of
+  // them drawn, none held, and path traced once — however many images the lighting takes to be ready.
+  const led = await frames(world, () =>
+    passes(world, from).includes('Trillion3D surface cache lighting'),
+  )
+  assert.deepEqual(
+    led.map(({ verdict }) => verdict),
+    led.map(() => 'drawn'),
+    'every image drawn, none held',
+  )
+  assert.deepEqual(
+    led.map(({ samples }) => samples),
+    led.map(() => 1),
+    'every image path traced, once',
+  )
   const drawn = passes(world, from)
   const count = (label: string) => drawn.filter((each) => each === label).length
-  assert.ok(count('Trillion3D path tracer sample') > 3, 'the images before it traced too')
   assert.equal(count('Trillion3D scene trace culling'), count('Trillion3D path tracer sample'))
   assert.equal(traces(world) - before, 3, 'one trace made: its geometry, its table, its parameters')
 })
