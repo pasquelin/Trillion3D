@@ -29,13 +29,20 @@ function readDigest(root: string, engine: Engine, view: string, group: string): 
   const folder = join(root, engine, view, group)
   if (!digestsRead.has(folder)) {
     const file = join(folder, 'digest.json')
-    digestsRead.set(folder, existsSync(file) ? { folder, cells: JSON.parse(readFileSync(file, 'utf8')).cells } : null)
+    digestsRead.set(
+      folder,
+      existsSync(file) ? { folder, cells: JSON.parse(readFileSync(file, 'utf8')).cells } : null,
+    )
   }
   return digestsRead.get(folder)!
 }
 
 /** The timing run's cells of one engine for `group`, `null` where none ran. */
-function readTiming(root: string, engine: Engine, group: string): Record<string, CellTiming> | null {
+function readTiming(
+  root: string,
+  engine: Engine,
+  group: string,
+): Record<string, CellTiming> | null {
   const file = join(root, engine, 'timing', `${group}.json`)
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).cells : null
 }
@@ -46,7 +53,10 @@ const picture = (digest: Digest, file: string) => decodePng(readFileSync(join(di
 function sideBySides(cell: MatrixCell, view: string, ours: Digest, reference: Digest, out: string) {
   const written: string[] = []
   for (const frame of cell.keyShots) {
-    const [o, r] = [ours.cells[cell.name]?.pictures[frame], reference.cells[cell.name]?.pictures[frame]]
+    const [o, r] = [
+      ours.cells[cell.name]?.pictures[frame],
+      reference.cells[cell.name]?.pictures[frame],
+    ]
     for (const kind of ['crop', 'preview'] as const) {
       if (!o?.[kind] || !r?.[kind]) continue
       const name = `${cell.name}-${view}-${frameTag(frame)}-${kind}.png`
@@ -81,7 +91,10 @@ function main() {
   mkdirSync(join(out, 'pictures'), { recursive: true })
   const cells: CellReport[] = []
   for (const [group, names] of Object.entries(matrix.groups)) {
-    const timing = { ours: readTiming(root, 'ours', group), reference: readTiming(root, 'reference', group) }
+    const timing = {
+      ours: readTiming(root, 'ours', group),
+      reference: readTiming(root, 'reference', group),
+    }
     const digests = (view: string) => ({
       ours: readDigest(root, 'ours', view, group),
       reference: readDigest(root, 'reference', view, group),
@@ -94,7 +107,8 @@ function main() {
         const [o, r] = [ours?.cells[name], reference?.cells[name]]
         views[view] = {
           judged: o && r ? judgeView(o.metrics, r.metrics) : null,
-          pictures: ours && reference && o && r ? sideBySides(cell, view, ours, reference, out) : [],
+          pictures:
+            ours && reference && o && r ? sideBySides(cell, view, ours, reference, out) : [],
           ran: { ours: !!o, reference: !!r },
         }
       }

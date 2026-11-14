@@ -50,7 +50,10 @@ test('a dispatch of a list past a row runs groups past its end, and each stage t
         seen[Math.floor((column + row * x) / per)]++
       }
     assert.equal(taken, listed * per, `${listed} × ${per}: every listed group`)
-    assert.ok(seen.every((groups) => groups === per), `${listed} × ${per}: each tile its groups`)
+    assert.ok(
+      seen.every((groups) => groups === per),
+      `${listed} × ${per}: each tile its groups`,
+    )
     assert.equal(refused, x * y - listed * per, `${listed} × ${per}: the rest refused`)
     if (listed * per > 65_535) assert.ok(refused > 0, `${listed} × ${per}: past the list`)
   }

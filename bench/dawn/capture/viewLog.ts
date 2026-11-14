@@ -258,8 +258,7 @@ export async function openViewLog(rig: ViewLogRig, root: string, { images }: { i
       `lastLate=${JSON.stringify(metrics.lastProgramAskedLate ?? null)}`,
     ].join(' ')
     const read = readImage(rig)
-    const png =
-      rig.stem && read ? `${rig.stem}-view-${String(i).padStart(3, '0')}.png` : undefined
+    const png = rig.stem && read ? `${rig.stem}-view-${String(i).padStart(3, '0')}.png` : undefined
     return async () => {
       const colours = read ? await colourWords(read, drawn, png).catch(String) : '| no image read'
       console.error(`${head} ${colours}`)

@@ -119,7 +119,12 @@ export function integrationOf(engine: Engine, rt: WebgpuPagesRuntime) {
     features.gatherMips,
     !!kernels.cast.integrate,
   )
-  return { layout: integration.layout, code, integrate: features.integrate, size: [g.width, g.height] as const }
+  return {
+    layout: integration.layout,
+    code,
+    integrate: features.integrate,
+    size: [g.width, g.height] as const,
+  }
 }
 
 /** The groups the integration of this image read — its own of the turn the hand-over turned from, as its records are
@@ -144,7 +149,10 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
     entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
   })
   const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
-  const pick = pickWgsl(code.includes('fn spEyeNormal('), code.includes('fn spReadsFour(picked:SpPicked,spread:vec2f)'))
+  const pick = pickWgsl(
+    code.includes('fn spEyeNormal('),
+    code.includes('fn spReadsFour(picked:SpPicked,spread:vec2f)'),
+  )
   const pipeline = device.createComputePipeline({
     label: LABEL,
     layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),

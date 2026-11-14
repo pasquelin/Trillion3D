@@ -207,8 +207,7 @@ export async function openScreenKernel(
 /** A read of the screen probes: its words, the side of the records and of the gathered radiance it
  *  read, and its error; or why it read none. */
 export type ScreenRead =
-  | { error: string }
-  | { error: string | null; words: Uint32Array; side: 0 | 1; final: 0 | 1 }
+  { error: string } | { error: string | null; words: Uint32Array; side: 0 | 1; final: 0 | 1 }
 
 /** Reads the window `ask` of the screen probes of `rt`'s view from what the image left, in one
  *  submit after its work, uncounted. */

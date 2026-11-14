@@ -17,12 +17,7 @@ import {
   ATLAS_BIN_OFFSETS_ENTRY,
   ATLAS_BIN_SCATTER_ENTRY,
 } from './atlasBinWgsl.ts'
-import {
-  atlasStages,
-  atlasTiers,
-  createAtlasRaster,
-  type AtlasFrame,
-} from './atlasRaster.ts'
+import { atlasStages, atlasTiers, createAtlasRaster, type AtlasFrame } from './atlasRaster.ts'
 import { vsmLayout } from '../../vsm/layout.ts'
 import { shadowPageLayout } from '../../casters/pageGroup.ts'
 import { NO_RASTERS } from '../../../../materials/graph/graphRasters.ts'

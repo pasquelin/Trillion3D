@@ -54,9 +54,23 @@ test('a setting flipped in one play refuses the flags it cannot honour, by name'
     () => benchOptions([page, '--dirty', '--ab', 'bloom=0,1', '--rounds', '4', '--least', '1']),
     /--rounds, --least would be ignored/,
   )
-  assert.doesNotThrow(() => benchOptions([page, '--dirty', '--ab', 'bloom=0,1', '--ab-rounds', '3']))
   assert.doesNotThrow(() =>
-    benchOptions([page, '--dirty', '--ab', 'A', 'B', '--rounds', '4', '--least', '1', '--repeat', '2']),
+    benchOptions([page, '--dirty', '--ab', 'bloom=0,1', '--ab-rounds', '3']),
+  )
+  assert.doesNotThrow(() =>
+    benchOptions([
+      page,
+      '--dirty',
+      '--ab',
+      'A',
+      'B',
+      '--rounds',
+      '4',
+      '--least',
+      '1',
+      '--repeat',
+      '2',
+    ]),
   )
 })
 

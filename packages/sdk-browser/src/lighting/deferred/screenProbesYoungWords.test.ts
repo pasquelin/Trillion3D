@@ -7,7 +7,10 @@ import { SCREEN_PROBE_FLAGS as F, SCREEN_PROBE_PARAMS } from '../bounce/screen/s
 import { probesRuntime } from './screenProbesRuntime.fixture.ts'
 
 /** The flags of the mode word (`mode.z`) the last write into `params` holds. */
-function flagsWritten(writes: readonly { buffer: unknown; offset: number; data: unknown }[], params: unknown) {
+function flagsWritten(
+  writes: readonly { buffer: unknown; offset: number; data: unknown }[],
+  params: unknown,
+) {
   const last = writes.filter((write) => write.buffer === params).at(-1)!
   const data = last.data as ArrayBufferView | ArrayBuffer
   const bytes = ArrayBuffer.isView(data)
@@ -45,7 +48,11 @@ test('the young history’s words refused leave the bit that sets pixels aside d
   assert.ok(
     h.bindGroups
       .slice(before)
-      .some((group) => [...(group.entries as Iterable<GPUBindGroupEntry>)].some((entry) => entry.resource === words)),
+      .some((group) =>
+        [...(group.entries as Iterable<GPUBindGroupEntry>)].some(
+          (entry) => entry.resource === words,
+        ),
+      ),
     'that image’s groups made over the words',
   )
 })

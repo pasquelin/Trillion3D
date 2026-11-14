@@ -5,7 +5,6 @@ import { DISTORTION_FUDGE, DISTORTION_SCALE } from '../distortionFudge.ts'
 import { DISTORTION_BINDINGS, DISTORTION_GROUP } from '../stagePipelines.ts'
 import { VSM_CM_PER_UNIT } from '../../lighting/shadows/vsm/constants.ts'
 
-
 /**
  * The distortion of a refracting fragment, in the blend module (`transmitWgsl.ts`): its
  * accumulation, of a glTF material's index of refraction (`KHR_materials_ior`), in full at every

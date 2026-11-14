@@ -45,10 +45,7 @@ import {
   tracedSceneKernel,
 } from '../../lighting/bounce/screen/kernels.ts'
 import { temporalEntries } from '../../lighting/bounce/screen/temporalWgsl.ts'
-import {
-  YOUNG_BINDINGS,
-  YOUNG_COPY_BINDINGS,
-} from '../../lighting/bounce/screen/youngWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from '../../lighting/bounce/screen/youngWgsl.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 const CACHE_FIXUP_PROGRAM = cacheFixupProgram(WORD_LIGHT_FORMAT)
@@ -256,6 +253,10 @@ test("the screen probes' temporal pass binds four storage textures, the integrat
       [4, 4, 7, 7],
       `the bent normal ${bentNormal}`,
     )
-  assert.equal(storageTextures(YOUNG_BINDINGS.entries), 2, 'the filtered words and the words set aside')
+  assert.equal(
+    storageTextures(YOUNG_BINDINGS.entries),
+    2,
+    'the filtered words and the words set aside',
+  )
   assert.equal(storageTextures(YOUNG_COPY_BINDINGS.entries), 1, 'the words copied over')
 })

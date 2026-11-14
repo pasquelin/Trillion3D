@@ -30,18 +30,56 @@ fn taaRenderTexel()->vec2i{
 
 /** The view's words both read as the shader sees them, from `at` on: params, layers, rates, the grid's step, the field, the jitter. */
 const viewNote = (at: number) =>
-  [0, 1, 2, 3].map((k) => `taaF(${at + k}u,view.params[${k}]);taaF(${at + 4 + k}u,view.layers[${k}]);`).join('') +
+  [0, 1, 2, 3]
+    .map((k) => `taaF(${at + k}u,view.params[${k}]);taaF(${at + 4 + k}u,view.layers[${k}]);`)
+    .join('') +
   `taaF(${at + 8}u,view.rates.x);taaF(${at + 9}u,view.rates.y);taaF(${at + 10}u,view.shadingStep.x);` +
   `taaF(${at + 11}u,view.fraction.w);taaF(${at + 12}u,view.jitter.x);taaF(${at + 13}u,view.jitter.y);`
 
 /** The update's notes, by its cut: the slots `taaPixelReport.ts` reads (`U`). */
 export const U = {
-  hp: 0, at: 1, dilatedAt: 2, field: 3, lowFrequency: 4, clampLift: 5, validityDrop: 6, bits: 7, word: 8,
-  restarted: 9, animated: 10, motion: 11, upscale: 13, antiAliased: 14, offScreen: 16, resurrected: 17,
-  disoccluded: 18, restarts: 19, pastRead: 20, speed: 21, held: 22, pastLuma: 23, hysteresis: 24,
-  minRejection: 25, coarseCurrent: 26, heldWeight: 27, refining: 28, kernelLerp: 29, currentWeight: 30,
-  reach: 31, prevWeight: 32, filtered: 33, lo: 34, hi: 35, clamped: 36, blended: 37, stable: 38,
-  prevWeightClamped: 39, validity: 40, color: 41, view: 42, ran: 56,
+  hp: 0,
+  at: 1,
+  dilatedAt: 2,
+  field: 3,
+  lowFrequency: 4,
+  clampLift: 5,
+  validityDrop: 6,
+  bits: 7,
+  word: 8,
+  restarted: 9,
+  animated: 10,
+  motion: 11,
+  upscale: 13,
+  antiAliased: 14,
+  offScreen: 16,
+  resurrected: 17,
+  disoccluded: 18,
+  restarts: 19,
+  pastRead: 20,
+  speed: 21,
+  held: 22,
+  pastLuma: 23,
+  hysteresis: 24,
+  minRejection: 25,
+  coarseCurrent: 26,
+  heldWeight: 27,
+  refining: 28,
+  kernelLerp: 29,
+  currentWeight: 30,
+  reach: 31,
+  prevWeight: 32,
+  filtered: 33,
+  lo: 34,
+  hi: 35,
+  clamped: 36,
+  blended: 37,
+  stable: 38,
+  prevWeightClamped: 39,
+  validity: 40,
+  color: 41,
+  view: 42,
+  ran: 56,
 } as const
 const UPDATE_NOTES: Record<string, string> = {
   head: `taaP(${U.hp}u,hp);taaP(${U.at}u,at);`,
@@ -67,11 +105,39 @@ const UPDATE_NOTES: Record<string, string> = {
 
 /** The rejection's notes for the row `r` of the lane that loads the grid texel, by its cut, from `REJECT` on (`R`). */
 export const R = {
-  phased: 0, word: 1, restarted: 2, animated: 3, layers: 4, composed: 8, closest: 9, slid: 10, astray: 12,
-  layered: 13, layerKnown: 14, astrayShare: 15, nearMoves: 16, layerMotion: 17, cellError: 19, flickerCount: 20,
-  flickerMeasured: 21, input: 22, history: 23, guide: 24, blend: 26, clampBlend: 27, plain: 28, raw: 29,
-  flickerOn: 30, resurrect: 31, historyEdge: 32, guideEdge: 33, cell: 34, ran: 35, view: 36,
-  layersStand: 50, layersStandRead: 51,
+  phased: 0,
+  word: 1,
+  restarted: 2,
+  animated: 3,
+  layers: 4,
+  composed: 8,
+  closest: 9,
+  slid: 10,
+  astray: 12,
+  layered: 13,
+  layerKnown: 14,
+  astrayShare: 15,
+  nearMoves: 16,
+  layerMotion: 17,
+  cellError: 19,
+  flickerCount: 20,
+  flickerMeasured: 21,
+  input: 22,
+  history: 23,
+  guide: 24,
+  blend: 26,
+  clampBlend: 27,
+  plain: 28,
+  raw: 29,
+  flickerOn: 30,
+  resurrect: 31,
+  historyEdge: 32,
+  guideEdge: 33,
+  cell: 34,
+  ran: 35,
+  view: 36,
+  layersStand: 50,
+  layersStandRead: 51,
 } as const
 const REJECT = UPDATE_WORDS
 const r = (slot: number) => `${REJECT + slot}u`
@@ -126,8 +192,7 @@ export function rewriteUpdate(code: string): Rewritten {
   const lines = code.split('\n')
   const at = lines.findIndex((l) => l.startsWith('fn resolve('))
   const pixel = lines.findIndex((l) => l.trimStart().startsWith('let hp=vec2i(wg.xy)'))
-  if (at < 1 || pixel < at)
-    return { code, entry: '', missing: ['fn resolve(', 'let hp='] }
+  if (at < 1 || pixel < at) return { code, entry: '', missing: ['fn resolve(', 'let hp='] }
   lines[at - 1] = '@compute @workgroup_size(1)'
   lines[at] = lines[at].replace('fn resolve(', 'fn taaUpdatePixel(')
   lines[pixel] = ' let hp=taaHistoryPixel();'
@@ -151,7 +216,8 @@ export function rewriteRejection(code: string): Rewritten {
     .replace('@builtin(workgroup_id) wg:vec3u', '@builtin(workgroup_id) taaWg:vec3u')
   // The tile is the one whose inner texels hold the grid texel: its first at the stride's multiple.
   lines[at] = `${header}\n let wg=vec3u(vec2u(taaCell()/${stride}),0u);`
-  const mine = (n: string) => ` for(var r=0;r<${rows};r++){if(all(pixel[r]==taaCell())&&inner[r]){${n}}}`
+  const mine = (n: string) =>
+    ` for(var r=0;r<${rows};r++){if(all(pixel[r]==taaCell())&&inner[r]){${n}}}`
   // The view's words once, by the tile's first lane.
   const tail = ` if(lane==0u){${viewNote(REJECT + R.view)}}`
   // The engine's verdict on the layers over the quad, where it tells it (\`layersStandOver\`).

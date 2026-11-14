@@ -33,9 +33,22 @@ const hitsRead: number[] = []
 /** The radius of the pixel (32, 16), 10 m deep, whose lobe has the roughness `rough` and whose ray met the scene `hit` metres on,
  *  its history of `frames` images, young (half way to the images its law holds) where `young`, under the projection `slab`, the
  *  setting's radius 8. */
-const radius = (rough: number, hit: number, young: boolean, slab = PERSPECTIVE, frames = 3, lit = [0, 0]) =>
+const radius = (
+  rough: number,
+  hit: number,
+  young: boolean,
+  slab = PERSPECTIVE,
+  frames = 3,
+  lit = [0, 0],
+) =>
   shaderRun<{
-    bilateralRadius: (coord: number[], own: object, depth: number, share: number, frames: number) => number
+    bilateralRadius: (
+      coord: number[],
+      own: object,
+      depth: number,
+      share: number,
+      frames: number,
+    ) => number
   }>(wgslModule(REFLECTION_BILATERAL_WGSL, BILATERAL_HIT_NOISY_LIT), ['bilateralRadius'], {
     // The hit lighting's switches and mode word (`translucent.zw`): none by default.
     reflectionView: { slab, spread: [8, 8, 0, 2], translucent: [0, 0, ...lit] },

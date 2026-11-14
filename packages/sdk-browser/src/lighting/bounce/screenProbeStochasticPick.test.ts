@@ -39,14 +39,30 @@ test('under the fast update the four probes are read, whatever they give: a pixe
   const border = pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.5, 0.5, 0, 0])
   assert.equal(border.four, true, 'their light 0.2 and 1: a speckle of either where one is drawn')
   // Within an eighth of each other (#1598): drawn, a grain of that eighth over the road round a moving car, its history too short to average it.
-  assert.equal(pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.5, 0.5, 0, 0]).four, true, 'within an eighth')
+  assert.equal(
+    pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.5, 0.5, 0, 0]).four,
+    true,
+    'within an eighth',
+  )
 })
 
 test('one probe is drawn where the history averages the draw: nothing moves, or under the fast update’s threshold', () => {
-  assert.equal(pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.004, 0.004, 0, 0]).four, false, 'still: its images average the draw')
-  assert.equal(pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.004, 0.004, 0, 0]).four, false, 'still, within an eighth')
+  assert.equal(
+    pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.004, 0.004, 0, 0]).four,
+    false,
+    'still: its images average the draw',
+  )
+  assert.equal(
+    pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.004, 0.004, 0, 0]).four,
+    false,
+    'still, within an eighth',
+  )
   // The fast update takes a fifth of its share for nothing: a moving share under 0.02 at the inverse fraction 10 cuts no history.
-  assert.equal(pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.015, 0.015, 0, 0]).four, false, 'under the fast update’s threshold')
+  assert.equal(
+    pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.015, 0.015, 0, 0]).four,
+    false,
+    'under the fast update’s threshold',
+  )
   assert.equal(pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.03, 0.03, 0, 0]).four, true, 'past it')
 })
 
@@ -60,13 +76,23 @@ test('the draw is the one the interpolation always made: by the blue noise over 
     [0, 1],
   ])
   assert.deepEqual(one.weights, [1, 0, 0, 0])
-  assert.match(code, /let spread=spProbesSpread\(picked,s\.N\);\n if\(spFlag\(SP_FLAG_STOCHASTIC\)&&!spReadsFour\(picked\)\)\{picked=spPickOne\(picked,pixel\);\}/)
+  assert.match(
+    code,
+    /let spread=spProbesSpread\(picked,s\.N\);\n if\(spFlag\(SP_FLAG_STOCHASTIC\)&&!spReadsFour\(picked\)\)\{picked=spPickOne\(picked,pixel\);\}/,
+  )
 })
 
 test('the four probes’ spread is the noise of what the pixel reads, left beside its light for the temporal pass: none where one probe weighs', () => {
   // A dark probe and a lit one at a half each: a mean of 0.6, a deviation of 0.4, two thirds of the mean — what one drawn of them makes of an image.
   const border = pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0, 0, 0, 0]).spread
   assert.ok(Math.abs(border[0]! - 0.6) < 1e-9 && Math.abs(border[1]! - 0.16) < 1e-9, `${border}`)
-  assert.deepEqual(pick([1, 0, 0, 0], [0.7, 0.2, 0, 0], [0, 0, 0, 0]).spread, [0.7, 0], 'one probe: no spread')
-  assert.match(code, /0u,0u,select\(sqrt\(spread\.y\)\/max\(spread\.x,1e-6\),-1\.0,picked\.estimated\)\);/)
+  assert.deepEqual(
+    pick([1, 0, 0, 0], [0.7, 0.2, 0, 0], [0, 0, 0, 0]).spread,
+    [0.7, 0],
+    'one probe: no spread',
+  )
+  assert.match(
+    code,
+    /0u,0u,select\(sqrt\(spread\.y\)\/max\(spread\.x,1e-6\),-1\.0,picked\.estimated\)\);/,
+  )
 })

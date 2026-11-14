@@ -13,11 +13,7 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { cloudMaterialBindings } from './materialWgsl.ts'
 import { CLOUD_FORMAT, DEVICE_DEPTH_FLOOR } from './reconstructLayout.ts'
 import { cloudDepthBinding, cloudSceneDepthFn } from './traceDepthWgsl.ts'
-import {
-  CLOUD_FACES_LAYOUT,
-  CLOUD_TRACE_BINDING as B,
-  CLOUD_TRACE_LAYOUT,
-} from './traceLayout.ts'
+import { CLOUD_FACES_LAYOUT, CLOUD_TRACE_BINDING as B, CLOUD_TRACE_LAYOUT } from './traceLayout.ts'
 import { AIR_FOG_BINDINGS } from '../../../lighting/atmosphere/programs.ts'
 import { fogBlockOf } from '../../../lighting/fog/readWgsl.ts'
 import { cloudLightWgsl } from './traceLightWgsl.ts'

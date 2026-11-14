@@ -13,7 +13,12 @@ import { fastAmount, framesWord, historyVerdict } from './bouncePixelReport.ts'
 
 /** A frames word as the temporal pass writes it: the frames code, the amount, the occlusion's code, set aside, the hold. */
 const word = (frames: number, amount: number, occlusion: number, aside = false, hold = 0) =>
-  (frames | (Math.ceil(amount * 15) << 4) | (occlusion << 8) | (aside ? 1 << 20 : 0) | (hold << 29)) >>> 0
+  (frames |
+    (Math.ceil(amount * 15) << 4) |
+    (occlusion << 8) |
+    (aside ? 1 << 20 : 0) |
+    (hold << 29)) >>>
+  0
 
 test('the bounce pixel is asked by its display pixel, at the segments named', () => {
   assert.deepEqual(readInstrument('bounce-pixel:1300,1000', 'far 005'), {
@@ -32,7 +37,11 @@ test('the frames word reads as the temporal pass packs it: the fifteenth code th
     [7, 7, 6 / 15, 32, true, 3, false],
   )
   assert.equal(framesWord(word(15, 0, 0), 32).frames, 32, 'the last code: the longest')
-  assert.equal(framesWord(word(6, 0, 0), 8).frames, 3.2, 'a history of eight: its share of the fifteen codes')
+  assert.equal(
+    framesWord(word(6, 0, 0), 8).frames,
+    3.2,
+    'a history of eight: its share of the fifteen codes',
+  )
   assert.equal(framesWord(0, 32).none, true)
 })
 
@@ -47,7 +56,8 @@ test('the fast update’s amount is the engine’s', () => {
 })
 
 test('the verdict names the gate: the fast update’s cap, the pre-blur’s box giving way, a cut past it, a history kept whole', () => {
-  const at = (now: number, last: number) => historyVerdict(framesWord(now, 32), framesWord(last, 32), 32, 0.9)
+  const at = (now: number, last: number) =>
+    historyVerdict(framesWord(now, 32), framesWord(last, 32), 32, 0.9)
   // The last image kept 14 at an amount of a third: free 15, its cap (1 − 1/3) · 32 ≈ 21.3: whole.
   assert.match(at(word(15, 1 / 3, 15), word(14, 0, 14)), /kept whole/)
   // An amount of 0.8: the cap 6.4, the code 6.

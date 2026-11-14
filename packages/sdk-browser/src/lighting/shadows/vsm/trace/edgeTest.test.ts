@@ -236,7 +236,10 @@ test('a window the edge test answers in umbra holds its occluder at the tiles’
     const at = `tile ${i},${j}`
     assert.equal(answered.shadowFactor, 0, `${at}: in umbra`)
     assert.notEqual(other.shadowFactor, answered.shadowFactor, `${at}: answered without a tap`)
-    assert.ok(Math.abs(exact.occluderDistance - 1) < 1e-4, `${at}: the taps' ${exact.occluderDistance}`)
+    assert.ok(
+      Math.abs(exact.occluderDistance - 1) < 1e-4,
+      `${at}: the taps' ${exact.occluderDistance}`,
+    )
     assert.ok(
       Math.abs(answered.occluderDistance - exact.occluderDistance) < 1e-6,
       `${at}: ${answered.occluderDistance} against the taps' ${exact.occluderDistance}`,

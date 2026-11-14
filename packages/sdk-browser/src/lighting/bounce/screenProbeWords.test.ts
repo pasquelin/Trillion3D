@@ -33,7 +33,11 @@ test('the frames word keeps the light’s frames, the fast update and the occlus
     assert.equal(frames.spFramesHeld(occluded), 0, 'the occlusion’s leave the light’s alone')
     assert.equal(frames.spFastHeld(occluded), 0, 'and the fast update')
   }
-  assert.equal(frames.spFramesHeld(frames.spFramesOf(longest, 0, 0)), longest, 'the most is the most')
+  assert.equal(
+    frames.spFramesHeld(frames.spFramesOf(longest, 0, 0)),
+    longest,
+    'the most is the most',
+  )
   assert.equal(frames.spFramesHeld(frames.spFramesOf(3 * longest, 0, 0)), longest, 'held to it')
   assert.equal(frames.spOcclusionFramesHeld(frames.spFramesOf(0, 0, 3 * longest)), longest)
   assert.equal(

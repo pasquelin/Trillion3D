@@ -6,7 +6,11 @@
 import assert from 'node:assert/strict'
 import { cutAt, cutsOf, type Cut } from '../../../../../../../bench/dawn/passes/shaderCuts.ts'
 import { withoutComments } from '../../../../../../math/src/wgsl/comments.fixture.ts'
-import { topLevelNames, unbalanced, unresolvedNames } from '../../../../gpu/core/wgslNames.fixture.ts'
+import {
+  topLevelNames,
+  unbalanced,
+  unresolvedNames,
+} from '../../../../gpu/core/wgslNames.fixture.ts'
 
 /** `code` without its cut lines (`cutsOf`), each a line of its own: the text the program shipped
  *  before it carried them, byte for byte — what a pin of its text compares. */
@@ -115,7 +119,7 @@ function closesBranch(text: string, close: number) {
  *  other branch of each skipped whole: a call just before it is the last statement its function runs
  *  on its path. */
 function closesBranchesOnly(text: string, from: number, to: number) {
-  for (let i = from; ; ) {
+  for (let i = from; ;) {
     while (i < to && /\s/.test(text[i])) i++
     if (i >= to) return true
     if (/^else\b/.test(text.slice(i, i + 5))) {
@@ -158,9 +162,7 @@ export function endsKernel(code: string, name: string, seen = new Set<string>())
         else if (text[end] === ')') depth--
         else if (text[end] === ';' && depth === 0) break
       }
-      return (
-        closesBranchesOnly(text, end + 1, caller[1].close) && endsKernel(code, caller[0], seen)
-      )
+      return closesBranchesOnly(text, end + 1, caller[1].close) && endsKernel(code, caller[0], seen)
     })
   )
 }

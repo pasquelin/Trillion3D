@@ -146,6 +146,9 @@ test('the clouds of a frame’s faces are traced in one dispatch, a slice a face
       laid.map((view) => [view.dimension, view.baseArrayLayer, view.arrayLayerCount]),
       Array.from({ length: count }, (_, slice) => ['2d', first + slice, 1]),
     )
-    assert.ok(laid.every((view) => view.texture === colour.texture), 'of the traced colour')
+    assert.ok(
+      laid.every((view) => view.texture === colour.texture),
+      'of the traced colour',
+    )
   }
 })

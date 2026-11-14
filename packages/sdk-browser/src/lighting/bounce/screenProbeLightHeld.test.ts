@@ -57,7 +57,10 @@ test('a car passing: the darkness its rays caught on the road goes as the fresh 
     shown.push(pixel.light[0]!)
     kept = keptOf(pixel)
   }
-  assert.ok(Math.abs(shown[0]! - 0.75) < 0.02, `under the car, the fast update's own law: half the open road kept (${shown})`)
+  assert.ok(
+    Math.abs(shown[0]! - 0.75) < 0.02,
+    `under the car, the fast update's own law: half the open road kept (${shown})`,
+  )
   // Held to the images the rays saw the motion (the reference's clamp), the history kept the car's 0.48 at a young share and showed
   // 0.66 here; held after it and cut, it shows the fresh light, within a step of its word.
   assert.ok(Math.abs(shown[7]! - 1) < 0.02, `the car gone: the open road again (${shown})`)
@@ -80,7 +83,10 @@ test('the hold ends by itself: a history the fresh light round it never holds is
   assert.equal(kept.hold, 0, 'the hold counted down to none')
   const free = imageOf(swing(7), 0.004, kept, 0.01)
   assert.ok(free.frames > 0, `no more held: its count grows (${free.frames})`)
-  assert.ok(Math.abs(free.light[0]! - (kept.light + swing(7)) / 2) < 0.02, `and its light blends at a half: ${free.light}`)
+  assert.ok(
+    Math.abs(free.light[0]! - (kept.light + swing(7)) / 2) < 0.02,
+    `and its light blends at a half: ${free.light}`,
+  )
 })
 
 test('a pixel whose probes see a dynamic object standing still at every image is written by the fast update’s law alone, never held', () => {
@@ -89,7 +95,10 @@ test('a pixel whose probes see a dynamic object standing still at every image is
   let kept: Kept = { light: 0.5, frames: LONGEST, fast: 0, hold: 0 }
   for (let image = 0; image < 4; image++) {
     const pixel = imageOf(1, 0.5, kept, 0.01)
-    assert.ok(Math.abs(pixel.light[0]! - (kept.light + 1) / 2) < 0.02, `image ${image}: a half, unheld (${pixel.light})`)
+    assert.ok(
+      Math.abs(pixel.light[0]! - (kept.light + 1) / 2) < 0.02,
+      `image ${image}: a half, unheld (${pixel.light})`,
+    )
     kept = keptOf(pixel)
   }
 })
@@ -101,7 +110,12 @@ const heldUnder = (kept: number, light: (t: number[], near: boolean) => number[]
     ...ROAD,
     fresh: light([10, 10], true),
     around: (t) => light(t, Math.max(Math.abs(t[0]! - 10), Math.abs(t[1]! - 10)) <= 1),
-    kept: { light: [kept, kept, kept], occlusion: [0, 1, 0, 0.6], counts: [5, 0, LONGEST], hold: 3 },
+    kept: {
+      light: [kept, kept, kept],
+      occlusion: [0, 1, 0, 0.6],
+      counts: [5, 0, LONGEST],
+      hold: 3,
+    },
   })
 const grey = (c: number, read = 0.004) => [c, c, c, read]
 
@@ -111,12 +125,17 @@ test('the probes’ noise of one image never restarts a held history: its range 
   // cut, the light shown this image's 1.08: a cloud of the probes' noise wherever it happened.
   const pixel = heldUnder(1, (t, near) => grey(near ? 1.08 : t[0]! < 10 ? 0.92 : 1.08))
   assert.ok(pixel.frames > 5, `its count grows: ${pixel.frames}`)
-  assert.ok(Math.abs(pixel.light[0]! - (1 + 0.08 / 7)) < 0.02, `a seventh of the new light: ${pixel.light}`)
+  assert.ok(
+    Math.abs(pixel.light[0]! - (1 + 0.08 / 7)) < 0.02,
+    `a seventh of the new light: ${pixel.light}`,
+  )
 })
 
 test('a held history is ranged over the texels that read the probes alone: one that read none (the sky past the kerb) widens nothing', () => {
   // The car's darkness, 0.5, kept; the road lit at 1 all round but for one texel a spacing up and left that read no probe (zero).
-  const pixel = heldUnder(0.5, (t, near) => (!near && t[0]! < 10 && t[1]! < 10 ? grey(0, 0) : grey(1)))
+  const pixel = heldUnder(0.5, (t, near) =>
+    !near && t[0]! < 10 && t[1]! < 10 ? grey(0, 0) : grey(1),
+  )
   assert.equal(pixel.frames, 0, 'cut whole: the zero is no light of the probes')
   assert.ok(Math.abs(pixel.light[0]! - 1) < 0.02, `the road again: ${pixel.light}`)
 })
@@ -126,12 +145,20 @@ test('a still pixel no moving light reaches is never held: a history far from th
   assert.ok(Math.abs(pixel.light[0]! - (0.5 + 0.5 / 11)) < 0.01, `its eleventh: ${pixel.light}`)
   assert.equal(pixel.frames, LONGEST)
   assert.equal(pixel.hold, 0)
-  assert.equal(pixel.stores.size, 4, 'the history’s words, the shading, the depth and the light’s short memory: no store more')
+  assert.equal(
+    pixel.stores.size,
+    4,
+    'the history’s words, the shading, the depth and the light’s short memory: no store more',
+  )
 })
 
 test('the hold’s law: the history held to the fresh range, its images cut by how far it lay outside, none within half the range’s width, all from a whole one', () => {
   const { spLightHeld } = shaderRun<{
-    spLightHeld: (light: number[], rough: number[], range: number[][]) => { light: number[]; cut: number }
+    spLightHeld: (
+      light: number[],
+      rough: number[],
+      range: number[][],
+    ) => { light: number[]; cut: number }
   }>(temporalShader(1, [4, 2], true, 1), ['spLightHeld'], {})
   const range = [
     [0.4, 0.4, 0.4],
@@ -141,7 +168,10 @@ test('the hold’s law: the history held to the fresh range, its images cut by h
   ]
   const held = (light: number) => spLightHeld([light, light, light], [0, 0, 0], range)
   assert.deepEqual([held(0.5).light[0], held(0.5).cut], [0.5, 0], 'inside: as it is')
-  assert.ok(Math.abs(held(0.65).light[0]! - 0.6) < 1e-6 && held(0.65).cut === 0, 'a quarter of a width out: held, no image cut')
+  assert.ok(
+    Math.abs(held(0.65).light[0]! - 0.6) < 1e-6 && held(0.65).cut === 0,
+    'a quarter of a width out: held, no image cut',
+  )
   assert.ok(Math.abs(held(0.75).cut - 0.5) < 1e-6, 'three quarters out: half its images')
   assert.equal(held(0.85).cut, 1, 'a width and a quarter out: all of them')
   assert.equal(held(0.15).cut, 1, 'under the range alike')

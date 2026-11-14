@@ -180,7 +180,11 @@ export async function abTest(
   const inputs = played.inputs
   writeFileSync(
     `${stem}.json`,
-    JSON.stringify({ sides: [a, b], engines, inputs, rounds: done, stopped, least, results }, null, 1),
+    JSON.stringify(
+      { sides: [a, b], engines, inputs, rounds: done, stopped, least, results },
+      null,
+      1,
+    ),
   )
   // Sides that could not draw the same, or drew two scenes, end by name, their report written first.
   refuseSideRefusals(drawn.refused)

@@ -40,8 +40,7 @@ export const frameTargetsAwaited = (rt: WebgpuPagesRuntime) => heldTargetGrant(r
 const wanted = {} as FrameSize
 
 /** A refusal for memory: the device's, or the budget's limit (`GPU_BUDGET_EXCEEDED`). */
-const memoryRefusal = (error?: unknown) =>
-  error === undefined || budgetRefusal(error)
+const memoryRefusal = (error?: unknown) => error === undefined || budgetRefusal(error)
 
 /** A refusal of the budget's, which knows the room it lacked; never the device's own. */
 const budgetRefusal = (error?: unknown) =>

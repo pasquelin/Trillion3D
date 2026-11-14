@@ -93,7 +93,11 @@ export const layerMotionLayout = oncePerDevice((device: GPUDevice) =>
         buffer: { type: 'uniform', minBindingSize: LAYER_MOTION_VIEW_BYTES },
       },
       { binding: LAYER_MOTION_BINDINGS.worlds, visibility: GPUShaderStage.VERTEX, ...POSES_ENTRY },
-      { binding: LAYER_MOTION_BINDINGS.previous, visibility: GPUShaderStage.VERTEX, ...POSES_ENTRY },
+      {
+        binding: LAYER_MOTION_BINDINGS.previous,
+        visibility: GPUShaderStage.VERTEX,
+        ...POSES_ENTRY,
+      },
     ],
   }),
 )

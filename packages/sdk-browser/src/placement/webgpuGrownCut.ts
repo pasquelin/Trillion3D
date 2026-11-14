@@ -92,8 +92,7 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   if (!ready.inPlace) swapCut(rt, ready.cut, added, firstRank)
   // A world DAG among them is the session's (`append/webgpuAppendWorld.ts`): the roots its held cells add
   // follow the cells, as at the open.
-  if (added.some(isWorldRoot))
-    coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
+  if (added.some(isWorldRoot)) coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
   // The generations they replace leave in this very step, before any row follows again.
   if (landed) settleClassMoves(rt, landed, added, firstRank)
   // The new rows as their owner wrote them meanwhile: parked or taken, posed, casting or not.

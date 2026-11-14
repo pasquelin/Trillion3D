@@ -6,7 +6,15 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
 
-type Surface = { lit: boolean; P: number[]; N: number[]; z: number; hair: boolean; foliage: boolean; backface: boolean }
+type Surface = {
+  lit: boolean
+  P: number[]
+  N: number[]
+  z: number
+  hair: boolean
+  foliage: boolean
+  backface: boolean
+}
 const floor = (x: number, y: number): Surface => ({
   lit: true,
   P: [x * 0.01, 0, y * 0.01],
@@ -32,7 +40,11 @@ test('the occlusion’s neighbourhood weighs its texels by the surface they stan
     },
     spDepthOf: () => 10,
   })
-  const [mean, deviation] = spOcclusionHood({ cell: [10, 10], moved: [0, 0], valid: true }, [1, 1], floor(10, 10))
+  const [mean, deviation] = spOcclusionHood(
+    { cell: [10, 10], moved: [0, 0], valid: true },
+    [1, 1],
+    floor(10, 10),
+  )
   assert.ok(Math.abs(mean![3]! - 0.8) < 1e-3, `the floor's own mean: ${mean![3]} (all nine: 0.57)`)
   assert.ok(deviation![3]! < 1e-3, `and no spread: ${deviation![3]}`)
 })

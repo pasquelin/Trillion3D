@@ -56,7 +56,9 @@ const floorWorld = (kind: 'floor' | 'raw' | 'pane') => (world: World) => {
   const polished = { color: 0xffffff, metalness: 1, roughness: 0 }
   const floor = object.mesh(
     geometry.box(20, 0.02, 20),
-    material.meshStandard(kind === 'pane' ? { ...polished, transparent: true, opacity: 0.5 } : polished),
+    material.meshStandard(
+      kind === 'pane' ? { ...polished, transparent: true, opacity: 0.5 } : polished,
+    ),
   )
   floor.position.set(0, FLOOR - 0.01, 0)
   world.scene.add(floor)

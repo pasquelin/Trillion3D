@@ -24,7 +24,10 @@ test("a play at several display intervals a frame captures the plan's instants t
   assert.equal(readStride(undefined, 'aa'), 1)
   assert.equal(readStride('25', 'aa'), 3)
   assert.equal(readStride('16.67', 'judged'), 2)
-  assert.throws(() => readStride('20', 'aa'), /^Error: BENCH_GHOST_STEP: --step-ms 20: a whole number/)
+  assert.throws(
+    () => readStride('20', 'aa'),
+    /^Error: BENCH_GHOST_STEP: --step-ms 20: a whole number/,
+  )
   assert.throws(() => readStride('25', 'reference'), /references are drawn at the display's step/)
 })
 

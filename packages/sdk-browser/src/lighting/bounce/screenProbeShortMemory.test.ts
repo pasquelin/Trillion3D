@@ -106,10 +106,19 @@ test('a light turned with nothing moving — a projector’s rosace leaving a wa
   const [first, second] = run(settled([1, 0.2, 0.2]), [wall, wall])
   assert.ok(first!.light[0]! > 0.85, `one image is no change yet: ${first!.light}`)
   for (const [channel, value] of wall.entries())
-    assert.ok(Math.abs(second!.light[channel]! - value) < 0.01, `channel ${channel}: ${second!.light}`)
+    assert.ok(
+      Math.abs(second!.light[channel]! - value) < 0.01,
+      `channel ${channel}: ${second!.light}`,
+    )
   // And back: the rosace on again, a rise as large over the brighter light.
-  const [, lit] = run(settled(wall), [[1, 0.2, 0.2], [1, 0.2, 0.2]])
-  assert.ok(Math.abs(lit!.light[0]! - 1) < 0.02 && Math.abs(lit!.light[1]! - 0.2) < 0.01, `${lit!.light}`)
+  const [, lit] = run(settled(wall), [
+    [1, 0.2, 0.2],
+    [1, 0.2, 0.2],
+  ])
+  assert.ok(
+    Math.abs(lit!.light[0]! - 1) < 0.02 && Math.abs(lit!.light[1]! - 0.2) < 0.01,
+    `${lit!.light}`,
+  )
 })
 
 test('a change under the noise of what the pixel reads is the history’s to follow: a fifth of the light, two images, no cut', () => {
@@ -129,8 +138,14 @@ const { spLightChanged } = shaderRun<{
     follows: boolean,
   ) => { twice: number; scale: number; once: number; cut: number; memory: number[] }
 }>(temporalShader(1, [4, 2], true, 1), ['spLightChanged'], {})
-const changed = (history: number, memory: number[], fresh: number, noise = 0.05, reading = true, follows = true) =>
-  spLightChanged(history, memory, fresh, noise, reading, follows)
+const changed = (
+  history: number,
+  memory: number[],
+  fresh: number,
+  noise = 0.05,
+  reading = true,
+  follows = true,
+) => spLightChanged(history, memory, fresh, noise, reading, follows)
 const near = (a: number, b: number, what: string, within = 1e-4) =>
   assert.ok(Math.abs(a - b) < within, `${what}: ${a}, not ${b}`)
 
@@ -141,23 +156,51 @@ test('the law: over the brighter light, two images the same side past three nois
   assert.equal(changed(1, [0.4, 0.125], 0.4).twice, 1, 'both 0.6 under: all of it')
   assert.equal(changed(1, [1.6, 0.125], 0.4).twice, 0, 'either side: no change two images hold')
   near(changed(1, [1, 0.125], 0.125).once, 0.5, 'one image 0.875 under: seven noises, half')
-  near(changed(0.125, [0.125, 0.125], 1).once, 0.5, 'a rise as large over the brighter light, alike')
+  near(
+    changed(0.125, [0.125, 0.125], 1).once,
+    0.5,
+    'a rise as large over the brighter light, alike',
+  )
   assert.equal(changed(1, [1, 0.125], 0.3).once, 0, 'one image 0.7 under: under six noises, none')
   // The noise of what the pixel reads, this image's or the last one's, the larger: draws that disagree make it wide.
   assert.equal(changed(1, [0.4, 0.125], 0.4, 0.3).twice, 0, 'a spread of 0.3: 0.6 is two noises')
   assert.equal(changed(1, [0.4, 0.3], 0.4, 0.05).twice, 0, 'the last image’s spread alike')
-  near(changed(1, [0.6, 0.125], 0.7).scale, 0.6 / 0.7, 'this image’s light at the last image’s luminance', 1e-6)
+  near(
+    changed(1, [0.6, 0.125], 0.7).scale,
+    0.6 / 0.7,
+    'this image’s light at the last image’s luminance',
+    1e-6,
+  )
 })
 
 test('the short memory: this image’s luminance and its noise, an eighth at least; kept where nothing was read; none taken to black', () => {
   assert.deepEqual(changed(1, [1, 0.125], 0.9, 0.3).memory, [0.9, 0.3])
   assert.deepEqual(changed(1, [1, 0.125], 0.9, 0.01).memory, [0.9, 0.125], 'an eighth at least')
   const unread = changed(1, [0.4, 0.2], 0.1, 0.05, false)
-  assert.deepEqual([unread.cut, unread.memory], [0, [0.4, 0.2]], 'a pixel that read nothing keeps its memory')
+  assert.deepEqual(
+    [unread.cut, unread.memory],
+    [0, [0.4, 0.2]],
+    'a pixel that read nothing keeps its memory',
+  )
   const held = changed(1, [0.4, 0.125], 0.4, 0.05, true, false)
-  assert.deepEqual([held.cut, held.twice, held.once], [0, 0, 0], 'no fast update allowed: nothing taken nor cut')
-  assert.equal(changed(1, [0, 0], 0.4).twice, 0, 'no memory (a history the young filter gave): no image before to agree with')
+  assert.deepEqual(
+    [held.cut, held.twice, held.once],
+    [0, 0, 0],
+    'no fast update allowed: nothing taken nor cut',
+  )
+  assert.equal(
+    changed(1, [0, 0], 0.4).twice,
+    0,
+    'no memory (a history the young filter gave): no image before to agree with',
+  )
   const first = temporalPixel({ ...ROAD, fresh: [0.5, 0.5, 0.5, 0.5], noise: 0.2 })
-  assert.ok(Math.abs(first.memory[0]! - 0.5) < 1e-3 && Math.abs(first.memory[1]! - 0.2) < 1e-3, `${first.memory}`)
-  assert.deepEqual(temporalPixel({ ...ROAD, fresh: [0, 0, 0, 0] }).memory, [0, 0], 'no reading, no history: none')
+  assert.ok(
+    Math.abs(first.memory[0]! - 0.5) < 1e-3 && Math.abs(first.memory[1]! - 0.2) < 1e-3,
+    `${first.memory}`,
+  )
+  assert.deepEqual(
+    temporalPixel({ ...ROAD, fresh: [0, 0, 0, 0] }).memory,
+    [0, 0],
+    'no reading, no history: none',
+  )
 })

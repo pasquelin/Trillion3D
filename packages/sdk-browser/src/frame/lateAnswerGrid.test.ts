@@ -161,9 +161,7 @@ const headOf = ([hz, gpu, lead]: readonly [number, number, number], answers: str
 
 /** The rows `load` plays, one a device's answers, `heavy` or not. */
 const rowsOf = (load: readonly [number, number, number], heavy: boolean) =>
-  ANSWERS.map(
-    ([name, answer]) => [headOf(load, name), () => lateRow(load, answer, heavy)] as const,
-  )
+  ANSWERS.map(([name, answer]) => [headOf(load, name), () => lateRow(load, answer, heavy)] as const)
 
 /** The rows: every load on every device's answers, the heavy one, then the spike. */
 const ROWS: readonly (readonly [string, () => ReturnType<typeof spikeRow>])[] = [

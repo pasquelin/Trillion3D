@@ -11,7 +11,24 @@ export const SLOPE = Math.tan(Math.PI / 6)
 /** The view-projection of an eye at `eye` looking down −z, 60° vertically, an aspect of 2, its near plane at 0.1. */
 export function viewProjectionAt(eye: number[]) {
   const projection = perspectiveProjection(new Float64Array(16), 60, 2, 0.1, 1)
-  const move = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -eye[0]!, -eye[1]!, -eye[2]!, 1])
+  const move = new Float64Array([
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -eye[0]!,
+    -eye[1]!,
+    -eye[2]!,
+    1,
+  ])
   return multiplyMatrix4(new Float64Array(16), projection, move)
 }
 

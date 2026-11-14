@@ -38,7 +38,12 @@ test('a pixel the wheel just uncovered in its contact shadow keeps its shadow fr
   const open = { light: 0.5, occlusion: 1, frames: 1, occlusionFrames: LONGEST }
   const own = { light: 0.5, occlusion: 0.62, frames: 0, hood: 0.6, deviation: 0.15 }
   const seen = filterField(own, (t) => (t[1]! <= AT[1]! ? shadow : open))
-  near(seen.occlusion, 0.6, 'its contact shadow, as its settled neighbours under the car hold it', 0.01)
+  near(
+    seen.occlusion,
+    0.6,
+    'its contact shadow, as its settled neighbours under the car hold it',
+    0.01,
+  )
 })
 
 test('a young pixel that holds a history is held to it, not to one image’s neighbourhood: the neighbours it takes keep still as its 3 × 3 swings', () => {
@@ -47,7 +52,8 @@ test('a young pixel that holds a history is held to it, not to one image’s nei
   // sixteenth, then whole: 0.61, then 0.64, a grain image after image.
   const other = { light: 1, occlusion: 0.65, frames: LONGEST, occlusionFrames: LONGEST }
   const seen = [0.45, 0.65].map(
-    (hood) => filterField({ light: 1, occlusion: 0.6, frames: 3, hood, deviation: 0.1 }, other).occlusion!,
+    (hood) =>
+      filterField({ light: 1, occlusion: 0.6, frames: 3, hood, deviation: 0.1 }, other).occlusion!,
   )
   assert.ok(seen[0]! > 0.635, `its neighbours taken, for they agree with its history: ${seen}`)
   near(seen[1], seen[0]!, 'the same at the next image', 1e-6)
@@ -55,7 +61,10 @@ test('a young pixel that holds a history is held to it, not to one image’s nei
 
 test('a neighbour two deviations off the pixel’s neighbourhood weighs a sixteenth: 2^(−(difference / deviation)²)', () => {
   // Sixteen neighbours at 0.8 against a neighbourhood of 0.4 ± 0.2, the pixel's own sample 0.4: a sixteenth each, as much as its own.
-  const seen = filterField({ light: 1, occlusion: 0.4, frames: 0, hood: 0.4, deviation: 0.2 }, { light: 1, occlusion: 0.8, frames: 0 })
+  const seen = filterField(
+    { light: 1, occlusion: 0.4, frames: 0, hood: 0.4, deviation: 0.2 },
+    { light: 1, occlusion: 0.8, frames: 0 },
+  )
   near(seen.occlusion, (0.4 + 0.8) / 2, 'its own sample and a sixteenth of sixteen', 0.005)
 })
 
@@ -77,7 +86,11 @@ test('a neighbour off the pixel’s plane, of another kind or facing away gives 
 test('near a moving object the light is filtered and the settled occlusion kept bit for bit', () => {
   const own = { light: 1, occlusion: 0.9, frames: 2, occlusionFrames: LONGEST }
   const seen = filterField(own, { light: 0.5, occlusion: 0.5, frames: 2, occlusionFrames: LONGEST })
-  assert.equal(seen.stored![3], written(own).word[3], 'the occlusion word as the temporal pass wrote it')
+  assert.equal(
+    seen.stored![3],
+    written(own).word[3],
+    'the occlusion word as the temporal pass wrote it',
+  )
   // The light of two frames: its own three samples, six neighbours of three samples each kept at (1 − 2/8)², tonemapped by 1 − 2/8.
   const young = 1 - 2 / 8
   const weight = young * young * 3
@@ -87,7 +100,10 @@ test('near a moving object the light is filtered and the settled occlusion kept 
 })
 
 test('a pixel that holds nothing takes its four words from its neighbours, its rough specular too: no hole of light', () => {
-  const seen = filterField({ light: 0, occlusion: 0, frames: 0, none: true }, { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 })
+  const seen = filterField(
+    { light: 0, occlusion: 0, frames: 0, none: true },
+    { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 },
+  )
   near(seen.occlusion, 0.5, 'occlusion')
   near(seen.light, 0.5, 'light', 0.01)
   near(seen.rough, 0.25, 'rough specular', 0.01)
@@ -95,29 +111,57 @@ test('a pixel that holds nothing takes its four words from its neighbours, its r
 
 test('from its first image on, an occlusion far from the pixel’s reference over its neighbourhood’s deviation weighs nothing', () => {
   const other = { light: 1, occlusion: 0.3, frames: 0 }
-  const held = filterField({ light: 1, occlusion: 0.9, frames: 2, deviation: 0.05 }, { ...other, frames: 2 })
+  const held = filterField(
+    { light: 1, occlusion: 0.9, frames: 2, deviation: 0.05 },
+    { ...other, frames: 2 },
+  )
   near(held.occlusion, 0.9, 'two frames: 0.6 from its history is twelve deviations, nothing', 5e-3)
   const young = filterField({ light: 1, occlusion: 0.9, frames: 0, deviation: 0.05 }, other)
-  near(young.occlusion, 0.9, 'no frame: the same, where it took (0.9 + 16 · 0.3) / 17 until its second', 5e-3)
+  near(
+    young.occlusion,
+    0.9,
+    'no frame: the same, where it took (0.9 + 16 · 0.3) / 17 until its second',
+    5e-3,
+  )
 })
 
 test('the material’s occlusion is taken out of every sample and the pixel’s own put back: no texture’s detail is shared', () => {
   // Every pixel's true irradiance is one; the neighbours' material leaves a quarter of it, the pixel's a half.
-  const material = (t: number[]) => (t[0] === AT[0] && t[1] === AT[1] ? [0.5, 0.5, 0.5] : [0.25, 0.25, 0.25])
-  const seen = filterField({ light: 0.5, occlusion: 0.5, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0 }, material)
+  const material = (t: number[]) =>
+    t[0] === AT[0] && t[1] === AT[1] ? [0.5, 0.5, 0.5] : [0.25, 0.25, 0.25]
+  const seen = filterField(
+    { light: 0.5, occlusion: 0.5, frames: 0 },
+    { light: 0.25, occlusion: 0.5, frames: 0 },
+    material,
+  )
   near(seen.light, 0.5, 'the pixel’s own darkening, its neighbours’ irradiance', 0.01)
 })
 
 test('the footprint’s law: the probe tile over √(frames + 1), sixteen taps over frames + 1 from four, a half angle from a radian, faded out at eight frames', () => {
   const { spYoungFootprint } = shaderRun<{
-    spYoungFootprint: (frames: number) => { radius: number; taps: number; halfAngle: number; young: number }
-  }>(youngShader(true), ['spYoungFootprint'], { sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0] } })
+    spYoungFootprint: (frames: number) => {
+      radius: number
+      taps: number
+      halfAngle: number
+      young: number
+    }
+  }>(youngShader(true), ['spYoungFootprint'], {
+    sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0] },
+  })
   const law = [0, 1, 3, 7, 8, 10].map((n) => spYoungFootprint(n))
-  assert.deepEqual(law.map((f) => f.taps), [16, 8, 4, 4, 4, 4])
-  law.forEach((f, i) => near(f.radius, 16 / Math.sqrt([0, 1, 3, 7, 8, 10][i] + 1), `radius ${i}`, 1e-6))
+  assert.deepEqual(
+    law.map((f) => f.taps),
+    [16, 8, 4, 4, 4, 4],
+  )
+  law.forEach((f, i) =>
+    near(f.radius, 16 / Math.sqrt([0, 1, 3, 7, 8, 10][i] + 1), `radius ${i}`, 1e-6),
+  )
   near(law[0].halfAngle, 1, 'a radian with no frame', 1e-6)
   near(law[5].halfAngle, 0.35, '0.35 for the longest', 1e-6)
-  assert.deepEqual(law.map((f) => f.young), [1, 7 / 8, 5 / 8, 1 / 8, 0, 0])
+  assert.deepEqual(
+    law.map((f) => f.young),
+    [1, 7 / 8, 5 / 8, 1 / 8, 0, 0],
+  )
   // A history held to fewer frames than eight is settled at its longest.
   const short = shaderRun<{ spYoungFootprint: (frames: number) => { young: number } }>(
     youngShader(true),
@@ -139,19 +183,41 @@ test('the young history’s one law: the weighted tonemap and back, the fade, th
   near(run.weightedTonemap([1, 1, 1], 2)[0], 1 / 3, 'c / (1 + heavy · L)', 1e-6)
   near(run.weightedUntonemap([1 / 3, 1 / 3, 1 / 3], 2)[0], 1, 'and back', 1e-5)
   near(run.weightedUntonemap([1, 1, 1], 1)[0], 1e4, 'held off the pole, at a ten-thousandth', 1)
-  assert.deepEqual([0, 2, 8, 10].map((n) => run.youngShare(n, 8)), [1, 0.75, 0, 0])
+  assert.deepEqual(
+    [0, 2, 8, 10].map((n) => run.youngShare(n, 8)),
+    [1, 0.75, 0, 0],
+  )
   near(run.youngRadius(16, 3), 8, 'the tile over √(n + 1)', 1e-6)
-  assert.deepEqual([0, 1, 3, 7].map((n) => run.youngTaps(16, 4, n)), [16, 8, 4, 4])
+  assert.deepEqual(
+    [0, 1, 3, 7].map((n) => run.youngTaps(16, 4, n)),
+    [16, 8, 4, 4],
+  )
   near(run.edgeWeight(-5000, 0, 0.5), 0.25, 'on the plane: the agreement squared', 1e-6)
   near(run.edgeWeight(-5000, 0.01, 1), Math.SQRT1_2, '2^(scale · away²)', 1e-6)
 })
 
 test('the light is averaged tonemapped by how young it is at the image’s exposure: one bright pixel lights its dim neighbours little', () => {
-  const seen = filterField({ light: 4, occlusion: 0.9, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0 }, undefined, {
-    preExposure: 4,
-  })
+  const seen = filterField(
+    { light: 4, occlusion: 0.9, frames: 0 },
+    { light: 0.25, occlusion: 0.5, frames: 0 },
+    undefined,
+    {
+      preExposure: 4,
+    },
+  )
   // The plain mean would be 0.47, the tonemap at an exposure of one 0.31.
-  near(seen.light, blend([[4, 1], [0.25, 16]], 4), 'tonemapped at the exposure', 0.006)
+  near(
+    seen.light,
+    blend(
+      [
+        [4, 1],
+        [0.25, 16],
+      ],
+      4,
+    ),
+    'tonemapped at the exposure',
+    0.006,
+  )
 })
 
 test('the open sky’s direction, with the bent normal, is its neighbours’ weighed sum; without it the pixel’s own', () => {
@@ -185,25 +251,66 @@ test('the light reads no neighbour past its own footprint, though the occlusion�
 
 test('a neighbour whose normal lies half the half angle away weighs a quarter: (1 − angle / half angle)²', () => {
   const N = [Math.sin(0.5), Math.cos(0.5), 0]
-  const seen = filterField({ light: 1, occlusion: 0.9, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0, N })
-  near(seen.light, blend([[1, 1], [0.25, 16 * 0.25]], 1), 'sixteen neighbours at a quarter each', 0.01)
+  const seen = filterField(
+    { light: 1, occlusion: 0.9, frames: 0 },
+    { light: 0.25, occlusion: 0.5, frames: 0, N },
+  )
+  near(
+    seen.light,
+    blend(
+      [
+        [1, 1],
+        [0.25, 16 * 0.25],
+      ],
+      1,
+    ),
+    'sixteen neighbours at a quarter each',
+    0.01,
+  )
 })
 
 test('a young pixel’s rough specular is filtered with its light: the diffuse light over pi of a dark rough road, never left at its own one image', () => {
   const other = { light: 0.5, occlusion: 0.5, frames: 0, rough: 0.25 }
   // At its first image: its one sample and sixteen neighbours of one each, tonemapped as its light.
   const first = filterField({ light: 1, occlusion: 0.9, frames: 0, rough: 0.5 }, other)
-  near(first.rough, blend([[0.5, 1], [0.25, 16]], 1), 'its first image', 0.01)
+  near(
+    first.rough,
+    blend(
+      [
+        [0.5, 1],
+        [0.25, 16],
+      ],
+      1,
+    ),
+    'its first image',
+    0.01,
+  )
   // With two images of its own: its three samples against six neighbours at (1 − 2 / 8)² each, tonemapped at three quarters.
   const young = filterField({ light: 1, occlusion: 0.9, frames: 2, rough: 0.5 }, other)
-  near(young.rough, blend([[0.5, 3], [0.25, 6 * 0.5625]], 0.75), 'two images of its own', 0.01)
+  near(
+    young.rough,
+    blend(
+      [
+        [0.5, 3],
+        [0.25, 6 * 0.5625],
+      ],
+      0.75,
+    ),
+    'two images of its own',
+    0.01,
+  )
 })
 
 test('a tap that lands left of the image’s first column is off the image, not folded onto it', () => {
   // A probe tile of 32: one tap 20.96 pixels left of the pixel (20, 20), at −0.46 once rounded to its texel; the others far off the image.
-  const seen = filterField({ light: 1, occlusion: 0.9, frames: 0 }, { light: 0.25, occlusion: 0.5, frames: 0 }, undefined, {
-    tile: 32,
-    tap: (k) => (k === 0 ? [-20.96 / 32, 0] : [-1.5, 0]),
-  })
+  const seen = filterField(
+    { light: 1, occlusion: 0.9, frames: 0 },
+    { light: 0.25, occlusion: 0.5, frames: 0 },
+    undefined,
+    {
+      tile: 32,
+      tap: (k) => (k === 0 ? [-20.96 / 32, 0] : [-1.5, 0]),
+    },
+  )
   near(seen.light, 1, 'no neighbour: its own light', 0.01)
 })

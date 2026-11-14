@@ -92,10 +92,7 @@ test('a dynamic pixel’s histories are read where its vector carries its centre
     'the hit: carried by the same motion',
   )
   // No reading of the jitter beside `stillPast`'s.
-  assert.equal(
-    wgslModule(REFLECTION_TEMPORAL_WGSL).match(/reflectionView\.jitter/g)?.length,
-    1,
-  )
+  assert.equal(wgslModule(REFLECTION_TEMPORAL_WGSL).match(/reflectionView\.jitter/g)?.length, 1)
 })
 
 test('a still view reads its history at the pixel’s centre whatever the jitter of either image', () => {

@@ -23,7 +23,9 @@ const read = (camera: number[], image: number[], bend: number[], facing: number)
   shaderRun<{ temporalCurvedRead: (...args: unknown[]) => Curved }>(
     wgslModule(REFLECTION_TEMPORAL_WGSL),
     ['temporalCurvedRead'],
-    { reflectionView: { jitter: [0, 0, 0, 0], radiance: [...SIZE, 0, 0], ...lastViewAt([0, 0, 0]) } },
+    {
+      reflectionView: { jitter: [0, 0, 0, 0], radiance: [...SIZE, 0, 0], ...lastViewAt([0, 0, 0]) },
+    },
   ).temporalCurvedRead(camera, image, bend, facing)
 
 /** A mirror's point 8 m down the last view, seen now from an eye 23 mm right of the last one (a walking image at 60 Hz), its hit 30 m
@@ -91,7 +93,11 @@ test('a curved mirror’s read holds the images that keep it within half a pixel
 
 /** The mirror's neighbours as the tests write them: its point `P0` at the pixel (32, 16) seen from `V0`, and, for each neighbour,
  *  its point and its lobe's normal (`side`), the base normal `base` beside it. */
-function mirrorOf(side: (at: number[]) => { point: number[]; normal: number[] }, hit = 20, base?: number[]) {
+function mirrorOf(
+  side: (at: number[]) => { point: number[]; normal: number[] },
+  hit = 20,
+  base?: number[],
+) {
   const centre = side([32, 16])
   return shaderRun<{
     temporalBendAlong: (...args: unknown[]) => number[]
@@ -119,14 +125,20 @@ test('a mirror’s power along each axis is 2 · its curvature · the hit, its l
     at[0]! < 32 ? { point: [(at[0]! - 32) * 0.01, 0, 2], normal: [0, 0, 1] } : sphere(at)
   near(mirrorOf(half).bend[0]!, 0, 'the side nearer flat')
   // A coated flat panel whose base normal lies 3e-4 rad off its coat's: its coats agree, flat, though the base would read a power.
-  const coated = (at: number[]) => ({ point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2], normal: [0, 0, 1] })
+  const coated = (at: number[]) => ({
+    point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2],
+    normal: [0, 0, 1],
+  })
   assert.deepEqual(mirrorOf(coated, 20, unit([3e-4, 0, 1])).bend.map(Math.abs), [0, 0])
 })
 
 test('the plane a mirror’s hit’s texels are held to is its geometry’s, the neighbours’ points’, whatever its normal map turns', () => {
   // A floor's points, its lobe's normal 10° off by a ripple: the plane's normal is the floor's.
   const tilt = unit([Math.sin(0.17), 0, Math.cos(0.17)])
-  const rippled = (at: number[]) => ({ point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2], normal: tilt })
+  const rippled = (at: number[]) => ({
+    point: [(at[0]! - 32) * 0.01, (at[1]! - 16) * 0.01, 2],
+    normal: tilt,
+  })
   const { normal } = mirrorOf(rippled)
   normal.forEach((v, k) => near(v, [0, 0, 1][k]!, 'the floor’s normal'))
 })

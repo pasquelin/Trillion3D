@@ -26,7 +26,10 @@ test('a sun is written as the direction toward it and the tangent of its angular
   assert.deepEqual([...penumbra.suns.subarray(0, 3)], [-0, 1, -0])
   assert.ok(Math.abs(penumbra.suns[3]! - Math.tan(0.00642)) < 1e-9)
   assert.equal(penumbra.occluders, 1, 'their distances past the suns’ one layer')
-  assert.ok(penumbra.suns.subarray(4).every((v) => v === 0), 'nothing for the local light')
+  assert.ok(
+    penumbra.suns.subarray(4).every((v) => v === 0),
+    'nothing for the local light',
+  )
 })
 
 test('a sun of no disk is written as none, the others as they are', () => {

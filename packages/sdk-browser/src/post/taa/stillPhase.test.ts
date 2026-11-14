@@ -113,7 +113,12 @@ const verdictOf = (
   motion: (t: number[]) => number[] = () => [0, 0, known ? 1 : 0],
 ) =>
   shaderRun<Verdict>(PROGRAM, ['standsStill'], {
-    view: { params, viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE], layers, render: [64, 64, 1 / 64, 1 / 64] },
+    view: {
+      params,
+      viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE],
+      layers,
+      render: [64, 64, 1 / 64, 1 / 64],
+    },
     layerMotionAt: motion,
   }).standsStill
 /** The vector a history follows that slides it `px` of its pixels an image along `axis`. */
@@ -176,12 +181,16 @@ test('a quad under a pane that covers one of its texels stands where the pane dr
   const DRAWN = [1, 0, 1, 0]
   const GLASS = [0.36, 0.39, 0.43, 1]
   // The quad (3, 4) on the grid of 2 × 2: its texels (6, 8) to (7, 9); the pane over (7, 9) alone, the mullion the rest.
-  const at = (t: number[], drawn: number[]) => (t[0] === 7 && t[1] === 9 ? [...drawn, 1] : [0, 0, 0])
+  const at = (t: number[], drawn: number[]) =>
+    t[0] === 7 && t[1] === 9 ? [...drawn, 1] : [0, 0, 0]
   const verdict = (drawn: number[]) =>
     verdictOf([0, 0, 0, 0], DRAWN, false, (t) => at(t, drawn))(0, followed(), [3, 4], GLASS)
   assert.equal(verdict([0, 0]), true, 'the pane stands')
   // Its own motion past the still slide, either way along either axis: it moves over a still scene.
-  for (const drawn of [[sliding(1.1 * STILL_SLIDE, 0)[0], 0], [0, -sliding(1.1 * STILL_SLIDE, 1)[1]]])
+  for (const drawn of [
+    [sliding(1.1 * STILL_SLIDE, 0)[0], 0],
+    [0, -sliding(1.1 * STILL_SLIDE, 1)[1]],
+  ])
     assert.equal(verdict(drawn), false, `the pane drew ${drawn}`)
   assert.equal(verdict([sliding(0.9 * STILL_SLIDE, 0)[0], 0]), true, 'under the slide')
   // No texel drew a known motion: a layer of none known over the quad moves, as before.

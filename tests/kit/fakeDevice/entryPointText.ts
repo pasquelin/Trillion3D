@@ -30,7 +30,11 @@ function signature(code: string, entry: string) {
   const result = code.slice(params.past, code.indexOf('{', params.past)).trim()
   const returns = /->\s*(?:@\w+(?:\([^)]*\))?\s*)*([\w<>,\s]+)$/.exec(result)
   const start = Math.max(code.lastIndexOf('}', found.index), code.lastIndexOf(';', found.index))
-  return { params: params.body, returns: returns?.[1].trim(), head: code.slice(start + 1, found.index) }
+  return {
+    params: params.body,
+    returns: returns?.[1].trim(),
+    head: code.slice(start + 1, found.index),
+  }
 }
 
 /** The members' text of struct `name` in `code`, none where it declares no such struct. */
@@ -45,12 +49,15 @@ export function vertexOutputs(code: string, entry: string) {
   const returns = signature(code, entry)?.returns
   if (!returns) return 0
   const members = structBody(code, returns)
-  const clip = /@builtin\(\s*clip_distances\s*\)\s*\w+\s*:\s*array<\s*f32\s*,\s*(\d+)u?\s*>/.exec(members)
+  const clip = /@builtin\(\s*clip_distances\s*\)\s*\w+\s*:\s*array<\s*f32\s*,\s*(\d+)u?\s*>/.exec(
+    members,
+  )
   return count(members, /@location\(/g) + (clip ? Math.ceil(Number(clip[1]) / 4) : 0)
 }
 
 /** The fragment stage's built-in inputs each of which takes the place of an inter-stage variable. */
-const COUNTED_BUILTINS = /@builtin\(\s*(?:front_facing|sample_index|sample_mask|primitive_index)\s*\)/g
+const COUNTED_BUILTINS =
+  /@builtin\(\s*(?:front_facing|sample_index|sample_mask|primitive_index)\s*\)/g
 
 /** The inter-stage variables fragment entry point `entry` takes: the locations of its parameters and of
  *  the structures they are, and the built-ins that count as one (`COUNTED_BUILTINS`). */
@@ -81,6 +88,9 @@ export function workgroupSize(code: string, entry: string, constants: Record<str
   const head = signature(code, entry)?.head
   const size = head && /@workgroup_size\(([^)]*)\)/.exec(head)
   if (!size) return undefined
-  const args = size[1].split(',').map((arg) => arg.trim()).filter(Boolean)
+  const args = size[1]
+    .split(',')
+    .map((arg) => arg.trim())
+    .filter(Boolean)
   return [0, 1, 2].map((k) => (k < args.length ? valueOf(code, args[k], constants) : 1))
 }

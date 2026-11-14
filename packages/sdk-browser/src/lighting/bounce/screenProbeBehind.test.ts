@@ -55,7 +55,12 @@ const SP = {
 
 /** The weight functions over the four probes `probes` of the tile (0, 0)'s corners, the old ones beside them. */
 function weighing(probes: number[][]) {
-  const corner = (tile: number[]) => ({ P: probes[(tile[0]! + 2 * tile[1]!) % 4], depth: 10, N: [0, 0, 1], speed: 0 })
+  const corner = (tile: number[]) => ({
+    P: probes[(tile[0]! + 2 * tile[1]!) % 4],
+    depth: 10,
+    N: [0, 0, 1],
+    speed: 0,
+  })
   return shaderRun<{
     spInterpolation: Weigh
     spInterpolationOld: Weigh
@@ -96,7 +101,10 @@ test('the wheel’s probe behind the face weighs 2^-9 where it weighed half: the
   assert.ok(near(seen.w[1]! / none.w[1]!, PAST_A_HUNDREDTH), `${seen.w[1]! / none.w[1]!}`)
   for (const k of [0, 2, 3]) assert.equal(seen.w[k], none.w[k], 'the face’s own: as before')
   const share = seen.w[1]! / seen.w.reduce((a, b) => a + b, 0)
-  assert.ok(share < 1 / 256, `the wheel's share ${share}: no light of it, nor a test of the lone probe`)
+  assert.ok(
+    share < 1 / 256,
+    `the wheel's share ${share}: no light of it, nor a test of the lone probe`,
+  )
   // The gentler plane's weights, which a pixel falls back to where the first leave none, and the place's: as before.
   assert.deepEqual(seen.fallback, none.fallback)
   assert.deepEqual(seen.near, none.near)
@@ -107,25 +115,50 @@ test('the wheel’s probe behind the face weighs 2^-9 where it weighed half: the
 
 test('a probe in front of the pixel’s surface, on it or behind it within the tolerance weighs as before, bit for bit', () => {
   // A pixel of the wheel reads the face's probe in front of it: as before.
-  const wheel = weightsOf(WHEEL, FACING, 47.47, FACING, [[0.9, 0.4, -47.47], FACE, [0.5, 0, -47.47], [1.2, 0, -47.47]])
+  const wheel = weightsOf(WHEEL, FACING, 47.47, FACING, [
+    [0.9, 0.4, -47.47],
+    FACE,
+    [0.5, 0, -47.47],
+    [1.2, 0, -47.47],
+  ])
   assert.deepEqual(wheel.seen, wheel.none, 'the face’s probe for a pixel of the wheel')
   // A floor's pixel, the eye above it, and a wall standing on the floor 40 cm over it: a concave edge.
   const floor = [0, -5, -47]
-  const wall = weightsOf(floor, UP, 47, UP, [[0.3, -5, -47.5], [0.2, -4.6, -47.6], [0.5, -5, -47.3], [0.8, -5, -46.8]])
+  const wall = weightsOf(floor, UP, 47, UP, [
+    [0.3, -5, -47.5],
+    [0.2, -4.6, -47.6],
+    [0.5, -5, -47.3],
+    [0.8, -5, -46.8],
+  ])
   assert.deepEqual(wall.seen, wall.none, 'the wall over the floor')
   // A body rounded away 19 cm at 47 m, four tenths of a hundredth of the depth: within the tolerance.
-  const rounded = weightsOf(floor, UP, 47, UP, [[0.3, -5, -47.5], [0.5, -5.19, -47.2], [0.5, -5, -47.3], [0.8, -5, -46.8]])
+  const rounded = weightsOf(floor, UP, 47, UP, [
+    [0.3, -5, -47.5],
+    [0.5, -5.19, -47.2],
+    [0.5, -5, -47.3],
+    [0.8, -5, -46.8],
+  ])
   assert.deepEqual(rounded.seen, rounded.none, 'gently rounded')
   // A relief-mapped face: its own probes off the shading plane, on the image's — the first 2 m aside, 1.8 hundredths of the depth behind the
   // shading plane, the second 2 m the other way, in front of it.
-  const relief = weightsOf(FACE, RELIEF, 47, FACING, [[-1.5, 0.4, -47], [2.5, 0.4, -47], [0.5, 0, -47], [2.5, 0, -47]])
+  const relief = weightsOf(FACE, RELIEF, 47, FACING, [
+    [-1.5, 0.4, -47],
+    [2.5, 0.4, -47],
+    [0.5, 0, -47],
+    [2.5, 0, -47],
+  ])
   assert.deepEqual(relief.seen, relief.none, 'the relief map’s own probes')
   assert.ok(relief.none.w[0]! < relief.none.w[2]!, 'which the shading plane weighs less, as before')
 })
 
 test('a probe behind a convex edge, past the tolerance, weighs less as the wheel’s: the top of a box, its front face 47 cm down', () => {
   const top = [0, -5, -47]
-  const { seen, none } = weightsOf(top, UP, 47, UP, [[0.3, -5, -47.5], [0, -5.47, -46.9], [0.5, -5, -47.3], [0.8, -5, -46.8]])
+  const { seen, none } = weightsOf(top, UP, 47, UP, [
+    [0.3, -5, -47.5],
+    [0, -5.47, -46.9],
+    [0.5, -5, -47.3],
+    [0.8, -5, -46.8],
+  ])
   assert.ok(near(seen.w[1]! / none.w[1]!, PAST_A_HUNDREDTH))
 })
 
@@ -173,7 +206,12 @@ test('the pick reads the image’s normal turned to the eye for every probe it w
       sp: SP,
       spInterpolation: (...args: unknown[]) => {
         asked.push(args[6])
-        return { w: [0.004, 0.5, 0.5, 0.5], fallback: [1, 1, 1, 1], near: [1, 1, 1, 1], tile: [0, 0] }
+        return {
+          w: [0.004, 0.5, 0.5, 0.5],
+          fallback: [1, 1, 1, 1],
+          near: [1, 1, 1, 1],
+          tile: [0, 0],
+        }
       },
       spAdaptiveCorner: (...args: unknown[]) => {
         asked.push(args[5])
@@ -185,14 +223,32 @@ test('the pick reads the image’s normal turned to the eye for every probe it w
       },
     },
   )
-  const s = { lit: true, P: FACE, N: RELIEF, z: 1 / 47, hair: false, foliage: false, backface: false }
+  const s = {
+    lit: true,
+    P: FACE,
+    N: RELIEF,
+    z: 1 / 47,
+    hair: false,
+    foliage: false,
+    backface: false,
+  }
   run.spPickProbes([10, 8], [0, 0], s, 47)
   // The uniform corners' weights and the corner under the minimum's adaptive search, both by the image's normal.
-  assert.deepEqual(asked, [[0, 0, 1], [0, 0, 1]])
+  assert.deepEqual(asked, [
+    [0, 0, 1],
+    [0, 0, 1],
+  ])
   assert.equal(looked.count, 1, 'made once for the pixel')
   asked.length = 0
   run.spPickProbes([10, 8], [0, 0], { ...s, foliage: true }, 47)
-  assert.deepEqual(asked, [[0, 0, 0], [0, 0, 0]], 'a sheet’s: none')
+  assert.deepEqual(
+    asked,
+    [
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+    'a sheet’s: none',
+  )
   assert.equal(looked.count, 1, 'not looked for')
 })
 

@@ -13,7 +13,7 @@ const program = spatialFilterShader(4, [4, 2])
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
  *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */
 const PIXEL = 0.005
-const pointAt = (at: number[], z: number) => [at[0]! * PIXEL / z, at[1]! * PIXEL / z, -1 / z]
+const pointAt = (at: number[], z: number) => [(at[0]! * PIXEL) / z, (at[1]! * PIXEL) / z, -1 / z]
 
 type Screen = (x: number) => number
 /** The face at 10 m to pixel 19, a surface 15 cm behind it from pixel 20 on: a step of 1.5 % of the depth. */
@@ -22,7 +22,10 @@ const flat: Screen = () => 10
 /** The face turning away to the same 15 cm behind at the neighbour: a centimetre a pixel from pixel 10 on. */
 const ramp: Screen = (x) => 10 + Math.max(0, Math.min(x, 25) - 10) / 100
 /** The sky at pixels 15 and 16. */
-const holed = (screen: Screen): Screen => (x) => (x >= 15 && x < 17 ? 0 : screen(x))
+const holed =
+  (screen: Screen): Screen =>
+  (x) =>
+    x >= 15 && x < 17 ? 0 : screen(x)
 
 /** The probe at pixel (10, 8) on the face, and its neighbour, the uniform probe of tile (1, 0) at pixel (25, 8), `depth` metres away;
  *  both facing the eye along +z. */
@@ -60,7 +63,10 @@ function weight(screen: Screen, depth: number, path: 'surface' | 'angle' = 'surf
   const neighbour = probeAt(NEIGHBOUR_AT, depth)
   const surface = path === 'surface'
   // The pair's weight, made once for the two probes (`spPairOf`), then the texel's.
-  const pair = [...neighbour.P, run.spPairWeight(own, OWN_AT, neighbour, NEIGHBOUR_AT, surface, surface)]
+  const pair = [
+    ...neighbour.P,
+    run.spPairWeight(own, OWN_AT, neighbour, NEIGHBOUR_AT, surface, surface),
+  ]
   return run.spGatherNeighbour([1, 0], [0, 0], own, [0, 0, 1], 100, surface, pair).light[3]!
 }
 
@@ -88,6 +94,12 @@ test('a probe that does not move weighs its neighbours by the angle to their hit
 })
 
 test('the pair of two probes is weighed from their own pixels, and each texel reads its pair', () => {
-  assert.match(program, /spPairWeight\(own,spPixelOf\(atlas\),probe,spPixelOf\(neighbour\),relax,moving&&!own\.foliage\)/)
-  assert.match(program, /spGatherNeighbour\(vec2i\(tile\)\+SP_NEIGHBOUR_OFFSETS\[k\],t,probe,direction,ownHit,relax,spPairs\[row\+k\]\)/)
+  assert.match(
+    program,
+    /spPairWeight\(own,spPixelOf\(atlas\),probe,spPixelOf\(neighbour\),relax,moving&&!own\.foliage\)/,
+  )
+  assert.match(
+    program,
+    /spGatherNeighbour\(vec2i\(tile\)\+SP_NEIGHBOUR_OFFSETS\[k\],t,probe,direction,ownHit,relax,spPairs\[row\+k\]\)/,
+  )
 })

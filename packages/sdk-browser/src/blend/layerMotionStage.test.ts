@@ -17,7 +17,10 @@ const CLOUDS = { clouds: true, fog: true }
 
 test("the blend program's motion pass takes each point's place in the last image from its own vertex stage, at the item's placement", () => {
   const text = blendShader({}, { stage: transmitWgsl({}, false) })
-  assert.match(text, /@vertex fn vsMoved\(@builtin\(vertex_index\) vertexIndex:u32,@builtin\(instance_index\) instance:u32\)->VSMoved\{/)
+  assert.match(
+    text,
+    /@vertex fn vsMoved\(@builtin\(vertex_index\) vertexIndex:u32,@builtin\(instance_index\) instance:u32\)->VSMoved\{/,
+  )
   assert.ok(
     text.includes(
       `return vsMovedOf(out,layerBefore(select(it.placement,${NO_PLACEMENT}u,it.deform!=0u||it.wpo!=0u),out.view));`,
@@ -66,12 +69,23 @@ test('the motion read is one uniform and two pose tables, no storage buffer, no 
     ),
   )
   assert.doesNotMatch(text, /var<storage/)
-  assert.match(text, new RegExp(`@binding\\(${LAYER_MOTION_BINDINGS.worlds}\\) var worlds:texture_2d_array<u32>`))
-  assert.match(text, new RegExp(`@binding\\(${LAYER_MOTION_BINDINGS.previous}\\) var previous:texture_2d_array<u32>`))
+  assert.match(
+    text,
+    new RegExp(`@binding\\(${LAYER_MOTION_BINDINGS.worlds}\\) var worlds:texture_2d_array<u32>`),
+  )
+  assert.match(
+    text,
+    new RegExp(
+      `@binding\\(${LAYER_MOTION_BINDINGS.previous}\\) var previous:texture_2d_array<u32>`,
+    ),
+  )
 })
 
 test('a program that sorts its layers per pixel holds no motion vertex stage nor its interpolants', () => {
-  const sorted = blendShader({}, { oit: true, stage: transmitWgsl({}, false, undefined, undefined, false, undefined, true) })
+  const sorted = blendShader(
+    {},
+    { oit: true, stage: transmitWgsl({}, false, undefined, undefined, false, undefined, true) },
+  )
   for (const gone of ['vsMoved', 'VSMoved', 'layerBefore', 'layerMotionView'])
     assert.ok(!sorted.includes(gone), gone)
 })

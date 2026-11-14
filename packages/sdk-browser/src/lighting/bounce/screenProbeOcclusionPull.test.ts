@@ -7,7 +7,13 @@ import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
 /** A pixel whose history held the occlusion `held` (the open sky straight up), its counts whole, under a box of mean `mean` and deviation
  *  `deviation`, its own sample `sample`. */
-const pulled = (held: number, mean: number, deviation: number, sample = mean, occlusionFrames = LONGEST) =>
+const pulled = (
+  held: number,
+  mean: number,
+  deviation: number,
+  sample = mean,
+  occlusionFrames = LONGEST,
+) =>
   temporalPixel({
     fresh: [1, 1, 1, 0.01],
     occlusion: [0, 1, 0, sample],
@@ -15,13 +21,21 @@ const pulled = (held: number, mean: number, deviation: number, sample = mean, oc
       [0, 1, 0, mean],
       [deviation, deviation, deviation, deviation],
     ],
-    kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, held], counts: [LONGEST, 0, occlusionFrames] },
+    kept: {
+      light: [0.5, 0.5, 0.5],
+      occlusion: [0, 1, 0, held],
+      counts: [LONGEST, 0, occlusionFrames],
+    },
   })
 
 test('a history the clamp pulled far from where it stood counts no image: the dark trail of a foot on a lit floor is young, and filtered', () => {
   const trail = pulled(0.1, 0.8, 0.05)
   assert.equal(trail.frames, LONGEST, 'the light settled')
-  assert.equal(trail.occlusionFrames, 0, 'the occlusion pulled 0.65 by a box of 0.05: none of its images left')
+  assert.equal(
+    trail.occlusionFrames,
+    0,
+    'the occlusion pulled 0.65 by a box of 0.05: none of its images left',
+  )
   assert.ok(trail.aside, 'set aside for the filter')
 })
 

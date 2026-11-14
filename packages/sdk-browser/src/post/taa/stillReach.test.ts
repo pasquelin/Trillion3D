@@ -84,8 +84,14 @@ test('an image where something moves under a camera that stood tells the pass th
   const filled = taaHistoryImages(temporal.frame, 64, 64),
     forgotten = taaForgettingImages(temporal.frame, 64, 64)
   assert.ok(forgotten < reaches.length, `${forgotten} images to forget`)
-  assert.ok(reaches.slice(0, filled).every((reach) => reach === 0), 'none until a history fills')
-  assert.ok(reaches.every((reach, i) => i === 0 || reach >= reaches[i - 1]), 'growing')
+  assert.ok(
+    reaches.slice(0, filled).every((reach) => reach === 0),
+    'none until a history fills',
+  )
+  assert.ok(
+    reaches.every((reach, i) => i === 0 || reach >= reaches[i - 1]),
+    'growing',
+  )
   assert.equal(reaches.at(-1), STILL_HISTORIES - 1, 'whole once a history forgot the view before')
   // Nothing moves: the view of a still image, held once whole, is told none.
   selection.posesMoving = false

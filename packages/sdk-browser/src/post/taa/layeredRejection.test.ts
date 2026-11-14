@@ -43,9 +43,15 @@ test('the clamp is lifted no further than the complement of that share', () => {
 test('the rejection reads them where the layers drew a motion apart, its histories along the vector followed, each read in a branch the uniform holds: an image whose layers motion is not followed evaluates none of them', () => {
   for (const half of [false, true]) {
     const text = wgslSource(rejectShadingShader('rgba8unorm', half))
-    assert.match(text, /let followed=followedVector\(closest\[r\]\);\s*back\[r\]=historyPlace\(c,followed\.vector\);/)
+    assert.match(
+      text,
+      /let followed=followedVector\(closest\[r\]\);\s*back\[r\]=historyPlace\(c,followed\.vector\);/,
+    )
     // The share, measured only under the uniform's word and where the layer is astray.
-    assert.match(text, /if\(view\.layers\.x!=0\.0&&followed\.astray&&!isAnimated\(word\[r\]\)\)\{astray\[r\]=/)
+    assert.match(
+      text,
+      /if\(view\.layers\.x!=0\.0&&followed\.astray&&!isAnimated\(word\[r\]\)\)\{astray\[r\]=/,
+    )
     // The layered input: a loop the uniform holds, never a select that evaluates both sides.
     assert.match(
       text,
@@ -53,7 +59,10 @@ test('the rejection reads them where the layers drew a motion apart, its histori
     )
     assert.doesNotMatch(text, /select\([^;]*layeredInput/)
     // The lift: the same.
-    assert.match(text, /if\(view\.layers\.x!=0\.0&&astray\[r\]>0\.0\)\{lift=layeredLift\(lift,astray\[r\]\);\}/)
+    assert.match(
+      text,
+      /if\(view\.layers\.x!=0\.0&&astray\[r\]>0\.0\)\{lift=layeredLift\(lift,astray\[r\]\);\}/,
+    )
     assert.doesNotMatch(text, /layeredLift\(select\(/)
     // Called nowhere else.
     assert.equal(text.match(/layeredInput\(/g)!.length, 2, 'declared and called once')

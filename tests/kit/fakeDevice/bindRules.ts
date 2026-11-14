@@ -175,7 +175,13 @@ const written = (stages: readonly (Stage | undefined)[]) =>
  * make (`autoLayoutGroups`), which the device counts against its `limits` as it counts a layout it is handed (`checkPipelineLayout`).
  */
 export function checkPipelineShaders(
-  descriptor: { label?: string; layout?: unknown; vertex?: Stage; fragment?: Stage; compute?: Stage },
+  descriptor: {
+    label?: string
+    layout?: unknown
+    vertex?: Stage
+    fragment?: Stage
+    compute?: Stage
+  },
   limits?: Record<string, number>,
 ) {
   const stages = written([descriptor.vertex, descriptor.fragment, descriptor.compute])
@@ -185,7 +191,10 @@ export function checkPipelineShaders(
     | undefined
   if (layout === 'auto') {
     const bindGroupLayouts = autoLayoutGroups(stages) as unknown as GPUBindGroupLayout[]
-    return checkPipelineLayout({ label: `auto ${descriptor.label ?? ''}`, bindGroupLayouts }, limits)
+    return checkPipelineLayout(
+      { label: `auto ${descriptor.label ?? ''}`, bindGroupLayouts },
+      limits,
+    )
   }
   if (!layout || typeof layout === 'string' || !layout.bindGroupLayouts) return
   const groups = [...layout.bindGroupLayouts].map((group) =>

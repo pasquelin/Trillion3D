@@ -255,7 +255,10 @@ test('the rejection’s analysis stages are worked out only while a view shows t
     // call the view adds, and both stages keep the zeros WGSL declares them with, where the view's
     // run of the same texels writes some.
     assert.equal(onMinima - minima, LANE_ROWS_GUARANTEED, `the plain stage at ${x}, ${row}`)
-    assert.ok([...off.plain, ...off.raw].every((value) => value === 0), 'not worked out')
+    assert.ok(
+      [...off.plain, ...off.raw].every((value) => value === 0),
+      'not worked out',
+    )
     assert.ok(
       on.raw.some((value) => value > 0) || on.plain.some((value) => value > 0),
       'worked out',

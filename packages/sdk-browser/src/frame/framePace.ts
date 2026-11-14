@@ -432,12 +432,7 @@ function repace(p: FramePace, now: number) {
   // refresh: its images keep the delay their work gives them, one spike moving nothing. One whose
   // images slipped (`slipped`) is not on time: it takes the schedule its costs hold, every refresh
   // a refresh later among them.
-  if (
-    p.spacing === 1 &&
-    !p.late &&
-    !(frames.sums[SLIP] > 0) &&
-    (late === 0 || fit.spacing <= 1)
-  )
+  if (p.spacing === 1 && !p.late && !(frames.sums[SLIP] > 0) && (late === 0 || fit.spacing <= 1))
     return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).

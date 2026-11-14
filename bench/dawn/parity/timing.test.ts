@@ -58,7 +58,11 @@ test('the reference’s per-cell file gives its cells; one its parser could not 
   const file = written({
     map: 't1a',
     cells: {
-      home_still: { gpuMs: { mean: 30, p50: 29, p95: 40, max: 50 }, families: { taa: 12 }, images: 170 },
+      home_still: {
+        gpuMs: { mean: 30, p50: 29, p95: 40, max: 50 },
+        families: { taa: 12 },
+        images: 170,
+      },
       street_still: { error: '3 of 180 images in the CSV' },
     },
   })

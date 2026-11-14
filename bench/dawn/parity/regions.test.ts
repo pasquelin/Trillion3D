@@ -34,7 +34,12 @@ test('a move is the largest channel’s, counted over 8 and over 16 levels, alph
   b.rgba[15] = 0 // alpha of the last pixel: not read
   const all = change(a, b, regionMask(4, 1, null))
   assert.deepEqual(all, { pixels: 4, over8: 0.5, over16: 0.25, mean: (9 + 17 + 8) / 4 })
-  assert.deepEqual(change(a, b, regionMask(4, 1, [2, 0, 4, 1])), { pixels: 2, over8: 0, over16: 0, mean: 4 })
+  assert.deepEqual(change(a, b, regionMask(4, 1, [2, 0, 4, 1])), {
+    pixels: 2,
+    over8: 0,
+    over16: 0,
+    mean: 4,
+  })
   assert.throws(() => change(a, grey(2, 2, 0), regionMask(4, 1, null)), /BENCH_PARITY_SIZE/)
 })
 

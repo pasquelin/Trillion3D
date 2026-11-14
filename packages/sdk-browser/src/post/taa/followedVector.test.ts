@@ -56,7 +56,11 @@ function followedIn(scene: Scene) {
 }
 
 /** `names` of the text `program` over `scene`, the vectors' encoder beside them. */
-function runIn<T extends Pick<Run, 'encodeVector'>>(scene: Scene, program: string, names: string[]) {
+function runIn<T extends Pick<Run, 'encodeVector'>>(
+  scene: Scene,
+  program: string,
+  names: string[],
+) {
   const state: { run?: T } = {}
   const load = (texture: object, c: number[]) => {
     const [x, y] = c
@@ -70,28 +74,24 @@ function runIn<T extends Pick<Run, 'encodeVector'>>(scene: Scene, program: strin
     throw new Error('a texture the helper does not bind')
   }
   const size = scene.grid ?? W
-  state.run = shaderRun<T>(
-    program,
-    [...names, 'encodeVector'],
-    {
-      view: {
-        layers: scene.layers,
-        render: [size, size, 1 / size, 1 / size],
-        analysisGrid: [size, size, 1 / size, 1 / size],
-        resurrection: [0, 0, 0, 0],
-      },
-      depth: DEPTH,
-      nearestSampler: {},
-      marks: MARKS,
-      vectors: VECTORS,
-      current: CURRENT,
-      translucency: TRANSLUCENCY,
-      layerMotion: LAYER_MOTION,
-      distortionOffsets: DISTORTION,
-      textureLoad: (texture: object, c: number[]) => load(texture, c),
-      textureDimensions: () => [size, size],
+  state.run = shaderRun<T>(program, [...names, 'encodeVector'], {
+    view: {
+      layers: scene.layers,
+      render: [size, size, 1 / size, 1 / size],
+      analysisGrid: [size, size, 1 / size, 1 / size],
+      resurrection: [0, 0, 0, 0],
     },
-  )
+    depth: DEPTH,
+    nearestSampler: {},
+    marks: MARKS,
+    vectors: VECTORS,
+    current: CURRENT,
+    translucency: TRANSLUCENCY,
+    layerMotion: LAYER_MOTION,
+    distortionOffsets: DISTORTION,
+    textureLoad: (texture: object, c: number[]) => load(texture, c),
+    textureDimensions: () => [size, size],
+  })
   return state.run
 }
 
@@ -153,11 +153,21 @@ test("a cabin moving 8 pixels an image over a still background is followed where
   const holding = { layersAt: () => [0.64, 0.64, 0.64, 1], composedAt: () => [0.68, 0.68, 0.68] }
   const faint = { layersAt: () => [0.04, 0.04, 0.04, 1], composedAt: () => [0.68, 0.68, 0.68] }
   const cabin = (x: number, y: number) => (x === 7 && y === 7 ? [8, 0, 0, 0] : NONE())
-  const held = followedIn({ layers: [1, 0, 0, 0], vectorAt: () => [0, 0], motionAt: cabin, ...holding })
+  const held = followedIn({
+    layers: [1, 0, 0, 0],
+    vectorAt: () => [0, 0],
+    motionAt: cabin,
+    ...holding,
+  })
   const followed = held.followedVector([7, 7])
   close(followed.vector, device([8, 0]), "the cabin's own motion")
   assert.deepEqual([followed.layered, followed.astray], [true, false])
-  const thin = followedIn({ layers: [1, 0, 0, 0], vectorAt: () => [0, 0], motionAt: cabin, ...faint })
+  const thin = followedIn({
+    layers: [1, 0, 0, 0],
+    vectorAt: () => [0, 0],
+    motionAt: cabin,
+    ...faint,
+  })
   const through = thin.followedVector([7, 7])
   close(through.vector, thin.decodeVector(thin.encodeVector([0, 0])), "the background's")
   assert.deepEqual([through.layered, through.astray], [false, true])
@@ -186,7 +196,7 @@ test('where no layer drew a motion, a layer adding light there, the history keep
   assert.equal(moving.astray, false, 'never read sharp nor its clamp held')
 })
 
-test("a layer moving with the scene behind it is neither followed apart nor astray", () => {
+test('a layer moving with the scene behind it is neither followed apart nor astray', () => {
   const run = followedIn({
     layers: [1, 0, 0, 0],
     vectorAt: () => device([8, 0]),
@@ -249,7 +259,7 @@ test('the vector followed reads the translucency as its program reads it everywh
   assert.doesNotMatch(reduced, /loadHeld\(translucency,/)
 })
 
-test("a layer moving with the scene behind it at speed is not told apart by the half float its motion is stored in", () => {
+test('a layer moving with the scene behind it at speed is not told apart by the half float its motion is stored in', () => {
   // 40 render pixels an image: a half float holds the layer's motion to a 32nd of a pixel. The layer
   // one store step off the scene's motion moves with it; two pixels off, it moves apart. On a grid of
   // 128 texels, whose vectors' codec holds 40 pixels (about the grid's side): on the 16 of the other

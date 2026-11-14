@@ -153,7 +153,11 @@ function traceFaces(
   )
   writeBlock(device, t.blocks.frame, 0, frameFloats)
   writeFaceTrace(device, t, input, clouds, camera.inverseViewProj)
-  writeCloudFaces(facesFloats, first, cameras.map((each) => each.inverseViewProj))
+  writeCloudFaces(
+    facesFloats,
+    first,
+    cameras.map((each) => each.inverseViewProj),
+  )
   writeBlock(device, t.blocks.faces, 0, facesFloats)
   const traced = made.cloudTrace(key)
   const pipeline = traced.pipeline.get()
