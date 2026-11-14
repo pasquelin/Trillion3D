@@ -18,6 +18,7 @@ import { holdsWebgpuFrame, skipsWebgpuFrame } from './loop/interactiveFrame.ts'
 import { holdsImage, sendImage } from './loop/slot.ts'
 import { waitsForSlot } from './render/encoder.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
+import { NO_TIMING } from './scale/dynamicResolution.ts'
 import {
   createQueue,
   periodAt,
@@ -66,8 +67,8 @@ type Sim = {
    *  whether the phase is a frame's (its submit) or a tick's (its slot). */
   owed: number
   inFrame: boolean
-  /** The GPU times the timer has read and not yet handed over, and when each lands, ms. */
-  samples: { at: number; gpu: number }[]
+  /** The images whose GPU time the timer read and has not handed over, and when each lands, ms. */
+  samples: { at: number; frame: Shot }[]
   /** The images put on the canvas in the task under way. */
   handed: Shot[]
   vsyncs: Float64Array
@@ -146,7 +147,7 @@ function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
     frame.workAt = clock.at
     frame.workEnd = end
     frame.heldMs = clock.at - frame.cpuEnd
-    if (frame.sampled) s.samples.push({ at: end + periodAt(s.vsyncs, clock.task), gpu: frame.gpu })
+    if (frame.sampled) s.samples.push({ at: end + periodAt(s.vsyncs, clock.task), frame })
   }
   if (!took) return
   const shot = (name === 'own' ? frame : name) ?? clock.last
@@ -218,10 +219,13 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): 
   }
 }
 
-/** The GPU times landed by `at` ms handed to the pace, as the timer's samples are (`observe`). */
+/** The GPU times landed by `at` ms handed to the pace, as the timer's samples are (`observe`), each
+ *  with whether its image was drawn as one of the pace's paced frames. */
 function deliver(s: Sim, at: number) {
-  while (s.samples.length > 0 && s.samples[0].at <= at)
-    s.pacer.observe(s.samples.shift()!.gpu, 1, false)
+  while (s.samples.length > 0 && s.samples[0].at <= at) {
+    const { gpu, paced } = s.samples.shift()!.frame
+    s.pacer.observe(gpu, 1, false, NO_TIMING, NO_TIMING, paced)
+  }
 }
 
 /** The loop's animation frame of refresh `k` at timestamp `ts`, run once the main thread is free at
@@ -257,6 +261,7 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.after = pacer.presentsAfter
   shot.refresh = pacer.refreshMs
   shot.sampled = sampled(s, i)
+  shot.paced = pacer.paced
   s.shots.push(shot)
   // Its composition, for the display colour as the frame's own compose writes it: the display's
   // state once submitted (`displaySubmitted`), the canvas then no longer known to hold the image
