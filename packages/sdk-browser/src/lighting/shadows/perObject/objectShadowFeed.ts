@@ -9,6 +9,7 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import { shadowResolutionScaleOf } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { rootSource } from '../../../placement/hidden.ts'
 import { itemNode } from '../../../blend/items.ts'
+import { holdRanks } from '../../../placement/ranks/rankMap.ts'
 import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -172,6 +173,9 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
         found: { subjects, view },
       }),
     )
+    // The candidates name their roots by rank: a compaction of the ranks has them found again.
+    const made = h
+    holdRanks(rt.layout, 'objectShadowCasters', () => void (made.roots = undefined))
   }
   return h
 }
@@ -211,7 +215,7 @@ function findCandidates(
 
 /**
  * The casters of the cut: the roots whose blended surface asks its shadow or whose nodes switch the volumetric translucent shadow on,
- * found again when the roots, any node's switches or the blend items (the list, its count, a class move's park or move back) moved; of those, the ones whose node casts
+ * found again when the roots (the list, its count, a compaction of their ranks), any node's switches or the blend items (the list, its count, a class move's park or move back) moved; of those, the ones whose node casts
  * now, chosen each call from the two flags and, for a volumetric one, `volumetric` (`volumetricShadowsOn`), a compare per candidate,
  * and handed back as the same list while the choice stands.
  */
