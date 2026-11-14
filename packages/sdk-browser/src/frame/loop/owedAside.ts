@@ -12,6 +12,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { releaseSized, sizedTexture, type SizedTextureSpec } from '../../gpu/core/sizedTexture.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
+import { recomposeGraded } from '../io/displayRead.ts'
 import type { OwedImage } from './slot.ts'
 
 /** What the owed image is drawn into aside: drawn into, sampled by the present, copied into. Made
@@ -54,12 +55,8 @@ export function keepAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   // Past the device's texture edge: none, the owed image put on the canvas now as ever.
   if (!aside) return false
   const encoder = device.createCommandEncoder({ label: 'Trillion3D owed image aside' })
-  if (kept) {
-    const grade = rt.views.active.toneDrawn
-    if (grade) deferred!.toneLut.encode(encoder, grade.values, grade.rank)
-    else deferred!.toneLut.restore()
-    deferred!.recompose(encoder, aside.view, kept)
-  } else {
+  if (kept) recomposeGraded(deferred!, encoder, aside.view, kept, rt.views.active.toneDrawn)
+  else {
     const { width, height } = display
     encoder.copyTextureToTexture(
       { texture: display },
