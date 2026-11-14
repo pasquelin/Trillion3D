@@ -179,11 +179,20 @@ test('the temporal filter of the probes blends the last image’s probes on the 
     false,
   )
   const code = all.probeFilter!.code
-  assert.match(code, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return none;\}/)
-  assert.match(code, /if\(exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT\)\{/)
+  // Where the point stood in the last image is one function (`spHistoryTile`, #1598): none behind the eye or off that image, and each
+  // reader of the history gives none there.
+  assert.match(
+    code,
+    /fn spHistoryTile\(probe:SpProbe,pixel:vec2u\)->vec3f\{\n.*\n.*\n if\(clip\.w<=0\.0\)\{return vec3f\(0\.0\);\}\n.*\n if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return vec3f\(0\.0\);\}/,
+  )
+  assert.equal(code.split('let tile=spHistoryTile(probe,pixel);\n if(tile.z<=0.0){return none;}').length - 1, 2, 'both readers')
+  // The plane test is one function (`spHistoryOnPlane`), which both readers ask.
+  assert.match(code, /fn spHistoryOnPlane\(probe:SpProbe,neighbour:vec2u\)->bool\{[^}]*\}[^}]*return exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT;\n\}/)
+  assert.match(code, /if\(spHistoryOnPlane\(probe,neighbour\)\)\{/)
+  assert.match(code, /if\(!spHistoryOnPlane\(probe,neighbour\)\)\{continue;\}/)
   assert.match(code, /const SP_FILTER_PLANE_SCALE:f32=-10000;/)
   assert.match(code, /const SP_FILTER_MIN_WEIGHT:f32=0\.1;/)
-  assert.match(code, /var out=fresh;\n.*\n var images=1\.0;\n if\(probe\.depth>0\.0&&spFlag\(SP_FLAG_PROBE_TEMPORAL\)\)\{/)
+  assert.match(code, /var out=fresh;\n.*\n var images=1\.0;\n let filtering=spFlag\(SP_FLAG_PROBE_TEMPORAL\);\n if\(probe\.depth>0\.0&&filtering\)\{/)
   assert.match(code, /let dither=spTargetDither\(id\.xy,10\);/)
   assert.match(code, /out=vec4f\(spQuantize\(mixed,dither\),fresh\.w\);/)
   // The composite goes into the second gathered texture, which the filter reads beside the last turn’s history; the spatial passes start from the filtered texture.
