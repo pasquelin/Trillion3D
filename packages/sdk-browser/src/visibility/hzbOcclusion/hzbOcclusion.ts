@@ -33,8 +33,9 @@ const PASS: GPUComputePassDescriptor = { label: HZB_OCCLUSION_PASS }
 /** The corners pass's kernel, once a device, compiled off the thread. */
 const cornersKernel = autoKernel(HZB_OCCLUSION_PASS, HZB_CORNERS_WGSL, HZB_CORNERS_ENTRY)
 
-/** The roots the verdicts are of: how many, and which roots they were (`rootIndex.revision`). */
-type Tag = { roots: number; revision: number }
+/** The roots the verdicts are of: how many, which roots they were (`rootIndex.revision`), and the main view's temporal revision the
+ *  image they tested was drawn at (`view`). */
+type Tag = { roots: number; revision: number; view: number }
 
 /** The words and floats of the corners pass's uniform. */
 const words = new Uint32Array(HZB_PARAMS_BYTES / 4),
@@ -71,7 +72,7 @@ function readVerdicts(rt: WebgpuPagesRuntime, held: Held, mapped: ArrayBuffer, t
   const hidden = current ? hiddenRanks(new Uint32Array(mapped, 0, tag.roots), tag.roots) : []
   if (!sameRanks(held.ranks, hidden)) held.ranks = hidden
   // Put again even when unchanged: the stored verdict may be of an older root index, and the same array keeps the filter's identity.
-  setHzbOccludedRanks(rt, held.ranks)
+  setHzbOccludedRanks(rt, held.ranks, tag.view)
 }
 
 /** The test made for `capacity` roots: its buffers, and (off the frame) the test's pipelines. */
@@ -132,7 +133,7 @@ function release(rt: WebgpuPagesRuntime) {
   }
   if (device) retire(device, free)
   else free.destroy()
-  if (held.ranks.length) setHzbOccludedRanks(rt, [])
+  if (held.ranks.length) setHzbOccludedRanks(rt, [], rt.run.gate.temporalRevision)
 }
 
 /** The test's resources let go with the session. */
@@ -269,7 +270,11 @@ export function encodeHzbOcclusion(
     )
       return
   }
-  const tag: Tag = { roots, revision: rt.layout.rootIndex.revision }
+  const tag: Tag = {
+    roots,
+    revision: rt.layout.rootIndex.revision,
+    view: rt.run.gate.temporalRevision,
+  }
   const staging = held.ring.take(tag, roots * 4)
   if (!staging) return
   encoder.copyBufferToBuffer(held.verdict, 0, staging, 0, roots * 4)
