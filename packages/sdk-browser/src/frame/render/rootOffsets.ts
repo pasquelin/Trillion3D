@@ -1,5 +1,6 @@
 import type { RootOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { placementStoredChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
+import { compactList, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** The lighting channels the object of `row` is stored in, 0 for the default's. */
 const channelsOf = (row: RootOffsetRow | undefined) => placementStoredChannelsOf(row?.bits ?? 0)
@@ -27,7 +28,9 @@ const same = (a: RootOffsetRow, b: RootOffsetRow) =>
  * vertices by (`RootOffsetRow`) and of the object itself (its bits) — none for a root that says nothing —, and the ranks of the
  * rows that ask `always`, in the order they were first held, which is all the image walks. Also held: how many
  * of the rows say their object is in a lighting channel other than the default's (`channelled`, which the
- * lit programs' channel cut reads).
+ * lit programs' channel cut reads). The rows follow a compaction of the session's ranks
+ * (`renumber`, held by `holdRanks` on the layout): until the next scan reads the roots again
+ * (`followOffsets`), what a root's rank reads is its own row.
  */
 export function createRootOffsets() {
   const rows: (RootOffsetRow | undefined)[] = []
@@ -73,6 +76,19 @@ export function createRootOffsets() {
       for (let rank = count; rank < rows.length; rank++)
         if (rows[rank]) offsets.hold(rank, undefined)
       rows.length = Math.min(rows.length, count)
+    },
+    /** The rows follow a compaction of the session's ranks: those of the roots let go dropped as
+     *  any row is, every row that stays, the roots asking `always` and those asking for the custom
+     *  depth at their new ranks, the order kept; each count moves, its ranks naming others. */
+    renumber(r: Renumbering) {
+      for (let old = 0; old < rows.length; old++) if (r.of(old) < 0) offsets.hold(old, undefined)
+      compactList(rows, r)
+      for (let k = 0; k < always.length; k++) always[k] = r.of(always[k])
+      const asked = [...asking]
+      asking.clear()
+      for (const old of asked) asking.add(r.of(old))
+      askRevision++
+      channelsRevision++
     },
     /** Every root forgotten: the session's roots were laid again. */
     clear() {
