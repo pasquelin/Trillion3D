@@ -203,13 +203,12 @@ const remakeAll = (s: InfoTables, placements: number) => {
 
 /** The tables at the placements `r` keeps (`../../placement/ranks/rankMap.ts`), between two images:
  *  each record moved down to its new rank in place, its words as last made — what the record made
- *  again is compared with, the point a copy is culled at among them (`make`) —, the base of its
- *  results with it, the marks at their new ranks, and the count the placements that stay. The
- *  results are laid out again and every record made again once the lists follow
+ *  again is compared with, the point a copy is culled at among them (`make`) —, the marks at their
+ *  new ranks, and the count the placements that stay. The results are laid out again and every
+ *  record made again once the lists follow, by the float pool's tail laid out whole
  *  (`../../deformation/outputs.ts`, `followPooledBlocks`). */
 const renumberInfo = (s: InfoTables, r: Renumbering) => {
   compactRuns(s.words, r, PLACEMENT_INFO_WORDS)
-  compactRuns(s.outputsBase, r)
   renumberMarks(s.dirty, r)
   s.count = keptBefore(r, s.count)
 }
