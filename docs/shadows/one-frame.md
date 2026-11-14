@@ -104,9 +104,18 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    extent at level 0, seven levels: 64 to 1 texels a page, farthest depth) and the frame's page
    table, pages' marks and stale rects, copied once pages are granted and read by the next frame
    (`occlusionResources.ts`). With a previous frame kept, nodes and clusters are judged twice.
-   - Descent (`traversal/traversalWgsl.ts`, `boxSight`): a node's doubled sphere is tested in its
-     view as the previous image drew it (`vsmRenderPrevShift`) against the previous pyramid, in
-     both layers. Hidden in both: not walked; it waits for the post pass (`postNode`).
+   - Descent (`traversal/traversalWgsl.ts`, `boxSight`): a node's box (a cell's, a group's, a
+     root's) is tested in its view as the previous image drew it (`vsmRenderPrevShift`) against the
+     previous pyramid, in both layers. Hidden in both: not walked; it waits for the post pass
+     (`postNode`). A box whose rect lies past the pyramid level where a page is 4×4 texels — wider
+     than a page, so more than 2×2 pages — is seen untested in either pass
+     (`vsmBoxPastPageLevel`), as the reference's node, instance and chunk culls leave such a rect:
+     its test would read its pages one by one in one thread, up to the map's whole stale rect, and
+     a cell opens its children in one thread. Under the receiver cover every wanted page's dynamic
+     layer is stale, so a group holding a moving caster — its box stretched from its still members
+     to where the caster went — would read the whole map in every view, in proportion to the scene,
+     not to what moves. Its children, narrower, are tested in turn, and the cull tests every cluster
+     page by page: the pages hold the same depths.
    - First cull (`vsmRenderCullFirst`): tests each mip view of a caster against the previous
      pyramid (previous id, table and clip matrix in the map's record, `occlusionView.ts`); a
      hidden caster draws and marks nothing and is held back from the records' list end.
@@ -118,8 +127,8 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      decoded and deformed (`vsmRenderCandidatesPostDone`); `vsmRenderCullPost` takes them
      through the level of detail and this frame's pyramid; the second cull tests what the first
      held back and draws what is visible.
-   - Tests (`occlusionTestWgsl.ts`): pyramid level where the rect spans four texels, per page; a
-     page unmapped at that mip hides it.
+   - Tests (`occlusionTestWgsl.ts`): pyramid level where the rect spans four texels, held at the
+     page's level (`vsmPastPageLevel`), per page; a page unmapped at that mip hides it.
    - Without a previous frame each view pass culls once, no test. Toggling the setting redraws.
    - Memory (`occlusionPyramidBytes`, `vsmTableBytes`): pyramid a third of a pool slice; kept
      tables two copies of page table, marks, stale rects.

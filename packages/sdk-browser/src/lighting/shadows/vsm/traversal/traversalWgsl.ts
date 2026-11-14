@@ -48,7 +48,13 @@
  *   the views of the running view pass) tests the nodes held again against this frame's
  *   (`vsmHiddenNow`): seen, a node enters queue 0 and every level runs again on it; hidden in both
  *   layers, it is gone. A box that hides holds every box under it, so no cluster the cull would
- *   draw is lost.
+ *   draw is lost. A box whose rect lies past the pyramid level where a page is 4x4 texels — more
+ *   than 2x2 pages, a cell over a district, a group a car has driven away from — is seen untested
+ *   in either pass (`vsmBoxPastPageLevel`), as the reference's culls of its nodes, instances and
+ *   chunks leave such a rect: its test would read its pages one by one, in one thread, up to the
+ *   map's whole stale rect, for a box its children narrow, each tested in turn, down to the
+ *   clusters the cull tests page by page. A box seen walks more, never draws less: the pages hold
+ *   the same depths.
  * A kept leaf asks for its pages in each view that keeps it (`depositLeaf`, `requestPage`, the
  * shadow views' priority word, `vsmDescentPriority`, at the category the reference gives them),
  * and lists its resident pages once, whichever views keep it (`candAppend`): the casters' kernel
@@ -430,13 +436,7 @@ fn vsmDescentCellAxes(lo:vec3f,hi:vec3f)->array<vec3f,3>{
 fn vsmDescentCellBall(lo:vec3f,hi:vec3f)->vec4f{
  let world=0.5*(lo+hi)+cutView.cameraWorld;
  return vec4f(world,length(0.5*(hi-lo)));
-}
-/** Whether the pyramid of map \`h\` (\`pd\`) hides the box \`box\` of the running entry (its centre
- *  \`prev\` further on and its half axes \`prevAxes\` where the previous image drew it) in its mip: in the
- *  main pass the previous frame's, the box tested where the previous image drew it (the casters'
- *  cull tests a cluster so: \`vsmHiddenBefore\`), in both layers of the map; in the post
- *  pass this frame's, each layer's stale rect clipped as the cull clips it, and a layer with no
- *  page to draw under the box hides it. */`
+}`
 
 const descentBallText = (prefiltered: boolean) =>
   /* wgsl */ `${descentGrowthText}\n${descentViewText}${descentDrawnText(prefiltered)}\n${descentScalesText}\n${descentFloorText}\n${descentCellText}`
@@ -529,22 +529,35 @@ fn vsmClassesAsked(lane:u32)->bool{
 `
 
 const descentHiddenText = /* wgsl */ `
+/** Whether the pyramid of map \`h\` (\`pd\`) hides the box \`box\` of the running entry (its centre
+ *  \`prev\` further on and its half axes \`prevAxes\` where the previous image drew it) in its mip: in the
+ *  main pass the previous frame's, the box tested where the previous image drew it (the casters'
+ *  cull tests a cluster so: \`vsmHiddenBefore\`), in both layers of the map; in the post
+ *  pass this frame's, each layer's stale rect clipped as the cull clips it, and a layer with no
+ *  page to draw under the box hides it. A box too wide for a test of its pages
+ *  (\`vsmBoxPastPageLevel\`: its rect under the previous view in the main pass, under this one in
+ *  the post pass) is hidden by no pyramid. */
 fn vsmDescentHidden(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,prev:vec3f,prevAxes:array<vec3f,3>)->bool{
  let mip=descentMip();
  let texels=i32(VSM_LEVEL0_TEXELS>>mip);
  let nearClip=pd.lightKind!=LIGHT_KIND_DIRECTIONAL;
  if(cutPass()==CUT_POST){
-  return vsmDescentHiddenNow(h,mip,box.cull,texels,true)&&vsmDescentHiddenNow(h,mip,box.cull,texels,false);
+  let wide=vsmBoxPastPageLevel(box.cull,texels);
+  return vsmDescentHiddenNow(h,mip,box.cull,texels,true,wide)&&vsmDescentHiddenNow(h,mip,box.cull,texels,false,wide);
  }
  if(!vsmPrevViewHolds(pd,mip)){return false;}
  let cull=vsmPrevBoxInView(pd,box.center+prev,prevAxes[0],prevAxes[1],prevAxes[2],nearClip);
+ // A box too wide for a test of its pages is seen (\`vsmBoxPastPageLevel\`): its children are tested.
+ if(vsmBoxPastPageLevel(cull,texels)){return false;}
  return vsmHiddenBefore(pd,cull,mip,texels,true)&&vsmHiddenBefore(pd,cull,mip,texels,false);
 }
 /** The post pass's test in one layer of the map: the box's pixels clipped to the layer's stale rect,
- *  hidden if none is left or the pyramid hides every page of the layer's the box lies on. */
-fn vsmDescentHiddenNow(h:VsmHandle,mip:u32,cull:VsmBoxInView,texels:i32,staticLayer:bool)->bool{
+ *  hidden if none is left or, unless the box is too wide for a test of its pages (\`wide\`,
+ *  \`vsmBoxPastPageLevel\`), the pyramid hides every page of the layer's the box lies on. */
+fn vsmDescentHiddenNow(h:VsmHandle,mip:u32,cull:VsmBoxInView,texels:i32,staticLayer:bool,wide:bool)->bool{
  let pixels=vsmStalePixels(cull,h,mip,staticLayer,false);
  if(any(pixels.zw<pixels.xy)){return true;}
+ if(wide){return false;}
  let marks=select(VSM_PAGE_DYNAMIC_STALE,VSM_PAGE_STATIC_STALE,staticLayer);
  return vsmHiddenNow(h,mip,cull,texels,pixels,marks,staticLayer);
 }
