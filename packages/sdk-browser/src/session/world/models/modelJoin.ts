@@ -35,8 +35,9 @@ export type ModelSession = PlacementGrowth & {
 }
 
 /** Where a model stands in the session: being joined, refused by it, or held — drawn (`shown`),
- *  or parked (it left the scene: its rows are down and its cells let go). */
-export type Held = { state: 'joining' | 'refused' | 'parked' | 'shown' }
+ *  or parked (it left the scene: its rows are down and its cells let go) —; `primed` once its join
+ *  primed its cells for the session, which a join that ends refused owes back (`ModelFates.ended`). */
+export type Held = { state: 'joining' | 'refused' | 'parked' | 'shown'; primed?: boolean }
 
 type Inputs = {
   scene: Object3D
