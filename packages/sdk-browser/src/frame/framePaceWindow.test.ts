@@ -75,6 +75,22 @@ test('costs that step down read a step, never a drift, while it is in the window
   assert.ok(steps > 0, 'read as a step')
 })
 
+test('costs that step up read no slope while the step is in the window, held at their new level: 14 ms to 18.2, a cost filed every 25 ms', () => {
+  // A step of +30 %: read as a slope and carried to the frames to come (`carry`), the reading ran
+  // past the new level — 18.2 ms at 60 Hz spaced two refreshes where 1.2 holds it.
+  const ring = createRing(),
+    trend = { slope: 0, falls: false, stepped: false, every: 0 },
+    read: string[] = []
+  for (let at = 0; at <= 5000; at += 25) {
+    const cost = at < 2010 ? 14 : 18.2
+    push(ring, at, cost, cost, 0)
+    slide(ring, at)
+    trendOf(ring, trend)
+    if (trend.slope !== 0 || trend.stepped) read.push(`${at} ms: ${trend.slope}`)
+  }
+  assert.deepEqual(read, [], read.slice(0, 8).join('\n'))
+})
+
 test('a slope a spread hides reads no rise, and costs that rise read their slope', () => {
   // 0.2 ms a second under a sway of 2 ms from image to image, 80 costs over two seconds: the
   // slope's standard error is near 0.4 ms a second, the slope under three of them.
