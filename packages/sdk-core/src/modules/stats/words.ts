@@ -80,7 +80,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.wait': word(
     'Frame − busier',
-    "The mean frame less the busier processor's mean: a difference, not a measured wait. It holds every refresh the loop left out, a submit held for its slot and the device's idle; 'Refreshes skipped' counts what left them out.",
+    "The mean frame less the busier processor's mean: a difference, not a measured wait. It holds every refresh the loop left out, a submit held for its slot, the work the device ran between the images and its idle; 'Refreshes skipped' counts what left them out.",
   ),
   'summary.leftOut': word(
     'Refreshes skipped',
@@ -96,7 +96,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.bound': word(
     'Limited by',
-    "What held the frame over the last second: the processor whose time alone set how many refreshes a typical image stayed on screen; else what the loop counted leaving the most refreshes out — the frame pace with the rule that refused one refresh fewer, the device's drain, a full device, the page's frame cap, the browser —; the display's refresh at one image a refresh.",
+    "What held the frame over the last second: the processor whose time alone set how many refreshes a typical image stayed on screen — the GPU's with the work it ran between the images —; else what the loop counted leaving the most refreshes out — the frame pace with the rule that refused one refresh fewer, the device's drain, a full device, the page's frame cap, the browser —; the display's refresh at one image a refresh.",
   ),
   'summary.screen': word(
     'Screen {hz} Hz',
