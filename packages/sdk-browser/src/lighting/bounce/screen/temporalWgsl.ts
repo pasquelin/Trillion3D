@@ -13,7 +13,7 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_BENT_WGSL, spHistory } from './historyWgsl.ts'
-import { spOcclusionRead } from './occlusionReadWgsl.ts'
+import { spOcclusionCells } from './occlusionCellsWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
 import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { spYoungTiles } from './youngWgsl.ts'
@@ -68,47 +68,6 @@ export const temporalEntries = (bentNormal: boolean, integrate: number, gi = fal
         : entry,
     )
 
-/** The mean and deviation over the three by three round the texel picked, taken in the workgroup's tile of occlusion. */
-const SP_OCCLUSION_HOOD = `/** The texels a side of the workgroup's tile of occlusion, which the neighbourhood is taken in: the workgroup's pixels over the
- *  downsample, and a texel of border either side. */
-const SP_TILE_SIDE:i32=i32(SP_GROUP/SP_OCCLUSION_DOWNSAMPLE)+2;
-/** Where the texel picked lies in the workgroup's tile, for the pixel \`local\` of the workgroup. */
-fn spOcclusionInTile(pick:SpOcclusionPick,local:vec2u)->vec2i{
- if(SP_OCCLUSION_DOWNSAMPLE==1u){return vec2i(local)+vec2i(1);}
- let downsample=i32(SP_OCCLUSION_DOWNSAMPLE);
- return vec2i((vec2i(local)+vec2i(downsample-1))/vec2i(downsample))+pick.moved;
-}
-/** The mean and the deviation of the texel picked and of the eight round it that lie in the workgroup's tile, each weighed by how far
- *  the surface its cell stands for lies on the pixel's surface \`s\` — the young history's one edge weight (\`edgeWeight\`: its distance to
- *  the pixel's plane over the depth, its normal's), as the pick weighs its texels —: a floor's neighbourhood holds the floor's texels, not
- *  the dark ones of an object standing on it, nor a texel that shows no lit surface. A texel whose weight is under the least the pick
- *  rebuilds a pixel from (\`SP_OCCLUSION_MIN_WEIGHT\`) stands for another surface and weighs nothing: a deviation grows as the root of a
- *  share, and three texels of a foot half a metre up at ten metres, at 2^-12.5 each, spread a floor's box by 0.0065 of nothing. */
-fn spOcclusionHood(pick:SpOcclusionPick,local:vec2u,s:SpSurface)->array<vec4f,2>{
- let inTile=spOcclusionInTile(pick,local);
- let centre=spOcclusionTexel(pick.cell);
- let depth=spDepthOf(s.P);
- var sum=centre;
- var square=centre*centre;
- var taps=1.0;
- for(var i=0;i<9;i++){
-  let offset=vec2i(i%3-1,i/3-1);
-  let at=inTile+offset;
-  if(i==4||any(at<vec2i(0))||any(at>=vec2i(SP_TILE_SIDE))){continue;}
-  let cell=clamp(pick.cell+offset,vec2i(0),spOcclusionLast());
-  let other=spSurfaceAt(spOcclusionPixel(vec2u(cell)));
-  if(!other.lit){continue;}
-  let w=edgeWeight(SP_PLANE_SCALE,abs(dot(other.P-s.P,s.N))/depth,1.0-saturate(fastAcos(saturate(dot(other.N,s.N)))));
-  if(w<SP_OCCLUSION_MIN_WEIGHT){continue;}
-  let value=spOcclusionTexel(pick.cell+offset);
-  sum+=w*value;
-  square+=w*value*value;
-  taps+=w;
- }
- let mean=sum/taps;
- return array<vec4f,2>(mean,sqrt(max(square/taps-mean*mean,vec4f(0.0))));
-}`
-
 /**
  * THE LIGHT THAT CHANGED (`spLightChanged`), a cut beside the fast update's for a change no mover explains (a projector turned, a lamp):
  * a pixel's long history (its light's luminance `history`) against its short memory — the luminance the integration left it the image
@@ -146,17 +105,6 @@ fn spLightChanged(history:f32,memory:vec2f,fresh:f32,noise:f32,reading:bool,foll
  return SpChanged(twice,memory.x/max(fresh,1e-6),once,max(twice,once),vec2f(min(fresh,SP_SHORT_MOST),max(noise,SP_NOISE_LEAST)));
 }`,
 )
-
-/**
- * THE OCCLUSION HOOD of a pixel, with the occlusion of this image (`spOcclusionRead`): the mean and the deviation of the four numbers over the three by three
- * texels round the one picked that lie in the workgroup's tile of them (`spOcclusionHood`).
- */
-const SP_TEMPORAL_HOODS = (bentNormal: boolean) =>
-  wgslBlock(
-    `SP_TEMPORAL_HOODS(${bentNormal})`,
-    [spOcclusionRead(B.occlusion, bentNormal), edgeWeight, fastAcos],
-    SP_OCCLUSION_HOOD,
-  )
 
 /**
  * WHAT THE LAST IMAGE KEPT at a pixel, weighed over the four texels of its history (`spKeptOf`): the light, the rough specular
@@ -423,6 +371,17 @@ const spTemporalHead = (gi: boolean) =>
 @group(0) @binding(${B.shortOut}) var shortOut:texture_storage_2d<${F.short},write>;
 @compute @workgroup_size(SP_GROUP,SP_GROUP)
 fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
+ // Where the integration applied the occlusion to the light already, the history keeps none of it.
+ let occluded=spFlag(SP_FLAG_OCCLUSION)&&!spFlag(SP_FLAG_OCCLUSION_IN_INTEGRATION);
+ // Whether the occlusion's neighbourhood clamps its history (an occlusion searched and kept in time, the clamp's scale above zero): there the
+ // occlusion keeps its own count, which the fast update leaves whole — the fast update is for the light that moves, and an occluder that moved
+ // is followed by the clamp. Without the clamp the fast update cuts it as it cuts the light's — an occlusion kept in no history (its temporal
+ // filter off) too: settled at rest, young where the light is cut.
+ let clamps=occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL)&&sp.occlusion.w>0.0;
+ // THE WORKGROUP'S OCCLUSION CELLS (\`spFillCells\`), read once for its pixels where a pick weighs them (a downsampled occlusion) or a
+ // neighbourhood is taken (the clamp, the young history's words), every thread its share — those past the image's edge too — before any reads.
+ if(occluded&&(SP_OCCLUSION_DOWNSAMPLE>1u||clamps||spFlag(SP_FLAG_YOUNG_HISTORY))){spFillCells(id.xy,lane);}
+ workgroupBarrier();
  if(any(id.xy>=sp.size.xy)){return;}
  let at=vec2i(id.xy);
  let local=vec2u(lane%SP_GROUP,lane/SP_GROUP);
@@ -436,8 +395,6 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   return;
  }
  // @cut surface keep: if(s.z+s.P.x+s.N.y+select(0.0,1.0,s.foliage)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
- // Where the integration applied the occlusion to the light already, the history keeps none of it.
- let occluded=spFlag(SP_FLAG_OCCLUSION)&&!spFlag(SP_FLAG_OCCLUSION_IN_INTEGRATION);
  let longest=f32(sp.counts.x);
  // The texel of the occlusion a pixel reads and the depth test of its history are drawn at the stochastic lighting's frame, the last blend of its light at the probes' gather state's.
  let noise=blueNoiseScalar(id.xy,sp.frames.z);
@@ -464,10 +421,7 @@ const SP_TEMPORAL_KEPT = ` let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  var frames=0.0;
  var amount=0.0;
  var fast=0.0;
- // The occlusion's own count, which the fast update leaves whole where the occlusion's neighbourhood clamps its history (\`clamps\`: an occlusion searched and kept
- // in time, the clamp's scale above zero): the fast update is for the light that moves, and an occluder that moved is followed by the clamp. Without the clamp the
- // fast update cuts it as it cuts the light's — an occlusion kept in no history (its temporal filter off) too: settled at rest, young where the light is cut.
- let clamps=occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL)&&sp.occlusion.w>0.0;
+ // The occlusion's own count (\`clamps\`).
  var occlusionFrames=0.0;
  // The images the light is still held for after the fast update last ran (the history's, \`spHoldHeld\`).
  var holds=0.0;
@@ -737,7 +691,7 @@ const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
       SP_LIGHT_CHANGED,
       luminance,
       ...(gi ? [SP_KEPT_GI] : []),
-      SP_TEMPORAL_HOODS(bentNormal),
+      spOcclusionCells(B.occlusion, bentNormal),
       SP_KEPT,
       SP_BENT_WGSL,
       packLight,

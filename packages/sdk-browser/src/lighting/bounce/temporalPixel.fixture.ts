@@ -118,6 +118,13 @@ export function temporalPixel(
       youngMarks,
       youngTiles,
       spSurfaceAt: () => ({ lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
+      // The workgroup's tile of occlusion cells, which the stubbed pick and neighbourhood do not read; the pixel is its one thread.
+      spCellPoints: [],
+      spCellNormals: [],
+      spCellWords: [],
+      spOcclusionWord: () => 0,
+      hizOpaqueDepth: () => 0.5,
+      workgroupBarrier: () => {},
       spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
       spOcclusionTexel: () => pixel.occlusion,
       spOcclusionHood: () => pixel.hood,
