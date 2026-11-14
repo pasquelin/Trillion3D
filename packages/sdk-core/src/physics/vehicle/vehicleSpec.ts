@@ -1,5 +1,13 @@
-import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { DEG2RAD, TAU } from '../../../../math/src/constants.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import {
+  VEHICLE_MODULE_OWN,
+  type VehicleChassisSpec,
+  type VehicleDrivelineSpec,
+  type VehicleLeanSpec,
+  type VehicleTrackSpec,
+} from './vehicleSpecParts.ts'
+import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
 /*
  * THE VEHICLES A BODY STARTS AS: three machines of real classes — a sports car, a street
  * motorcycle, a battle tank —, every number read from a production machine of its class or
@@ -40,8 +48,12 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  * - CLUTCH, the physics module's default values: 10 for the car, 2 for the motorcycle. A tracked hull has
  *   none: the tracked controller couples its engine to the tracks without reading one.
  * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
- *   a tracked vehicle's clutch, drive, turnRadius, antiRoll and maxLean; a motorcycle's drive,
- *   trackTurn and antiRoll; a car's trackTurn and maxLean.
+ *   a tracked vehicle's clutch, drive, steering, bars, lean, differentials and tyres; a
+ *   motorcycle's drive, bars and tracks; a car's lean and tracks.
+ * - THE REST is the physics module's own: its tyres' grip curves, its wheels' inertia and drag, its
+ *   engine's drag, its differentials' limited slip, its track's drag, its wheels' axes, its lean
+ *   controller's integral and smoothing; the cylinder cast a car's and a motorcycle's wheels find
+ *   their ground with, a ray a tracked vehicle's (as before them).
  * - SUSPENSION: ride frequencies of 1.5 Hz for a sports car, 2 Hz for a motorcycle, 1 Hz for a
  *   heavy tracked hull; a damping ratio of 0.5, between ride comfort's 0.25 and the 0.7 of a race
  *   car. Wheel travel 0.2 m for a car
@@ -80,15 +92,23 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  */
 
 /** What a vehicle is made of: its engine, gearbox, suspension, steering and brakes, every
- *  default a real machine's (`VEHICLE_SPECS`). */
-export interface VehicleSpec {
+ *  default a real machine's (`VEHICLE_SPECS`) or the physics module's own. Every field is set live
+ *  by `vehicle.set` — the engine keeps turning, the gear and the wheels' spin are kept — but those
+ *  whose comment says the vehicle is made again. */
+export interface VehicleSpec
+  extends
+    VehicleWheelsSpec,
+    VehicleChassisSpec,
+    VehicleDrivelineSpec,
+    VehicleLeanSpec,
+    VehicleTrackSpec {
   /** Engine peak torque per kilogram of the body, N·m/kg. */ torquePerKg: number
   /** The engine's idle, rpm. @unit revolutionsPerMinute */ idleRPM: number
   /** The engine's redline, rpm. @unit revolutionsPerMinute */ maxRPM: number
-  /** Up to five points `[rpm / maxRPM, torque / peak]`, rpm fractions rising. */
+  /** Up to 16 points `[rpm / maxRPM, torque / peak]`, rpm fractions rising. */
   torqueCurve: readonly (readonly [number, number])[]
-  /** Up to six forward gear ratios, first gear first. */ gears: readonly number[]
-  /** The reverse gear's ratio. */ reverse: number
+  /** Up to 16 forward gear ratios, first gear first. */ gears: readonly number[]
+  /** The reverse gear's ratio; refused beside `reverseGears`. */ reverse: number
   /** The final drive's ratio (a tracked vehicle's sprocket reduction). */ finalDrive: number
   /** The gearbox shifts up past this, rpm. @unit revolutionsPerMinute */ shiftUpRPM: number
   /** And down below this, rpm. @unit revolutionsPerMinute */ shiftDownRPM: number
@@ -105,12 +125,6 @@ export interface VehicleSpec {
   /** Clutch torque per rad/s of slip, N·m·s; cars and motorcycles only, refused on a tracked
    *  vehicle: its engine drives its tracks without a clutch (the tracked controller). */
   clutch: number
-  /** Ride frequency, Hz. @unit hertz */ suspensionFrequency: number
-  /** Damping ratio, 0 (none) to 1 (critical). */ suspensionDamping: number
-  /** Wheel travel from full droop to full bump, m; longer than the sag of the ride frequency on
-   *  Earth, `9.81 / (2π suspensionFrequency)²`, or refused: past it the body rests on its bump
-   *  stops. @unit metres */
-  suspensionTravel: number
   /** Each anti-roll bar's stiffness over its axle's spring stiffness; 0 is none. Cars only,
    *  refused on a motorcycle (its two wheels share no axle) and a tracked vehicle (its wheels
    *  carry no bars). */
@@ -119,11 +133,6 @@ export interface VehicleSpec {
    *  tracks, and beside `maxSteerAngle`, which gives the lock directly. @defaultValue 5.5
    *  @unit metres */
   turnRadius: number
-  /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as the reference gives
-   *  it, in place of `turnRadius`, which may not be given beside it; `null` reads the lock from
-   *  `turnRadius` and the wheelbase. Refused on a tracked vehicle. @defaultValue null
-   *  @unit radians */
-  maxSteerAngle: number | null
   /** Seconds from centre to full lock. @unit seconds */ steerTime: number
   /** The friction the brakes lock the wheels at. */ brakeGrip: number
   /** A car's driven wheels; refused on a motorcycle (its rear wheel drives) and a tracked
@@ -139,12 +148,9 @@ export interface VehicleSpec {
    *  `torquePerKg`, which may not be given beside it; 0 is no drive, as `torquePerKg: 0`; `null`
    *  takes `torquePerKg` times the body's mass. @defaultValue null @unit newtonMetres */
   maxTorque: number | null
-  /** Every wheel's radius, m; `null` reads each wheel's from its bounds (half its height).
-   *  @unit metres */
-  wheelRadius: number | null
-  /** Every wheel's width, m; `null` reads each wheel's from its bounds (its size along x).
-   *  @unit metres */
-  wheelWidth: number | null
+  /** What each wheel overrides of the vehicle's, in the order of `wheels`: `wheelSpecs[i].grip`
+   *  is wheel `i`'s grip. As many as the wheels at most. @defaultValue [] */
+  wheelSpecs: readonly WheelSpec[]
 }
 
 /** The shift points of a gearbox (see SHIFTS). */
@@ -155,6 +161,7 @@ function shifts(peakPowerRPM: number, maxRPM: number, gears: readonly number[]) 
 }
 
 const COMMON = {
+  ...VEHICLE_MODULE_OWN,
   switchTime: 0.5,
   clutchReleaseTime: 0.3,
   switchLatency: 0.5,
@@ -167,6 +174,12 @@ const COMMON = {
   drive: 'rear',
   trackTurn: 0.6,
   maxLean: 45 * DEG2RAD,
+  leanFrequency: 12.5 / TAU,
+  leanDamping: 1.25,
+  leanStiffness: null,
+  leanDampingRate: null,
+  trackGrip: 1,
+  trackSlide: 0.5,
   clutch: 10,
   maxTorque: null,
   wheelRadius: null,
@@ -225,6 +238,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     finalDrive: (1.93 * 40) / 16,
     ...shifts(9000, 9500, BIKE_GEARS),
     clutch: 2,
+    wheelCastRounding: 1,
     suspensionFrequency: 2,
     suspensionTravel: 0.13,
   }),
@@ -241,41 +255,8 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     reverse: 4,
     finalDrive: 6,
     ...shifts(4000, 4000, TRACK_GEARS),
+    wheelCast: 'ray',
     suspensionFrequency: 1,
     suspensionTravel: 0.3,
-  }),
-})
-
-/** The options of a kind of vehicle that it never reads, each with why. */
-export type VehicleUnreadOptions = {
-  // Over the spec's own keys, never a `Record` of them: each keeps its comment in `VehicleSpec`.
-  readonly [K in keyof VehicleSpec]?: string
-}
-
-/**
- * The options each kind of vehicle never reads (`vehicleSettings.cpp`), and why: what a form leaves
- * out of a kind's fields, as the reference's details panel hides a property its edit condition
- * closes. A kind given one of its own refuses it by name (`RangeError` from `vehicle.*`), never made
- * with the option silently dropped.
- */
-export const VEHICLE_UNREAD_OPTIONS: {
-  readonly [K in keyof VehicleSpecs]-?: VehicleUnreadOptions
-} = Object.freeze({
-  car: Object.freeze({
-    trackTurn: 'it has no tracks',
-    maxLean: 'it does not lean',
-  }),
-  motorcycle: Object.freeze({
-    drive: 'its rear wheel drives',
-    trackTurn: 'it has no tracks',
-    antiRoll: 'its two wheels are in line, on no shared axle',
-  }),
-  tracked: Object.freeze({
-    clutch: 'its engine drives its tracks',
-    drive: 'the rearmost wheel of each track drives',
-    turnRadius: 'it has no steered wheels, it steers by its tracks',
-    maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
-    antiRoll: 'its wheels carry no anti-roll bars',
-    maxLean: 'it does not lean',
   }),
 })

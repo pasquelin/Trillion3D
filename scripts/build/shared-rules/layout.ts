@@ -8,16 +8,7 @@ import {
   SOFT_VERTEX_WORDS,
   SOFT_WORDS,
 } from '../../../packages/sdk-core/src/physics/soft/softLayout.ts'
-import {
-  DRIVE_WORDS,
-  MAX_GEARS,
-  TORQUE_POINTS,
-  UNVEHICLE_WORDS,
-  VEHICLE_STATE_WORDS,
-  VEHICLE_WORDS,
-  WHEEL_STATE_WORDS,
-  WHEEL_WORDS,
-} from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
+import * as vehicle from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import * as ragdoll from '../../../packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { SOFT_MAX_SWELL, SOFT_SUBSTEPS } from '../../../packages/sdk-core/src/physics/soft/soft.ts'
 import {
@@ -84,14 +75,25 @@ const COUNTS = {
   SOFT_WORDS,
   SOFT_VERTEX_WORDS,
   SOFT_STATE_WORDS,
-  VEHICLE_WORDS,
-  WHEEL_WORDS,
-  UNVEHICLE_WORDS,
-  DRIVE_WORDS,
-  VEHICLE_STATE_WORDS,
-  WHEEL_STATE_WORDS,
-  TORQUE_POINTS,
-  MAX_GEARS,
+  VEHICLE_WORDS: vehicle.VEHICLE_WORDS,
+  VEHICLE_HEAD_WORDS: vehicle.VEHICLE_HEAD_WORDS,
+  ...atTable('VEHICLE_AT_', vehicle.VEHICLE_AT),
+  WHEEL_WORDS: vehicle.WHEEL_WORDS,
+  ...atTable('WHEEL_AT_', vehicle.WHEEL_AT),
+  UNVEHICLE_WORDS: vehicle.UNVEHICLE_WORDS,
+  DRIVE_WORDS: vehicle.DRIVE_WORDS,
+  VEHICLE_STATE_WORDS: vehicle.VEHICLE_STATE_WORDS,
+  WHEEL_POSE_WORDS: vehicle.WHEEL_POSE_WORDS,
+  WHEEL_TYRE_WORDS: vehicle.WHEEL_TYRE_WORDS,
+  ...atTable('WHEEL_TYRE_AT_', vehicle.WHEEL_TYRE_AT),
+  WHEEL_STATE_WORDS: vehicle.WHEEL_STATE_WORDS,
+  TORQUE_POINTS: vehicle.TORQUE_POINTS,
+  MAX_GEARS: vehicle.MAX_GEARS,
+  GRIP_POINTS: vehicle.GRIP_POINTS,
+  MAX_DIFFERENTIALS: vehicle.MAX_DIFFERENTIALS,
+  MAX_ANTI_ROLL_BARS: vehicle.MAX_ANTI_ROLL_BARS,
+  DIFFERENTIAL_WORDS: vehicle.DIFFERENTIAL_WORDS,
+  ANTI_ROLL_BAR_WORDS: vehicle.ANTI_ROLL_BAR_WORDS,
   RAGDOLL_WORDS: ragdoll.RAGDOLL_WORDS,
   RAGDOLL_PART_WORDS: ragdoll.RAGDOLL_PART_WORDS,
   ...atTable('RAGDOLL_AT_', ragdoll.RAGDOLL_PART_AT),
@@ -179,6 +181,16 @@ enum RagdollShotArms : uint32_t { ${named(ragdoll.RAGDOLL_SHOT_ARMS, 'SHOT_ARMS_
 
 /// The bits of a RAGDOLL_COLLISION's flags (ragdollLayout.ts RAGDOLL_COLLISION_FLAG).
 enum RagdollCollisionFlag : uint32_t { ${named(ragdoll.RAGDOLL_COLLISION_FLAG, 'RAGDOLL_COLLISION_').join(', ')} };
+
+/// A vehicle's wheel roles (vehicleLayout.ts WHEEL_ROLE), what casts its wheels to their ground
+/// (WHEEL_CAST) and its gearbox (GEARBOX).
+enum WheelRole : uint32_t { ${named(vehicle.WHEEL_ROLE, 'WHEEL_ROLE_').join(', ')} };
+enum WheelCast : uint32_t { ${named(vehicle.WHEEL_CAST, 'WHEEL_CAST_').join(', ')} };
+enum Gearbox : uint32_t { ${named(vehicle.GEARBOX, 'GEARBOX_').join(', ')} };
+
+/// A VEHICLE's float where an optional value is left to the module's own rule (vehicleLayout.ts
+/// NOT_GIVEN).
+constexpr float NOT_GIVEN = ${float(vehicle.NOT_GIVEN)}f;
 
 /// What a ragdoll is asked to do beyond its reflexes (ragdollLayout.ts RAGDOLL_ACT), by number,
 /// and the bits of an act's flags (RAGDOLL_ACT_FLAG).
