@@ -22,6 +22,7 @@ import { BLUE_NOISE_FORMAT } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { FRONT_TRACED_FORMAT } from '../frontLayer.ts'
 import {
   REFLECTION_DEPTH_FORMAT,
+  REFLECTION_EMPTY_FORMAT,
   REFLECTION_GRID_FORMAT,
   REFLECTION_HISTORY_FORMAT,
   REFLECTION_RAY_FORMAT,
@@ -121,6 +122,10 @@ export const REFLECTION_TRACE_BINDINGS = {
   // The layers' motion the last image drew (`../../../blend/layerMotion.ts`), which the accumulation tells the front surface's own motion
   // by, pixel by pixel (`frontStillAt`).
   layerMotion: 74,
+  // The marks of the tiles a clear left empty (`../tiles.ts`, `REFLECTION_EMPTY_TILES_WGSL`): the resolved pixels', and the history's of the
+  // group's parity, which the classification reads and sets.
+  emptyResolved: 75,
+  emptyHistory: 76,
 } as const
 
 const B = REFLECTION_TRACE_BINDINGS
@@ -215,7 +220,7 @@ const scene = (light: LightAtlasFormat, filterableMip: boolean) => [
   ...surfaceHitLayoutEntries(REFLECTION_HIT_BINDINGS, light, filterableMip),
 ]
 
-/** The classification's layout: the pixels and the four lists it fills. */
+/** The classification's layout: the pixels, the four lists it fills, and the marks of the tiles a clear left empty, which it reads and sets. */
 const classifyLayout = (device: GPUDevice) =>
   device.createBindGroupLayout({
     entries: [
@@ -224,6 +229,8 @@ const classifyLayout = (device: GPUDevice) =>
       computeBufferEntry(B.clearTracingOut, 'storage'),
       computeBufferEntry(B.resolveOut, 'storage'),
       computeBufferEntry(B.clearOut, 'storage'),
+      computeStorageTextureEntry(B.emptyResolved, REFLECTION_EMPTY_FORMAT, 'read-write'),
+      computeStorageTextureEntry(B.emptyHistory, REFLECTION_EMPTY_FORMAT, 'read-write'),
     ],
   })
 
@@ -362,9 +369,16 @@ export const traceLayouts = (
   }
 }
 
+/** The bits of a clear tile's word (`clearOut`, `../tiles.ts`) that tell what the tile already holds empty, which its clear does not write
+ *  again (`../bilateralWgsl.ts`): its resolved pixels, its history of the image's parity. Past the 14 bits of the tile's row
+ *  (`reflectionTileOrigin`), 131072 pixels down. */
+export const REFLECTION_EMPTY_RESOLVED = 0x80000000
+export const REFLECTION_EMPTY_HISTORY = 0x40000000
+
 /** The tiles a kernel runs over (`../tiles.ts`): the list the classification wrote — its head, the
- *  dispatch's arguments and the count, then a tile a word, x in the low half, y in the high, in tiles
- *  of `REFLECTION_SIDE`² texels for the grid's kernels, of pixels for the pixels' —;
+ *  dispatch's arguments and the count, then a tile a word, x in the low half, y in the 14 bits above, in tiles
+ *  of `REFLECTION_SIDE`² texels for the grid's kernels, of pixels for the pixels' —, a clear tile's two highest bits
+ *  what it holds empty (`REFLECTION_EMPTY_RESOLVED`, `REFLECTION_EMPTY_HISTORY`);
  *  `reflectionTileOf`, the tile of a workgroup of a dispatch of `groups`, `REFLECTION_NO_TILE` past the
  *  count: the whole workgroup returns at once, a value the same for all its threads; and the first
  *  texel or pixel of a tile, `reflectionTileOrigin`. */
@@ -372,12 +386,14 @@ export const REFLECTION_TILES_WGSL = wgslBlock(
   'REFLECTION_TILES_WGSL',
   [listWgsl({ name: 'reflectionTiles', group: 0, binding: B.tiles, entry: 'u32', append: false })],
   `const REFLECTION_NO_TILE:u32=0xffffffffu;
+const REFLECTION_EMPTY_RESOLVED:u32=${REFLECTION_EMPTY_RESOLVED}u;
+const REFLECTION_EMPTY_HISTORY:u32=${REFLECTION_EMPTY_HISTORY}u;
 fn reflectionTileOf(wg:vec3u,groups:vec3u)->u32{
  let at=flatIndex(wg,groups,1u);
  if(at>=reflectionTiles.count){return REFLECTION_NO_TILE;}
  return reflectionTiles.entries[at];
 }
-fn reflectionTileOrigin(t:u32)->vec2u{return vec2u(t&0xffffu,t>>16u)*${REFLECTION_SIDE}u;}`,
+fn reflectionTileOrigin(t:u32)->vec2u{return vec2u(t&0xffffu,(t>>16u)&0x3fffu)*${REFLECTION_SIDE}u;}`,
 )
 
 /** The scene trace's group and its first binding in it, in the scene stage that casts its rays through the scene's triangles
