@@ -166,14 +166,31 @@ test('bullets: on bone its muscles jerk harder than on flesh — the bullet the 
   assert.ok(startled.sink >= flesh.sink + 0.02, `a startle's dip: ${told}`)
 })
 
+/** The crate it walks into, resting on a stand before its hips (`bump`'s stand, not thrown): half
+ *  a metre a side, twice the body's mass — a crate of books. What its blow is by the module's law
+ *  (`contacts.cpp` subtreeBlow, `noteRagdollHit`): a part and all that hangs from it, `M` — at its
+ *  hips the whole body —, closing at a walk's `v`, some 1.1 m/s, on a crate of `m` at rest take
+ *  `v · m / (m + M)` over their mass; a hit past `stagger.struck` of `stagger.speed`, 0.48 m/s,
+ *  which a crate of the body's mass gives a walk of 1.1 m/s (0.55) and twice it one of 0.75 m/s.
+ *  The row's own, a seventh of its weight thrown at it, gives a walk into it 0.14: no hit. */
+const BOOKS: readonly RagdollNeed[] = [
+  { kind: 'floor' },
+  { kind: 'crate', mass: 2, size: 0.3, ahead: 1.5, high: 0.4 },
+]
+
 /** How far the humanoid's head travels about its pelvis as it walks into a crate resting on a
- *  stand before its chest (`bump`'s, not thrown), feeling the striker's share of the blow
- *  (`bump.share`) or the whole of it, m. */
+ *  stand before it (`BOOKS`), feeling the striker's share of the blow (`bump.share`) or the whole
+ *  of it, m. */
 async function walkedInto(share: number) {
-  const s = await seen('bump', null, (ragdoll) => {
-    ragdoll.tuning = { bump: { share } }
-    ragdoll.act('staggerWalk', { toward: { x: 0, y: 0, z: -1 } })
-  })
+  const s = await seen(
+    'bump',
+    null,
+    (ragdoll) => {
+      ragdoll.tuning = { bump: { share } }
+      ragdoll.act('staggerWalk', { toward: { x: 0, y: 0, z: -1 } })
+    },
+    { needs: BOOKS },
+  )
   return travels('head').of(s)
 }
 
