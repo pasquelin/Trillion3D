@@ -41,14 +41,14 @@ computed on an ask or a release; the frame path reads one integer. Closed, no pa
 | the stage profile (`stageProfile: true`)                                            | 3                                                               |
 | a listened channel, `?profile`, `?trillion3dGpuLog=1` (read once), the stats module | `READER_EVERY`, 12                                              |
 | debug mode, while on (`setDebugMode`)                                               | 12                                                              |
-| a fixed render scale, while the pace wants its frames' cost or the guard holds it   | 12, every image while the pace's schedule is tight              |
+| a fixed render scale, while the pace wants its frames' cost or the guard holds it   | 12; 1 while the guard holds it or the pace's schedule is tight  |
 
 **The main image's sampling is the render-scale controller's, as if no reader were open**
 (`diagnostic/time/gpu/admission.ts`). An image is decided at its first timed submission, after
 `drawFrameAt` set its steering, by the engine's own cadence (`controllerEvery`): 1 for an image the
-controller measures, 6 for one it does not; at a fixed render scale 12 while the frame pace wants its
-frames' cost or the default fraction's guard holds the scale under it (`ScaleControl.guarding`), none
-else; the images counted by their
+controller measures, 6 for one it does not; at a fixed render scale 1 while the default fraction's
+guard holds the scale under it (`ScaleControl.guarding`) or the pace's schedule is tight, 12 while
+the frame pace wants its frames' cost, none else; the images counted by their
 number (`run.frame`: an image drawn or held still moves it on, a frame held on an answer does not); the
 cadence's last image moved when an image opens; the image right after one sampled at the cadence sampled
 too (its neighbour, for the device's idle between them); a readback of the controller's own two free —

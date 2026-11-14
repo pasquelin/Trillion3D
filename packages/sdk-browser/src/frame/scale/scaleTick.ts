@@ -33,8 +33,9 @@ export interface ScaleParts {
  * dynamic resolution has nothing to record, its history forgotten and its fraction back to 1 —
  * the frame drawn at the bounds' maximum, since without a cost to fit there is no reason to draw
  * below it —, the default fraction's guard back at it (`resetGuard`), its aim back at the refresh
- * and the pace at every refresh. A frame drawn on a known refresh is one of the pace's
- * (`paceDrawn`), but one whose image the page is not shown (`withheld`), which the guard reads not.
+ * and the pace at every refresh. The guard's aim is read on the refresh as it stands (`guardAim`).
+ * A frame drawn on a known refresh is one of the pace's (`paceDrawn`), but one whose image the page
+ * is not shown (`withheld`), which the guard reads not.
  */
 export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: boolean) {
   const { w, refresh, cap } = p,
@@ -59,6 +60,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
     resetPace(cap.pace)
   }
   w.timed = gpu
+  guardAim(p)
   // A display frame began: another call in the same frame (gap 0) moves nothing.
   if (!(refresh.gap > 0)) return
   w.holding = false
@@ -73,6 +75,29 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
  *  frames at every refresh. Told a comparison, never a scale: a frame passes no number. */
 const paces = ({ w, cap }: ScaleParts, above: boolean) =>
   !w.bounds.auto || !above || budgetRefreshes(cap) > 1
+
+/**
+ * THE GUARD'S AIM (`scaleGuard.ts`): while the default fraction's guard holds the scale under the
+ * fraction, it fits each image to the slowest aim's interval (`guardFrame`: 30 images a second),
+ * and the frames are begun that many refreshes apart at the least (`paceDrawn`, `paceAtLeast`), as
+ * the controller's own aim begins them: a whole spacing, each image at its slot, the pace adding
+ * only what the costs ask past it. A faster fraction of that interval is no schedule the guard
+ * sized the scale for: its frames held their submits a refresh (`../loop/slot.ts`), the device ran
+ * their images back to back with less than a millisecond to spare — 26 ms of GPU and 1.9 of the
+ * device's own between two images at 3.4 refreshes of 120 Hz —, and their answers, late on their
+ * way back, drained the loop every few images: an interval of 5 to 11 refreshes one in ten, where
+ * the whole four showed every image four refreshes apart. The spare goes to the scale: the guard
+ * gives a rung back once its cost holds the interval (`judgeGuard`). The refresh where the guard
+ * holds none, the scale is the page's own or the refresh is not measured. Written in place on the
+ * refresh as it stands, at each tick and as the guard steps.
+ */
+function guardAim(p: ScaleParts) {
+  const { w, cap, refresh } = p
+  if (w.bounds.auto) return
+  if (!(w.guard.rung > 0 && refresh.settled)) return forgetAim(cap)
+  readRefresh(p, w.aimed)
+  cap.aim = slowestOf(w.aimed)
+}
 
 /** A frame drawn at `now` on the display's refresh, one of the pace's where the pace is the loop's
  *  to set (`paces`), at the render scale's aim at the least (`paceAtLeast`): a scale the dynamic
@@ -123,7 +148,12 @@ function readRefresh({ w, refresh }: ScaleParts, aimed: ScaleWindow['aimed']) {
  * (`newestCosts`) against the image's share of the slowest aim's interval (`slowestOf`: 30 images a
  * second) — what the device runs beside it each frame off it (`readBeside`), the fit's headroom off
  * the rest. None while the guard is off, the session withholds its image or the refresh is not
- * measured yet. The pace keeps its law: the guard only lowers what it weighs.
+ * measured yet. The pace keeps its law, at the guard's aim at the least (`guardAim`), read again as
+ * the guard steps. A step down begins the pace again at that aim (`resetPace`, `paceAtLeast`): its
+ * costs are the scale's it left, heavier than the frames to come, and a pace slowed on them kept
+ * its frames past the aim till they left its window, two seconds — at the boss's strafe, 31.7 ms
+ * read six refreshes apart, 20 images a second, where the rung under it drew 27 ms in four. A step
+ * up keeps them: lighter, they ask no frame past the aim.
  */
 function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number, vsmMs: number) {
   const { w, refresh, cap } = p,
@@ -137,7 +167,13 @@ function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number,
   newestCosts(w.dynamic, w, g.reading)
   g.target = (slowestOf(aimed) * aimed.period - aimed.beside) * aimed.fit
   g.now = cap.drawnAt
+  const rung = g.rung
   judgeGuard(g)
+  if (g.rung === rung) return
+  guardAim(p)
+  if (g.rung < rung) return
+  resetPace(cap.pace)
+  paceAtLeast(cap.pace, cap.aim)
 }
 
 /**

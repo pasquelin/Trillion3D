@@ -1,9 +1,10 @@
 // The default fraction's guard (`scaleGuard.ts`): the render scale a page leaves unset was the
 // display's default fraction whatever its frames cost — 31.5 ms of image beside 6.9 ms of work
 // outside the images took five refreshes of a 120 Hz display, 24 images a second, the pace alone
-// spacing them. Under 30 a second, the guard lowers it by whole sixteenths of it, a second after the
-// cost passed the slowest aim's target, and gives them back four seconds after it left room for
-// them; never where the world's clock is its own, nor on a scale the page names.
+// spacing them. Under 30 a second, the guard lowers it by whole sixteenths of it as soon as the
+// middle of its newest times passes the slowest aim's target, and gives them back four seconds
+// after the cost left room for them; never where the world's clock is its own, nor on a scale the
+// page names.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
@@ -63,7 +64,7 @@ test('a scene that holds 30 images a second keeps the default fraction: the guar
   assert.ok(near(control.budgetMs, HZ120), `the budget the refresh: ${control.budgetMs}`)
 })
 
-test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; one step of three sixteenths a second on, then 30 images a second", () => {
+test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; one step of three sixteenths as soon as the middle of its newest times passes, then 30 images a second", () => {
   const { control, play } = page()
   const run = play(300, 31.5, 6.9),
     steps = stepsOf(run.scales)
@@ -72,7 +73,10 @@ test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; one step of three
   assert.equal(steps.length, 1, `steps at ${steps}`)
   const [at] = steps
   assert.deepEqual(new Set(run.scales), new Set([MAX, rungOf(3)]))
-  assert.ok(run.began[at] >= 1000, `stepped ${run.began[at]} ms after the cost rose`)
+  // The fifth heavy time of its nine newest, read two images late: the eighth image is drawn under
+  // the fraction, 292 ms after the cost rose — where it waited a second of images over 30 a second.
+  assert.equal(at, 7, `stepped at image ${at}`)
+  assert.ok(run.began[at] < 300, `stepped ${run.began[at]} ms after the cost rose`)
   assert.deepEqual(new Set(run.shown.slice(0, at)), new Set([5]), 'before: 24 a second')
   assert.deepEqual(new Set(run.shown.slice(at)), new Set([4]), 'after: 30 a second')
   assert.equal(control.wanted(), rungOf(3))

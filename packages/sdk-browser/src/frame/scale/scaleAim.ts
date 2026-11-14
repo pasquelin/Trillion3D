@@ -17,13 +17,10 @@ export const LEAST_IMAGE_RATE = 30
  *  only). */
 export const AIM_BAND = 0.1
 
-/** The most refreshes of `period` ms an aim spans: the slowest whole divisor of the refresh that
- *  still shows `LEAST_IMAGE_RATE` images a second, within the refresh clock's tolerance — 4 at
- *  120 Hz, 2 at 60, 4 at 144 (36 a second), 5 at 165 —, one at least. */
-export const slowestAim = (period: number) =>
-  Math.max(1, Math.floor(SECOND_MS / LEAST_IMAGE_RATE / period + GRID_TOLERANCE))
-
-/** `slowestAim` of a reading's refresh, read from its field: a frame passes no number. */
+/** The most refreshes of a reading's refresh, `r.period` ms, an aim spans: the slowest whole
+ *  divisor of the refresh that still shows `LEAST_IMAGE_RATE` images a second, within the refresh
+ *  clock's tolerance — 4 at 120 Hz, 2 at 60, 4 at 144 (36 a second), 5 at 165 —, one at least.
+ *  Read from its field: a frame passes no number. */
 export const slowestOf = (r: { period: number }) =>
   Math.max(1, Math.floor(SECOND_MS / LEAST_IMAGE_RATE / r.period + GRID_TOLERANCE))
 
@@ -51,7 +48,7 @@ export type AimReading = ReturnType<typeof createAimReading>
  * aim alone (`../framePace.ts` `paceAtLeast`), so an image under a cap waits no longer for its slot:
  *
  * - slower, at once, where the floor's cost passes the target of the aim in force: the fewest
- *   refreshes whose target holds it — the controller has no lower scale to draw at —, `slowestAim`
+ *   refreshes whose target holds it — the controller has no lower scale to draw at —, `slowestOf`
  *   at most, where the floor draws and the pace takes what the cost asks past it;
  * - faster where the floor's cost holds a fewer refreshes' target with `AIM_BAND` of it free: the
  *   fewest such. The floor's cost is read by the power the history shows (`exponent`): read by the
