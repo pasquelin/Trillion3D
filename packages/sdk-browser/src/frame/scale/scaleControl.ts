@@ -19,7 +19,6 @@ import { createScaleFollow } from './scaleFollow.ts'
 import { observeFrame, tickScale, type ScaleParts } from './scaleTick.ts'
 import { createScaleWindow, edgeOf, holdFrame, vsmOf } from './scaleWindow.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
-import { slowestAim } from './scaleAim.ts'
 
 /** `observe` over the controller's `parts`: the GPU time of an image, and the times of its visibility
  *  passes and its shadow raster's where there are some to fit. */
@@ -109,16 +108,13 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   },
   /** The frame time the loop aims each image at, ms: the page's frame cap interval or the render
    *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`) — the slowest aim's while the
-   *  default fraction's guard holds the scale under it (`scaleGuard.ts`) —, the display's refresh
-   *  where none spans more; null before the refresh is measured. */
+   *  default fraction's guard holds the scale under it (`scaleTick.ts` `guardAim`) —, the display's
+   *  refresh where none spans more; null before the refresh is measured. */
   get budgetMs() {
-    if (!refresh.settled) return null
-    const { display } = refresh,
-      budget = frameTimeBudget(cap, display)
-    return w.guard.rung > 0 ? Math.max(budget, slowestAim(display) * display) : budget
+    return refresh.settled ? frameTimeBudget(cap, refresh.display) : null
   },
-  /** Whether the default fraction's guard holds the scale under it (`scaleGuard.ts`): its images
-   *  are timed as a pace's are, to step back up on (`../prepare/timing.ts`). */
+  /** Whether the default fraction's guard holds the scale under it (`scaleGuard.ts`): every image
+   *  is timed, a rise stepped down on within a few images, a fall back up (`../prepare/timing.ts`). */
   get guarding() {
     return w.guard.rung > 0
   },
