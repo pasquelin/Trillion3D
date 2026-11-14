@@ -98,11 +98,13 @@ const DEEP: f32 = 1.0 / 8.0;
 /// triangle leaves that face, the surface meeting the face across, the box at least `DEEP` across
 /// it. So a tile or a chunk cut out of a larger surface along its box ends where its neighbour
 /// begins, and both keep that line whatever each is simplified to: a border each simplified apart
-/// opened a crack between them, the sky seen through it. An edge of a sheet lying in the face — a
-/// pane on the facade a box closes — is none, nor a ribbon's long sides, nor one whose ends lie
-/// within `ON_FACE` of each other — a sphere's pole drawn by copies a rounding apart —, nor any edge
-/// inside the box — a card, a leaf —: every other open border stays free, as the reference leaves
-/// it.
+/// opened a crack between them, the sky seen through it. An edge whose triangle lies in the face
+/// counts where that triangle meets one leaving the face along an edge — a fold a simplification
+/// laid on the cut, as a fallback's region or a merged actor's mesh holds —; a sheet lying in the
+/// face apart from it — a pane on the facade a box closes — is none, nor a ribbon's long sides, nor
+/// an edge whose ends lie within `ON_FACE` of each other — a sphere's pole drawn by copies a
+/// rounding apart —, nor any edge inside the box — a card, a leaf —: every other open border stays
+/// free, as the reference leaves it.
 pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
     let point = |key: [u32; 3]| key.map(f32::from_bits);
     let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
@@ -117,34 +119,62 @@ pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
         .fold(0.0, f32::max);
     let near = side * ON_FACE;
     let deep: [bool; 3] = std::array::from_fn(|axis| high[axis] - low[axis] >= side * DEEP);
-    // Per edge, both ways one, the triangles that run it and the corner the last one leaves out.
-    let mut runs: WordMap<([u32; 3], [u32; 3]), (u32, [u32; 3])> = word_map(indices.len());
-    for &[a, b, c] in indices.as_chunks::<3>().0 {
-        let [a, b, c] = [a, b, c].map(|v| position_key(positions, v));
-        for (from, to, other) in [(a, b, c), (b, c, a), (c, a, b)] {
+    // The faces a point lies on, a bit each: the low face of an axis, then its high one.
+    let faces = |p: [f32; 3]| {
+        (0..3).filter(|&axis| deep[axis]).fold(0u8, |bits, axis| {
+            let on = |face: f32| u8::from((p[axis] - face).abs() <= near);
+            bits | on(low[axis]) << (2 * axis) | on(high[axis]) << (2 * axis + 1)
+        })
+    };
+    let triangles = indices.as_chunks::<3>().0;
+    let keys: Vec<[[u32; 3]; 3]> = (triangles.iter())
+        .map(|t| t.map(|v| position_key(positions, v)))
+        .collect();
+    // Per triangle, the faces its three corners lie on, and those it leaves: a corner on, another
+    // off.
+    let (flat, leaves): (Vec<u8>, Vec<u8>) = (keys.iter())
+        .map(|corners| {
+            let [a, b, c] = corners.map(|key| faces(point(key)));
+            (a & b & c, (a | b | c) & !(a & b & c))
+        })
+        .unzip();
+    // Per edge, both ways one, the triangles that run it: how many, and the first two.
+    let mut runs: WordMap<([u32; 3], [u32; 3]), (u32, [u32; 2])> = word_map(indices.len());
+    for (t, corners) in keys.iter().enumerate() {
+        for k in 0..3 {
+            let (from, to) = (corners[k], corners[(k + 1) % 3]);
             let run = runs
                 .entry((from.min(to), from.max(to)))
-                .or_insert((0, other));
-            *run = (run.0 + 1, other);
+                .or_insert((0, [t as u32; 2]));
+            if run.0 < 2 {
+                run.1[run.0 as usize] = t as u32;
+            }
+            run.0 += 1;
+        }
+    }
+    // Per triangle lying in a face, those faces it meets a triangle leaving along an edge: a fold
+    // a simplification laid on the cut, still the surface that meets it, never a pane apart.
+    let mut attached = vec![0u8; triangles.len()];
+    for &(count, [t, u]) in runs.values() {
+        if count == 2 {
+            let (t, u) = (t as usize, u as usize);
+            attached[t] |= flat[t] & leaves[u];
+            attached[u] |= flat[u] & leaves[t];
         }
     }
     let mut cut = WordSet::default();
-    for (&(from, to), &(count, other)) in &runs {
+    for (&(from, to), &(count, [t, _])) in &runs {
         if count != 1 || from == to {
             continue;
         }
-        let [a, b, c] = [from, to, other].map(point);
+        let (a, b) = (point(from), point(to));
         // Ends within a rounding of each other — a pole's copies — make no edge.
         if (0..3).all(|axis| (a[axis] - b[axis]).abs() <= near) {
             continue;
         }
-        let across = (0..3).filter(|&axis| deep[axis]).any(|axis| {
-            let on = |p: [f32; 3], face: f32| (p[axis] - face).abs() <= near;
-            [low[axis], high[axis]]
-                .into_iter()
-                .any(|face| on(a, face) && on(b, face) && !on(c, face))
-        });
-        if across {
+        // An open edge on a face, its triangle leaving it or lying in it against one that does.
+        let t = t as usize;
+        if faces(a) & faces(b) & (leaves[t] | attached[t]) != 0 {
             cut.insert(from);
             cut.insert(to);
         }

@@ -11,9 +11,9 @@
 //!    vertices equal in every float are one vertex, their triangles one region, their areas
 //!    summed. Every edge of the region is shared with another cluster of the cut or is the
 //!    mesh's own border; of that border, the positions a cut made of the source — where a
-//!    neighbouring source meets it, the far field's tiles side by side (`dag::cut_border`) — are
-//!    locked, as every level of its DAG keeps them: a border each source simplified apart opened
-//!    a crack between them, the sky seen through it.
+//!    neighbouring source meets it, the far field's tiles side by side (`dag::cut_border`, read on
+//!    its level 0) — are locked, as every level of its DAG keeps them: a border each source
+//!    simplified apart opened a crack between them, the sky seen through it.
 //! 3. The region is simplified (`Region::solve_to`), its attributes weighed as a group's are
 //!    (`dag::attributes::group_weighted`) and every rule of the build kept (`SolveRules`): the
 //!    collapses go on past the triangles until one costs the error, and stop at `LIMIT` triangles,
@@ -73,7 +73,9 @@ pub(super) fn of(
 
     let weighted = DagAttributes { carried }.weighted();
     let weighted = group_weighted(&weighted, &welded, rules);
-    let border = cut_border(pos, &welded);
+    // The border of the source's own level 0, as every level of its DAG keeps it.
+    let source: Vec<u32> = level0().flat_map(|c| c.indices.iter().copied()).collect();
+    let border = cut_border(pos, &source);
     let locked = |v: u32| border.contains(&position_key(pos, v));
     let region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
     let solved = region.solve_to((triangles, error), triangles.min(LIMIT));
