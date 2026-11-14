@@ -26,7 +26,7 @@ import { PHYSICAL_SURFACE_FLAG } from '../../../materials/surface/physicalLobes.
 import { SURFACE_EMISSIVE_AO_WGSL } from '../../../materials/surface/surfaceEmission.ts'
 import { LOBE_AXIS_WGSL } from '../../lobeAxisWgsl.ts'
 import { BOUNCED_OCCLUSION } from './indirectWgsl.ts'
-import { spCoefficientTexel } from './commonWgsl.ts'
+import { spCoefficientAtTexture } from './probeTileWgsl.ts'
 import { spWay, spWeights } from './probesWgsl.ts'
 import { INTEGRATE_TILE_MODE, INTEGRATE_TILE_MODE_COUNT } from './screenProbeLayout.ts'
 
@@ -165,7 +165,7 @@ fn spPickOne(picked:SpPicked,pixel:vec2u)->SpPicked{
 const spPickedIrradianceWgsl = (extraAo: boolean) =>
   wgslBlock(
     `SP_PICKED_IRRADIANCE(${extraAo})`,
-    [SP_PICKED, bilinear3, spCoefficientTexel(extraAo)],
+    [SP_PICKED, bilinear3, spCoefficientAtTexture(extraAo)],
     `const SP_OCT_SIDE:u32=${IRRADIANCE_PROBE_SIDE}u;
 /** The octahedral irradiance of probe \`atlas\` at the unit direction \`n\`: its texels read bilinearly. */
 fn spOctahedralIrradiance(atlas:vec2u,n:vec3f)->vec3f{
@@ -178,10 +178,10 @@ fn spOctahedralIrradiance(atlas:vec2u,n:vec3f)->vec3f{
  let e=textureLoad(probeIrradiance,base+vec2i(1,1),0).rgb;
  return bilinear3(a,b,c,e,p-floor(p));
 }
-/** The nine coefficients of probe \`atlas\`, each scaled by \`weight\`, added into \`sum\`. */
+/** The nine coefficients of probe \`atlas\` (\`spCoefficientAt\`: the texture's, or the workgroup's tile of them), each scaled by \`weight\`, added into \`sum\`. */
 fn spAddCoefficients(sum:ptr<function,array<vec3f,9>>,atlas:vec2u,weight:f32){
  for(var k=0u;k<9u;k++){
-  (*sum)[k]+=textureLoad(probeIrradiance,spCoefficientTexel(atlas,k),0).rgb*weight;
+  (*sum)[k]+=spCoefficientAt(atlas,k)*weight;
  }
 }
 /** The factor of each band of the harmonics (\`x\` the constant, \`y\` the linear, \`z\` the quadratic) that cuts the cosine lobe to the cone of open sky an occlusion \`ao\` leaves (the zonal expansion of the cone). */
@@ -625,7 +625,7 @@ fn spProbeLuminance(atlas:vec2u,N:vec3f)->f32{
   let border=SP_OCT_SIDE+2u;
   return luminance(textureLoad(probeIrradiance,vec2i(floor(vec2f(atlas*border)+equalAreaEncode(N)*f32(SP_OCT_SIDE)+vec2f(1.0))),0).rgb);
  }
- return luminance(textureLoad(probeIrradiance,spCoefficientTexel(atlas,0u),0).rgb);
+ return luminance(spCoefficientAt(atlas,0u));
 }
 /** The luminance of the four probes \`picked\` along the normal \`N\` (\`spProbeLuminance\`), by their weights: its mean and its variance —
  *  what one probe drawn of them makes of an image, or their weights moved by the jitter. */

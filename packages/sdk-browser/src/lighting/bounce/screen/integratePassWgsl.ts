@@ -11,6 +11,7 @@ import { overflowTilesBlock } from '../../../visibility/closureTiles/closureTile
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_DIFFUSE_METHOD, SP_ROUGH_LERP, spIntegrate } from './integrateWgsl.ts'
 import { spOcclusionRead } from './occlusionReadWgsl.ts'
+import { spProbeTile } from './probeTileWgsl.ts'
 import { spProbes, spSurface, spWeights } from './probesWgsl.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
@@ -236,22 +237,8 @@ export const CLASSIFIED_POINTS = [
 /** The entry point of the integration of every cell, where the tiles are not classified. */
 export const EVERY_POINT = 'integrateEvery'
 
-/**
- * THE INTEGRATION OF A CELL (`spIntegrateCell`), in the mode its tile is integrated in (`SP_DIFFUSE_METHOD`), and the entries that dispatch it: where the tiles are classified, `integrateSimple`, `integrateSampled` and
- * `integrateComplete` over the tiles each mode lists (`spIntegrateTile`), where the pixels of a simple tile take their diffuse light over pi for their rough specular and sample nothing, those of a sampled
- * tile sample the lobe of their rough specular and, where the setting asks it, their BRDF, and those of a complete tile (hair) sample the whole sphere; else `integrateEvery`, over every cell, whose
- * mode has every branch. A workgroup a tile (`INTEGRATE_TILE_SIDE` cells on a side), a thread a cell, which lights the pixel it stands for
- * (`spIntegratePixel`: the cell itself where the integration is not downsampled): the
- * probes it reads give its light with the share of it that moves, its rough specular and its back (`spIntegrate`, under the open sky of its occlusion where the
- * setting applies the occlusion during the integration), written for the temporal pass to blend in one texel of four words at the cell's
- * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, as its 11-11-10 word, the
- * share of it that moves and the relative deviation of its four probes as half floats, the rough specular and the back, each an 11-11-10 word. A cell whose pixel is no lit surface is cleared.
- */
-const integrateKernel = (classified: boolean, overflow: boolean) =>
-  wgslBlock(
-    `INTEGRATE_KERNEL(${classified}${overflow ? ', overflow' : ''})`,
-    [overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT, makeFinite3, packLight],
-    `@group(0) @binding(${I.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
+/** The cell of the integration (`spIntegrateCell`): its pixel's light with the share of it that moves and its probes' noise, its rough specular and its back, written. */
+const INTEGRATE_CELL_TEXT = `@group(0) @binding(${I.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
 fn spIntegrateCell(cell:vec2u,mode:u32){
  if(any(cell>=spIntegrateSize())){return;}
  let at=vec2i(cell);
@@ -273,34 +260,75 @@ fn spIntegrateCell(cell:vec2u,mode:u32){
  // @cut integrated keep: if(light.x+light.w+f32(rough^back)<-1e30){textureStore(integratedOut,at,vec4u(1u));}
  // The light is the 11-11-10 word's already (\`spStored\`): kept as that word, bit for bit.
  textureStore(integratedOut,at,vec4u(packLight(max(makeFinite3(light.rgb),vec3f(0.0))),pack2x16float(vec2f(light.a,noise)),rough,back));
-}
-${
-  classified
-    ? `@group(0) @binding(${I.tiles}) var<storage,read> tileList:array<u32>;
+}`
+
+/** The cells along a side of a tile of the lists: the integration's tile, or, over the overflow tiles, a closure tile's pixels over the reduction. */
+const tileCells = (overflow: boolean) =>
+  overflow ? `(${SIDE}u/SP_INTEGRATE_DOWNSAMPLE)` : `${SIDE}u`
+
+/** The tile of a mode's list a workgroup integrates (`spIntegrateTile`): every thread of the workgroup, those past the list's count too, fills
+ *  its share of the workgroup's tile of the probes (`spProbeTile`, from the tile's first pixel) before the barrier, which no thread may leave
+ *  out; then the threads of a listed tile integrate their cells, the same cells as before. */
+const integrateTileText = (overflow: boolean) => `@group(0) @binding(${I.tiles}) var<storage,read> tileList:array<u32>;
 @group(0) @binding(${I.args}) var<storage,read> tileCounts:array<u32>;
 fn spIntegrateTile(group:vec3u,local:vec2u,mode:u32){
  let index=group.y*SP_TILE_ROW+group.x;
- if(index>=tileCounts[${INTEGRATE_TILE_COUNTS_AT}u+mode]){return;}
- let tile=tileList[mode*spTileCount()+index];
+ let listed=index<tileCounts[${INTEGRATE_TILE_COUNTS_AT}u+mode];
+ var tile=0u;
+ if(listed){tile=tileList[mode*spTileCount()+index];}
+ let first=vec2u(tile&0xffffu,tile>>16u)*${tileCells(overflow)};
+ spFillProbeTile(first*SP_INTEGRATE_DOWNSAMPLE,local.y*${SIDE}u+local.x);
+ workgroupBarrier();
+ if(!listed){return;}
 ${
   overflow
     ? ` // The tile is a closure tile of the side of a workgroup in pixels: the cells of its pixels are the first threads of the workgroup, the side over the reduction along each way.
  if(any(local>=vec2u(${SIDE}u/SP_INTEGRATE_DOWNSAMPLE))){return;}
- spIntegrateCell(vec2u(tile&0xffffu,tile>>16u)*(${SIDE}u/SP_INTEGRATE_DOWNSAMPLE)+local,mode);`
-    : ` spIntegrateCell(vec2u(tile&0xffffu,tile>>16u)*${SIDE}u+local,mode);`
-}
-}
-${CLASSIFIED_POINTS.map(
-  (point, mode) => `@compute @workgroup_size(${SIDE},${SIDE})
+`
+    : ''
+} spIntegrateCell(first+local,mode);
+}`
+
+/** The classified integration: its tile, and an entry a mode over the tiles the mode lists. */
+const classifiedText = (overflow: boolean) =>
+  [
+    integrateTileText(overflow),
+    ...CLASSIFIED_POINTS.map(
+      (point, mode) => `@compute @workgroup_size(${SIDE},${SIDE})
 fn ${point}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
  spIntegrateTile(group,local.xy,${mode}u);
 }`,
-).join('\n')}`
-    : `@compute @workgroup_size(${SIDE},${SIDE})
+    ),
+  ].join('\n')
+
+/** The integration of every cell at once, where the tiles are not classified: no tile of the probes, every read the texture's. */
+const EVERY_TEXT = `@compute @workgroup_size(${SIDE},${SIDE})
 fn ${EVERY_POINT}(@builtin(global_invocation_id) id:vec3u){
  spIntegrateCell(id.xy,SP_TILE_EVERY);
 }`
-}`,
+
+/**
+ * THE INTEGRATION OF A CELL (`spIntegrateCell`), in the mode its tile is integrated in (`SP_DIFFUSE_METHOD`), and the entries that dispatch it: where the tiles are classified, `integrateSimple`, `integrateSampled` and
+ * `integrateComplete` over the tiles each mode lists (`spIntegrateTile`), where the pixels of a simple tile take their diffuse light over pi for their rough specular and sample nothing, those of a sampled
+ * tile sample the lobe of their rough specular and, where the setting asks it, their BRDF, and those of a complete tile (hair) sample the whole sphere; else `integrateEvery`, over every cell, whose
+ * mode has every branch. A workgroup a tile (`INTEGRATE_TILE_SIDE` cells on a side), a thread a cell, which lights the pixel it stands for
+ * (`spIntegratePixel`: the cell itself where the integration is not downsampled): the
+ * probes it reads give its light with the share of it that moves, its rough specular and its back (`spIntegrate`, under the open sky of its occlusion where the
+ * setting applies the occlusion during the integration), written for the temporal pass to blend in one texel of four words at the cell's
+ * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, as its 11-11-10 word, the
+ * share of it that moves and the relative deviation of its four probes as half floats, the rough specular and the back, each an 11-11-10 word. A cell whose pixel is no lit surface is cleared.
+ * The classified integration reads its probes' coefficients from the workgroup's tile of them (`spProbeTile`, of the probes' `extraAo` layout), the same texels bit for bit.
+ */
+const integrateKernel = (classified: boolean, overflow: boolean, extraAo: boolean) =>
+  wgslBlock(
+    `INTEGRATE_KERNEL(${classified}${overflow ? ', overflow' : ''}, ${extraAo})`,
+    [
+      overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT,
+      makeFinite3,
+      packLight,
+      ...(classified ? [spProbeTile(extraAo)] : []),
+    ],
+    [INTEGRATE_CELL_TEXT, classified ? classifiedText(overflow) : EVERY_TEXT].join('\n'),
   )
 
 /** The integration's program over the occlusion's `downsample` (kept with the bent normal where `bentNormal`), its own reduction `integrate`, the integral method `integral` and the `samples` of a tile; with the
@@ -334,6 +362,6 @@ ${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: downsample, SP_INTEGRATE_DOWNSAMPLE: int
         mips,
         numerical: integral === DIFFUSE_INTEGRAL_METHOD.numerical,
       }),
-      integrateKernel(classified, overflow),
+      integrateKernel(classified, overflow, extraAo),
     ],
   )
