@@ -9,6 +9,7 @@ import {
   shadowFadeout,
   type SunCascadeSettings,
   type ViewCascadeSettings,
+  type Written,
 } from './cascadeSplits.ts'
 
 /**
@@ -81,15 +82,22 @@ export const fieldReachOf = (
     : 0
 
 /** The cascade settings the view reads: its distance scale, the most cascades, the transition scale, and its near plane in centimetres. */
-export const viewCascadesOf = (
+export function viewCascadesOf(
   shadows: ClassicSettings,
   nearCentimetres: number,
-): ViewCascadeSettings => ({
-  distanceScale: shadows.shadowDistanceScale,
-  maxCascades: shadows.shadowCsmMaxCascades,
-  transitionScale: shadows.shadowCsmTransitionScale,
-  near: nearCentimetres,
-})
+  into: Written<ViewCascadeSettings> = {
+    distanceScale: 0,
+    maxCascades: 0,
+    transitionScale: 0,
+    near: 0,
+  },
+): ViewCascadeSettings {
+  into.distanceScale = shadows.shadowDistanceScale
+  into.maxCascades = shadows.shadowCsmMaxCascades
+  into.transitionScale = shadows.shadowCsmTransitionScale
+  into.near = nearCentimetres
+  return into
+}
 
 /** Writes the block into `out` from word `at`: the first `CLASSIC_SUN_SLOTS` of `suns`, the settings, the near plane `nearCentimetres` and the resolution the cascades are drawn at (`cascadeResolutionIn`). */
 export function writeClassicView(

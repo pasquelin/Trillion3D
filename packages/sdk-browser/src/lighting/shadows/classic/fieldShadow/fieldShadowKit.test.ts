@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   cascadeSuns,
+  createCascadeSuns,
   sameRun,
   writeParams,
   type CascadeSun,
@@ -12,7 +13,7 @@ import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 
-const sun = (far = 100): CascadeSun & { block: number } => ({
+const sun = (far = 100): CascadeSun => ({
   block: 0,
   layer: 0,
   cascade: {
@@ -30,7 +31,7 @@ const sun = (far = 100): CascadeSun & { block: number } => ({
   startOffset: 0.5,
   fadeNear: 0,
 })
-const prepared = { stamp: [1, 2, 640, 360, 0], suns: [sun()] } as unknown as PreparedField
+const prepared = { stamp: [1, 2, 640, 360, 0], suns: [sun()], count: 1 } as unknown as PreparedField
 
 test('the lists stand while the stamp and the suns are the same numbers', () => {
   assert.equal(sameRun(prepared, [1, 2, 640, 360, 0], [sun()]), true)
@@ -66,16 +67,15 @@ test('a sun with the cascade fades its shadow out from the last share of the cas
     distanceFieldShadowing: true,
     distanceFieldShadowQuality: 1,
   }
-  const [found] = cascadeSuns(frame, shadows, 1, [1, 1])
+  const into = createCascadeSuns()
+  assert.equal(cascadeSuns(frame, shadows, 1, [1, 1], into), 1)
+  const [found] = into
   // 600 m of reach, its last quarter fading: from 450 m.
   assert.equal(found!.cascade.far, 60000)
   assert.equal(found!.fadeNear, 45000)
+  assert.equal(found!.block, 0)
   const words = new Uint32Array(28)
   const kit = { words, floats: new Float32Array(words.buffer) } as unknown as FieldKit
-  writeParams(
-    kit,
-    { ...found!, block: 0 },
-    { factor: 1, low: [0, 0], window: [8, 8], forward: [0, 0, 1] },
-  )
+  writeParams(kit, found!, { factor: 1, low: [0, 0], window: [8, 8], forward: [0, 0, 1] })
   assert.equal(kit.floats[19], 450)
 })

@@ -391,13 +391,19 @@ export function encodeMeshShadow(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   options: Pick<SurfaceCacheSettings, 'surfaceCacheDirectLightingMeshSdfShadowRayBias'>,
-  volume: { eye: ArrayLike<number>; reach: number; suns?: readonly ListedSun[] },
+  volume: {
+    eye: ArrayLike<number>
+    reach: number
+    suns?: readonly ListedSun[]
+    /** How many of `suns` are listed; all of them where it is absent. */
+    count?: number
+  },
 ): MeshShadow | undefined {
   const objects: MeshFieldScene | undefined = rt.distanceFields?.scene?.meshes
   if (!objects || objects.generation === 0 || objects.count === 0) return undefined
   const suns = volume.suns ?? state.suns
   const count = volume.suns
-    ? Math.min(volume.suns.length, DFSH_MAX_LIGHTS)
+    ? Math.min(volume.count ?? volume.suns.length, DFSH_MAX_LIGHTS)
     : listSuns(rt, volume.reach, state.suns)
   if (count === 0) return undefined
   dfshSettingsOf(rt, device.limits.maxTextureDimension2D, settings)
