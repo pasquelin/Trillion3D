@@ -31,7 +31,7 @@ import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { HANG_PROOFS } from './ragdollBehaviourProofsHang.fixture.ts'
 import { massOf, staged } from './ragdollBehaviourStand.fixture.ts'
 import { offBar } from './ragdollGrip.fixture.ts'
-import { evenedMasses, massCentre } from './ragdollReflexes.fixture.ts'
+import { massCentre, partMasses } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll, RagdollGrabOptions } from './ragdollTypes.ts'
 
 prove(HANG_PROOFS)
@@ -58,7 +58,7 @@ async function hungFromBar(kinematic: boolean, grip = 0) {
  *  the module runs them, and how far its centre of mass hangs from there: its pendulum's
  *  2π·√(I / (M·g·d)). */
 function periodAbout(ragdoll: Ragdoll, pivot: Vector3) {
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   const mass = masses.reduce((sum, m) => sum + m, 0)
   const inertia = masses.reduce(
     (sum, m, k) => sum + m * centreOf(ragdoll, k).distanceToSquared(pivot),

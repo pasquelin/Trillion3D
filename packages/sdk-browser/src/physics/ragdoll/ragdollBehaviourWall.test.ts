@@ -21,7 +21,7 @@ import {
 } from './ragdollBehaviour.fixture.ts'
 import { at, n, seconds } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
-import { evenedMasses } from './ragdollMeasures.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { FELLS, heard, massCentre, shove } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -109,7 +109,7 @@ function aboutTop(now: Vector3[], before: Vector3[], masses: number[], top: XYZL
 async function overLowWall(spin: number) {
   const tuning = { overWall: { spin } }
   const { ragdoll, run } = await standingBody({ scene: wall(LOW_WALL), tuning })
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   const top = { x: 0, y: LOW_WALL, z: NEAR }
   const places = () => ragdoll.parts.map((_, k) => partCentre(ragdoll, k))
   let before = places()

@@ -16,7 +16,7 @@ import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { centreOf, dot, FRONT, G, HUMANOID, lineOf, pointOf } from './ragdollBehaviour.fixture.ts'
 import { solesHeight, solesOf } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses } from './ragdollMeasures.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
 import { rodLength } from './ragdollTurning.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -25,10 +25,10 @@ import type { Ragdoll } from './ragdollTypes.ts'
 export type EdgeBody = ReturnType<typeof edgeBody>
 
 /** What parts `ks` of `ragdoll` take of its angular momentum about its centre turning about `axis`
- *  through `pivot` as they stand now, kg·m², masses evened: each a rod its capsule long, less what
+ *  through `pivot` as they stand now, kg·m², own masses: each a rod its capsule long, less what
  *  their own centre's turn leaves the rest of the body (`ragdollBalance.cpp` turnedInertia). */
 function turnedInertia(ragdoll: Ragdoll, ks: readonly number[], pivot: Vector3, axis: Vector3) {
-  const masses = evenedMasses(ragdoll.asset),
+  const masses = partMasses(ragdoll.asset),
     total = masses.reduce((sum, m) => sum + m, 0)
   const sum = new Vector3()
   let inertia = 0,
@@ -115,7 +115,7 @@ function soleOf(ragdoll: Ragdoll, way: Vector3) {
 
 /**
  * `ragdoll` standing, as its balance reads it shoved toward its front (`FRONT`) — its masses as the
- * module evens them, its tuning `tuning` over the defaults for a body of `leg`, its teeter and
+ * module runs them, its tuning `tuning` over the defaults for a body of `leg`, its teeter and
  * windmill strengths —: its mass, kg, its pendulum's rate, 1/s, its leg, m; its soles (`soleOf`),
  * m; what its trunk's bend at `hipSpeed` to `balance.hipBend` and its arms' circling at `slow`
  * (rad/s) — its rate changing at `accel`, rad/s² — take of its angular momentum, N·m·s, and the
@@ -139,7 +139,7 @@ export function edgeBody(
 ) {
   const values = defaultTuning()
   patchTuning(values, tuning)
-  const masses = evenedMasses(ragdoll.asset),
+  const masses = partMasses(ragdoll.asset),
     mass = masses.reduce((sum, m) => sum + m, 0)
   const omega = Math.sqrt(G / (massCentre(ragdoll, masses).y - solesHeight(ragdoll)))
   const inertia = inertiasOf(ragdoll)

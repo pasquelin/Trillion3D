@@ -22,7 +22,7 @@ import {
   standingBody,
 } from './ragdollBehaviourShot.fixture.ts'
 import { stageWorld } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses, massCentre } from './ragdollReflexes.fixture.ts'
+import { massCentre, partMasses } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Frames on its knees before it is knocked up; how it is sent, m/s: aside and up, as one body. */
@@ -116,7 +116,7 @@ test('kneeling on a deck free to slide: what pushes its hips over its knees push
   })
   const { ragdoll, run } = body
   ragdoll.damping = { linear: 0, angular: 0 }
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   const places = () => ragdoll.parts.map((_, k) => centreOf(ragdoll, k).z)
   let [parts, deck] = [places(), run.poses[0].position.z]
   // Frame by frame from the shot, their momentum along z, N·s.
