@@ -1,13 +1,16 @@
 // A made vehicle's live fields set in place by VEHICLE_TUNE (`vehicleTune.cpp`), what its wheels
 // tell after each step (`WHEEL_TYRE_AT`), a manual gearbox and a sphere cast: the module driven by
-// the page's own words, a tune written by hand under the made vehicle's id.
+// the page's own words, a tune written by hand under the made vehicle's id; then the page's own
+// side, `vehicle.set` sent once a tick (`vehicles.ts`) and `vehicle.wheelStates` read.
 // Needs the module built with `vehicleTune.cpp` (layout 33).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import { vehicle, type VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { writeVehicleTune } from '../../../../sdk-core/src/physics/vehicle/vehicleCommands.ts'
 import {
+  VEHICLE_AT,
   VEHICLE_STATE_WORDS,
   WHEEL_POSE_WORDS,
   WHEEL_TYRE_AT,
@@ -125,4 +128,52 @@ test('a sphere cast of each wheel’s own radius stands the car as its cylinders
   const [cylinder, sphere, ray] = heights
   assert.ok(Math.abs(sphere - cylinder) < 0.01, `${sphere} against ${cylinder}`)
   assert.ok(Math.abs(ray - cylinder) < 0.01, `${ray} against ${cylinder}`)
+})
+
+/** The commands the rig's vehicles send for the specs set since the last tick, read and kept for
+ *  the next step. */
+function sent(rig: VehicleRig) {
+  rig.vehicles.flush()
+  const words = rig.writer.take()
+  rig.writer.put(words)
+  return words
+}
+
+test('grip set while driving is one VEHICLE_TUNE, the vehicle kept under its id', async () => {
+  const rig = await vehicleRig('car')
+  rig.hold({ throttle: 1 }, 1)
+  const { _id: id } = rig.vehicle
+  rig.vehicle.grip = 0.6
+  rig.vehicle.set({ camber: -0.02 })
+  const words = sent(rig)
+  assert.equal(words[0], OP.vehicleTune)
+  assert.equal(words[VEHICLE_AT.words], words.length, 'one command, both sets in it')
+  rig.hold({ throttle: 1 }, 0.5)
+  assert.equal(rig.vehicle._id, id)
+  assert.ok(rig.vehicle.rpm > 1000 && rig.vehicle.gear >= 1, 'its engine and gear went on')
+})
+
+test("a wheel's size set makes the vehicle again: out, then made, under a new id", async () => {
+  const rig = await vehicleRig('car')
+  const { _id: id } = rig.vehicle
+  rig.vehicle.set({ wheelRadius: 0.35, wheelWidth: 0.25 })
+  const words = sent(rig)
+  assert.deepEqual([...words.subarray(0, 2)], [OP.unvehicle, id])
+  assert.equal(words[2], OP.vehicle)
+  assert.notEqual(rig.vehicle._id, id)
+  rig.run(90)
+  assert.ok(rig.at(rig.body)[1] > 0.3, 'it stands on its new wheels')
+})
+
+test("each wheel's state is the last tick's: on its floor, pressed in; out of the world, at rest", async () => {
+  const rig = await vehicleRig('car')
+  rig.hold({ handbrake: true }, 0.2)
+  for (const wheel of rig.vehicle.wheelStates) {
+    assert.ok(wheel.onGround && wheel.compression > 0.35, `${wheel.compression}`)
+    assert.ok(wheel.contactBody !== null && wheel.contactBody !== rig.body, 'on the floor')
+    assert.ok(Math.abs(wheel.contactPoint.y) < 0.02, `${wheel.contactPoint.y}`)
+  }
+  rig.driven.delete(rig.vehicle)
+  rig.run(1)
+  assert.ok(rig.vehicle.wheelStates.every((wheel) => !wheel.onGround && !wheel.contactBody))
 })

@@ -88,6 +88,8 @@ export function createSessionFrame(c: SessionParts) {
       // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
+      // The vehicles' specs set since the last frame, once each, before the steps they reach.
+      c.vehicles.flush()
       // The forces act over the time these steps simulate; a worker not ready takes none of it.
       c.pushes.write(c.writer, s.ready ? pushed : 0)
       pushed = 0

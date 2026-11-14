@@ -195,6 +195,7 @@ export type {
   VehicleInput,
   VehicleKind,
   VehicleOptions,
+  VehicleWheelState,
 } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
 export { VEHICLE_SPECS } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export type { VehicleSpec, VehicleSpecs } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'

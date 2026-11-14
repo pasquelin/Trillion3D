@@ -1,6 +1,8 @@
+import { Vector3 } from '../../world/math/vector3.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import { refuse } from './vehicleRefusals.ts'
 import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
+import { wheelSpecOf, type VehicleWheelsSpec } from './vehicleWheelSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -46,6 +48,46 @@ export interface VehicleOptions extends Partial<VehicleSpec> {
   wheels: readonly Object3D[]
 }
 
+/** What a wheel tells after the last step (`vehicle.wheelStates`). */
+export interface VehicleWheelState {
+  /** Whether it touches ground. */ readonly onGround: boolean
+  /** How far its spring is pressed in, 0 at full droop to 1 at full bump. */
+  readonly compression: number
+  /** Its longitudinal slip ratio: 0 rolling, 1 locked; 0 on a tracked vehicle. */
+  readonly longitudinalSlip: number
+  /** Its slip angle, radians, between where it heads and where it goes; 0 on a tracked vehicle.
+   *  @unit radians */
+  readonly lateralSlip: number
+  /** Its spin, rad/s, positive rolling forward. @unit radiansPerSecond */
+  readonly angularVelocity: number
+  /** Where it touches the ground, in the world; (0, 0, 0) while it touches none. */
+  readonly contactPoint: Vector3
+  /** What it rolls on — a mesh, a terrain's collider —; `null` on none, or on a body the page did
+   *  not make. */
+  readonly contactBody: Object3D | null
+}
+/** A wheel's state as the simulation writes it. */
+type WheelState = { -readonly [K in keyof VehicleWheelState]: VehicleWheelState[K] }
+const restingWheel = (): WheelState => ({
+  ...{ onGround: false, compression: 0, longitudinalSlip: 0, lateralSlip: 0, angularVelocity: 0 },
+  ...{ contactPoint: new Vector3(), contactBody: null },
+})
+
+/** The wheel fields whose change makes the vehicle again (`VehicleSpec`): its wheels' sizes, travel
+ *  and axis of travel, which shape its body's running gear. */
+const REBUILT = ['suspensionTravel', 'suspensionDirection', 'wheelRadius', 'wheelWidth'] as const
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+/** Whether the vehicle of `count` wheels whose spec goes from `before` to `after` is made again:
+ *  a wheel's `REBUILT` field, or a track's sprocket, changed. */
+function rebuilds(before: VehicleSpec, after: VehicleSpec, count: number) {
+  if (!same(before.sprockets, after.sprockets)) return true
+  const wheel = (spec: VehicleSpec, i: number, name: keyof VehicleWheelsSpec) =>
+    wheelSpecOf(spec, i)[name]
+  for (let i = 0; i < count; i++)
+    if (REBUILT.some((name) => !same(wheel(before, i, name), wheel(after, i, name)))) return true
+  return false
+}
+
 /** `value` held to `[min, max]`, a non-finite one read as 0. */
 const clampFinite = (value: number, min: number, max: number) =>
   clamp(Number.isFinite(value) ? value : 0, min, max)
@@ -60,8 +102,10 @@ export class Vehicle implements VehicleDriver {
     ...{ throttle: 0, brake: 0, steer: 0, handbrake: false },
     ...{ gear: 1, clutch: 1 },
   }
-  /** The world simulating this vehicle, set while it does: told when the input changes. */
-  _host: { drive(vehicle: Vehicle): void } | null = null
+  /** The world simulating this vehicle, set while it does: told when the input changes, and when
+   *  the spec does — `rebuild` when it makes the vehicle again (`vehicle.set`). */
+  _host: { drive(vehicle: Vehicle): void; tune(vehicle: Vehicle, rebuild: boolean): void } | null =
+    null
   /** The vehicle's id in the simulation (slot and generation), -1 outside one. */ _id = -1
   private _speed = 0
   private _rpm = 0
@@ -70,16 +114,50 @@ export class Vehicle implements VehicleDriver {
   /** What the vehicle is. */ readonly kind: VehicleKind
   /** The body the wheels carry. */ readonly body: Object3D
   /** The wheels, children of the body. */ readonly wheels: readonly Object3D[]
-  /** The machine: the kind's own (`VEHICLE_SPECS`), with the options over it. */
-  readonly spec: Readonly<VehicleSpec>
+  private _spec: Readonly<VehicleSpec>
+  /** Each wheel's state after the last step, in the order of `wheels`. */
+  readonly _tyres: WheelState[]
 
   constructor(kind: VehicleKind, body: Object3D, options: VehicleOptions) {
     const { wheels, ...spec } = options
     this.kind = kind
     this.body = body
     this.wheels = [...wheels]
-    this.spec = Object.freeze({ ...VEHICLE_SPECS[kind], ...spec })
+    this._spec = Object.freeze({ ...VEHICLE_SPECS[kind], ...spec })
     refuse(this, spec)
+    this._tyres = this.wheels.map(restingWheel)
+  }
+  /** The machine: the kind's own (`VEHICLE_SPECS`), with the options over it, and every `set`
+   *  since. */
+  get spec(): Readonly<VehicleSpec> {
+    return this._spec
+  }
+  /**
+   * Sets `options` over the machine, refused as `vehicle.*` refuses them (`RangeError`, the
+   * vehicle unchanged). Driving, the vehicle takes them in place at the next tick — its engine
+   * turning on, its gear and its wheels' spin kept —, all of one tick in one; a wheel's size,
+   * travel or axis of travel, or a track's sprocket, makes it again (its engine at idle, in
+   * neutral, its wheels still).
+   */
+  set(options: Partial<VehicleSpec>) {
+    const before = this._spec
+    const spec = Object.freeze({ ...before, ...options })
+    refuse({ kind: this.kind, body: this.body, wheels: this.wheels, spec }, options)
+    this._spec = spec
+    this._host?.tune(this, rebuilds(before, spec, this.wheels.length))
+  }
+  /** A scale on every tyre's grip (`VehicleSpec.grip`), 0 and up: set while driving, the vehicle
+   *  drives on (`v.grip = 0.7` in the rain). @defaultValue 1 */
+  get grip() {
+    return this._spec.grip
+  }
+  set grip(value: number) {
+    this.set({ grip: value })
+  }
+  /** Each wheel's state after the last step, in the order of `wheels`: at rest outside a
+   *  simulation. */
+  get wheelStates(): readonly VehicleWheelState[] {
+    return this._tyres
   }
   /** The pedals, the wheel and the gear it hears now. */
   get input(): Readonly<Required<VehicleInput>> {
@@ -114,6 +192,16 @@ export class Vehicle implements VehicleDriver {
     this._speed = speed
     this._rpm = rpm
     this._gear = gear
+  }
+  /** Out of the simulation: still, every wheel off the ground. */
+  _rest() {
+    this._state(0, 0, 0)
+    for (const tyre of this._tyres) {
+      tyre.onGround = false
+      tyre.compression = tyre.longitudinalSlip = tyre.lateralSlip = tyre.angularVelocity = 0
+      tyre.contactPoint.set(0, 0, 0)
+      tyre.contactBody = null
+    }
   }
 }
 

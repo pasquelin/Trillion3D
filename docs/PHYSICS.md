@@ -260,7 +260,14 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   rear-driven, leans. Tracked: ≥2 per side, steered by slowing one track.
 - **Driving.** A vehicle is a `VehicleDriver`: `world.controls.vehicle = v` (keys,
   [Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)),
-  `v.drive(input)`. `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`.
+  `v.drive(input)`. `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`, and
+  `v.wheelStates[i]` of the last tick: `onGround`, `compression` (0 droop to 1 bump),
+  `longitudinalSlip`, `lateralSlip` (rad; 0 on tracks), `angularVelocity` (rad/s), `contactPoint`,
+  `contactBody` (the mesh, or `null`) (`vehicleTune.test.ts`).
+- **Live.** `v.set(partial)` refuses as `vehicle.*` does, then is sent once a tick in place
+  (VEHICLE_TUNE: engine, gear and spin kept, no allocation in the module); a wheel's size, travel
+  or axis of travel, or a sprocket, makes the vehicle again (new id, engine at idle). `v.grip = 0.7`
+  is `v.set({ grip: 0.7 })` (`vehicleSet.test.ts`).
 - **Specs.** Defaults `VEHICLE_SPECS` (`packages/sdk-core/src/physics/vehicle/vehicleSpec.ts`); every
   number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). The
   engine's peak is `torquePerKg` × body mass, or `maxTorque` in N·m whatever the mass (Unreal's
