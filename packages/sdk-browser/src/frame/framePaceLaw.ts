@@ -59,6 +59,28 @@ function windowsFrom(spacing: number, r: Reading, room: number, period: number, 
   return spacing
 }
 
+/** `windowsFrom` for a frame begun after a long interval of `n + 1` refreshes, in a held band
+ *  (`heldIn`): its own the last, the `j` intervals before it span `n + 1 + floor((j − 1)·s)`
+ *  refreshes at least — never the shortest `j` of the band, which end in a short interval, its frame
+ *  held (`heldFrom`). None where its own interval alone is too short. */
+function longFrom(
+  spacing: number,
+  r: Reading,
+  room: number,
+  n: number,
+  period: number,
+  margin: number,
+) {
+  if (lacks(room, spareOf(0, margin))) return Infinity
+  for (let j = 1; j <= windows(period); j++) {
+    const k = ceilDiv(chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period) - (n + 1)
+    if (k <= 0) continue
+    if (j === 1) return Infinity
+    spacing = Math.max(spacing, k / (j - 1))
+  }
+  return spacing
+}
+
 /** `windowsFrom` for a frame begun after a short interval of `n` refreshes: the `j` intervals after
  *  one span `j·n + floor((j + 1)·f)` refreshes at least, `f` the spacing's fraction. */
 function heldFrom(
@@ -155,7 +177,7 @@ function heldIn(
   const by = shownBy(delay, period, vsync),
     long = by - lateBy(r, n + 1, period) - r.cpu - r.gpu,
     short = by - start - r.gpu,
-    after = windowsFrom(Math.max(least, n), r, long, period, margin),
+    after = longFrom(Math.max(least, n), r, long, n, period, margin),
     s = heldFrom(after, r, short, n, period, margin)
   return s < n + 1 ? s : Infinity
 }
