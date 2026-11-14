@@ -438,8 +438,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   steps. Simulated parts: each joint's motors turn the part toward the clip's turn in its parent's
   frame (a 4 Hz spring at strength 1, its torque at most three times its subtree's weight held out);
   the hold springs each part toward the clip's frame in the world (3 Hz, critically damped, its
-  motion followed, its weight carried by its share). Masses are evened along each chain for stable
-  joints (Jolt's `Stabilize`). The module's per-step controller (`RagdollController`, `ragdoll.h`)
+  motion followed, its weight carried by its share). Each part keeps its own mass, a parent's
+  inertia raised to its children's (`stiffen`); its joints hold by the solver's steps
+  (`muscle.velocitySteps`, `positionSteps`). The module's per-step controller (`RagdollController`, `ragdoll.h`)
   reads the parts and writes motor targets and strengths: the reflexes are controllers of their own.
 - **Reflexes** (`ragdollReflexes.h`, each control law written there; behaviours Unreal
   lacks). The module's controller of the rig runs them each step, before the bodies move,
@@ -627,7 +628,7 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   each step it is awake, no ground proved; asleep, nothing cast), and the balance is kept in the
   frame of what it stands on — each sole's floor counted by what that sole bears, still ground as
   none, so a foot set on a platform carries it only as its weight goes there —: its capture point
-  from its velocity over that frame, the frame's acceleration felt a reaction behind and leaned into
+  from its velocity over that frame, the frame's acceleration felt at once, step to step, and leaned into
   as a steady push is, no further than `tuning.lean.into` — past it, it steps; past its grip, its
   feet slide —: a floor's steady speed asks nothing (the row `movingFloor`: a deck gathering
   1.2 legs a second each second to 2 legs a second). _A slope_: a planted foot lies on the ground
