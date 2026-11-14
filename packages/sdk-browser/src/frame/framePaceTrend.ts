@@ -39,11 +39,12 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * newest left out, never read as a line from the cost before it, which the costs to come would
  * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
  * none, else 0 — a cost that falls, sways about its mean or holds reads none —; a fall where it
- * stands as far under none, a step down (`stepped`) where costs that held then held at a lower level
- * leave less than that line by `SURE`² times their variance — the cost holds at its new level, no
- * drift, whose turn to an earlier delay need not wait (`framePace.ts` `turned`), though the reading
- * mixes both levels while the step is in the window, no turn to a later delay taken on it
- * (`upward`) —; and the longest time between two costs filed, as long as the
+ * stands as far under none; a step down (`stepped`) where costs that held, then held at a lower
+ * level from the step that fits them best, leave less than that line by `SURE`² times their
+ * variance, whether the line reads a fall or not — from the new level's first costs to the last of
+ * the old leaving the window: the cost holds at its new level, no drift, whose turn to an earlier
+ * delay need not wait (`framePace.ts` `turned`), but the reading mixes both levels, no turn to a
+ * later delay taken on it (`upward`) —; and the longest time between two costs filed, as long as the
  * next may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise
  * before.
  */
@@ -77,10 +78,16 @@ export function trendOf(costs: Ring, trend: Trend) {
     { slope, spread, residual } = line(0)
   let from = 0,
     least = Infinity,
-    step = Infinity
+    step = Infinity,
+    stepAt = 0
   for (let k = 3; k <= n - 2; k++) {
-    const before = flat(k)
-    step = Math.min(step, before + level(k))
+    const before = flat(k),
+      levels = before + level(k)
+    // As `Math.min` takes it: a level of no cost (both left out) reads no step from then on.
+    if (Number.isNaN(levels) || levels < step) {
+      step = levels
+      stepAt = k
+    }
     const split = k <= n - 4 ? before + line(k).residual : Infinity
     if (split < least) {
       least = split
@@ -99,7 +106,7 @@ export function trendOf(costs: Ring, trend: Trend) {
   trend.slope = rise > SURE * error ? rise : 0
   trend.falls = rise < -SURE * error
   // Costs that held at one level, then at a lower one: they hold at the new one.
-  trend.stepped = trend.falls && held
+  trend.stepped = held && lower(stepAt, step, m)
   trend.every = every
 }
 
@@ -154,6 +161,17 @@ function flat(k: number) {
 function level(k: number) {
   const s = k * MOMENTS
   return about(sums[s + COUNT], sums[s + Y], sums[s + YY])
+}
+
+/** Whether the costs from the `k`-th oldest on hold a lower mean than those before it, by `SURE`
+ *  standard errors of the drop, their spread about the two levels `step` over `m` costs: the best of
+ *  the steps a sway could be cut at reads none. */
+function lower(k: number, step: number, m: number) {
+  const s = k * MOMENTS,
+    after = sums[s + COUNT],
+    before = sums[COUNT] - after,
+    drop = (sums[Y] - sums[s + Y]) / before - sums[s + Y] / after
+  return drop > SURE * Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
 }
 
 /** What the mean of `n` GPU times leaves of their spread, their sum `y` and their squares' `yy`. */
