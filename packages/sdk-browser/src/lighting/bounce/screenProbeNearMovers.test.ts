@@ -2,11 +2,10 @@
 // occluder's edge (a quarter of a probe tile), the history accumulating them and held to their box, in place of the fast update's cut to
 // an image, of the hold and of the occlusion's 3 × 3 clamp, and a wide pre-blur shown where that cuts the history — no earlier wheel kept
 // at a half under the body, no raw short history in blotches behind it, no speckle at the wheel's contact nor grain at the edges of the
-// dark band under the body. Far from any mover nothing changes.
+// dark band under the body. Far from any mover nothing changes. (The pre-blur alone: `screenProbePreBlur.test.ts`.)
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { temporalShader } from './screen/temporalWgsl.ts'
+import { preBlur } from './preBlur.fixture.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
 const grey = (c: number) => [c, c, c]
@@ -199,77 +198,6 @@ test('where the box cuts the occlusion’s history to an image its value shown i
   assert.equal(kept.asked.length, 1, 'a history the box holds asks no wide pre-blur')
 })
 
-/** The pre-blur alone, at the pixel (32, 32) of a 64 × 64 image of probe tile 16, eight taps over four pixels turned by a quarter: the
- *  pixel reads 0.5 of light and of occlusion, every neighbour `light` where it is read and 0.8 of occlusion, its surface on the pixel's
- *  plane or `lift` above it — and `far` past `reach` pixels from the pixel —; with an `edge`, each neighbour left of the pixel (x under
- *  32) a darkness (no light, the occlusion `edge.left`) and the stop `edge.stop`, else none. */
-const preBlur = (
-  lift: number,
-  light: number,
-  read = 1,
-  reach = Infinity,
-  far = lift,
-  edge?: { stop: number[]; left: number },
-) => {
-  const dark = (q: number[]) => edge !== undefined && q[0]! < 32
-  const { spPreBlur } = shaderRun<{
-    spPreBlur: (
-      at: number[],
-      s: object,
-      own: object,
-      ownOcclusion: number[],
-      occluded: boolean,
-      stop: number[],
-      radius: number,
-      taps: number,
-      turn: number,
-    ) => {
-      light: number[]
-      deviation: number[]
-      occlusion: number[]
-      occlusionDeviation: number[]
-      support: number
-    }
-  }>(temporalShader(1, [4, 2], true, 1), ['spPreBlur'], {
-    sp: { size: [64, 64, 16, 0] },
-    spDepthOf: () => 10,
-    spSurfaceAt: (q: number[]) => ({
-      lit: true,
-      P: [0, Math.hypot(q[0]! - 32, q[1]! - 32) > reach ? far : lift, 0],
-      N: [0, 1, 0],
-      z: 0.5,
-      foliage: false,
-    }),
-    spFreshOf: (q: number[]) => {
-      const seen = dark(q) ? 0 : light
-      return { light: [seen, seen, seen, read], rough: [0, 0, 0], back: [0, 0, 0], noise: 0 }
-    },
-    spOcclusionTexel: (q: number[]) => [0, 1, 0, dark(q) ? edge!.left : 0.8],
-  })
-  const own = { light: [0.5, 0.5, 0.5, 1], rough: [0, 0, 0], back: [0, 0, 0], noise: 0 }
-  const s = { lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }
-  return spPreBlur([32, 32], s, own, [0, 1, 0, 0.5], true, edge?.stop ?? [0, 0], 4, 8, 0.25)
-}
-
-test('the pre-blur: the pixel and its eight neighbours on its surface, their mean and its deviation over their count', () => {
-  const plane = preBlur(0, 1)
-  assert.equal(plane.support, 9, 'eight neighbours of weight one and the pixel')
-  const mean = (0.5 + 8) / 9
-  assert.ok(Math.abs(plane.light[0]! - mean) < 1e-9, `${plane.light}`)
-  const deviation = Math.sqrt(((0.25 + 8) / 9 - mean * mean) / 9)
-  assert.ok(
-    Math.abs(plane.deviation[0]! - deviation) < 1e-9,
-    `${plane.deviation}, not ${deviation}`,
-  )
-  const off = preBlur(5, 1)
-  assert.deepEqual(
-    [off.support, off.light[0], off.deviation[0]],
-    [1, 0.5, 0],
-    'half a depth off the plane: none, the pixel alone',
-  )
-  assert.equal(preBlur(0, 1, 0).support, 1, 'a neighbour that read no probe gives nothing')
-})
-
 test('the box’s pre-blur reaches a quarter of a probe tile, never further: past it the live wheel’s darkness widened the box of its earlier place', () => {
   // Every pixel past 4.5 pixels of the pixel stands off its plane: over the four pixels it is given all eight neighbours weigh (over
   // half a tile of 16 five of them lay past it), and the pass gives the box's pre-blur four.
@@ -279,47 +207,5 @@ test('the box’s pre-blur reaches a quarter of a probe tile, never further: pas
     pixel.asked.map(({ radius, taps }) => [radius, taps]),
     [[4, 8]],
     'the pass asks a quarter of its tile of 16, eight taps, and no wide one where the history keeps its images',
-  )
-})
-
-test('the pre-blur of the occlusion: the pixel’s and its neighbours’ by the same weights, the deviation of their mean', () => {
-  const plane = preBlur(0, 1)
-  const mean = (0.5 + 8 * 0.8) / 9
-  assert.ok(Math.abs(plane.occlusion[3]! - mean) < 1e-9, `${plane.occlusion}`)
-  const deviation = Math.sqrt(((0.25 + 8 * 0.64) / 9 - mean * mean) / 9)
-  assert.ok(
-    Math.abs(plane.occlusionDeviation[3]! - deviation) < 1e-9,
-    `${plane.occlusionDeviation}, not ${deviation}`,
-  )
-  assert.equal(preBlur(5, 1).occlusion[3], 0.5, 'off the plane: the pixel’s own')
-})
-
-test('the pre-blur weighs its neighbours on the pixel’s side of an occluder’s edge alone, either way: their occlusion within the stop', () => {
-  // Left of the pixel a wheel's live darkness (occlusion 0.2, no light), right of it the road (0.8, light one). A road pixel the darkness
-  // just left, stopped at its 3 × 3 mean 0.8, took the darkness eight pixels away into its box's centre: the smear behind the wheel.
-  const road = preBlur(0, 1, 1, Infinity, 0, { stop: [0.8, 0.05], left: 0.2 })
-  const wheel = preBlur(0, 1, 1, Infinity, 0, { stop: [0.2, 0.05], left: 0.2 })
-  assert.equal(
-    preBlur(0, 1, 1, Infinity, 0, { stop: [0, 0], left: 0.2 }).support,
-    9,
-    'no deviation, no stop: every neighbour weighs',
-  )
-  assert.ok(
-    road.support > 1 && wheel.support > 1,
-    `taps on either side: ${road.support}, ${wheel.support}`,
-  )
-  assert.equal(
-    road.support + wheel.support,
-    10,
-    'each neighbour weighs on its own side alone, the brighter and the darker',
-  )
-  const share = (road.support - 1) / road.support
-  assert.ok(
-    Math.abs(road.light[0]! - (0.5 + 0.5 * share)) < 1e-9,
-    `the road's light alone: ${road.light}`,
-  )
-  assert.ok(
-    Math.abs(road.occlusion[3]! - (0.5 + 0.3 * share)) < 1e-9,
-    `the road's occlusion alone: ${road.occlusion}`,
   )
 })
