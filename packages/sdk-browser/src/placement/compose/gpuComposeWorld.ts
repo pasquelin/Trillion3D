@@ -31,9 +31,13 @@ function composedWorld(state: ComposeState, rank: number, view: Float64Array) {
 
 /** The `elements` of root `rank`'s world refresh on read (`composedWorld`), keyed by the root's one
  *  world version, which moves now: it is composed from here on. The state keeps the view it
- *  composes, which its unlink lets go whatever list the ranks then name. */
-export function installComposedWorld(rt: WebgpuPagesRuntime, rank: number) {
-  const root = rt.layout.selectionRoots[rank]
+ *  composes, which its unlink lets go whatever list the ranks then name. `root`: the root the list
+ *  names at `rank` — a compaction names it before the list follows (`composeRanks.ts`). */
+export function installComposedWorld(
+  rt: WebgpuPagesRuntime,
+  rank: number,
+  root = rt.layout.selectionRoots[rank],
+) {
   if (!root?.world) return
   const state = rt.compose!
   worldMoved(root, rank)
