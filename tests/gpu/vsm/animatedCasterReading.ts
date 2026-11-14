@@ -16,6 +16,7 @@ import type {
   masksApart,
   WorldRead,
 } from './animatedCasterWorld.ts'
+import type { RootsRead } from './animatedCasterRoots.ts'
 
 /** The texels of a world's local lights' shadow mask apart from another's (`masksApart`). */
 type MasksApart = ReturnType<typeof masksApart>
@@ -91,8 +92,8 @@ export function followOpening(world: {
 
 /** One world of a way or of the fresh lamp: the image read once its view held, what the hold drew for (`Tail`), the world
  *  as its view held (`read`, `animatedCasterWorld.ts`), what it drew before and as its lamp first moved (`Opening`), and,
- *  where the world drew on past its hold, the image and the local lights' shadow mask read once it held again (`late`,
- *  `lateMasks`). */
+ *  where the world drew on past its hold, the image, the local lights' shadow mask and the roots read once it held again
+ *  (`late`, `lateMasks`, `lateRoots`). */
 export type Case = {
   image: Image
   tail: Tail
@@ -100,6 +101,7 @@ export type Case = {
   opening?: Opening
   late?: Image
   lateMasks?: MaskRead
+  lateRoots?: RootsRead | null
 }
 
 /** The worlds of one play: each way's, the fresh lamp's, a second fresh lamp's where the worlds draw on past their hold. */
@@ -108,28 +110,45 @@ export type Played = { trajectory: Pose[]; cases: Partial<Record<Way | 'fresh' |
 /** A way played under one cut (`CUTS`) against its own fresh lamp: how many pixels differ and where. */
 type Located = Against & Where
 /** The ways a cut replayed — the mixer, and each other way that differed in the first play —, each located, with what
- *  its world drew as its lamp first moved and the texels of its local lights' shadow mask apart from the cut's fresh
- *  lamp's (`masks`): an image apart over a mask that is not is apart by what no shadow map holds. */
-export type CutReading = Partial<Record<Way, Located & { opening?: Opening; masks: MasksApart }>>
+ *  its world drew as its lamp first moved, the texels of its local lights' shadow mask apart from the cut's fresh
+ *  lamp's (`masks`: an image apart over a mask that is not is apart by what no shadow map holds), its differing pixels
+ *  on the lamp and off it (`lamp`: on it, the lamp itself is drawn otherwise), and its roots on its GPU; the cut's fresh
+ *  lamp's roots beside them (`freshRoots`). */
+export type CutReading = Partial<Record<Way, CutWay>> & { freshRoots?: RootsRead | null }
+type CutWay = Located & {
+  opening?: Opening
+  masks: MasksApart
+  lamp: { onLamp: number; offLamp: number }
+  roots: RootsRead | null
+}
 
 /** The ways replayed and the fresh lamp each drawn on past their hold and held again: a second fresh lamp against the
- *  first (the floor two worlds of one history differ by), each way against the fresh lamp at the hold (`held`) and after
- *  (`after`), and how far the mixer's and the fresh lamp's images moved past their own hold. `masks` reads the shadow
- *  masks alike: how far the fresh lamp's and the mixer's moved past their hold, and each way's apart from the fresh
- *  lamp's once both drew on. A fresh mask that moves is a fresh world held on a shadow it had not finished; a way's that
- *  stays apart while neither moves is a state the engine never draws again. */
+ *  first (the floor two worlds of one history differ by) and where (`freshWhere`: its pixels on the lamp and off it, and
+ *  the box of those off it), each way against the fresh lamp at the hold (`held`) and after (`after`), and how far the
+ *  mixer's and the fresh lamp's images moved past their own hold. `masks` reads the shadow masks alike: the second fresh
+ *  lamp's against the first, how far the fresh lamp's and the mixer's moved past their hold, and each way's apart from the
+ *  fresh lamp's once both drew on. A fresh mask that moves is a fresh world held on a shadow it had not finished; a way's
+ *  that stays apart while neither moves is a state the engine never draws again. `roots` reads each world's roots on its
+ *  GPU at the hold and once it held again, and the second fresh lamp's at its hold; `openings`, what each world drew as
+ *  its lamp first moved. */
 export type Late = {
   freshAgainstFresh: Against
+  freshWhere: ReturnType<typeof apartOnLamp>
   held: Partial<Record<Way, number>>
   after: Partial<Record<Way, Against>>
   mixerMoved: Against
   freshMoved: Against
   masks: {
+    freshAgainstFresh: MasksApart
     freshMoved: MasksApart
     mixerMoved: MasksApart
     after: Partial<Record<Way, MasksApart>>
   }
+  roots: Partial<Record<Way | 'fresh' | 'fresh2', HeldRoots>>
+  openings: Partial<Record<Way | 'fresh', Opening>>
 }
+/** A world's roots on its GPU at its hold, and once it held again past it. */
+type HeldRoots = { held: RootsRead | null; late?: RootsRead | null }
 
 export type Reading = {
   errors: string[]
