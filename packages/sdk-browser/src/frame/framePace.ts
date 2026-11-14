@@ -489,6 +489,14 @@ function comingOf(p: FramePace) {
  *   script at 60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough,
  *   and back as it rose; 20 ms behind 6 ms from 1.081 at delay 3 to 1.079 at delay 2 as it fell. A
  *   cost that steps down reads no fall (`trendOf`): it turns once the costlier leave the window.
+ *   While they move, the earlier schedule is weighed as showing no more images than the least a
+ *   fraction spans with the margin (`Law.least`, as `choose` leaves it): a whole spacing held under
+ *   it on what its frames give back alone (`framePaceLaw.ts` `wholeHolds`) is a gain for costs
+ *   that hold — a cost that moves leaves it within its sway, and the delay's band past it holds the
+ *   fractions that least sizes, an image a refresh apart or fewer images: 24 ± 0.3 ms at 120 Hz
+ *   turned from 3.03 at delay 5 to whole 3 at delay 4, then to a held fraction under 3 at its
+ *   troughs; 20 ms ± 20 % behind 6 ms at 60 Hz to every refresh at delay 2 near 16 ms, then 1.5
+ *   refreshes at 20 where delay 3 shows 1.26.
  */
 function turned(p: FramePace, held: boolean, late: number, still: boolean) {
   const { reading, moved, fit, slotted, law: l } = p,
@@ -497,8 +505,9 @@ function turned(p: FramePace, held: boolean, late: number, still: boolean) {
   if (late > 0 || p.trend.slope > 0) return delay
   p.by = p.noise
   raise(reading, p, false, moved)
-  const to = delayOf(choose(moved, l, FRAME_MARGIN_MS, slotted, held, fit))
-  if (!(to < delay) || (!still && !(fit.spacing * EARLIER_GAIN <= p.spacing))) return delay
+  const to = delayOf(choose(moved, l, FRAME_MARGIN_MS, slotted, held, fit)),
+    shows = Math.max(fit.spacing, l.least)
+  if (!(to < delay) || (!still && !(shows * EARLIER_GAIN <= p.spacing))) return delay
   return upward(p, to, held) ? delay : to
 }
 
