@@ -95,13 +95,13 @@ fn kept(p: Pixel) -> Pixel {
 
 // Pixel `(px, py)` of view `v`: what the view draws along the ray from its eye through the
 // pixel's centre, past the near plane, each surface's properties filtered over the pixel's
-// footprint there: the first surface the ray meets, a face met from behind showing its other side;
-// where a translucent one is seen through (`seen_through`), the layers it meets composed front to
-// back until an opaque one (`../seen.rs`'s `Layers`) — each channel but the normal summed at the
-// share each layer covers of what the layers before it left (`Shade::covers`), the last layer
-// standing for what lies behind where nothing opaque does, the normal the first's —, as the
-// view's buffers keep it (`kept`); zero where the ray meets nothing, as the view's image is
-// cleared.
+// footprint there: the first surface the ray meets, as it is where it is opaque, a face met from
+// behind showing its other side; where a translucent one is seen through (`seen_through`), the
+// layers it meets composed front to back until an opaque one — each layer's lobes added at the
+// share of the light the layers before it let through (`Layers`), the last layer standing for what
+// no layer covered where nothing opaque lies behind — and resolved into the one opaque surface
+// that sends back as much (`resolved`, `../seen.rs`), the normal the first's —, as the view's
+// buffers keep it (`kept`); zero where the ray meets nothing, as the view's image is cleared.
 fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let side = image_side();
     let u = (f32(px) + 0.5) / side * 2.0 - 1.0;
@@ -111,11 +111,12 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let reach = length(offset);
     let ray = offset / reach;
     var out = Pixel(vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0);
-    var last = Shade(vec3f(0.0), vec3f(0.0), vec2f(0.0), 1.0, vec3f(0.0), 0.0, 1.0, 1.0);
-    var left = 1.0;
+    var last = Shade(vec3f(0.0), vec3f(0.0), vec2f(0.0), 1.0, vec3f(0.0), 0.0, 1.0, 1.0,
+        vec3f(1.0));
+    var layers = no_layers();
     var past = 0.0;
     var met = false;
-    for (var layer = 0u; layer < LAYERS && left > 0.0; layer = layer + 1u) {
+    for (var layer = 0u; layer < LAYERS && layers.left > 0.0; layer = layer + 1u) {
         let hit = first_hit(sources_tree(), on_near, ray, past, FAR, false);
         if !hit.found {
             break;
@@ -132,24 +133,29 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
                 normal = -normal;
             }
             out.normal = normal * 0.5 + 0.5;
+            // An opaque surface met first is what the pixel shows, as it is.
+            if s.covers >= 1.0 {
+                out.colour = s.colour;
+                out.rough_metal = s.rough_metal;
+                out.emission = s.emission;
+                out.specular = s.specular;
+                return kept(out);
+            }
         }
-        let share = left * s.covers;
-        out.colour = out.colour + s.colour * share;
-        out.rough_metal = out.rough_metal + s.rough_metal * share;
-        out.emission = out.emission + s.emission * share;
-        out.specular = out.specular + s.specular * share;
-        left = left - share;
+        layers = laid_behind(layers, s);
         last = s;
         past = hit.t + layer_gap();
     }
     if !met {
         return out;
     }
-    // What the layers left, nothing opaque behind them: the last one met.
-    out.colour = out.colour + last.colour * left;
-    out.rough_metal = out.rough_metal + last.rough_metal * left;
-    out.emission = out.emission + last.emission * left;
-    out.specular = out.specular + last.specular * left;
+    // What the layers left, nothing opaque behind them, the last one met stands for.
+    let closed = stood_for(layers, last);
+    let seen = resolved(closed, closed.specular);
+    out.colour = seen.colour;
+    out.rough_metal = seen.rough_metal;
+    out.emission = closed.emission;
+    out.specular = closed.specular;
     return kept(out);
 }
 
@@ -230,7 +236,7 @@ fn capture(@builtin(global_invocation_id) id: vec3u) {
     }
     let normal = normalized_or((sum.normal - 0.5) * 2.0, vec3f(0.0));
     let read = Shade(sum.colour, normal, sum.rough_metal, 1.0, sum.emission, sum.specular, 1.0,
-        1.0);
+        1.0, vec3f(1.0));
     let words = texel_words(read, x.n, x.frame);
     results[i] = vec4u(words.x, words.y, words.z | u32(chosen != NONE), words.w);
 }

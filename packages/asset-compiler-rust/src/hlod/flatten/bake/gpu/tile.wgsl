@@ -110,39 +110,28 @@ fn coverage_byte(s: u32, alpha: f32, composed: bool) -> u32 {
     return 255u;
 }
 
-// The base colour and the roughness and metallic of a translucent texel composed over what lies
-// behind it.
-struct Seen {
-    colour: vec3f,
-    rough_metal: vec2f,
-}
-
 // `front`, a translucent texel's own layer at `origin` on its surface, laid over what lies behind
 // it along `ray`, the texel's sides on its surface `across_a` and `across_b`: each surface the ray
 // stops at past the one before by the layer gap, read over the footprint carried along the ray onto
-// it, composed front to back — each channel summed at the share each layer covers of what the
-// layers before it left — until an opaque surface or `LAYERS` layers, the last layer met standing
-// for what lies behind where nothing opaque does (`../seen.rs`).
+// it, composed front to back — each layer's lobes added at the share of the light the layers
+// before it let through (`Layers`) — until an opaque surface or `LAYERS` layers, the last layer
+// met standing for what no layer covered where nothing opaque lies behind, then resolved into the
+// one opaque surface that sends back as much, at the front's specular (`resolved`, `../seen.rs`).
 fn seen_behind(front: Shade, origin: vec3f, ray: vec3f) -> Seen {
-    var colour = front.colour * front.covers;
-    var rough_metal = front.rough_metal * front.covers;
-    var left = 1.0 - front.covers;
+    var layers = laid_behind(no_layers(), front);
     var last = front;
     var past = layer_gap();
-    for (var layer = 1u; layer < LAYERS && left > 0.0; layer = layer + 1u) {
+    for (var layer = 1u; layer < LAYERS && layers.left > 0.0; layer = layer + 1u) {
         let hit = first_hit(sources_tree(), origin, ray, past, FAR, false);
         if !hit.found {
             break;
         }
         let s = shade(hit.slot, hit.at, triangle_steps(hit.slot, ray, across_a, across_b));
-        let share = left * s.covers;
-        colour = colour + s.colour * share;
-        rough_metal = rough_metal + s.rough_metal * share;
-        left = left - share;
+        layers = laid_behind(layers, s);
         last = s;
         past = hit.t + layer_gap();
     }
-    return Seen(colour + last.colour * left, rough_metal + last.rough_metal * left);
+    return resolved(stood_for(layers, last), front.specular);
 }
 
 @compute @workgroup_size(WORKGROUP)
