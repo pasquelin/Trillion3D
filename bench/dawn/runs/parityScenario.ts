@@ -1,9 +1,13 @@
-// The scenarios `parity:<path>` and `parity:all`: the camera paths of the parity file
-// (`PARITY_PATHS`, one file read by both engines being compared), frame for frame. Each path is
-// played as the file gives it — the eye and its target of every image in metres, the clip's time of
-// every image, the field of view and the planes once —, after its warm-up held on the first pose, at
-// the file's frame rate and size; the images the file asks to capture are written under their number.
-// The page is the run's first argument; `PARITY_PAGE` gives one when the run is given none.
+// The scenarios `parity:<path>`, `parity:<path>,<path>…`, `parity:@<group>` and `parity:all`: the
+// camera paths of the parity file (`PARITY_PATHS`, one file read by both engines being compared),
+// frame for frame — one path, several in the order named, the paths of one of the file's run groups
+// (`groups`: a reference matrix's cells, played one after the other as the reference plays them), or
+// all. Each path is played as the file gives it — the eye and its target of every image in metres,
+// the clip's time of every image, the field of view and the planes once —, after its warm-up held on
+// the first pose, at the file's frame rate and size; the images the file asks to capture are written
+// under their number: its `shots`, or another list of each path that `PARITY_SHOTS` names (a matrix
+// view's key frames, `viewShots`). The page is the run's first argument; `PARITY_PAGE` gives one when
+// the run is given none.
 import { existsSync } from 'node:fs'
 import { readJson } from '../../../scripts/git/repository-files.ts'
 import { benchMixers, type BenchMixer } from '../page/page.ts'
@@ -55,23 +59,35 @@ export type ParityFile = {
   fov: number
   warmup: number
   paths: Record<string, { rows: readonly ParityRow[]; shots: readonly number[] }>
+  /** The run groups: each a list of the file's paths, played in that order. */
+  groups: Record<string, readonly string[]>
 }
 
 function fail(message: string): never {
   throw new Error(`BENCH_PARITY: ${message}`)
 }
 
-/** The parity file at `file`, checked: its schema, its columns, every row nine numbers, the images to capture inside their path. */
+/** The list of images a path is captured at (`PARITY_SHOTS`): `shots` unless another is named. */
+const shotList = () => process.env.PARITY_SHOTS || 'shots'
+
+/** The parity file at `file`, checked: its schema, its columns, every row nine numbers, the images to
+ *  capture inside their path — those of the list `PARITY_SHOTS` names, which every path must hold
+ *  where it is not `shots` —, every group a list of its paths. */
 export function readParityFile(file = process.env.PARITY_PATHS): ParityFile {
   if (!file || !existsSync(file)) fail(`no parity file: PARITY_PATHS names ${file ?? 'none'}`)
   const json = readJson(file)
   if (json.schema !== 'parity-paths/1') fail(`${file}: schema ${json.schema}, not parity-paths/1`)
   if (JSON.stringify(json.frameColumns) !== JSON.stringify(PARITY_COLUMNS))
     fail(`${file}: the columns are ${json.frameColumns}, not ${PARITY_COLUMNS}`)
+  const list = shotList()
   const paths: ParityFile['paths'] = {}
-  for (const [name, path] of Object.entries<{ rows: ParityRow[]; shots?: number[] }>(json.paths)) {
-    const { rows, shots = [] } = path
+  for (const [name, path] of Object.entries<{ rows: ParityRow[] } & Record<string, unknown>>(
+    json.paths,
+  )) {
+    const { rows } = path
+    const shots = (path[list] ?? (list === 'shots' ? [] : undefined)) as number[] | undefined
     if (!rows.length) fail(`path ${name} has no image`)
+    if (!Array.isArray(shots)) fail(`path ${name} has no list ${list} (PARITY_SHOTS)`)
     rows.forEach((row, at) => {
       if (row.length !== PARITY_COLUMNS.length || !row.every(Number.isFinite) || row[0] !== at)
         fail(`path ${name}, image ${at}: not ${PARITY_COLUMNS.length} numbers numbered ${at}`)
@@ -80,6 +96,12 @@ export function readParityFile(file = process.env.PARITY_PATHS): ParityFile {
       if (!Number.isInteger(shot) || shot < 0 || shot >= rows.length)
         fail(`path ${name}: the capture of image ${shot} lies outside its ${rows.length} images`)
     paths[name] = { rows, shots }
+  }
+  const groups: ParityFile['groups'] = {}
+  for (const [group, names] of Object.entries<unknown>(json.groups ?? {})) {
+    if (!Array.isArray(names) || !names.length || !names.every((name) => name in paths))
+      fail(`group ${group}: not a list of the file's paths`)
+    groups[group] = names
   }
   const count = (name: string, atLeast = 1) => {
     const value = json[name]
@@ -102,7 +124,20 @@ export function readParityFile(file = process.env.PARITY_PATHS): ParityFile {
     fov: length('fovVerticalDegrees'),
     warmup: count('warmupFrames', 0),
     paths,
+    groups,
   }
+}
+
+/** The paths `name` plays: every one for `all`, a group's for `@<group>`, else those it names split
+ *  by commas, each refused by name where the file holds none. */
+function parityNames(file: ParityFile, name: string): string[] {
+  if (name === 'all') return Object.keys(file.paths)
+  if (name.startsWith('@')) {
+    const group = file.groups[name.slice(1)]
+    if (!group) fail(`no group ${name.slice(1)}; one of ${Object.keys(file.groups).join(', ')}`)
+    return [...group]
+  }
+  return name.split(',')
 }
 
 /** The segments of path `name`: its warm-up, the first pose held for the file's frames and its clip
@@ -140,10 +175,10 @@ function pathSegments(file: ParityFile, name: string): Segment[] {
   ]
 }
 
-/** The scenario `parity:<name>`: path `name` of the parity file, or every path one after the other for `all`. */
+/** The scenario `parity:<name>`: the paths `name` names (`parityNames`), one after the other. */
 export function parityScenario(name: string): Scenario {
   const file = readParityFile()
-  const names = name === 'all' ? Object.keys(file.paths) : [name]
+  const names = parityNames(file, name)
   return {
     name: `parity:${name}`,
     page: process.env.PARITY_PAGE,
