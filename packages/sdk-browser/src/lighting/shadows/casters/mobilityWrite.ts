@@ -50,28 +50,47 @@ function holdPosed(s: MobilityState, rank: number, box: Float32Array) {
 export function writeRootWords(
   s: MobilityState,
   push: (first: number, count: number) => void,
-  { castFlags, disableSq = () => 0, deformReach = () => 0, posedBox }: RootWordSources,
+  sources: RootWordSources,
+) {
+  if (s.wholeWords) writeWholeWords(s, push, sources)
+  else if (s.changed.count) writeChangedWords(s, push, sources)
+}
+
+/** A distance or a reach a placement's sources do not say: none. */
+const NONE = () => 0
+
+/** Every placement's words written on a new layout (`writeRootWords`), pushed as one span. */
+function writeWholeWords(
+  s: MobilityState,
+  push: (first: number, count: number) => void,
+  { castFlags, disableSq = NONE, deformReach = NONE, posedBox }: RootWordSources,
 ) {
   const placements = s.count
-  if (s.wholeWords) {
-    s.wholeWords = false
-    s.changed.clear()
-    s.worldSpace = 0
-    for (let rank = 0; rank < placements; rank++) {
-      const cast = castFlags(rank)
-      if (rank >= s.arrived || returns(s, rank, s.words[rank], cast)) arriveRank(s, rank, cast)
-      if (!(cast & MOBILITY_SHADOWLESS)) s.left[rank] = 0
-      s.words[rank] = rankBits(s, rank, cast)
-      s.disable[rank] = disableSq(rank)
-      s.reach[rank] = deformReach(rank)
-      holdPosed(s, rank, posedOf(rank, posedBox))
-      if (s.words[rank] & MOBILITY_WORLD_SPACE) s.worldSpace++
-    }
-    s.arrived = placements
-    if (placements) push(0, placements)
-    return
+  s.wholeWords = false
+  s.changed.clear()
+  s.worldSpace = 0
+  for (let rank = 0; rank < placements; rank++) {
+    const cast = castFlags(rank)
+    if (rank >= s.arrived || returns(s, rank, s.words[rank], cast)) arriveRank(s, rank, cast)
+    if (!(cast & MOBILITY_SHADOWLESS)) s.left[rank] = 0
+    s.words[rank] = rankBits(s, rank, cast)
+    s.disable[rank] = disableSq(rank)
+    s.reach[rank] = deformReach(rank)
+    holdPosed(s, rank, posedOf(rank, posedBox))
+    if (s.words[rank] & MOBILITY_WORLD_SPACE) s.worldSpace++
   }
-  if (!s.changed.count) return
+  s.arrived = placements
+  if (placements) push(0, placements)
+}
+
+/** The words of the placements `touch`ed since the last write (`writeRootWords`), each run of
+ *  those that changed pushed as one span. */
+function writeChangedWords(
+  s: MobilityState,
+  push: (first: number, count: number) => void,
+  { castFlags, disableSq = NONE, deformReach = NONE, posedBox }: RootWordSources,
+) {
+  const placements = s.count
   const { count, pairs } = s.changed.runs()
   let first = -1,
     last = -2

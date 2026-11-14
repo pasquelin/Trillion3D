@@ -179,12 +179,11 @@ function markPipesOf(device: GPUDevice): MarkPipes {
   return held.made
 }
 
-function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
-  const byKind = pipelines(device)
-  let made = byKind.get(kind)
-  if (made) return made
+/** The layout of a `kind`'s denoise pass: its parameters, the depth and normals, the shadow it
+ *  reads and the one it started from, the result it writes, and its tiles' flags and list. */
+function denoiseLayout(device: GPUDevice, kind: DenoiseKind) {
   const dimension = sunsArray(kind) ? '2d-array' : '2d'
-  const layout = device.createBindGroupLayout({
+  return device.createBindGroupLayout({
     label: `${VSM_DENOISE_PASS}.${kind}`,
     entries: [
       computeUniformEntry(DENOISE_BINDING.params, { hasDynamicOffset: true }),
@@ -202,6 +201,13 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
       computeStorageEntry(DENOISE_BINDING.list, false),
     ],
   })
+}
+
+function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
+  const byKind = pipelines(device)
+  let made = byKind.get(kind)
+  if (made) return made
+  const layout = denoiseLayout(device, kind)
   const statsLayout = device.createBindGroupLayout({
     label: `${VSM_DENOISE_TILES_PASS}.${kind}`,
     entries: [
@@ -548,6 +554,23 @@ function dispatchPasses(
 
   const filterPass = open(STEP)
   filterPass.setPipeline(pipeline.get()!)
+  encodeFilters(filterPass, count, iterations, target, scratch, tiles.args, group, offset)
+  return true
+}
+
+/** The `count` filter passes in `filterPass`, each dispatched over the listed tiles (`args`) with
+ *  its group (`group`) at its own slot (`offset`), alternating between the two views of `scratch`
+ *  and the mask (`target.view`). */
+function encodeFilters(
+  filterPass: GPUComputePassEncoder,
+  count: number,
+  iterations: number,
+  target: DenoiseTarget,
+  scratch: Scratch,
+  args: GPUBuffer,
+  group: (from: GPUTextureView, orig: GPUTextureView, into: GPUTextureView) => GPUBindGroup,
+  offset: (k: number) => number,
+) {
   for (let k = 0; k < count; k++) {
     const last = k === iterations
     // The first pass reads the mask; the others the scratch the pass before wrote (the copy: the last one, whose
@@ -556,9 +579,8 @@ function dispatchPasses(
     const orig = last ? from : target.view
     const into = last ? target.view : scratch.views[k & 1]
     filterPass.setBindGroup(0, group(from, orig, into), [offset(k)])
-    filterPass.dispatchWorkgroupsIndirect(tiles.args, 0)
+    filterPass.dispatchWorkgroupsIndirect(args, 0)
   }
-  return true
 }
 
 /** The suns' mask (the first `sunCount` layers of `sunsView`: `iterations.suns` passes, or, with `penumbra`, the penumbra their
