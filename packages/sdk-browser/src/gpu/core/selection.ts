@@ -195,9 +195,11 @@ export type GpuSelection = JoinedObject & {
    *  them — the levels, the frustum and the raster split follow the composed poses. `rows` are the
    *  placements whose worlds it wrote: the proxy makes their boxes again and no other. */
   worldsMovedOnGpu(rows: Iterable<number>): void
-  /** True while its lists or regions are made again between two frames (`../../geometry/dag/queueGrowth.ts`):
-   *  no root is appended meanwhile, and the appending caller asks again at its next frame. */
-  readonly growing: boolean
+  /** Its lists or regions made again between two frames (`../../geometry/dag/queueGrowth.ts`), settled
+   *  once they are in place or refused; none while none is: no root is appended meanwhile — the
+   *  appending caller asks again at its next frame, and a join waits for it
+   *  (`../../placement/growth/grownCutStart.ts`, `cutAhead`). */
+  readonly growing: Promise<void> | undefined
   /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`): the frames
    *  draw the last cut committed, so no page it may draw leaves the pool meanwhile. */
   readonly cutHeld: boolean

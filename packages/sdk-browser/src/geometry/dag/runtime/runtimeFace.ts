@@ -227,7 +227,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     },
     // What `tablesHeld` says, asked without growing anything.
     get cutHeld() {
-      return state.disposed || state.dead || state.growing || growthAsked(resources, state)
+      return state.disposed || state.dead || !!state.growing || growthAsked(resources, state)
     },
     holdLists: (caps) => live() && holdListCaps(resources, state, caps),
     appendRoots: (roots) => appendRoots(run, roots),

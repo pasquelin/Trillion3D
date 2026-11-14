@@ -2,7 +2,8 @@
 // (`startGrownCut`, `GpuSelection.appendRoots`). A cut made beside it for fewer roots, landed but not
 // adopted yet, takes the roots that came since into its room, adopted at once; one with no room for
 // them is released when the running cut takes them instead; and a running cut whose list is
-// growing between two frames takes them at the next entry rather than a whole cut packed. The
+// growing between two frames takes them at the next entry rather than a whole cut packed, a join
+// landing meanwhile waiting for that growth (`cutAhead`), never a frame more. The
 // worlds the host sends hold the appended roots' at once: a host walk before their adoption
 // compares them as the cut holds them, never as zeros. One cut is made beside it at a time, a
 // landed one for fewer roots, without room for the rest, released before the next is made: sources
@@ -12,17 +13,20 @@ import assert from 'node:assert/strict'
 import { createPlacementRows, growPlacementRows, placementWorld } from '../rows/rows.ts'
 import { sceneRoots, scenePages } from '../../geometry/dag/cut/cutFrontierScene.fixture.ts'
 import { webgpuPlacementApi } from './webgpuGrowth.ts'
-import { startGrownCut } from './grownCutStart.ts'
+import { cutAhead, startGrownCut } from './grownCutStart.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** A cut that counts what it took in place, and its releases; it takes nothing while growing. */
 const fakeCut = () => ({
-  growing: false,
+  growing: undefined as Promise<void> | undefined,
   taken: [] as number[],
   disposed: 0,
   full: false,
+  fitsRoots() {
+    return !this.full
+  },
   appendRoots(roots: readonly unknown[]) {
     if (this.growing || this.full) return false
     this.taken.push(roots.length)
@@ -99,17 +103,34 @@ test('a made cut not adopted with no room for them is released when the running 
 test('a cut whose list grows takes the roots at the next frame entry, no cut made', () => {
   const { rt, cut, grow } = session()
   grow()
-  cut.growing = true
+  cut.growing = Promise.resolve()
   startGrownCut(rt)
   const growth = rt.growth!
   assert.equal(growth.making, undefined, 'no cut packed beside it')
   assert.equal(growth.asked, true, 'asked again at the next entry')
   assert.deepEqual(cut.taken, [])
-  cut.growing = false
+  cut.growing = undefined
   startGrownCut(rt)
   assert.deepEqual(cut.taken, [growth.roots.length], 'taken in place once the list grew')
   assert.equal(growth.ready?.inPlace, true)
   assert.equal(growth.asked, false)
+})
+
+test('a join whose roots the room holds while the list grows waits for the growth, the entry after it takes them', async () => {
+  const { rt, cut, grow } = session()
+  let grown!: () => void
+  cut.growing = new Promise<void>((settle) => (grown = settle))
+  grow()
+  // A frame entry meanwhile takes none: the join waits for the growth, never a frame later.
+  startGrownCut(rt)
+  const waits = cutAhead(rt)
+  assert.equal(waits, cut.growing, 'the join waits for the growth')
+  assert.equal(rt.growth!.making, undefined, 'no cut packed beside it')
+  cut.growing = undefined
+  grown()
+  await waits
+  assert.equal(startGrownCut(rt), true, 'the entry after it takes them')
+  assert.deepEqual(cut.taken, [rt.growth!.roots.length], 'in place')
 })
 
 test('the roots taken in place join the worlds the host sends, at their ranks', () => {

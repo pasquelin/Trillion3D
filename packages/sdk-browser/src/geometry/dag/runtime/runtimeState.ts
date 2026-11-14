@@ -24,8 +24,8 @@ export type DagRuntimeState = {
   /** Serial of the main cut whose lists `out` holds and no readback copied yet; -1 none
    *  (`../dispatch.ts`, `copyOwed`). */
   owed: number
-  /** Tables being made: no frame cuts until they are in place or refused. */
-  growing: boolean
+  /** Tables being made, settled once they are in place or refused: no frame cuts until then. */
+  growing: Promise<void> | undefined
   /** The lists' caps the session asked since the flags were laid out, and the shape they lay them
    *  out in, taken once no readback is in flight (`../queueGrowth.ts`); none asked. */
   reshape?: { caps: CutListCaps; shape: FlagShape }
@@ -56,7 +56,7 @@ export const createDagRuntimeState = (): DagRuntimeState => ({
   residencyRevision: 0,
   withdrawnRevision: 0,
   owed: -1,
-  growing: false,
+  growing: undefined,
   growList: 0,
   refusedList: 0,
   growVisible: 0,

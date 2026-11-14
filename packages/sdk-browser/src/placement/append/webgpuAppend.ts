@@ -143,8 +143,8 @@ export async function joinCatalogued(
   if (closed(rt)) return CLOSED
   appendAll(rt.setup.blendCopies, copies)
   joinGrownRoots(rt, into.roots, copies)
-  // A join the cut's room no longer holds waits for the cut made over it, the image after it its
-  // first (`cutAhead`).
+  // A join the cut's room no longer holds waits for the cut made over it, one it holds for the
+  // growth of its lists: the image after it its first (`cutAhead`).
   await cutAhead(rt)
   return closed(rt) ? CLOSED : undefined
 }
