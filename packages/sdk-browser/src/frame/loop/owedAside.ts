@@ -7,8 +7,8 @@
 // slot, never before (`presentAside`): one draw a door. The texture, of the display's size and
 // format (`DISPLAY_FORMAT`), is made at the first such door and drawn into by every later one while
 // frames hold their submits; it is retired — an encoder not yet submitted may still name it — once
-// they hold them no more, once it is not the display's size (`followAside`), or with the session or
-// its device (`letAsideGo`).
+// no door drew into it for `ASIDE_TICKS` ticks, once frames hold their submits no more, once it is
+// not the display's size (`followAside`), or with the session or its device (`letAsideGo`).
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { releaseSized, sizedTexture, type SizedTextureSpec } from '../../gpu/core/sizedTexture.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
@@ -26,6 +26,11 @@ const asideSpec = () =>
       GPUTextureUsage.TEXTURE_BINDING |
       GPUTextureUsage.COPY_DST,
   })
+
+/** The ticks a texture is kept past the image last drawn into it went on the canvas: doors a frame
+ *  or two apart draw into one texture, and one display read or capture of a session whose pace
+ *  holds its submits leaves none held for as long as it does — 8 MB at 1080p, 33 at 4K. */
+const ASIDE_TICKS = 2
 
 /** The display's size, written in place for `sizedTexture`, which copies what it keeps. */
 const sized: [number, number] = [0, 0]
@@ -64,6 +69,7 @@ export function keepAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   }
   device.queue.submit([encoder.finish()])
   owed.drawnAside = true
+  owed.idle = 0
   owed.kept = owed.display = undefined
   return true
 }
@@ -93,13 +99,15 @@ export function leaveAside(owed: OwedImage) {
   owed.drawnAside = false
 }
 
-/** At each tick (`presentAtSlot`), no owed image waiting in it: the texture let go once frames hold
- *  their submits no more (`ScaleControl.holdsSubmits`), or once it is not the display's size. */
+/** At each tick (`presentAtSlot`), no owed image waiting in it: the texture let go once no door drew
+ *  into it for `ASIDE_TICKS` ticks, once frames hold their submits no more
+ *  (`ScaleControl.holdsSubmits`), or once it is not the display's size. */
 export function followAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { aside } = owed,
     display = rt.gpu.displayTexture
   if (!aside || owed.drawnAside) return
-  if (rt.views.main.scale.holdsSubmits && display && fits(aside, display)) return
+  const held = rt.views.main.scale.holdsSubmits && display && fits(aside, display)
+  if (held && ++owed.idle <= ASIDE_TICKS) return
   letAsideGo(rt, owed)
 }
 
