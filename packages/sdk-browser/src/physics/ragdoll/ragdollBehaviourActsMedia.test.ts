@@ -12,11 +12,12 @@ import assert from 'node:assert/strict'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { block, centreOf, HUMANOID, statusOf } from './ragdollBehaviour.fixture.ts'
+import { block, centreOf, HUMANOID, lowestOf, statusOf } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
 import { goes, prove, tilts } from './ragdollBehaviourProof.fixture.ts'
 import { HELD, MEDIA_PROOFS } from './ragdollBehaviourProofsMedia.fixture.ts'
 import { seen, staged, type Seen } from './ragdollBehaviourStand.fixture.ts'
+import { heard } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 prove(MEDIA_PROOFS)
@@ -81,6 +82,25 @@ test('the world’s water bears each part as its flesh: limp in water a little d
   const told = `its chest ${n(chest)} m, its pelvis ${n(pelvis)} m, its head ${n(head - surface)} m from the surface`
   assert.ok(chest > pelvis, `its chest over its pelvis: ${told}`)
   assert.ok(head > surface - AWASH, `its head at the surface: ${told}`)
+})
+
+/** How far over the floor its soles must have risen, left alone in water denser than it, m: off its
+ *  feet, its weight borne. */
+const BORNE = 0.1
+
+test('left alone in water over its head a little denser than it, it is borne up off its feet all the same: its balance lost, its fall’s reflexes take it', async () => {
+  const { world, ragdoll } = await staged(ragdollBehaviour('buoyancy'))
+  const told = heard(ragdoll)
+  const calves = [rankOf(ragdoll, 'calf', -1), rankOf(ragdoll, 'calf', 1)]
+  const soles = () => Math.min(...calves.map((k) => lowestOf(ragdoll, k)))
+  const from = soles()
+  world.run(frames(3))
+  const rose = soles() - from
+  assert.ok(rose >= BORNE, `its soles rose ${n(rose)} m off the floor`)
+  assert.ok(
+    told.includes('lostBalance'),
+    `its balance lost: it told ${told.join(', ') || 'nothing'}`,
+  )
 })
 
 test('an even stroke — a body that never learnt — carries it nowhere: what carries a swimmer is the drag of its own limbs, pulled fast and brought back slow', async (t) => {

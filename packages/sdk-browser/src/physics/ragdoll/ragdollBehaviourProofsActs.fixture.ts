@@ -66,9 +66,10 @@ export const ACT_PROOFS: Proofs = {
   // 1.5 rad — where the same body left alone stands, its arms out straight as its animation holds
   // them.
   zeroG: proof(folds('lowerArm'), 0.4),
-  // The world's water bears both up; afloat, it floats as one nothing weighs on, its elbows folded
-  // so, where the same body left alone in it keeps to its balance, its arms out straight.
-  buoyancy: proof(folds('lowerArm'), 0.4),
+  // The world's water bears both up off their feet; afloat, it floats as one nothing weighs on, its
+  // hands held out from it (`weightless.reach`), where the same body left alone in it loses its
+  // balance and its fall's reflexes take it, its hands to its head.
+  buoyancy: proof(closes('hand', 'head', -1), 0.2),
   // Sinking afloat, its elbows folded so; the same body left alone falls through the water with
   // its fall's reflexes, its arms near straight (`fall.elbowSoft`).
   underwater: proof(folds('lowerArm'), 0.4),
