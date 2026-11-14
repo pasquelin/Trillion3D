@@ -94,6 +94,8 @@ export interface VsmFrameScratch {
   frontSeen: VsmFrontSeen
   /** The plan's lights the raster draws, the fully cached ones left out (`rasterLights`). */
   raster: VsmLightAllocation[]
+  /** A classic frame's atlas (`atlasFrameOf`), its fields set each frame. */
+  atlas: NonNullable<VsmFrame['atlas']>
 }
 const frameScratch = (vsm: EngineVsm) =>
   (vsm.frameScratch ??= {
@@ -151,6 +153,7 @@ const frameScratch = (vsm: EngineVsm) =>
     markingFront: newMarkingFront(),
     frontSeen: newFrontSeen(),
     raster: [],
+    atlas: { plan: undefined as never, buffer: undefined, mapCount: 0, cached: false },
   })
 
 /** The frame's statistics set from its plan, then the invalidation on the previous frame's maps,
@@ -298,21 +301,22 @@ export function encodeVsmFrame(
   scratch.held = { frame, views }
 }
 
-/** The classic shadow maps' atlas of the frame: the tiles the plan placed, in the buffer the dense marking wrote — none while its pipeline
- *  compiles, the atlas's asked beside it (`beginAtlas`) —; none while the maps are virtual or no tile was placed. */
-function atlasFrameOf(
-  vsm: EngineVsm,
-  scratch: VsmFrameScratch,
-  plan: NonNullable<EngineVsm['plan']>,
+/** @internal The classic shadow maps' atlas of the frame: the tiles the plan placed, in the buffer the dense marking wrote — none while its pipeline
+ *  compiles, the atlas's asked beside it (`beginAtlas`) —; none while the maps are virtual or no tile was placed. The scratch's own record,
+ *  written again at each frame. */
+export function atlasFrameOf(
+  vsm: Pick<EngineVsm, 'marking' | 'res'>,
+  scratch: Pick<VsmFrameScratch, 'marking' | 'atlas'>,
+  plan: Pick<NonNullable<EngineVsm['plan']>, 'projectionCount'>,
 ): VsmFrame['atlas'] {
   const dense = scratch.marking.dense
   if (!dense || dense.atlas.placed === 0) return undefined
-  return {
-    plan: dense.atlas,
-    buffer: vsm.marking.atlasBuffer(),
-    mapCount: plan.projectionCount,
-    cached: vsm.res.layout.cacheEnabled,
-  }
+  const { atlas } = scratch
+  atlas.plan = dense.atlas
+  atlas.buffer = vsm.marking.atlasBuffer()
+  atlas.mapCount = plan.projectionCount
+  atlas.cached = vsm.res.layout.cacheEnabled
+  return atlas
 }
 
 /** The lights of `plan` the raster draws, in `out`: those not fully cached (`VsmLightCache.isFullyCached`), a
