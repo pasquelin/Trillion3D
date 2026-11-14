@@ -56,7 +56,12 @@ import { claimWebgpuDevice, markWebgpuLost, stopped } from '../io/lost.ts'
 import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigin.ts'
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
-import { holdsWebgpuFrame, pendingWebgpuFrame, skipsWebgpuFrame } from '../loop/interactiveFrame.ts'
+import {
+  drawsApartWebgpuFrame,
+  holdsWebgpuFrame,
+  pendingWebgpuFrame,
+  skipsWebgpuFrame,
+} from '../loop/interactiveFrame.ts'
 import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
@@ -235,6 +240,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     pendingFrame: () => pendingWebgpuFrame(rt),
     holdsFrame: () => holdsWebgpuFrame(rt),
     skipsFrame: () => skipsWebgpuFrame(rt),
+    drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),

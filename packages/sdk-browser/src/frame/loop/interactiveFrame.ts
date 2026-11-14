@@ -77,9 +77,10 @@ function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
  * the main canvas (`placedOver`) — and whether the main view's is the only image it draws — no view
  * drawn beside it. Only the main view's loop frames: an explicit render, a capture or another view
  * always draws. Each such tick puts a paced image on the canvas at its slot, and sends a frame held
- * behind it (`presentAtSlot`).
+ * behind it (`presentAtSlot`), noting whether it put one (`drawsApartWebgpuFrame`).
  */
 export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
+  rt.run.slotPut = false
   if (rt.views.active !== rt.views.main || rt.capture.capturing) return false
   const at = frameStart()
   // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
@@ -88,9 +89,19 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
     alone = rt.views.persistent.length === 0,
     skips =
       waitsForDevice(rt, at) || deviceSaturated(rt) || rt.views.main.scale.skips(at, slotted, alone)
-  presentAtSlot(rt, at, skips, slotted, alone)
+  rt.run.slotPut = presentAtSlot(rt, at, skips, slotted, alone)
   return skips
 }
+
+/**
+ * Whether the frame the loop draws at the display frame that began goes in a task of its own, after
+ * the tick's callback (`../schedule/frameScheduler.ts` `apart`): the tick put a paced image on the
+ * canvas (`presentAtSlot`), which the browser shows only as the rendering update after the
+ * animation frame callbacks runs. Drawn in the same callback, a frame's script that runs past the
+ * next refresh holds that image past it, where the next image may be put on too, one of the two never
+ * seen — 7.2 ± 1.5 ms of script behind 8.9 ms of GPU at 120 Hz. A tick that puts none draws at once.
+ */
+export const drawsApartWebgpuFrame = (rt: WebgpuPagesRuntime) => rt.run.slotPut
 
 /** Wait for feedback, never capture image pixels or bypass frame admission budgets. */
 export async function pendingWebgpuFrame(rt: WebgpuPagesRuntime) {
