@@ -11,7 +11,7 @@
  * placement that stays. O(placements), once a compaction.
  */
 import {
-  compactRuns,
+  compactHeld,
   keptBefore,
   renumberMarks,
   renumberRanks,
@@ -21,19 +21,6 @@ import type { ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { setBit } from '../../../../../math/src/scalar/bits.ts'
 import { MOBILITY_WORLD_SPACE } from '../mobilityBits.ts'
 import type { MobilityState } from './mobilityState.ts'
-
-/** A table of the state, its entries numbers. */
-type Table = {
-  copyWithin(target: number, start: number, end: number): unknown
-  fill(value: number, start?: number, end?: number): unknown
-}
-
-/** `table`, `stride` entries a placement of its first `held`, at the placements `r` keeps: the
- *  entries the ones let go leave past them `empty`. */
-function compactTable(table: Table, r: Renumbering, held: number, stride: number, empty = 0) {
-  compactRuns(table, r, stride)
-  table.fill(empty, keptBefore(r, held) * stride, held * stride)
-}
 
 /** `bits`, a bit a placement, at the placements `r` keeps: a table of the same length. */
 function renumberBits(bits: Uint32Array, r: Renumbering) {
@@ -66,15 +53,15 @@ function renumberArrivals(s: MobilityState, r: Renumbering) {
 export function renumberPlacements(s: MobilityState, r: Renumbering) {
   const held = s.count,
     count = keptBefore(r, held)
-  compactTable(s.moving, r, held, 1)
-  compactTable(s.lastMoved, r, held, 1)
-  compactTable(s.poses, r, held, 16)
-  compactTable(s.words, r, held, 1)
-  compactTable(s.disable, r, held, 1)
-  compactTable(s.reach, r, held, 1)
-  compactTable(s.left, r, held, 1)
+  compactHeld(s.moving, r, held, 1)
+  compactHeld(s.lastMoved, r, held, 1)
+  compactHeld(s.poses, r, held, 16)
+  compactHeld(s.words, r, held, 1)
+  compactHeld(s.disable, r, held, 1)
+  compactHeld(s.reach, r, held, 1)
+  compactHeld(s.left, r, held, 1)
   // Sized by the links themselves, which may come before the state is sized.
-  compactTable(s.leads, r, s.leads.length, 1, -1)
+  compactHeld(s.leads, r, s.leads.length, 1, -1)
   s.movingList.length = renumberRanks(s.movingList, r)
   renumberMarks(s.changed, r)
   s.count = count
