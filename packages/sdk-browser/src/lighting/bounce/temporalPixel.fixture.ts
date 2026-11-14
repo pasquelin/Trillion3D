@@ -98,7 +98,7 @@ export function temporalPixel(
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
   let preBlurred = false
-  const asked: { stop: number[]; radius: number; taps: number }[] = []
+  const asked: { own: number[]; stop: number[]; radius: number; taps: number }[] = []
   const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
     temporalShader(1, [4, 2], true, 1),
     ['temporal'],
@@ -143,19 +143,20 @@ export function temporalPixel(
         back: [0, 0, 0],
         noise: pixel.noise ?? 1,
       }),
-      // The pre-blurs: what the pixel names, none else — the box's of eight taps, the value's of more —; what the pass asked is kept.
+      // The pre-blurs: what the pixel names, none else — the box's of eight taps, the value's of more —; what the pass asked (the pixel's
+      // own occlusion, the stop, the radius and the taps) is kept.
       spPreBlur: (
         _at: unknown,
         _s: unknown,
-        _own: unknown,
-        _occlusion: unknown,
+        _fresh: unknown,
+        ownOcclusion: number[],
         _occluded: unknown,
         stop: number[],
         radius: number,
         taps: number,
       ) => {
         preBlurred = true
-        asked.push({ stop, radius, taps })
+        asked.push({ own: ownOcclusion, stop, radius, taps })
         const pre = taps > 8 ? (pixel.wide ?? pixel.pre) : pixel.pre
         return {
           light: pre?.light ?? [0, 0, 0],

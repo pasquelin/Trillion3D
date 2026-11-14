@@ -204,6 +204,12 @@ history, the young history's filter's words laid over it where the temporal pass
   it stayed a wedge where the 3 × 3 straddled the contact's edge. Taken wherever motion was seen (any fast update, or the 7
   images the light is held after it), the step alone cut a still view's micro-clamps wherever a far
   mover reached a few of the probes' rays: 0.513 % → 0.597 % flicker at the still view.
+- Where the 3 × 3 clamp holds the occlusion, its fresh sample is that 3 × 3's mean (the box's
+  centre), not the pixel's one texel; the pre-blur near what moves takes the mean as the pixel's own.
+  A texel is one draw of two slices and three steps a side: under a van at `high` the texels of one
+  3 × 3 spread over the whole range (0.41 ± 0.42), and a pixel whose count was cut showed its own
+  draw (0.43 where its neighbourhood held 0.18 ± 0.12), a speckle its neighbours did not share; a
+  settled history kept a fifth of one draw's deviation.
 - The light held after what moved, no setting. For the 7 images after the fast update last ran
   (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
   word count them down whatever the hold does), the light's and rough specular's history is held to
