@@ -14,9 +14,14 @@ row; one material, one `visible`, one `castShadow` for all. Its placements start
   placements written are written again before the next frame. Moving the mesh sends its world
   alone, its placements composed on the GPU whatever their number; hiding it or changing how it
   casts writes them all.
+- `setVisibleAt(index, visible)` (`boolean`, every placement `true` at first) hides one placement or
+  shows it again, its matrix kept: hidden, it is culled as one past `count` — drawn in no view,
+  casting no shadow, projecting no decal —, and only its row is written and sent; `getVisibleAt`
+  reads it, a copy (`clone`) keeps it, a glTF export leaves a hidden placement out. A lamp of many
+  turned on or off is one call, never a `setMatrices` that reorders the placements.
 - A ray that meets one answers the mesh as `object` and the placement's rank as `instanceId`.
-- A write past the capacity, a count that is no whole number up to it, or matrices that are not
-  sixteen numbers each are refused (`INVALID_INSTANCES`).
+- A write past the capacity, a count that is no whole number up to it, matrices that are not
+  sixteen numbers each, or a visibility that is no `boolean` are refused (`INVALID_INSTANCES`).
 - Its placements are no body of the physics and merge into no cell of the static placements
   (`assemblies/`); as a loaded model's, its parent's children are written by the CPU rather than
   composed on the GPU.

@@ -10,6 +10,7 @@ import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/stor
 import { createWorldDecals } from './decals.ts'
 import { createExplorerDecalApi } from '../../api/decalApi.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 
 const world = linkedScene
 
@@ -88,4 +89,24 @@ test('a decal of a flat box is refused once, and holds nothing in the session', 
   assert.equal(api.store.count, 0)
   assert.equal(refused.length, 1)
   assert.match(String(refused[0]), /no extent/)
+})
+
+test('an instanced decal mesh is one decal a placement it draws: one hidden is left out, back once shown', () => {
+  const { scene, members } = world()
+  const red = material.deferredDecal({ color: 0xff0000 })
+  const stamps = object.instanced(geometry.box(1, 1, 1), red, 3)
+  for (let at = 0; at < 3; at++) stamps.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
+  scene.add(stamps)
+  members.take()
+  const api = session()
+  const decals = createWorldDecals(members.decals, () => {})
+  const placedAt = () => [...api.store.values].map((held) => held.matrix[12]).sort((a, b) => a - b)
+  decals.sync(api)
+  assert.deepEqual(placedAt(), [0, 1, 2])
+  stamps.setVisibleAt(1, false)
+  decals.sync(api)
+  assert.deepEqual(placedAt(), [0, 2])
+  stamps.setVisibleAt(1, true)
+  decals.sync(api)
+  assert.deepEqual(placedAt(), [0, 1, 2])
 })
