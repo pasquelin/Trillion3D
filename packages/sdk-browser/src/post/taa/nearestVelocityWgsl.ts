@@ -259,6 +259,7 @@ const velocitySurfaceText = ({ inImage }: VelocityText) => ` let surface=nearest
  let nearest=surface.motion;
  let zc=surface.depths[4];
  let tookNeighbour=any(surface.offset!=vec2i(0));
+ // @cut surface keep: if(surface.closestZ+nearest.x+nearest.y+nearest.z+nearest.w+f32(surface.offset.x+surface.offset.y)<-1e30){textureStore(closestOut,p,vec4u(1u));}
  // The edge is read only where the texel took a neighbour's velocity (the offset bit): there, how
  // far that velocity lies from the texel's own; elsewhere none, and its own is not read.
  var edge=1.0;
@@ -276,6 +277,7 @@ const velocitySurfaceText = ({ inImage }: VelocityText) => ` let surface=nearest
  // How far the texel moves is measured only where the flicker measure reads it (\`view.quality.x\`), 0 else.
  var moving=0.0;
  if(view.quality.x!=0.0){moving=isMoving(p,zc,surface.closestZ,nearest,animated);}
+ // @cut moving keep: if(edge+moving+prevClosestZ+f32(flags)<-1e30){textureStore(closestOut,p,vec4u(2u));}
  let signedZ=select(prevClosestZ,-prevClosestZ,animated);
  ${inImage('textureStore(closestOut,p,vec4u(bitcast<u32>(signedZ),0u,0u,0u));')}
  let offsetBit=select(0u,0x80u,tookNeighbour);
@@ -295,16 +297,19 @@ const velocityFieldText = ({ inImage }: VelocityText) => ` if(view.fraction.w!=0
   depthError=field.error;
   ${inImage('textureStore(jacobianOut,p,vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));')}
   ${inImage('textureStore(boundaryOut,p,vec4u(encodeReprojectionBoundary(surface.offset,reprojectionBoundary(p,ownVelocity,nearest.xy,depths)),0u,0u,0u));')}
- }`
+ }
+ // @cut jacobian keep: if(depthError+f32(offsetBit|offsetCode)<-1e30){textureStore(closestOut,p,vec4u(3u));}`
 
 /** The marks, the occluder scattered where it stood, and where the blur is fused, its flattened motion. */
 const velocityStoreText = ({
   fused,
   inImage,
 }: VelocityText) => ` ${inImage('textureStore(marksOut,p,vec4u(u32(round(edge*127.0))|offsetBit,encodeDepthError(prevClosestZ,depthError),u32(round(moving*255.0)),offsetCode));')}
+ // @cut marks keep: ;
  ${inImage('scatterOccluder(screenOfTexel(p),nearest.xy,prevClosestZ);')}${
    fused
      ? `
+ // @cut scatter keep: ;
  var blurMotion=nearest.xy;
  if(mb.knobs.w!=0.0){blurMotion=blurMotion-stillMotion(p,surface.closestZ);}
  if(view.params.x!=0.0){blurMotion=vec2f(0.0);}
@@ -348,6 +353,9 @@ const velocityStoreText = ({
  *   reduced to the tile's range, the blur's own flattening pass left out.
  * One load of the vectors for the velocity (a reprojection where the surface is static, two where the
  * texel took a neighbour's); with the field, nine more and nine loads of the vectors.
+ * Its steps carry the bench's cut points (`// @cut`, `nearestVelocityCuts.test.ts`), comments the
+ * program never reads: the nearest surface, the edge and the moving share, the closest depth and the
+ * depth error with the field's words, the marks, then the scatter — and, fused, the blur's flattening.
  */
 export const velocityShader = (fused?: BlurVariant) => {
   const text: VelocityText = {
