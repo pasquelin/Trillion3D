@@ -12,7 +12,9 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 | `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
-  texture pools up to their ceilings. Root coverage and texture tails are mandatory.
+  texture pools up to their ceilings. Root coverage and texture tails are mandatory. The geometry
+  pool's share counts its root region and vertex storage once, beside the streaming slots its
+  budget pays for: the budget is the share less them, never raised to them.
 - **GPU total.** Unset, it only divides the pools and refuses nothing. Set, it is also the
   allocation ceiling (`GPU_BUDGET_EXCEEDED`).
 - **CPU split.** The page cache takes the CPU total (`split.pageCache`) minus manifest tables,
