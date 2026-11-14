@@ -80,6 +80,27 @@ test('a primitive is flagged sky where every material that places it is a sky ma
   assert.equal(flags(sky, surface('front')) & RAY_TRACING_FLAG_SKY, 0)
 })
 
+test('the roots read once are never walked again: a scene asked at each image reads only the roots appended since', () => {
+  let reads = 0
+  const counted = (rayTracing: typeof tree | undefined) =>
+    Object.defineProperty(root(4, rayTracing), 'rayTracing', {
+      get: () => (reads++, rayTracing),
+    })
+  const roots = [counted(undefined), counted(undefined)]
+  const rt = scene(roots)
+  assert.equal(hasRayTracing(rt), false)
+  assert.equal(hasRayTracing(rt), false)
+  assert.equal(reads, 2, 'the second ask reads no root')
+  roots.push(counted(tree))
+  assert.equal(hasRayTracing(rt), true, 'a root appended that places a tree is read')
+  assert.equal(reads, 3)
+  roots.push(counted(undefined))
+  assert.equal(hasRayTracing(rt), true)
+  assert.equal(reads, 3, 'a list that places one is not walked again')
+  assert.equal(hasRayTracing(scene(roots.slice(0, 2))), false, 'a list made anew is read anew')
+  assert.equal(reads, 5)
+})
+
 type Asked = Parameters<typeof askRayTracing>[0] & Parameters<typeof rayTracingOf>[0]
 
 /** A runtime whose file `read` reads, placing `roots`, and what it was told. */
