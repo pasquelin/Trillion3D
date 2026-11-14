@@ -1,0 +1,85 @@
+/**
+ * A COMPACTION OF THE SESSION'S RANKS, between two images. A cut made beside the running one over
+ * the roots that stay — those let go for good dropped (`ClusterRoot.left`), the order kept — is the
+ * session's from the image that adopts it (`../webgpuGrownCut.ts`, `adoptGrownCut`), and before any
+ * root joins, every table that names a root, a packed page or a transparent item by its rank follows
+ * it there (`rankMap.ts`): the tables that hold ranks, each by its own rule (`holdRanks`); the
+ * layout's lists, compacted in place — the readers built once hold them —, its packed bases posted
+ * again and its instances indexed again; the host's ranks laid out again; the catalogue without the
+ * records let go (`compactCatalogue`). Every reader that keeps what it read of the roots by their
+ * count or their index reads them again (`rootIndex.revision`, `rootWritten`). The tables a rank
+ * names are bounded by the roots that stay and the room the cut keeps, whatever the joins and the
+ * leaves were. O(roots + packed pages + records), once a compaction.
+ */
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import { postPackedBases } from '../../geometry/selection/placements.ts'
+import { blendedPagesOf } from '../../frame/prepare/layout.ts'
+import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
+import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
+import { forgetRowRoots } from '../update.ts'
+import { compactCatalogue } from './compactCatalogue.ts'
+import {
+  compactList,
+  compactRuns,
+  packedRenumbering,
+  renumberHeld,
+  renumberMarks,
+  renumberingOf,
+  type RankMap,
+} from './rankMap.ts'
+
+/** The ranks the session's roots, packed pages and transparent items take once `stay`, the roots
+ *  that stay in their order, are the cut's. */
+export function compactionOf(
+  rt: Pick<WebgpuPagesRuntime, 'layout' | 'blendState'>,
+  stay: readonly ClusterRoot<PageRec>[],
+): RankMap {
+  const { layout, blendState } = rt,
+    roots = layout.selectionRoots
+  let next = 0
+  const rootRanks = renumberingOf(roots.length, (old) => {
+    if (roots[old] !== stay[next]) return false
+    next++
+    return true
+  })
+  if (next !== stay.length) throw new Error('COMPACTION_ROOTS_UNKNOWN')
+  const packed = packedRenumbering(
+    rootRanks,
+    layout.placement.baseOfRoot,
+    (old) => roots[old].pages.length,
+    layout.packedPages.length,
+  )
+  const items = blendState.blendGpu
+  return {
+    roots: rootRanks,
+    packed,
+    items: renumberingOf(items.length, (old) => !items[old].left),
+  }
+}
+
+/** The session's ranks follow `map` (see the module's note). */
+export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
+  const { layout, setup, run } = rt,
+    roots = layout.selectionRoots
+  // Every table that holds ranks, while the old ranks and bases stand.
+  renumberHeld(layout, map)
+  compactRuns(layout.worldUpdates, map.roots, MATRIX_VALUES)
+  renumberMarks(run.movedWorlds, map.roots)
+  if (run.movedWorlds.since) renumberMarks(run.movedWorlds.since.ranks, map.roots)
+  layout.clusters.renumberPages(map.packed)
+  // The lists by rank, in place, and what is derived of them.
+  compactList(roots, map.roots)
+  let kept = 0
+  for (const root of setup.roots) if (!root.left) setup.roots[kept++] = root
+  setup.roots.length = kept
+  forgetRowRoots(roots)
+  postPackedBases(roots, layout.placement)
+  layout.clusters.instances.rebuild()
+  layout.blendedPageCount = roots.reduce((total, root) => total + blendedPagesOf(root), 0)
+  compactCatalogue(rt)
+  setup.hostRanks.layOut()
+  // Every reader that kept what it read of the roots by their count or index reads them again.
+  layout.rootIndex.revision++
+  rootWritten()
+}

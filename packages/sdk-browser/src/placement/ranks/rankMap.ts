@@ -153,6 +153,37 @@ export function renumberKeys<V>(map: Map<number, V>, r: Renumbering) {
   }
 }
 
+/** `ints`, a sparse table keyed by rank, its keys renumbered by `r`, those let go dropped. */
+export function renumberSparse(
+  ints: {
+    forEach(visit: (key: number, value: number) => void): void
+    clear(): void
+    set(key: number, value: number): unknown
+  },
+  r: Renumbering,
+) {
+  const held: number[] = []
+  ints.forEach((key, value) => void held.push(key, value))
+  ints.clear()
+  for (let k = 0; k < held.length; k += 2) {
+    const now = r.of(held[k])
+    if (now >= 0) ints.set(now, held[k + 1])
+  }
+}
+
+/** `marks`, ranks marked since they were last taken (`createChangedRuns`), marked again at their new
+ *  ranks, those let go dropped. */
+export function renumberMarks(
+  marks: { take(): ArrayLike<number>; mark(rank: number): void },
+  r: Renumbering,
+) {
+  const marked = Array.from(marks.take())
+  for (const old of marked) {
+    const now = r.of(old)
+    if (now >= 0) marks.mark(now)
+  }
+}
+
 /** The runs of `r` copied from GPU table `from` into `to`, `strideBytes` a rank: `to`'s rank `n`
  *  holds what `from`'s rank renumbered to `n` held. */
 export function copyRuns(
