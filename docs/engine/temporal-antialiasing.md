@@ -139,8 +139,12 @@ image.
 
 ## The passes
 
-Compute dispatches (`analysis.ts`, `historyUpdate.ts`), timed under `TAA_*_PASS`
-(`diagnostic/time/stage/passLabels.ts`).
+Compute dispatches (`analysis.ts`, `historyUpdate.ts`), each with its label `TAA_*_PASS`
+(`diagnostic/time/stage/passLabels.ts`), the steps of one compute run (`ComputeRun`,
+`gpu/core/lazyComputePass.ts`): from the dilated velocity to the resolve they are one compute pass,
+timed as one under its first step's label, `temporal dilate velocity`, unless the image times the
+steps apart (`gpuTimingDetail`; the bench's `BENCH_SPLIT`, `BENCH_SPLIT_DISPATCH`). That label's time
+is the chain's, not the dilation's.
 
 Before the sky, fog, clouds and translucency (`measureBeforeTranslucency`, `post/taa/frame.ts`, at the
 head of `encodeSkyAndClouds`) it measures the flicker luma (gamma space, eight bits) and, for the thin
