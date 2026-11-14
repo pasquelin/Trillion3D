@@ -120,8 +120,8 @@ fn graph_shade(t: u32, at: vec2f, steps: Footprint, s: u32) -> Shade {
     let normal = normalized_or(bendNormal(n, frame.T, frame.B, 1.0, out.normal), n);
     let rough_metal = vec2f(out.roughness, out.metallic);
     let alpha = graph_alpha(s, out);
-    let cover = covers(s, alpha, rough_metal);
+    let lobe = opacity(s, alpha);
     let through = passes(s, out.baseColor, rough_metal.y, out.specular);
-    return Shade(out.baseColor, normal, rough_metal, cover, out.emissive, out.specular, alpha,
-        out.ambientOcclusion, through);
+    return Shade(out.baseColor, normal, rough_metal, covers(s, lobe, rough_metal), lobe,
+        out.emissive, out.specular, alpha, out.ambientOcclusion, through);
 }
