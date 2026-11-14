@@ -24,6 +24,7 @@ import {
 } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import { askedFrame } from './frames/askedFrame.ts'
+import { NOT_DRAWN } from './frames/frames.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
@@ -179,7 +180,10 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
 /** THE WORLD'S FRAME, whoever leads it: `beforeFrame` steps (`ahead`), applies every change since
  *  the last frame and follows the canvas and camera; `afterDraw` hands the metrics on — the
  *  dynamic uploads told, a reopen said, the world's hooks run. The session's own loop calls both
- *  around its draw; `draw`, the frame `render` asks, calls them around its own. */
+ *  around its draw; `draw`, the frame `render` asks, calls them around its own. A session that does
+ *  not draw (`MeasuredWorldOptions.drawing`) lives the frame after `beforeFrame`
+ *  (`MeasuredWorld.live`): no image, so no `afterDraw`, and the frame answers the metrics of none
+ *  (`NOT_DRAWN`). */
 function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
   const { inputs, state, contents, track, led, placeCamera } = parts
   const beforeFrame = (ahead?: () => void) => {
@@ -199,8 +203,13 @@ function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
     // A headless world's frame is lived by its parts: stepped, its hooks run, no image.
     if (!state.explorer) return inputs.headless?.lived(() => beforeFrame(ahead), afterDraw) ?? null
     beforeFrame(ahead) // what it applies may close the session: that frame has no image
-    if (!state.explorer) return null
-    const metrics = state.explorer.render()
+    const session = state.explorer
+    if (!session) return null
+    if (!session.drawing) {
+      session.live()
+      return NOT_DRAWN
+    }
+    const metrics = session.render()
     afterDraw(metrics)
     return metrics
   }

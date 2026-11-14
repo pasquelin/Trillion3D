@@ -123,6 +123,8 @@ export function sessionStandIn() {
     /** No sky to draw. */
     applySky() {},
     render: () => ({}),
+    /** Its frames draw their image (`MeasuredWorldOptions.drawing`). */
+    drawing: true,
     /** No optional family on its way, no wait for pages drawing: every frame draws
      *  (`../familyUse.ts`). */
     frameWaits: (): Promise<void> | undefined => undefined,

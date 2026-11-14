@@ -54,7 +54,7 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
     canvas,
     options: { width: 4, height: 4, pixelRatio: 1 },
     ownedControls: [],
-    state: { disposed: false },
+    state: { disposed: false, drawing: true },
     frameWaits: () => frameWaits(held),
     engine: {
       holdsFrame: () => false,
