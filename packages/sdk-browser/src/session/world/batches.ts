@@ -167,6 +167,8 @@ export function createWorldBatches(
       return settledAll(state.flights)
     },
     reopen: () => reopenBatches(state),
+    /** The material entries the batches in the table are worn with. */
+    entries: () => new Set(allBatches(state).map((batch) => batch.entry)),
   })
 }
 
