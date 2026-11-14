@@ -99,8 +99,10 @@ const DEEP: f32 = 1.0 / 8.0;
 /// it. So a tile or a chunk cut out of a larger surface along its box ends where its neighbour
 /// begins, and both keep that line whatever each is simplified to: a border each simplified apart
 /// opened a crack between them, the sky seen through it. An edge of a sheet lying in the face — a
-/// pane on the facade a box closes — is none, nor a ribbon's long sides, nor any edge inside the
-/// box — a card, a leaf —: every other open border stays free, as the reference leaves it.
+/// pane on the facade a box closes — is none, nor a ribbon's long sides, nor one whose ends lie
+/// within `ON_FACE` of each other — a sphere's pole drawn by copies a rounding apart —, nor any edge
+/// inside the box — a card, a leaf —: every other open border stays free, as the reference leaves
+/// it.
 pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
     let point = |key: [u32; 3]| key.map(f32::from_bits);
     let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
@@ -132,6 +134,10 @@ pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
             continue;
         }
         let [a, b, c] = [from, to, other].map(point);
+        // Ends within a rounding of each other — a pole's copies — make no edge.
+        if (0..3).all(|axis| (a[axis] - b[axis]).abs() <= near) {
+            continue;
+        }
         let across = (0..3).filter(|&axis| deep[axis]).any(|axis| {
             let on = |p: [f32; 3], face: f32| (p[axis] - face).abs() <= near;
             [low[axis], high[axis]]

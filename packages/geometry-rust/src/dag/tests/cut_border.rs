@@ -2,7 +2,7 @@
 //! of one surface, each built apart, meet along one row of vertices whatever level each draws; and
 //! what keeping it costs an open sheet, level by level, printed.
 use super::*;
-use crate::testing::{grid, on_line, tile};
+use crate::testing::{grid, on_line, sphere, tile};
 use std::collections::BTreeSet;
 
 /// Per level of the DAG of `positions` and `indices`, its border a cut made kept or not: the
@@ -113,4 +113,16 @@ fn an_open_sheet_keeping_its_border_climbs_to_its_roots() {
         kept.len()
     );
     assert!(kept.last().expect("a root").0 < kept[0].0 / 8);
+}
+
+// Behaviour: a closed sphere drawn as a grid rolled over its poles has no border a cut made: its
+// bottom pole's copies, a rounding apart on the face of its box, make no edge, and its seam lies
+// inside the box — so its DAG keeps nothing more than a closed mesh's. Mutant: the edges of no
+// length counted (`border.rs`) lock the pole's thirteen copies at every level, the stones of an
+// assembly's roots coarser elsewhere, and this fails.
+#[test]
+fn a_sphere_has_no_border_a_cut_made() {
+    let (positions, indices) = sphere(12, 0.08);
+    let cut = cut_border(&positions, &indices);
+    assert!(cut.is_empty(), "{} positions", cut.len());
 }
