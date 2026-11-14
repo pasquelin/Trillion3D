@@ -2,9 +2,10 @@
 // is the display's default fraction (`renderScaleOption.ts`), the image the same moving or still;
 // where it no longer shows `LEAST_IMAGE_RATE` images a second, the controller lowers it by whole
 // sixteenths of it, as soon as the middle of its newest times passes the target — before an image
-// is lost, the target a tenth under the interval; the times since its last step alone, five at
-// least —, and gives them back four seconds at the soonest
-// after the cost left room for them, the floor of `'auto'` its least (`autoFloor`). A step is
+// is lost, the target that rate's interval less the work beside the image and the sway of its
+// times; the times since its last step alone, five at least —, and gives them back four seconds at
+// the soonest after the cost left room for them, a second sway free (`aimGuard`), the floor of
+// `'auto'` its least (`autoFloor`); its frames the fewest whole refreshes its image holds. A step is
 // seldom and whole, never a drift: the histories kept at the drawn size — the screen probes' —
 // start over at each one, the indirect light gathering again from its first image, while the
 // temporal antialiasing's, kept at the display's size, reprojects through it. It acts on the
@@ -16,13 +17,15 @@ import {
   type RenderScale,
   type RenderScaleBounds,
 } from './renderScaleOption.ts'
+import { aimAfter, aimSway, slowestOf, type AimReading } from './scaleAim.ts'
 
 /** The steps the guard takes the default fraction down by: a sixteenth of it per axis, an eighth
  *  of its pixels at its top. */
 const RUNGS = 16
-/** The share of the target a higher rung's time must leave free for the guard to take it: a cost
- *  that sways about a rung's target steps once, never to and fro. */
-const UP_BAND = 0.1
+/** The most of a middle time its sway is read as (`aimGuard`): a rung's step of a cost that goes as
+ *  the area, an eighth. A sway past it is a hitch no rung follows — 100 ms one image in eight among
+ *  15 — and moves nothing, as it moves no middle. */
+const SWAY_CAP = 1 / 8
 /** The newest GPU times the guard reads, and the fewest it judges on: their middle one is past a
  *  lone hitch, which a weighed mean carries for the whole ring — four heavy images of nine move
  *  nothing, a fifth does. */
@@ -38,10 +41,12 @@ const UP_MS = 4000
  * default fraction (`governs`) and does (`on`: the default asked, below the display's own size,
  * where the targets are apart and an image is drawn in their corner); the fraction (`max`), its
  * floor and the rung of the floor (`last`); the rung in force and its scale; whether the reading
- * asks a higher rung (−1, 0 none: a lower one is taken at once) and since when, ms; the time and
- * the image's target the reading is judged at (`now`, `target`), written by the frame; whether the
- * session withholds its image while its view loads (`withheld`), whose frames it does not read;
- * what it read (`newestCosts`).
+ * asks a higher rung (−1, 0 none: a lower one is taken at once) and since when, ms; the time the
+ * reading is judged at (`now`), the most its middle time may be ere a step down (`target`) and
+ * the most a higher rung's may be for a step up (`room`), and the guard's aim, whole refreshes
+ * (`aim`, unread the slowest: infinite), written by the frame (`aimGuard`); whether the session
+ * withholds its image while its view loads (`withheld`), whose frames it does not read; what it
+ * read (`newestCosts`).
  */
 export const createScaleGuard = (governs: boolean) => ({
   governs,
@@ -55,8 +60,13 @@ export const createScaleGuard = (governs: boolean) => ({
   since: Number.NaN,
   now: Number.NaN,
   target: Number.NaN,
+  room: Number.NaN,
+  aim: Number.POSITIVE_INFINITY,
   withheld: false,
-  reading: { exponent: 2, at: 1, fresh: 0, count: 0, costs: new Float64Array(GUARD_SAMPLES) },
+  reading: {
+    ...{ exponent: 2, at: 1, fresh: 0, count: 0, swayMs: 0 },
+    costs: new Float64Array(GUARD_SAMPLES),
+  },
 })
 type ScaleGuard = ReturnType<typeof createScaleGuard>
 
@@ -85,6 +95,7 @@ function stepGuard(g: ScaleGuard, rung: number) {
 export function resetGuard(g: ScaleGuard) {
   stepGuard(g, 0)
   g.since = Number.NaN
+  g.aim = Number.POSITIVE_INFINITY
 }
 
 /** The guard of the `bounds` a page's `option` gives: on where it asks the display's default
@@ -102,12 +113,48 @@ export function armGuard(
 }
 
 /**
+ * The guard's aim and the bounds its reading is judged against (`judgeGuard`), after that reading
+ * and the reading `r` of the refresh (`period`) and of what the device runs beside each image
+ * (`beside`), ms, its times taken where a frame may take `share` of an interval ere it is over:
+ *
+ * - the target, the slowest aim's interval (`scaleAim.ts` `slowestOf`: 30 images a second) less
+ *   that work and one sway of its times: a middle time past it steps down; the room, that interval
+ *   less the work and two sways: a higher rung's time under it steps up. The image is the largest
+ *   that holds 30 a second, its slot's spare its own: no rung kept down for a faster rate, which
+ *   would be an image lost, and one a heavy moment left;
+ * - the aim, the fewest whole refreshes whose interval holds the middle time over that share and
+ *   the work beside it, with their sway (`aimAfter`: faster with a second sway free, slower at
+ *   once, the slowest at most), written into `r`'s need: where the largest such image holds a
+ *   faster rate, it is shown at it.
+ *
+ * The sway is the newest times' (`newestCosts`), `SWAY_CAP` of the middle time at most. Where the
+ * aim was the slowest whatever the times and both bounds a share of its interval — a tenth off it,
+ * a tenth off that for a step up —, 22 ms of GPU beside 4.5 on a 216 Hz display took seven
+ * refreshes, the device idle 6 ms of each, a rung above held there. Fields only: a frame boxes no
+ * number.
+ */
+export function aimGuard(g: ScaleGuard, r: AimReading, share: number) {
+  const { reading } = g,
+    n = reading.count,
+    middle = n > 0 ? reading.costs[n >> 1] : Number.NaN
+  r.needMs = middle / share + r.beside
+  r.swayMs = n > 0 ? Math.min(reading.swayMs, SWAY_CAP * middle) / share : 0
+  r.count = n
+  r.aim = g.aim
+  g.aim = aimAfter(r)
+  const sway = aimSway(r),
+    slowest = slowestOf(r) * r.period - r.beside
+  g.target = (slowest - sway) * share
+  g.room = (slowest - 2 * sway) * share
+}
+
+/**
  * The rung after the guard's reading — the middle of its newest times since its last step, brought
- * to its scale (`reading`), against the image's target (`target`), at `now`: where the middle time
- * passes the target, the fewest rungs below that hold it, the last at most, taken at once; where it
- * holds it, the most rungs above whose time holds it with `UP_BAND` of it free, taken once its
- * reading asked them for `UP_MS`. Between the two a cost that sways moves nothing. Fewer than
- * `LEAST_SAMPLES` times since the last step judge nothing. Fields only: a frame boxes no number.
+ * to its scale (`reading`), against its bounds (`aimGuard`), at `now`: where the middle
+ * time passes the target, the fewest rungs below that hold it, the last at most, taken at once;
+ * where it holds it, the most rungs above whose time the room holds, taken once its reading asked
+ * them for `UP_MS`. Between the two a cost that sways moves nothing. Fewer than `LEAST_SAMPLES`
+ * times since the last step judge nothing. Fields only: a frame boxes no number.
  */
 export function judgeGuard(g: ScaleGuard) {
   const { reading: r, max, floor } = g
@@ -124,8 +171,7 @@ export function judgeGuard(g: ScaleGuard) {
   else
     while (
       rung > 0 &&
-      ms * Math.pow(Math.max(floor, max * (1 - (rung - 1) / RUNGS)) / g.scale, k) <=
-        g.target * (1 - UP_BAND)
+      ms * Math.pow(Math.max(floor, max * (1 - (rung - 1) / RUNGS)) / g.scale, k) <= g.room
     )
       rung--
   const asks = Math.sign(rung - g.rung)

@@ -14,9 +14,9 @@ import { HZ120 } from './scaleFit.fixture.ts'
 const WIDTH = 2880,
   HEIGHT = 1800,
   MAX = renderScaleBounds(undefined, WIDTH * HEIGHT).max
-/** Three sixteenths under the fraction: where the boss's frame holds 30 images a second
+/** Two sixteenths under the fraction: where the boss's frame holds 30 images a second
  *  (`scaleGuard.test.ts`). */
-const RUNG3 = MAX * (13 / 16)
+const RUNG2 = MAX * (14 / 16)
 /** What the device runs beside each image, ms: the work outside the images. */
 const BESIDE = 6.9
 /** The loop's images the device runs at once (`../loop/deviceAccount.ts` `saturated`). */
@@ -97,9 +97,9 @@ function bossFrame(refreshes: number) {
 
 test('the guard holding the scale under the fraction begins the frames four refreshes apart at 120 Hz: no faster fraction its costs allow', () => {
   const { loop, frames } = bossFrame(720)
-  assert.equal(loop.control.wanted(), RUNG3, 'three sixteenths down')
-  // 20.8 ms there beside 6.9: the pace's own law takes 3.35 refreshes, 36 images a second with no
-  // room but its margin; the guard sized the scale for four.
+  assert.equal(loop.control.wanted(), RUNG2, 'two sixteenths down')
+  // 24.1 ms there beside 6.9: the guard's aim the four whole refreshes it holds — never the
+  // fraction of them a pace's costs allow, 3.8 refreshes with no room but its margin.
   const last = frames.filter((f) => f.k >= loop.k - 360),
     intervals = intervalsOf(last)
   assert.ok(intervals.length > 80, `${intervals.length} intervals in the last three seconds`)
@@ -114,7 +114,7 @@ test('a step down begins the pace again at the guard’s interval: the costs of 
   const { frames } = bossFrame(600),
     first = frames.findIndex((f) => f.s < MAX)
   assert.ok(first > 0, 'stepped under the fraction')
-  assert.equal(frames[first].s, RUNG3, 'three sixteenths down')
+  assert.equal(frames[first].s, RUNG2, 'two sixteenths down')
   // Timed one image in twelve at the fraction, the pace read its late frames before the guard read
   // five of its costs: it spaced them on 31.5 ms beside 6.9, past four refreshes.
   assert.ok(frames[first - 1].spacing > 4, `the pace before the step: ${frames[first - 1].spacing}`)
