@@ -45,11 +45,12 @@ test('a tiled pass reads its span at every stage: the tile and its rings, over i
   // 16×16 texels: 26² slots of four, 20² of one, 16² of one (the translucency's share, which read
   // the colour and the translucency target on the tile, is the weight relaxation's pass now).
   assert.equal(P.thin.perTexel, (26 * 26 * 4 + 20 * 20 + 16 * 16) / 256)
-  // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26: ten
-  // fetches a render texel, fourteen a 2×2 (a gather of the words, four colours, a tap of the
-  // translucency, a gather of the depths), a grid texel each.
-  assert.equal(P.reject.perTexel[1], (10 * 32 * 32) / (26 * 26))
-  assert.equal(P.reject.perTexel[2], (14 * 32 * 32) / (26 * 26))
+  // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26: eleven
+  // fetches a render texel, eighteen a 2×2 (a gather of the words, four colours, a tap of the
+  // translucency, a gather of the depths, the colour history where each of its four texels sampled),
+  // a grid texel each.
+  assert.equal(P.reject.perTexel[1], (11 * 32 * 32) / (26 * 26))
+  assert.equal(P.reject.perTexel[2], (18 * 32 * 32) / (26 * 26))
   // The flicker measure, the first stage of its entry, takes the word, the colour and the
   // translucency from the rejection's loads and reads of each texel of the tile once more the
   // flicker luma measured before the translucency, the marks and its history at the point the
