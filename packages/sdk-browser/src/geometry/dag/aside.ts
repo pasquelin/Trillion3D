@@ -8,7 +8,7 @@ import { countWord, listWords, priorityWord } from './readoutWords.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
 import type { DagResources } from './resources.ts'
 import { holdOwner, noteCut, releaseAsideView, takeAsideView } from './owner/cutOwner.ts'
-import { tablesHeld } from './queueGrowth.ts'
+import { tablesRemade } from './queueGrowth.ts'
 import { writeCutView } from './viewFilterRegion.ts'
 import { settleOnce } from './settleOnce.ts'
 import { asideCopyBytes, createAsideSlots, type AsideCopy, type AsideSlots } from './asideSlots.ts'
@@ -30,7 +30,8 @@ type Aside = MainShare & {
   /** Whether it is the primed pyramid's cut: no readback, no streaming fed. */
   primed: boolean
   pyramid?: CutPyramid
-  post?: { snap: SelectionUniforms; serial: number; held: HeldCopy }
+  /** `read`, its lists copied behind the post pass: not while the tables are made again. */
+  post?: { snap: SelectionUniforms; serial: number; held: HeldCopy; read: boolean }
 }
 /** The lists' copy a dispatch's settlement reads: made in the dispatch, or in its post pass. */
 type HeldCopy = { copied?: ReturnType<typeof copyLists> }
@@ -45,7 +46,8 @@ type HeldCopy = { copied?: ReturnType<typeof copyLists> }
  * against its own last pyramid (`../../frame/render/cutPyramid.ts`): the main pass in the dispatch,
  * the post pass and the lists' copy behind the image's first raster pass (`encodePost`). Its first
  * image, a capture's only one, has no pyramid standing for it: it cuts in one pass.
- * The main cut's lists no readback copied yet are copied before the view cuts on `out`.
+ * The main cut's lists no readback copied yet are copied before the view cuts on `out`. While the
+ * tables are made again it cuts on those in place, and no readback copies it (`tablesRemade`).
  *
  * Its first readback copies each list whole; the next ones twice what the cut last asked. One whose
  * cut asked past what it copied is never adopted short: it is cut again, its lists copied at their
@@ -76,8 +78,8 @@ export function createAsideCut(
     bindPyramid: (pyramid) => void (aside.pyramid = pyramid),
     peek: () => aside.slots.last,
     async flush() {
-      // Tables being made again hold every cut on them (`tablesHeld`): the view's first image
-      // asks its region so. Its next image cuts only once they are made.
+      // The tables made again meanwhile, whose cuts no readback copied (`tablesRemade`): the view's
+      // next image reads back on the new ones.
       await state.pending
       await aside.slots.pending
       return aside.slots.last
@@ -102,18 +104,19 @@ function dispatchAside(aside: Aside, uniforms: SelectionUniforms, shared: GPUCom
   // What moved since the last cut reaches the tables before this view reads them, as before the
   // main view's cut.
   aside.syncTables()
-  if (tablesHeld(resources, state)) return undefined
-  return cutAside(aside, uniforms, shared, pyramid)
+  if (state.disposed || state.dead) return undefined
+  return cutAside(aside, uniforms, shared, pyramid, !tablesRemade(resources, state))
 }
 
 /** Cuts `uniforms` into `shared`, the main cut's lists owed copied first; its lists copied into a
- *  readback when the ring has one — behind its post pass when it runs two (`encodePost`), its main
- *  pass reading `pyramid`. */
+ *  readback when the ring has one and `read` — not while the tables are made again — behind its
+ *  post pass when it runs two (`encodePost`), its main pass reading `pyramid`. */
 function cutAside(
   aside: Aside,
   uniforms: SelectionUniforms,
   shared: GPUCommandEncoder,
   pyramid: CutPyramid | undefined,
+  read: boolean,
 ) {
   const { resources, state, view } = aside,
     { owner } = resources
@@ -130,8 +133,8 @@ function cutAside(
     world: state.worldRevision,
   })
   const held: HeldCopy = {}
-  if (post) aside.post = { snap, serial, held }
-  else if (!aside.primed) held.copied = copyLists(aside, snap, shared, serial)
+  if (post) aside.post = { snap, serial, held, read }
+  else if (read && !aside.primed) held.copied = copyLists(aside, snap, shared, serial)
   return settleAside(aside, held, () => (owed?.(false), undo(), (aside.post = undefined)), owed)
 }
 
@@ -146,7 +149,7 @@ function encodeAsidePost(
   if (!open) return false
   aside.post = undefined
   encodeDagPost(encoder, aside.resources, pyramid)
-  open.held.copied = copyLists(aside, open.snap, encoder, open.serial)
+  if (open.read) open.held.copied = copyLists(aside, open.snap, encoder, open.serial)
   return true
 }
 

@@ -213,11 +213,9 @@ export type GpuSelection = JoinedObject & {
    *  placements whose worlds it wrote: the proxy makes their boxes again and no other. */
   worldsMovedOnGpu(rows: Iterable<number>): void
   /** True while its lists or regions are made again between two frames (`../../geometry/dag/queueGrowth.ts`):
-   *  no root is appended meanwhile, and the appending caller asks again at its next frame. */
+   *  no root is appended meanwhile, and the appending caller asks again at its next frame; its cuts
+   *  run on the tables in place, read back by none (`tablesRemade`). */
   readonly growing: boolean
-  /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`): the frames
-   *  draw the last cut committed, so no page it may draw leaves the pool meanwhile. */
-  readonly cutHeld: boolean
   /** The caps its lists are held to from the next cut on, the session's settings' at each image
    *  (`../../geometry/dag/lists/cutListCaps.ts`): changed, its lists are made again before it cuts. */
   holdLists(caps: CutListCaps): void
