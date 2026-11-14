@@ -135,11 +135,13 @@ export function compilingDevice(t: TestContext, world: World) {
 
 export type CompilingDevice = ReturnType<typeof compilingDevice>
 
-/** What a frame led from a change on showed: whether the display shows its image, the look drawn
- *  — the one worn before, the new one, or none —, the looks drawn at once, and the compiles still
- *  in flight. */
+/** What a frame led from a change on showed: whether the display shows its image, whether it drew
+ *  none as a view at rest does (`still`: nothing it would draw differs from the image shown), the
+ *  look drawn — the one worn before, the new one, or none —, the looks drawn at once, and the
+ *  compiles still in flight. */
 export type Frame = {
   shown: boolean
+  still: boolean
   look: 'before' | 'after' | 'none'
   drawn: number
   compiling: number
@@ -170,6 +172,7 @@ export async function ledFrames(
     const look = after ? 'after' : before ? 'before' : 'none'
     led.push({
       shown: shown(metrics),
+      still: metrics?.frameVerdict === 'still',
       look,
       drawn: +before + +after,
       compiling: compiles?.pending ?? 0,
@@ -182,17 +185,25 @@ export async function ledFrames(
 
 /**
  * The display holds the mesh in every image — the look it wore, or its new one, never none, never
- * both —, a frame that draws no image showing the one before; the new look first at frame
- * `first`, and in every image after. Returns the frames that drew no image.
+ * both —, a frame that draws no image showing the one before, the first ones the image shown at
+ * rest, before the change, of look `atRest`; the new look first at frame `first`, and in every
+ * image after. Returns the frames held: those that drew no image the display would show otherwise
+ * — held on an answer the device owes, or withheld —; a still frame shows the image before it, the
+ * look it holds read as any other's.
  */
-export function heldThroughout(led: readonly Frame[], first: number, what: string) {
-  let shownLook: Frame['look'] = 'before'
+export function heldThroughout(
+  led: readonly Frame[],
+  first: number,
+  what: string,
+  atRest: Frame['look'] = 'before',
+) {
+  let shownLook = atRest
   const held: number[] = []
   led.forEach((frame, at) => {
     if (frame.shown) {
       assert.equal(frame.drawn, 1, `${what}: frame ${at} draws the mesh once (${frame.look})`)
       shownLook = frame.look
-    } else held.push(at)
+    } else if (!frame.still) held.push(at)
     const wanted = at < first ? 'before' : 'after'
     assert.equal(shownLook, wanted, `${what}: the display shows the ${wanted} look at frame ${at}`)
   })
