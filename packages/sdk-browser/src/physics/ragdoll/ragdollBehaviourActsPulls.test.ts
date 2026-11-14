@@ -20,7 +20,7 @@ import {
   wayOf,
   withPerson,
 } from './ragdollBehaviour.fixture.ts'
-import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { frames, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
 
 /** Where the body stands across the world, m: off the origin, so a way read from the origin is no
@@ -50,14 +50,17 @@ const SIDE = 0.4
 const AHEAD = 3
 
 test('dragged toward a free crate, its rope is tied to the crate: the crate feels the pull and comes toward the body', async () => {
-  const { world, ragdoll } = await staged(ragdollBehaviour('dragged'))
+  const { world, ragdoll, id } = await staged(ragdollBehaviour('dragged'))
   const crate = block(world, [SIDE, SIDE, SIDE], [0, SIDE / 2, -AHEAD], CRATE)
   world.touch()
-  world.run(10)
-  const from = crate.position.z
+  // The test world draws its ragdolls alone: the crate where the simulation has it, read off the
+  // module's poses (`reader`).
+  const run = reader(world, id, [crate])
+  run.run(10)
+  const from = run.poses[0].position.z
   ragdoll.act('drag', { object: crate, part: ragdoll.part('hand', 1), value: 1 })
-  world.run(frames(2))
-  const came = crate.position.z - from
+  run.run(frames(2))
+  const came = run.poses[0].position.z - from
   assert.ok(came >= 0.2, `the crate came ${n(came)} m toward the body`)
 })
 
