@@ -1,6 +1,7 @@
 // The screen probes' young history run in JavaScript (`shaderRun`) on a field of pixels the tests write: the words the temporal pass
 // writes of a pixel, the textures of a run, the filter over a listed tile and the copy of the words set aside, and the means the tests
-// expect (`screenProbeYoungFilter.test.ts`, `screenProbeYoungAside.test.ts`).
+// expect (`screenProbeYoungFilter.test.ts`, `screenProbeYoungLaw.test.ts`, `screenProbeYoungAside.test.ts`,
+// `screenProbeYoungCopy.test.ts`, `screenProbeHistoryFramesView.test.ts`).
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
