@@ -322,7 +322,12 @@ type CostReading = { exponent: number; floorMs: number }
  * shadows, fields and geometry falling with none of it. Kept as it stood where the history's scales
  * spread under `EXPONENT_SPREAD`: one scale says nothing of another.
  */
-function learnExponent(h: DynamicResolution, f: Fraction, size: number, into: CostReading) {
+function learnExponent(
+  h: DynamicResolution,
+  f: Fraction,
+  size: number,
+  into: { exponent: number },
+) {
   const from = RENDER_SCALE * h.capacity,
     decay = f.rules.dynamicResolutionFrameWeightExponent
   let w = 0,
@@ -376,6 +381,35 @@ export function weighCosts(h: DynamicResolution, f: Fraction, into: CostReading)
     weight *= decay
   }
   into.floorMs = total > 0 ? atFloor / total : Number.NaN
+}
+
+/** What the newest times are read into (`newestCosts`): the power learnt as `weighCosts` learns
+ *  it, the scale they are brought to (`at`), and those times ascending, the first `count` of
+ *  `costs`, whose length is the most read. */
+type NewestCosts = { exponent: number; at: number; count: number; costs: Float64Array }
+
+/** The newest GPU times of the render scale's history, `into.costs.length` at most, each brought to
+ *  the scale `into.at` by its scale's ratio to it to the power the history shows (`learnExponent`),
+ *  into `into.costs` in ascending order, `into.count` of them: a frame's middle one is past a lone
+ *  hitch, which a weighed mean carries for the whole ring. What the default fraction's guard is
+ *  judged on (`scaleGuard.ts`). Fields only: a frame boxes no number. */
+export function newestCosts(h: DynamicResolution, f: Fraction, into: NewestCosts) {
+  const size = Math.min(h.size, h.sizes[RENDER_SCALE]),
+    from = RENDER_SCALE * h.capacity,
+    { costs } = into
+  learnExponent(h, f, size, into)
+  let n = 0
+  for (let back = 0; back < size && n < costs.length; back++) {
+    const slot = (h.newest - back + h.capacity) % h.capacity,
+      ms = h.gpuMs[from + slot],
+      at = h.fractions[from + slot]
+    if (ms < 0 || !(at > 0)) continue
+    const cost = ms * Math.pow(into.at / at, into.exponent)
+    let i = n++
+    for (; i > 0 && costs[i - 1] > cost; i--) costs[i] = costs[i - 1]
+    costs[i] = cost
+  }
+  into.count = n
 }
 
 /** The fractions of the next frame written into `f.s`, `f.edge` and `f.vsm`, on the frame time budget

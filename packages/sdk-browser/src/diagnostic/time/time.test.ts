@@ -104,6 +104,21 @@ test('a fixed render scale samples for the frame pace while it wants the framesâ
   assert.equal(stats(), NEVER)
 })
 
+// The default fraction's guard steps back up on GPU times: a scale it held under the fraction, its
+// loop on time at every refresh, timed nothing and stayed there.
+test('a fixed render scale the guard holds under its default fraction samples as a pace does, and times the work outside the images', () => {
+  const session = timedSession(),
+    { rt } = session
+  const stats = () => rt.timing.gpuTiming!.stats().sampleEveryFrames
+  const scale = rt.views.main.scale as { guarding?: boolean }
+  let timed = true
+  frameOf(rt, () => void (timed = outsideWork(session, 3, 4)))
+  assert.deepEqual([stats(), timed], [NEVER, false], 'at the fraction, on time: nothing')
+  scale.guarding = true
+  frameOf(rt, () => void (timed = outsideWork(session, 3, 4)))
+  assert.deepEqual([stats(), timed], [READER_EVERY, true], 'under it: one in twelve, a round')
+})
+
 test('the timers sample at the smallest cadence asked: the readers, the stage profile, debug mode', () => {
   const { rt, time } = timedSession()
   const cadence = rt.timing.cadence!

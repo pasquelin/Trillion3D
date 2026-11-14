@@ -442,8 +442,14 @@ A history all over the budget is forgotten and moves the render scale at once; e
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
 percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmortization` of the way.
 Bounds: the page's `renderScale`. Absent, the scale is the display's default fraction
-(`displayResolutionFraction`), fixed, as the reference's screen percentage, whose dynamic resolution
-is off by default: the controller runs only where the page asks `'auto'` (from the controller's floor
+(`displayResolutionFraction`), as the reference's screen percentage, whose dynamic resolution is off
+by default; under 30 images a second a guard steps it down by whole sixteenths of it, seconds apart
+(`frame/scale/scaleGuard.ts`: the fewest that bring the middle of the newest GPU times, brought to
+each rung by the power the history's times go as, under 30 a second's target; back up, in one step,
+once the cost left a tenth of a higher rung's target free for 4 s), never where the world's clock is
+its own (a fixed time step, a reference). The history at the drawn size — the screen probes' —
+starts over at each step, the indirect light gathering again for a few images; this pass's history,
+at the display's size, reprojects through it. The heuristic runs only where the page asks `'auto'` (from the controller's floor
 to that default; `AUTO_RESOLUTION` in `world.quality.resolution`) or `{ min, max }` (a resolution
 mode made dynamic: half its share to its share, the native mode 50 % to 100 %); the floor is the
 lesser of 50 % and half the default's pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160
