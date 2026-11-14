@@ -335,10 +335,12 @@ function litCalls(p: LitState) {
     drawFurnace(pass: GPURenderPassEncoder, draws: GPUBuffer, samples: number) {
       return drawFurnace(p, pass, draws, samples)
     },
+    /** Every group given back, and what the last bind named let go. */
     release() {
       for (const group of Object.values(p.groups)) group.release()
       p.toonGroup.release()
       p.held = undefined
+      for (const named of Object.values(p.named)) named.length = 0
     },
   }
 }
