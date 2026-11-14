@@ -1,9 +1,10 @@
-import { normalizeVector3OrZero } from '../../../../../math/src/vector/vector.ts'
+import { lengthSqVector3, normalizeVector3OrZero } from '../../../../../math/src/vector/vector.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { vsmMapSettings } from '../../shadows/vsm/frame/vsmFarShadow.ts'
+import type { VsmLightAllocation } from '../../shadows/vsm/frameSetup.ts'
 import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { boxBounds, type VolumeBounds } from '../../distanceField/shadow/bounds.ts'
@@ -89,19 +90,35 @@ export function releaseMeshShadow(state: MeshShadowState) {
   state.store = undefined
 }
 
+/** The least squared length of a sun's direction that points somewhere. */
+const SUN_DIRECTION_SQ = 1e-12
+
+/** The sun of a map of the frame where it casts a shadow from a direction, else none. */
+const castingSun = (projected: VsmLightAllocation) => {
+  const sun = projected.clipmap?.light
+  return sun?.shadow && lengthSqVector3(sun.direction) >= SUN_DIRECTION_SQ ? sun : undefined
+}
+
 /** The unit directions toward the light of the frame's suns that cast a shadow, the first `DFSH_MAX_LIGHTS`. */
 function sunDirections(rt: WebgpuPagesRuntime) {
   const toLights: (readonly [number, number, number])[] = []
   const direction: [number, number, number] = [0, 0, 0]
   for (const projected of rt.lights.vsm?.plan?.projected ?? []) {
-    const sun = projected.clipmap?.light
-    if (!sun || !sun.shadow) continue
-    normalizeVector3OrZero(direction, sun.direction, 1e-12)
-    if (direction[0] === 0 && direction[1] === 0 && direction[2] === 0) continue
+    const sun = castingSun(projected)
+    if (!sun) continue
+    normalizeVector3OrZero(direction, sun.direction, SUN_DIRECTION_SQ)
     toLights.push([-direction[0], -direction[1], -direction[2]])
     if (toLights.length === DFSH_MAX_LIGHTS) break
   }
   return toLights
+}
+
+/** Whether a sun of the frame casts a shadow, as `sunDirections` would list one: asked at each image, it makes nothing. */
+function sunCasts(rt: WebgpuPagesRuntime) {
+  const projected = rt.lights.vsm?.plan?.projected
+  if (!projected) return false
+  for (let k = 0; k < projected.length; k++) if (castingSun(projected[k])) return true
+  return false
 }
 
 /** A sun the lists are made for: the unit direction toward it and the bounds of the volume its meshes are culled and listed to. */
@@ -113,7 +130,7 @@ export interface ListedSun {
 /** Whether the scene has what the lists are made of: a mesh with a field and a sun that casts a shadow. */
 export function meshShadowWanted(rt: WebgpuPagesRuntime) {
   const objects = rt.distanceFields?.scene?.meshes
-  return !!objects && objects.generation > 0 && objects.count > 0 && sunDirections(rt).length > 0
+  return !!objects && objects.generation > 0 && objects.count > 0 && sunCasts(rt)
 }
 
 const settings = {} as DfshSettings
