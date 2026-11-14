@@ -13,7 +13,8 @@ type Kept = { readonly program: CompiledGraph; readonly decls: readonly string[]
  *  longest ago is compiled again at its next ask. A refusal is not kept: what asks a graph keeps
  *  its answer, refusal included, for the graph's shape (`compileKept`). */
 const kept = new Map<string, Kept>()
-const KEPT = 256
+/** The programs `kept` holds at most. */
+export const COMPILES_KEPT = 256
 
 /** The compiles made since the page opened: what proves a program shared (`compileOnce`). */
 let compiles = 0
@@ -169,7 +170,7 @@ export function compileOnce(
       held = { program: compiled(graph, options, compile), decls }
       for (const decl of decls) hold(decl)
     }
-    return askedLast(kept, key, held, KEPT, (_, gone) => {
+    return askedLast(kept, key, held, COMPILES_KEPT, (_, gone) => {
       for (const decl of gone.decls) release(decl)
     }).program
   } finally {
