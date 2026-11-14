@@ -18,6 +18,7 @@ import {
   type FrameRig,
 } from './frames.ts'
 import { imagesPlayed } from '../runs/shots.ts'
+import { idleGpu } from './idleGpu.fixture.ts'
 
 /** The pace at its slowest on a 120 Hz display: 11 refreshes, a frame begun half a refresh
  *  sooner left out (`framePace.ts` `slowest`, `cadence.ts` `tooSoon`). */
@@ -38,14 +39,7 @@ function pacedRig(spacing: number) {
     ),
     diagnostic: { time: { open: async () => reader } },
   }
-  const gpu = {
-    held: { device: { queue: { onSubmittedWorkDone: async () => {} } } },
-    counts: {},
-    take: () => ({}),
-    takeAsked: () => [],
-    answers: { owed: () => 0 },
-    timer: { open() {}, close: async () => null },
-  }
+  const gpu = idleGpu()
   const browser = {
     frame(time: number) {
       given.frames++
