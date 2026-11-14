@@ -94,15 +94,21 @@ function createInstanceTable(device: GPUDevice) {
   /** The placements the table was last written of, and their version then. */
   let read: { placements: object; version: number } | undefined
   let rankedRoots: readonly TrackedRoot[] | undefined
-  let rankedCount = -1
+  let rankedCount = -1,
+    rankedIndex = -1
   const ranks = new Map<TrackedRoot, number>()
   const rankOf = (root: TrackedRoot) => ranks.get(root)
+  /** Whether `roots` is the list last ranked, its ranks naming the roots they did (`index`, the roots' index revision,
+   *  which a compaction of the ranks moves). */
+  const ranked = (roots: readonly TrackedRoot[], index: number) =>
+    roots === rankedRoots && roots.length === rankedCount && index === rankedIndex
 
   /** The instance of each root of `roots`, read again only when the list changed. */
-  function rank(roots: readonly TrackedRoot[]) {
-    if (roots === rankedRoots && roots.length === rankedCount) return
+  function rank(roots: readonly TrackedRoot[], index: number) {
+    if (ranked(roots, index)) return
     rankedRoots = roots
     rankedCount = roots.length
+    rankedIndex = index
     ranks.clear()
     roots.forEach((root, at) => void (ranks.has(root) || ranks.set(root, at)))
   }
@@ -111,13 +117,14 @@ function createInstanceTable(device: GPUDevice) {
     /** The buffer of the table of `rt`'s placements, written where it changed. */
     update(rt: WebgpuPagesRuntime, state: NonNullable<WebgpuPagesRuntime['surfaceCache']>) {
       const roots = cacheRootsOf(rt),
+        index = rt.layout.rootIndex.revision,
         { placements } = state
       // Each frame asks; the words change only with the placements held and the roots they stand for.
-      const same = roots === rankedRoots && roots.length === rankedCount
+      const same = ranked(roots, index)
       if (table && same && read?.placements === placements && read.version === placements.version)
         return table.buffer
       read = { placements, version: placements.version }
-      rank(roots)
+      rank(roots, index)
       const words = instanceWords(
         state.cache.placements.keys(),
         state.placements.rootsOf,
