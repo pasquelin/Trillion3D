@@ -235,7 +235,7 @@ function writeRectShape(
 }
 
 /**
- * @internal The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
+ * The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
  * `data` (grown as needed): the instance of each (`LIGHT_SHAPE_INSTANCE_FLOATS` floats, `lightShapeWgsl.ts`), and the kind of each in order.
  */
 export function lightShapeInstances(

@@ -323,7 +323,7 @@ export function paceBetween(p: FramePace, ms: number) {
 }
 
 /**
- * The gaps kept belong to the work they were read beside: kept whatever their age while it stands,
+ * @internal The gaps kept belong to the work they were read beside: kept whatever their age while it stands,
  * so the schedule they refused, which chains no image and reads none, never comes back for them
  * alone; dropped at once where the work's GPU mean moved past that reading's spread — its high less
  * its mean, an image's present at least —, either way: a scene twice as heavy, another render

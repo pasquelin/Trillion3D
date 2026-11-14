@@ -228,7 +228,7 @@ const mipFirst = (plan: ClipmapPlan, k: number) => plan.mipBox?.[k] ?? 0
 const mipSpan = (plan: ClipmapPlan, k: number, size: number) =>
   plan.mipBox ? plan.mipBox[3 + k] - plan.mipBox[k] : size
 
-/** One dispatch of a mip step for the clipmaps of `active`, their mips `size` voxels along: where
+/** @internal One dispatch of a mip step for the clipmaps of `active`, their mips `size` voxels along: where
  *  each one's box starts along the dispatch's third axis — one box above the other, each from a
  *  multiple of the group's 4 rows —, and the dispatch's voxels along each axis, the widest box's
  *  across, every box's rows along the third; nothing to dispatch where no box holds a voxel. */

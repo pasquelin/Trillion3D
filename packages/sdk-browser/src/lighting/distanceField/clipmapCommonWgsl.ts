@@ -49,7 +49,7 @@ const COMMON = {
 
 const CLIP_STRUCT_WGSL = wgslBlock('CLIP_STRUCT_WGSL', [], `\n${CLIP_BLOCK.wgsl}`)
 
-/** Whether the workgroup `group` of an indirect dispatch of `n` workgroups (`groupGrid`: rows of at
+/** @internal Whether the workgroup `group` of an indirect dispatch of `n` workgroups (`groupGrid`: rows of at
  *  most 65,535), `per` of them to a tile, takes a tile of a list that holds `listed`: the rows are
  *  whole, so a list of more workgroups than a row runs up to a row of them past its end, over words
  *  an earlier pass left. Of values the whole workgroup shares alone, so that it returns as one. */
