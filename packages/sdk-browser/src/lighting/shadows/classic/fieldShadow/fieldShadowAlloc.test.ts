@@ -5,7 +5,9 @@
 // suns and their bounds, spread the stamp and the blocks, and wrote the uniform from lists. The
 // slices' hulls are worked by the bounds' own arithmetic, handed back in place or as booleans, the
 // radius written before the hull reads it — where the shared vector helpers read every caller's
-// arrays and handed lengths and dots back, each double boxed: 432 bytes an image. Measured as the
+// arrays and handed lengths and dots back, each double boxed: 432 bytes an image; and on its own
+// vectors alone, the light read once into one — where its cross product read the light's and the
+// bounds' arrays as it read its own, each double read there boxed: 160 bytes an image. Measured as the
 // optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
