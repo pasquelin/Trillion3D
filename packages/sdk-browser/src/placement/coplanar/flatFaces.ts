@@ -1,5 +1,6 @@
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
+import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
@@ -223,7 +224,8 @@ export function flatFacesOf(geometry: Geometry): FlatFaces | undefined {
   if (!position) return undefined
   const held = made.get(geometry)
   if (held?.version === geometry.version) return held.faces
-  const faces = flatFaces(readPoints(position), geometry.index?.array ?? null)
+  // Every triangle's corners, read as the engine reads a geometry's (an index naming no vertex left out).
+  const faces = flatFaces(readPoints(position), everyTriangle(geometry))
   made.set(geometry, { version: geometry.version, faces })
   return faces
 }
