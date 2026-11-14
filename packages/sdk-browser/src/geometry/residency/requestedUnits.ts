@@ -10,6 +10,7 @@ import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import { sortCounted } from '../dag/readoutWords.ts'
 import type { PageUnits } from './pageUnits.ts'
 import { liftsTo, type RequestList } from './requestReach.ts'
+import { keptRanks, type RankMap } from '../../placement/ranks/rankMap.ts'
 
 /** What the kept requests read: the catalogue's streaming pages, the root cover, and a counted
  *  closure of their own (`../cut/groupClosure.ts`). */
@@ -27,7 +28,7 @@ export type KeptOptions = {
   keyCount: () => number
   /** Calls `follow` with each key that joins (`on`) or leaves the root cover from now on. */
   followCover: (follow: (key: number, on: boolean) => void) => void
-  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes'>
+  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'renumber'>
 }
 
 /** The state kept from one update to the next. */
@@ -152,6 +153,22 @@ function walkRequested(k: Kept) {
   k.moved = false
 }
 
+/** `k` at the ranks a compaction gives (`../../placement/ranks/rankMap.ts`), between two images
+ *  while the old ranks stand: the pages asked of the roots let go leave first, the closure and the
+ *  keys following as any page leaves; then the asked list and the closure take their new packed
+ *  ranks. The streaming pages and the keys are the catalogue's, which a compaction keeps. */
+function renumberKept(k: Kept, map: RankMap) {
+  const { asked } = k,
+    staying = keptRanks(asked.ids, asked.count, map.packed)
+  if (staying) {
+    asked.apply(staying)
+    k.o.closure.apply(asked)
+    followClosure(k)
+  }
+  asked.renumber(map.packed)
+  k.o.closure.renumber(map)
+}
+
 /** The kept state over `o`, nothing requested yet. */
 function keptState(o: KeptOptions) {
   const k: Kept = {
@@ -249,5 +266,7 @@ export function createRequestedUnits(o: KeptOptions) {
         o.closure.hostBytes
       )
     },
+    /** Follows a compaction of the session's ranks (`renumberKept`). */
+    renumber: (map: RankMap) => renumberKept(k, map),
   }
 }
