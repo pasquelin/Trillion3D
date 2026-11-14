@@ -25,7 +25,7 @@ test('the roots that stay take the first ranks, every list by rank following the
       sent = Array.from(layout.worldUpdates.subarray(16, 32))
     const heard: RankMap[] = []
     holdRanks(layout, 'heard', (map) => void heard.push(map))
-    const map = compactionOf(rt, [joined])
+    const map = compactionOf(rt, new Set([joined]))
     assert.deepEqual([map.roots.of(0), map.roots.of(1)], [-1, 0])
     compactSession(rt, map)
     assert.equal(heard[0], map, 'every table that holds ranks heard the map')

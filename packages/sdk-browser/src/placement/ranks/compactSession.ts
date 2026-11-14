@@ -36,21 +36,15 @@ import {
   type RankMap,
 } from './rankMap.ts'
 
-/** The ranks the session's roots, packed pages and transparent items take once `stay`, the roots
- *  that stay in their order, are the cut's. */
+/** The ranks the session's roots, packed pages and transparent items take once a cut over `inCut`
+ *  is the session's: the roots it holds stay, in their order, every other leaves. */
 export function compactionOf(
   rt: Pick<WebgpuPagesRuntime, 'layout' | 'blendState'>,
-  stay: readonly ClusterRoot<PageRec>[],
+  inCut: ReadonlySet<ClusterRoot<PageRec>>,
 ): RankMap {
   const { layout, blendState } = rt,
     roots = layout.selectionRoots
-  let next = 0
-  const rootRanks = renumberingOf(roots.length, (old) => {
-    if (roots[old] !== stay[next]) return false
-    next++
-    return true
-  })
-  if (next !== stay.length) throw new Error('COMPACTION_ROOTS_UNKNOWN')
+  const rootRanks = renumberingOf(roots.length, (old) => inCut.has(roots[old]))
   const packed = packedRenumbering(
     rootRanks,
     layout.placement.baseOfRoot,
