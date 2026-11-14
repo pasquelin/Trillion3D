@@ -8,7 +8,7 @@
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
+import { lightRecordOf } from '../../../../../sdk-core/src/scene/light/lightRecord.ts'
 import { SPOT, SUN, sunSet } from './sunSet.fixture.ts'
 import { createVsmFrameState } from './frameState.ts'
 import { VSM_DEFAULT_MAPS } from './mapSettings.ts'
@@ -19,10 +19,11 @@ import {
   planVirtualShadowFrame,
 } from './frameSetup.ts'
 
-const LAMP: SceneLight = {
+// The lights as the store keeps them, in one shape (`lightRecordOf`): a frame reads them so.
+const LAMP = lightRecordOf({
   ...{ id: 'lamp', kind: 'point', position: [-2, 2.5, -5], range: 8, emitterRadius: 0.1 },
   ...{ color: [1, 1, 1], intensity: 1, castsShadow: true },
-}
+})
 
 test('a still view’s shadow plan is made, kept and finished at each frame with nothing allocated', () => {
   const { state: set, camera } = sunSet()

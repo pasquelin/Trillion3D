@@ -11,11 +11,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { spotConesOf } from '../../../../../../sdk-core/src/scene/light/fields.ts'
+import { lightRecordOf } from '../../../../../../sdk-core/src/scene/light/lightRecord.ts'
 import { createProjectionLight, writeProjectionLight } from './vsmPlan.ts'
 
 test('a frame’s projected lights are written into the records it keeps, with nothing allocated', () => {
   const base = { color: [1, 1, 1] as [number, number, number], castsShadow: true }
-  const lights: SceneLight[] = [
+  const given: SceneLight[] = [
     { ...base, id: 'sun', kind: 'directional', direction: [0.3, -1, 0.2], shadowBias: 0.7 },
     {
       ...base,
@@ -46,6 +47,8 @@ test('a frame’s projected lights are written into the records it keeps, with n
       size: [1.5, 0.5],
     },
   ]
+  // The lights as the store keeps them, in one shape (`lightRecordOf`): a frame reads them so.
+  const lights = given.map((light) => lightRecordOf(light))
   const records = lights.map(() => createProjectionLight())
   const write = () => {
     for (let k = 0; k < lights.length; k++)
