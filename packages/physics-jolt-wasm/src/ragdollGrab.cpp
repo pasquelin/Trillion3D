@@ -336,6 +336,19 @@ float bearsAtMost(const Rig &rig, int s, Vec3 up) {
   return most * strengthOf(rig) * r.acts.arm[s] / std::max(world().system->GetGravity().Length(), 1e-3f);
 }
 
+void bearOnTrunk(Rig &rig, Vec3 up) {
+  float g = world().system->GetGravity().Length();
+  for (size_t i = 1; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    if (!ofTrunk(part)) continue;
+    float torque = 0;
+    for (const Carried &carried : rig.carried)
+      if (carried.load > 0 && carried.part >= 0 && hangsFrom(rig.parts, carried.part, int(i)))
+        torque += carried.load * g * leverOf(part, carried.at, up);
+    if (torque > 0) part.driveMuscle = std::max(part.driveMuscle, std::min(muscleFor(rig, part, torque), part.muscle));
+  }
+}
+
 BodyID heldFast(const Rig &rig, int s) {
   const Targets &t = rig.reflexes.targets;
   return t.grip[s] && t.fast[s] ? t.grip[s]->GetBody2()->GetID() : BodyID();

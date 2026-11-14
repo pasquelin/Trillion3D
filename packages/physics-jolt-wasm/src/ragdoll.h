@@ -105,12 +105,16 @@ constexpr uint32_t NO_RIG = ~0u;
 /// A body jointed to a part by the page (`joints.cpp`), or held by a hand's grip (`ragdollGrab.cpp`)
 /// — fast, or by a point on another ragdoll's part —: what the body carries, its balance counts; the
 /// joint, the part it is on by rank — what holds it —, and the ragdoll whose part it is, by its id's
-/// slot (`NO_RIG`: none), read once as it is held.
+/// slot (`NO_RIG`: none), read once as it is held; then what it weighs on the body, kg, and where its
+/// centre of mass stands, as the last measure read them (`measureParts`: a body held twice weighs
+/// once, at the first).
 struct Carried {
   JPH::BodyID body;
   uint32_t joint = 0;
   int part = -1;
   uint32_t rig = NO_RIG;
+  float load = 0;
+  JPH::Vec3 at = JPH::Vec3::sZero();
 };
 
 /// Another ragdoll's hand gripping a part of a ragdoll (`ragdollGrab.cpp` grip): that ragdoll by its
