@@ -336,9 +336,15 @@ where no texel of its neighbourhood stands still.
   nothing and hold no pixel animation, the vector its history follows slides it under `STILL_SLIDE`
   history pixels an image with no layer's motion apart from it, and the layers over it, where some
   cover it, stand with it: every motion is none on a still image (`TaaView.layers.z`); on another,
-  only where their own motion was drawn (`view.layers.x`) and is known (`layerMotionAt`). A layer
-  whose motion is not known, a particle, may move over a still scene: its quads keep the shading
-  history.
+  only where their own motion was drawn (`view.layers.x`) and stands where it covers the quad
+  (`layersStandOver`): some texel of the quad drew its layer's motion, known (`layerMotionAt`), and
+  none drew one past the still slide. A texel the layers do not cover drew none, as a layer of no
+  known motion does: a quad on a mullion's edge, the pane over one of its texels under one image's
+  jitter, was told moving by its closest texel, the mullion's, and measured against the shading
+  history one image in two under traffic, where a standing view phased it every image (#1598). A
+  layer whose motion is not known anywhere over the quad, a particle, may move over a still scene:
+  its quads keep the shading history. Three loads more a quad the layers cover, on an image that
+  follows their motion.
 - The image is compared as composed, its layers sharp, since the colour history gathered it so:
   glass and the reflections it carries are compared like with like.
 - The colour history's own rounding (`HistoryFormats.color`: stochastic, unbiased, five or six bits
