@@ -17,6 +17,7 @@ import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
 import { runShots } from './trackFrames.ts'
 import { depthShots, imagesPlayed, shotFrames, strided } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
+import { openInstrument } from '../capture/vanPose.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
 import { phaseOf } from '../capture/phase.ts'
@@ -50,6 +51,11 @@ export async function playScenario(options: BenchOptions, stem: string) {
   /** The canvas's image now: the frame last drawn's. */
   const canvasNow = () =>
     (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null }).current
+  // What the play reads of the engine beside its images, at the segments it names (`--instrument`).
+  const { instrument: asked } = options
+  const instrument = asked
+    ? await openInstrument(asked, options.engine.root, { world, gpu, device, canvas: canvasNow })
+    : null
   const segments = []
   // Each variant plays every segment, in order; without variants the scenario plays once, as it is.
   const rounds = (variants ?? [null]).flatMap((variant) =>
@@ -69,6 +75,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
     player.begin(segment)
+    instrument?.segment(label, segment.name)
     census = null
     const { track } = segment
     // The frames captured along the segment — a path's shots, a ghost plan's frames, the plan's
@@ -142,6 +149,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       (await runFrames(measured, clock, played, (i) => player.step(segment, i * stride)))
     clock.frozen = false
     player.end(segment)
+    instrument?.segment(null)
     const busy = gauge.stop()
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
     const shots = (ran?.shots ?? []).filter((shot) => shot !== null)
@@ -180,6 +188,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   }
   const cpu = stopProfile ? functionTimes(await stopProfile()).slice(0, 60) : null
   const cpuSteps = options.cpuProfile ? world.cpuSteps() : null
+  await instrument?.done()
   const busyAfter = await gpuBusy()
   calibration.destroy()
   dispose()
