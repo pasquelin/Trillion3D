@@ -357,19 +357,26 @@ function atlasTexture(atlas: AtlasRaster, width: number, height: number, layers:
   })
 }
 
-/** What a frame of the atlas draws with: the plan (the tiles and the atlas's size), the atlas buffer, the maps there are and whether the static layer is kept. */
+/** What a frame of the atlas draws with: the plan (the tiles and the atlas's size), the atlas buffer the dense marking wrote — none while
+ *  its pipeline compiles: the frame asks the atlas's pipelines for its plan then (`beginAtlas`) —, the maps there are and whether the
+ *  static layer is kept. */
 export interface AtlasFrame {
   plan: Pick<AtlasPlan, 'words' | 'width' | 'height' | 'pages' | 'left'>
-  buffer: GPUBuffer
+  buffer: GPUBuffer | undefined
   mapCount: number
   cached: boolean
 }
+
+/** A frame of the atlas whose buffer the dense marking wrote. */
+type MarkedFrame = AtlasFrame & { buffer: GPUBuffer }
+
+const marked = (frame: AtlasFrame): frame is MarkedFrame => frame.buffer !== undefined
 
 /** What a frame of the atlas works with between the clear and copy in and the draws, held by the atlas (`passes`) and
  *  written again at each frame (`beginAtlas`), as the raster's own work is (`VsmRasterWork`). */
 export interface AtlasPasses {
   atlas: AtlasRaster
-  frame: AtlasFrame
+  frame: MarkedFrame
   /** The tiers the draws bind (`atlasTiers` of the frame's), every one compiled (`beginAtlas`). */
   tiers: readonly number[]
   /** The atlas's layers a page: 2 where the static layer is kept. */
@@ -450,8 +457,9 @@ function atlasCompiled(
 /**
  * The atlas cleared and filled from the pool, before the frame's view passes: each layer a render pass that clears its layer to zero and draws a triangle over each tile (the cached
  * depths copied in). Returns the passes' state for the draws of `tiers` and the copy out — the atlas's own object (`passes`), written again —, none
- * while a pipeline they bind still compiles (`atlasCompiled`): the frame draws every row the pool raster's way then, for no tile, and none is left out.
- * `buffers` are the raster's lists: the cull's `sorted` list and the `args` the second sort reads.
+ * while a pipeline they bind still compiles (`atlasCompiled`) or the dense marking wrote no buffer: the frame draws every row the pool raster's way then, for no tile, and none is left
+ * out. The pipelines are asked by the frame that plans the atlas before its marking ran, beside the marking's own compile: the first frame it runs draws into the atlas, where they
+ * were asked by that frame, a compile later. `buffers` are the raster's lists: the cull's `sorted` list and the `args` the second sort reads.
  */
 export function beginAtlas(
   encoder: GPUCommandEncoder,
@@ -466,7 +474,7 @@ export function beginAtlas(
   const layers = frame.cached ? 2 : 1
   const total = layers * frame.plan.pages
   const sort = sortBuffersFor(atlas, sorted.size, total)
-  if (!atlasCompiled(atlas, layers, sort.buckets, tiers)) return undefined
+  if (!atlasCompiled(atlas, layers, sort.buckets, tiers) || !marked(frame)) return undefined
   const passes = (atlas.passes ??= {
     ...{ atlas, frame, tiers, layers, sort, sorted, args },
     // Written below, as every field, at each frame.

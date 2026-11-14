@@ -298,18 +298,18 @@ export function encodeVsmFrame(
   scratch.held = { frame, views }
 }
 
-/** The classic shadow maps' atlas of the frame: the tiles the dense marking placed in the buffer it wrote; none while the maps are virtual or no tile was placed. */
+/** The classic shadow maps' atlas of the frame: the tiles the plan placed, in the buffer the dense marking wrote — none while its pipeline
+ *  compiles, the atlas's asked beside it (`beginAtlas`) —; none while the maps are virtual or no tile was placed. */
 function atlasFrameOf(
   vsm: EngineVsm,
   scratch: VsmFrameScratch,
   plan: NonNullable<EngineVsm['plan']>,
 ): VsmFrame['atlas'] {
   const dense = scratch.marking.dense
-  const buffer = vsm.marking.atlasBuffer()
-  if (!dense || !buffer || dense.atlas.placed === 0) return undefined
+  if (!dense || dense.atlas.placed === 0) return undefined
   return {
     plan: dense.atlas,
-    buffer,
+    buffer: vsm.marking.atlasBuffer(),
     mapCount: plan.projectionCount,
     cached: vsm.res.layout.cacheEnabled,
   }

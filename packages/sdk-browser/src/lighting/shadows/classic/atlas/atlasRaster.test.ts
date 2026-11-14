@@ -59,7 +59,7 @@ function classicSet() {
       await pending
     }
   }
-  return { fake, res, frame, settle, grown }
+  return { fake, res, frame, settle, small, grown }
 }
 
 test('a classic frame whose atlas compiles draws every row by the pool raster', async () => {
@@ -82,6 +82,25 @@ test('a classic frame whose atlas compiles draws every row by the pool raster', 
   assert.equal(res.render!.work!.atlasPasses, undefined)
   await settle(true)
   assert.deepEqual(frame(true).tiers, inAtlas(both), 'once compiled, the atlas draws both families')
+})
+
+test('a classic frame planned while its dense marking compiles asks the atlas’s pipelines: the first marked frame draws into the atlas', async () => {
+  const { fake, frame, small } = classicSet()
+  const oneSided = vsmRenderTiersDrawn({ twoSided: false, voxels: false })
+  const unmarked = { ...small, buffer: undefined }
+  // Its frames drawn till what they ask has landed, as the dense marking's compile lands meanwhile.
+  for (;;) {
+    const { tiers } = frame(false, unmarked)
+    assert.ok(!tiers.some((label) => label.startsWith(ATLAS)), 'no buffer: no tile drawn')
+    const pending = pipelinesSettled(fake.device)
+    if (!pending) break
+    await pending
+  }
+  assert.deepEqual(
+    frame(false).tiers,
+    oneSided.map((t) => `${ATLAS}raster.${t}`),
+    'one step, where the marked frame asked them a compile later',
+  )
 })
 
 test('a classic frame makes no group, no pass descriptor and no passes’ object', async () => {
