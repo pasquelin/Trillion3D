@@ -3,7 +3,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { SceneFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
-import { drawnCount } from '../../../../sdk-core/src/world/math/box3.ts'
+import { shownPlacements } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
 import { isInstancedNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 
@@ -21,13 +21,28 @@ export function shown(node: Object3D | null): boolean {
   return true
 }
 
+/** No placement drawn: a mesh that is no object of the store. */
+export const NONE: readonly number[] = []
+/** The one placement a mesh that is not instanced draws: its own. */
+const OWN: readonly number[] = [0]
+
+/** The placements `mesh` draws, each an object in the volume or a decal, in order: the mesh's own,
+ *  or an instanced mesh's among its first `count` that are shown (`getVisibleAt`). */
+export const drawnPlacements = (mesh: Mesh): readonly number[] =>
+  isInstancedNode(mesh) ? shownPlacements(mesh) : OWN
+
 /** The world matrix of each placement of an instanced mesh, `scratch` held between them. */
 const composed = new Float64Array(16)
 
 /** The records a mesh with a volume material is, one for the mesh and one for each placement of an
- *  instanced one, or none while its geometry holds no vertex or its material gives an output out
- *  of its range — said once through `refused`. */
-function recordsOf(mesh: Mesh, ids: string[], refused: (mesh: Mesh, error: unknown) => void) {
+ *  instanced one it draws (`drawn`, `drawnPlacements`), or none while its geometry holds no vertex
+ *  or its material gives an output out of its range — said once through `refused`. */
+function recordsOf(
+  mesh: Mesh,
+  ids: string[],
+  drawn: readonly number[],
+  refused: (mesh: Mesh, error: unknown) => void,
+) {
   const geometry = mesh.geometry
   const box = geometry.boundingBox ?? geometry.computeBoundingBox()
   if (box.min.x > box.max.x) return []
@@ -39,7 +54,7 @@ function recordsOf(mesh: Mesh, ids: string[], refused: (mesh: Mesh, error: unkno
     return ids.map((id, at) => {
       let matrix = mesh.matrixWorld.elements
       if (instanced) {
-        matrix = instanceWorld(composed, mesh, at)
+        matrix = instanceWorld(composed, mesh, drawn[at])
       }
       return {
         id,
@@ -60,11 +75,12 @@ function recordsOf(mesh: Mesh, ids: string[], refused: (mesh: Mesh, error: unkno
 /**
  * Keeps a session's store of the objects voxelised into the fog's volume equal to the meshes of a
  * scene that wear a volume material (`material.volume`): each mesh that is shown is one object, an
- * instanced mesh one object a placement it draws (`count`), its box the bounds of its geometry
- * placed by its world matrix (and its placement's), its material the outputs of its material. A
- * mesh that is hidden, loses its material or leaves the scene is removed, and so is a placement an
- * instanced mesh draws no more. `meshes` is the set the world keeps (`members.volumes`); the store
- * compares what it is given with what it holds, so a frame in which nothing moved changes nothing.
+ * instanced mesh one object a placement it draws (`drawnPlacements`), its box the bounds of its
+ * geometry placed by its world matrix (and its placement's), its material the outputs of its
+ * material. A mesh that is hidden, loses its material or leaves the scene is removed, and so is a
+ * placement an instanced mesh draws no more. `meshes` is the set the world keeps
+ * (`members.volumes`); the store compares what it is given with what it holds, so a frame in which
+ * nothing moved changes nothing.
  */
 export function createWorldVolumes(
   meshes: ReadonlySet<Mesh>,
@@ -79,11 +95,12 @@ export function createWorldVolumes(
     said.add(mesh)
   }
   /** `mesh`'s records written, the placements it draws no more removed; its identifiers kept. */
-  const write = (api: VolumeApi, mesh: Mesh, wanted: number) => {
-    const held = ids.get(mesh) ?? []
+  const write = (api: VolumeApi, mesh: Mesh, drawn: readonly number[]) => {
+    const held = ids.get(mesh) ?? [],
+      wanted = drawn.length
     const fresh = held.length
     while (held.length < wanted) held.push(`world-fog-volume-${next++}`)
-    const records = recordsOf(mesh, held.slice(0, wanted), report)
+    const records = recordsOf(mesh, held.slice(0, wanted), drawn, report)
     // A mesh that gives no record holds none: what it held is removed.
     const kept = records.length ? wanted : 0
     records.forEach((record, at) => {
@@ -103,12 +120,8 @@ export function createWorldVolumes(
     /** Writes the shown meshes into the store, removes those it holds no more. */
     sync(api: VolumeApi) {
       for (const mesh of meshes)
-        write(api, mesh, isVolumeNode(mesh) && shown(mesh) ? placements(mesh) : 0)
-      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) write(api, mesh, 0)
+        write(api, mesh, isVolumeNode(mesh) && shown(mesh) ? drawnPlacements(mesh) : NONE)
+      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) write(api, mesh, NONE)
     },
   }
 }
-
-/** How many objects `mesh` is in the volume, or decals: one, or one a placement an instanced mesh
- *  draws. */
-export const placements = (mesh: Mesh) => (isInstancedNode(mesh) ? drawnCount(mesh) : 1)

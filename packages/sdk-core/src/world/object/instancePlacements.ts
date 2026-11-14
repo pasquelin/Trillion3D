@@ -31,8 +31,9 @@ export const invalidInstances = (owner: string, what: string, details: Record<st
  * The placements of one object drawn at many (`InstancePlacements`): `capacity` matrices, each the
  * identity at first — its diagonal alone written —, every one drawn; `told(from, to)` hears every
  * run written or drawn otherwise — a write, a hand write (`needsUpdate`, the runs `addUpdateRange`
- * named or every placement), a new count —, and `owner` names the object in a refusal. A capacity,
- * a count, a run or matrices it cannot take are refused by name (`INVALID_INSTANCES`), none told.
+ * named or every placement), a new count, a placement shown or hidden (`setVisibleAt`) —, and
+ * `owner` names the object in a refusal. A capacity, a count, a run, matrices or a visibility it
+ * cannot take are refused by name (`INVALID_INSTANCES`), none told.
  */
 export class InstanceMatrices {
   /** One matrix per placement, column after column: the object's `instanceMatrix`. */
@@ -40,6 +41,9 @@ export class InstanceMatrices {
   readonly #owner: string
   readonly #told: (from: number, to: number) => void
   #count: number
+  /** 1 where a placement is hidden (`setVisibleAt`): made at the first one hidden, `null` while
+   *  every one is shown. */
+  #hidden: Uint8Array | null = null
   constructor(capacity: number, owner: string, told: (from: number, to: number) => void) {
     if (!Number.isInteger(capacity) || capacity < 0)
       throw invalidInstances(owner, 'capacity is a whole number of placements', { capacity })
@@ -74,6 +78,28 @@ export class InstanceMatrices {
   getMatrixAt(index: number, target: Matrix4) {
     this.#within(index, 1)
     return target.fromArray(this.matrices.array, index * 16)
+  }
+  /** Whether placement `index` is shown (`setVisibleAt`). */
+  visibleAt(index: number) {
+    this.#within(index, 1)
+    return this.#hidden?.[index] !== 1
+  }
+  /** Shows or hides placement `index`, told as a run of it alone when that changes it. */
+  setVisibleAt(index: number, visible: boolean) {
+    if (typeof visible !== 'boolean')
+      throw invalidInstances(this.#owner, 'visibility is true or false', { visible })
+    if (this.visibleAt(index) === visible) return
+    ;(this.#hidden ??= new Uint8Array(this.matrices.count))[index] = visible ? 0 : 1
+    this.#told(index, index)
+  }
+  /** Shows and hides the placements as `source` does, any past its capacity shown; told by the
+   *  caller's write of every placement. */
+  visibleAs(source: InstanceMatrices) {
+    const from = source.#hidden
+    if (!from && !this.#hidden) return
+    const hidden = (this.#hidden ??= new Uint8Array(this.matrices.count))
+    hidden.fill(0)
+    if (from) hidden.set(from.subarray(0, hidden.length))
   }
   /** Copies `values`, sixteen numbers each, into the placements from `start`, told as one run. */
   setMatrices(values: ArrayLike<number>, start = 0) {

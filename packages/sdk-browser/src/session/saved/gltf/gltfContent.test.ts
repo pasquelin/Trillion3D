@@ -38,6 +38,23 @@ test('an instanced mesh writes each drawn placement as EXT_mesh_gpu_instancing',
   assert.equal(json.bufferViews![json.accessors![attributes.SCALE].bufferView].target, undefined)
 })
 
+test('a hidden placement is left out of the export; a mesh hiding all it draws keeps a bare node', async () => {
+  const scene = new Scene()
+  const trees = object.instanced(geometry.box(1, 1, 1), undefined, 3)
+  for (let at = 0; at < 3; at++) trees.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
+  trees.setVisibleAt(1, false)
+  const bare = object.instanced(geometry.box(1, 1, 1), undefined, 1)
+  bare.setVisibleAt(0, false)
+  scene.add(trees, bare)
+  const { json, bin } = readGlb((await scene.exportGlb()).glb)
+  const [placed, none] = json.nodes!
+  const { attributes } = placed.extensions!.EXT_mesh_gpu_instancing as {
+    attributes: Record<string, number>
+  }
+  assert.deepEqual(accessorValues(json, bin, attributes.TRANSLATION), [0, 0, 0, 2, 0, 0])
+  assert.deepEqual([none.mesh, none.extensions], [undefined, undefined])
+})
+
 test('lamps are KHR_lights_punctual in candelas and lux, aimed down their node -z', async () => {
   const scene = new Scene()
   const bulb = light.point({ intensity: 100, intensityUnits: 'candelas', distance: 9 })
