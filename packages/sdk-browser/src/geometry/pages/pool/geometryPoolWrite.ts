@@ -7,7 +7,7 @@ import { UV1_FLOATS, writeUv1Tail } from '../../../gpu/core/uv1Tail.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 
 /** What the vertex pool's methods share (`geometryPool.ts`): its options, its blocks, the room
- *  used and held, the floats of each store, the stores. */
+ *  used, given back and held, the floats of each store, the stores. */
 export type Pool = {
   device: GPUDevice
   coloured: boolean
@@ -16,6 +16,9 @@ export type Pool = {
   grown: ((capacity: number) => void) | undefined
   blocks: Map<Geometry['attributes'], GeometryBlock>
   used: number
+  /** The runs of vertices below `used` the blocks given back left (`releaseBlock`), two numbers a
+   *  run — its first vertex, its count —, by their first, none touching another. */
+  free: number[]
   size: number
   floats: ReturnType<typeof poolFloats>
   stores: ReturnType<typeof createPoolStores>
@@ -29,11 +32,14 @@ function upload(p: Pool, name: PoolList, at: number, n: number) {
   else p.device.queue.writeBuffer(p.stores[key], at * 4, scratchFloats(), 0, n)
 }
 
+/** Whether the pool carries list `name`: the colours and the second UV set where it was laid out
+ *  for them. */
+export const carries = (p: Pool, name: PoolList) =>
+  (name !== 'color' || p.coloured) && (name !== 'uv1' || p.secondUv)
+
 /** Whether `attributes` carry list `name`: a missing one reads zero, as a new buffer holds. */
 export const holds = (p: Pool, attributes: Geometry['attributes'], name: PoolList) =>
-  (name !== 'color' || p.coloured) &&
-  (name !== 'uv1' || p.secondUv) &&
-  LAYOUT[name].parts.some(([source]) => attributes[source])
+  carries(p, name) && LAYOUT[name].parts.some(([source]) => attributes[source])
 
 /** Writes vertices `from` to `from + n - 1` of list `name` of `attributes` at pool vertex
  *  `vertex`: a second UV set at the normal atlas's tail (`../../../gpu/core/uv1Tail.ts`). Returns its floats. */

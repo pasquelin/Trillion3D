@@ -13,7 +13,14 @@ import {
 import { createPoolStores, poolResources } from './geometryPoolStores.ts'
 import { fillScratch, releaseScratch, scratchFloats } from './geometryPoolScratch.ts'
 import { writeFloatAtlas } from '../../../gpu/core/floatAtlas.ts'
-import { claim, placeBlock, poolBytesOf, reserveTail, writeBlock } from './geometryPoolOps.ts'
+import {
+  claim,
+  placeBlock,
+  poolBytesOf,
+  releaseBlock,
+  reserveTail,
+  writeBlock,
+} from './geometryPoolOps.ts'
 import { holds, put, type Pool } from './geometryPoolWrite.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 type GeometryBlocks = Map<Geometry['attributes'], GeometryBlock>
@@ -25,8 +32,9 @@ type GeometryBlocks = Map<Geometry['attributes'], GeometryBlock>
  * and, after the positions, the deformation block the callers re-place (`tailFloats`). A record
  * mounted after the open, or one whose held box asks more, grows the room in place (`ensure`):
  * the stores are made wider, the buffers' contents copied, the normals written again from their
- * geometries, and the owners told (`grown`) — no reopen (#1293). Colours ride at the tail of the
- * UV buffer (`../../../gpu/core/vertexColors.ts`), which carries none when no geometry has any: the first geometry
+ * geometries, and the owners told (`grown`) — no reopen (#1293). A block no record reads any more
+ * is given back (`release`): its room is the next block's that fits in it. Colours ride at the
+ * tail of the UV buffer (`../../../gpu/core/vertexColors.ts`), which carries none when no geometry has any: the first geometry
  * that brings colours, or a second UV set, the pool was opened without lays it out wider for them
  * by the open's own rule (`poolFloats`, in `geometryPoolOps.ts`), what it holds copied, the owners
  * told.
@@ -46,7 +54,7 @@ export function createVertexPool(
   const stores = createPoolStores(device, floats)
   const p: Pool = {
     ...{ device, coloured, secondUv, tailFloats, grown, blocks },
-    ...{ used: 0, size, floats, stores },
+    ...{ used: 0, free: [], size, floats, stores },
   }
   return joined({
     /** The positions, then the deformation block. */
@@ -89,6 +97,9 @@ export function createVertexPool(
     /** Writes `count` vertices from `from` of list `name` of placed `attributes` in place. */
     write: (attributes: Geometry['attributes'], name: PoolList, from: number, count: number) =>
       writeBlock(p, attributes, name, from, count),
+    /** The block of `attributes` given back: no record the session holds reads it any more
+     *  (`releaseBlock`). */
+    release: (attributes: Geometry['attributes']) => releaseBlock(p, attributes),
   })
 }
 
