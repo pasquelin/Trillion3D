@@ -1,6 +1,6 @@
 import type { RootOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { placementStoredChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
-import { compactList, type Renumbering } from '../../placement/ranks/rankMap.ts'
+import { compactList, renumberRanks, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** The lighting channels the object of `row` is stored in, 0 for the default's. */
 const channelsOf = (row: RootOffsetRow | undefined) => placementStoredChannelsOf(row?.bits ?? 0)
@@ -77,16 +77,18 @@ export function createRootOffsets() {
         if (rows[rank]) offsets.hold(rank, undefined)
       rows.length = Math.min(rows.length, count)
     },
-    /** The rows follow a compaction of the session's ranks: those of the roots let go dropped as
-     *  any row is, every row that stays, the roots asking `always` and those asking for the custom
-     *  depth at their new ranks, the order kept; each count moves, its ranks naming others. */
+    /** The rows follow a compaction of the session's ranks: those of the roots let go dropped, in
+     *  one pass, the channelled count without them; every row that stays, the roots asking `always`
+     *  and those asking for the custom depth at their new ranks, the order kept; each count moves,
+     *  its ranks naming others. */
     renumber(r: Renumbering) {
-      for (let old = 0; old < rows.length; old++) if (r.of(old) < 0) offsets.hold(old, undefined)
+      for (let old = 0; old < rows.length; old++)
+        if (r.of(old) < 0) channelled -= +isChannelled(rows[old])
       compactList(rows, r)
-      for (let k = 0; k < always.length; k++) always[k] = r.of(always[k])
+      always.length = renumberRanks(always, r)
       const asked = [...asking]
       asking.clear()
-      for (const old of asked) asking.add(r.of(old))
+      for (const old of asked) if (r.of(old) >= 0) asking.add(r.of(old))
       askRevision++
       channelsRevision++
     },
