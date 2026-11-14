@@ -121,6 +121,17 @@ export const shotOf = (
   shown: NaN,
 })
 
+/** The images whose work may still run on the device, scanned back from the last drawn. */
+export const RECENT = 16
+
+/** The loop's images whose work was submitted before `now` ms and still runs. */
+export function inFlight(shots: readonly Shot[], now: number) {
+  let n = 0
+  for (let i = shots.length - 1; i >= 0 && i >= shots.length - RECENT; i--)
+    if (shots[i].workAt < now && shots[i].workEnd > now) n++
+  return n
+}
+
 /** The device's one queue: when its work ends, ms, and the puts on the canvas so far. */
 export const createQueue = () => ({ free: 0, puts: 0 })
 export type Queue = ReturnType<typeof createQueue>
