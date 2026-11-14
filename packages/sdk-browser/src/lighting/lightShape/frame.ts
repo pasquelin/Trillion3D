@@ -56,7 +56,8 @@ export interface LightShapeFrame {
 
 /**
  * @internal The switch's state at the time `now`, with the fade's length `fade`: the toggle time updated (a switch on stores the time, off stores it
- * negated; a clock gone back resets it), and whether the shapes are drawn: while shown, and while a fade out has run less than `fade` seconds.
+ * negated; a clock gone back resets it), and whether the shapes are drawn: while shown, and while a fade out has run less than `fade` seconds. A
+ * fade out run to its end is over for good (the toggle reset): a longer fade written after it shows nothing again.
  */
 export function toggledShapes(
   held: { toggle: number },
@@ -67,7 +68,8 @@ export function toggledShapes(
   if (now < held.toggle) held.toggle = 0
   const was = held.toggle > 0
   if (enabled !== was) held.toggle = was ? -now : now
-  return held.toggle !== 0 && (held.toggle > 0 || now + held.toggle < fade)
+  if (held.toggle < 0 && now + held.toggle >= fade) held.toggle = 0
+  return held.toggle !== 0
 }
 
 /** The mesh of each kind of light, its vertices and the edges of its triangles on the device, once. */
