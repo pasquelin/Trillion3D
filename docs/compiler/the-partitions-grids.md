@@ -10,7 +10,9 @@ of its cell ([ENGINE.md](../engine/a-partitioned-scene.md#a-partitioned-scene)).
   draws a row of its mesh at its node.
 - Instanced skinned object: written in its cell at its skin's frame, playing its track of the
   [animation banks](#animation-banks).
-- Object moved by an animation, itself or via a parent: no HLOD layer.
+- Object moved by an animation, itself or via a parent: takes its HLOD layer, nothing built of it;
+  it stands as itself in every actor of its chain, hung where its cell row hangs (core node, pose
+  there), so past its cell's range it is drawn where it stands now.
 - Bounds: mesh's; instanced skinned: sampled; plain skinned: over every clip moving its skin;
   morphed: mesh grown by its targets' extents.
 

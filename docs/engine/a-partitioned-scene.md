@@ -50,8 +50,11 @@ while its cell is visible and the cell it stands for is not.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for merged, approximated or
   simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
-  `hlodInstance`) = its rows (`geometry/hlod/hlodRows.ts`): linked to its cell (`ACTOR_ROW`,
-  `geometry/dag/worlds/worldLinks.ts`), drawn while that cell draws the actor, counted in readiness.
+  `hlodInstance`, every object that moves) = its rows (`geometry/hlod/hlodRows.ts`): linked to its
+  cell (`ACTOR_ROW`, `geometry/dag/worlds/worldLinks.ts`), drawn while that cell draws the actor,
+  counted in readiness. A moving object's row hangs where its cell row does (world roots 40): under
+  that core node, composed with it as any row under a moved parent: it moves as the node does, its
+  motion vectors those of any composed row; its cell shown, its own row draws and the actor's not.
 - A switch drawing an actor whose layer asks a warm-up (every builder's but `instanced`'s) waits
   `hlodWarmupFrames` frames (`frame/prepare/hlodWarm.ts`), counted once a frame (main view's image);
   meanwhile the actor asks its geometry (pages of its first 16 bundles past root page) and its
