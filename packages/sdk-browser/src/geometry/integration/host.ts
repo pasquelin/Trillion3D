@@ -25,6 +25,9 @@ const inline = createPageIntegrationRunner()
 /** The addresses whose card the lane keeps, asked in the lane's order (`askedLast`): one it let go
  *  since is refused, and sent its card again. */
 let laneKnown = new Map<string, true>()
+/** The lane keeps cards of page ranks a compaction renumbered: its next request tells it to let
+ *  go of them all (`forgetPageIntegrationCards`). */
+let laneForgets = false
 /** The integration lane, serving once its startup probe succeeded (`createWorkerLatch`): until
  *  it answered, and always if it does not, the plan is made on the main thread. */
 const lane = createWorkerLatch(createPageIntegrationLane, (made) => made.start())
@@ -90,7 +93,14 @@ export function planArrival(
   const send = !laneKnown.has(url)
   // Sent its card, or known: asked last, as the lane's runner marks it.
   askedLast(laneKnown, url, true, PAGE_SPECS_KEPT)
-  const sent = open.submit(url, words, send && specs ? (specs.slice().buffer as ArrayBuffer) : null)
+  const forget = laneForgets
+  laneForgets = false
+  const sent = open.submit(
+    url,
+    words,
+    send && specs ? (specs.slice().buffer as ArrayBuffer) : null,
+    forget,
+  )
   return sent.then((answer) => {
     // A vanished worker, or a worker without the record, loses nothing: the bytes stayed
     // with their owner, and the main thread can make the same plan.
@@ -108,6 +118,15 @@ export function planArrival(
 export function pageIntegrationStats() {
   if (!counters.plans) return { offThread: null, planMs: null }
   return { offThread: counters.offThread, planMs: counters.planMs }
+}
+
+/** Every card the main thread's runner and the lane keep let go — the lane at its next request —:
+ *  the page ranks they name were renumbered (`../../placement/ranks/compactCatalogue.ts`), and each
+ *  address is sent its card again at its next arrival. A compaction is rare: a card a request. */
+export function forgetPageIntegrationCards() {
+  laneKnown = new Map()
+  laneForgets = true
+  inline.forget()
 }
 
 /** Closes the lane and resets the counters to their unmeasured state. */

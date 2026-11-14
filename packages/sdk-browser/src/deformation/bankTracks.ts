@@ -36,6 +36,8 @@ import { animates, boundsReach } from './bankScreen.ts'
 import type { Deformed, DeformationFrame } from './frame.ts'
 import { RECORD_HEAD } from './layout.ts'
 import { createBankedRoots, OWN, REST, type BankedRoot } from './bankedRoots.ts'
+import type { Renumbering } from '../placement/ranks/rankMap.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** Words of a track's row in the table the bank pass reads (`bankWgsl.ts`), in this order: its
  *  record's palette — its first float in the deformation block, which the pass's record places in
@@ -124,6 +126,35 @@ function joinBanks(t: TrackTable, frame: DeformationFrame, banks: AnimationBanks
   t.starts.push(t.floats)
   t.floats += banks.pool.length
   t.revision++
+}
+
+/** The tracks' records at their places `entries` keeps, each row naming its palette where its record
+ *  lies now — a track is never let go —, and the banked roots `banked` at the ranks `ranks` keeps
+ *  (`createBankedRoots`). Returns the result blocks the roots let go held alone: their own, and
+ *  those the roots playing a track share on a page list no root that stays reads, the list let go
+ *  (`SharedOutputs`). */
+function renumberTracks(
+  t: TrackTable,
+  frame: DeformationFrame,
+  banked: ReturnType<typeof createBankedRoots>,
+  shared: SharedOutputs,
+  { ranks, entries }: { ranks: Renumbering; entries: Renumbering },
+) {
+  t.tracks.forEach((track, row) => {
+    track.entry = entries.of(track.entry)
+    t.table[row * BANK_TRACK.words + BANK_TRACK.palette] =
+      frame.bases[track.entry] - 1 + RECORD_HEAD
+  })
+  const gone = banked.renumber(ranks, entries),
+    read = new Set(banked.roots.map(({ root }) => root.pages)),
+    blocks: (DeformationOutput | undefined)[] = []
+  for (const { root, own } of gone) {
+    appendAll(blocks, own ?? [])
+    if (read.has(root.pages)) continue
+    for (const outputs of shared.get(root.pages)?.values() ?? []) appendAll(blocks, outputs ?? [])
+    shared.delete(root.pages)
+  }
+  return blocks
 }
 
 /** The table's words of this frame: no track used yet (`playRoot` marks those a root reads), the seconds each track's clock draws now and drew before;
@@ -274,6 +305,10 @@ export function createBankTracks(frame: DeformationFrame) {
       return t.interpolate
     },
     join: (banks: AnimationBanks) => joinBanks(t, frame, banks),
+    /** The tracks and the banked roots at the places a compaction keeps, the records moved first
+     *  (`renumberTracks`): the result blocks let go. */
+    renumber: (ranks: Renumbering, entries: Renumbering) =>
+      renumberTracks(t, frame, banked, shared, { ranks, entries }),
     ...{ add, rest, plays, named },
     /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
      *  reads, made again when one joins (`revision`). */

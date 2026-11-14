@@ -20,13 +20,17 @@ import { createPageRequests } from './pageRequests.ts'
 import { createUnitParents } from './queueHold.ts'
 import { createPoolPressure } from './poolPressure.ts'
 import type { ReachOptions } from './requestReach.ts'
+import { holdRanks } from '../../placement/ranks/rankMap.ts'
 
 export type QueueOptions = {
   tracking: WebgpuPageTracking
   sets: WebgpuResidencySets
   /** The groups a request's cut rule needs, up to the roots: a counted closure of the requests'
    *  own, never the publication's (`./requestedUnits.ts`). */
-  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver'>
+  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver' | 'renumber'>
+  /** The layout whose compactions the requests and the readbacks read follow (`./pageRequests.ts`,
+   *  `forgetReadbacks`), the session's. */
+  owner?: object
   /** The placements and their structures, the requests reached through them (`./requestReach.ts`). */
   roots: ReachOptions['roots']
   placement: ReachOptions['placement']
@@ -163,6 +167,15 @@ export function freshCuts(
   return readAll
 }
 
+/** The readbacks the last requests were read from let go (`freshCuts`): another pool's, or taken
+ *  before a compaction of the session's ranks, which name the ranks before
+ *  (`../../placement/ranks/rankMap.ts`) — the views let theirs go with them, and the requests,
+ *  renumbered, stand until a readback the views adopt next is read. */
+export function forgetReadbacks(s: Pick<QueueState, 'readFirst' | 'readCuts' | 'readAll'>) {
+  s.readFirst = null
+  s.readCuts.length = s.readAll.length = 0
+}
+
 /** What the update plans from: the requests, the limits, the pressure and the readbacks read. */
 function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitParents>) {
   const { tracking, sets } = o
@@ -190,6 +203,7 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
       roots: o.roots,
       placement: o.placement,
       rankOf: o.rankOf,
+      owner: o.owner,
     }),
     /** The limits the last update read (`limitsOf`). */
     limits: limitsOf(o.settings),
@@ -249,6 +263,7 @@ export function createQueueState(o: QueueOptions) {
   const parents = createUnitParents(o.parentsOf, o.tracking)
   const s = { o, ...planningState(o, parents), ...installState() }
   const { streamed } = o.sets
+  if (o.owner) holdRanks(o.owner, 'readbacks', () => forgetReadbacks(s))
   return Object.assign(s, {
     /** Whether a requested streaming page is neither started nor resident, nor refused: one the
      *  starts rank (`./queueStarts.ts`). */

@@ -6,6 +6,7 @@ import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createWebgpuResidencyQueue } from './queue.ts'
 import { freshCuts, type QueueOptions } from './queueState.ts'
 import { rec, world } from './sets.fixture.ts'
+import { renumberHeld, renumberingOf } from '../../placement/ranks/rankMap.ts'
 
 /** A readback asking for packed pages `pages`, a new object as each landing is. */
 const readback = (pages: number[]) =>
@@ -18,7 +19,9 @@ const readback = (pages: number[]) =>
     },
   }) as unknown as GpuCut
 
-test('a streaming page the update stops requesting moves to the end of the use order; one still requested stays where it stands', () => {
+/** A queue over three pages, its pool taken on and the three resident, used in that order; the
+ *  compactions of `owner`'s ranks followed. */
+function residentThree(owner?: object) {
   const w = world(['a', 'b', 'c'].map((url) => rec(url, 0)))
   const { streamed } = w.sets,
     unit = (at: number) => w.tracking.units.of(w.tracking.keyOf(w.packed[at]))
@@ -28,14 +31,13 @@ test('a streaming page the update stops requesting moves to the end of the use o
     ...{ get: () => undefined, takeDepartures() {}, residentPages: 3 },
   } as unknown as GpuPageCache
   const queue = createWebgpuResidencyQueue({
-    ...{ tracking: w.tracking, sets: w.sets, packedPages: w.packed, settings: {} },
+    ...{ tracking: w.tracking, sets: w.sets, packedPages: w.packed, settings: {}, owner },
     ...{ closure: createGroupClosure([], placement, w.packed), roots: [], placement },
     ...{ rankOf: () => -1, streamingSlots: () => 3, getCache: () => cache, getFrame: () => 0 },
     ...{ isLost: () => false, updatePins() {}, parentsOf: () => [], hasBytes: () => true },
     ...{ read: () => undefined, invalid: () => false, coverRank: () => 0, markLost() {} },
     ...{ traceEnabled: false, traceDiagnostic() {}, diagnosticFailure() {} },
   } as unknown as QueueOptions)
-  // The pool taken on, then the three resident, used in that order.
   queue.queueCuts({ cuts: [], first: null })
   for (let at = 0; at < 3; at++) {
     streamed.start(unit(at), w.packed[at])
@@ -46,10 +48,26 @@ test('a streaming page the update stops requesting moves to the end of the use o
     for (let at = streamed.first; at >= 0; at = streamed.next(at)) units.push(at)
     return units
   }
+  return { queue, unit, order }
+}
+
+test('a streaming page the update stops requesting moves to the end of the use order; one still requested stays where it stands', () => {
+  const { queue, unit, order } = residentThree()
   queue.queueCuts({ cuts: [readback([0, 2])], first: null })
   assert.deepEqual(order(), [unit(0), unit(1), unit(2)], 'requested: left where they stand')
   queue.queueCuts({ cuts: [readback([2])], first: null })
   assert.deepEqual(order(), [unit(1), unit(2), unit(0)], 'the one let go: last used now')
+})
+
+test('the readbacks read before a compaction of the ranks are let go: the requests stand till a view adopts its next', () => {
+  const owner = {}
+  const { queue, unit, order } = residentThree(owner)
+  queue.queueCuts({ cuts: [readback([0, 2])], first: null })
+  // A compaction that lets no page go; the views let their readbacks go with it.
+  const none = renumberingOf(0, () => true)
+  renumberHeld(owner, { roots: none, packed: renumberingOf(3, () => true), items: none })
+  queue.queueCuts({ cuts: [], first: null })
+  assert.deepEqual(order(), [unit(0), unit(1), unit(2)], 'still requested where they stand')
 })
 
 test('the readbacks an update reads, the capture’s first, are lists the queue holds, written at each landing', () => {

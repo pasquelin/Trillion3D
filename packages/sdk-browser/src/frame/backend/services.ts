@@ -1,5 +1,8 @@
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { createWebgpuResidencySets } from '../../geometry/residency/sets.ts'
+import {
+  createWebgpuResidencySets,
+  type WebgpuResidencySets,
+} from '../../geometry/residency/sets.ts'
 import { createGroupClosure } from '../../geometry/cut/groupClosure.ts'
 import { createImageRelevance } from '../../geometry/residency/imageRelevance.ts'
 import { pressureSlots } from '../../geometry/residency/poolPressure.ts'
@@ -10,10 +13,36 @@ import type { WebgpuPagesCore } from './runtime.ts'
 import { createBootstrapFor, createClusterSyncFor, createResidencyFor } from './serviceParts.ts'
 import { coverHeldRoots } from '../prepare/worldRoot.ts'
 import { arenaInts } from '../../wasm/arenaInts.ts'
-import { cardRequestCuts } from '../../lighting/surfaceCache/capture/cardRequests.ts'
-import { vsmShadowRequestCuts } from '../../lighting/shadows/vsm/traversal/requests.ts'
+import { holdRanks } from '../../placement/ranks/rankMap.ts'
+import {
+  cardRequestCuts,
+  forgetCardRequests,
+} from '../../lighting/surfaceCache/capture/cardRequests.ts'
+import {
+  forgetVsmRequests,
+  vsmShadowRequestCuts,
+} from '../../lighting/shadows/vsm/traversal/requests.ts'
 
 export type WebgpuPagesServices = ReturnType<typeof createWebgpuPagesServices>
+
+/** The readbacks the streaming reads its requests from: every view's last adopted, the shadow
+ *  views' and the cards' requests behind them. */
+const streamedReadbacks = (
+  rt: WebgpuPagesCore,
+  publication: Pick<ReturnType<typeof createWebgpuCutPublication>, 'viewReadbacks'>,
+) => cardRequestCuts(rt.run, vsmShadowRequestCuts(rt, publication.viewReadbacks()))
+
+/** What the services hold by rank follows every compaction of the session's ranks: the residency
+ *  sets, held after the publication — the pages of the roots let go leave the sets before the
+ *  wanted list is renumbered —; the shadow views' and the cards' requests, landed or on their way,
+ *  which name the ranks before, let go as the views' readbacks are (`streamedReadbacks`). */
+function holdServiceRanks(rt: WebgpuPagesCore, residencySets: WebgpuResidencySets) {
+  holdRanks(rt.layout, 'residencySets', ({ packed }) => residencySets.renumber(packed))
+  holdRanks(rt.layout, 'descentRequests', () => {
+    forgetVsmRequests(rt)
+    forgetCardRequests(rt.run)
+  })
+}
 
 /** The residency machinery: the clusters' sync, the bootstrap cover, the pin updater, the
  *  streaming of the geometry pool and the GPU cut adopter. Each reads the runtime lazily, so none
@@ -53,6 +82,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   const residency = createResidencyFor(rt, { residencySets, hasBytes, streamingSlots })
   const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
+  holdServiceRanks(rt, residencySets)
   return {
     /** The clusters' records brought level with the pool's pages (`../../geometry/clusters/clusterResidency.ts`);
      *  whether it did anything. */
@@ -61,10 +91,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     clustersOwed: () => clusterSync.owed,
     /** The frame's streaming update over the views' readbacks (`../../geometry/residency/queue.ts`),
      *  the shadow views' and the cards' requests among them. */
-    queueCutResidency: () =>
-      residency.queueCuts(
-        cardRequestCuts(rt.run, vsmShadowRequestCuts(rt, publication.viewReadbacks())),
-      ),
+    queueCutResidency: () => residency.queueCuts(streamedReadbacks(rt, publication)),
     pageSource,
     hasBytes,
     poolHolds,

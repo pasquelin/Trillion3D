@@ -230,6 +230,8 @@ test('a write by a typed array’s own methods is a home’s, or names no root',
       for (const [, target] of readFileSync(path, 'utf8').matchAll(method))
         found.push(`${relative(PACKAGES, path)} ${target}`)
   assert.deepEqual(found.sort(), [
+    // No root: the cut delta's epoch marks by packed id, moved to the ids a compaction gives them.
+    'sdk-browser/src/geometry/cut/adoption/delta.ts delta.mark',
     'sdk-browser/src/geometry/cut/adoption/heldList.ts held.mark',
     'sdk-browser/src/lighting/shadows/casters/mobilityState.ts s.moving',
     'sdk-browser/src/lighting/shadows/casters/mobilityState.ts s.moving',
@@ -264,6 +266,8 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
     'sdk-browser/src/placement/hidden.ts markCasting(root, nodeCasting(node), rank)',
     'sdk-browser/src/placement/hidden.ts rootWritten(rank)',
     'sdk-browser/src/placement/hidden.ts rootWritten(rank)',
+    // Every placement at once: a compaction gave each root left its new rank.
+    'sdk-browser/src/placement/ranks/compactSession.ts rootWritten()',
     'sdk-browser/src/placement/update.ts markCasting(root, rowCasting(root.placement!), rank)',
     'sdk-browser/src/placement/update.ts worldMoved(root, rank)',
     'sdk-browser/src/visibility/shader/castingMark.ts rootWritten(rank)',

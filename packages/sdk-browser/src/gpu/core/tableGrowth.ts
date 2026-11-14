@@ -55,6 +55,31 @@ export function grownByCopy(
   for (const resource of held) if (resource) retire(device, resource)
 }
 
+/** A buffer made as `held` was, empty: what a table copied into run by run replaces it with — a
+ *  compaction of the ranks (`../../placement/ranks/rankMap.ts`, `copyRuns`). */
+const bufferLike = (device: GPUDevice, held: GPUBuffer) =>
+  device.createBuffer({ label: held.label, size: held.size, usage: held.usage })
+
+/** The tables `held` made again as they were (`bufferLike`), none where none was held, what `copy`
+ *  encodes of each — the `k`th of `held` — into its new one submitted under `label`, then `held`
+ *  retired (`grownByCopy`): a compaction of the ranks, its runs copied (`copyRuns`). Returns the
+ *  new tables, in `held`'s order. */
+export function remadeByCopy(
+  device: GPUDevice,
+  held: readonly (GPUBuffer | undefined)[],
+  copy: (encoder: GPUCommandEncoder, from: GPUBuffer, to: GPUBuffer, k: number) => void,
+  label: string,
+) {
+  const made = held.map((table) => table && bufferLike(device, table))
+  grownByCopy(
+    device,
+    held,
+    (encoder) => held.forEach((table, k) => table && copy(encoder, table, made[k]!, k)),
+    label,
+  )
+  return made
+}
+
 /** The bytes `buffers` hold together. */
 export const bytesOfBuffers = (buffers: readonly Pick<GPUBuffer, 'size'>[]) =>
   buffers.reduce((total, buffer) => total + buffer.size, 0)

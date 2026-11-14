@@ -58,6 +58,19 @@ test("the tagged label rides on the caller's own descriptor for the call only", 
   assert.deepEqual([mine, 'label' in unlabelled], [{ label: 'frame' }, false])
 })
 
+// A resource made again as another was — its label read back off it (`bufferLike`) — names the
+// session once: where each remake tagged it again, a table remade at every compaction of the
+// ranks wore a label one tag longer each time, a new name in the ledger each time.
+test('a label that names the session already is tagged no further', () => {
+  const gpu = fakeDevice(BACKEND)
+  const { device: handle, tag } = claimGpuDevice(gpu.device, deviceOwner())
+  const usage = GPUBufferUsage.STORAGE
+  handle.createBuffer({ label: 'table', size: 4, usage })
+  // As a device reads it back off the first: tagged (the kit's resources keep it untagged).
+  handle.createBuffer({ label: `table ${tag}`, size: 4, usage })
+  assert.deepEqual(gpu.labels, [`table ${tag}`, `table ${tag}`])
+})
+
 test('a released handle is inert: its creations abort, its queue writes nothing', async () => {
   const gpu = fakeDevice(BACKEND)
   const claim = claimGpuDevice(gpu.device, deviceOwner())

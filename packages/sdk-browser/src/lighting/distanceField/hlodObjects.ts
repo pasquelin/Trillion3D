@@ -96,36 +96,44 @@ function heldMovingOf() {
  * The stand-ins for the cells whose fields are `fields` (those flagged `hlodCell`; the others are
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
  * list of them with, after them, the stand-ins of the actors the cut draws now: the world DAG's
- * roots in order are its instances. The list is made again only when the cut's roots, its world
- * cells or the actors it draws change, and then it is another list.
+ * roots in order are its instances. The list is made again only when the cut's roots — the roots
+ * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
+ * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
 export function createHlodObjects(fields: readonly MeshDistanceField[]) {
   const cells = fields.filter((field) => field.hlodCell)
   let joined: readonly TrackedRoot[] = []
   let source: readonly TrackedRoot[] | undefined
-  let length = -1
+  let length = -1,
+    rootsAt = -1
   let cut: HlodDraws | undefined
   let worlds: WorldRoot[] = []
   /** Every stand-in of the world DAG's roots, and whether each is drawn as `joined` holds them. */
   let standIns: ReturnType<typeof standIn>[] = []
   let placed = new Uint8Array(0)
-  /** Whether the stand-ins still stand for `roots`: the same list, as long, its world roots the
-   *  same, the same world cells. */
-  const standing = (roots: readonly TrackedRoot[], world: HlodDraws) =>
+  /** Whether the stand-ins still stand for `roots`: the same list, as long, naming the same roots
+   *  at its ranks (`index`), its world roots the same, the same world cells. */
+  const standing = (roots: readonly TrackedRoot[], world: HlodDraws, index: number) =>
     roots === source &&
     roots.length === length &&
+    index === rootsAt &&
     world === cut &&
     worlds.every(({ root, rank }) => roots[rank] === root)
   return {
     movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
     count: cells.length,
-    join(roots: readonly TrackedRoot[], world: HlodDraws | undefined): readonly TrackedRoot[] {
+    join(
+      roots: readonly TrackedRoot[],
+      world: HlodDraws | undefined,
+      index = 0,
+    ): readonly TrackedRoot[] {
       if (!cells.length || !world) return roots
-      let changed = !standing(roots, world)
+      let changed = !standing(roots, world, index)
       if (changed) {
         source = roots
         length = roots.length
+        rootsAt = index
         cut = world
         worlds = []
         roots.forEach((root, rank) => {

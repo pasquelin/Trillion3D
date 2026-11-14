@@ -117,8 +117,9 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
  *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go, and each
  *  wears the surface of no material from then on (`surfaceOf([])`) and names no source, letting go
  *  of its own and of the source it was drawn from — a world's batch, its entry, its material's copy
- *  and its graph —, which the world dropped with the entry no batch wears. Their ranks stay: the
- *  tables a rank names only grow. */
+ *  and its graph —, which the world dropped with the entry no batch wears. Their ranks stay until
+ *  the next cut made beside packs the roots without theirs
+ *  (`../../placement/ranks/compactSession.ts`). */
 export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
   const left: PageRec[] = []
   for (const rec of pages) {

@@ -33,7 +33,7 @@ function scene() {
     return i < 3 ? Object.assign(root, { pages }) : root
   })
   const { rt } = deformationRuntime(worlds[0], frame, roots)
-  return { sea, rec, morph, worlds, frame, draw: () => updateWebgpuDeformation(rt, CAM) }
+  return { sea, rec, morph, worlds, frame, roots, rt, draw: () => updateWebgpuDeformation(rt, CAM) }
 }
 
 test('a sea’s pages are bounded where its waves carry them, the frame it first draws', () => {
@@ -80,4 +80,18 @@ test('waves that move rewrite the boxes they bound', () => {
   sea.setTime(1.3)
   assert.equal(draw(), true)
   assert.notDeepEqual(boxOf(rec), box)
+})
+
+test('a compaction of the ranks has the groups found again, the roots’ count the same', () => {
+  const { rec, sea, roots, rt, draw } = scene()
+  draw()
+  draw()
+  const box = boxOf(rec)
+  // The first sea placement's root now stands on pages of its own, the count kept: what a compaction
+  // that let a root go and a join behind it leave (`compactSession`), the ranks' epoch moved.
+  roots[0].pages = [{ ...rec } as PageRec]
+  rt.layout.ranksEpoch++
+  sea.setTime(1.3)
+  assert.equal(draw(), true)
+  assert.notDeepEqual(boxOf(rec), box, 'the pages the two others share bounded where they are now')
 })
