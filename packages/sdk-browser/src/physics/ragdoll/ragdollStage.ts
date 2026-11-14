@@ -175,10 +175,16 @@ export class RowStaging implements RagdollStaged {
     this.#steps = this.#stepsOf()
     this.#advance(0)
     if (this.over) return
-    // Frames kept coming while it goes on: a world at rest draws none of itself.
+    // Frames kept coming while it goes on: a world at rest draws none of itself. Its first frame's
+    // delta passed before it was staged — that frame's step is the first to take what it began as
+    // it was made —: none of it is waited. Else its model put on its scene is let go 'active' after
+    // a single step, its bodies still rising there at the height they rose by over that step: the
+    // module stops a part the animation moved only at the next (`wait.place`).
     const { world } = scenery
+    let first = true
     this.#stop = world.onFrame(({ delta }) => {
-      this.#advance(delta)
+      this.#advance(first ? 0 : delta)
+      first = false
       if (!this.over) world.invalidate()
     })
     world.invalidate()
