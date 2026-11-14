@@ -159,7 +159,7 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   the device waited for no CPU — `timeline.ts` `queuedBehind`; the work outside the images kept in it whether
   a reader times it or not, the views drawn beside the main image left out, their time counted with the
   image's — `Timeline.own`; the pace keeps the median of the last 31 and
-  weighs a whole spacing's give on it past an image's present, `framePaceLaw.ts` `besideOf`), the pace at its
+  weighs a whole spacing's give on it past an image's present, `framePaceLaw.ts` `readBeside`), the pace at its
   last frame, and why the pace shows no schedule of one refresh fewer (`refusalOf` in `framePaceLaw.ts`, the
   law's own checks at the latest delay that can show it: `mean`, `script`, `serial` — the frame's CPU then
   GPU read high, in series —, `chained` — the GPU of `frames` frames read high in a row —, else `late` or
@@ -182,7 +182,7 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   refused, it refuses nothing else. Each round read tells the main view's scale control what the device ran
   beside the image (`ScaleControl.between`): the pace keeps the median of the last 31
   (`Reading.between`), weighed with an image's present where it passes the chained gaps' `untimed`
-  (`framePaceLaw.ts` `besideOf`), and the render scale's controller leaves it out of each aim's interval
+  (`framePaceLaw.ts` `readBeside`), and the render scale's controller leaves it out of each aim's interval
   (`frame/scale/scaleAim.ts`), whether a reader is open or not; a reader's record files the rounds while one
   is. A disabled, failed or disposed outside timer admits no round, and a
   device that is no session handle takes no hook and runs none: the work outside the images unmeasured

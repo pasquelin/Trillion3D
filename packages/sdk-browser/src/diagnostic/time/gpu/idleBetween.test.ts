@@ -120,7 +120,7 @@ test('an image queued behind the one before carries its gap as `untimedMs`; one 
 })
 
 // The pace weighs a whole spacing on the device's own time beside an image (`untimedMs`,
-// `framePaceLaw.ts` `besideOf`): with a reader of the frame's time open, the work outside the
+// `framePaceLaw.ts` `readBeside`): with a reader of the frame's time open, the work outside the
 // images was timed and taken off that gap, and the pace read a device lighter than the one it ran
 // on whenever the panel was open.
 test('the gap before a chained image keeps the work outside the images, timed or not; a view drawn beside, counted with the image, is left out', async () => {

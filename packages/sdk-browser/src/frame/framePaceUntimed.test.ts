@@ -1,16 +1,19 @@
 // The device's own time beside an image (`Reading.untimed`): the gaps between chained images the
 // pace keeps (`framePaceWindow.ts` `keepUntimed`) for the work they were read beside
 // (`framePace.ts` `renewUntimed`), and the law weighing a whole spacing's give on it
-// where it passes an image's present (`framePaceLaw.ts` `besideOf`) — unread, or at most a present,
-// the law exactly as it was.
+// where it passes an image's present (`framePaceLaw.ts` `readBeside`) — unread, or at most a
+// present, the law exactly as it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFramePace, paceUntimed, renewUntimed } from './framePace.ts'
-import { choose, FRAME_MARGIN_MS, holds, refusalOf, stay } from './framePaceLaw.ts'
+import { choose, createLaw, FRAME_MARGIN_MS, holds, refusalOf, stay } from './framePaceLaw.ts'
 import { createUntimed, keepUntimed, type Reading } from './framePaceWindow.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { run } from './cadence.fixture.ts'
+
+/** The law on a 120 Hz display, no schedule past 8 refreshes. */
+const law = { ...createLaw(), period: HZ120, most: 8 }
 
 /** A reading of the pace's, ms: the GPU's mean and high, the CPU's mean and high, the device's own
  *  time beside an image. */
@@ -29,7 +32,10 @@ const reading = (gpuMean: number, gpu: number, cpuMean: number, cpu: number, unt
 test('the gaps kept read their median once five are, a gap misread moving it not', () => {
   const kept = createUntimed(),
     beside = reading(16.2, 16.4, 2.4, 3, Number.NaN),
-    keep = (ms: number) => keepUntimed(kept, ms, beside)
+    keep = (ms: number) => {
+      keepUntimed(kept, ms, beside)
+      return kept.median
+    }
   for (const ms of [0.25, 0.5, 0.375, 0.3125]) assert.ok(Number.isNaN(keep(ms)))
   assert.equal(keep(9), 0.375, 'a frame begun on a device idle a moment')
   assert.equal(keep(0.4375), 0.40625)
@@ -70,14 +76,14 @@ test('unread, or at most an image’s present, the law is exactly as it was: eve
             for (const untimed of [0, 0.1, 0.25]) {
               const r = { ...unread, untimed },
                 at = `${gpuMean} ${spread} ${cpu} ${slotted} ${held} ${untimed}`
-              choose(unread, HZ120, FRAME_MARGIN_MS, slotted, held, 8, out)
-              choose(r, HZ120, FRAME_MARGIN_MS, slotted, held, 8, same)
+              choose(unread, law, FRAME_MARGIN_MS, slotted, held, out)
+              choose(r, law, FRAME_MARGIN_MS, slotted, held, same)
               assert.deepEqual(same, out, at)
               for (const spacing of [1, 2, 2.4, 3]) {
                 const now = { spacing, late: true }
                 assert.equal(
-                  holds(now, r, HZ120, slotted, held),
-                  holds(now, unread, HZ120, slotted, held),
+                  holds(now, r, law, slotted, held),
+                  holds(now, unread, law, slotted, held),
                   at,
                 )
                 assert.deepEqual(
@@ -105,7 +111,7 @@ test('a pace whose work turns twice as heavy for good drops the gaps it read bes
 /** The least spacing at delay 3 for the wall page at 120 Hz — 16.2 ms of GPU, 16.4 high, 3 ms of
  *  script read high —, the device's own time beside an image `untimed` ms. */
 const wallPage = (untimed: number) =>
-  stay(3, reading(16.2, 16.4, 2.4, 3, untimed), HZ120, FRAME_MARGIN_MS, true, false, {
+  stay(3, reading(16.2, 16.4, 2.4, 3, untimed), law, FRAME_MARGIN_MS, true, false, {
     spacing: 1,
     late: false,
   }).spacing

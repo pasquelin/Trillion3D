@@ -39,11 +39,15 @@ export function traceBegin(own: boolean) {
   if (own) trace.values.length = trace.shots.length = 0
 }
 
+/** The standard error the trace reads of a pace's costs (`errorOf`). */
+const costsError = { error: 0 }
+
 /** The frame of `shot` drawn under `pacer`, its pace judged and its image sent. */
 export function traceFrame(pacer: ScaleControl, shot: Shot) {
   if (!trace.on) return
   const p = pacer.pace,
     { reading, frames } = p
+  errorOf(p.costs, costsError)
   trace.shots.push(shot)
   trace.values.push(
     p.spacing,
@@ -53,7 +57,7 @@ export function traceFrame(pacer: ScaleControl, shot: Shot) {
     reading.gpuMean,
     reading.gpu,
     reading.cpu,
-    SURE * errorOf(p.costs),
+    SURE * costsError.error,
     p.costs.count,
     markOf(frames, shot.at),
     frames.sums[WORK],

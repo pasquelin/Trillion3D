@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
-import { choose, delayOf, FRAME_MARGIN_MS } from './framePaceLaw.ts'
+import { choose, createLaw, delayOf, FRAME_MARGIN_MS } from './framePaceLaw.ts'
 
 /** Images a GPU time is filed after its frame's begin, as the engine's timer files them. */
 const LAG = 2
@@ -27,8 +27,9 @@ function paced(gpu: (t: number, image: number) => number, ms: number, every: num
     const gap = (pace.spacing === 1 && !begun.length ? 4 : pace.interval) * HZ120
     now += gap
     if (image % every < 2) timed.push({ image, ms: gpu(now, image) })
-    while (timed.length && image - timed[0].image >= LAG) paceCost(pace, now, timed.shift()!.ms, 0)
-    paceFrame(pace, now, gap, HZ120, pace.interval)
+    while (timed.length && image - timed[0].image >= LAG)
+      paceCost(pace, { drawnAt: now }, timed.shift()!.ms, { cpuMs: 0 })
+    paceFrame(pace, now, { gap, display: HZ120 }, pace.interval)
     if (pace.spacing > 1 || begun.length) begun.push(now)
     if (begun.length) delays.push(presentsAfter(pace) + 1)
   }
@@ -47,9 +48,8 @@ function lawDelay(cost: number) {
     gpuHighAt: 0,
     untimed: Number.NaN,
   }
-  return delayOf(
-    choose(reading, HZ120, FRAME_MARGIN_MS, true, true, MOST, { spacing: 1, late: false }),
-  )
+  const law = { ...createLaw(), period: HZ120, most: MOST }
+  return delayOf(choose(reading, law, FRAME_MARGIN_MS, true, true, { spacing: 1, late: false }))
 }
 
 /** The changes from frame to frame, from the drift's start, of `of` over the frames begun at

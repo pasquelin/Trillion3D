@@ -6,15 +6,27 @@
 // them (`framePaceWindow.ts` `measure`, `errorOf`): their mean, their noise, their trend.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRing, errorOf, measure, push, slide, type Reading } from './framePaceWindow.ts'
+import {
+  createRing,
+  errorOf,
+  measure,
+  push,
+  slide,
+  type Reading,
+  type Ring,
+} from './framePaceWindow.ts'
 import { trendOf } from './framePaceTrend.ts'
+
+/** A cost filed into `ring` at `at` ms: its work `work`, its GPU time `gpu`, its CPU time `cpu`. */
+const file = (ring: Ring, at: number, work: number, gpu: number, cpu = 0) =>
+  push(ring, { at, work, gpu, cpu })
 
 /** A ring of `count` costs filed `every` ms apart from `from` ms, the `j`-th `gpu(j)` ms: the rise
  *  it reads. */
 function trendFrom(count: number, every: number, from: number, gpu: (j: number) => number) {
   const ring = createRing(),
     trend = { slope: NaN, falls: false, every: 0 }
-  for (let j = 0; j < count; j++) push(ring, from + j * every, gpu(j), gpu(j), 0)
+  for (let j = 0; j < count; j++) file(ring, from + j * every, gpu(j), gpu(j), 0)
   trendOf(ring, trend)
   return trend
 }
@@ -56,8 +68,8 @@ test('costs that fall after costs that held read a fall from its sixth cost on, 
     misread: string[] = []
   for (let at = 0; at <= 4000; at += 25) {
     const cost = 24 - Math.max(0, at - 2010) / 1000
-    push(ring, at, cost, cost, 0)
-    slide(ring, at)
+    file(ring, at, cost, cost, 0)
+    slide(ring)
     trendOf(ring, trend)
     const fallen = Math.ceil((at - 2010) / 25),
       wrong = trend.slope !== 0 || (fallen <= 0 ? trend.falls : fallen >= 6 && !trend.falls)
@@ -76,8 +88,8 @@ test('a drift that begins at its steepest after costs that held reads its slope 
     misread: string[] = []
   for (let at = 0; at <= begins + 1000; at += 25) {
     const cost = 20 * (1 + 0.2 * Math.sin(turn(at)))
-    push(ring, at, cost, cost, 0)
-    slide(ring, at)
+    file(ring, at, cost, cost, 0)
+    slide(ring)
     trendOf(ring, trend)
     const risen = Math.ceil((at - begins) / 25),
       slope = ((20 * 0.2 * 2 * Math.PI) / 20000) * Math.cos(turn(at))
@@ -97,8 +109,8 @@ test('a step after costs that held reads no rise steeper than the step over half
   for (let pair = 0; pair * 240 <= 3000; pair++)
     for (const at of [pair * 240, pair * 240 + 20]) {
       const cost = at < 2000 ? 22 : 26
-      push(ring, at, cost, cost, 0)
-      slide(ring, at)
+      file(ring, at, cost, cost, 0)
+      slide(ring)
       trendOf(ring, trend)
       if (trend.slope > 4 / 1000) steep.push(`${at} ms: ${trend.slope} ms a ms`)
     }
@@ -119,16 +131,17 @@ test('one cheaper cost among costs that hold moves neither their mean, nor their
       gpuHighAt: 0,
       untimed: Number.NaN,
     },
-    trend = { slope: 0, falls: false, every: 0 }
+    trend = { slope: 0, falls: false, every: 0 },
+    error = { error: Number.NaN }
   for (let count = 5; count <= 48; count++)
     for (let dip = 0; dip < count; dip++) {
       const ring = createRing(),
         cost = (j: number) => (j === dip ? 40 : 43)
-      for (let j = 0; j < count; j++) push(ring, j * 50, cost(j), cost(j))
+      for (let j = 0; j < count; j++) file(ring, j * 50, cost(j), cost(j))
       measure(ring, 0, reading)
       trendOf(ring, trend)
-      const noise = errorOf(ring),
-        read = `mean ${reading.gpuMean}, work ${reading.work}, noise ${noise}`
+      errorOf(ring, error)
+      const read = `mean ${reading.gpuMean}, work ${reading.work}, noise ${error.error}`
       if (read !== 'mean 43, work 43, noise 0' || trend.slope !== 0 || trend.falls)
         moved.push(`${count} costs, the ${dip}-th 40: ${read}, ${trend.slope}, ${trend.falls}`)
     }

@@ -7,7 +7,7 @@
 // refreshes, the next frame begun while this one's GPU runs —, where 17.3 ms fits.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FRAME_MARGIN_MS, refusalOf, stay } from './framePaceLaw.ts'
+import { createLaw, FRAME_MARGIN_MS, refusalOf, stay } from './framePaceLaw.ts'
 import type { Reading } from './framePaceWindow.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 
@@ -65,6 +65,7 @@ test("long-district's reading: the frames' mean work alone passes two refreshes;
 
 test("the refusal says the law holds one refresh fewer exactly where the law's own least spacing at that delay does", () => {
   const out = { spacing: 1, late: false },
+    law = { ...createLaw(), period: HZ120 },
     rules = new Set<string>()
   let read = 0
   for (const gpuMean of [4, 7.5, 10, 12.5, 14.9, 16, 19, 23])
@@ -75,7 +76,7 @@ test("the refusal says the law holds one refresh fewer exactly where the law's o
             const r = reading(gpuMean, gpuMean + spread, cpu, cpu * 1.3),
               refusal = refusalOf(r, HZ120, slotted, spacing, 0)!,
               t = refusal.refreshes,
-              least = stay(slotted ? t + 1 : t, r, HZ120, FRAME_MARGIN_MS, slotted, false, out)
+              least = stay(slotted ? t + 1 : t, r, law, FRAME_MARGIN_MS, slotted, false, out)
             const said = `${gpuMean} ${spread} ${cpu} ${slotted} ${spacing}: ${refusal.rule}`
             assert.equal(refusal.rule === 'kept', least.spacing <= t, said)
             rules.add(refusal.rule)

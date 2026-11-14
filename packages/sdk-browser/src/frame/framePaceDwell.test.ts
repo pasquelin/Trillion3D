@@ -21,8 +21,8 @@ test('a better schedule at another delay is taken once the costlier costs left t
   let now = 0
   const frame = (cost: number, gap: number) => {
     now += gap
-    paceCost(pace, now, cost, 0)
-    paceFrame(pace, now, gap, HZ120, pace.interval)
+    paceCost(pace, { drawnAt: now }, cost, { cpuMs: 0 })
+    paceFrame(pace, now, { gap, display: HZ120 }, pace.interval)
   }
   while (pace.spacing === 1 && now < 4000) frame(30, 4 * HZ120)
   while (now < 6000) frame(30, pace.interval * HZ120)
@@ -42,8 +42,8 @@ test('a cost and its margin of three refreshes to the bit hold them whatever the
   const frame = (cost: number, refreshes = pace.interval) => {
     const period = HZ120 + (frames++ % 2 ? 1e-12 : -1e-12)
     now += refreshes * period
-    paceCost(pace, now, cost, 0)
-    paceFrame(pace, now, refreshes * period, period, pace.interval)
+    paceCost(pace, { drawnAt: now }, cost, { cpuMs: 0 })
+    paceFrame(pace, now, { gap: refreshes * period, display: period }, pace.interval)
   }
   while (pace.spacing === 1 && now < 4000) frame(30, 4)
   while (now < 6000) frame(30)

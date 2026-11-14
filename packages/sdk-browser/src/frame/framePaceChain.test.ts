@@ -1,4 +1,4 @@
-// The pace's law over a run of frames queued on one another (`framePaceLaw.ts` `spareOf`), on a
+// The pace's law over a run of frames queued on one another (`framePaceLaw.ts` `chainIn`), on a
 // fake display whose device runs each image's present at its slot as a submit of its own
 // (`cadence.fixture.ts` `present`): every image of a cycle shown at the schedule's one delay, the
 // last of a run of short intervals as the first.

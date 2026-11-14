@@ -35,8 +35,8 @@ test('a burst of heavy costs spaces the frames under a pause apart, and the pace
   let now = 0
   const frame = (gap: number, cost: number) => {
     now += gap
-    paceCost(pace, now, cost, 0)
-    paceFrame(pace, now, gap, HZ120, pace.interval)
+    paceCost(pace, { drawnAt: now }, cost, { cpuMs: 0 })
+    paceFrame(pace, now, { gap, display: HZ120 }, pace.interval)
   }
   while (now < 2200) frame(HZ120, 5)
   for (let i = 0; i < 20; i++) frame(50, 150)

@@ -71,15 +71,21 @@ export function trendOf(costs: Ring, trend: Trend) {
   // rounding with no error to pass.
   let base = n - 1
   while (base === top || base === low) base--
-  fill(costs, top, low, gpuOf(costs, base))
+  fill(costs, top, low, base)
   const m = sums[COUNT],
     { slope, spread, residual } = line(0)
   let from = 0,
     least = Infinity,
     step = Infinity
   for (let k = 3; k <= n - 2; k++) {
-    const before = flat(k)
-    step = Math.min(step, before + level(k))
+    // What the mean of `c` GPU times leaves of their spread, `yy − y²/c` of their sum `y` and their
+    // squares' `yy`: of the costs before the `k`-th oldest — the sums of them all less those from it
+    // on —, and of those from it on. Worked out in place: a cost passes no number.
+    const s = k * MOMENTS,
+      y = sums[Y] - sums[s + Y],
+      rest = sums[s + Y],
+      before = Math.max(0, sums[YY] - sums[s + YY] - (y * y) / (sums[COUNT] - sums[s + COUNT]))
+    step = Math.min(step, before + Math.max(0, sums[s + YY] - (rest * rest) / sums[s + COUNT]))
     const split = k <= n - 4 ? before + line(k).residual : Infinity
     if (split < least) {
       least = split
@@ -99,10 +105,12 @@ export function trendOf(costs: Ring, trend: Trend) {
 }
 
 /** `sums` of the ring's costs, in one pass from the newest: their times from the newest, their GPU
- *  times from `base`, the `top`-th and the `low`-th left out (-1: none). */
+ *  times from the `base`-th's, the `top`-th and the `low`-th left out (-1: none). Told places, never
+ *  a time: a call passes no number. */
 function fill(costs: Ring, top: number, low: number, base: number) {
   const n = costs.count,
-    newest = timeOf(costs, n - 1)
+    newest = timeOf(costs, n - 1),
+    from = gpuOf(costs, base)
   sums.fill(0, n * MOMENTS, (n + 1) * MOMENTS)
   for (let j = n - 1; j >= 0; j--) {
     const s = j * MOMENTS,
@@ -112,7 +120,7 @@ function fill(costs: Ring, top: number, low: number, base: number) {
       continue
     }
     const at = timeOf(costs, j) - newest,
-      gpu = gpuOf(costs, j) - base
+      gpu = gpuOf(costs, j) - from
     sums[s + COUNT] = sums[next + COUNT] + 1
     sums[s + T] = sums[next + T] + at
     sums[s + Y] = sums[next + Y] + gpu
@@ -138,32 +146,24 @@ function line(k: number) {
   return fitted
 }
 
-/** What the mean of the costs before the `k`-th oldest leaves of their GPU times' spread: the sums
- *  of them all less those from the `k`-th on. */
-function flat(k: number) {
-  const s = k * MOMENTS
-  return about(sums[COUNT] - sums[s + COUNT], sums[Y] - sums[s + Y], sums[YY] - sums[s + YY])
-}
-
-/** What the mean of the costs from the `k`-th oldest on leaves of their GPU times' spread. */
-function level(k: number) {
-  const s = k * MOMENTS
-  return about(sums[s + COUNT], sums[s + Y], sums[s + YY])
-}
-
-/** What the mean of `n` GPU times leaves of their spread, their sum `y` and their squares' `yy`. */
-const about = (n: number, y: number, yy: number) => Math.max(0, yy - (y * y) / n)
-
 /**
  * `reading` carried by the rise `trend` to the last frame begun before the next cost is known —
- * the newest filed, the longest time between two and `lag` ms, from a frame's begin to its cost
- * filed —, into `out`: the GPU time's high raised by the slope from when it was filed, its mean from
- * when they were, as far as the high, the work that mean at least. The costs filed half a second
- * apart while a drift adds a millisecond in that time, the schedule kept on the reading as it is
- * would show the frames begun before the next its images late. No rise reads it as it is.
+ * the newest filed, the longest time between two and `delay` refreshes of `law.period` ms, from a
+ * frame's begin to its cost filed —, into `out`: the GPU time's high raised by the slope from when
+ * it was filed, its mean from when they were, as far as the high, the work that mean at least. The
+ * costs filed half a second apart while a drift adds a millisecond in that time, the schedule kept
+ * on the reading as it is would show the frames begun before the next its images late. No rise
+ * reads it as it is. The refresh read in place: a frame passes no fractional number.
  */
-export function carry(costs: Ring, reading: Reading, trend: Trend, lag: number, out: Reading) {
-  const to = timeOf(costs, costs.count - 1) + trend.every + lag,
+export function carry(
+  costs: Ring,
+  reading: Reading,
+  trend: Trend,
+  delay: number,
+  law: { period: number },
+  out: Reading,
+) {
+  const to = timeOf(costs, costs.count - 1) + trend.every + delay * law.period,
     { slope } = trend
   out.gpu = reading.gpu + slope * (to - reading.gpuHighAt)
   out.gpuMean = Math.min(reading.gpuMean + slope * (to - reading.gpuAt), out.gpu)

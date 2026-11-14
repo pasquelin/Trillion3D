@@ -1,13 +1,13 @@
 // The work the session submits outside its images each frame (`Reading.between`): timed at the
 // engine's own cadence whether a reader is open or not (`prepare/timing.ts` `followTime`), the pace
-// weighs a whole spacing on it as on the chained gaps (`framePaceLaw.ts` `besideOf`) and the render
-// scale's controller leaves it out of each aim's interval (`scale/scaleAim.ts`). Both weighed a frame
-// on its image alone where the device also ran a page install, a refit or a field's kernels each
-// frame, which no lower resolution shortens.
+// weighs a whole spacing on it as on the chained gaps (`framePaceLaw.ts` `readBeside`) and the
+// render scale's controller leaves it out of each aim's interval (`scale/scaleAim.ts`). Both weighed
+// a frame on its image alone where the device also ran a page install, a refit or a field's kernels
+// each frame, which no lower resolution shortens.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFramePace, paceBetween, resetPace } from './framePace.ts'
-import { FRAME_MARGIN_MS, stay } from './framePaceLaw.ts'
+import { createLaw, FRAME_MARGIN_MS, stay } from './framePaceLaw.ts'
 import type { Reading } from './framePaceWindow.ts'
 import { HZ120, refreshControl } from './scale/scaleFit.fixture.ts'
 
@@ -18,7 +18,8 @@ function wallPage(between: number) {
     ...{ work: 16.2, gpuMean: 16.2, gpu: 16.4, cpuMean: 2.4, cpu: 3 },
     ...{ gpuAt: 0, gpuHighAt: 0, untimed: Number.NaN, between },
   } satisfies Reading
-  return stay(3, reading, HZ120, FRAME_MARGIN_MS, true, false, { spacing: 1, late: false }).spacing
+  const law = { ...createLaw(), period: HZ120 }
+  return stay(3, reading, law, FRAME_MARGIN_MS, true, false, { spacing: 1, late: false }).spacing
 }
 
 test('the work outside the images each frame and the image’s present are weighed as the chained gaps are: the wall page leaves every second refresh past 0.215 ms of it', () => {

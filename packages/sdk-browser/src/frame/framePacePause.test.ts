@@ -25,8 +25,8 @@ function draw(p: FramePace, period: number, cost: number, seconds: number, at: n
     const gap = p.interval * period
     at += gap
     paceTick(p, at)
-    paceCost(p, at, cost, 0)
-    paceFrame(p, at, gap, period, p.interval)
+    paceCost(p, { drawnAt: at }, cost, { cpuMs: 0 })
+    paceFrame(p, at, { gap, display: period }, p.interval)
   }
   return at
 }
@@ -47,10 +47,10 @@ test('a page hidden past the sample time keeps its schedule: the first frame bac
   const back = at + 5000,
     gap = (p.interval + 1) * HZ60
   paceTick(p, back)
-  paceFrame(p, back, 5000, HZ60, p.interval)
+  paceFrame(p, back, { gap: 5000, display: HZ60 }, p.interval)
   for (let refresh = 1; refresh <= p.interval + 1; refresh++) paceTick(p, back + refresh * HZ60)
-  paceCost(p, back + gap, 25, 0)
-  paceFrame(p, back + gap, gap, HZ60, p.interval)
+  paceCost(p, { drawnAt: back + gap }, 25, { cpuMs: 0 })
+  paceFrame(p, back + gap, { gap, display: HZ60 }, p.interval)
   assert.equal(`${p.spacing} late ${p.late}`, before, 'the late frame back judged as a window')
   draw(p, HZ60, 25, 2.5, back + gap)
   assert.equal(`${p.spacing} late ${p.late}`, before, 'judged again on frames of its own')
