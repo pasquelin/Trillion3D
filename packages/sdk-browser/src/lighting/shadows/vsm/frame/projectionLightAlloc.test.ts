@@ -3,7 +3,7 @@
 // kind's fields in one shape, a spot's cone written into held angles — where each frame made a
 // record a light, a local light's twice over (its fields, then spread with its kind), a spot's cone
 // pair, a light with no direction its own, and a rectangle the pair of its sides its source's radius
-// was read from (`sourceRadiusOf`). Measured as the optimiser compiles it, escape
+// was read from (`writeSourceRadius`). Measured as the optimiser compiles it, escape
 // analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an object made
 // a frame weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
