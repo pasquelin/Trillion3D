@@ -4,7 +4,8 @@
  * `webgpuPlacements.ts`) is noted once, and each reader — the copy words of a scene trace
  * (`../lighting/rays/sceneTrace/sceneCopies.ts`) — writes those ranks again from its mark, never the
  * whole table. Past a bound the notes are let go: a reader whose mark they held writes its table
- * whole.
+ * whole, as does every reader at a compaction of the ranks, whose notes name other roots
+ * (`letCopyMovesGo`).
  */
 export interface CopyMoves {
   /** The ranks noted since `base`. */
@@ -35,12 +36,15 @@ export function createCopyMoves(): CopyMoves {
  *  whole, once, rather than walked rank by rank. */
 const MOST_NOTES = 1 << 14
 
+/** Every note let go: a reader whose mark they held writes its table whole. */
+export function letCopyMovesGo(moves: CopyMoves) {
+  moves.base += moves.ranks.length
+  moves.ranks.length = 0
+}
+
 /** Rank `rank`'s copy's data moved. */
 export function noteCopyMoved(moves: CopyMoves, rank: number) {
-  if (moves.ranks.length >= MOST_NOTES) {
-    moves.base += moves.ranks.length
-    moves.ranks.length = 0
-  }
+  if (moves.ranks.length >= MOST_NOTES) letCopyMovesGo(moves)
   moves.ranks.push(rank)
 }
 

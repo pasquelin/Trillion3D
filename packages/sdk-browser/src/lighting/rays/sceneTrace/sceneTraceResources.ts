@@ -454,6 +454,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
   const cutouts = cutoutWriters(device, file, table, shape, words)
   let synced = 0,
     worlds = 0,
+    rootsAt = 0,
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
   return {
@@ -482,11 +483,16 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       maskOf?: TracedMaskReader<Root | Actor>,
       actors: readonly Actor[] = [],
       copiesOf?: TracedCopyReader<Root>,
+      index = 0,
     ) {
       writeCells(world, roots, cacheRoots)
       cutouts.write(roots, maskOf, actors, copiesOf)
-      // The cut's roots only ever grow by appending, each with its mesh and primitive fixed: the list and its length name the table.
-      if (roots === lastRoots && roots.length === synced) return
+      // The cut's roots grow by appending, each with its mesh and primitive fixed: the list, its length and the roots its ranks
+      // name (`index`) name the table. Ranks naming other roots — a compaction of the ranks — are placements the rays meet
+      // otherwise: what an accumulation over the traced image restarts at (`moved`).
+      if (roots === lastRoots && roots.length === synced && index === rootsAt) return
+      if (lastRoots && index !== rootsAt) cutouts.moved()
+      rootsAt = index
       if (roots.length > shape.placements)
         throw new Error(
           `${SCENE_TRACE_LABEL}: ${roots.length} placements past the table's room for ${shape.placements}`,
@@ -614,7 +620,8 @@ function makeSceneTrace(
     maskHold,
     /**
      * Brings the table level with `roots` — the cut's, in the order of its tables, at most `capacity` —: written again
-     * when the list or its length is not the one it was last written for; and its cells' words level with what the
+     * when the list, its length or the roots its ranks name (`index`, the roots' index revision, which a compaction of the
+     * ranks moves) are not those it was last written for; and its cells' words level with what the
      * cut's `world` draws; `maskOf` gives the cutout of each root's surface (`sceneMaskWords.ts`) the any-hit test reads, `actors` the
      * HLOD actors as roots wearing their materials, by the rank their records name (`RayTracing.actorRanks` of them are read), and
      * `copiesOf` each root's copy words (`sceneCopies.ts`) where the table holds them.

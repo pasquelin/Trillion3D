@@ -410,14 +410,15 @@ function createPolls(
   }
 }
 
-/** The rank, in the cut's tables, each root of a list stands as: kept for the list it was last asked of. */
+/** The rank, in the cut's tables, each root of a list stands as: kept for the list it was last asked of, until the list
+ *  is read as a whole again (`forget`). */
 function createRanker() {
   /** The rank of each root of the list the ranks were last asked of, in the cut's tables. */
   const ranks = new Map<TrackedRoot, number>()
   let ranked: readonly TrackedRoot[] | undefined
   let rankedCount = -1
   /** The rank, in the cut's tables, `root` of `roots` stands as, -1 for a root that is none of them. */
-  return (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => {
+  const rankOf = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => {
     if (ranked !== roots || rankedCount !== roots.length) {
       ranks.clear()
       roots.forEach((each, rank) => ranks.set(each, each.standsFor ?? rank))
@@ -426,6 +427,9 @@ function createRanker() {
     }
     return (root && ranks.get(root)) ?? -1
   }
+  /** The ranks read again at the next ask: the list was read as a whole again, its ranks naming other roots maybe — a
+   *  compaction of the ranks keeps the list and may keep its length. */
+  return Object.assign(rankOf, { forget: () => void (ranked = undefined) })
 }
 
 /** No placement held, for the meshes whose cards are `cards`. */
@@ -487,6 +491,7 @@ function relist(
   state.runtimeCards = runtimeCards
   state.stale = false
   resync(state, cache, roots)
+  rankOfRoot.forget()
   for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
   polls.stale(roots)
   return true

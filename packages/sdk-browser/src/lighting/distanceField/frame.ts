@@ -148,6 +148,7 @@ export function encodeDistanceFields(
     encoder,
     {
       roots: rt.layout.selectionRoots,
+      index: rt.layout.rootIndex.revision,
       world: rt.run.gpuSelection?.world,
       moving: state.moving,
       // A placement cut at run time is read again when a field was built for one, or the setting changed.
