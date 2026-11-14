@@ -2,7 +2,8 @@
 // is the display's default fraction (`renderScaleOption.ts`), the image the same moving or still;
 // where it no longer shows `LEAST_IMAGE_RATE` images a second, the controller lowers it by whole
 // sixteenths of it, as soon as the middle of its newest times passes the target — before an image
-// is lost, the target a tenth under the interval —, and gives them back four seconds at the soonest
+// is lost, the target a tenth under the interval; the times since its last step alone, five at
+// least —, and gives them back four seconds at the soonest
 // after the cost left room for them, the floor of `'auto'` its least (`autoFloor`). A step is
 // seldom and whole, never a drift: the histories kept at the drawn size — the screen probes' —
 // start over at each one, the indirect light gathering again from its first image, while the
@@ -53,16 +54,28 @@ export const createScaleGuard = (governs: boolean) => ({
   now: Number.NaN,
   target: Number.NaN,
   withheld: false,
-  reading: { exponent: 2, at: 1, count: 0, costs: new Float64Array(GUARD_SAMPLES) },
+  reading: { exponent: 2, at: 1, fresh: 0, count: 0, costs: new Float64Array(GUARD_SAMPLES) },
 })
 type ScaleGuard = ReturnType<typeof createScaleGuard>
 
-/** The guard at `rung`, its scale with it: a sixteenth of the fraction a rung, the floor at the
- *  last. Fields only: a frame boxes no number. */
+/** A GPU time the guard recorded (`scaleTick.ts` `guardFrame`): one more of its window, the times
+ *  since its last step, `GUARD_SAMPLES` at most. */
+export function guardTimed(g: ScaleGuard) {
+  if (g.reading.fresh < GUARD_SAMPLES) g.reading.fresh++
+}
+
+/**
+ * The guard at `rung`, its scale with it: a sixteenth of the fraction a rung, the floor at the
+ * last; its window begun again (`reading.fresh`): the times of the scale it left judge no step
+ * more, and the next waits for `LEAST_SAMPLES` since — where a step down at once on the middle of
+ * nine that still held the scale left stepped again three images on, the boss's frame from three
+ * sixteenths to the floor. Fields only: a frame boxes no number.
+ */
 function stepGuard(g: ScaleGuard, rung: number) {
   g.rung = rung
   g.scale = Math.max(g.floor, g.max * (1 - rung / RUNGS))
   g.asks = 0
+  g.reading.fresh = 0
 }
 
 /** The guard back at the default fraction, its reading's ask dropped: other bounds, or a timer
@@ -87,12 +100,12 @@ export function armGuard(
 }
 
 /**
- * The rung after the guard's reading — the middle of its newest times, brought to its scale
- * (`reading`), against the image's target (`target`), at `now`: where the middle time passes the
- * target, the fewest rungs below that hold it, the last at most, taken at once; where it holds it,
- * the most rungs above whose time holds it with `AIM_BAND` of it free, taken once its reading asked
- * them for `UP_MS`. Between the two a cost that sways moves nothing. Fewer than `LEAST_SAMPLES`
- * times judge nothing. Fields only: a frame boxes no number.
+ * The rung after the guard's reading — the middle of its newest times since its last step, brought
+ * to its scale (`reading`), against the image's target (`target`), at `now`: where the middle time
+ * passes the target, the fewest rungs below that hold it, the last at most, taken at once; where it
+ * holds it, the most rungs above whose time holds it with `AIM_BAND` of it free, taken once its
+ * reading asked them for `UP_MS`. Between the two a cost that sways moves nothing. Fewer than
+ * `LEAST_SAMPLES` times since the last step judge nothing. Fields only: a frame boxes no number.
  */
 export function judgeGuard(g: ScaleGuard) {
   const { reading: r, max, floor } = g

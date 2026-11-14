@@ -384,22 +384,38 @@ export function weighCosts(h: DynamicResolution, f: Fraction, into: CostReading)
 }
 
 /** What the newest times are read into (`newestCosts`): the power learnt as `weighCosts` learns
- *  it, the scale they are brought to (`at`), and those times ascending, the first `count` of
- *  `costs`, whose length is the most read. */
-type NewestCosts = { exponent: number; at: number; count: number; costs: Float64Array }
+ *  it, the scale they are brought to (`at`), the newest times its reader takes (`fresh`: those
+ *  since its last step), and those times ascending, the first `count` of `costs`, whose length is
+ *  the most read. */
+type NewestCosts = {
+  exponent: number
+  at: number
+  fresh: number
+  count: number
+  costs: Float64Array
+}
 
-/** The newest GPU times of the render scale's history, `into.costs.length` at most, each brought to
- *  the scale `into.at` by its scale's ratio to it to the power the history shows (`learnExponent`),
- *  into `into.costs` in ascending order, `into.count` of them: a frame's middle one is past a lone
- *  hitch, which a weighed mean carries for the whole ring. What the default fraction's guard is
- *  judged on (`scaleGuard.ts`). Fields only: a frame boxes no number. */
+/**
+ * The newest GPU times of the render scale's history, the `into.fresh` newest and
+ * `into.costs.length` at most, each brought to the scale `into.at` by its scale's ratio to it to
+ * the power the `into.costs.length` newest show (`learnExponent`), into `into.costs` in ascending
+ * order, `into.count` of them: a frame's middle one is past a lone hitch, which a weighed mean
+ * carries for the whole ring. The power is read where the times are, never over the whole ring:
+ * the scene's cost moves as well as the scale, and a ring that holds a scene's rise at one scale
+ * and a step under it reads the rise as the scale's — 2 ms of a light scene at the fraction, 31.5
+ * of the boss's frame there, then 20.8 three sixteenths down read a power of 0, every rung the same
+ * cost, and the guard stepped to its floor. Its newest nine — the times since the step and the last
+ * ones before it — read 2. What the default fraction's guard is judged on (`scaleGuard.ts`).
+ * Fields only: a frame boxes no number.
+ */
 export function newestCosts(h: DynamicResolution, f: Fraction, into: NewestCosts) {
   const size = Math.min(h.size, h.sizes[RENDER_SCALE]),
     from = RENDER_SCALE * h.capacity,
-    { costs } = into
-  learnExponent(h, f, size, into)
+    { costs } = into,
+    read = Math.min(size, into.fresh)
+  learnExponent(h, f, Math.min(size, costs.length), into)
   let n = 0
-  for (let back = 0; back < size && n < costs.length; back++) {
+  for (let back = 0; back < read && n < costs.length; back++) {
     const slot = (h.newest - back + h.capacity) % h.capacity,
       ms = h.gpuMs[from + slot],
       at = h.fractions[from + slot]

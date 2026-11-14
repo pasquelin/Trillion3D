@@ -9,9 +9,11 @@ temporal antialiasing rebuilds the image.
   stands. It is held while the frames show 30 images a second. Below, a guard
   (`scale/scaleGuard.ts`) lowers it by whole sixteenths of it — the fewest that bring the middle
   of the newest GPU times under 30 a second's target (its interval less the work the device runs
-  beside the image, a tenth of headroom off) —, as soon as that middle passes the target, before
-  an image is lost, and gives them back, in one step, four seconds after the cost left a tenth of
-  it free; the floor of `'auto'` is its least. 31.5 ms of image beside 6.9 ms of other work on a
+  beside the image, a tenth of headroom off), each brought to a rung by the power of the scale its
+  nine newest times go as —, as soon as that middle passes the target, before an image is lost,
+  and gives them back, in one step, four seconds after the cost left a tenth of it free; the floor
+  of `'auto'` is its least. A step begins its window again: the next judges the times since it
+  alone, five at least. 31.5 ms of image beside 6.9 ms of other work on a
   120 Hz display took five refreshes, 24 a second: three sixteenths down draw it in four, 30 a
   second, five images after the cost rose. While it holds the scale down, every image is timed and
   the frames are begun 30 a second's interval apart at the least, as the aim begins them below —
