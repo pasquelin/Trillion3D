@@ -18,9 +18,9 @@
  *
  * The hooks are the texts a views descent replaces: what is built once for a node before its tests,
  * the test of a node's subtree at the threshold, the test of a leaf too coarse, the test of a cell of
- * the placement tree, a leaf's request priority, and the resets of the lists the camera's cut alone
- * holds. The camera's texts are the program's as it was written: its module
- * does not change by a word.
+ * the placement tree, what a kept group hands its members, a leaf's request priority, and the resets
+ * of the lists the camera's cut alone holds. The camera's texts are the program's as it was written:
+ * its module does not change by a word.
  */
 export interface DescentShape {
   /** Whether an entry carries the index of its view (`descentView`). */
@@ -41,6 +41,11 @@ export interface DescentShape {
   /** The expression a cell of the placement tree is out of the view by, from its render-frame box
    *  `lo`..`hi` and, for a views descent that judges it by what it holds, the cell `t`. */
   readonly cellOutside: string
+  /** What a kept group of the placement tree hands the members it deposits, where the shape judges
+   *  each by its group's verdict before its test: the word their entries carry, an expression of the
+   *  group `t` (`groupWord`), and whether member `k` is tested, from that word `held` (`memberTested`).
+   *  None: every member deposited with no word and tested whole, as the camera's are. */
+  readonly members?: { readonly groupWord: string; readonly memberTested: string }
   /** The expression of a kept leaf's request priority word, from `node` and its placement `w`. */
   readonly priority: string
   /** The test a kept leaf asks for its pages by, from their `first`, their cluster records from

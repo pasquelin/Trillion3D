@@ -121,7 +121,7 @@ ${cameraCut(shape, 'entry keep: if(index==w&&tests&&w==0x7fffffffu){atomicOr(&ou
  // cell of the tree (\`placementTreeWgsl.ts\`).
  let opens=!tests&&index<cutView.nodeCount&&!(hasTree()&&index>=cutView.cellBase);
  if(lane!=0u&&!opens){return;}
- if(index>=cutView.nodeCount){testMember(dst,index-cutView.nodeCount);return;}
+ if(index>=cutView.nodeCount){testMember(dst,index-cutView.nodeCount${shape.members ? ',w' : ''});return;}
  if(hasTree()&&index>=cutView.cellBase){
   let t=index-cutView.cellBase;
   if(tests){testCell(dst,t);}else{openCell(dst,t);}
