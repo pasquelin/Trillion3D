@@ -26,6 +26,7 @@ function noiseDrawn(options: ScreenProbeOptions = {}) {
         occlusion: [2, 3, 0.3, 1],
         frames: [3, 0, 0, 0],
         trace: [1, 0, 0, 0],
+        projection: [1, 0, 0, 0],
       },
       occlusionOut: {},
       spOcclusionPixel: () => [11, 14],
