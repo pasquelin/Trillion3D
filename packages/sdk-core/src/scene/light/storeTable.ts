@@ -31,6 +31,7 @@ import {
 import { NO_LIGHT_RANGE_VIEW, type LightRangeView } from './drawRange.ts'
 import { createSunBlocks } from './sunBlocks.ts'
 import { validateSceneLight } from './validate.ts'
+import { lightRecordOf } from './lightRecord.ts'
 import { createLightKinds } from './kinds.ts'
 import { NO_CONTACT_SHADOW_VIEW, type ContactShadowView } from './contactShadowView.ts'
 import { NO_LIGHT_SHADOW_VIEW, type LightShadowView } from './shadowedBits.ts'
@@ -228,9 +229,10 @@ export function createLightTable(): LightTable {
   return table
 }
 
-/** Adds a light, and returns its slot. */
+/** Adds a light, and returns its slot. Its record is kept in the one shape of every light
+ *  (`lightRecordOf`), as a changed light's is. */
 export function addLight(table: LightTable, light: SceneLight) {
-  const validated = validateSceneLight(light)
+  const validated = lightRecordOf(validateSceneLight(light))
   if (table.indexOf.has(validated.id))
     throw new EngineError('DUPLICATE_SCENE_LIGHT', `light ${validated.id} already present`, {
       id: validated.id,
@@ -284,7 +286,7 @@ export function setLight(table: LightTable, id: string, patch: Partial<Omit<Scen
   const current = table.records.get(id)
   if (slot === undefined || !current)
     throw new EngineError('UNKNOWN_SCENE_LIGHT', `unknown light ${id}`, { id })
-  const merged = validateSceneLight({ ...current, ...patch, id })
+  const merged = lightRecordOf(validateSceneLight({ ...current, ...patch, id }))
   // A light reset identically is not a change: neither its revision nor the epoch
   // move, so the scheduler stales no shadow page and the held frame stays.
   if (sameSceneLight(current, merged)) {
