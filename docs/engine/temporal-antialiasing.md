@@ -129,7 +129,7 @@ stays:
   analysis rejects is taken as fast as before;
 - the validity: one whole history at most, as the hold and the next image read it;
 - the kernel and its weights: a still pixel converges to the same mean (`stillSettles.test.ts`: a
-  wire 0.6 of a pixel wide moves under a third as much an image, its mean within 4 % of its
+  wire 0.6 of a pixel wide moves under two fifths as much an image, its mean within 4 % of its
   contrast).
 
 It costs a few operations a pixel. A change the analysis does not reject — under its clamp error,
