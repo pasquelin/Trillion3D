@@ -62,14 +62,23 @@ export function createVsmFrameState(
   }
 }
 
-/** The frame's light ids (`dropRemovedLights`), emptied at each call. */
-const present = new Set<string>()
+/** The frame's light ids (`dropRemovedLights`), written again at each call: each id with the call it was last named in. */
+const present = new Map<string, number>()
+let presentCall = 0
+/** Whether `id` is none of the frame's lights: a function of the module's, no closure made at each call. */
+const absent = (id: string) => present.get(id) !== presentCall
 
 /** Removed lights: the cache drops the entries of the lights `lights` no longer holds. A light that
  *  changed invalidates its own entry, by its cache key (`VsmLightCache.updateLocal`,
  *  `updateClipmap`). */
 export function dropRemovedLights(state: VsmFrameState, lights: readonly VsmFrameLight[]) {
-  present.clear()
-  for (const { light } of lights) present.add(light.id)
-  state.cache.dropRemovedLights((id) => !present.has(id))
+  presentCall = (presentCall + 1) | 0
+  for (let k = 0; k < lights.length; k++) present.set(lights[k].light.id, presentCall)
+  state.cache.dropRemovedLights(absent)
+  present.forEach(forgetAbsent)
+}
+
+/** An id the last call did not name, gone from `present`. */
+function forgetAbsent(call: number, id: string) {
+  if (call !== presentCall) present.delete(id)
 }
