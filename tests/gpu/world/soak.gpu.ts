@@ -23,8 +23,10 @@ import {
 } from '../../kit/device/enginePageProof.ts'
 import type { Phase, Reading, Soak } from './soakPage.ts'
 
-/** The heap a phase may grow by: four times the spread of the heap read back to back, collected,
- *  at its start — a move of that size is the collector's, not the code's —, and no less than
+/** The heap's objects a phase may grow by, compiled code left out (`heapBytes`: the JIT tiering a
+ *  function up grows the heap with no object kept): four times the spread of the objects read back
+ *  to back, collected, at its start — a move of that size is the collector's, not the code's —,
+ *  and no less than
  *  32 KB for a phase whose reads did not move at all: under a third of what the `closure` mutant
  *  keeps over the play (1800 closures, some 60 bytes each with their context), a leak of 18 bytes
  *  a frame caught. */
@@ -32,7 +34,7 @@ const NOISE_TIMES = 4
 const HEAP_FLOOR = 32 << 10
 /** How much slower the play's last turn may draw than its first, at the 95th percentile. */
 const SLOWER = 1.1
-/** The run's bound: its phases take about three minutes. */
+/** The run's bound: its phases take about five minutes, the eleven hides two of them. */
 const WITHIN_MS = 10 * 60_000
 
 /** The heap `phase` may grow by (`NOISE_TIMES`, `HEAP_FLOOR`). */
@@ -60,8 +62,11 @@ function told({ phases, p95, hidden, widths, mutant }: Soak) {
     phases: phases.map((phase) => {
       const { name, noise, cycles, start, end } = phase
       return {
-        ...{ name, noise, bound: heapBound(phase), heap: end.heap - start.heap },
-        cycles: cycles.map((heap) => heap - start.heap),
+        ...{ name, noise, bound: heapBound(phase), objects: end.objects - start.objects },
+        heap: end.heap - start.heap,
+        cycles: cycles.map(({ objects }) => objects - start.objects),
+        cyclesHeap: cycles.map(({ heap }) => heap - start.heap),
+        reached: end.reached,
         ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
         ...{ kinds: moved(start.kinds, end.kinds), labels: moved(start.labels, end.labels) },
         ...{ live: total(start), backlog: end.backlog },
@@ -71,8 +76,8 @@ function told({ phases, p95, hidden, widths, mutant }: Soak) {
   }
 }
 
-/** `phase` ends as it began: its live resources, its ledger, its retire list and, within its
- *  bound, its heap. */
+/** `phase` ends as it began: its live resources, its ledger, its retire list, nothing it destroyed
+ *  still reached and, within its bound, its heap's objects. */
 function assertSteady(phase: Phase) {
   const { name, start, end } = phase
   const labels = JSON.stringify(moved(start.labels, end.labels))
@@ -86,8 +91,10 @@ function assertSteady(phase: Phase) {
     start.backlog.orphaned,
     `${name}: a session's encoder orphaned`,
   )
-  const grown = end.heap - start.heap
-  assert.ok(grown <= heapBound(phase), `${name}: the heap grew ${grown} bytes, past its bound`)
+  assert.deepEqual(end.reached, {}, `${name}: destroyed, still reached once the collector ran`)
+  const grown = end.objects - start.objects
+  const bound = heapBound(phase)
+  assert.ok(grown <= bound, `${name}: the heap's objects grew ${grown} bytes, past ${bound}`)
 }
 
 test(
