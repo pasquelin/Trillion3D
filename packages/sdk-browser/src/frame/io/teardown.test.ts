@@ -18,11 +18,19 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
+import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
+import { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 
 installGpuGlobals()
 
-/** A session of the quad scene on `device`, prepared and drawn `frames` times. */
-async function drawnSession(device: GPUDevice, frames: number) {
+/** A session of the quad scene on `device`, `context` over its own, prepared and drawn `frames`
+ *  times. */
+async function drawnSession(
+  device: GPUDevice,
+  frames: number,
+  context: Partial<EngineContext> = {},
+) {
   const scene = quadScene()
   const rt = createWebgpuPagesRuntime({
     textureCaches: createTextureCaches(createPageCache()),
@@ -31,6 +39,7 @@ async function drawnSession(device: GPUDevice, frames: number) {
     gpuDevice: device,
     maxResidentPages: 2,
     viewport: [64, 64],
+    ...context,
   })
   await prepareWebgpuBackend(rt, device)
   for (let k = 0; k < frames; k++) {
@@ -92,6 +101,27 @@ test('a session drawn then torn down leaves nothing its teardown forgot', async 
   tenure()
   const forgotten = ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label))
   assert.deepEqual(forgotten, [])
+  scene.geometry.dispose()
+  scene.material.dispose()
+})
+
+// Behaviour: a session whose image goes through a bloom (`EffectChain`) leaves nothing its teardown
+// forgot either: the bloom's composite gives its look back with the bloom (`createComposite`'s
+// `release`), where the uniform it blends the glow by stayed for the handle's sweep at every close.
+test('a session drawn through a bloom then torn down leaves nothing its teardown forgot', async () => {
+  const gpu = fakeDevice({ limits: SHADOW_LIMITS })
+  const ledger = installGpuDeviceLedger(gpu.device)
+  const tenure = holdDeviceTenure(gpu.device)
+  const effects = new EffectChain()
+  effects.add(new Bloom())
+  const { rt, scene } = await drawnSession(gpu.device, 8, { effects })
+  assert.ok('Trillion3D bloom' in ledger.snapshot().byLabel, 'the bloom drew')
+  await disposeWebgpuPages(rt)
+  tenure()
+  assert.deepEqual(
+    ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label)),
+    [],
+  )
   scene.geometry.dispose()
   scene.material.dispose()
 })

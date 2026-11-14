@@ -3,7 +3,8 @@ import type { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
-import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
+import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { BLOOM_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { fullscreenDraw } from '../filters/fullscreenDraw.ts'
 import { createBloomPrograms } from './bloom/bloomPrograms.ts'
@@ -24,22 +25,24 @@ function putLook(words: Float32Array, at: number, on: boolean, rgb: readonly num
 
 /** The composite of a glow into the image the next pass reads: the glow times the dirt the mask
  *  shows and the image times what the glow left it, as `blend` says, summed. Its groups over the image, the glow and the mask, the images the input
- *  alternates between each keeping theirs. */
+ *  alternates between each keeping theirs. Its look, made at the first `draw`, goes with the bloom (`release`). */
 function createComposite(device: GPUDevice, programs: BloomPrograms) {
-  const draw = fullscreenDraw(BLOOM_PASS)
-  const look = uniformBlock(device, BLOOM_PASS, BLOOM_LOOK_BYTES)
+  const paint = fullscreenDraw(BLOOM_PASS)
+  let look: UniformBlock | undefined
   const inputs = createWebgpuBindIdentity(4),
     groups: GPUBindGroup[] = []
-  return (
+  const draw = (
     encoder: GPUCommandEncoder,
     input: GPUTextureView,
     blend: FusedBlend,
     output: GPUTextureView,
   ) => {
+    look ??= uniformBlock(device, BLOOM_PASS, BLOOM_LOOK_BYTES)
     const mask = blend.mask ?? programs.filters.empty
     inputs.next[0] = input
     inputs.next[1] = blend.glow
     inputs.next[2] = mask
+    inputs.next[3] = look.buffer
     if (inputs.moved())
       groups[inputs.slot] = device.createBindGroup({
         layout: programs.compositeLayout,
@@ -54,7 +57,18 @@ function createComposite(device: GPUDevice, programs: BloomPrograms) {
     putLook(look.words.f, BLOOM_LOOK.at.keep, blend.keeps, blend.keep)
     putLook(look.words.f, BLOOM_LOOK.at.dirt, blend.mask !== undefined, blend.factor)
     look.send()
-    draw(encoder, output, programs.composite, groups[inputs.slot])
+    paint(encoder, output, programs.composite, groups[inputs.slot])
+  }
+  return {
+    draw,
+    /** The look retired — the image being encoded may still name it — with the groups over it:
+     *  a bloom drawn again makes another. */
+    release() {
+      if (look) retire(device, look.buffer)
+      look = undefined
+      groups.length = 0
+      inputs.clear()
+    },
   }
 }
 
@@ -147,6 +161,7 @@ export async function createWebgpuBloom(
     sets.length = blends.length = 0
     blend = undefined
     targets.dispose()
+    composite.release()
   }
   return joined({
     /** The compile of a convolution's transform the frame asked for while it drew: the image drawn
@@ -186,7 +201,7 @@ export async function createWebgpuBloom(
         blend = made
         return drawn
       }
-      composite(encoder, input, made, output)
+      composite.draw(encoder, input, made, output)
       return drawn + 1
     },
     dispose: release,
