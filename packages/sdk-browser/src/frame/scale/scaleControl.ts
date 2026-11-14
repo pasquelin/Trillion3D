@@ -98,6 +98,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   get holdsSubmits() {
     return cap.pace.late
   },
+  get rising() {
+    return cap.pace.trend.slope > 0
+  },
 })
 
 /**
@@ -155,7 +158,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
  * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `holdsSubmits`, whether its
  * images go a refresh later (`late`), each frame drawn before the last image's slot holding its
- * submit till it (`../loop/slot.ts` `sendImage`); `flight`, when each main image
+ * submit till it (`../loop/slot.ts` `sendImage`); `rising`, whether the pace reads its frames'
+ * costs rising (`../framePace.ts` `Trend.slope`), the frames begun before it first does shown as
+ * the costs before the rise read; `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
  * (`../framePace.ts` `createFlight`).
  */
