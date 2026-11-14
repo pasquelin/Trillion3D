@@ -256,16 +256,11 @@ export class VsmLightCache {
     this.mapId = next
   }
 
-  /** Invalidates the entry for a changed key, a frame drawn `uncached` — every frame of a setup
-   *  whose maps keep nothing (`keepsNothing`) — or a cover turned on or off; a cached <-> uncached
-   *  transition invalidates too. */
-  private updateCommon(
-    keyChanged: boolean,
-    uncached: boolean,
-    keepsNothing: boolean,
-    useCover: boolean,
-  ) {
-    if (uncached || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
+  /** Invalidates the entry for a changed key, every frame of a setup whose maps keep nothing
+   *  (`keepsNothing`, drawn uncached) or a cover turned on or off; a cached <-> uncached transition
+   *  invalidates too. */
+  private updateCommon(keyChanged: boolean, keepsNothing: boolean, useCover: boolean) {
+    if (keepsNothing || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
     this.keepsNothing = keepsNothing
     this.useCover = useCover
     // An invalidated light renders the next frame uncached; uncached <-> cached transitions invalidate.
@@ -276,15 +271,15 @@ export class VsmLightCache {
     }
   }
 
-  /** Updates a clipmap's cache entry: a changed key invalidates it, as a frame drawn `uncached`
-   *  does; `keepsNothing` whether its setup draws it so on every frame. */
-  updateClipmap(key: VsmSunCacheKey, uncached: boolean, keepsNothing: boolean, useCover: boolean) {
+  /** Updates a clipmap's cache entry: a changed key invalidates it, as a frame that `moved` what its
+   *  kept maps show does; `keepsNothing` whether its setup draws it uncached on every frame. */
+  updateClipmap(key: VsmSunCacheKey, moved: boolean, keepsNothing: boolean, useCover: boolean) {
     const k = this.clipmapCacheKey
     const changed =
       !sameValues(key.lightDirection, k.lightDirection) ||
       key.firstLevel !== k.firstLevel ||
       !sameValues(key.shadow, k.shadow)
-    this.updateCommon(changed, uncached, keepsNothing, useCover)
+    this.updateCommon(changed || moved, keepsNothing, useCover)
     if (changed) {
       copyInto(k.lightDirection, key.lightDirection)
       k.firstLevel = key.firstLevel
@@ -297,7 +292,7 @@ export class VsmLightCache {
    *  the light is, `vsmDistantOf`) invalidates it. */
   updateLocal(poseChanged: boolean, distant: boolean, forceInvalidate: boolean, useCover: boolean) {
     const keyChanged = poseChanged || distant !== this.wasDistant
-    this.updateCommon(keyChanged, forceInvalidate, forceInvalidate, useCover)
+    this.updateCommon(keyChanged, forceInvalidate, useCover)
     this.wasDistant = distant
   }
 }
