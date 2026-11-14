@@ -199,7 +199,7 @@ export function encodeFieldShadowSuns(
   if (maskHeld && !waterWantsField(rt)) return
   const hiz = rt.vis.gpuHiz?.depth()
   const lightView = reflectionLightView(rt)
-  const count = cascadeSuns(frame, shadows, suns)
+  const count = wantedCascadeSuns(frame, shadows, suns)
   // An image without a cascade keeps the view's lists: `idleFieldShadow` lets them go after its delay.
   if (!count || !hiz || !lightView || !rt.gpu.reflection) return
   const mine = fieldViewOf(rt.gpu, device)
@@ -231,7 +231,7 @@ export function encodeFieldShadowSuns(
 
 /** How many of the frame's first `suns` suns the cascade runs for (`cascadeRun`): none where the shadows are virtual, the field's
  *  shadowing is off, the view is orthographic or the scene has no mesh with a field. */
-function cascadeSuns(frame: VsmFrame, shadows: ShadowValues, suns: number) {
+function wantedCascadeSuns(frame: VsmFrame, shadows: ShadowValues, suns: number) {
   const objects = frame.rt.distanceFields?.scene?.meshes
   const wanted =
     !shadows.shadowVirtualEnable &&
