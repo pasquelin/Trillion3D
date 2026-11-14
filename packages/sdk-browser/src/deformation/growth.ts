@@ -80,13 +80,15 @@ export function rebindDeformedWorlds(
 
 /**
  * The pool's tail drawn again for the records and the float-pool blocks of the session, once these
- * exist. Fails the device when it refuses the room: the host opens the session again, as it does
- * for any refusal of the device.
+ * exist — `whole`, even where neither grew: a compaction of the ranks moved the records and let
+ * blocks go (`deformationRanks.ts`), and the rows, the placements' records and the transparent
+ * spans are pointed at where they lie now (`followPoolGrowth`). Fails the device when it refuses the
+ * room: the host opens the session again, as it does for any refusal of the device.
  */
-export function placeDeformation(rt: WebgpuPagesRuntime) {
+export function placeDeformation(rt: WebgpuPagesRuntime, whole = false) {
   const { vis } = rt
   if (!vis.extendGeometry) return
   const pooledRows = vis.deformationCode?.pooledDeformationRows
-  if (!vis.extendGeometry([], pooledRows))
+  if (!vis.extendGeometry([], pooledRows, whole))
     markWebgpuLost(rt, { reason: 'geometry-pool', message: 'GEOMETRY_POOL_DEVICE_LIMIT' })
 }

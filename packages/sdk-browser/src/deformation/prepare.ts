@@ -9,6 +9,7 @@ import { assignDeformationOutputs, followPooledBlocks } from './outputs.ts'
 import { followBlendScene } from '../blend/resources.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
+import { holdDeformationRanks } from './deformationRanks.ts'
 
 /**
  * A growth of the float pool (`prepareWebgpuGeometry`'s `grown`): its wider buffers and the
@@ -72,6 +73,7 @@ export async function prepareDeformationGeometry(rt: WebgpuPagesRuntime, device:
   // blocks the placements playing a track share among them, kept by the session —, then the
   // records, which take each root's own results as it joins.
   vis.deformation = createSessionDeformation()
+  holdDeformationRanks(rt)
   setup.deformationBlocks.length = 0
   appendAll(
     setup.deformationBlocks,

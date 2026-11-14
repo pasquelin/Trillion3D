@@ -1,8 +1,15 @@
 /**
  * THE STORE OF A SESSION'S DEFORMATION RECORDS (`frame.ts`): the arrays and the block they lie in
- * (`deformationRecords`), and the joining of placements behind the ones held (`appendRecords`).
+ * (`deformationRecords`), the joining of placements behind the ones held (`appendRecords`), and a
+ * compaction of them (`renumberRecords`).
  */
 import { resized } from '../../../math/src/sequence/resized.ts'
+import {
+  compactList,
+  compactRuns,
+  renumberRanks,
+  type Renumbering,
+} from '../placement/ranks/rankMap.ts'
 import { createWaveHeld, type WaveHeld } from './waveFrame.ts'
 import { createSkinPalettes } from './skinPalettes.ts'
 import type { Deformed } from './frame.ts'
@@ -94,6 +101,45 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
   })
   r.skins.append(entries)
   return first
+}
+
+/**
+ * The placements `entries` keeps (`../placement/ranks/rankMap.ts`), at their places: each record
+ * moved down the block to the end of those before it, its floats as they were — this frame's and
+ * the last one's, its head —, so a record that stays is written on from its last pose, never cold;
+ * the room the ones let go leave zeroed past them, as room no record wrote, and the block keeps its
+ * length, which the float pool's tail is laid out by. Every table by placement follows them: what
+ * each was written for, its layout, reach, flags and waves, the walk (`Records.recorded`), the skin
+ * palettes' inputs. O(placements + the floats kept), once a compaction.
+ */
+export function renumberRecords(r: Records, entries: Renumbering) {
+  const held = r.placed.length
+  let floats = 0
+  // In the block's order: a record only ever moves down, over room already read.
+  for (let old = 0; old < held; old++) {
+    const now = entries.of(old),
+      base = r.bases[old],
+      layout = r.layouts[old]
+    if (now < 0) continue
+    r.bases[now] = base && layout ? floats + 1 : 0
+    if (!base || !layout) continue
+    if (base - 1 !== floats) r.block.copyWithin(floats, base - 1, base - 1 + layout.floats)
+    floats += layout.floats
+  }
+  r.block.fill(0, floats, r.floats)
+  r.floats = floats
+  r.bases.fill(0, entries.kept, held)
+  for (const table of [r.reach, r.moving, r.dirty, r.known]) {
+    compactRuns(table, entries)
+    table.fill(0, entries.kept, held)
+  }
+  compactList(r.placed, entries)
+  compactList(r.layouts, entries)
+  compactList(r.waveHeld, entries)
+  compactList(r.owners, entries)
+  r.recorded.length = renumberRanks(r.recorded, entries)
+  r.skins.renumber(entries)
+  r.knownFor = -1
 }
 
 /**
