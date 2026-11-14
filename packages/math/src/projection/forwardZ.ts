@@ -16,6 +16,16 @@ export interface ForwardPerspective {
   far: number
 }
 
+/** A perspective's terms as a record its caller keeps and writes again: an instance of its own
+ *  shape. An object written `{ scale, … }` shares the shape of every object whose first field is
+ *  `scale` — a view's holds its scale control there —, its `scale` then held as any value, and
+ *  each number written into it boxed. */
+export class ForwardPerspectiveTerms implements ForwardPerspective {
+  scale = 0
+  near = 0
+  far = 0
+}
+
 /** The terms of an orthographic projection down +z: its half extents and its depth's scale and
  *  offset. */
 export interface ForwardOrthographic {
