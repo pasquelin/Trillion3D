@@ -146,7 +146,7 @@ async function settle(world: World, canvas: HTMLCanvasElement) {
  *  `hero`'s pose and matrices, the local lights' shadow mask the frame left (`readWorld`), none of no size under a cut
  *  of the room spot's shadow (`cut.roomShadow`, no lamp then draws a local shadow); with `late`, the world drawn on
  *  for `LATE_IMAGES` images past its hold (a reader that draws a still view, `drawStill`: every history the image reads
- *  runs on as in a view that moves), and its image read once it holds again. */
+ *  runs on as in a view that moves), and its image and local lights' shadow mask read once it holds again. */
 async function settleCase(
   world: World,
   canvas: HTMLCanvasElement,
@@ -166,7 +166,9 @@ async function settleCase(
     } finally {
       drawing.close()
     }
-    return { image, tail, read, late: (await settle(world, canvas)).image }
+    const again = (await settle(world, canvas)).image
+    const lateMasks = await maskOf(sessionOf(world).gpuDevice!, cut.roomShadow !== false)
+    return { image, tail, read, late: again, lateMasks }
   } finally {
     why.close()
   }
@@ -248,6 +250,7 @@ export async function run(): Promise<Reading> {
   // Each world as its view held, against the fresh lamp's.
   const read = (way: Way | 'fresh') => cases[way]!.read
   const fresh = read('fresh')
+  const movedApart = (way: Way) => masksApart(read('mixer').masks, read(way).masks)
   const reading: Reading = {
     errors: [],
     finalPose: trajectory[trajectory.length - 1],
@@ -263,6 +266,7 @@ export async function run(): Promise<Reading> {
       script: masksApart(read('script').masks, fresh.masks),
       jump: masksApart(read('jump').masks, fresh.masks),
     },
+    movedMasks: { script: movedApart('script'), jump: movedApart('jump') },
     atRead: {
       mixer: atReadOf(read('mixer'), fresh),
       script: atReadOf(read('script'), fresh),
