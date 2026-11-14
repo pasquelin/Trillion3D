@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { historyColorWgsl, taaResolveShader } from './resolveWgsl.ts'
+import { historyColorText, taaResolveShader } from './resolveWgsl.ts'
 import { TAA_BINDINGS, TAA_VIEW_BYTES } from './bindingsWgsl.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
@@ -210,7 +210,7 @@ test('the colour history is rounded into its format and cut to its bits in 32 bi
       const colour = precision.S
         ? 'vec3f(blended.rgb)*(wh*blendScale)+vec3f(filtered.rgb)*(wc*blendScale)'
         : 'color.rgb'
-      const stored = historyColorWgsl(colour, 'random', format, precision)
+      const stored = historyColorText(colour, 'random', format, precision)
       const where = `${format} in ${precision.F}`
       assert.ok(stored.startsWith(`${precision.V3}(clamp(cutToFloat(ditherFloat(${colour},random,`))
       assert.ok(stored.includes(`),${MASKS[format]}),vec3f(0.0),`), where)
@@ -242,7 +242,7 @@ test('the colour a 16-bit history update hands its store is one, whether the dev
   const b = builtins as unknown as Record<string, (...values: unknown[]) => unknown>
   for (const format of STORED_FORMATS) {
     const program = wgslProgram(
-      `fn stored(c:vec3f,e:f32)->vec3h{return ${historyColorWgsl('c', 'e', format, HALF_PRECISION)};}`,
+      `fn stored(c:vec3f,e:f32)->vec3h{return ${historyColorText('c', 'e', format, HALF_PRECISION)};}`,
       [DITHER_INTO_FLOAT_WGSL],
     )
     const storedBy = (toHalf: (value: number) => number) =>

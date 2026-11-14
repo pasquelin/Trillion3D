@@ -34,7 +34,7 @@ const DEPTH_FADE_METRES = 1
 
 /** The pass's bindings, a shape's record in and out, and the vertex stages of the three kinds,
  *  each its mesh deformed to the light's reach. */
-const LIGHT_SHAPE_VERTEX_WGSL = `@group(0) @binding(${LIGHT_SHAPE_BINDINGS.view}) var<uniform> view:View;
+const LIGHT_SHAPE_VERTEX_TEXT = `@group(0) @binding(${LIGHT_SHAPE_BINDINGS.view}) var<uniform> view:View;
 @group(0) @binding(${LIGHT_SHAPE_BINDINGS.depth}) var sceneDepth:texture_depth_2d;
 struct Fade{viewProjection:mat4x4f,toggle:vec4f,figures:vec4f,}
 @group(0) @binding(${LIGHT_SHAPE_BINDINGS.fade}) var<uniform> fade:Fade;
@@ -89,7 +89,7 @@ fn safeNormalize(v:vec3f)->vec3f{
 
 /** The fragment stage: the light's hue from its rank, at the opacity of the switch's fade and of
  *  the depth behind it. */
-const LIGHT_SHAPE_COLOUR_WGSL = `@fragment fn ${LIGHT_SHAPE_FRAGMENT}(@builtin(position) pixel:vec4f,@location(0) @interpolate(flat) rank:u32)->@location(0) vec4f{
+const LIGHT_SHAPE_COLOUR_TEXT = `@fragment fn ${LIGHT_SHAPE_FRAGMENT}(@builtin(position) pixel:vec4f,@location(0) @interpolate(flat) rank:u32)->@location(0) vec4f{
  let random=f32(mixWord(rank))*2.3283064365386963e-10;
  let P=worldAt(pixel.xy,pixel.z);
  // The distance in centimetres, as the delay's range is.
@@ -108,7 +108,7 @@ const LIGHT_SHAPE_COLOUR_WGSL = `@fragment fn ${LIGHT_SHAPE_FRAGMENT}(@builtin(p
 }`
 
 export const lightShapeShader = () =>
-  wgslProgram(LIGHT_SHAPE_VERTEX_WGSL + LIGHT_SHAPE_COLOUR_WGSL, [
+  wgslProgram(LIGHT_SHAPE_VERTEX_TEXT + LIGHT_SHAPE_COLOUR_TEXT, [
     VIEW_WGSL,
     WORLD_AT_WGSL,
     frameAround,
