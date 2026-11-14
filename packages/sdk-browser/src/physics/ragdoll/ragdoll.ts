@@ -47,7 +47,7 @@ import { bindAsset } from './ragdollBind.ts'
 import { frozenCopy } from './ragdollFrozen.ts'
 import { createGetUp, pageRise } from './ragdollGetUp.ts'
 import { apartOf, frameOnAnimation, measuresOf } from './ragdollMake.ts'
-import { bitAt, partsOf, resolvedOf, type PartControl } from './ragdollParts.ts'
+import { bitAt, LASTING, partsOf, resolvedOf, type PartControl } from './ragdollParts.ts'
 import { performBehaviour, ragdollIs, SETTLED, showBehaviour } from './ragdollPerform.ts'
 import type { RagdollPose } from './ragdollPose.ts'
 import { ReachControl } from './ragdollReach.ts'
@@ -376,8 +376,11 @@ export class RagdollHandle implements Ragdoll {
   get measures() {
     return this._measures ?? measuresOf(this)
   }
+  // Given back to the animation, it reads as the animation holds it at once — but what lasts for its
+  // rig's life —: what its bodies told is kept, told no more, for a mode set back before a frame
+  // sends `'animated'` (`frameMade` clears it then).
   get gripping() {
-    return this._gripping
+    return this.#mode !== 'animated' && this._gripping
   }
   get fallen() {
     return this.is('fallen')
@@ -392,7 +395,8 @@ export class RagdollHandle implements Ragdoll {
     // A recovery asked of a made ragdoll begins at its next frame: it is on its way already.
     const recovering = this._recovering || (!!this._session && !!this._recover)
     // Asked what may wake it, it is settled no more until the simulation answers.
-    const status = this._woken ? this._status & ~SETTLED : this._status
+    const kept = this.#mode === 'animated' ? this._status & LASTING : this._status
+    const status = this._woken ? kept & ~SETTLED : kept
     return ragdollIs(status, this.#mode, state, recovering)
   }
   perform(id: RagdollBehaviourId, params?: RagdollPerformParams) {

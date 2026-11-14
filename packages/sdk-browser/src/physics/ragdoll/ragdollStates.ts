@@ -53,7 +53,11 @@ export function createRagdollStates(capacity: number, ids: { of(id: number): Mad
     // A record of a ragdoll the page gave back to the animation since, nothing to draw — but one
     // with a part torn off, which lies where it went in every mode.
     if (!m || (m.mode === RAGDOLL_MODE.animated && !words[at + 4])) return false
-    m.ragdoll._told(words[at + 2], words[at + 3], words[at + 4], heard)
+    // Given back to the animation on the page, a record its bodies wrote before the module took the
+    // mode changes none of its states: a bit that rose meanwhile is told by the next record after
+    // a mode set back first, never once `'animated'` is sent.
+    if (m.mode === RAGDOLL_MODE.animated || m.ragdoll.mode !== 'animated')
+      m.ragdoll._told(words[at + 2], words[at + 3], words[at + 4], heard)
     const key = keyOf(m),
       kept = earlier && keptBefore(words[at], befores![at]) ? earlier : null
     if (!steps2.recordAt(key, m, floats, at + RAGDOLL_STATE_WORDS, kept, byKey[key] !== m))

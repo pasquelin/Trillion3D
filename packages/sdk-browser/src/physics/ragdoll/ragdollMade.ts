@@ -21,7 +21,6 @@ import {
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_MODE,
-  RAGDOLL_STATUS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import {
   RAGDOLL_TUNING_COUNT,
@@ -29,7 +28,7 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { getUpFrame } from './ragdollGetUp.ts'
-import { bitAt, POSE_TURNS } from './ragdollParts.ts'
+import { bitAt, LASTING, POSE_TURNS } from './ragdollParts.ts'
 import { createReachSent, type ReachSent } from './ragdollReach.ts'
 import { writeStrikes } from './ragdollStrikes.ts'
 import type { RagdollPose } from './ragdollPose.ts'
@@ -138,9 +137,6 @@ export function createMade(
 const EVERY_TYPE = [0xffffffff, 0xffffffff] as const
 /** The words a RAGDOLL_COLLISION write sets itself before the head's own: `op, id, part count`. */
 const COMMAND_WORDS = 3
-/** The status bits that last for a rig's life whatever its mode: a part torn off, a joint broken
- *  until the tuning makes it whole. */
-const LASTING = RAGDOLL_STATUS.torn | RAGDOLL_STATUS.broken
 
 /** `words`, a ragdoll's RAGDOLL_COLLISION, as its make leaves it: every part of `filter` (RAGDOLL's),
  *  its parts kept apart as made, every moving body's blow a hit, none written as an event. */
