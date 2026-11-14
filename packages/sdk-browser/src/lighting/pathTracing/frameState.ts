@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { viewState } from '../../frame/backend/state/viewState.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
@@ -8,7 +9,7 @@ import type { PathTracingGpu } from './gpuState.ts'
 import { releasePathTracingRays } from './ownRays.ts'
 import type { PathTracingCounters, PathTracingRun } from './restart.ts'
 
-/** What the path tracer keeps of a runtime between images. */
+/** What the path tracer keeps of a view between images. */
 export interface PathTracingState {
   gpu?: PathTracingGpu
   gpuKey: string
@@ -44,13 +45,20 @@ export interface PathTracingState {
   denoise: DenoiseState
 }
 
-const states = new WeakMap<WebgpuPagesRuntime, PathTracingState>()
+/** Each view's tracer (`viewState`): every view a session draws — the main one, those added beside
+ *  it — accumulates its own image from its own camera, where one tracer for the session restarted
+ *  at each image of two views apart and neither ever converged. Its memory and its denoiser's
+ *  history go with the view. */
+const states = viewState<PathTracingState>((held) => {
+  held.gpu?.destroy()
+  releaseDenoise(held.denoise)
+})
 
 function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
-  let state = states.get(rt)
+  let state = states.get(rt.gpu)
   if (!state)
     states.set(
-      rt,
+      rt.gpu,
       (state = {
         gpuKey: '',
         bytes: 0,
@@ -68,7 +76,7 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
   return state
 }
 
-/** The state of `rt`'s path tracer on `device`: resources made on another device are of no use to this one, and are given back. */
+/** The state of the drawn view's path tracer on `device`: resources made on another device are of no use to this one, and are given back. */
 export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = stateOf(rt)
   if (state.gpu && state.gpu.device !== device) {
@@ -84,15 +92,12 @@ export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /** Whether a quiet view is drawn again for the path tracer: it has samples left to gather or a denoiser to run, or has yet to draw its first image. */
 export function pathTracingAccumulating(rt: WebgpuPagesRuntime) {
   if (!pathTracingOn(rt)) return false
-  const state = states.get(rt)
+  const state = states.get(rt.gpu)
   return !state?.run || state.accumulating
 }
 
-/** Lets the path tracer's resources go, its own scene trace among them: the view is no more drawn by it. */
+/** Lets the drawn view's tracer go, and the tracer's own scene trace: the view is no more drawn by it. */
 export function releasePathTracing(rt: WebgpuPagesRuntime) {
-  const held = states.get(rt)
-  held?.gpu?.destroy()
-  if (held) releaseDenoise(held.denoise)
-  states.delete(rt)
+  states.release(rt.gpu)
   releasePathTracingRays(rt)
 }
