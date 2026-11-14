@@ -9,6 +9,7 @@ import {
   translucentCastersOf,
   type TranslucentCaster,
 } from './objectShadowFeed.ts'
+import { renumberHeld, renumberingOf } from '../../../placement/ranks/rankMap.ts'
 
 const identity = () => {
   const e = new Float64Array(16)
@@ -140,5 +141,32 @@ test('a node a class move gave another generation casts once, by the root and th
     casters.map(({ rank }) => rank),
     [0],
     'its pane asks again: one caster, the root drawn',
+  )
+})
+
+test('a compaction of the ranks has the casters found again, each at its root’s new rank', () => {
+  const node = new Object3D()
+  node.castShadow = true
+  node.castVolumetricTranslucentShadow = true
+  const box = [-1, -1, -1, 1, 1, 1]
+  const other = () => ({ localBox: box, pages: [{ drawSource: { node: new Object3D() } }] })
+  const roots = [other(), { localBox: box, pages: [{ drawSource: { node } }] }]
+  const layout = { selectionRoots: roots }
+  const rt = { layout, blendState: { blendGpu: [] } } as never
+  assert.deepEqual(
+    translucentCastersOf(rt, true).map(({ rank }) => rank),
+    [1],
+  )
+  // The first root let go: heard while its rank stands, then the list compacted in place, and a root
+  // joining behind brings it back to the same count (`compactSession`).
+  const none = renumberingOf(0, () => true)
+  renumberHeld(layout, { roots: renumberingOf(2, (old) => old === 1), packed: none, items: none })
+  roots.splice(0, 1)
+  roots.push(other())
+  const casters = translucentCastersOf(rt, true)
+  assert.deepEqual(
+    casters.map(({ rank, node: cast }) => [rank, cast === node]),
+    [[0, true]],
+    'its root at its new rank',
   )
 })
