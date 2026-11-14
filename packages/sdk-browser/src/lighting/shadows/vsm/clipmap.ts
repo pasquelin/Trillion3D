@@ -216,6 +216,7 @@ const direction: [number, number, number] = [0, 0, 0],
   eyeInLight = new Float64Array(3),
   originScratch = new Float64Array(3),
   swc = new Float64Array(3),
+  corner = new Float64Array(2),
   entryCell: [number, number] = [0, 0]
 
 /** The clipmap `cacheEntry` keeps, made with it. */
@@ -362,14 +363,14 @@ function projectLevel(
   return cullingEnd
 }
 
-/** The level's corner snapped to whole steps of `snapCm` under the eye, its offset from the last level's written into `level`, and its world centre in `swc`. */
+/** The level's corner snapped to whole steps of `snapCm` under the eye, into `corner`, its offset from the last level's written into `level`, and its world centre in `swc`. */
 function snapLevel(level: VsmClipmap['levels'][number], snapCm: number) {
   const csx = Math.floor(eyeInLight[0] / snapCm + 0.5),
     csy = Math.floor(eyeInLight[1] / snapCm + 0.5)
   const snappedX = csx * snapCm,
     snappedY = csy * snapCm
-  const cornerX = -Math.trunc(csx) + LEVEL_SPAN_RADII / 2,
-    cornerY = Math.trunc(csy) + LEVEL_SPAN_RADII / 2
+  corner[0] = -Math.trunc(csx) + LEVEL_SPAN_RADII / 2
+  corner[1] = Math.trunc(csy) + LEVEL_SPAN_RADII / 2
   transformAffinePoint(swc, viewToWorldRotation, snappedX, snappedY, eyeInLight[2])
 
   // The corner offset relative to the origin snapped at the last level, in whole snap steps.
@@ -380,7 +381,6 @@ function snapLevel(level: VsmClipmap['levels'][number], snapCm: number) {
   const bias = (LEVEL_SPAN_RADII / 2) * Math.trunc(snapCm)
   level.cornerFromLast[0] = Math.trunc((levelX - lastX + bias) / snapCm) | 0
   level.cornerFromLast[1] = Math.trunc((levelY - lastY + bias) / snapCm) | 0
-  return { cornerX, cornerY }
 }
 
 /** Level `levelIndex` of `clipmap` (its first level `firstLevel`, the depth of its levels
@@ -401,12 +401,12 @@ function buildLevel(
   const halfWidthCm = 2 * levelRadiusCm
   const snapCm = levelRadiusCm
 
-  const { cornerX, cornerY } = snapLevel(level, snapCm)
+  snapLevel(level, snapCm)
 
   const levelEntry = clipmap.cacheEntry.mapCaches[levelIndex]
   let depthRadius = levelRadiusCm * depthSpanRatio
-  entryCell[0] = cornerX * (VSM_LEVEL0_PAGES >> 2)
-  entryCell[1] = cornerY * (VSM_LEVEL0_PAGES >> 2)
+  entryCell[0] = corner[0] * (VSM_LEVEL0_PAGES >> 2)
+  entryCell[1] = corner[1] * (VSM_LEVEL0_PAGES >> 2)
 
   level.wpoThreshold = config.wpoDisable
     ? vsmWpoThreshold(absoluteLevel, config.wpoLodBias, clipmap.levelBias)
