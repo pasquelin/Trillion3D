@@ -137,4 +137,20 @@ test('the placement: a sample on a plane seen at a slant is covered by the probe
   )
   const face = { ...sample, P: pointAt([10.5, 8.5], stepped(10)), z: stepped(10) }
   assert.equal(onStep([10, 8], face, [25, 8], pointAt([25.5, 8.5], stepped(25))), false)
+  // A probe on the shading plane: the first test alone answers, no depth read for the image's normal.
+  let reads = 0
+  const { spSampleSees: onFlat } = shaderRun<{ spSampleSees: (...args: unknown[]) => boolean }>(
+    placeShader([4, 2]),
+    ['spSampleSees'],
+    {
+      hizOpaqueDepth: () => {
+        reads++
+        return 0.1
+      },
+      worldAt: pointAt,
+    },
+  )
+  const level = { ...sample, P: pointAt([10.5, 8.5], 0.1), z: 0.1 }
+  assert.equal(onFlat([10, 8], level, [25, 8], pointAt([25.5, 8.5], 0.1)), true)
+  assert.equal(reads, 0)
 })
