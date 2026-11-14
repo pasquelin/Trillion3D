@@ -169,9 +169,9 @@ pub fn append_dag(
 ///
 /// `children` is the fine representation of the group's surface, `outputs` the coarse one its
 /// simplification produced. Either one covers the group exactly, never both, so a runtime that
-/// cannot show every child can fall back to the outputs without drawing twice. A stalled group
-/// (`DagStall`) has no outputs: past its error its surface is drawn by nothing — unless every group
-/// of its level stalled, which keeps no group at all, its children the DAG's roots.
+/// cannot show every child can fall back to the outputs without drawing twice. A group that
+/// stalls (`DagStall`) is kept as none: its children are passed up as they are, grouped again at
+/// the next level or the DAG's roots (`levels.rs`), so no surface is left drawn by nothing.
 #[derive(Clone, Debug)]
 pub struct DagGroup {
     pub level: usize,
