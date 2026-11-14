@@ -892,9 +892,13 @@ struct Acts {
   /// How far what each hand fires draws its aiming wrist back at this step, metres (left, right).
   float kick[2] = {0, 0};
   /// The pulls' ropes, and how long each is, metres (-1: none reeled — made, it is as long as from
-  /// its tie to its end).
+  /// its tie to its end); a rope taken out to be tied again in its place (`startAct`), where it was
+  /// tied on its part — in that body's frame about its centre of mass — and the impulse it bore at
+  /// its last step, N·s (`reel`).
   JPH::Ref<JPH::TwoBodyConstraint> rope[ROPES];
   float ropeLength[ROPES] = {-1, -1, -1, -1, -1, -1};
+  JPH::Vec3 ropeTie[ROPES] = {};
+  float ropeBore[ROPES] = {0, 0, 0, 0, 0, 0};
   // What only an asking body reads, past what every step reads.
   /// What they ask of its feet (law 10), and the rims found under its soles on narrow ground.
   FeetAsk feet;
