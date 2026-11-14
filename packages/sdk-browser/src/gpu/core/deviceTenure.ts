@@ -10,21 +10,15 @@
  * without a claim, as a unit test's — lasts as long as the device. What a session writes or keeps
  * for itself is its own (`oncePerDevice`, on its handle); a pipeline or a layout is too.
  */
-import { sharedGpuDevice } from './sessionHandle.ts'
+import { oncePerDevice, oncePerDeviceKey } from './oncePerDevice.ts'
+import { deviceFace, sharedGpuDevice } from './sessionHandle.ts'
 
-/** A tenure: its holds, and the buffers and textures made in it its end destroys — one destroyed
- *  before by what made it leaves the list then, so nothing keeps it. */
+/** A tenure: its holds, the buffers and textures made in it its end destroys — one destroyed
+ *  before by what made it leaves the list then, so nothing keeps it —, and its maker (`makerOf`). */
 type Tenure = { holds: number; made: Set<{ destroy(): void }>; device: GPUDevice | undefined }
 
 /** The tenure each device is in. */
 const tenures = new WeakMap<GPUDevice, Tenure>()
-
-/** The device each tenure's maker (`makerOf`) stands for: a stand-in made of others, asking them
- *  through the maker it was given, asks the same tenure. */
-const makers = new WeakMap<GPUDevice, GPUDevice>()
-
-/** The device behind `device` — a session's handle, a tenure's maker, or the device itself. */
-const sharedOf = (device: GPUDevice) => makers.get(device) ?? sharedGpuDevice(device)
 
 /** The tenure `shared` — a device, no handle — is in, one begun where none is. */
 function tenureAt(shared: GPUDevice) {
@@ -33,9 +27,11 @@ function tenureAt(shared: GPUDevice) {
   return tenure
 }
 
-/** The device a tenure's stand-ins are made through: `shared`, every buffer and texture it creates
- *  — at once or later, by a value that keeps it — kept for the tenure's end, until destroyed before
- *  it (a copy's source, a stand-in replaced). Made once a tenure. */
+/** The device a tenure's stand-ins are made through: `shared` (`deviceFace`), every buffer and
+ *  texture it creates — at once or later, by a value that keeps it — kept for the tenure's end,
+ *  until destroyed before it (a copy's source, a stand-in replaced). Made once a tenure: a value
+ *  made once on it (`oncePerDevice`) is made once in the tenure; a stand-in made of others, asking
+ *  them through it, asks the same tenure (`sharedGpuDevice` answers `shared` for it). */
 function makerOf(shared: GPUDevice, tenure: Tenure): GPUDevice {
   if (tenure.device) return tenure.device
   const kept = (create: (descriptor: never) => { destroy(): void }) => (descriptor: never) => {
@@ -48,24 +44,23 @@ function makerOf(shared: GPUDevice, tenure: Tenure): GPUDevice {
     }
     return made
   }
-  const createBuffer = kept(shared.createBuffer as never),
-    createTexture = kept(shared.createTexture as never)
-  const maker = new Proxy(shared, {
-    get(target, key) {
-      if (key === 'createBuffer') return createBuffer
-      if (key === 'createTexture') return createTexture
-      const value = Reflect.get(target, key, target)
-      return typeof value === 'function' ? value.bind(target) : value
-    },
-  })
-  makers.set(maker, shared)
-  return (tenure.device = maker)
+  return (tenure.device = deviceFace(shared, {
+    createBuffer: kept(shared.createBuffer as never),
+    createTexture: kept(shared.createTexture as never),
+  }))
+}
+
+/** The maker of the tenure the device behind `device` is in — a session's handle, a tenure's
+ *  maker, or the device itself —, one begun where none is. */
+function tenureMaker(device: GPUDevice) {
+  const shared = sharedGpuDevice(device)
+  return makerOf(shared, tenureAt(shared))
 }
 
 /** Holds the tenure of the device behind `device`; the returned release, called once, lets it go,
  *  and the last one ends it: what was made in it is destroyed, the next ask makes anew. */
 export function holdDeviceTenure(device: GPUDevice) {
-  const shared = sharedOf(device),
+  const shared = sharedGpuDevice(device),
     tenure = tenureAt(shared)
   tenure.holds++
   let held = true
@@ -81,31 +76,21 @@ export function holdDeviceTenure(device: GPUDevice) {
 }
 
 /** `make`, run once in the tenure of the device behind `device` and kept for every session on it
- *  while it lasts, made on that device (`makerOf`); `known` answers what was made, asking nothing.
- *  A call that finds its value made allocates nothing. */
+ *  while it lasts, made on its maker (`oncePerDevice` on `makerOf`); `known` answers what the
+ *  tenure the device is in now made, asking nothing. A call that finds its value made allocates
+ *  nothing. */
 export function oncePerSharedDevice<T>(make: (device: GPUDevice) => T) {
-  const made = new WeakMap<Tenure, T>()
-  const once = (device: GPUDevice) => {
-    const shared = sharedOf(device),
-      tenure = tenureAt(shared)
-    let value = made.get(tenure)
-    if (value === undefined) made.set(tenure, (value = make(makerOf(shared, tenure))))
-    return value
-  }
+  const once = oncePerDevice(make)
   const known = (device: GPUDevice) => {
-    const tenure = tenures.get(sharedOf(device))
-    return tenure && made.get(tenure)
+    const maker = tenures.get(sharedGpuDevice(device))?.device
+    return maker && once.known(maker)
   }
-  return Object.assign(once, { known })
+  return Object.assign((device: GPUDevice) => once(tenureMaker(device)), { known })
 }
 
-/** `oncePerSharedDevice` for a value of each `key` — a format, a flag —, made once for each. */
+/** `oncePerSharedDevice` for a value of each `key` — a format, a flag —, made once for each
+ *  (`oncePerDeviceKey` on the tenure's maker). */
 export function oncePerSharedDeviceKey<K, T>(make: (device: GPUDevice, key: K) => T) {
-  const keyed = oncePerSharedDevice((device) => ({ device, values: new Map<K, T>() }))
-  return (device: GPUDevice, key: K) => {
-    const { device: maker, values } = keyed(device)
-    let value = values.get(key)
-    if (value === undefined) values.set(key, (value = make(maker, key)))
-    return value
-  }
+  const once = oncePerDeviceKey(make)
+  return (device: GPUDevice, key: K) => once(tenureMaker(device), key)
 }
