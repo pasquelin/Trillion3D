@@ -163,6 +163,15 @@ export const hasRayTracing = ({
 }: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
   !!context.rayTracingFile || rootsPlaceTree(layout.selectionRoots as readonly TracedRoot[])
 
+/** Whether `held` holds `trees`, each with its flags. A loop of its own: a closure in `rayTracingOf` that read one of its locals would make
+ *  its context at every call, the held path's too. */
+function sameTrees(held: Held['trees'], trees: readonly RuntimeTree[]) {
+  if (held.length !== trees.length) return false
+  for (let k = 0; k < trees.length; k++)
+    if (held[k]!.tree !== trees[k]!.tree || held[k]!.flags !== trees[k]!.flags) return false
+  return true
+}
+
 /** The structure the rays of `rt` are cast through (see above): none for a scene with neither, and none while its file is not read, the
  *  run-time trees waiting for it, so that no trace is made to be thrown away when it lands. */
 export function rayTracingOf(
@@ -174,12 +183,8 @@ export function rayTracingOf(
   const before = held.get(layout)
   if (before && before.file === file && readAt(before, layout)) return before.made
   const trees = treesOf(layout.selectionRoots as readonly TracedRoot[])
-  const same =
-    before &&
-    before.file === file &&
-    before.trees.length === trees.length &&
-    before.trees.every(({ tree, flags }, k) => tree === trees[k].tree && flags === trees[k].flags)
-  if (same) return (noteRead(before, layout), before.made)
+  if (before && before.file === file && sameTrees(before.trees, trees))
+    return (noteRead(before, layout), before.made)
   const made = withRuntimeTrees(file, trees)
   const kept = trees.map(({ tree, flags }) => ({ tree, flags }))
   const record: Held = {

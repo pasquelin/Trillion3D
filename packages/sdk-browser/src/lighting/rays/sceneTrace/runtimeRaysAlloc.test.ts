@@ -1,8 +1,10 @@
 // The structure the rays are cast through, asked at each image while nothing a tree or its flags
 // come from moved, is found held with nothing allocated (`rayTracingOf`): the roots are not walked
 // again, where each ask listed the trees of every root and their flags anew, a map and lists an
-// image. Measured as the optimiser compiles it, escape analysis off, on a process of its own
-// (`heapGrowth.fixture.ts`, imported first): a list made an image weighs sixteen bytes at least.
+// image; nor is the call's context made, which a closure of it reading one of its locals made at
+// each call, the held path's too (40 bytes an image). Measured as the optimiser compiles it,
+// escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): a list
+// made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
