@@ -78,7 +78,11 @@ import { ATLAS_VIEWS } from './debugWgsl.ts'
 import { sceneDebugOf, sceneDebugShown } from './sceneDebug/views.ts'
 import { createSurfaceFeedback, type SurfaceFeedback } from './feedbackBuffer.ts'
 import { createGpuDrivenUpdate, type GpuDrivenUpdate } from './gpuDriven.ts'
-import { disposeSurfaceLighting, type SurfaceLightingState } from './lighting/surfaceLighting.ts'
+import {
+  askLightingKernels,
+  disposeSurfaceLighting,
+  type SurfaceLightingState,
+} from './lighting/surfaceLighting.ts'
 import { placementChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
 import {
   cacheRootsOf,
@@ -171,7 +175,8 @@ export interface SurfaceCacheFrameState {
   /** Whether `surfaceCacheReset` and `surfaceCacheForceEvictHiResPages` were on in the last image: each acts once when it is turned on. */
   resetHeld: boolean
   evictHeld: boolean
-  /** The lighting's own state (`lighting/surfaceLighting.ts`), made when it first lights. */
+  /** The lighting's own state (`lighting/surfaceLighting.ts`), made as the atlases are, which
+   *  asks its kernels (`askLightingKernels`). */
   lighting?: SurfaceLightingState
 }
 
@@ -561,8 +566,8 @@ function release(state: SurfaceCacheFrameState) {
 }
 
 /** The GPU's side of the cache made for this image: the atlases at the size the settings ask — with
- *  what the capture shades into and draws with —, the capture's kernels. Where the budget
- *  leaves no room, the cache is off and says why. */
+ *  what the capture shades into and draws with —, the capture's kernels and the lighting's. Where
+ *  the budget leaves no room, the cache is off and says why. */
 function ensureGpu(rt: WebgpuPagesRuntime, device: GPUDevice, state: SurfaceCacheFrameState) {
   const pages = atlasPages(state.settings)
   const side = pages * PAGE_SIZE
@@ -596,6 +601,7 @@ function ensureGpu(rt: WebgpuPagesRuntime, device: GPUDevice, state: SurfaceCach
     state.shading?.dispose()
     state.shading = undefined
     state.refused = false
+    askLightingKernels(state, rt, device, state.settings, made.atlases)
   }
   // The kernels are for one kind of atlas and one format of its light: an atlas made the other kind brings new ones.
   if (
