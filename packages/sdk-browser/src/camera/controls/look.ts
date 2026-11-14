@@ -17,6 +17,11 @@ import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
  * the head asks on `pointerdown` and publishes `lock()`, `unlock()` and `locked()` for a host
  * that would rather choose its own moment; a lock the viewer escapes simply stops the look, and
  * an unlocked drag still turns the head.
+ *
+ * THE LOCK IS THE SURFACE'S, NOT THE HEAD'S. A head paused or disposed — its pawn let go, another
+ * taken, another kind made — keeps it, and the head made next reads it, so a possession under a
+ * locked pointer never frees it; `world.controls` lets it go when the page disables or disposes
+ * the controls (`freeLock`), and the viewer with Escape.
  */
 export interface HeadSettings {
   /** Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface
@@ -96,6 +101,12 @@ export const HEAD_DEFAULTS = {
   maxPitch: HALF_PI - POLAR_EPSILON,
 }
 
+/** Lets go of the pointer lock `surface` holds; a lock held elsewhere, or none, is left as it is. */
+export function freeLock(surface: HTMLElement) {
+  const owner = surface.ownerDocument
+  if (owner?.pointerLockElement === surface) owner.exitPointerLock?.()
+}
+
 /** The pointer lock a person's controller publishes, read from its head (`createHead`) once made:
  *  the head reads the controller's settings, so it is made after them. */
 export const headLock = (head: () => Pick<PersonHead, 'locked' | 'lock' | 'unlock'>) => ({
@@ -160,7 +171,7 @@ export function createHead(
     // A refused lock (asked too soon after Escape, or from a detached surface) is not an error:
     // the next press asks again.
     lock: () => void Promise.resolve(surface.requestPointerLock?.()).catch(() => {}),
-    unlock: () => head.locked() && owner.exitPointerLock?.(),
+    unlock: () => freeLock(surface),
     /**
      * Applies the look gathered since the last call and writes the head's orientation into
      * `orientation`; returns the yaw, in radians from -Z towards -X, that a walk follows.
@@ -192,10 +203,6 @@ export function createHead(
     fresh = head.locked()
     base.emit()
   })
-  base.undo(() => head.unlock())
-  base.onPause(() => {
-    head.unlock()
-    look.clear()
-  })
+  base.onPause(look.clear)
   return head
 }
