@@ -14,11 +14,12 @@ function bodyOf(id: number) {
   return { id, physics: new ObjectPhysics('dynamic'), heard }
 }
 
-/** `records` — kind, two engine ids — as a tick's event words. */
-function words(...records: [number, number, number][]) {
-  const out = new Uint32Array(records.length * EVENT_WORDS)
+/** `records` — kind, two engine ids — told through `parts` as a tick's events, then the step of
+ *  each (all 0), as its result buffer holds them; the leaves queued told first. */
+function tell(parts: Parameters<typeof emitContacts>[3], ...records: [number, number, number][]) {
+  const out = new Uint32Array(records.length * (EVENT_WORDS + 1))
   records.forEach((record, r) => out.set(record, r * EVENT_WORDS))
-  return out
+  emitContacts(out, 0, records.length, parts, records.length * EVENT_WORDS, 0)
 }
 
 test('no body listens: no pair listed, whatever the events', () => {
@@ -30,10 +31,10 @@ test('no body listens: no pair listed, whatever the events', () => {
     ...{ touching, left: [] },
   }
   for (let n = 0; n < 100; n++) {
-    emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts)
-    emitContacts(words([EVENT.end, 1, 2]), 0, 1, parts)
+    tell(parts, [EVENT.begin, 1, 2])
+    tell(parts, [EVENT.end, 1, 2])
   }
-  emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts)
+  tell(parts, [EVENT.begin, 1, 2])
   assert.equal(touching.size, 0)
 })
 
@@ -47,13 +48,13 @@ test('a listening body’s pairs open and close with its events, each told leave
     ...{ physicsOf: (id: number) => bodies[id], objectOf: (id: number) => id },
     ...{ partOf: () => null, touching, left: [] },
   }
-  emitContacts(words([EVENT.begin, 1, 2], [EVENT.begin, 3, 1]), 0, 2, parts as never)
+  tell(parts as never, [EVENT.begin, 1, 2], [EVENT.begin, 3, 1])
   assert.deepEqual([...touching.get(a.physics)!], [2, 3])
   assert.equal(touching.has(b.physics), false, 'b listens to nothing')
-  emitContacts(words([EVENT.end, 2, 1]), 0, 1, parts as never)
+  tell(parts as never, [EVENT.end, 2, 1])
   assert.deepEqual([...touching.get(a.physics)!], [3], 'closed by its leave')
-  leaveAll(parts as never)
-  leaveAll(parts as never)
+  leaveAll(parts as never, 0)
+  leaveAll(parts as never, 0)
   assert.deepEqual(a.heard, ['enter', 'enter', 'leave 2', 'leave 3'])
   assert.equal(touching.size, 0)
 })
@@ -76,12 +77,30 @@ test('a pair that passes through each other is told enter and leave, never conta
     left: [],
   }
   // Their channels overlap (or one is a sensor): the module's enter is an overlap.
-  emitContacts(words([EVENT.overlap, 1, 2], [EVENT.end, 1, 2]), 0, 2, parts as never)
+  tell(parts as never, [EVENT.overlap, 1, 2], [EVENT.end, 1, 2])
   assert.deepEqual(a.heard, ['enter', 'leave'], 'passed through: no contact')
-  emitContacts(words([EVENT.begin, 1, 2]), 0, 1, parts as never)
+  tell(parts as never, [EVENT.begin, 1, 2])
   assert.deepEqual(a.heard.slice(2), ['enter', 'contact'], 'a real touch')
-  emitContacts(words([EVENT.struck, 1, 2]), 0, 1, parts as never)
+  tell(parts as never, [EVENT.struck, 1, 2])
   assert.deepEqual(struck, [[1, 2]], "the part's ragdoll told the blow and what struck")
   assert.deepEqual(reports, [reportThrown], "what the ragdoll's handlers throw is reported")
   assert.equal(a.heard.length, 4, 'no body hears a blow')
+})
+
+test('each event is told the step its record names, the leaves queued before them the tick’s', () => {
+  const a = bodyOf(1)
+  for (const name of ['enter', 'contact', 'leave'] as const)
+    a.physics.on(name, ({ step }) => a.heard.push(`${name} ${step}`))
+  const parts = {
+    ...{ physicsOf: (id: number) => (id === 1 ? a.physics : null), objectOf: () => null },
+    ...{ partOf: () => null, struck: () => {}, touching: new Map() },
+    left: [{ physics: a.physics, other: null }],
+  }
+  // Two records, then their steps, 7 and 9; the tick left the world at 10.
+  const words = new Uint32Array(2 * (EVENT_WORDS + 1))
+  words.set([EVENT.begin, 1, 2])
+  words.set([EVENT.end, 1, 2], EVENT_WORDS)
+  words.set([7, 9], 2 * EVENT_WORDS)
+  emitContacts(words, 0, 2, parts, 2 * EVENT_WORDS, 10)
+  assert.deepEqual(a.heard, ['leave 10', 'enter 7', 'contact 7', 'leave 9'])
 })

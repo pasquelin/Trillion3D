@@ -84,7 +84,8 @@ const live = () => active > 0 || leaves || queued.length > 0 || character.moving
 /** Runs the queued commands and one step from the page's step `at`, timed (`step/stepTimes.ts`); each
  *  fixed step's time steers the threads the next ones split over (`createThreadTuner`). The page's
  *  commands run at the first step of the advance they came before: a kinematic move among them
- *  reaches its node over the steps still `owing` then, the frame's, and stops there. */
+ *  reaches its node over the steps still `owing` then, the frame's, and stops there. Its events
+ *  are told at the page's step it leaves the world at: the next, or `at` for a run of no step. */
 function run(dt: number) {
   const move = dt > 0 ? character.command(dt, jolt!.active() > 0) : null
   if (move) queued.push(move)
@@ -96,7 +97,7 @@ function run(dt: number) {
   for (const buffer of received) spent.push(buffer)
   received.length = 0
   character.read(jolt!.character(), dt)
-  results!.gather(count, dt > 0)
+  results!.gather(count, dt > 0, dt > 0 ? at + 1 : at)
   // What the next advance asks of the world: read after every step, whichever message it ran in.
   active = jolt!.active()
   leaves = jolt!.owedLeaves() > 0
