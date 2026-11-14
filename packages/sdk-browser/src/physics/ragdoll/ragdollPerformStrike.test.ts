@@ -163,7 +163,7 @@ test('a tip on a body with no sole left — its calves torn off — is refused, 
   ;(ragdoll as RagdollHandle)._told(RAGDOLL_STATUS.torn, 0, torn)
   const queued = strikes.length
   const tip = { kind: 'tip', toward: 'front', past: 0.1 } as const
-  assert.throws(() => ragdoll.show('balance', {}, tip), /no sole|none left/)
+  assert.throws(() => ragdoll.show('balance', {}, tip), /no foot or calf under its centre/)
   assert.equal(strikes.length, queued, 'nothing queued')
 })
 
