@@ -330,8 +330,7 @@ function comingOf(p: FramePace, period: number) {
  *   that drifts through such an edge and back would turn twice for no image — 25 ms behind 2 ms of
  *   script at 60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough,
  *   and back as it rose; 20 ms behind 6 ms from 1.081 at delay 3 to 1.079 at delay 2 as it fell. A
- *   cost that drops is followed so, only later: a refresh of latency kept two seconds more, where
- *   each turn of the delay may show an image a refresh apart from the last.
+ *   cost that steps down reads no fall (`trendOf`): it turns once the costlier leave the window.
  */
 function turned(
   p: FramePace,
