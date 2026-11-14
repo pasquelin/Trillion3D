@@ -56,16 +56,22 @@ test('a cost and its margin of three refreshes to the bit hold them whatever the
   assert.ok(three(), `${pace.spacing} refreshes, ${presentsAfter(pace)} after`)
 })
 
-test('a cost that falls from a refresh and a fraction into one turns its delay at a frame begun two refreshes after the last, never putting an image on the canvas at the tick of the one before: 8.4 ms to 5 at 120 Hz', () => {
+test('a cost that falls from a refresh and a fraction into one turns its delay once the costs hold still, at a frame begun two refreshes after the last, never putting an image on the canvas at the tick of the one before: 8.4 ms to 5 at 120 Hz', () => {
   // 8.4 ms: 1.13 refreshes, each image two on. Fallen to 5, the frames are begun at every refresh,
-  // each image still two on, till the costlier leave the window; a frame begun a refresh after the
-  // last at a delay of one would show its image with the last one's, that one never seen.
+  // each image still two on: the delay a refresh earlier shows no more images, a refresh of latency
+  // its only gain, so it waits for the costlier to leave the window and the costs to read no fall
+  // for the sample time after — a drift's trough never turns the delay there and back. A frame
+  // begun a refresh after the last at a delay of one would show its image with the last one's,
+  // that one never seen.
   const control = createScaleControl(undefined),
     { at } = run(control, 6, () => 8.4)
   assert.equal(control.presentsAfter, 1, 'each image two on')
-  const fell = run(control, 4, () => 5, at)
+  const falling = run(control, 2, () => 5, at)
+  assert.equal(control.presentsAfter, 1, 'kept while the fall is read')
+  const fell = run(control, 4, () => 5, falling.at)
   assert.equal(control.presentsAfter, 0, 'the delay turned')
-  assert.ok(!intervals(fell.shown).includes(0), 'an image shown with the next')
+  for (const { shown } of [falling, fell])
+    assert.ok(!intervals(shown).includes(0), 'an image shown with the next')
 })
 
 /** A present's own GPU time, ms. */
@@ -164,6 +170,21 @@ test('a drift whose trough an earlier delay fits with fewer images keeps its del
     page = { period, cpu: () => 2, every: 12, present: PRESENT },
     turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,
     cost = (k: number) => 25 * (1 + 0.2 * Math.sin(turn(k))),
+    control = createScaleControl(undefined),
+    { at } = run(control, SETTLE_MS / 1000, cost, undefined, page),
+    { afters } = run(control, 20, cost, at, page)
+  assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
+})
+
+test('a drift that falls to where an earlier delay shows a hair more images keeps its delay: 20 ms behind 6 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
+  // 20 ms ± 20 % and its margin stay within two refreshes, with the script and the present too: no
+  // bound is crossed. Falling, delay 2 shows 1.079 refreshes where delay 3 shows 1.081 — a turn
+  // there saves a refresh of latency for a fifth of a percent more images, and turns back as the
+  // cost rises again.
+  const period = 1000 / 60,
+    page = { period, cpu: () => 6, every: 12, present: PRESENT },
+    turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,
+    cost = (k: number) => 20 * (1 + 0.2 * Math.sin(turn(k))),
     control = createScaleControl(undefined),
     { at } = run(control, SETTLE_MS / 1000, cost, undefined, page),
     { afters } = run(control, 20, cost, at, page)
