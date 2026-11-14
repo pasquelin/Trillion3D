@@ -17,6 +17,7 @@ import type { WebgpuPagesCore } from '../../../frame/backend/runtime.ts'
 import type { WebgpuResidencySets } from '../../residency/sets.ts'
 import type { GpuCut } from '../../../gpu/core/selection.ts'
 import type { PageRec } from '../../selection/types.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** A readback asking `asked` and drawing `drawn`, a new object each call. */
 const readback = (asked: number[], drawn: number[]) =>
@@ -57,8 +58,8 @@ function bench() {
   }
   const left = { cut: [] as number[], drawn: [] as number[] }
   const residencySets = {
-    applyCut: (delta: CutDelta) => void left.cut.push(...exitsOf(delta)),
-    applyDrawn: (delta: CutDelta) => void left.drawn.push(...exitsOf(delta)),
+    applyCut: (delta: CutDelta) => void appendAll(left.cut, exitsOf(delta)),
+    applyDrawn: (delta: CutDelta) => void appendAll(left.drawn, exitsOf(delta)),
   } as unknown as WebgpuResidencySets
   const aside = {
     desired: [] as PageRec[],

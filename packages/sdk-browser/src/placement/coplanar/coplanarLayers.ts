@@ -11,6 +11,7 @@ import {
   type CoplanarQueue,
   type RankWords,
 } from './coplanarHeap.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /** What the detector reads of a placement, by its rank, when it is placed, moved or ordered again. */
 export interface CoplanarSource {
@@ -364,7 +365,7 @@ function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
     if (s.holding[layer] > 0) out.deepest = layer
   // The placements drawn over the faces take the deepest layer a face is drawn on, placed or compiled, their own step left
   // free above it: each told when it moves.
-  const over = Math.min(Math.max(out.deepest, compiled), DEEPEST_PLACED_LAYER)
+  const over = clamp(out.deepest, compiled, DEEPEST_PLACED_LAYER)
   if (over !== s.overLayer) {
     s.overLayer = over
     for (let i = 0; i < s.overCount; i++) changed(s.overRanks[i])

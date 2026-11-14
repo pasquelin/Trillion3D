@@ -12,6 +12,7 @@ import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { primitive, session } from './appendSession.fixture.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test('a join refused once the catalogue took its records lets them go, their surface out of the census', async () => {
   const world = await session(1)
@@ -59,7 +60,7 @@ test('a join refused once the catalogue took its records lets the pages it broug
     const { setup } = rt
     rt.services.hasBytes = () => false
     const forgotten: string[] = []
-    rt.context.forgetPages = (urls) => void forgotten.push(...urls)
+    rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
     const [opened] = rt.layout.selectionRoots[0].pages
     const holders = (rec: typeof opened) => setup.bootstrapKey[setup.tracking.keyOf(rec)]
     const rows = createPlacementRows(1)
