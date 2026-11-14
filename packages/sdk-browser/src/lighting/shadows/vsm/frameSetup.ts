@@ -354,6 +354,9 @@ export function markVirtualShadowRendered(
   }
 }
 
+/** The frame `finishVirtualShadowFrame` hands the cache, written again by each call (the cache copies it). */
+const keptFrame = { mapCount: 0, sunBase: 0 }
+
 /**
  * End of frame, after the GPU work is encoded: when the raster was skipped (`rendered` false) every
  * light starts uncached next frame and the frame's view keeps no frame of it, then the frame data is
@@ -366,11 +369,11 @@ export function finishVirtualShadowFrame(
 ) {
   // A frame whose raster was skipped drew none of the pages it allocated: none may be kept as
   // cached, so every light that should have rendered starts uncached next frame.
-  if (!plan.overflow && !rendered) for (const light of plan.lights) light.entry.invalidate()
+  if (!plan.overflow && !rendered)
+    for (let k = 0; k < plan.lights.length; k++) plan.lights[k].entry.invalidate()
   const hasData = !plan.overflow && plan.projectionCount > 0
-  state.cache.keepFrameForNext(
-    hasData ? { mapCount: plan.projectionCount, sunBase: plan.sunBase } : null,
-    rendered,
-  )
+  keptFrame.mapCount = plan.projectionCount
+  keptFrame.sunBase = plan.sunBase
+  state.cache.keepFrameForNext(hasData ? keptFrame : null, rendered)
   // The buffers themselves swap in `keepVsmFrame` (pageManagementEncode.ts), called after.
 }
