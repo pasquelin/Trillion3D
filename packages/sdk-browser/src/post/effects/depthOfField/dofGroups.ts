@@ -121,6 +121,9 @@ function dilateGroups(io: GroupSources) {
     const chain = dilation.mode === 'minMax' ? minMax : dilated
     const input = rank === 0 ? flat : chain[(rank - 1) % 2]
     const output = chain[rank % 2]
+    // Only the minimum-absolute passes read the spread tiles; another binds its input there, as the
+    // last minimum-maximum pass writes them and may not read them in the same dispatch.
+    const held = dilation.mode === 'minAbs' ? heldMinMax : input
     return groupOf(
       io,
       programs.layouts.dilate,
@@ -128,8 +131,8 @@ function dilateGroups(io: GroupSources) {
       {
         fg: input.fg.view,
         bg: input.bg.view,
-        minMaxFg: heldMinMax.fg.view,
-        minMaxBg: heldMinMax.bg.view,
+        minMaxFg: held.fg.view,
+        minMaxBg: held.bg.view,
         outFg: output.fg.view,
         outBg: output.bg.view,
       },
