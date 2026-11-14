@@ -247,8 +247,13 @@ export function createHostRankDelta(
       r.packed = 0
       layOut(r)
     },
-    /** The packed pages grew, or the cover changed: the tables by page follow them. */
-    layOut: () => layOut(r),
+    /** The packed pages grew, or the cover changed: the tables by page follow them — laid out
+     *  `whole` where a compaction of the session's ranks renumbered the packed pages
+     *  (`../../placement/ranks/compactSession.ts`), those laid out before naming other pages now. */
+    layOut(whole = false) {
+      if (whole) r.packed = 0
+      layOut(r)
+    },
     /** A pass: what the image keeps of the cover, `shown` and `cut` — packed pages, `cut` the
      *  list whose pages' bundles are kept too —, and the delta: what entered, what left. */
     retain(shown: PackedList, cut: PackedList): HostRetentionDelta {
