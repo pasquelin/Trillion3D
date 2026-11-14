@@ -167,6 +167,24 @@ void takeBack(Rig &rig, const Given &given) {
   }
 }
 
+/// Takes back from the parts of `rig` its holds held — awake — what of the velocity `given` they
+/// gave them together, their mean by mass, pulls the body down along `up`: on its feet its holds
+/// stand for the ground it pushes on as much as for its muscles, and a ground pushes a body up,
+/// never pulls it down onto itself — thrown up off its feet, it leaves the ground at the speed it
+/// was thrown at.
+void unpull(Rig &rig, Vec3 given, Vec3 up) {
+  float down = given.Dot(up);
+  if (down >= 0) return;
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    if (rig.parts[i].driveHold <= 0) continue;
+    BodyLockWrite lock(locks, rig.ragdoll->GetBodyID(int(i)));
+    if (!lock.Succeeded() || !lock.GetBody().IsActive()) continue;
+    Body &body = lock.GetBody();
+    body.SetLinearVelocityClamped(body.GetLinearVelocity() - down * up);
+  }
+}
+
 }  // namespace
 
 void freeParts(Rig &rig, bool all) {
@@ -225,9 +243,15 @@ void applyDrive(Rig &rig, float dt) {
   // all (`Reflexes::aloft`, `takeBack`) — a part the animation moves holds the body to it, and
   // nothing is taken back. Falling or lying, no part is held: nothing to take back.
   auto moved = [](const RagdollPartState &part) { return part.driveKinematic; };
-  bool aloft = rig.aimed && rig.reflexes.aloft && std::none_of(rig.parts.begin(), rig.parts.end(), moved);
+  bool free = rig.aimed && std::none_of(rig.parts.begin(), rig.parts.end(), moved);
+  bool aloft = free && rig.reflexes.aloft;
   std::optional<Given> given;
   if (aloft) given.emplace(Given{rig.reflexes.own});
+  // On its feet, what its holds give its parts together is counted — their momentum, their mass —:
+  // none of it pulls the body down onto its ground (`unpull`).
+  bool grounded = free && !rig.reflexes.aloft;
+  Vec3 lifted = Vec3::sZero();
+  float held = 0;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
@@ -256,15 +280,17 @@ void applyDrive(Rig &rig, float dt) {
       if (rig.aimed) pushed = rig.reflexes.pushed * dt;
       weighed = true;
     }
-    Vec3 was = aloft ? body.GetLinearVelocity() : Vec3::sZero(), spun = aloft ? body.GetAngularVelocity() : Vec3::sZero();
+    Vec3 was = aloft || grounded ? body.GetLinearVelocity() : Vec3::sZero(), spun = aloft ? body.GetAngularVelocity() : Vec3::sZero();
     if (rig.aimed)
       holdBody(body, {part.aim, part.aimBefore, part.aimTurn, part.aimBeforeTurn}, hertz, part.driveHold, part.carry, dt, gravity,
                fixedPart(rig, int(i)) ? Vec3::sZero() : pushed);
     else
       holdBody(body, {part.at, part.before, part.atTurn, part.beforeTurn}, hertz, part.driveHold, part.driveHold, dt, gravity, Vec3::sZero());
     if (given) count(*given, body, part.mass, was, spun);
+    if (grounded) lifted += (body.GetLinearVelocity() - was) * part.mass, held += part.mass;
   }
   if (given && given->mass > 0) takeBack(rig, *given);
+  if (held > 0) unpull(rig, lifted / held, upward());
   if (rig.aimed && rig.reflexes.targets.aims) holdWeapons(rig, dt, w.system->GetGravity());
   rig.redrive = false;
   if (rig.moving) --rig.moving;
