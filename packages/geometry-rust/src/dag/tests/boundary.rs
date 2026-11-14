@@ -87,7 +87,8 @@ fn group_simplification_locks_shared_vertices_and_frees_the_open_boundary() {
         .iter()
         .flat_map(|c| c.indices.iter().copied())
         .collect();
-    let welds = crate::dag::welds::Welds::of(&positions, DagAttributes::default(), &indices);
+    let attributes = DagAttributes::default();
+    let welds = crate::dag::welds::Welds::of(&positions, attributes, &indices, WordSet::default());
     let input = welds.input(&positions, &[], &[], Default::default());
     let reduction = reduce_group(&input, &group, &edges, 0).expect("reduce");
     assert!(reduction.stall.is_none(), "group must simplify");
@@ -121,7 +122,8 @@ fn an_isolated_sheet_simplifies_its_whole_boundary() {
         .collect();
     let group: Vec<&DagCluster> = children.iter().collect();
     let edges: Vec<&[u8]> = outer.iter().map(|o| &o[..]).collect();
-    let welds = crate::dag::welds::Welds::of(&positions, DagAttributes::default(), &indices);
+    let attributes = DagAttributes::default();
+    let welds = crate::dag::welds::Welds::of(&positions, attributes, &indices, WordSet::default());
     let input = welds.input(&positions, &[], &[], Default::default());
     let reduction = reduce_group(&input, &group, &edges, 0).expect("reduce");
     assert!(reduction.stall.is_none(), "an unlocked sheet must simplify");
