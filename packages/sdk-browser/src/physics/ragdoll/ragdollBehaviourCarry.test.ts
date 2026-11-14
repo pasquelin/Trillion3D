@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { block, FRONT, once, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import { block, FRONT, lineOf, once, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
 import { armsForward, at, DOWN, n, rankOf, turnBetween } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import {
@@ -26,8 +26,8 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
 const INWARD = [-0.42, 0, -0.906]
 
 /** Standing 3 s holding its arms forward, with or without a 10 kg box welded to both hands: its
- *  pelvis's `z` at the end, its status, and the hands' fastest turn over the last second. One run
- *  a process each. */
+ *  pelvis's `z` at the end, its status, the hands' fastest turn over the last second and its
+ *  chest's most bow from upright, rad. One run a process each. */
 const boxHeld = once(async (box: boolean) => {
   const { world, ragdoll, run, animate, hands } = await holding()
   if (box) {
@@ -37,11 +37,13 @@ const boxHeld = once(async (box: boolean) => {
     world.touch()
   }
   let before = hands.map((k) => new Quaternion().copy(ragdoll.parts[k].quaternion))
-  let spin = 0
+  let [spin, bow] = [0, 0]
+  const chest = rankOf(ragdoll, 'chest')
   const frames = Math.round(3 / STEP)
   run.run(
     frames,
     (frame) => {
+      bow = Math.max(bow, Math.acos(Math.min(1, Math.abs(lineOf(ragdoll, chest).y))))
       const now = hands.map((k) => new Quaternion().copy(ragdoll.parts[k].quaternion))
       if (frame > SETTLE + frames - Math.round(1 / STEP))
         for (const [h, q] of now.entries())
@@ -50,10 +52,14 @@ const boxHeld = once(async (box: boolean) => {
     },
     animate,
   )
-  return { z: ragdoll.parts[0].position.z, run, spin }
+  return { z: ragdoll.parts[0].position.z, run, spin, bow }
 })
 
-test('a 10 kg box welded to both hands: it stands 3 s, no stumble, its pelvis further back than without, the arms steady', async () => {
+/** How far a trunk holding 10 kg before its chest may bow from upright, rad: a person stands it
+ *  upright, its pelvis back. */
+const UNBOWED = 0.1
+
+test('a 10 kg box welded to both hands: it stands 3 s, no stumble, its pelvis further back than without, the arms steady, its trunk upright', async () => {
   const bare = await boxHeld(false)
   const held = await boxHeld(true)
   const back = (held.z - bare.z) * -FRONT[2]
@@ -67,6 +73,7 @@ test('a 10 kg box welded to both hands: it stands 3 s, no stumble, its pelvis fu
     held.spin < 1,
     `settled, a hand turned at ${n(held.spin)} rad/s at most: the box jerks the arm`,
   )
+  assert.ok(held.bow <= UNBOWED, `its trunk bowed ${n(held.bow)} rad under the box`)
 })
 
 test('cuffed wrists (a distance joint of 0.15 m): they never part past 0.16 m as it topples and braces', async () => {

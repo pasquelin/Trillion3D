@@ -1039,6 +1039,12 @@ JPH::Vec3 gripsPull(const Targets &t, uint32_t hands);
 /// no shorter than its forearm, a load held before it —, the weaker of the two, as its strength
 /// leaves it (`strengthOf`, its arm's own).
 float bearsAtMost(const Rig &rig, int s, JPH::Vec3 up);
+/// Bears what `rig` carries (`Rig::carried`: what its hands hold fast, a body a joint of the page
+/// holds to a part, another ragdoll its grip bears) on its trunk, as its arms bear a grip's
+/// (`bearLoad`): each joint of its trunk a load hangs from takes at least the muscle that gives the
+/// load's weight's torque about it — the load's centre's lever across `up` (`muscleFor`) —, every
+/// load summed, no more than the page's: a crate held before the chest leans no trunk over.
+void bearOnTrunk(Rig &rig, JPH::Vec3 up);
 /// The body hand `s`'s grip holds fast — what moves with the hand —; none (invalid) for none.
 JPH::BodyID heldFast(const Rig &rig, int s);
 /// The body arm `s`'s hand or forearm carries (`Rig::carried`) as what it wields — held fast by its
