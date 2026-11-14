@@ -27,6 +27,7 @@ export const preBlur = (
       radius: number,
       taps: number,
       turn: number,
+      cells: boolean,
     ) => {
       light: number[]
       deviation: number[]
@@ -53,5 +54,5 @@ export const preBlur = (
   })
   const own = { light: [0.5, 0.5, 0.5, 1], rough: [0, 0, 0], back: [0, 0, 0], noise: 0 }
   const s = { lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }
-  return spPreBlur([32, 32], s, own, [0, 1, 0, 0.5], true, edge?.stop ?? [0, 0], 4, 8, 0.25)
+  return spPreBlur([32, 32], s, own, [0, 1, 0, 0.5], true, edge?.stop ?? [0, 0], 4, 8, 0.25, false)
 }

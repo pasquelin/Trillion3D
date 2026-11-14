@@ -218,7 +218,7 @@ test('an estimate is no measure a neighbour’s range or box is made of: the tex
   const own = { light: [0.8, 0.8, 0.8, 1], rough: [0, 0, 0], back: [0, 0, 0], noise: 0 }
   const s = { lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }
   assert.equal(
-    spPreBlur([32, 32], s, own, [0, 1, 0, 0.5], true, [0, 0], 4, 8, 0.25).support,
+    spPreBlur([32, 32], s, own, [0, 1, 0, 0.5], true, [0, 0], 4, 8, 0.25, false).support,
     1,
     'the pixel alone',
   )

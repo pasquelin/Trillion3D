@@ -8,8 +8,9 @@ import { spOcclusionRead } from './occlusionReadWgsl.ts'
  * THE OCCLUSION CELLS OF A WORKGROUP'S TILE (`spFillCells`, `spCellAt`), read once for the workgroup's pixels: the cells its pixels'
  * picks and neighbourhoods reach — the workgroup's pixels over the downsample and a cell of border either side, `SP_TILE_SIDE` a side,
  * counted from the cell before the first its pixels' picks are counted from (`spCellOrigin`), each held to the image's cells — with
- * the surface each cell's texel stands for (`spSurfaceAt` at `spOcclusionPixel`: its point, its normal, whether it is a lit surface)
- * and the word of its occlusion texel (`spOcclusionWord`, unpacked where it is read, as the pass unpacks it: `spOcclusionOfWord`). A
+ * the surface each cell's texel stands for (`spSurfaceAt` at `spOcclusionPixel`: its point, its normal, whether it is a lit surface and
+ * of which kind) and the word of its occlusion texel (`spOcclusionWord`, unpacked where it is read, as the pass unpacks it:
+ * `spOcclusionOfWord`); the pre-blur near what moves reads its taps there too where they fall in the tile (`spPreTap`). A
  * pixel's pick weighed up to four cells' surfaces and its neighbourhood eight more, each three texture reads and an unprojection, and
  * the workgroup's pixels read every cell about twelve times over: the workgroup reads each once (36 cells for 64 pixels at a
  * downsample of two, 100 at one) and every pixel reads them back from its memory, the same numbers bit for bit; a cell of the sky
@@ -19,18 +20,19 @@ import { spOcclusionRead } from './occlusionReadWgsl.ts'
 const SP_CELLS_TILE = `/** The cells a side of the workgroup's tile, and the cells it holds. */
 const SP_TILE_SIDE:i32=i32(SP_GROUP/SP_OCCLUSION_DOWNSAMPLE)+2;
 const SP_TILE_CELLS:u32=u32(SP_TILE_SIDE*SP_TILE_SIDE);
-/** Each cell's point with whether it is a lit surface (\`w\`: one, or none), its normal, the word of its occlusion texel (\`spOcclusionWord\`). */
+/** Each cell's point with whether it is a lit surface and of which kind (\`w\`: none; one; two with backface diffuse light), its normal, the
+ *  word of its occlusion texel (\`spOcclusionWord\`). */
 var<workgroup> spCellPoints:array<vec4f,SP_TILE_CELLS>;
 var<workgroup> spCellNormals:array<vec3f,SP_TILE_CELLS>;
 var<workgroup> spCellWords:array<u32,SP_TILE_CELLS>;
-struct SpCell{lit:bool,P:vec3f,N:vec3f,word:u32,}
+struct SpCell{lit:bool,foliage:bool,P:vec3f,N:vec3f,word:u32,}
 /** The cell the tile of the workgroup of \`pixel\` starts at: the one before the first its pixels' picks are counted from. */
 fn spCellOrigin(pixel:vec2u)->vec2i{return vec2i((pixel/SP_GROUP)*(SP_GROUP/SP_OCCLUSION_DOWNSAMPLE))-vec2i(1);}
 /** The cell \`at\` of the tile, as \`spFillCells\` left it. */
 fn spCellAt(at:vec2i)->SpCell{
  let i=at.y*SP_TILE_SIDE+at.x;
  let point=spCellPoints[i];
- return SpCell(point.w>0.0,point.xyz,spCellNormals[i],spCellWords[i]);
+ return SpCell(point.w>0.0,point.w>1.5,point.xyz,spCellNormals[i],spCellWords[i]);
 }
 /** The tile of the workgroup of the pixel \`at\`, the thread \`lane\` its share of the cells. */
 fn spFillCells(at:vec2u,lane:u32){
@@ -43,7 +45,7 @@ fn spFillCells(at:vec2u,lane:u32){
   var normal=vec3f(0.0);
   if(hizOpaqueDepth(vec2i(pixel))>0.0){
    let s=spSurfaceAt(pixel);
-   point=vec4f(s.P,select(0.0,1.0,s.lit));
+   point=vec4f(s.P,select(0.0,select(1.0,2.0,s.foliage),s.lit));
    normal=s.N;
   }
   spCellPoints[t]=point;

@@ -351,7 +351,7 @@ test('the workgroup fills its tile of occlusion cells before any of its threads 
     const kernel = code.slice(code.indexOf('fn temporal('))
     assert.match(
       kernel,
-      /if\(occluded&&\(SP_OCCLUSION_DOWNSAMPLE>1u\|\|clamps\|\|spFlag\(SP_FLAG_YOUNG_HISTORY\)\)\)\{spFillCells\(id\.xy,lane\);\}\s*if\(lane==0u\)\{atomicStore\(&spTileMarked,0u\);\}\s*workgroupBarrier\(\);\s*if\(any\(id\.xy>=sp\.size\.xy\)\)\{return;\}/,
+      /let cells=occluded&&\(SP_OCCLUSION_DOWNSAMPLE>1u\|\|clamps\|\|spFlag\(SP_FLAG_YOUNG_HISTORY\)\);\s*if\(cells\)\{spFillCells\(id\.xy,lane\);\}\s*if\(lane==0u\)\{atomicStore\(&spTileMarked,0u\);\}\s*workgroupBarrier\(\);\s*if\(any\(id\.xy>=sp\.size\.xy\)\)\{return;\}/,
     )
     assert.ok(kernel.indexOf('workgroupBarrier();') < kernel.indexOf('return;'))
     // The pick and the neighbourhood read no surface nor occlusion texel of their own: the tile's.
