@@ -190,9 +190,10 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   analysis runs on (`analysisGridWgsl.ts`); `shadingStep`: its step in render texels (`x`, 1 or 2,
  *   `analysisStepOf`), the step's inverse (`y`) and this image's grid, its render grid over the
  *   step rounded up (`zw`).
- * - `draws`: the index the shading history's stochastic rounding draws by (`x`,
- *   `TaaFrameState.guideDraw`): the noise clock's, or one more each image where the session freezes
- *   its temporal sequences; none in `yzw`.
+ * - `draws`: the index the histories' stochastic roundings draw by (`x`,
+ *   `TaaFrameState.guideDraw`) — the shading history's (`keptGuide`) and the colour history's
+ *   (`resolveWgsl.ts`): the noise clock's, or one more each image where the session freezes its
+ *   temporal sequences; none in `yzw`.
  * - `layers`: what the history may follow beside the opaque surface (`followedVector`,
  *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
  *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of

@@ -17,8 +17,9 @@ export interface TaaFrameState {
   /** The noise clock's index for the image being drawn (`noiseFrame`, set at its entry by `beginTaaFrame`): what the resolve's own
    *  dither and noise turn with, so that the final image of an establishment meets the same pattern whatever the images drawn before. */
   noise: number
-  /** The index the shading history's stochastic rounding draws by for the image being drawn
-   *  (`keptGuide`, `guideWgsl.ts`; set at its entry by `beginTaaFrame`, `guideDrawOf`). */
+  /** The index the histories' stochastic roundings draw by for the image being drawn — the shading
+   *  history's (`keptGuide`, `guideWgsl.ts`) and the colour history's (`resolveWgsl.ts`); set at its
+   *  entry by `beginTaaFrame`, `guideDrawOf`. */
   guideDraw: number
   /** Jitter phases of the frame's render-to-display ratio (`upscalePhases`): eleven at native size. */
   phases: number

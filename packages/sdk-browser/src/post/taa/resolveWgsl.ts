@@ -333,7 +333,14 @@ export const historyColorWgsl = (
 
 /** The kernel, the history held to its box, the validity, and the blend rounded stochastically
  *  into the history's format as every device stores it (`historyColorWgsl`): in 16 bits, the blend's
- *  colour is made again in 32 bits from its two weights, which are 32-bit already. */
+ *  colour is made again in 32 bits from its two weights, which are 32-bit already. The rounding draws
+ *  by the pixel and the image's draw index (`view.draws.x`, `guideDrawOf`), as the shading history's
+ *  does (`keptGuide`, `guideWgsl.ts`): a pixel that met its draws again every eight images (the
+ *  image's rank among eight, `view.jitter.w`) was left gaps no image's share of a step crosses: at
+ *  the image's whole weight, 1/16, a history `g` steps of its format off a still image moves a step
+ *  toward it only where a draw passes `1 − g/16`, so a pixel whose eight draws all fall under 15/16
+ *  — six in ten — stopped a step or more short of it, three where they fall under 3/4, an error no
+ *  later image took back. */
 const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
   const { F, V4, S } = p
   const colour = S
@@ -357,8 +364,8 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  let whScaled=${F}(wh*blendScale);let wcScaled=${F}(wc*blendScale);
  var color=blended*whScaled+filtered*wcScaled;
  // @cut blend keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
- // One draw a pixel.
- let random=frameRandom(hp,u32(view.jitter.w)).x;
+ // One draw a pixel and an image, by the image's draw index as the shading history draws (\`keptGuide\`).
+ let random=frameRandom(hp,view.draws.x).x;
  color=${V4}(${historyColorWgsl(colour, 'random', historyFormat, p)},color.a);
  // @cut dither keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
@@ -421,7 +428,8 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * by more — a contrasted edge keeps its weight, so it stays stable. The image and the history are
  * blended by their weights times their tone weights; the validity, the weights' sum, is kept in
  * eight bits, rounded up; the colour is rounded stochastically to the format the history keeps it
- * in (`historyFormat`) and held within the largest small float. What a material asks of its
+ * in (`historyFormat`), by a draw of the pixel and the image's draw index (`view.draws.x`), and held
+ * within the largest small float. What a material asks of its
  * history is not read here: a pixel that restarts it reaches this pass disoccluded
  * (`REPROJECT_BITS.restarts`, `rejectionWgsl.ts`).
  *
