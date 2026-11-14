@@ -104,7 +104,7 @@ fn a_fallback_carries_every_attribute_of_its_source_on_each_vertex() {
 // meet along — every one of their source's, at its position bit for bit, the heights equal on both
 // sides —, so no crack opens between them; inside, each is simplified. Mutant: the fallback's
 // region locking nothing (`&|_| false`, as it did) moves and thins the row on each side alone, and
-// this fails; so does its DAG's levels leaving it free (`DagSettings::cut_border` false), the cut
+// this fails; so does its DAG's levels leaving it free (`dag::cut_border` finding none), the cut
 // the fallback starts from already thinned.
 #[test]
 fn two_tiles_simplified_apart_keep_the_border_they_meet_along() {
