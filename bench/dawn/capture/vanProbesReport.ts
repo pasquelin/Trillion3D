@@ -1,22 +1,23 @@
-// The screen probes round the van's face as the run reads and says them (`vanProbes.ts`, #1598):
-// the window of tiles about the face pixel, each probe's block of words decoded — its record, its
-// rays' light and ends, its gathered radiance, its marches — and the lines of a read: each probe's
-// point off the face's plane, its normal against the face's, the weight the integration's plane test
-// gives it, its light at each stage, and what its marches meet; then the face pixel's integration and
-// history. Pure: what it prints is held by its test.
+// The screen probes round the van's face as the run reads them (`vanProbes.ts`, #1598): the window
+// of tiles about the face pixel, each probe's block of words decoded — its record, its rays' light
+// and ends, its gathered radiance, its marches —, the uniform probes' then the adaptive ones' the
+// window's tiles list, and the face pixel's texels; `vanProbesLines.ts` says them. Pure: what it
+// decodes is held by its test.
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 
 /** The marches from each probe: along its normal, then four about it at each of 30°, 60° and 85°. */
 export const PROBE_DIRECTIONS = 13
-const DIRECTION_NAMES = ['N', ...[30, 60, 85].flatMap((d) => [0, 1, 2, 3].map((k) => `${d}°${k}`))]
+export const DIRECTION_NAMES = ['N', ...[30, 60, 85].flatMap((d) => [0, 1, 2, 3].map((k) => `${d}°${k}`))]
 /** A march that met something nearer than this, centimetres, met the probe's own surface. */
-const NEAR_CM = 30
-const NONE = 0xffffffff
+export const NEAR_CM = 30
+export const NONE = 0xffffffff
+/** The index word of an adaptive probe's slot whose number lies past the atlas (`vanProbes.ts`). */
+export const BEYOND = 0xfffffffe
 
 /** What the kernel reads: the tiles (first column, first row, columns, rows); the rays and gather texels
- *  a side of a probe, the probes along an atlas row, the marches; the face pixel and its integration
- *  cell; the image's size and its cells'. */
+ *  a side of a probe, the samples of a tile an adaptive probe may stand on, the marches; the face pixel
+ *  and its integration cell; the image's size and its cells'. */
 export interface ProbeWindow {
   tiles: [number, number, number, number]
   sizes: [number, number, number, number]
@@ -37,7 +38,10 @@ export const imagePixel = (
 ) => [0, 1].map((k) => Math.min(Math.floor(((at[k] + 0.5) * image[k]) / canvas[k]), image[k] - 1))
 
 /** The image's probes as the window reads them (`ScreenProbeGeometry`). */
-type Geometry = { width: number; height: number; tile: number; tilesX: number; tilesY: number }
+type Geometry = { width: number; height: number; tile: number; tilesX: number; tilesY: number } & {
+  samplesX: number
+  samplesY: number
+}
 
 /** Five columns and three rows of tiles about the tile of `pixel`, held in the grid, for an image
  *  of `g` whose probes trace `tracing` rays and gather `gather` texels a side, integrated one
@@ -58,7 +62,7 @@ export function probeWindow(
   const cells = [Math.ceil(g.width / integrate), Math.ceil(g.height / integrate)]
   return {
     tiles: [tx, ty, w, h],
-    sizes: [sides.tracing, sides.gather, g.tilesX, PROBE_DIRECTIONS],
+    sizes: [sides.tracing, sides.gather, g.samplesX * g.samplesY, PROBE_DIRECTIONS],
     pixel: [x, y, Math.floor(x / integrate), Math.floor(y / integrate)],
     bounds: [g.width, g.height, cells[0], cells[1]],
   }
@@ -68,7 +72,7 @@ const scratch = new Uint32Array(1)
 const floats = new Float32Array(scratch.buffer)
 /** The float of the bits `word`. */
 export const f32 = (word: number) => ((scratch[0] = word), floats[0])
-const luminance = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+export const luminance = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 
 /** The unit normal of a probe's word (`spProbeWord`): its two octahedral bytes unfolded. */
 export function probeNormal(word: number) {
@@ -79,60 +83,84 @@ export function probeNormal(word: number) {
   return [xy[0] / length, xy[1] / length, z / length]
 }
 
-/** A probe's block: its tile, record, normal, speed, pixel and share of moving rays; the mean light of
- *  its rays, the share of them black and of them marked moving, the mean end they keep (metres); the
- *  mean of its gathered texels and of their nearest hits' codes; its marches. */
+/** The blocks the kernel writes: one a uniform probe of the window, then one for each rank of each of
+ *  its tiles' adaptive probes. */
+export const slotCount = ({ tiles: [, , w, h], sizes: [, , S] }: ProbeWindow) => w * h * (1 + S)
+
+/** The block `p` (`slotCount`): its record, normal, speed, pixel and share of moving rays; the mean
+ *  light of its rays, the share of them black and of them marked moving, the mean end they keep
+ *  (metres); the mean of its gathered texels and of their nearest hits' codes; its marches. */
+function blockAt(words: Uint32Array, window: ProbeWindow, p: number) {
+  const [T, G] = window.sizes
+  const o = p * blockWords(window)
+  const at = (k: number) => words[o + k]
+  const rays = Array.from({ length: T * T }, (_, t) => ({
+    light: unpackLightWord(at(8 + t)),
+    end: at(8 + T * T + t),
+  }))
+  const gathered = Array.from({ length: G * G }, (_, t) =>
+    [0, 1, 2, 3].map((k) => f32(at(8 + 2 * T * T + 4 * t + k))),
+  )
+  const mean = (rows: readonly (readonly number[])[], k: number) =>
+    rows.reduce((sum, row) => sum + row[k], 0) / Math.max(rows.length, 1)
+  const marches = Array.from({ length: PROBE_DIRECTIONS }, (_, k) => {
+    const m = 8 + 2 * T * T + 4 * G * G + 4 * k
+    const [hit, light, fade] = [m, m + 2, m + 3].map((j) => f32(at(j)))
+    return { hit, instance: at(m + 1), light, fade }
+  })
+  const share = (test: (ray: (typeof rays)[number]) => boolean) =>
+    rays.filter(test).length / Math.max(rays.length, 1)
+  const word = at(4)
+  return {
+    index: at(7),
+    P: [0, 1, 2].map((k) => f32(at(k))),
+    depth: f32(at(3)),
+    N: probeNormal(word),
+    speed: fromHalf((word >>> 16) & 0x7ffe),
+    pixel: [at(5) & 0xffff, at(5) >>> 16],
+    moving: f32(at(6)),
+    rays: {
+      light: [0, 1, 2].map((k) => mean(rays.map((r) => r.light), k)),
+      black: share((r) => luminance(r.light) < 1e-5),
+      moving: share((r) => (r.end & 1) === 1),
+      end: mean(rays.map((r) => [f32(r.end & 0x7ffffffe)]), 0),
+    },
+    gather: { light: [0, 1, 2].map((k) => mean(gathered, k)), code: mean(gathered, 3) },
+    marches,
+  }
+}
+
+/** The uniform probes' blocks, each with its tile. */
 export function probeBlocks(words: Uint32Array, window: ProbeWindow) {
   const [tx, ty, w, h] = window.tiles
-  const [T, G] = window.sizes
-  const size = blockWords(window)
-  return Array.from({ length: w * h }, (_, p) => {
-    const o = p * size
-    const at = (k: number) => words[o + k]
-    const rays = Array.from({ length: T * T }, (_, t) => ({
-      light: unpackLightWord(at(8 + t)),
-      end: at(8 + T * T + t),
-    }))
-    const gathered = Array.from({ length: G * G }, (_, t) =>
-      [0, 1, 2, 3].map((k) => f32(at(8 + 2 * T * T + 4 * t + k))),
-    )
-    const mean = (rows: readonly (readonly number[])[], k: number) =>
-      rows.reduce((sum, row) => sum + row[k], 0) / Math.max(rows.length, 1)
-    const marches = Array.from({ length: PROBE_DIRECTIONS }, (_, k) => {
-      const m = 8 + 2 * T * T + 4 * G * G + 4 * k
-      const [hit, light, fade] = [m, m + 2, m + 3].map((j) => f32(at(j)))
-      return { hit, instance: at(m + 1), light, fade }
-    })
-    const share = (test: (ray: (typeof rays)[number]) => boolean) =>
-      rays.filter(test).length / Math.max(rays.length, 1)
-    const word = at(4)
-    return {
-      tile: [tx + (p % w), ty + Math.floor(p / w)],
-      index: at(7),
-      P: [0, 1, 2].map((k) => f32(at(k))),
-      depth: f32(at(3)),
-      N: probeNormal(word),
-      speed: fromHalf((word >>> 16) & 0x7ffe),
-      pixel: [at(5) & 0xffff, at(5) >>> 16],
-      moving: f32(at(6)),
-      rays: {
-        light: [0, 1, 2].map((k) => mean(rays.map((r) => r.light), k)),
-        black: share((r) => luminance(r.light) < 1e-5),
-        moving: share((r) => (r.end & 1) === 1),
-        end: mean(rays.map((r) => [f32(r.end & 0x7ffffffe)]), 0),
-      },
-      gather: { light: [0, 1, 2].map((k) => mean(gathered, k)), code: mean(gathered, 3) },
-      marches,
-    }
-  })
+  return Array.from({ length: w * h }, (_, p) => ({
+    tile: [tx + (p % w), ty + Math.floor(p / w)],
+    ...blockAt(words, window, p),
+  }))
 }
 export type ProbeBlock = ReturnType<typeof probeBlocks>[number]
+
+/** The adaptive probes the window's tiles list, each with its tile and its rank there: a slot of no
+ *  probe left out, one whose number lies past the atlas kept with that number alone (`beyond`). */
+export function adaptiveBlocks(words: Uint32Array, window: ProbeWindow) {
+  const [tx, ty, w, h] = window.tiles
+  const S = window.sizes[2]
+  return Array.from({ length: w * h * S }, (_, q) => {
+    const t = Math.floor(q / S)
+    const at = { tile: [tx + (t % w), ty + Math.floor(t / w)], rank: q % S }
+    const block = blockAt(words, window, w * h + q)
+    if (block.index === NONE) return []
+    if (block.index === BEYOND) return [{ ...at, beyond: words[(w * h + q) * blockWords(window) + 5] }]
+    return [{ ...at, ...block }]
+  }).flat()
+}
+export type AdaptiveBlock = ReturnType<typeof adaptiveBlocks>[number]
 
 /** The face pixel's texels, three by three about it, after the blocks: the integration's (its light,
  *  the share that moves, the four probes' noise — below zero an estimate —, its rough specular and
  *  back light) and the history's (irradiance, rough specular, back), then the parameters' words. */
 export function faceTexels(words: Uint32Array, window: ProbeWindow, paramWords: number) {
-  const tail = window.tiles[2] * window.tiles[3] * blockWords(window)
+  const tail = slotCount(window) * blockWords(window)
   const texel = (at: number) => Array.from(words.subarray(at, at + 4))
   const integrated = Array.from({ length: 9 }, (_, t) => {
     const [light, pair, rough, back] = texel(tail + 4 * t)
@@ -163,110 +191,4 @@ export interface Face {
   normal: readonly number[]
   depth: number
   canvas: readonly number[]
-}
-
-const PREFIX = '[bench] van-pose   (s)'
-const fixed = (v: readonly number[], digits: number) =>
-  `(${v.map((x) => x.toFixed(digits)).join(', ')})`
-const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-/** A row of cells, each right-aligned in its width. */
-const row = (widths: readonly number[], cells: readonly string[]) =>
-  `${PREFIX} ${cells.map((c, k) => c.padStart(widths[k])).join(' ')}`
-const COLUMNS = [16, 12, 8, 5, 7, 6, 6, 9, 6, 6, 5, 9, 7, 26]
-const HEADS = [
-  ...['tile', 'pixel', 'off cm', 'N·n', 'depth m', 'speed', 'moving', 'rays lum', 'black'],
-  ...['moving', 'end m', 'gather', 'plane w', `marches <${NEAR_CM} cm/hits/faded`],
-]
-
-/** A march as a probe's line says it: its hit, centimetres, the instance, the luminance of the cards' light there before the
- *  fade (`-` where they give none) and the fade. */
-const marchWord = (m: ProbeBlock['marches'][number]) => {
-  if (m.hit < 0) return '-'
-  const instance = m.instance === NONE ? '-' : m.instance
-  const light = m.light < 0 ? '-' : m.light.toFixed(3)
-  return `${m.hit.toFixed(1)}/${instance}/${light}/${m.fade.toFixed(2)}`
-}
-
-/** The lines of a read of the screen probes: the parameters, a row a probe of the window (the four
- *  tiles round the face pixel, jitter and noise aside, marked `*`), the marches of the probe nearest
- *  the face pixel, then the face pixel's integration and history. `at` is where each parameter lies
- *  among the words (`SCREEN_PROBE_PARAMS.at`). */
-export function probeLines(
-  face: Face,
-  window: ProbeWindow,
-  blocks: readonly ProbeBlock[],
-  texels: ReturnType<typeof faceTexels>,
-  at: Readonly<Record<string, number>>,
-  sides: { side: number; final: number },
-) {
-  const { params } = texels
-  const u = (name: string, k: number) => params[at[name] + k]
-  const p = (name: string, k: number) => f32(u(name, k))
-  const short = (name: string, k: number) => String(+p(name, k).toPrecision(4))
-  const [px, py] = window.pixel
-  const tile = u('size', 2)
-  const corner = (t: readonly number[]) =>
-    [0, 1].every((k) => [0, 1].includes(t[k] - Math.floor(window.pixel[k] / tile)))
-  const canvas = face.canvas.map(Math.round).join(', ')
-  const lines = [
-    `${PREFIX} screen probes (records ${sides.side}, gather ${sides.final}): image` +
-      ` ${u('size', 0)}×${u('size', 1)}, tile ${tile}, grid ${u('grid', 0)}×${u('grid', 1)},` +
-      ` jitter ${u('mode', 0)}; bias ${p('scene', 0).toFixed(3)} m, marches from` +
-      ` ${p('motion', 3).toFixed(4)} m, speed threshold ${short('motion', 0)}, plane weights` +
-      ` ${short('weights', 0)} / ${short('weights', 1)}; face pixel (${px}, ${py}) under canvas` +
-      ` (${canvas}), depth ${face.depth.toFixed(2)} m`,
-    row(COLUMNS, HEADS),
-  ]
-  const offFace = (b: ProbeBlock) => b.P.map((v, k) => (v - face.point[k]) * 100)
-  const relative = (b: ProbeBlock) => (dot(offFace(b), face.normal) / 100 / face.depth) ** 2
-  const plane = (b: ProbeBlock) => (b.depth > 0 ? 2 ** (p('weights', 0) * relative(b)) : 0)
-  for (const b of blocks) {
-    const off = dot(offFace(b), face.normal) / 100
-    const hits = b.marches.filter((m) => m.hit >= 0)
-    const instances = [...new Set(hits.map((m) => m.instance).filter((i) => i !== NONE))]
-    const counts = [hits.filter((m) => m.hit < NEAR_CM).length, hits.length]
-    counts.push(hits.filter((m) => !(m.fade > 0)).length)
-    lines.push(
-      row(COLUMNS, [
-        `${corner(b.tile) ? '*' : ''}(${b.tile.join(',')})`,
-        `(${b.pixel.join(',')})`,
-        (off * 100).toFixed(1),
-        dot(b.N, face.normal).toFixed(2),
-        b.depth.toFixed(2),
-        b.speed.toFixed(3),
-        b.moving.toFixed(2),
-        luminance(b.rays.light).toFixed(3),
-        b.rays.black.toFixed(2),
-        b.rays.moving.toFixed(2),
-        b.rays.end.toFixed(1),
-        luminance(b.gather.light).toFixed(3),
-        plane(b).toFixed(3),
-        `${counts.join('/')} [${instances.join(' ')}]`,
-      ]),
-    )
-  }
-  // The marches of the corners the face pixel weighs (`*`, a plane weight above none), else of the probe nearest it; each with
-  // its point from the face's, centimetres.
-  const away = (b: ProbeBlock) => Math.hypot(b.pixel[0] - px, b.pixel[1] - py)
-  const weighed = blocks.filter((b) => corner(b.tile) && plane(b) > 0)
-  const nearest = [...blocks].sort((a, b) => away(a) - away(b)).slice(0, 1)
-  for (const b of weighed.length ? weighed : nearest)
-    lines.push(
-      `${PREFIX} marches of (${b.tile.join(',')}) at ${fixed(offFace(b), 1)} cm off the face,` +
-        ` hit cm/instance/cards' light unfaded/fade: ` +
-        b.marches.map((m, k) => `${DIRECTION_NAMES[k]} ${marchWord(m)}`).join('; '),
-    )
-  const centre = texels.integrated[4]
-  const state = centre.noise < 0 ? ' (estimated)' : centre.read ? '' : ' (read nothing)'
-  const lums = (rows: readonly (readonly number[])[]) =>
-    rows.map((c) => luminance(c).toFixed(3)).join(' ')
-  const history = texels.history[4].irradiance
-  lines.push(
-    `${PREFIX} face pixel integrated: light ${fixed(centre.light, 3)}, moving` +
-      ` ${centre.moving.toFixed(2)}, noise ${centre.noise.toFixed(2)}${state}; 3×3 luminance` +
-      ` ${lums(texels.integrated.map((t) => t.light))}`,
-    `${PREFIX} face pixel history: irradiance ${fixed(history, 3)}; 3×3 luminance` +
-      ` ${lums(texels.history.map((t) => t.irradiance))}`,
-  )
-  return lines
 }

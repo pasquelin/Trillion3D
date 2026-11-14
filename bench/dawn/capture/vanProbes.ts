@@ -1,21 +1,19 @@
 // The screen probes round the van's face (`vanPose.ts`, #1598): for the uniform probes of a window
-// of tiles about the pixel (e) puts the face on, what the image left of each — its record, its pixel,
-// its share of moving rays, its rays' light and ends, its gathered radiance — and, from its own point
-// and normal, thirteen marches through the field and the cards as the scene stage marches (`spMarch`:
-// each hit's instance, the cards' light there unfaded and the stage's fade); then the integration's and the history's texels about the face pixel, and the
-// parameters. One kernel a probe over the view's own resources (`vanProbesReport.ts` says them).
+// of tiles about the pixel (e) puts the face on, and the adaptive ones its tiles list (`header`,
+// `indices`: at each rank of a tile its number, after the uniform probes), what the image left of
+// each — its record, its pixel, its share of moving rays, its rays' light and ends, its gathered
+// radiance — and, from its own point and normal, thirteen marches through the field and the cards as
+// the scene stage marches (`spMarch`: each hit's instance, the cards' light there unfaded and the
+// stage's fade); then the integration's and the history's texels about the face pixel, and the
+// parameters. One kernel a slot over the view's own resources (`vanProbesReport.ts` decodes them).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
 import { HIT_FIRST, type Engine, type Kernel, type LightFormat } from './vanPoseProbe.ts'
-import { CM, pixelOf, type RayCamera } from './vanPoseReport.ts'
 import {
+  BEYOND,
   blockWords,
-  faceTexels,
-  imagePixel,
   PROBE_DIRECTIONS,
-  probeBlocks,
-  probeLines,
-  probeWindow,
+  slotCount,
   type ProbeWindow,
 } from './vanProbesReport.ts'
 
@@ -24,13 +22,16 @@ const ENTRY = 'vanScreenProbes'
 const NONE = 0xffffffff
 /** How far each march goes, centimetres: past the radiance cache's near reach. */
 const REACH = 300
-/** The bindings past the hit's reads (`HIT_FIRST` to 23): the integration's and the history's texels, the probes' pixels and moving shares. */
-const B = { integrated: 24, history: 25, pixels: 26, moving: 27 } as const
+/** The bindings past the hit's reads (`HIT_FIRST` to 23): the integration's and the history's texels, the probes' pixels and moving
+ *  shares, each tile's kept ranks and the number of each. */
+const B = { integrated: 24, history: 25, pixels: 26, moving: 27, header: 28, indices: 29 } as const
 
 /** Where the hit's reads lie among the kernel's bindings. */
 const hitBindings = (engine: Engine) => engine.hit.surfaceHitBindingsFrom(0, HIT_FIRST)
 
-/** The program: one invocation a probe of the window, its block of words written (`blockWords`), the first then the face pixel's texels and the parameters. */
+/** The program: one invocation a slot (`slotCount`: a uniform probe of the window, then each rank of its tiles' adaptive probes),
+ *  its block of words written (`blockWords`), the first then the face pixel's texels and the parameters. A rank its tile keeps no
+ *  probe at writes none as its index, one whose number lies past the atlas `BEYOND` and the number in its pixel's word. */
 function screenWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
   const { at, words } = engine.screen.SCREEN_PROBE_PARAMS
   const vectors = words / 4
@@ -49,6 +50,8 @@ function screenWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) 
 @group(0) @binding(${B.history}) var vanHistory:texture_2d<u32>;
 @group(0) @binding(${B.pixels}) var<storage,read> vanPixels:array<u32>;
 @group(0) @binding(${B.moving}) var<storage,read> vanMoving:array<f32>;
+@group(0) @binding(${B.header}) var<storage,read> vanHeader:array<u32>;
+@group(0) @binding(${B.indices}) var<storage,read> vanIndices:array<u32>;
 const VAN_DIRECTIONS:u32=${PROBE_DIRECTIONS}u;
 fn vanParam(word:u32)->u32{return vanParams[word/4u][word%4u];}
 fn vanOct(word:u32)->vec3f{
@@ -74,14 +77,27 @@ fn vanBlock()->u32{
 @compute @workgroup_size(1) fn ${ENTRY}(@builtin(workgroup_id) wg:vec3u){
  let w=vanWindow.tiles.z;
  let p=wg.x;
- if(p>=w*vanWindow.tiles.w){return;}
- let atlas=vanWindow.tiles.xy+vec2u(p%w,p/w);
+ let grid=w*vanWindow.tiles.w;
+ let S=vanWindow.sizes.z;
+ if(p>=grid*(1u+S)){return;}
  let T=vanWindow.sizes.x;let G=vanWindow.sizes.y;
  let o=p*vanBlock();
+ let gx=vanParam(${at.grid}u);
+ var atlas=vanWindow.tiles.xy+vec2u(p%w,p/w);
+ if(p>=grid){
+  let q=p-grid;
+  let tile=vanWindow.tiles.xy+vec2u((q/S)%w,(q/S)/w);
+  let cell=tile.y*gx+tile.x;
+  if(((vanHeader[cell]>>(q%S))&1u)==0u){vanOut[o+7u]=${NONE}u;return;}
+  let number=vanIndices[cell*S+q%S];
+  if(number>=vanParam(${at.grid + 3}u)){vanOut[o+7u]=${BEYOND}u;vanOut[o+5u]=number;return;}
+  let index=vanParam(${at.counts + 1}u)+number;
+  atlas=vec2u(index%gx,index/gx);
+ }
  let info=textureLoad(vanInfo,vec2i(atlas),0);
  for(var k=0u;k<4u;k++){vanOut[o+k]=bitcast<u32>(info[k]);}
  let word=textureLoad(vanNormal,vec2i(atlas),0).x;
- let index=atlas.y*vanParam(${at.grid}u)+atlas.x;
+ let index=atlas.y*gx+atlas.x;
  vanOut[o+4u]=word;
  vanOut[o+5u]=vanPixels[index];
  ${f('o+6u', 'vanMoving[index]')}
@@ -120,7 +136,7 @@ fn vanBlock()->u32{
   ${f('m+3u', 'smoothstep(1.5*voxel,2.0*voxel,marched.hitTime)')}
  }
  if(p!=0u){return;}
- let tail=w*vanWindow.tiles.w*vanBlock();
+ let tail=grid*(1u+S)*vanBlock();
  for(var t=0u;t<9u;t++){
   let offset=vec2i(i32(t%3u)-1,i32(t/3u)-1);
   let cell=clamp(vec2i(vanWindow.pixel.zw)+offset,vec2i(0),vec2i(vanWindow.bounds.zw)-vec2i(1));
@@ -170,6 +186,8 @@ export async function openScreenKernel(
       texture(B.history, 'uint'),
       computeBufferEntry(B.pixels, 'read-only-storage'),
       computeBufferEntry(B.moving, 'read-only-storage'),
+      computeBufferEntry(B.header, 'read-only-storage'),
+      computeBufferEntry(B.indices, 'read-only-storage'),
     ],
   })
   const module = device.createShaderModule({
@@ -207,7 +225,7 @@ export async function readScreenProbes(
   const { device } = io
   const r = view.resources
   const params = engine.screen.SCREEN_PROBE_PARAMS
-  const bytes = (ask.tiles[2] * ask.tiles[3] * blockWords(ask) + 72 + params.words) * 4
+  const bytes = (slotCount(ask) * blockWords(ask) + 72 + params.words) * 4
   const usage = GPUBufferUsage
   const made = [
     device.createBuffer({ size: 64, usage: usage.UNIFORM | usage.COPY_DST }),
@@ -242,13 +260,15 @@ export async function readScreenProbes(
         { binding: B.history, resource: view.indirect! },
         { binding: B.pixels, resource: { buffer: r.pixels } },
         { binding: B.moving, resource: { buffer: r.moving } },
+        { binding: B.header, resource: { buffer: r.header } },
+        { binding: B.indices, resource: { buffer: r.indices } },
       ],
     })
     const encoder = device.createCommandEncoder({ label: LABEL })
     const pass = encoder.beginComputePass({ label: LABEL })
     pass.setPipeline(kernel.pipeline)
     pass.setBindGroup(0, group)
-    pass.dispatchWorkgroups(ask.tiles[2] * ask.tiles[3])
+    pass.dispatchWorkgroups(slotCount(ask))
     pass.end()
     encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)
     device.queue.submit([encoder.finish()])
@@ -259,41 +279,4 @@ export async function readScreenProbes(
   const words = new Uint32Array(staging.getMappedRange().slice(0))
   for (const buffer of made) buffer.destroy()
   return { error: error ? error.message.slice(0, 400) : null, words, side, final }
-}
-
-/**
- * The screen probes about the face (e) puts the pixel on — the point `line` names, centimetres, and
- * its outward normal —, read from what the image left and said (`probeLines`): the face's pixel in
- * the image drawn, the window of tiles about it, the pixel's view depth. A line alone where the view
- * casts no probes or the face lies behind the eye.
- */
-export function faceProbes(
-  io: { gpu: BenchGpu; device: GPUDevice },
-  engine: Engine,
-  rt: WebgpuPagesRuntime,
-  kernel: ScreenKernel,
-  view: { camera: RayCamera; canvas: GPUTexture | null },
-  line: { origin: readonly number[]; normal: readonly number[] },
-): Promise<string[]> {
-  const say = (what: string) => Promise.resolve([`[bench] van-pose   (s) ${what}`])
-  const probes = rt.gpu.screenProbes
-  const g = probes?.image
-  const image = view.canvas
-  if (!probes || !g || !image) return say('no screen probes this image')
-  const point = line.origin.map((v) => v / CM)
-  const size = [image.width, image.height]
-  const canvas = pixelOf(view.camera, size[0], size[1], point)
-  if (!canvas) return say('the face lies behind the eye')
-  const pixel = imagePixel(canvas, size, [g.width, g.height])
-  const window = probeWindow(g, g, pixel, probes.kernels?.features.integrate ?? 1)
-  const m = view.camera.matrixWorld.elements
-  const depth = -[0, 1, 2].reduce((sum, k) => sum + (point[k] - m[12 + k]) * m[8 + k], 0)
-  const face = { point, normal: line.normal, depth, canvas }
-  return readScreenProbes(io, engine, rt, kernel, window).then((read) => {
-    if (!('words' in read)) return [`[bench] van-pose   (s) ${read.error}`]
-    const { words, at } = engine.screen.SCREEN_PROBE_PARAMS
-    const texels = faceTexels(read.words, window, words)
-    const lines = probeLines(face, window, probeBlocks(read.words, window), texels, at, read)
-    return read.error ? [...lines, `[bench] van-pose   (s) the read's error: ${read.error}`] : lines
-  })
 }
