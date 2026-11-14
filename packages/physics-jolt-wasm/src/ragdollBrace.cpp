@@ -159,20 +159,23 @@ uint32_t handsDown(const Rig &rig, Vec3 up) {
   return down;
 }
 
-/// Whether `rig`'s centre of mass stands off its feet: no sole stands on the ground (`standsOn`), or
-/// across up it lies past the hull of their ends by more than they are thick — still there, what
-/// bears it is not its feet.
-bool offFeet(const Rig &rig, Vec3 up) {
+/// The legs of `rig` that bear it, a bit a leg: those whose sole stands on the ground (`standsOn`),
+/// none when across up its centre of mass lies past the hull of their ends by more than they are
+/// thick — still there, what bears it is not its feet.
+uint32_t feetBearing(const Rig &rig, Vec3 up) {
   Polygon soles;
-  for (const Leg &leg : rig.reflexes.legs) {
+  uint32_t standing = 0;
+  for (int s = 0; s < 2; ++s) {
+    const Leg &leg = rig.reflexes.legs[s];
     if (leg.calf < 0 || !standsOn(rig, leg, up)) continue;
+    standing |= 1u << s;
     const RagdollPartState &sole = rig.parts[soleOf(leg)];
     for (Vec3 end : {sole.endA, sole.endB}) soles.at[soles.n++] = flat(nowAt(sole, end), up);
     soles.pad = std::max(soles.pad, sole.radius);
   }
   hullOf(soles, up);
   Vec3 nearest;
-  return outside(soles, flat(rig.reflexes.own, up), up, nearest) > soles.pad;
+  return outside(soles, flat(rig.reflexes.own, up), up, nearest) > soles.pad ? 0 : standing;
 }
 
 /// The falling arms, the chest's impact predicted at this step: out for it, about the head when it
@@ -254,6 +257,15 @@ void fall(Rig &rig, float dt) {
     if (!limp) poseFalling(rig, dt);
     return;
   }
+  // Its legs still bearing it — their soles on the ground, its centre over them (`feetBearing`) —
+  // keep the stance's muscle until it is off its feet: a shoved body topples over them or steps,
+  // its knees never giving under its weight to set it on them.
+  // Read once a step, and only where its muscle or its landing asks (-1: unread).
+  int64_t bearing = tone > 0 ? int64_t(feetBearing(rig, up)) : -1;
+  for (int s = 0; bearing > 0 && s < 2; ++s)
+    if (bearing & (int64_t(1) << s))
+      for (int i : {r.legs[s].thigh, r.legs[s].calf, r.legs[s].foot})
+        if (i >= 0) rig.parts[size_t(i)].driveMuscle = rig.parts[size_t(i)].muscle;
   // Limp, nothing poses its arms, but a hand that feels its load (`grip.load`) feels its grip all
   // the same (`gripGives`): it gives as its strength goes — a body knocked out lets go of what it
   // held —; as made, one feels none, nor the page's strength, and holds on.
@@ -271,7 +283,8 @@ void fall(Rig &rig, float dt) {
   bool down = fallen || r.time > rig.tuned[TUNE_FALL_LONGEST];
   float speed = r.velocity.Length(), was = r.lastSpeed;
   r.lastSpeed = speed;
-  bool landing = !gripping && (down ? speed < rig.tuned[TUNE_FALL_LAND_SPEED] : speed < rig.tuned[TUNE_FALL_LAND_STILL] && offFeet(rig, up));
+  bool landing = !gripping && (down ? speed < rig.tuned[TUNE_FALL_LAND_SPEED] : speed < rig.tuned[TUNE_FALL_LAND_STILL] &&
+                                     (bearing < 0 ? feetBearing(rig, up) == 0 : bearing == 0));
   r.slow = !landing ? 0 : !down && speed > was ? r.slow : r.slow + dt;
   if (r.slow > rig.tuned[TUNE_FALL_LAND_TIME]) return beginLying(rig);
   overWall(rig, dt);
