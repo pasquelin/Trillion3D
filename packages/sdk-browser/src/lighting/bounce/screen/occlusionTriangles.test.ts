@@ -10,6 +10,7 @@ import { kernelShapeOf } from './kernels.ts'
 import { occlusionTrianglesEntries, occlusionTrianglesProgram } from './occlusionTrianglesWgsl.ts'
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
 import { createMaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 const settingsOf = (options: Record<string, unknown>) =>
@@ -51,6 +52,21 @@ test('the program has its kernel, writes the bent normal word or the amount into
       ),
     )
   }
+})
+
+test('the program declares every name it reads, the occlusion it writes and the hemisphere’s sampling among them', () => {
+  // It wrote an occlusion it never declared, and framed its rays by functions it never took: no device could build it, and the setting
+  // drew the horizon search. Mutants: the declaration left out; any of the three blocks left out.
+  const settings = settingsOf({ screenProbeShortRangeAOHardwareRayTracing: true })
+  const { occlusion, samples } = kernelShapeOf(settings)
+  for (const bentNormal of [false, true])
+    for (const overflow of [false, true]) {
+      const shape = { ...occlusion, bentNormal }
+      const code = occlusionTrianglesProgram(shape, samples, 4, 0.001, undefined, overflow)
+      assertProgramAssembles(code, 'occlusionTriangles', `bent ${bentNormal}, overflow ${overflow}`)
+      const format = bentNormal ? 'rg32uint' : 'rgba16float'
+      assert.match(code, new RegExp(`var occlusion:texture_storage_2d<${format},write>;`))
+    }
 })
 
 test('the stage does not run in an image whose hold was dropped: no kernel, nothing thrown', () => {

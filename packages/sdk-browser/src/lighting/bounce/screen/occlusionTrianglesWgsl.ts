@@ -1,6 +1,8 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import { frameAround, outOfFrame } from '../../../../../math/src/wgsl/basis.ts'
+import { sampleCosineHemisphere } from '../../../../../math/src/wgsl/sampling.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
@@ -65,7 +67,8 @@ const occlusionTrianglesKernel = (
   rays: number,
   bias: number,
   overflow: boolean,
-) => `const SP_RAYS:u32=${rays}u;
+) => `@group(0) @binding(${B.occlusion}) var occlusion:texture_storage_2d<${occlusionFormat(shape.bentNormal, true)},write>;
+const SP_RAYS:u32=${rays}u;
 const SP_NORMAL_BIAS:f32=${wgslF32(bias)};
 @compute @workgroup_size(8,8)
 ${
@@ -123,6 +126,9 @@ ${occlusionTrianglesKernel(shape, rays, bias, overflow)}`,
       spSurface(B.normals, B.flags),
       blueNoiseWgsl(0, B.blue),
       SP_FIXED_CAST,
+      frameAround,
+      outOfFrame,
+      sampleCosineHemisphere,
       SP_OCCLUSION_CELLS,
       ...(shape.bentNormal ? [SP_BENT_WGSL] : []),
       sceneTraceWgsl(OCCLUSION_TRIANGLES_SCENE.group, OCCLUSION_TRIANGLES_SCENE.first),
