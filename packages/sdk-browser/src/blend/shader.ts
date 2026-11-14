@@ -231,6 +231,38 @@ struct BlendOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) t
 /** The dual blend enabled (`fsTransmitDual`, `./transmission/transmitWgsl.ts`). */
 const DUAL_SOURCE_WGSL = wgslBlock('DUAL_SOURCE_WGSL', [], 'enable dual_source_blending;')
 
+/** What a pass adds to the blend module and what varies it (`blendShader`). */
+interface BlendShaderOptions {
+  stage?: WgslDecl
+  diagnostic?: WgslDecl
+  dual?: boolean
+  clipping?: Clipping
+  graphs?: readonly SurfaceProgram[]
+  /** What its vertex stage reads: the clouds' shade and image, and the fog of the surfaces whose fog is per vertex (`VertexReads`). */
+  reads?: VertexReads
+  localFog?: boolean
+  /** The offsets the module's vertex stage moves vertices by (`blendWpo`). */
+  offsets?: WpoSet
+  /** How its fragments read a light's shadow (`TranslucentShadow`). */
+  translucentShadow?: TranslucentShadow
+  /** What its scene decides of its lights (`TranslucentScene`, `translucentLitKey`). */
+  scene?: TranslucentScene
+  /** Whether it reads the translucency lighting volume (`translucencyVolumeOf`). */
+  translucencyVolume?: boolean
+  /** Whether it reads the rectangle lights' pictures (`grantsRectPictures`); else a rectangle is plain. */
+  rectPictures?: boolean
+  /** The format the radiance cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
+  reflectScene?: LightAtlasFormat
+  /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `oitSortedPixels` on a device that grants it. */
+  oit?: boolean
+  /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
+  objectShadow?: ObjectShadowAtlasRead
+  /** The single-layer water's stage (`./water/waterStageWgsl.ts`), of a scene that holds some. */
+  water?: WgslDecl
+  /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
+  waterExcludes?: boolean
+}
+
 /** The blend module's text (`blendProgram`), with what a pass adds to it: the transmissive stages
  *  (`stage`, `./transmission/transmitWgsl.ts`), the dual blend enabled for them where the device
  *  grants it (`dual`), a diagnostic variant's entries (`diagnostic`); made to cut at the view's plane
@@ -271,36 +303,7 @@ export const blendShader = (
     objectShadow,
     water,
     waterExcludes = false,
-  }: {
-    stage?: WgslDecl
-    diagnostic?: WgslDecl
-    dual?: boolean
-    clipping?: Clipping
-    graphs?: readonly SurfaceProgram[]
-    /** What its vertex stage reads: the clouds' shade and image, and the fog of the surfaces whose fog is per vertex (`VertexReads`). */
-    reads?: VertexReads
-    localFog?: boolean
-    /** The offsets the module's vertex stage moves vertices by (`blendWpo`). */
-    offsets?: WpoSet
-    /** How its fragments read a light's shadow (`TranslucentShadow`). */
-    translucentShadow?: TranslucentShadow
-    /** What its scene decides of its lights (`TranslucentScene`, `translucentLitKey`). */
-    scene?: TranslucentScene
-    /** Whether it reads the translucency lighting volume (`translucencyVolumeOf`). */
-    translucencyVolume?: boolean
-    /** Whether it reads the rectangle lights' pictures (`grantsRectPictures`); else a rectangle is plain. */
-    rectPictures?: boolean
-    /** The format the radiance cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
-    reflectScene?: LightAtlasFormat
-    /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `oitSortedPixels` on a device that grants it. */
-    oit?: boolean
-    /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
-    objectShadow?: ObjectShadowAtlasRead
-    /** The single-layer water's stage (`./water/waterStageWgsl.ts`), of a scene that holds some. */
-    water?: WgslDecl
-    /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
-    waterExcludes?: boolean
-  } = {},
+  }: BlendShaderOptions = {},
 ) => {
   const code = wgslModule(
     blendProgram(translucentLitKey(key, scene), {
