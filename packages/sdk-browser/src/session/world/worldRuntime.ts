@@ -148,6 +148,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     camera: () => state.camera,
     viewport: views.mainRect,
     placeMain: views.follow,
+    drawing: () => switches.held.drawing,
     options: () =>
       sessionOptions(options, {
         gpuDevice: device.gpuDevice, // the world's device: a session never asks another

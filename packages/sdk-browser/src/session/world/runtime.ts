@@ -107,7 +107,7 @@ function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state'
   if (inputs.headless) return () => {}
   return watchFirstFrame(() => {
     if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
-    if (inputs.options().drawing === false) return null
+    if (!inputs.drawing()) return null
     return state.explorer
       ? 'its session is open and draws nothing'
       : `no session has opened, ${state.closed}`
