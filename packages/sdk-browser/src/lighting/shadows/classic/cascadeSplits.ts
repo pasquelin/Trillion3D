@@ -152,6 +152,34 @@ export function cascadeSphere(
   tanY: number,
   into = { depth: 0, radius: 0 },
 ) {
+  sphereRange.near = near
+  sphereRange.far = far
+  sphereTan.tanX = tanX
+  sphereTan.tanY = tanY
+  return cascadeSphereIn(sphereRange, sphereTan, into)
+}
+
+/** The range and the tangents `cascadeSphere` and `cascadeSphereOf` hand on, written at each call. */
+const sphereRange = { near: 0, far: 0 }
+const sphereTan = { tanX: 0, tanY: 0 }
+
+/** The view's tangents of its half fields, as a frame hands them: a record, its doubles no arguments. */
+export interface ViewTangents {
+  readonly tanX: number
+  readonly tanY: number
+}
+
+/** `cascadeSphere` of the slice `range` of a view of tangents `tan`, read here: handed records, no number, which a call boxes where the
+ *  optimiser leaves it in place. */
+export function cascadeSphereIn(
+  range: { readonly near: number; readonly far: number },
+  tan: ViewTangents,
+  into = { depth: 0, radius: 0 },
+) {
+  const near = range.near
+  const far = range.far
+  const tanX = tan.tanX
+  const tanY = tan.tanY
   const length = far - near
   const farDiagonal = (tanX * far) ** 2 + (tanY * far) ** 2
   const nearDiagonal = (tanX * near) ** 2 + (tanY * near) ** 2
@@ -173,6 +201,20 @@ export function cascadeSphereOf(
   into = { depth: 0, radius: 0 },
   range = createCascadeRange(),
 ) {
+  sphereTan.tanX = tanX
+  sphereTan.tanY = tanY
+  return cascadeSphereAt(sun, view, index, sphereTan, into, range)
+}
+
+/** `cascadeSphereOf` of a view of tangents `tan`, handed as their record: what a frame asks for each cascade, with nothing boxed. */
+export function cascadeSphereAt(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  index: number,
+  tan: ViewTangents,
+  into = { depth: 0, radius: 0 },
+  range = createCascadeRange(),
+) {
   cascadeRange(sun, view, index, range)
-  return cascadeSphere(range.near, range.far, tanX, tanY, into)
+  return cascadeSphereIn(range, tan, into)
 }
