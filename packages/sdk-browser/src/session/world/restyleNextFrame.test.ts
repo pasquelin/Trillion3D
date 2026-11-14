@@ -36,6 +36,7 @@ import {
   compilingDevice,
   heldThroughout,
   ledFrames,
+  rested,
   running,
   type Frame,
   type World,
@@ -63,8 +64,8 @@ function graphPaint(scale: number, extra?: (graph: ReturnType<typeof material.gr
  *  (`World.seatInImage`). */
 const drawsSeat = (world: World, seat: Seat) => world.seatInImage(seat)
 
-/** A world drawing one mesh of `shape` in a standard material, its device compiling from then on;
- *  its camera 6 m back, the mesh in its view. */
+/** A world drawing one mesh of `shape` in a standard material, at rest — what its opening started
+ *  done (`rested`) —, its device compiling from then on; its camera 6 m back, the mesh in its view. */
 async function drawnMesh(t: TestContext, shape: Geometry) {
   const camera = new Camera('perspective')
   camera.position.set(0, 0, 6)
@@ -72,6 +73,7 @@ async function drawnMesh(t: TestContext, shape: Geometry) {
   const mesh = object.mesh(shape, material.meshStandard())
   world.scene.add(mesh)
   await running(world, () => world.draws(mesh))
+  await rested(world)
   return { world, mesh, compiles: compilingDevice(t, world) }
 }
 
@@ -100,11 +102,12 @@ function nextFrame(led: readonly Frame[], what: string) {
 }
 
 /** The new look of a change whose class compiles: the look worn before until every compile it
- *  waits on landed, the new one at the frame after — none still compiling —, no frame held but
- *  `held` asks. */
+ *  waits on landed — the frame after the last one still compiling: a compile the change asks
+ *  between two frames is in flight from the second —, the new one at the frame after, no frame held
+ *  but `held` asks. */
 function afterCompiles(led: readonly Frame[], what: string, held = false) {
   const first = firstAfter(led),
-    landed = led.findIndex(({ compiling }) => compiling === 0)
+    landed = led.findLastIndex(({ compiling }) => compiling > 0) + 1
   assert.ok(first > COMPILE_FRAMES, `${what}: drawn before its pipelines compiled, at ${first}`)
   assert.equal(first, landed + 1, `${what}: compiled at frame ${landed}, drawn at ${first}`)
   const frozen = heldThroughout(led, first, what)
