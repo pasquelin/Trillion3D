@@ -89,8 +89,8 @@ test("a joint's soft limit is written after the side; none is a margin of 0", ()
   assert.deepEqual(spine(words().floats, AT.soft, 3), [0, 0, 0])
 })
 
-test('the body a part goes on from is its last word: none (NO_INDEX) unless given, else the engine id given at its rank', () => {
-  assert.equal(AT.was + 1, RAGDOLL_PART_WORDS, 'the last of a part')
+test("the body a part goes on from is its word before its flesh's: none (NO_INDEX) unless given, else the engine id given at its rank", () => {
+  assert.equal(AT.was + 1, AT.flesh, "before its flesh's mass")
   assert.equal(words().words[SPINE * RAGDOLL_PART_WORDS + AT.was], NO_INDEX, 'none by default')
   const { model, asset } = humanoid()
   const rig = createRagdollRig(skeletonOf(model), asset, 1, model)
@@ -104,4 +104,21 @@ test('the body a part goes on from is its last word: none (NO_INDEX) unless give
   )
   for (let k = 0; k < asset.parts.length; k++)
     assert.equal(out[k * RAGDOLL_PART_WORDS + AT.was], 1000 + k, `part ${k}`)
+})
+
+test("a part's flesh is its last word: the asset's own mass, where its mass is the one it is simulated at, held near its parent's", () => {
+  assert.equal(AT.flesh + 1, RAGDOLL_PART_WORDS, 'the last of a part')
+  const { asset } = humanoid()
+  const { floats } = words()
+  const at = (k: number, word: number) => floats[k * RAGDOLL_PART_WORDS + word]
+  asset.parts.forEach((part, k) =>
+    assert.equal(at(k, AT.flesh), Math.fround(part.mass), `part ${k}'s flesh`),
+  )
+  // The upper arm's 2.2 kg hangs from a chest of 12: simulated within twice the chest's, it weighs
+  // more than its flesh — what its bone's thickness is read by (`fracture.density`) is the flesh's.
+  const arm = asset.parts.findIndex((p) => p.role === 'upperArm')
+  assert.ok(
+    at(arm, AT.mass) > at(arm, AT.flesh) * 1.5,
+    `its upper arm simulated at ${at(arm, AT.mass)} kg, its flesh ${at(arm, AT.flesh)}`,
+  )
 })
