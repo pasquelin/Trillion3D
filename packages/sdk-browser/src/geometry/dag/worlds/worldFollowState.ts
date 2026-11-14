@@ -17,7 +17,8 @@ import { createUnshown } from './worldUnshown.ts'
 import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo.ts'
 
 /** What the partition tells of a cell (`show`), bit by bit: wished, every cell file of an HLOD 0
- *  cell placed, its actor's hold failed for good — it stands for nothing —, a file of it refused
+ *  cell placed, its actor's hold failed for good — it never comes: the cell it lies in stays on its
+ *  own coarser actor (`worldReady.ts`) —, a file of it refused
  *  for good — never placed whole: nothing waits for its content (`shown`) —, its rows placed, and
  *  only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it switches
  *  as ever, and nothing in it is drawn, neither its content nor its children's actors. */
@@ -37,7 +38,8 @@ type FollowWords = { link: RangeSource; state: RangeSource; file: RangeSource }
  *  - `below`, each cell's children: the cells whose actors lie in it;
  *  - `told`, what it was told (`CELL_TOLD`), and `visible`, whether it is visible;
  *  - `unshown`, the cell slots wished and not visible at their last switch — an actor drawn for
- *    them, or nothing —, their content not lost (`CELL_TOLD.lost`);
+ *    them, or nothing —, their content not lost (`CELL_TOLD.lost`) nor held back by a child's
+ *    actor that failed (`waitsOnFailed`);
  *  - `blockOn`, per instance, the cell files a load blocking on slow streaming waits for
  *    (`blockingLoad`);
  *  - `marks`, the cell slots waiting to be switched again: every one at first, its word written;
@@ -212,7 +214,9 @@ function settle(s: Follow, at: number) {
   const was = s.visible[at]
   s.visible[at] = nextVisible(s, at, wished)
   writeState(s, at)
-  s.unshown.set(at, wished && !s.visible[at] && (s.told[at] & CELL_TOLD.lost) === 0)
+  // A cell whose content is lost, or held back by a child's actor that failed, waits for nothing.
+  const waits = (s.told[at] & CELL_TOLD.lost) === 0 && !s.ready.waitsOnFailed(base, cell)
+  s.unshown.set(at, wished && !s.visible[at] && waits)
   if (s.visible[at] === was) {
     // Hidden and wished no more, it lets the actors in it go.
     if (!s.visible[at] && !wished) releaseIn(s, base, cell)

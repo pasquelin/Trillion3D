@@ -3,12 +3,15 @@
  * wait for, whether a cell is loaded, and whether its switch to visible or to invisible may go on
  * once the actors in it, or its own, have had their warm-up.
  *
- * An actor is one to wait for while it is built, wears a page or a row and its hold has not failed
- * for good; one not built, or failed, stands for nothing. An HLOD 0 cell is loaded once every cell
- * file of it is placed and its placements resident; a cell above it, once each actor of its
- * children is resident. A cell may turn visible once the actors in it — its children's — are
- * warmed up, and invisible once its own actor, when loaded, is: its parent visible, or none, the
- * actor always loaded.
+ * An actor stands for its cell while it is built and wears a page or a row; one not built stands
+ * for nothing. An HLOD 0 cell is loaded once every cell file of it is placed and its placements
+ * resident; a cell above it, once each actor of its children that stands for its cell is resident —
+ * one whose hold failed for good too: it never is, and the cell stays invisible, the coarser actor
+ * that stands for it drawing on over its children, a swap never made rather than a hole where the
+ * failed actor's area would be drawn by nothing. Such a cell waits for nothing (`waitsOnFailed`):
+ * no first image waits for it to show. A cell may turn visible once the actors in it — its
+ * children's — are warmed up, and invisible once its own actor, when loaded, is: its parent
+ * visible, or none, the actor always loaded.
  *
  * Cost: O(children of the cell) per question.
  */
@@ -35,19 +38,30 @@ type ReadyState = {
 export function createCellReadiness(state: ReadyState) {
   const { world, below, told, visible, missing, unready, warmth, bits } = state
   const { actor, layer, parent, rootsOf, rowsOf } = world
-  /** Whether cell `cell` at `base` has an actor to wait for. */
-  const usable = (base: number, cell: number) =>
-    (actor[cell] & CHAIN_ACTOR.built) !== 0 &&
-    (rootsOf[cell].length > 0 || rowsOf[cell] > 0) &&
-    (told[base + cell] & bits.failed) === 0
+  /** Whether cell `cell` has an actor that stands for it: built, wearing a page or a row. */
+  const stands = (cell: number) =>
+    (actor[cell] & CHAIN_ACTOR.built) !== 0 && (rootsOf[cell].length > 0 || rowsOf[cell] > 0)
+  /** Whether the hold of the actor of cell `cell` at `base` failed for good. */
+  const failed = (base: number, cell: number) => (told[base + cell] & bits.failed) !== 0
+  /** Whether cell `cell` at `base` has an actor to wait for: one that stands for it, its hold not
+   *  failed for good. */
+  const usable = (base: number, cell: number) => stands(cell) && !failed(base, cell)
   return {
-    /** Whether cell `cell` at `base` is loaded. */
+    /** Whether cell `cell` at `base` is loaded: every actor of its children that stands for its
+     *  cell resident, a failed one never. */
     loaded(base: number, cell: number) {
       const at = base + cell
       if (layer[cell] === 0) return (told[at] & bits.placed) !== 0 && unready[at] === 0
       for (const child of below[cell])
-        if (usable(base, child) && missing[base + child] !== 0) return false
+        if (stands(child) && missing[base + child] !== 0) return false
       return true
+    },
+    /** Whether cell `cell` at `base` stays unloaded for an actor of its children whose hold failed
+     *  for good, not resident: it will not turn visible, and nothing waits for it to. */
+    waitsOnFailed(base: number, cell: number) {
+      for (const child of below[cell])
+        if (stands(child) && failed(base, child) && missing[base + child] !== 0) return true
+      return false
     },
     /** Whether cell `cell` at `base` may turn visible: the actors in it warmed up, every one
      *  asked, none left for the next. */
