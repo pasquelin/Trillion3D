@@ -15,9 +15,8 @@ const SUMMARY_FIELDS: [&str; 5] = [
 
 /// What a primitive's stalls come to, read once for the report and its warning.
 pub(crate) struct StallSummary {
-    /// Level-0 triangles that no coarser level replaces: a root's, or a child's of a group that
-    /// stalled and made no cluster, whose surface is drawn by nothing past the group's error; a
-    /// level whose every group stalled leaves its clusters as roots, counted so.
+    /// Level-0 triangles that no coarser level replaces: a root's — at the DAG's top, or passed up
+    /// to it as it is by a group that stalled (`dag::levels`).
     pub root_triangles: usize,
     /// Cause of the stalls holding the most triangles, the first named on a tie; `None` without
     /// a stall.

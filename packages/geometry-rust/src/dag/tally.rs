@@ -1,9 +1,9 @@
 //! Why a group stalls, and the group tally per outcome, level by level, as published in the DAG
 //! report.
 
-/// Why a group did not produce a coarser level. It keeps its children and its error, and makes
-/// no cluster: past that error its surface is drawn by nothing (`DagGroup`) — but for a level
-/// whose every group stalled, whose clusters stay the DAG's roots.
+/// Why a group did not produce a coarser level. It makes no cluster and is kept as no group: its
+/// children are passed up as they are, grouped again at the next level or the DAG's roots
+/// (`levels.rs`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StallCause {
     /// No target cluster size down to half a cluster re-splits what the simplifier left into the

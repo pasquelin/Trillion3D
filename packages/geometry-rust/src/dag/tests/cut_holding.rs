@@ -1,0 +1,84 @@
+//! A mesh whose border a cut made (`border::cut_border`) fills more clusters than a level of one
+//! group holds (`DAG_GROUP_MAX`): every level has several groups, and those along that border hold
+//! it as they reduce, or pass their clusters up as they are — never its surface left drawn by
+//! nothing at a distance.
+use super::*;
+use crate::testing::grid;
+use std::collections::BTreeSet;
+use trillion3d_page_codec::edges::position_key;
+
+/// Segments a side of the frame's rims: its outer rim's 4400 positions, the border a cut made,
+/// fill 35 clusters, past a level of one group's 32.
+const SEGMENTS: usize = 1100;
+
+/// A frame a metre wide around a 100 m square lying flat, its two rims of `SEGMENTS` segments a
+/// side, one quad between them per segment; and inside it, apart, a sheet of 48 × 48 quads rolling
+/// two metres up and down: the frame's outer rim lies on its box's faces, the sheet's rim inside.
+fn framed_sheet() -> (Vec<f32>, Vec<u32>) {
+    let around = 4 * SEGMENTS;
+    // The point of a square rim from `low` to `high` at `at` segments round from its low corner.
+    let rim = |at: usize, low: f32, high: f32| {
+        let t = (at % SEGMENTS) as f32 / SEGMENTS as f32;
+        let (up, down) = (low + (high - low) * t, high - (high - low) * t);
+        match at / SEGMENTS {
+            0 => [up, low, 0.0],
+            1 => [high, up, 0.0],
+            2 => [down, high, 0.0],
+            _ => [low, down, 0.0],
+        }
+    };
+    let mut positions: Vec<f32> = (0..around).flat_map(|at| rim(at, 0.0, 100.0)).collect();
+    positions.extend((0..around).flat_map(|at| rim(at, 1.0, 99.0)));
+    let mut indices = Vec::new();
+    for at in 0..around {
+        let (p0, p1) = (at as u32, ((at + 1) % around) as u32);
+        let (q0, q1) = (p0 + around as u32, p1 + around as u32);
+        indices.extend([p0, p1, q1, p0, q1, q0]);
+    }
+    let (sheet, inside) = grid(48);
+    let base = (positions.len() / 3) as u32;
+    let laid = |x: f32| 20.0 + x * 60.0 / 48.0;
+    let points = sheet.as_chunks::<3>().0.iter();
+    positions.extend(points.flat_map(|&[x, y, z]| [laid(x), laid(y), z]));
+    indices.extend(inside.iter().map(|&v| v + base));
+    (positions, indices)
+}
+
+// Behaviour: a frame whose outer rim — the border a cut made — fills more clusters than one group
+// holds, around a sheet apart: the frame's groups reduce at the first level, each making as many
+// clusters as that border fills in it, none stalls there; past it, a group that cannot reduce while
+// holding it passes its clusters up as they are; every group the DAG keeps makes a coarser cluster,
+// and its roots draw every position of that border. Each group used to make half its children's
+// triangles whatever border it held, the frame's stalling at the first level, kept with no outputs:
+// past their error the frame drawn by nothing, a hole along the cut at a distance. Mutants: a
+// group's parents its children's triangles halved alone (`reduce.rs`) stalls the frame's groups at
+// the first level; a stalled group kept with its children and no outputs (`levels.rs`) leaves its
+// positions to no root; each fails this.
+#[test]
+fn a_cut_too_long_for_one_group_is_held_at_every_level() {
+    let (positions, indices) = framed_sheet();
+    let cut = cut_border(&positions, &indices);
+    assert_eq!(cut.len(), 4 * SEGMENTS, "the frame's outer rim");
+    let strategy = DagStrategy::QemEndpoints;
+    let attributes = DagAttributes::default();
+    let built = build_dag(&positions, attributes, &indices, strategy, &|| Ok(())).expect("dag");
+    let stalled: Vec<usize> = built.stalls.iter().map(|stall| stall.level).collect();
+    assert!(
+        stalled.iter().all(|&level| level > 1),
+        "stalls at {stalled:?}"
+    );
+    for (index, group) in built.groups.iter().enumerate() {
+        assert!(
+            !group.outputs.is_empty(),
+            "group {index}, level {}",
+            group.level
+        );
+    }
+    let drawn = (built.grown).map_or_else(|| positions.clone(), |grown| grown.positions);
+    let roots: BTreeSet<[u32; 3]> = (built.clusters.iter())
+        .filter(|cluster| cluster.group.is_none())
+        .flat_map(|cluster| cluster.indices.iter().map(|&v| position_key(&drawn, v)))
+        .collect();
+    let missing = cut.iter().filter(|key| !roots.contains(*key)).count();
+    assert_eq!(missing, 0, "positions of the cut no root draws");
+}

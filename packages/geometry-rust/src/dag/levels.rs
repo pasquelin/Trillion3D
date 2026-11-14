@@ -8,10 +8,12 @@
 //! external edges: that is the next level's order. A level of at most `DAG_GROUP_MAX` clusters is
 //! one group: it joins nothing, so its clusters keep the external edges their own groups left them,
 //! and the clusters its reduction makes are laid in the order it made them. A group no target size
-//! re-splits (`solved.rs`) is kept with its children and no outputs, and its surface is carried no
-//! further; but a level whose every group stalls ends the DAG with its clusters as roots (the DAG
-//! never ends with none), as does a level of one group whose border a cut made of the mesh fills
-//! as many clusters as it holds (`border::cut_clusters`): that border is never thinned.
+//! re-splits (`solved.rs`) — one whose border a cut made of the mesh fills its children, among
+//! others — keeps no group: its children are passed up as they are, laid among the clusters the
+//! level made, to be grouped again at the next level or stand as roots, so no surface is ever left
+//! drawn by nothing; a level whose every group stalls ends the DAG with its clusters as roots, as
+//! does a level of one group whose border a cut made fills as many clusters as it holds
+//! (`border::cut_clusters`): that border is never thinned.
 use super::border::cut_clusters;
 use super::*;
 use trillion3d_math::geometry::aabb::extend_aabb_f32;
@@ -124,20 +126,14 @@ pub(super) fn coarsen_from(
                 let edges: Vec<&[u8]> = group.iter().map(|&slot| &outer[slot][..]).collect();
                 let identity =
                     identity::of_group(group.iter().map(|&slot| identities[current[slot]]));
-                let input = GroupReductionInput {
-                    alone: one_group,
-                    ..welds.input(level_positions, &carried, &weighted, settings.rules)
-                };
+                let input = welds.input(level_positions, &carried, &weighted, settings.rules);
                 reduce_group(&input, &children, &edges, identity)
             })
             .collect::<Result<Vec<_>>>()?;
         let mut tally = GroupTally::default();
         let mut made: Vec<Made> = Vec::new();
-        // A level whose every group stalled has no coarser level to make: the next one would have
-        // no cluster to group, and a build that went on from there would lose every surface
-        // drawn so far. Its clusters stay the DAG's roots, replaced by nothing, so the DAG never
-        // ends with none.
-        let ends = reductions.iter().all(|reduction| reduction.stall.is_some());
+        // The slots of the clusters a stalled group passes up as they are.
+        let mut passed: Vec<usize> = Vec::new();
         for (group, reduction) in groups.iter().zip(reductions) {
             let GroupReduction {
                 error,
@@ -149,16 +145,13 @@ pub(super) fn coarsen_from(
                 placed,
                 stall,
             } = reduction;
-            match stall {
-                Some(outcome) => {
-                    tally.record(outcome.cause);
-                    stalls.push(DagStall { level, outcome });
-                }
-                None => tally.reduced += 1,
-            }
-            if ends {
+            if let Some(outcome) = stall {
+                tally.record(outcome.cause);
+                stalls.push(DagStall { level, outcome });
+                passed.extend(group);
                 continue;
             }
+            tally.reduced += 1;
             let source = (positions, attributes);
             Grown::place(&mut grown, source, &mut welds, placed, &mut clusters, base);
             let group_index = reductions_kept.len();
@@ -186,17 +179,25 @@ pub(super) fn coarsen_from(
                 outputs: Vec::new(),
             });
         }
+        tallies.push(tally);
+        // A level whose every group stalled has no coarser level to make: its clusters stay the
+        // DAG's roots, so the DAG never ends with none.
+        if made.is_empty() {
+            break;
+        }
         if !one_group {
             made.sort_by_key(|made| made.identity);
         }
-        let mut next = Vec::with_capacity(made.len());
-        outer = Vec::with_capacity(made.len());
+        // The next level's clusters, each with its external edges: those the level made, and those
+        // passed up, which keep theirs.
+        let mut next: Vec<(usize, Vec<u8>)> = (passed.into_iter())
+            .map(|slot| (current[slot], std::mem::take(&mut outer[slot])))
+            .collect();
         for cluster in made {
             let group = &mut reductions_kept[cluster.group];
             group.outputs.push(dag.len());
-            next.push(dag.len());
+            next.push((dag.len(), cluster.outer));
             identities.push(cluster.identity);
-            outer.push(cluster.outer);
             dag.push(DagCluster {
                 indices: cluster.indices,
                 level,
@@ -210,11 +211,12 @@ pub(super) fn coarsen_from(
                 source: Some(cluster.group),
             });
         }
-        tallies.push(tally);
-        if next.is_empty() {
-            break;
+        // Passed up among those made in the order of their identities, as a level of several
+        // groups lays its clusters; a level of one group passes none up.
+        if !one_group {
+            next.sort_by_key(|&(id, _)| identities[id]);
         }
-        current = next;
+        (current, outer) = next.into_iter().unzip();
     }
     Ok(DagBuild {
         clusters: dag,
