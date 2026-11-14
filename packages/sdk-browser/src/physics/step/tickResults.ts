@@ -214,6 +214,8 @@ export function createTickResults(
   let tick = 0,
     poseCount = 0,
     eventCount = 0,
+    /** The steps the tick took. */
+    taken = 0,
     dropped = 0,
     overflow = ''
   return {
@@ -228,12 +230,16 @@ export function createTickResults(
       to.set(fresh, events + eventCount * EVENT_WORDS)
       to.fill(step, stepsAt + eventCount, stepsAt + eventCount + found)
       eventCount += found
+      if (stepped) taken++
       dropped += jolt.dropped()
       ticks.gatherAll(jolt, stepped)
       overflow = reportStep(jolt, send, overflow)
     },
-    /** Whether one more step's events surely fit in the tick's results. */
-    room: () => eventCount + budget.contactEvents <= budget.contactEvents * MAX_CATCH_UP_STEPS,
+    /** Whether one more step's events surely fit in the tick's results; for a step `apart`, one
+     *  that takes a tick of its own, whether the tick took none yet. */
+    room: (apart = false) =>
+      !(apart && taken > 0) &&
+      eventCount + budget.contactEvents <= budget.contactEvents * MAX_CATCH_UP_STEPS,
     /** Hands the tick's results to the page, `after` the state the steps left (the bodies
      *  awake, the page's step it stands at, whether it rests), and the command buffers `spent`
      *  since the last results; false while it holds both buffers. */
@@ -253,7 +259,7 @@ export function createTickResults(
       })
       result.out = result.buffer = null
       tick++
-      poseCount = eventCount = dropped = 0
+      poseCount = eventCount = taken = dropped = 0
       return true
     },
   }
