@@ -297,11 +297,12 @@ function comingOf(p: FramePace, period: number) {
  *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
  *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own. Where
- *   it shows fewer images than the schedule in force, a refresh of latency its only gain, once the
- *   costs read neither a rise nor a fall for the sample time (`still`): a cost that drifts through
- *   such an edge and back would turn twice for no image — 25 ms behind 2 ms of script at 60 Hz
- *   drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough, and back as it
- *   rose.
+ *   it shows no more images than the schedule in force, a refresh of latency its only gain, once
+ *   the costs read neither a rise nor a fall for the sample time (`still`): a cost that drifts
+ *   through such an edge and back would turn twice for no image — 25 ms behind 2 ms of script at
+ *   60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough, and back
+ *   as it rose; and 20 ms behind 6 ms of script drifting so turned from 1.08 at delay 3 to 1.08 at
+ *   delay 2 as it fell, as many images, a turn no crossing of a refresh asked.
  */
 function turned(
   p: FramePace,
@@ -318,7 +319,7 @@ function turned(
   if (late > 0 || p.trend.slope > 0) return delay
   raise(reading, noise, false, moved)
   const to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit))
-  if (!(to < delay) || (!still && !better(fit, p))) return delay
+  if (!(to < delay) || (!still && !(fit.spacing < p.spacing - 1e-9))) return delay
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 
