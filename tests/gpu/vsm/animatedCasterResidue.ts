@@ -5,9 +5,13 @@
 //     difference that goes is a history the view was held on before it had forgotten the motion (a settle too short
 //     somewhere in the chain the image reads); one that stays is a state the engine never draws again (a cache that
 //     keeps the light or the shadow of a pose the lamp left). Its second fresh lamp is the floor: two worlds of one
-//     history differ by it, and no count at or under it is a trail.
+//     history differ by it, and no count at or under it is a trail; where it lies (on the lamp or off it) and its masks
+//     are read too.
 //   - `cuts`: the ways played again with one part of the engine cut at a time, each against its own fresh lamp (`CUTS`):
-//     the part whose cut leaves no difference holds what the lamp left.
+//     the part whose cut leaves no difference holds what the lamp left. Each way's pixels on the lamp tell a lamp
+//     drawn otherwise from a light or a shadow that falls otherwise.
+// Every world tells its roots as its GPU holds them against its CPU (`animatedCasterRoots.ts`): a root apart stands on
+// the GPU where the scene no longer holds it.
 import {
   WAYS,
   against,
@@ -20,7 +24,7 @@ import {
   type Way,
   type Where,
 } from './animatedCasterReading.ts'
-import { masksApart } from './animatedCasterWorld.ts'
+import { apartOnLamp, masksApart } from './animatedCasterWorld.ts'
 
 /** What a world leaves out: settings of its own (`world`), the room spot's shadow (`roomShadow` false). */
 export type SceneCut = { world?: Record<string, unknown>; roomShadow?: boolean }
@@ -75,16 +79,20 @@ const CUTS: Record<string, SceneCut> = {
 /** The ways a play holds, in their order. */
 const playedWays = ({ cases }: Played) => WAYS.filter((way) => cases[way])
 
-/** Each way of a play under a cut, against that play's fresh lamp, with what its world drew as its lamp first moved. */
+/** Each way of a play under a cut, against that play's fresh lamp, with what its world drew as its lamp first moved, on
+ *  the lamp and off it, and its roots; the fresh lamp's roots beside them. */
 function cutReading(played: Played): CutReading {
-  const reading: CutReading = {}
   const fresh = played.cases.fresh!
+  const reading: CutReading = { freshRoots: fresh.read.roots }
   for (const way of playedWays(played)) {
     const { image, opening, read } = played.cases[way]!
+    const { onLamp, offLamp } = apartOnLamp(read, fresh.read)
     reading[way] = {
       ...located(image, fresh.image.pixels),
       opening,
       masks: masksApart(read.masks, fresh.read.masks),
+      lamp: { onLamp, offLamp },
+      roots: read.roots,
     }
   }
   return reading
@@ -95,21 +103,30 @@ function lateOf(played: Played): Late {
   const { mixer, fresh, fresh2 } = played.cases
   const late: Late = {
     freshAgainstFresh: against(fresh2!.image.pixels, fresh!.image.pixels),
+    freshWhere: apartOnLamp(fresh2!.read, fresh!.read),
     held: {},
     after: {},
     mixerMoved: against(mixer!.late!.pixels, mixer!.image.pixels),
     freshMoved: against(fresh!.late!.pixels, fresh!.image.pixels),
     masks: {
+      freshAgainstFresh: masksApart(fresh2!.read.masks, fresh!.read.masks),
       freshMoved: masksApart(fresh!.lateMasks!, fresh!.read.masks),
       mixerMoved: masksApart(mixer!.lateMasks!, mixer!.read.masks),
       after: {},
     },
+    roots: {
+      fresh: { held: fresh!.read.roots, late: fresh!.lateRoots },
+      fresh2: { held: fresh2!.read.roots },
+    },
+    openings: { fresh: fresh!.opening },
   }
   for (const way of playedWays(played)) {
-    const { image, late: after, lateMasks } = played.cases[way]!
+    const { image, late: after, lateMasks, read, lateRoots, opening } = played.cases[way]!
     late.held[way] = against(image.pixels, fresh!.image.pixels).differing
     late.after[way] = against(after!.pixels, fresh!.late!.pixels)
     late.masks.after[way] = masksApart(lateMasks!, fresh!.lateMasks!)
+    late.roots[way] = { held: read.roots, late: lateRoots }
+    late.openings[way] = opening
   }
   return late
 }
