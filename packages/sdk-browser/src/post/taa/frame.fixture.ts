@@ -93,6 +93,8 @@ function fakeEngine(
       drawnClasses: createPresentClasses(),
     },
     run: { diagnostic: 'beauty', gpuDrawCalls: 0, frame: 0, gate, gpuSelection: fakeSelection() },
+    // No transparent item: none moves by itself (`layerMovers`).
+    blendState: { posesMovedAt: -1, unposed: false },
     capture: { capturing: false },
     bounce: { wanted: false },
     // No diagnostic GPU variant: the view's own targets, whichever diagnostic view is drawn.

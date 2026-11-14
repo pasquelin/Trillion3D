@@ -2,7 +2,9 @@ import { blendFrontLit } from './frontStageWgsl.ts'
 import {
   BLEND_ITEM_WORDS,
   itemIsCopy,
+  ITEM_DEFORM_WORD,
   ITEM_FLAGS_WORD,
+  ITEM_WPO_WORD,
   ITEM_HLOD,
   ITEM_NEEDS,
   itemHlodBits,
@@ -48,6 +50,7 @@ export function refreshBlendScene(
     // and no responsiveness.
     blendState.lobed = false
     blendState.responsive = false
+    blendState.unposed = false
     blendState.channelled = false
     blendState.skyItems = []
     blendState.skyRanks = []
@@ -61,12 +64,15 @@ export function refreshBlendScene(
     return
   }
   if (poses) {
-    const written = writeBlendPoses(blendState, device.queue, buffer)
+    const written = writeBlendPoses(blendState, device.queue, buffer, rt.run.frame)
     if (moved && !flipped && !written) keepBlendPlan(blendState)
     else refreshBlendPlan(blendState, moved)
     return
   }
   writeBlendRecords(rt, device.queue, buffer)
+  // Records written whole may hold any pose: a see-through surface may have moved (`layerMovers`).
+  blendState.posesMovedAt = rt.run.frame
+  blendState.unposed = unposedOf(blendState)
   refreshBlendPlan(blendState)
   // A blending or a responsiveness written on a surface starts its compile here, off the frame
   // (`reach.ts`), for every item the pass holds (`programsResponsive`): the frames wait for it
@@ -84,6 +90,17 @@ export function refreshBlendScene(
   if (drawnBlendItems(blendState) > 0) programs.reach(widening)
   else void programs.prepare(widening)
 }
+
+/** Whether an item, not a sky surface — a layer of none —, is deformed or its surface's offset moves
+ *  its vertices, as its record names them (`ITEM.deform`, `ITEM.wpo`): its layer may move by itself
+ *  with its pose standing (`WebgpuBlendState.unposed`). */
+const unposedOf = ({ blendGpu, itemInts, itemWords }: WebgpuPagesRuntime['blendState']) =>
+  blendGpu.some(
+    (item, i) =>
+      item.surface.sky !== true &&
+      (itemInts[i * itemWords + ITEM_DEFORM_WORD] !== 0 ||
+        itemInts[i * itemWords + ITEM_WPO_WORD] !== 0),
+  )
 
 /** The copies' fade groups the records carry the words of: none while the session draws no copy, or
  *  while its records are not the copies' (`blendItemWords`), whose programs read none. */
@@ -152,13 +169,15 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
   queue.writeBuffer(buffer, 0, packed.buffer, 0, packed.byteLength)
 }
 
-/** The poses alone: each item whose matrix, HLOD 0 actor bit or copy's words (`writeItemCopy`) moved
- *  writes them, and the span from the first moved to the last is sent — none when nothing moved.
- *  Returns whether an item's surface was written since the plan read it. */
+/** The poses alone, in the image `frame`: each item whose matrix, HLOD 0 actor bit or copy's words
+ *  (`writeItemCopy`) moved writes them, and the span from the first moved to the last is sent — none
+ *  when nothing moved; an item whose matrix moved stamps the image (`posesMovedAt`). Returns whether
+ *  an item's surface was written since the plan read it. */
 function writeBlendPoses(
   blendState: WebgpuPagesRuntime['blendState'],
   queue: GPUQueue,
   buffer: GPUBuffer,
+  frame: number,
 ) {
   const items = blendState.blendGpu,
     packed = blendState.itemPacked
@@ -178,6 +197,8 @@ function writeBlendPoses(
     const proxied =
       ((ints[flags] & ~(ITEM_HLOD.mask << ITEM_HLOD.shift)) | itemHlodBits(items[i])) >>> 0
     const still = sameMatrixFloat32(packed, pose, base)
+    // A sky surface is a layer of none (`writeBlendRecords`): its pose moves no see-through surface.
+    if (!still && items[i].surface.sky !== true) blendState.posesMovedAt = frame
     const copied = !!fades && writeItemCopy(packed, ints, base, items[i], fades)
     if (still && proxied === ints[flags] && !copied) continue
     packed.set(pose, base)

@@ -105,6 +105,16 @@ function deformationMoving({ vis }: WebgpuPagesRuntime) {
 export const imageMovers = (rt: WebgpuPagesRuntime, moved: boolean) =>
   moved || deformationMoving(rt) || offsetsMoving(rt)
 
+/** @internal Whether a see-through surface moves by itself this image: a transparent item whose
+ *  world this image's walk of the poses found moved, or whose records were written whole
+ *  (`WebgpuBlendState.posesMovedAt`), or, where an item is deformed or offset (`unposed`), a
+ *  deformation or an offset that reads a clock moving. Where none does, the transparents' front
+ *  surface moves by the camera alone, whatever else in the image moves by itself (`imageMovers`): a
+ *  car driving below a glass tower leaves the tower's panes standing. */
+export const layerMovers = (rt: WebgpuPagesRuntime) =>
+  rt.blendState.posesMovedAt === rt.run.frame ||
+  (rt.blendState.unposed && (deformationMoving(rt) || offsetsMoving(rt)))
+
 /** @internal Whether the image shows what the last one did: its history kept, the scene, the
  *  resources, the placements, the deformations and the offsets that read a clock as they were
  *  (`imageMovers`), and the camera where it stood (`cameraStood`). A still image adds to the count
@@ -220,6 +230,7 @@ export function encodeVelocity(
   velocity.moved = moved
   // A scene that changed may have placed anew what it holds: something may move by itself.
   velocity.movers = scan || imageMovers(rt, moved)
+  velocity.layerMovers = velocity.movers && (scan || layerMovers(rt))
   velocity.still = imageStill(rt, state, cam, scan, moved)
   // The images the camera stood, whatever else moves: what a still pixel's history reach grows by.
   standCamera(state, cam)
