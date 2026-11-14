@@ -139,7 +139,7 @@ fn climb(
     let refs: Vec<&Attribute> = carried.iter().collect();
     let all = DagAttributes { carried: &refs };
     let used: Vec<u32> = dag.iter().flat_map(|c| c.indices.iter().copied()).collect();
-    let welds = welds::Welds::of(drawn, all, &used);
+    let welds = welds::Welds::of(drawn, all, &used).cutting(drawn, &used, settings.cut_border);
     let identities: Vec<u64> = (0..dag.len())
         .map(|id| identity::of_range(id, id + 1))
         .collect();

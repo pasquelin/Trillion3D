@@ -125,6 +125,7 @@ pub(crate) fn build_dag_primitive(
         rules: shaping.rules(),
         drop_near_collapsed: shaping.drop_near_collapsed,
         input: shaping.input,
+        cut_border: true,
     };
     let attributes = crate::dag::DagAttributes { carried };
     let mut laps = crate::support::perf::Laps::start();

@@ -1,11 +1,13 @@
 //! THE REDUCTION of a group: the one region simplifier (`simplify::region`), one pass per target
 //! size, and its error: the simplifier's own.
 //!
-//! The ends of the group's external edges are locked (`border.rs`), the attributes weigh at their
-//! weights (`DagAttributes::weighted`, `attributes::group_weighted`), the solves keep the cook's
-//! rules (`SolveRules`), and every vertex the simplifier rewrote is placed (`placed.rs`).
+//! The ends of the group's external edges are locked (`border.rs`), so is the border a cut made of
+//! the mesh (`border::cut_border`), the attributes weigh at their weights
+//! (`DagAttributes::weighted`, `attributes::group_weighted`), the solves keep the cook's rules
+//! (`SolveRules`), and every vertex the simplifier rewrote is placed (`placed.rs`).
 use super::attributes::group_weighted;
 use super::border::Border;
+use super::clusters::position_key;
 use super::grown::Placed;
 use super::placed::{Local, RegionWeld};
 use super::*;
@@ -45,7 +47,10 @@ pub(super) fn attempt(
     (child_error, identity): (f64, u64),
 ) -> Result<Solved> {
     let weighted = group_weighted(input.weighted, corners, input.rules);
-    let is_locked = |v: u32| border.locks(input.weld[v as usize]);
+    // The border a cut made of the mesh is held as the group's own (`border::cut_border`).
+    let cut =
+        |v: u32| !input.cut.is_empty() && input.cut.contains(&position_key(input.positions, v));
+    let is_locked = |v: u32| border.locks(input.weld[v as usize]) || cut(v);
     let region = Region::of(
         input.positions,
         &weighted,

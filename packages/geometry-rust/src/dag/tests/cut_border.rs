@@ -1,0 +1,116 @@
+//! The border a cut made of a mesh (`border::cut_border`), kept at every level of its DAG: two tiles
+//! of one surface, each built apart, meet along one row of vertices whatever level each draws; and
+//! what keeping it costs an open sheet, level by level, printed.
+use super::*;
+use crate::testing::{grid, on_line, tile};
+use std::collections::BTreeSet;
+
+/// Per level of the DAG of `positions` and `indices`, its border a cut made kept or not: the
+/// triangles of the level's clusters and the positions they use on the line `x`. No group stalls.
+fn levels(
+    (positions, indices): (&[f32], &[u32]),
+    cut_border: bool,
+    x: f32,
+) -> Vec<(usize, BTreeSet<[u32; 3]>)> {
+    let settings = DagSettings {
+        cut_border,
+        ..DagSettings::from(DagStrategy::QemEndpoints)
+    };
+    let attributes = DagAttributes::default();
+    let built = build_dag(positions, attributes, indices, settings, &|| Ok(())).expect("dag");
+    assert!(built.stalls.is_empty(), "{:?}", built.stalls);
+    let drawn = built
+        .grown
+        .map_or_else(|| positions.to_vec(), |grown| grown.positions);
+    let depth = built.clusters.iter().map(|c| c.level).max().unwrap_or(0);
+    (0..=depth)
+        .map(|level| {
+            let corners: Vec<u32> = (built.clusters.iter())
+                .filter(|c| c.level == level)
+                .flat_map(|c| c.indices.iter().copied())
+                .collect();
+            (corners.len() / 3, on_line(&drawn, &corners, x))
+        })
+        .collect()
+}
+
+/// The triangles beside its border a level needs to keep every position of it: a triangulation of
+/// a border's `b` positions alone holds `b - 2`, and the solves place a few more.
+const ROOM: usize = 32;
+
+// Behaviour: two tiles of one surface side by side, as the city's far field lays its terrain —
+// 2048 triangles, 128 border edges each —, each built into its DAG apart, use at every level whose
+// triangles can hold their border every vertex of the row they meet along, at its position bit for
+// bit — the heights equal on both sides —, and at every level no position off that row: no crack
+// opens between them, whatever level each draws. Their triangles per level, the border kept and
+// left free, are printed (`--nocapture`). Mutant: the border a cut made left free
+// (`DagSettings::cut_border` read as false, or `cut_border` finding none, or the solve's lock
+// leaving it out, `solved.rs`) thins the row on each side alone from the first level, and this
+// fails.
+#[test]
+fn two_tiles_built_apart_meet_along_one_row_at_every_level() {
+    let (n, size) = (32, 12.0);
+    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
+    let row = on_line(&west.0, &west.1, size);
+    assert_eq!(row.len(), n + 1, "the source's row");
+    assert_eq!(
+        on_line(&east.0, &east.1, size),
+        row,
+        "the tiles meet along one row"
+    );
+    let border = 4 * n;
+    for (name, (positions, indices)) in [("west", &west), ("east", &east)] {
+        let kept = levels((positions, indices), true, size);
+        let free = levels((positions, indices), false, size);
+        for (level, (triangles, on)) in kept.iter().enumerate() {
+            let (free_triangles, free_on) =
+                (free.get(level)).map_or((0, 0), |(triangles, on)| (*triangles, on.len()));
+            println!(
+                "{name} tile, level {level}: {triangles} triangles, {} of the row's {} kept; \
+                 border free: {free_triangles} triangles, {free_on} kept",
+                on.len(),
+                row.len(),
+            );
+        }
+        let mut held = 0;
+        for (level, (triangles, on)) in kept.iter().enumerate() {
+            assert!(
+                on.is_subset(&row),
+                "{name}, level {level}: a position off the row"
+            );
+            if *triangles >= border + ROOM {
+                assert_eq!(on, &row, "{name}, level {level}: {triangles} triangles");
+                held += usize::from(level > 0);
+            }
+        }
+        assert!(
+            held >= 2,
+            "{name}: the row checked above level 0 at {held} levels"
+        );
+    }
+}
+
+// Behaviour: an open sheet whose border lies on its box — 8192 triangles, 256 border edges — climbs
+// to its roots with no group stalled, its border kept as when it is left free; its triangles per
+// level, both ways, are printed (`--nocapture`): what keeping the border costs a sheet cut out of a
+// larger surface.
+#[test]
+fn an_open_sheet_keeping_its_border_climbs_to_its_roots() {
+    let (positions, indices) = grid(64);
+    let kept = levels((&positions, &indices), true, 64.0);
+    let free = levels((&positions, &indices), false, 64.0);
+    for level in 0..kept.len().max(free.len()) {
+        let count = |of: &[(usize, BTreeSet<[u32; 3]>)]| of.get(level).map_or(0, |l| l.0);
+        println!(
+            "open sheet, level {level}: {} triangles border kept, {} border free",
+            count(&kept),
+            count(&free),
+        );
+    }
+    assert!(
+        kept.len() > 2 && kept[0].0 == indices.len() / 3,
+        "{} levels",
+        kept.len()
+    );
+    assert!(kept.last().expect("a root").0 < kept[0].0 / 8);
+}

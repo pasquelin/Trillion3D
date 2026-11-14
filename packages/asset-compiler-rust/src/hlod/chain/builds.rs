@@ -111,11 +111,14 @@ fn build(
         true => DagStrategy::QemEndpoints,
         false => DagStrategy::ExactClusters,
     };
+    // The border a cut made of the actor's mesh — its cell's, where the far field's tiles meet the
+    // next cell's — kept at every level, as a primitive's is (`dag::cut_border`).
     let settings = DagSettings {
         strategy,
         rules: shaping.rules(),
         drop_near_collapsed: shaping.drop_near_collapsed,
         input: InputRules::as_made(),
+        cut_border: true,
     };
     let refs: Vec<&Attribute> = carried.iter().collect();
     let attributes = DagAttributes { carried: &refs };

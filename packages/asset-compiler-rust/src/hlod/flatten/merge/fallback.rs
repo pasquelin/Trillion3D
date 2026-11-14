@@ -10,7 +10,10 @@
 //!    by `OVERSHOOT` triangles (`dag::find_cut`), and the cut's clusters are merged: their
 //!    vertices equal in every float are one vertex, their triangles one region, their areas
 //!    summed. Every edge of the region is shared with another cluster of the cut or is the
-//!    mesh's own border, so no position of it is locked.
+//!    mesh's own border; of that border, the positions a cut made of the source — where a
+//!    neighbouring source meets it, the far field's tiles side by side (`dag::cut_border`) — are
+//!    locked, as every level of its DAG keeps them: a border each source simplified apart opened
+//!    a crack between them, the sky seen through it.
 //! 3. The region is simplified (`Region::solve_to`), its attributes weighed as a group's are
 //!    (`dag::attributes::group_weighted`) and every rule of the build kept (`SolveRules`): the
 //!    collapses go on past the triangles until one costs the error, and stop at `LIMIT` triangles,
@@ -19,12 +22,14 @@
 //!    source carries, those the simplifier weighs as it solved them.
 use super::Geometry;
 use crate::dag::attributes::{group_weighted, key, row_offset};
-use crate::dag::{clusters_area, find_cut, relative_size, DagAttributes, DagCluster, DagGroup};
+use crate::dag::{clusters_area, cut_border, find_cut, relative_size};
+use crate::dag::{DagAttributes, DagCluster, DagGroup};
 use crate::simplify::region::Region;
 use crate::simplify::{compact_region, push_vertex, SolveRules};
 use crate::Result;
 use trillion3d_math::geometry::aabb::aabb_of_f32;
 use trillion3d_math::vector::vec3::point_checked_f32;
+use trillion3d_page_codec::edges::position_key;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::hash::{word_map, WordMap};
 
@@ -68,7 +73,9 @@ pub(super) fn of(
 
     let weighted = DagAttributes { carried }.weighted();
     let weighted = group_weighted(&weighted, &welded, rules);
-    let region = Region::of(pos, &weighted, &|_| false, &welded, area, rules)?;
+    let border = cut_border(pos, &welded);
+    let locked = |v: u32| border.contains(&position_key(pos, v));
+    let region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
     let solved = region.solve_to((triangles, error), triangles.min(LIMIT));
 
     let (positions, indices, used) = compact_region(&solved.positions, &solved.indices);

@@ -118,7 +118,11 @@ pub(super) fn build_levels(
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let welds = {
         let _t = Timer::new(Phase::Weld);
-        welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices)
+        welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices).cutting(
+            drawn,
+            &indices,
+            settings.cut_border,
+        )
     };
     let mut dag: Vec<DagCluster> = Vec::with_capacity(level0.len());
     let mut identities = Vec::with_capacity(level0.len());
