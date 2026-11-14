@@ -1,0 +1,53 @@
+// A cut made beside the running one packs none of the roots let go for good (`grownCutStart.ts`,
+// `makeCut`), at a room sized from those that stay: it lands with the ranks its adoption gives the
+// session's, which lets the others' go before any root joins (`../ranks/compactSession.ts`) — the
+// roots that stay take the first ranks, their worlds with them —, and it takes the poses of the
+// running cut each at its new rank (`adoptCut`'s `ranks`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { session } from '../append/appendSession.fixture.ts'
+import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
+import { askNodeRoom } from './growthOf.ts'
+import { startGrownCut } from './grownCutStart.ts'
+import { adoptGrownCut } from '../webgpuGrownCut.ts'
+import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
+import type { Renumbering } from '../ranks/rankMap.ts'
+
+test('a cut made beside packs the roots that stay alone, and its adoption gives them the first ranks', async () => {
+  const world = await session(2)
+  try {
+    const { rt } = world
+    assert.equal((await world.join(1)).refused, undefined)
+    const roots = rt.layout.selectionRoots,
+      joined = roots[2]
+    // The opened source let go: its two roots hold their ranks until a cut is made beside.
+    releaseWebgpuPlacements(rt, rt.context.draws[0])
+    const running = rt.run.gpuSelection
+    // A cut asked beside the running one, though no root joins: as a cut short of a node asks one.
+    askNodeRoom(rt)
+    assert.equal(startGrownCut(rt), false, 'made beside')
+    await rt.growth?.making
+    const ready = rt.growth!.ready!
+    assert.equal(ready.roots, 1, 'packed over the root that stays alone')
+    assert.equal(ready.map?.roots.of(2), 0, 'which takes the first rank at its adoption')
+    const made = ready.cut,
+      keep = made.keepPosesOf.bind(made)
+    let heard: Renumbering | undefined
+    made.keepPosesOf = (older, ranks) => {
+      heard = ranks
+      keep(older, ranks)
+    }
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.equal(rt.run.gpuSelection, made)
+    assert.notEqual(made, running)
+    assert.deepEqual(roots, [joined], 'the roots let go out of the ranks')
+    assert.equal(heard, ready.map?.roots, 'the poses of the running cut kept at their new ranks')
+    assert.deepEqual(
+      Array.from(rt.layout.worldUpdates.subarray(0, MATRIX_VALUES)),
+      Array.from(Float32Array.from(joined.world.elements)),
+      'its world at its rank',
+    )
+  } finally {
+    await world.dispose()
+  }
+})
