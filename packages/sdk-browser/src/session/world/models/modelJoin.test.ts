@@ -118,6 +118,25 @@ test('a source the session refuses is said by name and left out: the rest of the
   assert.equal(calls.length, 6, 'joined once: not handed again')
 })
 
+test('a model refused whole once its cells were primed hands them back to the session; refused before, it hands nothing back', async () => {
+  const { joins, session, said, calls, members, add } = joinWorld('no room')
+  joins.opened([])
+  add(model(1, [{ pose() {}, show() {} }]))
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.equal(said.length, 1, 'refused whole')
+  assert.deepEqual(calls, ['prepare', 'add 0/0', 'leave'], 'the cells it primed handed back')
+  // Its cells thrown as they were primed: none placed, none handed back.
+  const thrown = joinWorld()
+  thrown.joins.opened([])
+  thrown.session.preparePartitions = () => Promise.reject(new Error('no room for its cells'))
+  thrown.add(model(1, [{ pose() {}, show() {} }]))
+  thrown.joins.reconcile(thrown.members, thrown.session)
+  await thrown.joins.flying
+  assert.equal(thrown.said.length, 1, 'refused whole')
+  assert.deepEqual(thrown.calls, [], 'nothing handed back')
+})
+
 test('a model the session refused, destroyed, has the cells its join primed hidden', async () => {
   const { joins, session, members, add } = joinWorld('no room')
   joins.opened([])
