@@ -40,8 +40,11 @@ const row =
   (kind: VehicleKind) =>
   (set: Partial<VehicleSpec>, more: Omit<Row, 'kind' | 'set'> = {}): Row => ({ kind, set, ...more })
 const [car, bike, hull] = [row('car'), row('motorcycle'), row('tracked')]
-/** Shifts from 2,000 rpm: the gearbox shifts again and again after the tune. */
-const SHIFTING = { options: { shiftUpRPM: 2000, shiftDownRPM: 1000 } }
+/** A gearbox that shifts up from 1,200 rpm, half a second or so into the drive, at a torque that
+ *  spins no wheel (the module shifts up only while none spins); `SHIFTING`'s gears so close that
+ *  each shift leaves it past 1,200 rpm: it shifts again as soon as its timings let it. */
+const EARLY = { maxTorque: 200, shiftUpRPM: 1200, shiftDownRPM: 800 }
+const SHIFTING = { options: { ...EARLY, gears: [2.66, 2.6, 2.55, 2.5, 2.45, 2.4] } }
 /** A flat torque curve, and tyres that grip less along and across themselves. */
 const FLAT: VehicleSpec['torqueCurve'] = [
   [0, 1],
@@ -83,7 +86,7 @@ const ROWS: readonly Row[] = [
   car({ reverse: 4 }, { backward: true }),
   car({ reverseGears: [5] }, { backward: true }),
   car({ finalDrive: 4.5 }),
-  car({ shiftUpRPM: 2000 }, { options: { shiftDownRPM: 1000 } }),
+  car({ shiftUpRPM: EARLY.shiftUpRPM }, { options: { maxTorque: 200, shiftDownRPM: 800 } }),
   car({ shiftDownRPM: 2000 }),
   car({ switchTime: 0.1 }, SHIFTING),
   car({ clutchReleaseTime: 0.05 }, SHIFTING),
