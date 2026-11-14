@@ -494,12 +494,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldPhysicsOptions', field: 'simulationRange', default: null },
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
+    { type: 'WorldPhysicsOptions', field: 'penetrationSlop', default: 0.02 },
     { type: 'PhysicsFields', field: 'enabled', default: false },
-    { type: 'PhysicsFields', field: 'paused', default: false },
+    { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
+    { type: 'PhysicsFields', field: 'penetrationSlop', default: 0.02 },
     { type: 'PhysicsFields', field: 'timeScale', default: 1 },
     { type: 'PhysicsFields', field: 'simulationRange', default: null },
+    { type: 'PhysicsFields', field: 'paused', default: false },
     { type: 'PhysicsFields', field: 'fixedStep', default: 0.016666666666666666 },
-    { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
     {
       type: 'PhysicsFields',
       field: 'budget',
@@ -2718,6 +2720,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         unit: 'metresPerSecondSquared',
         nullable: true,
       },
+      penetrationSlop: {
+        type: 'number',
+        description:
+          "How far bodies sink into each other before their contacts push them apart, m: a body at rest pressed on the floor — a ragdoll's foot, a crate — stands this deep in it. Live as `world.physics.penetrationSlop`, read by the next step. 0.02 by default, the module's own (`DEFAULT_PENETRATION_SLOP`).",
+        minimum: 0,
+        maximum: 0.1,
+        unit: 'metres',
+        nullable: true,
+      },
     },
     PhysicsFields: {
       enabled: {
@@ -2725,9 +2736,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Turning it on fetches the physics the first time.',
       },
-      paused: {
-        type: 'boolean',
-        description: 'Whether time stands still; writes still reach the bodies.',
+      restitutionThreshold: {
+        type: 'number',
+        description:
+          'The acceleration below which a contact does not bounce, m/s² (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step rebounds not at all. Written live, the next step reads it, no body made again.',
+        minimum: 0,
+        unit: 'metresPerSecondSquared',
+      },
+      penetrationSlop: {
+        type: 'number',
+        description:
+          'How far bodies sink into each other before their contacts push them apart, m (`WorldPhysicsOptions.penetrationSlop`): a body at rest pressed on the floor stands this deep in it. Written live, the next step reads it, no body made again.',
+        minimum: 0,
+        maximum: 0.1,
+        unit: 'metres',
       },
       timeScale: {
         type: 'number',
@@ -2743,19 +2765,16 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         unit: 'metres',
         nullable: true,
       },
+      paused: {
+        type: 'boolean',
+        description: 'Whether time stands still; writes still reach the bodies.',
+      },
       fixedStep: {
         type: 'number',
         description:
           "Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the simulation's clock, whatever the display's rate. Written live, the next step takes it, in place: nothing made again, every body, wheel and engine moving on as it moved.",
         exclusiveMinimum: 0,
         unit: 'seconds',
-      },
-      restitutionThreshold: {
-        type: 'number',
-        description:
-          'The acceleration below which a contact does not bounce, m/s² (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step rebounds not at all. Written live, the next step reads it, no body made again.',
-        minimum: 0,
-        unit: 'metresPerSecondSquared',
       },
       budget: {
         type: 'object',
