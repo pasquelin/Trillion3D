@@ -2,9 +2,10 @@
  * A SOURCE LEAVES THE WEBGPU SESSION IN PLACE, every row of it parked for good by its owner — a mesh
  * handed over to the resource its content was cut into again, or to another material
  * (`session/world/seats.ts`, `handOver`). Its roots keep their ranks, parked for good as a
- * generation a class move left is (`retire`): the cut's tables only grow (`../webgpuGrownCut.ts`),
- * as a parked row's do, its blend items leave the transparent pass, and its records leave the
- * residency and the census, with the classes they wore (`classMoveParked.ts`, `letGoForGood`).
+ * generation a class move left is (`retire`), as a parked row's do, until the next cut made beside
+ * packs the roots without them (`../ranks/compactSession.ts`); its blend items leave the transparent
+ * pass, and its records leave the residency and the census, with the classes they wore
+ * (`classMoveParked.ts`, `letGoForGood`).
  * The last source the session draws a primitive from lets go of the pages its roots read as the
  * session lets go of any page it no longer asks for; one whose primitive another source draws —
  * the same resource worn in another material — leaves them to it. Its covered pages lose the
