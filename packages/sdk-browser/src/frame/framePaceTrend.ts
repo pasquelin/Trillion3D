@@ -39,8 +39,11 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * newest left out, never read as a line from the cost before it, which the costs to come would
  * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
  * none, else 0 — a cost that falls, sways about its mean or holds reads none —; a fall where it
- * stands as far under none; and the longest time between two costs filed, as long as the next may
- * take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise before.
+ * stands as far under none, but where costs that held then held at a lower level leave less than
+ * that line by `SURE`² times their variance — a cost that steps down holds at its new level, no
+ * drift (`framePace.ts` `turned`) —; and the longest time between two costs filed, as long as the
+ * next may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise
+ * before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
@@ -75,14 +78,16 @@ export function trendOf(costs: Ring, trend: Trend) {
   }
   // Two costs left: no spread about their line to weigh its slope by, none read.
   let rise = slope,
-    error = m > 2 ? Math.sqrt(residual / (m - 2) / spread) : Infinity
+    error = m > 2 ? Math.sqrt(residual / (m - 2) / spread) : Infinity,
+    held = false
   if (from > 0 && Math.min(residual, step) - least > SURE * SURE * (least / (m - 4))) {
     const after = line(from)
     rise = after.slope
     error = Math.sqrt(least / (m - 4) / after.spread)
-  }
+  } else held = residual - step > SURE * SURE * (step / (m - 3))
   trend.slope = rise > SURE * error ? rise : 0
-  trend.falls = rise < -SURE * error
+  // Costs that held at one level, then at another, read no fall: they hold at the new one.
+  trend.falls = rise < -SURE * error && !held
   trend.every = every
 }
 
