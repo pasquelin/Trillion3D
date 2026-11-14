@@ -106,9 +106,11 @@ export async function placedSession(bindingRows: number, light?: SceneLight) {
     scene.indices,
   )
   // A binding of `bindingRows` table rows, no smaller than the GPU cut's readout at the scene's list
-  // cap nor its `work`, grown or not, at a capacity grown twice (`grownCutCapacity`): the cut is the
-  // engine's one cut, and a device that cannot hold it refuses the scene (#1483).
-  const work = 4 * dagWorkLayout(ceilDiv(2 * SCENE_PAGES, WORKGROUP_THREADS)).words
+  // cap nor its `work`, grown or not, at a capacity grown twice (`grownCutCapacity`) — its worlds'
+  // words included —: the cut is the engine's one cut, and a device that cannot hold it refuses the
+  // scene (#1483).
+  const work =
+    4 * dagWorkLayout(ceilDiv(2 * SCENE_PAGES, WORKGROUP_THREADS), 2 * collected.roots.length).words
   const binding = Math.max(bindingRows * PAGE_INFO_STRIDE, readoutRow(SCENE_PAGES).size, work)
   // The double runs the cut on the DAG the session uploads, the grown one too (`fakeDag.ts`).
   const gpu = fakeDevice({
