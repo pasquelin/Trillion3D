@@ -22,8 +22,10 @@ import type { VsmFrameState } from './frameState.ts'
 export function uploadProjectionData(state: VsmFrameState, ids: VsmMapIds) {
   const { cache, resources, device } = state,
     image = state.projectionImage
-  for (const entry of cache.entries.values()) {
-    const maps = entry.mapCaches
+  const entries = cache.entryList
+  for (let e = 0; e < entries.length; e++) {
+    const entry = entries[e],
+      maps = entry.mapCaches
     for (let index = 0; index < maps.length; index++) {
       const data = maps[index].projectionData
       data.viewSlot = cache.viewSlotOf(entry.view)
@@ -100,10 +102,14 @@ export function uploadFilterableHistory(state: VsmFrameState, ids: VsmMapIds) {
     { filterable, layout } = resources
   if (!filterable) return
   filterable.active = false
-  for (const entry of cache.entries.values())
+  const entries = cache.entryList
+  for (let e = 0; e < entries.length; e++) {
+    const entry = entries[e]
     if (entry.mapId >= 0)
-      for (const map of entry.mapCaches)
-        filterable.active ||= (map.projectionData.flags & VSM_MAP_PREFILTERED_DISTANT) !== 0
+      for (let index = 0; index < entry.mapCaches.length; index++)
+        filterable.active ||=
+          (entry.mapCaches[index].projectionData.flags & VSM_MAP_PREFILTERED_DISTANT) !== 0
+  }
   const { idsWord, idWords } = vsmHistoryLayout(layout)
   const image = (state.filterableHistory =
     state.filterableHistory?.length === idsWord + idWords

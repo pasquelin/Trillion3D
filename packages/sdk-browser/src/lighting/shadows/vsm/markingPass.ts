@@ -199,7 +199,9 @@ export function vsmCachePerPageBins(cache: VsmCacheManager, frame: VsmPerPageFra
   const { entries, bins } = frame
   let count = 0,
     directional = 0
-  for (const entry of cache.entries.values()) {
+  const listed = cache.entryList
+  for (let e = 0; e < listed.length; e++) {
+    const entry = listed[e]
     if (entry.mapId < 0) continue
     const maps = entry.mapCaches
     for (let index = 0; index < maps.length; index++, count++) {

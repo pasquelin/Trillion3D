@@ -182,8 +182,11 @@ function recordOcclusionViews(
   lights: readonly VsmLightAllocation[],
   occlusion: boolean,
 ) {
-  for (const entry of cache.entries.values())
-    for (const map of entry.mapCaches) map.projectionData.prevMapId = -1
+  const entries = cache.entryList
+  for (let e = 0; e < entries.length; e++) {
+    const maps = entries[e].mapCaches
+    for (let index = 0; index < maps.length; index++) maps[index].projectionData.prevMapId = -1
+  }
   if (!occlusion) return
   for (const light of lights) {
     const maps = light.entry.mapCaches
