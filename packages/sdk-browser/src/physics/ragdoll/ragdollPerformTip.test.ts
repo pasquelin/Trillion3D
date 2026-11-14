@@ -24,7 +24,7 @@ test('a tip shown on a body standing on its calves strikes its trunk, every push
     assert.ok([...impulse, ...point].every(Number.isFinite), `${impulse} at ${point}`)
 })
 
-test("a tip's push is sized by the centre of mass the module runs, its masses evened (no module)", () => {
+test("a tip's push is sized by the centre of mass the module runs, its parts' own masses (no module)", () => {
   const { ragdoll } = placed({ unmade: true })
   ragdoll.show('teeter')
   const push = strikesOf(ragdoll)
@@ -38,7 +38,7 @@ test("a tip's push is sized by the centre of mass the module runs, its masses ev
   const ahead = ragdoll.asset.parts[calf].radius + past * ragdoll.measures.leg
   const mass = ragdoll.asset.parts.reduce((all, part) => all + part.mass, 0)
   const omega = push / (mass * ahead)
-  // Its centre's height over its soles, as the module weighs the parts (`evenedMasses`).
+  // Its centre's height over its soles, as the module weighs the parts (`partMasses`).
   const height = massCentre(ragdoll).y - lowestOf(ragdoll, calf)
   const sized = G / omega ** 2
   assert.ok(

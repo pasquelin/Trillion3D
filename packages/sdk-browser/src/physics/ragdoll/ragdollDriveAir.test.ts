@@ -9,7 +9,7 @@ import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, made, withPerson } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { evenedMasses } from './ragdollReflexes.fixture.ts'
+import { partMasses } from './ragdollReflexes.fixture.ts'
 import { thenOf, turningOf } from './ragdollTurning.fixture.ts'
 
 /** How high over the ground its soles are let go, m — its landing tuned as high, legs
@@ -35,7 +35,7 @@ test('let go in the air, its trunk asked bent: its pose moves, and its whole tur
   ragdoll.tuning = { fall: { land: LANDS } }
   ragdoll.mode = 'active'
   ragdoll.part('chest').pose = { plane: BENT }
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   const [pelvis, chest] = (['pelvis', 'chest'] as const).map(
     (role) => ragdoll.parts[rankOf(ragdoll, role)],
   )

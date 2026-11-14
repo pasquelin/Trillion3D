@@ -295,11 +295,6 @@ void noteRagdollWater(uint32_t index, float share, float level, float yield, flo
 /// by as it starts to rise along `rise` (a length 1) out of it, N: the
 /// medium's own hold (`buoyancy.cpp` holdInMud) at a rise, what a leg must pull its foot out with.
 float mudHold(const JPH::Body &body, JPH::Vec3Arg rise, float share, float yield, float suction);
-/// The density of the flesh of the ragdoll's part in slot `index`, kg/m³: its asset's mass over its
-/// capsule's volume, before the module evened the parts' masses along its chains
-/// (`RagdollSettings::Stabilize`) — what the world's water bears it as (`buoyancy.cpp`); 0 for a
-/// slot of no ragdoll's part.
-float ragdollFleshDensity(uint32_t index);
 /// Whether slot `index` is a part of a ragdoll the level of detail paused (`RAGDOLL_ASLEEP`): it
 /// waits asleep as it is until its drive wakes it (`ragdoll.cpp`).
 bool ragdollPaused(uint32_t index);

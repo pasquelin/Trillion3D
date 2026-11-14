@@ -13,8 +13,8 @@ import { massCentre, NO_REFLEXES, plainActiveDigest } from './ragdollReflexes.fi
 import type { Ragdoll } from './ragdollTypes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
-/** A limp humanoid of even parts (`even`, its own joints: Jolt's evening of a chain's masses leaves
- *  them, and the centre the page measures is the module's) in no gravity, every reflex off, thrown
+/** A limp humanoid of even parts (`even`, its own joints: the centre the page measures is the
+ *  module's) in no gravity, every reflex off, thrown
  *  at `drift` m/s and spun at `spin` rad/s (world axes) about its centre, rigidly. */
 async function thrown(drift: readonly number[], spin: readonly number[]) {
   const world = await ragdollWorld()

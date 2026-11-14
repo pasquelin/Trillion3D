@@ -42,7 +42,7 @@ import {
   FROM_FRONT,
   shotBody,
 } from './ragdollBehaviourShot.fixture.ts'
-import { evenedMasses } from './ragdollMeasures.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -199,7 +199,7 @@ test('snap 0, the other reactions at their defaults: the struck shoulder turns p
  *  of its mass as the module runs it — a little less than the module counts, its parts' own
  *  turning left out. */
 function yawInertia(ragdoll: Ragdoll, centre: Vector3) {
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   return ragdoll.parts.reduce((sum, _, k) => {
     const d = minus(centreOf(ragdoll, k), centre)
     return sum + masses[k] * (d.x * d.x + d.z * d.z)

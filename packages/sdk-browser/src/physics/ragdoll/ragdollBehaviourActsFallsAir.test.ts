@@ -33,7 +33,7 @@ import {
   trunkOf,
 } from './ragdollBehaviourBody.fixture.ts'
 import { ledge, staged } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses, heard } from './ragdollReflexes.fixture.ts'
+import { heard, partMasses } from './ragdollReflexes.fixture.ts'
 import { thenOf, turningOf } from './ragdollTurning.fixture.ts'
 import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
 
@@ -71,7 +71,7 @@ async function onItsSide(params: RagdollPerformParams) {
   const row = ragdollBehaviour('highFall')
   const drop = { kind: 'drop', height: 5, tilt: 1.57, toward: 'right' } as const
   const { world, ragdoll } = await staged({ ...row, needs: [{ kind: 'floor' }, drop] })
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   const trunk = () => trunkOf(ragdoll)
   ragdoll.show('highFall', params)
   world.run(1)

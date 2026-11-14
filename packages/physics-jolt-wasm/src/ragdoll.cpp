@@ -1,5 +1,6 @@
 // The world's ragdolls (`ragdoll.h`): made by the page's RAGDOLL over its body slots with Jolt's own
-// ragdoll — the parts' masses evened along each chain (`RagdollSettings::Stabilize`), a part kept
+// ragdoll — each part its asset's mass, a parent's inertia raised to its children's (`stiffen`), its
+// joints solved as often as `muscle.velocitySteps` and `positionSteps` ask (`solverOn`), a part kept
 // off its parent and off the parts it overlaps at rest (`DisableParentChildCollisions`) —, driven by
 // RAGDOLL_DRIVE and RAGDOLL_POSE (`ragdollDrive.cpp`), written back after each step. Made again
 // from one the same commands let go of (`setAsset`), it goes on as that body (`moveOn`, `goOn`).
@@ -144,6 +145,35 @@ bool readLimits(RagdollPartState &state, const uint32_t *l, const uint32_t *soft
   return state.softMargin > 0;
 }
 
+/// Each part of `settings` given its own mass — its asset's, never evened along its chains — and
+/// the inertia its capsule has at that mass, a parent's then raised to the sum of its children's
+/// about each of its axes, never past twice its own: the second half of Jolt's
+/// `RagdollSettings::Stabilize` (Strunk, "Stop my Constraints from Blowing Up!", slide 34), which
+/// changes no mass. A light hand on a heavy forearm is held by its joints' solve
+/// (`muscle.velocitySteps`, `solverOn`), not by a mass it has not. Its parts in order, each after
+/// its parent; false for an inertia with no principal axes.
+bool stiffen(RagdollSettings &settings) {
+  size_t count = settings.mParts.size();
+  std::vector<Mat44> axes(count);
+  std::vector<Vec3> moments(count);
+  std::vector<float> children(count, 0.0f);
+  for (size_t i = 0; i < count; ++i) {
+    RagdollSettings::Part &part = settings.mParts[i];
+    part.mMassPropertiesOverride = part.GetMassProperties();
+    part.mOverrideMassProperties = EOverrideMassProperties::MassAndInertiaProvided;
+    if (!part.mMassPropertiesOverride.DecomposePrincipalMomentsOfInertia(axes[i], moments[i])) return false;
+  }
+  // From the leaves up: a part's sum holds all that hangs from it.
+  for (size_t i = count; i-- > 1;)
+    children[size_t(settings.mSkeleton->GetJoint(int(i)).mParentJointIndex)] += moments[i][0] + children[i];
+  for (size_t i = 0; i < count; ++i) {
+    if (children[i] == 0) continue;
+    moments[i] = Vec3::sMax(moments[i], Vec3::sReplicate(std::min(2 * moments[i][0], children[i])));
+    settings.mParts[i].mMassPropertiesOverride.mInertia = axes[i] * Mat44::sScale(moments[i]) * axes[i].Inversed3x3();
+  }
+  return true;
+}
+
 /// Jolt's ragdoll settings of the RAGDOLL at `w`; false for parts out of order (a parent after its
 /// child, or a second root).
 bool settle(Rig &rig, const uint32_t *w) {
@@ -175,8 +205,8 @@ bool settle(Rig &rig, const uint32_t *w) {
     rest[i] = frameAt(p + RAGDOLL_AT_REST);
     RagdollPartState &state = rig.parts[i];
     state.parent = parent;
-    // Its asset's mass over its capsule's volume — before the masses are evened along its chains —:
-    // what its bone's thickness is read by (`ragdollFracture.cpp`).
+    // Its asset's mass over its capsule's volume: what its bone's thickness is read by
+    // (`ragdollFracture.cpp`).
     state.density = part.mMassPropertiesOverride.mMass / part.GetShape()->GetVolume();
     // Its targets where the animation holds it, its body where it stands: apart for a ragdoll made
     // again where its bodies stood, whose fall is measured from them all the same.
@@ -187,7 +217,7 @@ bool settle(Rig &rig, const uint32_t *w) {
     Vec3 parentCentre = rig.settings->mParts[parent].GetShape()->GetCenterOfMass();
     part.mToParent = jointOf(p, parentCentre, part.GetShape()->GetCenterOfMass(), state);
   }
-  rig.settings->Stabilize();
+  if (!stiffen(*rig.settings)) return false;
   rig.settings->DisableParentChildCollisions(rest.data());
   rig.settings->CalculateBodyIndexToConstraintIndex();
   rig.settings->CalculateConstraintPriorities();
@@ -207,6 +237,28 @@ bool settle(Rig &rig, const uint32_t *w) {
 void frictionOn(Rig &rig) {
   float share = rig.tuned[TUNE_MUSCLE_FRICTION];
   for (size_t i = 1; i < rig.parts.size(); ++i) rig.parts[i].constraint->SetMaxFrictionTorque(share * rig.parts[i].load);
+}
+
+/// Sets how often each step the solver works `rig`'s joints and its parts' contacts: its speeds
+/// `muscle.velocitySteps` times, its places `muscle.positionSteps` times — 0 the world's own —, on
+/// each joint and each part's body, a part torn off too. The steps an island takes are the most
+/// of its bodies' and its joints' (`CalculateSolverSteps`): what a body of real masses — a hand of
+/// 0.4 kg at the end of an arm hung on a chest of 12 — is held together by (`stiffen`).
+void solverOn(Rig &rig) {
+  uint32_t speeds = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_VELOCITY_STEPS]));
+  uint32_t places = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_POSITION_STEPS]));
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    if (i > 0 && rig.parts[i].constraint) {
+      rig.parts[i].constraint->SetNumVelocityStepsOverride(speeds);
+      rig.parts[i].constraint->SetNumPositionStepsOverride(places);
+    }
+    BodyLockWrite lock(locks, rig.ragdoll->GetBodyID(int(i)));
+    if (!lock.Succeeded() || lock.GetBody().IsStatic()) continue;
+    MotionProperties &motion = *lock.GetBody().GetMotionProperties();
+    motion.SetNumVelocityStepsOverride(speeds);
+    motion.SetNumPositionStepsOverride(places);
+  }
 }
 
 /// Keeps what `rig`, let go of, leaves for a ragdoll the same commands make again from it (`Left`):
@@ -338,6 +390,7 @@ bool make(const uint32_t *w) {
   std::copy(TUNE_DEFAULT, TUNE_DEFAULT + TUNE_COUNT, rig.tuned);
   for (uint32_t i = 1; i < count; ++i)
     rig.parts[i].constraint = static_cast<SwingTwistConstraint *>(rig.ragdoll->GetConstraint(rig.settings->GetConstraintIndexForBodyIndex(int(i))));
+  solverOn(rig);
   BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
   for (uint32_t i = 0; i < count; ++i) {
     uint32_t engine = w[RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS];
@@ -555,11 +608,6 @@ bool ragdollPaused(uint32_t index) {
   return rig && rig->mode == RAGDOLL_ASLEEP;
 }
 
-float ragdollFleshDensity(uint32_t index) {
-  const Rig *rig = rigOfSlot(index);
-  return rig ? rig->parts[size_t(rankOfSlot(*rig, index))].density : 0.0f;
-}
-
 std::vector<Rig> &allRigs() { return rigs; }
 
 namespace {
@@ -585,12 +633,13 @@ uint32_t wordsOf(const uint32_t *w) {
 /// tuning in this very step, where it kept its pose until something else woke it. The tuning a
 /// ragdoll is made with wakes none: made again where it lay, it lies on asleep (`Rig::fresh`).
 /// Its broken joints take the `fracture` it now holds (`tuneBreaks`), its fall's reflexes the
-/// `fall.reactions` and `roll.skill` (`readFall`), and its joints the friction it holds
-/// (`muscle.friction`, `frictionOn`).
+/// `fall.reactions` and `roll.skill` (`readFall`), and its joints the friction and the solve it
+/// holds (`muscle.friction`, `frictionOn`; `muscle.velocitySteps`, `positionSteps`, `solverOn`).
 bool tune(Rig &rig, const uint32_t *w) {
   if (w[2] != TUNE_COUNT) return false;
   bool changed = false;
   float friction = rig.tuned[TUNE_MUSCLE_FRICTION];
+  float speeds = rig.tuned[TUNE_MUSCLE_VELOCITY_STEPS], places = rig.tuned[TUNE_MUSCLE_POSITION_STEPS];
   for (uint32_t k = 0; k < TUNE_COUNT; ++k) {
     float value = f32(w + RAGDOLL_TUNE_WORDS + k);
     if (!std::isfinite(value) || value == rig.tuned[k]) continue;
@@ -603,6 +652,7 @@ bool tune(Rig &rig, const uint32_t *w) {
     readFall(rig);
   }
   if (rig.tuned[TUNE_MUSCLE_FRICTION] != friction) frictionOn(rig);
+  if (rig.tuned[TUNE_MUSCLE_VELOCITY_STEPS] != speeds || rig.tuned[TUNE_MUSCLE_POSITION_STEPS] != places) solverOn(rig);
   return true;
 }
 
