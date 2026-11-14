@@ -487,6 +487,8 @@ function traceLayouts(
     trace: layout([
       computeTextureEntry(D.colours, 'unfilterable-float', '2d-array'),
       computeTextureEntry(D.words, 'uint', '2d-array'),
+      // The lights its rays go toward, and whose channels the surface a ray meets must share.
+      computeBufferEntry(D.lights, 'read-only-storage'),
       computeBufferEntry(B.params, 'uniform'),
       // The blue noise the pick of a pixel's closure reads, where the view's pixels hold several.
       computeTextureEntry(B.blue, 'unfilterable-float'),
@@ -1503,12 +1505,16 @@ function traceScreen(c: EncodeContext, t: Compaction) {
   const { lists, compactGroup, argsOver } = t
   run(compacts[0]!.list, compactGroup, lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
   run(compacts[0]!.args, argsOver[0]!, 1)
-  const traceGroup = groups.trace.get([colours, words, inputs.noise, ...rayKeys(r)], () => [
-    { binding: D.colours, resource: colours },
-    { binding: D.words, resource: words },
-    { binding: B.blue, resource: inputs.noise },
-    ...rayEntries(r),
-  ])
+  const traceGroup = groups.trace.get(
+    [colours, words, inputs.lights, inputs.noise, ...rayKeys(r)],
+    () => [
+      { binding: D.colours, resource: colours },
+      { binding: D.words, resource: words },
+      { binding: D.lights, resource: { buffer: inputs.lights } },
+      { binding: B.blue, resource: inputs.noise },
+      ...rayEntries(r),
+    ],
+  )
   pass.setPipeline((inputs.key.closures ? traceClosures() : traceStage).get()!)
   pass.setBindGroup(0, traceGroup)
   pass.setBindGroup(1, inputs.reflection)
