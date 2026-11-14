@@ -168,6 +168,16 @@ void takeBack(Rig &rig, const Given &given) {
 
 }  // namespace
 
+void freeParts(Rig &rig, bool all) {
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
+  EActivation wake = all ? EActivation::DontActivate : EActivation::Activate;
+  for (size_t i = 0; i < rig.parts.size(); ++i)
+    if ((rig.mode == RAGDOLL_LIMP || !rig.parts[i].kinematic) && rig.parts[i].motion != EMotionType::Dynamic)
+      bodies.SetMotionType(ids[i], rig.parts[i].motion = EMotionType::Dynamic, wake);
+  if (all) bodies.ActivateBodies(ids.data(), int(ids.size()));
+}
+
 void stepTargets(Rig &rig) {
   // Its targets still since the step before, each `before` stands on its `at` already.
   if (!rig.left && !rig.stepped) return;
