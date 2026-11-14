@@ -88,6 +88,22 @@ type ResultLayout = {
   eventCount: number
 }
 
+/** The last run's events kept in `to` after the `count` the tick holds (`parts`), each at the
+ *  page's `step`: how many it found. */
+function gatherEvents(
+  jolt: JoltModule,
+  to: Uint32Array,
+  parts: Pick<ResultLayout, 'events' | 'stepsAt'>,
+  count: number,
+  step: number,
+) {
+  const fresh = jolt.events(),
+    found = fresh.length / EVENT_WORDS
+  to.set(fresh, parts.events + count * EVENT_WORDS)
+  to.fill(step, parts.stepsAt + count, parts.stepsAt + count + found)
+  return found
+}
+
 /** The staged results `out` copied into `buffer`, the first one back from the page. */
 function restage(buffer: ArrayBuffer, out: Uint32Array, layout: ResultLayout) {
   const { befores, events, stepsAt, poseCount, eventCount } = layout
@@ -206,16 +222,13 @@ export function createTickResults(
   send: Send,
 ) {
   const slots = createPoseSlots(budget)
-  const { befores } = slots,
-    events = eventsAt(budget),
-    stepsAt = eventStepsAt(budget)
+  const parts = { befores: slots.befores, events: eventsAt(budget), stepsAt: eventStepsAt(budget) }
   const ticks = createRecordTicks()
   const result: ResultOut = { out: null, buffer: null, staging: null }
   let tick = 0,
     poseCount = 0,
     eventCount = 0,
-    /** The steps the tick took. */
-    taken = 0,
+    /** The steps the tick took. */ taken = 0,
     dropped = 0,
     overflow = ''
   return {
@@ -225,11 +238,7 @@ export function createTickResults(
       const words = jolt.poses(count),
         to = resultTarget(result, buffers, budget)
       poseCount = gatherPoses(slots, tick, poseCount, to, words, count, stepped)
-      const fresh = jolt.events(),
-        found = fresh.length / EVENT_WORDS
-      to.set(fresh, events + eventCount * EVENT_WORDS)
-      to.fill(step, stepsAt + eventCount, stepsAt + eventCount + found)
-      eventCount += found
+      eventCount += gatherEvents(jolt, to, parts, eventCount, step)
       if (stepped) taken++
       dropped += jolt.dropped()
       ticks.gatherAll(jolt, stepped)
@@ -250,8 +259,7 @@ export function createTickResults(
       spent: ArrayBuffer[],
     ) {
       if (!result.out || !(poseCount || eventCount || steps)) return false
-      const layout = { befores, events, stepsAt, poseCount, eventCount }
-      const buffer = resultBuffer(result, buffers, layout)
+      const buffer = resultBuffer(result, buffers, { ...parts, poseCount, eventCount })
       if (!buffer) return false
       const counts = { poses: poseCount, events: eventCount, dropped, steps }
       sendResults(send, buffer, counts, {

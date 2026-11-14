@@ -179,6 +179,44 @@ function receiveStates(live: VehicleLive, records: TickRecords | null, steps: nu
   steps2.end((key) => byKey[key] && draw(key, 1))
 }
 
+/** Takes `vehicle` out of the simulation: its id let go of, each wheel back at the pose the page
+ *  placed it at — one it destroyed since has none —, the vehicle still, every wheel off the
+ *  ground. */
+function dropVehicle(live: VehicleLive, writer: CommandWriter, vehicle: Vehicle) {
+  writeUnvehicle(writer, vehicle._id)
+  live.ids.release(vehicle._id)
+  live.byKey[vehicle._id & BODY_INDEX] = undefined
+  live.made.get(vehicle)!.rest.forEach(({ position, quaternion }, i) => {
+    const wheel = vehicle.wheels[i]
+    if (!wheel._alive) return
+    wheel.position.copy(position)
+    wheel.quaternion.copy(quaternion)
+  })
+  live.made.delete(vehicle)
+  vehicle._rest()
+  vehicle._host = null
+  vehicle._id = -1
+}
+
+/** Makes `vehicle` on its body's engine id under a fresh id, heard by `host`, once its body is
+ *  simulated; a wheel the page destroyed has no place to be read from: then it is not made. */
+function connectVehicle(
+  live: VehicleLive,
+  writer: CommandWriter,
+  bodies: ReturnType<typeof createPhysicsBodies>,
+  host: NonNullable<Vehicle['_host']>,
+  vehicle: Vehicle,
+) {
+  const body = engineIdOf(bodies, vehicle.body)
+  if (body < 0 || vehicle._host || vehicle.wheels.some((wheel) => !wheel._alive)) return
+  const id = live.ids.take(vehicle)
+  writeVehicle(writer, id, body, vehicle)
+  writeDrive(writer, id, vehicle)
+  live.made.set(vehicle, madeOf(vehicle, body))
+  vehicle._host = host
+  vehicle._id = id
+}
+
 /**
  * The vehicles of a session: which are made in the simulation, under which id (a slot and its
  * generation). A vehicle is made once its body is simulated, and taken out when the body leaves
@@ -212,33 +250,8 @@ export function createPhysicsVehicles(
       invalidate()
     },
   }
-  const drop = (vehicle: Vehicle) => {
-    writeUnvehicle(writer, vehicle._id)
-    ids.release(vehicle._id)
-    byKey[vehicle._id & BODY_INDEX] = undefined
-    // Each wheel goes back to the pose the page placed it at; one it destroyed since has none.
-    made.get(vehicle)!.rest.forEach(({ position, quaternion }, i) => {
-      const wheel = vehicle.wheels[i]
-      if (!wheel._alive) return
-      wheel.position.copy(position)
-      wheel.quaternion.copy(quaternion)
-    })
-    made.delete(vehicle)
-    vehicle._rest()
-    vehicle._host = null
-    vehicle._id = -1
-  }
-  const connect = (vehicle: Vehicle) => {
-    const body = engineIdOf(bodies, vehicle.body)
-    // A wheel the page destroyed has no place to be read from: the vehicle is not made again.
-    if (body < 0 || vehicle._host || vehicle.wheels.some((wheel) => !wheel._alive)) return
-    const id = ids.take(vehicle)
-    writeVehicle(writer, id, body, vehicle)
-    writeDrive(writer, id, vehicle)
-    made.set(vehicle, madeOf(vehicle, body))
-    vehicle._host = host
-    vehicle._id = id
-  }
+  const drop = (vehicle: Vehicle) => dropVehicle(live, writer, vehicle)
+  const connect = (vehicle: Vehicle) => connectVehicle(live, writer, bodies, host, vehicle)
   return {
     /** Brings the made vehicles in line with `vehicles` and with the bodies, after the bodies. */
     reconcile(vehicles: ReadonlySet<Vehicle>) {

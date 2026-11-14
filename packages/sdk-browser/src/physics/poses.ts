@@ -138,6 +138,40 @@ function noteState(
   return asleep
 }
 
+/** While `on` — the page's per-step hooks held (`step/stepReads.ts`) —, what the bodies' physics
+ *  reads (`state`) lags in arrays of its own, the newest's to begin with, moved on by `noteHeld`
+ *  alone; off, it is the newest's again, taking what it held (a body made meanwhile is told asleep
+ *  there alone). */
+function lagStates(store: PoseStore, on: boolean) {
+  const { state, newest } = store
+  const into = on ? (store.lagged ??= bodyStates(newest.asleep.length)) : newest,
+    from = on ? newest : state
+  into.asleep.set(from.asleep)
+  into.velocity.set(from.velocity)
+  into.stamp.set(from.stamp)
+  Object.assign(state, into)
+}
+
+/** `count` pose records of `words` (`floats` the same words) read into what the bodies' physics
+ *  reads, stamped as a tick of their own, a record of a body that left its slot since
+ *  (`generation`, its slots' now) skipped: a tick held for the hooks' delay. */
+function noteHeld(
+  store: PoseStore,
+  words: Uint32Array,
+  floats: Float32Array,
+  count: number,
+  generation: Uint8Array,
+) {
+  const tick = ++store.tick
+  for (let r = 0; r < count; r++) {
+    const at = r * POSE_WORDS,
+      head = words[at],
+      index = head & BODY_INDEX
+    if (generation[index] === (head >>> GENERATION_SHIFT) % GENERATIONS)
+      noteState(store.state, tick, floats, at, head, index)
+  }
+}
+
 /** Slot `index`'s earlier state taken from where `earlier` says, its newest from the record
  *  at `at`, and the arc between their turns. */
 function shiftStates(
@@ -263,30 +297,10 @@ export function createPhysicsPoses(
       generationNow = generation
       return steps2.apply(t, waiting, alive, drawAll)
     },
-    /** While `on` — the page's per-step hooks held (`step/stepReads.ts`) —, what the bodies'
-     *  physics reads lags in arrays of its own, the newest's to begin with, moved on by `note`
-     *  alone; off, it is the newest's again, taking what it held (a body made meanwhile is told
-     *  asleep there alone). */
-    lag(on: boolean) {
-      const into = on ? (store.lagged ??= bodyStates(maxBodies)) : store.newest,
-        from = on ? store.newest : state
-      into.asleep.set(from.asleep)
-      into.velocity.set(from.velocity)
-      into.stamp.set(from.stamp)
-      Object.assign(state, into)
-    },
-    /** `count` pose records of `words` (`floats` the same words) read into what the bodies'
-     *  physics reads, stamped as a tick of their own, a record of a body that left its slot since
-     *  (`generation`, its slots' now) skipped: a tick held for the hooks' delay. */
-    note(words: Uint32Array, floats: Float32Array, count: number, generation: Uint8Array) {
-      const tick = ++store.tick
-      for (let r = 0; r < count; r++) {
-        const at = r * POSE_WORDS,
-          head = words[at],
-          index = head & BODY_INDEX
-        if (generation[index] === (head >>> GENERATION_SHIFT) % GENERATIONS)
-          noteState(state, tick, floats, at, head, index)
-      }
-    },
+    /** What the bodies' physics reads lags while `on` (`lagStates`). */
+    lag: (on: boolean) => lagStates(store, on),
+    /** A held tick's pose records read into what the bodies' physics reads (`noteHeld`). */
+    note: (words: Uint32Array, floats: Float32Array, count: number, generation: Uint8Array) =>
+      noteHeld(store, words, floats, count, generation),
   }
 }
