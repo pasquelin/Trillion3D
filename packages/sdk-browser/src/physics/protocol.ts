@@ -30,8 +30,10 @@ export type ToPhysics =
   | { type: 'commands'; words: Uint32Array<ArrayBuffer> }
   /** A frame's time: the page's clock stands `to` fixed steps from its start, `steps` of them
    *  this frame's (`step/stepClock.ts`); the steps before them passed while the page sent nothing, the
-   *  world at rest. None, the clock standing still: the commands sent before it run in place. */
-  | { type: 'advance'; to: number; steps: number }
+   *  world at rest. None, the clock standing still: the commands sent before it run in place.
+   *  `apart`: a step the page's hooks wrote for (`onStep`), whose state the page reads on its own —
+   *  it takes a tick of its own, never shared with the step before it. */
+  | { type: 'advance'; to: number; steps: number; apart?: boolean }
   /** The body of water the bodies float in (`fluids/buoyancy.ts`), or none; its waves start at 0 s
    *  when the page's clock stands `at` steps from its start. */
   | { type: 'water'; water: WaterSpec | null; at: number }
