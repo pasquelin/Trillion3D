@@ -174,9 +174,10 @@ test('each closure past the first is lit with its own specular and, where the pa
       // The flags are the closure's own, past the first the layer after the coverages; the specular is read from them.
       for (const text of [bare[pass], lobed[pass]]) {
         assert.match(text, /let closureFlags=closureFlagsAt\(coord,closure\);/)
+        // The lighting view's none, by the rule every program that lights a surface applies (`litViewSpecular`).
         assert.match(
           text,
-          /surfaceSpecular=select\(specularOfFlags\(closureFlags\),0\.0,lightView==3u\);/,
+          /surfaceSpecular=litViewSpecular\(lightView,specularOfFlags\(closureFlags\)\);/,
         )
       }
       // Lobes: decoded from the closure's texel where it carries the lobe mark, none otherwise; a pass without lobes reads none.
