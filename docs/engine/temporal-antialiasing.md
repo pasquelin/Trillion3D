@@ -415,7 +415,13 @@ mode's, the upscalers' Ultra Performance): every mode draws at its own share. Th
 grows with the ratio (`upscalePhases`: 73 phases at a third), so the resolve rebuilds it.
 
 With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
-cap interval: the display's refresh unless the page caps its frames.
+cap interval — the display's refresh unless the page caps its frames — or the aim's, the slower
+(`frame/scale/scaleAim.ts`): where the history's cost at the floor (each frame's time brought there
+by its area) passes the refresh's target, the fewest whole refreshes whose target holds it, never
+more than the slowest that shows 30 images a second (4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165); a
+faster aim only where the images' cost as drawn leaves a tenth of its target free, an image's time
+falling with its area only in part. The loop begins its frames that many refreshes apart and the
+pace slots their images; the scale rises to the most the aim holds.
 
 The scale never follows the camera: a view whose camera stands is drawn at the scale the controller
 holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`). A switch at the stop
@@ -424,7 +430,7 @@ stops.
 
 | Field | Meaning | Default |
 | - | - | - |
-| `dynamicResolutionFrameTimeBudgetMs` | GPU time budget, ms; 0 is the page's frame cap interval | `0` (the reference: 33.3) |
+| `dynamicResolutionFrameTimeBudgetMs` | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower | `0` (the reference: 33.3) |
 | `dynamicResolutionThrottlingMaxPercent` | Greatest render scale, percent of display, 0 to 100; 0, none | `0` |
 | `dynamicResolutionHeadroomPercent` | Budget share left free, 0 to 99 | `10` |
 | `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99 | `0` |
