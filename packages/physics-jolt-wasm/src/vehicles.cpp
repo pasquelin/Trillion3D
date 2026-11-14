@@ -1,9 +1,10 @@
 // The world's vehicles: Jolt's own `VehicleConstraint` on a body, driven by its wheeled, motorcycle
 // or tracked controller — engine, gearbox, differentials, suspension and anti-roll bars are
-// the physics module's, never rewritten, set from the page's machine (`vehicleSettings.cpp`). Here
-// only the driver's pedals and wheel become the controller's input, and each step's wheels are
-// written back for the page to draw. Word layouts:
-// `packages/sdk-core/src/physics/vehicle/vehicleLayout.ts` (VEHICLE, UNVEHICLE, DRIVE).
+// the physics module's, never rewritten, set from the page's machine (`vehicleSettings.cpp`) and
+// set again in place by its tunes (`vehicleTune.cpp`). Here only the driver's pedals, wheel and gear
+// become the controller's input, and each step's wheels — their poses and their tyres — are written
+// back for the page. Word layouts:
+// `packages/sdk-core/src/physics/vehicle/vehicleLayout.ts` (VEHICLE, VEHICLE_TUNE, UNVEHICLE, DRIVE).
 #include "binding.h"
 #include "slotLists.h"
 #include "terrain.h"
@@ -11,9 +12,6 @@
 #include "words.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
-#include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
-#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Vehicle/TrackedVehicleController.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
@@ -34,75 +32,15 @@ constexpr float STOPPED = 0.1f, PIVOT = 1.0f;
 /// asleep measured its wheels before, the next after; the page keeps the last one.
 constexpr uint32_t REST_WRITES = 2;
 
-struct Vehicle {
-  Ref<VehicleConstraint> constraint;
-  /** The body's shape before its centre of mass was lowered, given back when the vehicle leaves. */
-  RefConst<Shape> shape;
-  /** The page's vehicle id, the body's slot, the kind, its position in `onBody`'s list there. */
-  uint32_t id = 0, body = 0, kind = 0, onBodyAt = 0;
-  /** The driver's input (DRIVE), and the wheel as the hand has turned it so far. */
-  float throttle = 0, brake = 0, steer = 0, handbrake = 0, steered = 0;
-  /** Of full lock per second, and a tracked vehicle's inner track ratio (vehicleSpec.ts). */
-  float steerRate = 4, trackTurn = 0.6f;
-  /** Not driven since it was made or last stood still: it holds its brakes (`applyInput`). */
-  bool parked = true;
-  /** Its anti-roll bars' springs, in the constraint's order: made again at a new step. */
-  std::vector<BarSpring> bars;
-};
-
 std::vector<Vehicle> vehicles;
+/** The VEHICLE or VEHICLE_TUNE being run, read: its wheel list keeps its storage. */
+VehicleWords words;
 /** The vehicles (their index in `vehicles`) on each body slot: a body's removal takes out its own
  *  without walking every vehicle (PHY-15). */
 SlotLists<uint32_t> onBody;
-/** After a step, the vehicles' state (`VEHICLE_STATE_WORDS`, `WHEEL_STATE_WORDS` per wheel). */
+/** After a step, the vehicles' state (`VEHICLE_STATE_WORDS`, then `WHEEL_POSE_WORDS` per wheel,
+ *  then `WHEEL_TYRE_WORDS` per wheel). */
 std::vector<uint32_t> state;
-
-/// Gives `body` the shape `shape` and the mass properties the body was made with for `mass` (its
-/// mass, that shape's inertia scaled to it: `commands.cpp`), keeping its origin where it is; the
-/// joints on it follow their anchors.
-void reshape(Body &body, const Shape *shape, const Shape *mass) {
-  Vec3 moved = shape->GetCenterOfMass() - body.GetShape()->GetCenterOfMass();
-  MotionProperties &motion = *body.GetMotionProperties();
-  MassProperties properties = mass->GetMassProperties();
-  properties.ScaleToMass(1.0f / std::max(motion.GetInverseMass(), 1e-9f));
-  world().system->GetBodyInterfaceNoLock().SetShape(body.GetID(), shape, false, EActivation::Activate);
-  motion.SetMassProperties(motion.GetAllowedDOFs(), properties);
-  for (const Ref<Constraint> &constraint : world().system->GetConstraints())
-    constraint->NotifyShapeChanged(body.GetID(), moved);
-}
-
-/// The body of the VEHICLE command `w` made a vehicle's. Its centre of mass is lowered to the
-/// bottom of its shape, midway between its wheels along and across (`OffsetCenterOfMassShape`): a body of even density has it at mid-height, where a
-/// machine's heavy engine, floor and axles are not. And its running gear is made solid: Jolt only
-/// casts its wheels, so another body would slip under the body among them. A box over the wheels'
-/// footprint, from the body's bottom down to their lowest point raised by the suspension's travel
-/// (at full bump the body sinks less than that: it never touches flat ground), joins the shape;
-/// the mass and inertia stay the body's own shape's.
-void lower(Body &body, const uint32_t *w) {
-  const uint32_t *first = w + VEHICLE_WORDS, *end = first + w[4] * WHEEL_WORDS;
-  float x = 0, z = 0, count = float(w[4]), travel = f32(w + 5 + 26);
-  AABox gear;
-  for (const uint32_t *wheel = first; wheel < end; wheel += WHEEL_WORDS) {
-    x += f32(wheel), z += f32(wheel + 2);
-    float radius = f32(wheel + 3), half = f32(wheel + 4) / 2;
-    gear.Encapsulate(vec3(wheel) - Vec3(half, radius, radius));
-    gear.Encapsulate(vec3(wheel) + Vec3(half, radius, radius));
-  }
-  const Shape &shape = *body.GetShape();
-  Vec3 centre = shape.GetCenterOfMass();
-  // Jolt's local bounds are about the centre of mass; the wheels are in the body's frame.
-  float bottom = centre.GetY() + shape.GetLocalBounds().mMin.GetY();
-  Vec3 low(x / count, bottom, z / count);
-  Ref<Shape> mass = new OffsetCenterOfMassShape(&shape, low - centre);
-  gear.mMin.SetY(gear.mMin.GetY() + travel);
-  gear.mMax.SetY(bottom);
-  if (gear.mMin.GetY() >= bottom) return reshape(body, mass, mass);
-  StaticCompoundShapeSettings solid;
-  solid.AddShape(Vec3::sZero(), Quat::sIdentity(), &shape);
-  solid.AddShape(gear.GetCenter(), Quat::sIdentity(), new BoxShape(gear.GetExtent()));
-  Ref<Shape> hull = solid.Create().Get();
-  reshape(body, new OffsetCenterOfMassShape(hull, low - hull->GetCenterOfMass()), mass);
-}
 
 void remove(Vehicle &vehicle) {
   if (vehicle.constraint) {
@@ -114,28 +52,26 @@ void remove(Vehicle &vehicle) {
   vehicle = Vehicle();
 }
 
-void add(const uint32_t *w) {
-  uint32_t id = w[1], index = id & INDEX_MASK, engine = w[3], slotIndex = engine & INDEX_MASK;
+void add(const VehicleWords &v) {
+  const uint32_t *w = v.w;
+  uint32_t id = w[VEHICLE_AT_ID], index = id & INDEX_MASK, engine = w[VEHICLE_AT_BODY], slotIndex = engine & INDEX_MASK;
   if (index >= vehicles.size()) vehicles.resize(index + 1);
   remove(vehicles[index]);
   const std::vector<Slot> &slots = world().slots;
   // A body refused or gone since the page wrote the vehicle: the page takes it out in turn.
-  if (w[2] > TRACKED || slotIndex >= slots.size() || !slots[slotIndex].used || slots[slotIndex].engine != engine) return;
+  if (v.kind() > TRACKED || slotIndex >= slots.size() || !slots[slotIndex].used || slots[slotIndex].engine != engine) return;
   BodyLockWrite lock(world().system->GetBodyLockInterfaceNoLock(), slots[slotIndex].id);
   if (!lock.Succeeded() || !lock.GetBody().IsDynamic() || !lock.GetBody().IsRigidBody()) return;
   Vehicle &vehicle = vehicles[index];
   vehicle.shape = lock.GetBody().GetShape();
-  lower(lock.GetBody(), w);
-  vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(w, lock.GetBody(), vehicle.bars));
-  if (w[2] == TRACKED) vehicle.constraint->SetVehicleCollisionTester(new WheelRay(lock.GetBody().GetObjectLayer(), UP));
-  // A motorcycle's tyre is rounded across (the whole half width as convex radius, as the
-  // motorcycle's cast does): leaned, it rolls on its shoulder rather than on an edge.
-  else vehicle.constraint->SetVehicleCollisionTester(new WheelCylinder(lock.GetBody().GetObjectLayer(), w[2] == MOTORCYCLE ? 1.0f : 0.1f));
-  vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = w[2];
+  lower(lock.GetBody(), v);
+  vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = v.kind();
+  vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(v, vehicle));
+  tuneVehicle(vehicle, v);
+  // It starts at idle, its tune having held Jolt's own start to its speeds.
+  VehicleEngine &started = engineOf(vehicle);
+  started.SetCurrentRPM(started.mMinRPM);
   vehicle.onBodyAt = onBody.add(slotIndex, index);
-  float steerTime = f32(w + 5 + 29);
-  vehicle.steerRate = steerTime > 0 ? 1.0f / steerTime : FLT_MAX;
-  vehicle.trackTurn = Clamp(f32(w + 5 + 31), 0.01f, 1.0f);
   world().system->AddConstraint(vehicle.constraint);
   world().system->AddStepListener(vehicle.constraint);
 }
@@ -143,22 +79,9 @@ void add(const uint32_t *w) {
 /// The body's speed along its forward axis, m/s: negative rolling back.
 float forwardSpeed(const Body &body) { return (body.GetRotation().Conjugated() * body.GetLinearVelocity()).Dot(FORWARD); }
 
-/// The vehicle's engine, whichever its controller.
-VehicleEngine &vehicleEngine(Vehicle &v) {
-  VehicleController *controller = v.constraint->GetController();
-  if (v.kind == TRACKED) return static_cast<TrackedVehicleController *>(controller)->GetEngine();
-  return static_cast<WheeledVehicleController *>(controller)->GetEngine();
-}
-
-/// The vehicle's gearbox, whichever its controller.
-const VehicleTransmission &vehicleGearbox(const Vehicle &v) {
-  const VehicleController *controller = v.constraint->GetController();
-  if (v.kind == TRACKED) return static_cast<const TrackedVehicleController *>(controller)->GetTransmission();
-  return static_cast<const WheeledVehicleController *>(controller)->GetTransmission();
-}
-
 /// Hands the driver's input to the controller: the brake pedal backs a vehicle up once it stands
-/// still, the accelerator brakes one rolling back first, and a steered tracked vehicle slows its
+/// still, the accelerator brakes one rolling back first — an automatic gearbox's; a manual one's
+/// driver shifts to reverse himself —, and a steered tracked vehicle slows its
 /// inner track, or turns on the spot at a standstill. Parked — not driven
 /// since it was made or since it last stood still with its pedals released — a vehicle holds its
 /// brakes: set down on a slope it stays where it landed instead of rolling down it forever, and
@@ -178,11 +101,11 @@ void applyInput(Vehicle &v, float dt) {
   // An engine of no torque (`maxTorque` 0) drives nothing, as Unreal's gives its wheels none
   // (`FSimpleEngineSim`): Jolt holds an engine at its idle whatever its torque
   // (`VehicleEngine::ClampRPM`), which in gear would creep the vehicle. It stays in neutral.
-  VehicleEngine &engine = vehicleEngine(v);
+  VehicleEngine &engine = engineOf(v);
   bool drives = engine.mMaxTorque > 0;
   if (!drives) forward = 0;
-  else if (brake > 0 && forward == 0 && speed < STOPPED) forward = -brake, brake = 0;
-  else if (forward > 0 && speed < -STOPPED) brake = forward, forward = 0;
+  else if (!v.manual && brake > 0 && forward == 0 && speed < STOPPED) forward = -brake, brake = 0;
+  else if (!v.manual && forward > 0 && speed < -STOPPED) brake = forward, forward = 0;
   VehicleController *controller = v.constraint->GetController();
   float left = 1, right = 1;
   if (v.kind == TRACKED) {
@@ -215,17 +138,22 @@ Vehicle *vehicleOf(uint32_t id) {
 }  // namespace
 
 uint32_t vehicleCommand(const uint32_t *w) {
-  if (w[0] == VEHICLE) {
-    add(w);
-    return VEHICLE_WORDS + w[4] * WHEEL_WORDS;
+  Vehicle *vehicle = w[0] == VEHICLE ? nullptr : vehicleOf(w[1]);
+  if (w[0] == VEHICLE || w[0] == VEHICLE_TUNE) {
+    readVehicle(w, words);
+    // A tune of another kind, or of other wheels, is not this vehicle's: the page makes it again.
+    if (w[0] == VEHICLE) add(words);
+    else if (vehicle && vehicle->kind == words.kind() && vehicle->wheels.size() == words.count()) tuneVehicle(*vehicle, words);
+    return w[VEHICLE_AT_WORDS];
   }
-  Vehicle *vehicle = vehicleOf(w[1]);
   if (w[0] == UNVEHICLE) {
     if (vehicle) remove(*vehicle);
     return UNVEHICLE_WORDS;
   }
   if (vehicle) {
     vehicle->throttle = f32(w + 2), vehicle->brake = f32(w + 3), vehicle->steer = f32(w + 4), vehicle->handbrake = f32(w + 5);
+    vehicle->gear = int(f32(w + 6)), vehicle->clutch = f32(w + 7);
+    if (vehicle->manual) holdGear(*vehicle);
     world().system->GetBodyInterfaceNoLock().ActivateBody(vehicle->constraint->GetVehicleBody()->GetID());
   }
   return DRIVE_WORDS;
@@ -256,28 +184,49 @@ void driveVehicles(float dt) {
   }
 }
 
+namespace {
+
+/// Writes a float word of the vehicles' state.
+void put(float value) { putF32(&state.emplace_back(), value); }
+
+/// Writes wheel `i`'s tyre after the step (`WHEEL_TYRE_AT`): whether it touches ground, its
+/// compression, its slips (none on a track), its spin, where it touches and what.
+void putTyre(const Vehicle &vehicle, uint32_t i) {
+  const Wheel &wheel = *vehicle.constraint->GetWheel(i);
+  const WheelSettings &settings = *wheel.GetSettings();
+  const bool touches = wheel.HasContact();
+  const float travel = std::max(settings.mSuspensionMaxLength - settings.mSuspensionMinLength, 1e-6f);
+  const WheelWV *tyre = vehicle.kind == TRACKED ? nullptr : static_cast<const WheelWV *>(&wheel);
+  const RVec3 at = touches ? wheel.GetContactPosition() : RVec3::sZero();
+  for (float value : {touches ? 1.0f : 0.0f, (settings.mSuspensionMaxLength - wheel.GetSuspensionLength()) / travel,
+                      tyre ? tyre->mLongitudinalSlip : 0.0f, tyre ? tyre->mLateralSlip : 0.0f, wheel.GetAngularVelocity(),
+                      float(at.GetX()), float(at.GetY()), float(at.GetZ())})
+    put(value);
+  state.push_back(touches ? world().engineOf[wheel.GetContactBodyID().GetIndex()] : MISS);
+}
+
+}  // namespace
+
 void writeVehicles() {
   state.clear();
-  auto put = [](float value) { putF32(&state.emplace_back(), value); };
   for (Vehicle &vehicle : vehicles) {
     if (!vehicle.constraint) continue;
     const Body &body = *vehicle.constraint->GetVehicleBody();
     // At rest, its state is written `REST_WRITES` times, then not until it moves.
     if (world().slots[vehicle.body].rests(body.IsActive(), REST_WRITES)) continue;
-    const VehicleEngine &engine = vehicleEngine(vehicle);
-    const VehicleTransmission &gearbox = vehicleGearbox(vehicle);
     uint32_t count = uint32_t(vehicle.constraint->GetWheels().size());
     state.push_back(vehicle.id);
     state.push_back(count);
     put(forwardSpeed(body));
-    put(engine.GetCurrentRPM());
-    put(float(gearbox.GetCurrentGear()));
+    put(engineOf(vehicle).GetCurrentRPM());
+    put(float(gearboxOf(vehicle).GetCurrentGear()));
     for (uint32_t i = 0; i < count; ++i) {
       Mat44 pose = vehicle.constraint->GetWheelLocalTransform(i, RIGHT, UP);
       Vec3 at = pose.GetTranslation();
       Quat turn = pose.GetQuaternion();
       for (float value : {at.GetX(), at.GetY(), at.GetZ(), turn.GetX(), turn.GetY(), turn.GetZ(), turn.GetW()}) put(value);
     }
+    for (uint32_t i = 0; i < count; ++i) putTyre(vehicle, i);
   }
 }
 

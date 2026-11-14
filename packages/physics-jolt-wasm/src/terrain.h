@@ -86,14 +86,17 @@ const std::vector<Over> &overGround(const JPH::HeightFieldShape &field, JPH::RMa
 /// After the write, each of `over` lifted by what the ground rose under it, or woken.
 void settleOver(JPH::RMat44Arg frame, const std::vector<Over> &over);
 
-/// Jolt's wheel ray (a tracked vehicle's), its hits on a height field's holes passed as every
-/// ray's are (`terrainWheels.cpp`).
+/// Jolt's wheel ray (a tracked vehicle's by default), standing on no ground steeper than `maxSlope`
+/// radians from `up`, its hits on a height field's holes passed as every ray's are
+/// (`terrainWheels.cpp`).
 class WheelRay final : public JPH::VehicleCollisionTesterRay {
 public:
-  WheelRay(JPH::ObjectLayer layer, JPH::Vec3Arg up);
+  WheelRay(JPH::ObjectLayer layer, JPH::Vec3Arg up, float maxSlope);
   bool Collide(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
                JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self, JPH::Body *&body,
                JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal, float &length) const override;
+  /// Its steepest ground set in place, between two steps (VEHICLE_TUNE).
+  void SetMaxSlope(float maxSlope) { cosSlope = JPH::Cos(maxSlope); }
 
 private:
   /// Jolt's own up and steepest ground, which its tester keeps to itself.
@@ -101,14 +104,37 @@ private:
   float cosSlope;
 };
 
-/// Jolt's wheel cylinder cast (a car's, a motorcycle's), of `convexFraction` of its half width as
-/// its rounding, its hits on a height field's holes passed (`terrainWheels.cpp`).
+/// A sphere cast of each wheel's own radius down its suspension — Jolt's sphere cast is of one
+/// radius for every wheel —, standing on no ground steeper than `maxSlope` radians from `up`, its
+/// hits on a height field's holes passed (`terrainWheels.cpp`).
+class WheelSphere final : public JPH::VehicleCollisionTester {
+public:
+  WheelSphere(JPH::ObjectLayer layer, JPH::Vec3Arg up, float maxSlope);
+  bool Collide(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
+               JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self, JPH::Body *&body,
+               JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal, float &length) const override;
+  void PredictContactProperties(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
+                                JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self,
+                                JPH::Body *&body, JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal,
+                                float &length) const override;
+  /// Its steepest ground set in place, between two steps (VEHICLE_TUNE).
+  void SetMaxSlope(float maxSlope) { cosSlope = JPH::Cos(maxSlope); }
+
+private:
+  JPH::Vec3 up;
+  float cosSlope;
+};
+
+/// Jolt's wheel cylinder cast (a car's, a motorcycle's by default), of `convexFraction` of its half
+/// width as its rounding, its hits on a height field's holes passed (`terrainWheels.cpp`).
 class WheelCylinder final : public JPH::VehicleCollisionTesterCastCylinder {
 public:
   WheelCylinder(JPH::ObjectLayer layer, float convexFraction);
   bool Collide(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
                JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self, JPH::Body *&body,
                JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal, float &length) const override;
+  /// Its rounding set in place, between two steps (VEHICLE_TUNE).
+  void SetRounding(float rounding) { convexFraction = rounding; }
 
 private:
   float convexFraction;

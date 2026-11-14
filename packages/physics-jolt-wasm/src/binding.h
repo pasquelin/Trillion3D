@@ -67,6 +67,9 @@ struct Slot {
    *  whatever moves the page wrote it since (`World::moving`); 0, it is driven by none. */
   uint32_t moveLeft = 0;
   JPH::Vec3 linear = JPH::Vec3::sZero(), angular = JPH::Vec3::sZero();
+  /** Its gravity scale, as ADD and GRAVITY_SCALE gave it: what a vehicle's own gravity, which
+   *  Jolt applies in its place, gives back when it ends (`vehicleTune.cpp`). */
+  float gravityScale = 1;
 };
 
 /** The page's view (VIEW command): what is simulated (range) and what is sent (the cone). */
@@ -235,8 +238,8 @@ void dropJoints(uint32_t index);
 /// After a step of `dt` seconds, takes out the joints pulled past their break force.
 void breakJoints(float dt);
 
-/// The vehicles' commands (`vehicles.cpp`, vehicleLayout.ts); VEHICLE is followed by its wheels.
-/// Runs one vehicle command; returns its word count.
+/// The vehicles' commands (`vehicles.cpp`, vehicleLayout.ts): VEHICLE, VEHICLE_TUNE, UNVEHICLE and
+/// DRIVE. Runs one vehicle command; returns its word count.
 uint32_t vehicleCommand(const uint32_t *w);
 /// Takes out the vehicles on the body in slot `index`, before the body is removed.
 void dropVehicles(uint32_t index);
