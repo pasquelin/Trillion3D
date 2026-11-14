@@ -2,24 +2,35 @@ import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shad
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import { VSM_CM_PER_UNIT } from '../constants.ts'
-import { cascadeCount, type SunCascadeSettings, type Written } from '../../classic/cascadeSplits.ts'
+import {
+  cascadeCount,
+  type SunCascadeSettings,
+  type ViewCascadeSettings,
+  type Written,
+} from '../../classic/cascadeSplits.ts'
 import { viewCascadesOf } from '../../classic/classicView.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   DENSE_ENTRY_WORDS,
   DENSE_MAX_ENTRIES,
+  createDenseTiles,
   nearInCentimetres,
   writeDenseEntries,
+  type DenseCamera,
   type DenseLocal,
   type DenseSun,
+  type DenseTiles,
 } from '../../classic/denseEntries.ts'
 import {
   atlasBudget,
   cascadeResolutionIn,
+  createAtlasPlan,
   planAtlas,
-  type AtlasMap,
+  type AtlasPlan,
+  type HeldAtlasPlan,
 } from '../../classic/atlas/atlasPlan.ts'
+import type { UserBias } from '../../classic/atlas/drawBias.ts'
 import {
   capResolutionChanges,
   type HeldMips,
@@ -69,17 +80,53 @@ export const cascadeMapCount = (light: SceneLight, shadows: ShadowValues, perspe
 
 const suns: DenseSun[] = []
 const locals: DenseLocal[] = []
-const tiles = new Map<number, AtlasMap>()
-/** The mip each runtime's local lights drew in last frame (`capResolutionChanges`). */
-const heldMips = new WeakMap<
-  object,
-  { mips: HeldMips; waits: HeldWaits; frame: number; resolved: Map<string | number, number> }
->()
+/** A sun's record of `suns`, held from frame to frame with the cascade settings and the bias it carries while its light is found. */
+interface HeldDenseSun {
+  readonly sun: Written<DenseSun>
+  readonly settings: Written<SunCascadeSettings>
+  readonly user: Written<UserBias>
+}
+/** A local light's record of `locals`, held from frame to frame with the bias it carries. */
+interface HeldDenseLocal {
+  readonly local: Written<DenseLocal>
+  readonly user: Written<UserBias>
+}
+/** The records of `suns` and `locals` by their rank, written again at each frame. */
+const sunRecords: HeldDenseSun[] = []
+const localRecords: HeldDenseLocal[] = []
+
+/**
+ * What each runtime's classic frame holds from frame to frame: the mip each local light drew in last frame and how long it waited (`capResolutionChanges`), the frame the cap last
+ * ran for and the resolution it gave each light (`keys`, `resolutions`, of the rank of `locals`) for a second call of that frame, the atlas's tiles and the plan made of them
+ * (`planAtlas`, made again only once they change), and the record `denseOf` hands out.
+ */
+interface DenseHeld {
+  readonly mips: HeldMips
+  readonly waits: HeldWaits
+  frame: number
+  readonly keys: (string | number)[]
+  readonly resolutions: number[]
+  readonly tiles: DenseTiles
+  readonly plan: HeldAtlasPlan
+  readonly dense: { readonly words: Uint32Array<ArrayBuffer>; count: number; atlas: AtlasPlan }
+}
+const denseHeld = new WeakMap<object, DenseHeld>()
+
 const forward = [0, 0, 0]
 /** The view the local lights' gate reads, aimed at each frame's camera. */
 const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
+/** The view's axes, the cascades' view settings and the atlases' size, written again at each frame. */
+const camera: Written<DenseCamera> = { perspective: false, forward, tanX: 0, tanY: 0 }
+const viewCascades: Written<ViewCascadeSettings> = {
+  distanceScale: 0,
+  maxCascades: 0,
+  transitionScale: 0,
+  near: 0,
+}
+const budget = { side: 0, pages: 0 }
 
-/** The suns and the local lights of the plan's lanes, into `suns` and `locals`: a sun by the cascades its light names, a local light by the resolution its view asks. */
+/** The suns and the local lights of the plan's lanes, into `suns` and `locals`: a sun by the cascades its light names, a local light by the resolution its view asks. Their
+ *  records are held (`sunRecords`, `localRecords`). */
 function collectDenseLanes(
   store: NonNullable<WebgpuPagesRuntime['lights']>['store'],
   cam: EngineCamera,
@@ -88,43 +135,93 @@ function collectDenseLanes(
   width: number,
   height: number,
 ) {
-  suns.length = 0
-  locals.length = 0
+  let sunCount = 0
+  let localCount = 0
   gateView.projection = cam.projection
   gateView.eye = cam.eye
   gateView.width = width
   gateView.height = height
-  for (const lane of plan.projected) {
+  const lanes = plan.projected
+  for (let i = 0; i < lanes.length; i++) {
+    const lane = lanes[i]!
     if (lane.firstPerson) continue
     const clipmap = lane.clipmap
     const light = store.light(lane.id)
     if (clipmap) {
-      suns.push({
-        firstId: lane.firstId,
-        firstLevel: clipmap.firstLevel,
-        levelCount: clipmap.levels.length,
-        settings: light && sunCascadesOf(light),
-        user: light && { bias: light.shadowBias, slope: light.shadowSlopeBias },
+      const held = (sunRecords[sunCount] ??= {
+        sun: { firstId: 0, firstLevel: 0, levelCount: 0, settings: undefined, user: undefined },
+        settings: createSunCascades(),
+        user: { bias: undefined, slope: undefined },
       })
+      const { sun, user } = held
+      sun.firstId = lane.firstId
+      sun.firstLevel = clipmap.firstLevel
+      sun.levelCount = clipmap.levels.length
+      sun.settings = light && sunCascadesOf(light, held.settings)
+      user.bias = light?.shadowBias
+      user.slope = light?.shadowSlopeBias
+      sun.user = light && user
+      suns[sunCount++] = sun
       continue
     }
     if (!light || !light.position || !light.range) continue
-    locals.push({
-      key: lane.id,
-      spot: light.kind === 'spot',
-      firstId: lane.firstId,
-      mapCount: lane.count,
-      resolution: vsmLocalShadowResolution(light, gateView, shadows),
-      noDynamic: !shadows.shadowCachedCastFromMovable,
-      user: { bias: light.shadowBias, slope: light.shadowSlopeBias },
+    const held = (localRecords[localCount] ??= {
+      local: {
+        key: '',
+        spot: false,
+        firstId: 0,
+        mapCount: 0,
+        resolution: 0,
+        noDynamic: false,
+        user: undefined,
+      },
+      user: { bias: undefined, slope: undefined },
     })
+    const { local, user } = held
+    local.key = lane.id
+    local.spot = light.kind === 'spot'
+    local.firstId = lane.firstId
+    local.mapCount = lane.count
+    local.resolution = vsmLocalShadowResolution(light, gateView, shadows)
+    local.noDynamic = !shadows.shadowCachedCastFromMovable
+    user.bias = light.shadowBias
+    user.slope = light.shadowSlopeBias
+    local.user = user
+    locals[localCount++] = local
   }
+  if (suns.length !== sunCount) suns.length = sunCount
+  if (locals.length !== localCount) locals.length = localCount
+}
+
+/** The resolution the frame's cap gave the light `key` of rank `at` of `locals`, looked up by its key where the ranks moved; none where the cap did not see it. */
+function resolvedOf(held: DenseHeld, key: string | number, at: number) {
+  const rank = held.keys[at] === key ? at : held.keys.indexOf(key)
+  return rank < 0 ? undefined : held.resolutions[rank]
+}
+
+/** The runtime's held record (`DenseHeld`), made at its first classic frame. */
+function denseHeldOf(rt: WebgpuPagesRuntime) {
+  let held = denseHeld.get(rt)
+  if (held) return held
+  const plan = createAtlasPlan()
+  held = {
+    mips: new Map(),
+    waits: new Map(),
+    frame: -1,
+    keys: [],
+    resolutions: [],
+    tiles: createDenseTiles(),
+    plan,
+    dense: { words, count: 0, atlas: plan },
+  }
+  denseHeld.set(rt, held)
+  return held
 }
 
 /**
  * THE CLASSIC SHADOW MAPS OF A FRAME (`shadowVirtualEnable` off): the entries of the pages every light draws (`denseEntries.ts`), which the marking asks for in place of the pages
- * the pixels of the view mark, and the atlas tiles they are drawn in (`atlasPlan.ts`), at most `maxTextureSide` texels a side. Rewritten in place each frame; undefined while the virtual
- * shadow maps are on, so that such a frame makes nothing of this.
+ * the pixels of the view mark, and the atlas tiles they are drawn in (`atlasPlan.ts`), at most `maxTextureSide` texels a side. The runtime's own record, rewritten in place each
+ * frame, its plan made again only once the tiles or the atlases' size change; undefined while the virtual shadow maps are on, so that such a frame makes nothing of this.
  */
 export function denseOf(
   rt: WebgpuPagesRuntime,
@@ -139,12 +236,13 @@ export function denseOf(
   const store = rt.lights?.store
   if (!store) return undefined
   collectDenseLanes(store, cam, plan, shadows, width, height)
-  let held = heldMips.get(rt)
-  if (!held)
-    heldMips.set(rt, (held = { mips: new Map(), waits: new Map(), frame: -1, resolved: new Map() }))
+  const held = denseHeldOf(rt)
   // The cap advances the held mips and waits once a frame: a second call of the frame takes what the first resolved.
   if (held.frame === rt.run.frame) {
-    for (const light of locals) light.resolution = held.resolved.get(light.key) ?? light.resolution
+    for (let i = 0; i < locals.length; i++) {
+      const light = locals[i]!
+      light.resolution = resolvedOf(held, light.key, i) ?? light.resolution
+    }
   } else {
     capResolutionChanges(
       locals,
@@ -154,35 +252,45 @@ export function denseOf(
       held.waits,
     )
     held.frame = rt.run.frame
-    held.resolved.clear()
-    for (const light of locals) held.resolved.set(light.key, light.resolution)
+    for (let i = 0; i < locals.length; i++) {
+      held.keys[i] = locals[i]!.key
+      held.resolutions[i] = locals[i]!.resolution
+    }
+    if (held.keys.length !== locals.length)
+      held.keys.length = held.resolutions.length = locals.length
   }
-  tiles.clear()
-  const budget = atlasBudget(
+  atlasBudget(
     maxTextureSide,
     shadows.shadowWholeSceneCacheMb,
     shadows.shadowCacheWholeScene,
+    budget,
   )
   // The camera looks down its world matrix's −Z.
   forward[0] = -cam.world[8]!
   forward[1] = -cam.world[9]!
   forward[2] = -cam.world[10]!
-  const count = writeDenseEntries(
+  camera.perspective = cam.perspective > 0.5
+  camera.tanX = 1 / cam.projection[0]!
+  camera.tanY = 1 / cam.projection[5]!
+  const { tiles, dense } = held
+  dense.count = writeDenseEntries(
     words,
     floats,
     suns,
     locals,
-    {
-      perspective: cam.perspective > 0.5,
-      forward,
-      tanX: 1 / cam.projection[0]!,
-      tanY: 1 / cam.projection[5]!,
-    },
-    viewCascadesOf(shadows, nearInCentimetres(cam.near)),
+    camera,
+    viewCascadesOf(shadows, nearInCentimetres(cam.near), viewCascades),
     shadows,
     tiles,
     cascadeResolutionIn(shadows.shadowMaxCsmResolution, budget.side),
   )
-  const atlas = planAtlas([...tiles.values()], plan.projectionCount, budget.side, budget.pages)
-  return { words, count, atlas }
+  dense.atlas = planAtlas(
+    tiles.maps,
+    plan.projectionCount,
+    budget.side,
+    budget.pages,
+    tiles.count,
+    held.plan,
+  )
+  return dense
 }

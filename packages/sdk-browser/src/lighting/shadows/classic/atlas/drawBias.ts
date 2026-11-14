@@ -3,6 +3,7 @@ import { VSM_LEVEL0_TEXELS, VSM_UNIT_PER_CM } from '../../vsm/constants.ts'
 import { BIAS_FACTOR_MAX } from '../classicView.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { DrawBias } from './atlasPlan.ts'
+import type { Written } from '../cascadeSplits.ts'
 
 /**
  * THE DEPTH BIAS A CLASSIC MAP'S CASTERS ARE DRAWN WITH (`atlasRasterWgsl.ts` applies it per vertex): a sun's cascade and a spot light's map take a constant bias grown by the slope of
@@ -32,25 +33,29 @@ const factor = (x = DEFAULT_SHADOW_BIAS) => clamp(x, 0, BIAS_FACTOR_MAX)
 export function cascadeDrawBias(
   radius: number,
   s: DrawBiasSettings,
-  user: UserBias = {},
+  user?: UserBias,
   resolution = s.shadowMaxCsmResolution,
+  into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
 ): DrawBias {
-  return {
-    constant: s.shadowCsmDepthBias * (radius / resolution) * factor(user.bias),
-    slope: s.shadowCsmCaching ? 0 : s.shadowCsmSlopeScaleDepthBias * factor(user.slope),
-    maxSlope: s.shadowMaxSlopeScaleDepthBias,
-  }
+  into.constant = s.shadowCsmDepthBias * (radius / resolution) * factor(user?.bias)
+  into.slope = s.shadowCsmCaching ? 0 : s.shadowCsmSlopeScaleDepthBias * factor(user?.slope)
+  into.maxSlope = s.shadowMaxSlopeScaleDepthBias
+  return into
 }
 
 /** The bias of a spot light's map drawn at `mip` of its map (`VSM_LEVEL0_TEXELS >> mip` texels a side). */
-export function spotDrawBias(mip: number, s: DrawBiasSettings, user: UserBias = {}): DrawBias {
-  return {
-    constant:
-      ((s.shadowSpotLightDepthBias * 512) / (VSM_LEVEL0_TEXELS >> mip)) *
-      VSM_UNIT_PER_CM *
-      2 *
-      factor(user.bias),
-    slope: s.shadowSpotLightSlopeScaleDepthBias * factor(user.slope),
-    maxSlope: s.shadowMaxSlopeScaleDepthBias,
-  }
+export function spotDrawBias(
+  mip: number,
+  s: DrawBiasSettings,
+  user?: UserBias,
+  into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
+): DrawBias {
+  into.constant =
+    ((s.shadowSpotLightDepthBias * 512) / (VSM_LEVEL0_TEXELS >> mip)) *
+    VSM_UNIT_PER_CM *
+    2 *
+    factor(user?.bias)
+  into.slope = s.shadowSpotLightSlopeScaleDepthBias * factor(user?.slope)
+  into.maxSlope = s.shadowMaxSlopeScaleDepthBias
+  return into
 }

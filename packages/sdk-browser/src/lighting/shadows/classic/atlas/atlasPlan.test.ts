@@ -4,6 +4,7 @@ import {
   atlasBudget,
   cascadeResolutionIn,
   atlasTileAt,
+  createAtlasPlan,
   localTileSide,
   planAtlas,
   tileSide,
@@ -110,4 +111,31 @@ test('cascades are drawn at a resolution their tile fits in the atlas, a page le
   assert.equal(cascadeResolutionIn(4096, 16384), 4096)
   assert.equal(cascadeResolutionIn(4096, 2048), 2048 - VSM_PAGE_TEXELS)
   assert.equal(cascadeResolutionIn(4096, 64), VSM_PAGE_TEXELS)
+})
+
+test('a plan asked again of the same tiles under the same limits is left as it stands; a tile that moved, or one no more asked, plans it again in its words', () => {
+  const held = createAtlasPlan()
+  const maps = [
+    { mapId: 0, mip: 0, side: 256 },
+    { mapId: 1, mip: 0, side: 128, bias: { constant: 0.5, slope: 1, maxSlope: 2 } },
+  ]
+  const ask = (count = maps.length, limit = 1024) =>
+    planAtlas(maps, 2, limit, Infinity, count, held)
+  const plan = ask()
+  assert.equal(plan, held, 'the held plan, written in place')
+  const { words } = plan
+  // A mark a plan made again clears: still there while it is asked the same.
+  const mark = atlasTileAt(0) + 3
+  words[mark] = 7
+  assert.equal(ask().words[mark], 7)
+  maps[1] = { ...maps[1]!, bias: { constant: 0.5, slope: 1, maxSlope: 3 } }
+  assert.equal(ask().words, words, 'in the same words')
+  assert.equal(words[mark], 1, 'a bias that moved: planned again')
+  words[mark] = 7
+  maps[1] = { ...maps[1]!, side: 256 }
+  assert.equal(ask().words[atlasTileAt(1) + 1], 256)
+  assert.equal(words[mark], 1, 'a side that moved: planned again')
+  assert.equal(ask(1).words[atlasTileAt(1) + 3], 0, 'a tile no more asked has none')
+  assert.equal(ask().pages, 1)
+  assert.equal(ask(2, 256).pages, 2, 'another side: planned again')
 })

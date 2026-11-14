@@ -17,7 +17,7 @@ import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowO
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   shadowResolutionScaleOf,
-  spotConesOf,
+  spotOuterConeOf,
 } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { VSM_UNIT_PER_CM } from './constants.ts'
@@ -61,19 +61,20 @@ function scaledResolution(resolution: number, scale: number, most: number) {
  *  the sphere inscribed in the end of its cone — over its distance from the eye, at least 1 cm,
  *  times the greater half size of the image in pixels per unit of view depth. */
 function screenRadius(light: SceneLight, view: VsmGateView) {
-  const [x, y, z] = light.position!
+  // Read by index, the cone's angle alone: a light measured a frame makes nothing.
+  const position = light.position!
   const range = light.range!
   let reach = range,
-    cx = x,
-    cy = y,
-    cz = z
+    cx = position[0],
+    cy = position[1],
+    cz = position[2]
   if (light.kind === 'spot') {
-    const outer = spotConesOf(light)[1]
-    const [dx, dy, dz] = light.direction!
+    const outer = spotOuterConeOf(light)
+    const direction = light.direction!
     const along = range * Math.cos(outer)
-    cx += dx * along
-    cy += dy * along
-    cz += dz * along
+    cx += direction[0] * along
+    cy += direction[1] * along
+    cz += direction[2] * along
     reach = range * Math.sin(outer)
   }
   const distance = length3(cx - view.eye[0], cy - view.eye[1], cz - view.eye[2])
