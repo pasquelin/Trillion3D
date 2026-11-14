@@ -151,10 +151,8 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
      *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.
      *  As `encode`, drops the layers `inputs` carries while their program is not compiled. */
-    stages(inputs: TaaInputs, half: boolean, execution: TaaExecution, viewed = false) {
-      const { update, upscaled } = chooseUpdate(parts, inputs, half, execution, viewed)
-      return upscaled ? [update.stage, ...resolve.stages(!!inputs.filter, half)] : [update.stage]
-    },
+    stages: (inputs: TaaInputs, half: boolean, execution: TaaExecution, viewed = false) =>
+      updateStages(parts, inputs, half, execution, viewed),
     /** Asks the programs a history of the display's size (`half`) or a larger one runs. */
     ask: (half: boolean) => resolves.ask(half),
     /** Makes the groups again: they name the analysis's targets. */
@@ -179,29 +177,75 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
       viewed = false,
     ): AccumulatedImage {
       const { update, upscaled, wrote } = chooseUpdate(parts, inputs, half, execution, viewed)
-      const { next } = identity
-      next[0] = update.layout
-      for (let i = 0; i < INPUTS.length; i++) next[1 + i] = inputs[INPUTS[i]]
-      const moved = identity.moved(),
-        groups = (held[identity.slot] ??= new Map())
-      if (moved) groups.clear()
+      const groups = heldGroups(identity, held, update.layout, inputs)
       const group = updateGroup(device, parts, groups, inputs, slices, update, wrote, layersRead)
-      let frame = history.frames[slices.current]
-      if (update.viewed) {
-        shown.color = history.view()
-        shown.validity = frame.validity
-        frame = shown
-      }
+      const frame = writtenFrame(history, slices.current, update.viewed, shown)
       const write = 1 - layersRead,
         filter = inputs.filter && filterHistory.target(write)
       dispatchUpdate(steps, pass, update, group, history)
       layersRead = write
       filterHistory.written = !!filter
       if (upscaled) return resolve.encode(steps, frame, filter, history.half!, half)
-      image.color = frame.color
-      image.filter = filter
-      image.half = wrote ? history.half : undefined
-      return image
+      return composedImage(image, frame, filter, wrote ? history.half : undefined)
     },
   }
+}
+
+/** The programs the update of `inputs` runs, then its resolve where the history is larger than the
+ *  display (`createHistoryUpdate`'s `stages`). */
+function updateStages(
+  parts: HistoryUpdateParts,
+  inputs: TaaInputs,
+  half: boolean,
+  execution: TaaExecution,
+  viewed: boolean,
+) {
+  const { update, upscaled } = chooseUpdate(parts, inputs, half, execution, viewed)
+  return upscaled ? [update.stage, ...parts.resolve.stages(!!inputs.filter, half)] : [update.stage]
+}
+
+/** The update's groups held for the identity `inputs` name on `layout` (`held`, by its slot):
+ *  emptied where what they name moved. */
+function heldGroups(
+  identity: ReturnType<typeof createWebgpuBindIdentity>,
+  held: Map<number, GPUBindGroup>[],
+  layout: GPUBindGroupLayout,
+  inputs: TaaInputs,
+) {
+  const { next } = identity
+  next[0] = layout
+  for (let i = 0; i < INPUTS.length; i++) next[1 + i] = inputs[INPUTS[i]]
+  const moved = identity.moved(),
+    groups = (held[identity.slot] ??= new Map())
+  if (moved) groups.clear()
+  return groups
+}
+
+/** The frame `current` of `history` the update writes; where a diagnostic view is shown
+ *  (`viewed`), `shown`: that frame with the view's own target in place of its colour. */
+function writtenFrame(
+  history: HistoryUpdateParts['history'],
+  current: number,
+  viewed: boolean,
+  shown: HistoryFrame,
+) {
+  const frame = history.frames[current]
+  if (!viewed) return frame
+  shown.color = history.view()
+  shown.validity = frame.validity
+  return shown
+}
+
+/** `image`, what the composition reads where the history needs no resolve, rewritten: the colour
+ *  of `frame`, the display layers (`filter`) and the half-size image where the update wrote it. */
+function composedImage(
+  image: AccumulatedImage,
+  frame: HistoryFrame,
+  filter: AccumulatedImage['filter'],
+  half: AccumulatedImage['half'],
+) {
+  image.color = frame.color
+  image.filter = filter
+  image.half = half
+  return image
 }
