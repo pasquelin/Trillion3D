@@ -18,6 +18,7 @@ import { createPhysicsView } from '../view.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
 import { createPawnProbes } from '../character/pawnProbes.ts'
 import { createStepClock } from '../step/stepClock.ts'
+import { createStepHooks, type StepHooks } from '../step/stepHooks.ts'
 import { createStepReads } from '../step/stepReads.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { Carry } from './sessionCarry.ts'
@@ -46,6 +47,8 @@ export function createPhysicsSession(
   /** The world of the session this one is opened in place of (`carryOut` there), taken in
    *  before it sends anything (`sessionCarry.ts`); none for a session that replaces none. */
   carried: Carry | null = null,
+  /** The page's hooks run at each fixed step (`world.physics.onStep`), the world's. */
+  hooks: StepHooks = createStepHooks(),
 ) {
   const writer = new CommandWriter()
   const clock = createStepClock(timing.step)
@@ -62,7 +65,7 @@ export function createPhysicsSession(
   const parts: SessionParts = {
     ...{ root, budget, invalidate, failed, wanted },
     ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
-    ...{ vehicles, reads: createStepReads({ poses, vehicles, bodies }) },
+    ...{ vehicles, hooks, reads: createStepReads({ poses, vehicles, bodies }) },
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
     ...{ touched, casts: new Map() },

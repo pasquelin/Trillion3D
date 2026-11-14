@@ -3,6 +3,8 @@ import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { tellLeft } from '../contacts/contacts.ts'
+import { reportThrown } from '../pageThrown.ts'
+import { STEP_DELAY } from '../step/stepReads.ts'
 import { viewWorld } from '../view.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { ragdollSessions } from './ragdollHook.ts'
@@ -41,6 +43,47 @@ function drawAtTime(c: SessionParts) {
   s.drawnOwed = drawn.owed
 }
 
+/** The frame's writes sent: the vehicles' specs set since they were last sent, once each, the
+ *  forces as the impulses they give over `seconds` — none to a worker not ready —, the commands
+ *  and the character's keys, ahead of the steps they reach. */
+function sendWrites(c: SessionParts, seconds: number) {
+  const { s } = c
+  c.vehicles.flush()
+  c.pushes.write(c.writer, s.ready ? seconds : 0)
+  c.link.flush()
+  if (s.ready) c.character.flush()
+}
+
+/**
+ * The steps the frame owes, one at a time, while the page's hooks are held (`onStep`): for each,
+ * what the page reads moved on to `STEP_DELAY` steps before it (`../step/stepReads.ts`), the hooks
+ * told it and its seconds, a body they added or removed reconciled, their writes sent — a force
+ * acting over that step alone —, then that step alone, in a tick of its own (`advance.apart`).
+ * The forces applied outside the hooks act over the frame's `pushed` seconds, sent with its first
+ * step. A world at rest runs its hooks all the same, and is sent a step only once they wake it.
+ */
+function stepEach(c: SessionParts, pushed: number) {
+  const { s, clock, link } = c
+  const last = clock.steps
+  c.pushes.write(c.writer, pushed)
+  // `owed` counts the steps not sent, this one's included: the worker stands at the clock's step
+  // less them as it reads what the hooks write (`setStep`, `setWater`). A hook that ends the
+  // session (the physics turned off) ends its steps.
+  for (; s.owed > 0 && !s.ended; s.owed--) {
+    const step = last - s.owed + 1,
+      dt = clock.pace.fixedStep
+    c.reads.reach(step - STEP_DELAY)
+    c.hooks.tell(reportThrown, step, dt)
+    if (s.dirty) reconcileBodies(c)
+    const resting = !s.live
+    sendWrites(c, dt)
+    // Woken by this step's writes, the world stands at the step before it, not at the clock's:
+    // what the hooks read up to that step is the state it rests in.
+    if (resting && s.live) s.reached = step - 1
+    if (s.live) link.advance(1, step, true)
+  }
+}
+
 /** Writes into `out` the eyes of what the player views from — Unreal's view target's
  *  (`GetActorEyesViewPoint`): the pawn in hand's —; `false` when the camera is the view target. */
 export type ViewTargetEyes = (out: Float64Array) => boolean
@@ -64,10 +107,11 @@ export function createSessionFrame(c: SessionParts) {
     },
     /** The frame's physics: bodies reconciled, everything drawn at its time, the view (`range`),
      *  commands sent — the forces applied since the last frame among them —, then the steps it
-     *  owes. The tiles stream around the view target's `eyes` where the controls give them — the
-     *  pawn in hand, drawn at this frame's time, as Unreal's streaming source is —, else around the
-     *  camera. Whether a body is still on its way or the worker steps on (and asks for the next
-     *  frame). The leaves of the bodies let go of are told last (`tellLeft`). */
+     *  owes, one at a time while the page's hooks are held (`stepEach`). The tiles stream around
+     *  the view target's `eyes` where the controls give them — the pawn in hand, drawn at this
+     *  frame's time, as Unreal's streaming source is —, else around the camera. Whether a body is
+     *  still on its way, the worker steps on or a hook waits for the steps to come (and asks for
+     *  the next frame). The leaves of the bodies let go of are told last (`tellLeft`). */
     frame(
       camera: Camera,
       range: number | null,
@@ -75,6 +119,8 @@ export function createSessionFrame(c: SessionParts) {
       eyes?: ViewTargetEyes,
     ) {
       c.touched.eye = camera
+      const hooked = c.hooks.size > 0
+      c.reads.follow(hooked)
       if (s.dirty) reconcileBodies(c)
       // The world carried over from the session this one replaces, ahead of the first commands.
       if (c.carried && !s.ready) carryIn(c)
@@ -88,22 +134,21 @@ export function createSessionFrame(c: SessionParts) {
       // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
-      // The vehicles' specs set since the last frame, once each, before the steps they reach.
-      c.vehicles.flush()
-      // The forces act over the time these steps simulate; a worker not ready takes none of it.
-      c.pushes.write(c.writer, s.ready ? pushed : 0)
-      pushed = 0
-      link.flush()
-      if (s.ready) c.character.flush()
-      // After the frame's commands and keys: the steps they reach while the world is awake; the
-      // clock standing still, what was sent runs in place.
-      if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) link.advance(s.owed)
-      s.owed = 0
+      // While the page's hooks are held, the steps go one by one, each after them.
+      if (hooked && s.ready && s.owed > 0) stepEach(c, pushed)
+      else {
+        // The forces act over the time these steps simulate.
+        sendWrites(c, pushed)
+        // After the frame's commands and keys: the steps they reach while the world is awake; the
+        // clock standing still, what was sent runs in place.
+        if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) link.advance(s.owed)
+      }
+      pushed = s.owed = 0
       // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its
       // work is done: a handler may change the scene, read at the next frame, or end the session.
       tellLeft(c.bodies.left, clock.steps)
       // Paused, the time drawn stands still: no frame draws anything new but for steps asked.
-      return (!clock.paused && (s.moving || s.live || posing)) || clock.asked > 0
+      return (!clock.paused && (s.moving || s.live || posing || hooked)) || clock.asked > 0
     },
   }
 }
