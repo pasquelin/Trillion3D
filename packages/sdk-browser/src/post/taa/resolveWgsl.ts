@@ -191,7 +191,7 @@ interface UpdateText {
  */
 const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool)->f32{
  if(!apart){return 0.0;}
- let far=1.0-reprojectionEdge(textureLoad(reprojected,c,0).r);
+ let far=1.0-reprojectionEdge(sceneWordAt(c));
  if(far<=0.0){return 0.0;}
  let delta=abs(pixelVelocity(decodeVector(textureLoad(vectors,c,0).r)-followed));
  let differs=1.0-saturate(1.1-dot(delta,vec2f(1.1)));
@@ -242,7 +242,7 @@ const updateAnalysisText = ({ p }: UpdateText) => {
   return ` let rejected=${V4}(analysisAt(at));
  var lowFrequency=rejected.r;var clampLift=rejected.g;var validityDrop=rejected.b;
  let ownBits=u32(round(f32(rejected.a)*255.0));var bits=ownBits;
- let word=textureLoad(reprojected,dilatedAt,0).r;
+ let word=sceneWordAt(dilatedAt);
  var vector=decodeVector(textureLoad(vectors,dilatedAt,0).r);
  // The vector of the surface the pixel follows, which the kernel's box tells the others' from.
  let followed=vector;
@@ -284,7 +284,7 @@ const updatePastText = ({ p }: UpdateText) => {
  // the step 1 takes the least lift and the most drop of the two.
  if(view.shadingStep.x!=1.0){
   var reset=isRestarted(word)&&!resurrected;
-  if(any(dilatedAt!=at)){reset=reset||(isRestarted(textureLoad(reprojected,at,0).r)&&(ownBits&${REJECTION_BITS.resurrected}u)==0u);}
+  if(any(dilatedAt!=at)){reset=reset||(isRestarted(sceneWordAt(at))&&(ownBits&${REJECTION_BITS.resurrected}u)==0u);}
   if(reset){clampLift=${F}(0.0);validityDrop=${F}(1.0);}
  }
  let noise=${F}(antiAliased.y)/255.0;
@@ -462,14 +462,15 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * than the beauty holds —: what the pass runs while the `viewed` one compiles, or where the device
  * binds no storage texture more (`resolve.ts`). Off, a uniform branch never taken.
  *
- * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's boundary and
- * jacobian more where it reprojects by it — and the rejection of the texel it sends the pixel to
- * where that is another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the
- * history's five Catmull-Rom taps of colour and validity, the kernel's five colour loads — on an
- * image where surfaces may move apart, the reprojection words of its four other texels and the
- * vector of each far one (`otherSurface`). On the grid of 2 × 2 the rejection is three reads of one
- * footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear tap, a gather of the
- * four's bits —, 16 bytes the tap fetches, on every image.
+ * Per pixel: one vector, one rejection and one anti-aliaser load, the field's boundary and jacobian
+ * more where it reprojects by it — and the rejection of the texel it sends the pixel to where that is
+ * another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the history's five
+ * Catmull-Rom taps of colour and validity; the kernel's five colours and the reprojection's words —
+ * the texel's, and on an image where surfaces may move apart its kernel's four other texels' — are
+ * words of the scene colour's buffer, beside one another (`sceneColorAt`, `sceneWordAt`), no fetch;
+ * the vector of each far texel of the kernel's (`otherSurface`). On the grid of 2 × 2 the rejection
+ * is three reads of one footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear
+ * tap, a gather of the four's bits —, 16 bytes the tap fetches, on every image.
  */
 export const taaResolveShader = (
   filtered = false,

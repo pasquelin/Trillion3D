@@ -66,6 +66,11 @@ export const codeStepOf = (format: GPUTextureFormat) => 1 / (2 ** minOf(mantissa
  *  11-11-10 word is decoded in software at every tap of the history update, measured about 25% faster
  *  on that pass. The values are the same, since every 11-11-10 value is exact in a half. */
 export const SCENE_COLOR_WORDS = 2
+/** The words a render texel takes in that buffer: its colour's (`SCENE_COLOR_WORDS`), then the
+ *  reprojection's word (`reprojectWgsl.ts`), which the history update reads beside the colours of
+ *  its kernel's texels (`sceneWordAt`, `shaderWgsl.ts`) where it loaded each from the word's texture:
+ *  a word of a line the kernel's read brings, for a fetch. */
+export const SCENE_TEXEL_WORDS = SCENE_COLOR_WORDS + 1
 
 /**
  * THE SCENE COLOUR IN A BUFFER, rounded to the history's colour format (`HistoryFormats.color`) as a

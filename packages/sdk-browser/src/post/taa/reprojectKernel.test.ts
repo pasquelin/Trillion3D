@@ -3,6 +3,8 @@
 // far wall 1. The occluders are each texel's own depth scattered to its last place (`q − v(q)`, the
 // nearest kept), as the nearest velocity scatters them; the scene's codecs (depths, the hole-filling
 // velocity, the dilated vector, the colour's packing) are stood in for, the kernel's own text run.
+// The word it writes stands beside the texel's colour in the scene colour's buffer, where the history
+// update reads both (`SCENE_TEXEL_WORDS`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -11,6 +13,8 @@ import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { DISTORTION_SCALE } from '../../blend/distortionFudge.ts'
 import { reprojectShader, REPROJECT_BITS } from './reprojectWgsl.ts'
 import { FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
+import { SCENE_TEXEL_WORDS } from './colorSpaceWgsl.ts'
+import { taaResolveShader } from './resolveWgsl.ts'
 
 type Run = {
   reprojectHistories: (gid: number[]) => void
@@ -30,6 +34,8 @@ const device = (pixels: number) => [(2 * pixels) / W, 0]
 const bitsOf = (z: number) => new Uint32Array(new Float32Array([z]).buffer)[0]
 /** The jacobian's word the kernel stores: a mark of the stand-in encoder. */
 const JACOBIAN = 77
+/** The colour's words the stand-in packing gives: the half floats (1, 0.5) and (0.25, 1). */
+const COLOUR_WORDS = [0x38003c00, 0x3c003400]
 
 /** A texture of the grid answering `load` and keeping what is stored, by texel and layer. */
 const textureOf = (load: (x: number, y: number) => number[] = () => [0, 0, 0, 0]) => {
@@ -73,7 +79,8 @@ function reprojected(x: number, layers: number[], layer: Layer) {
   const over = (none: number[], value?: number[]) => (u: number, y: number) =>
     u === layer.at && y === ROW && value ? value : none
   const word = textureOf(),
-    field = textureOf()
+    field = textureOf(),
+    scene: number[] = []
   const composed = over([0.5, 0.5, 0.5], layer.composed)
   const run = shaderRun<Run>(
     wgslSource(reprojectShader('rgba16float')),
@@ -104,7 +111,7 @@ function reprojected(x: number, layers: number[], layer: Layer) {
       occluders: occludersOf(),
       reprojectedOut: word,
       fieldOut: field,
-      sceneColorOut: [] as number[],
+      sceneColorOut: scene,
       lumaOut: [] as number[],
       textureLoad: (t: { load(c: number[]): number[] }, c: number[]) => t.load(c),
       textureStore: (
@@ -127,7 +134,7 @@ function reprojected(x: number, layers: number[], layer: Layer) {
       closestDepthOf: () => 0,
       ditherFloat: (v: number[]) => v,
       frameRandom: () => [0, 0],
-      packSceneColor: () => [0, 0],
+      packSceneColor: () => [...COLOUR_WORDS],
     },
   )
   run.reprojectHistories([x, ROW, 0])
@@ -136,8 +143,25 @@ function reprojected(x: number, layers: number[], layer: Layer) {
     vector: field.at(x, ROW, FIELD_LAYERS.vector)![0],
     jacobian: field.at(x, ROW, FIELD_LAYERS.jacobian)?.[0],
     encoded: run.encodeVector,
+    scene,
   }
 }
+
+test("the texel's word stands beside its colour in the scene colour's buffer, where the history update reads both", () => {
+  const x = 8
+  const written = reprojected(x, [0, 0, 0, 0], { at: -1 })
+  const at = (ROW * W + x) * SCENE_TEXEL_WORDS
+  assert.deepEqual(written.scene.slice(at, at + SCENE_TEXEL_WORDS), [...COLOUR_WORDS, written.word])
+  const update = shaderRun<{
+    sceneColorAt: (c: number[]) => number[]
+    sceneWordAt: (c: number[]) => number
+  }>(wgslSource(taaResolveShader()), ['sceneColorAt', 'sceneWordAt'], {
+    sceneColor: written.scene,
+    view: { analysisGrid: [W, W, 1 / W, 1 / W] },
+  })
+  assert.equal(update.sceneWordAt([x, ROW]), written.word)
+  assert.deepEqual(update.sceneColorAt([x, ROW]), [1, 0.5, 0.25, 1])
+})
 
 test('a pixel through a refracting pane that shows the pillar is not disoccluded: the pillar left its word where it stood, at the texel it is seen at less its motion', () => {
   // The pane over texel 5 (the wall) moves its scene three texels right, to the pillar at 8, as the
