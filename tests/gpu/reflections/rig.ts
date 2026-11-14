@@ -28,6 +28,7 @@ import {
 import { encodeReflectionTrace } from '../../../packages/sdk-browser/src/lighting/reflections/trace/traceEncode.ts'
 import { usedAxis } from '../../../packages/sdk-browser/src/lighting/reflections/grids.ts'
 import { lightProfileStandIn } from '../../../packages/sdk-browser/src/lighting/lightProfile/profileStandIn.ts'
+import { noLayerMotion } from '../../../packages/sdk-browser/src/blend/layerMotionHeld.ts'
 import { standaloneHiz } from '../../kit/device/standaloneHiz.ts'
 import { createDeferredView } from '../../../packages/sdk-browser/src/lighting/deferred/view.ts'
 import { createDeferredPlaceholders } from '../../../packages/sdk-browser/src/lighting/deferred/setup.ts'
@@ -152,6 +153,8 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     fog: { cubemap: standIns.fog.cubemap, sampler: standIns.fog.sampler },
     // No screen probes: no vectors, every surface still, as an image without them binds.
     vectors: reflection.noVectors,
+    // No layers' motion: the stand-in a set without its target binds (`reflections/frame.ts`).
+    layerMotion: noLayerMotion(device),
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
     // No light function nor profile: the stand-ins an image without them binds (`reflections/frame.ts`).
