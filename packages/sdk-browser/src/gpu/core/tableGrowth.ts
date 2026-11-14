@@ -55,6 +55,11 @@ export function grownByCopy(
   for (const resource of held) if (resource) retire(device, resource)
 }
 
+/** A buffer made as `held` was, empty: what a table copied into run by run replaces it with — a
+ *  compaction of the ranks (`../../placement/ranks/rankMap.ts`, `copyRuns`). */
+export const bufferLike = (device: GPUDevice, held: GPUBuffer) =>
+  device.createBuffer({ label: held.label, size: held.size, usage: held.usage })
+
 /** The bytes `buffers` hold together. */
 export const bytesOfBuffers = (buffers: readonly Pick<GPUBuffer, 'size'>[]) =>
   buffers.reduce((total, buffer) => total + buffer.size, 0)

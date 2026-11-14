@@ -13,16 +13,26 @@
  * (`../growth/webgpuGrowth.ts`) is sent at its rank and named to it too, which writes its stretch
  * before the cut reads it: the stretch is never the host's. The tables are sized by the roots, grown
  * by the one rule (`grownLength`) and copied on the GPU, so what the GPU wrote — a composed world, a
- * world box — survives a growth; a table made sends every root.
+ * world box — survives a growth; a table made sends every root. A compaction of the roots' ranks
+ * copies them run by run into tables of the same room (`renumberTables`): what the GPU wrote stays
+ * with each root that stays.
  */
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { grownByCopy } from '../../gpu/core/tableGrowth.ts'
+import { bufferLike, grownByCopy } from '../../gpu/core/tableGrowth.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { joinedRanges, joinedSpans } from '../../geometry/dag/runWrites.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { movedList, noteMoved } from './rootMoves.ts'
+import {
+  copyRuns,
+  holdRanks,
+  keptBefore,
+  renumberMarks,
+  runsWithin,
+  type Renumbering,
+} from '../ranks/rankMap.ts'
 import {
   cutRoots,
   ROOT_BOX_WORDS,
@@ -81,6 +91,13 @@ export function noteRootWorld(rt: Pick<WebgpuPagesRuntime, 'rootWorlds'>, rank: 
   held.moved.mark(rank)
 }
 
+/** Words a root holds in each table, in the order `tablesOf` lists them: its world, its world box,
+ *  its local box. */
+const TABLE_WORDS = [ROOT_WORLD_WORDS, ROOT_BOX_WORDS, ROOT_LOCAL_WORDS] as const
+
+/** The tables, in the order of `TABLE_WORDS`. */
+const tablesOf = (held: RootWorlds) => [held.worlds, held.boxes, held.locals] as const
+
 /** The tables at `roots` roots, grown when they no longer hold them by the one growth's release
  *  (`grownByCopy`): the roots held so far copied on the GPU into the new ones — worlds the
  *  composition wrote and boxes the root boxes pass derived among them —, never zeroed nor sent
@@ -91,21 +108,49 @@ function ensureTables(device: GPUDevice, held: RootWorlds, roots: number) {
     usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC
   const table = (label: string, words: number) =>
     device.createBuffer({ label, size: capacity * words * 4, usage })
-  const worlds = table('Trillion3D root worlds', ROOT_WORLD_WORDS),
-    boxes = table('Trillion3D root world boxes', ROOT_BOX_WORDS),
-    locals = table('Trillion3D root local boxes', ROOT_LOCAL_WORDS)
-  const old = [held.worlds, held.boxes, held.locals],
+  const old = tablesOf(held),
     kept = held.worlds ? held.held : 0
-  const copy = (encoder: GPUCommandEncoder) => {
-    encoder.copyBufferToBuffer(old[0]!, 0, worlds, 0, kept * ROOT_WORLD_WORDS * 4)
-    encoder.copyBufferToBuffer(old[1]!, 0, boxes, 0, kept * ROOT_BOX_WORDS * 4)
-    encoder.copyBufferToBuffer(old[2]!, 0, locals, 0, kept * ROOT_LOCAL_WORDS * 4)
-  }
-  held.worlds = worlds
-  held.boxes = boxes
-  held.locals = locals
+  held.worlds = table('Trillion3D root worlds', ROOT_WORLD_WORDS)
+  held.boxes = table('Trillion3D root world boxes', ROOT_BOX_WORDS)
+  held.locals = table('Trillion3D root local boxes', ROOT_LOCAL_WORDS)
   held.capacity = capacity
+  const made = tablesOf(held)
+  const copy = (encoder: GPUCommandEncoder) =>
+    TABLE_WORDS.forEach((words, k) =>
+      encoder.copyBufferToBuffer(old[k]!, 0, made[k]!, 0, kept * words * 4),
+    )
   grownByCopy(device, old, kept ? copy : undefined, 'Trillion3D root worlds growth')
+}
+
+/**
+ * The tables at the roots `r` keeps (`../ranks/rankMap.ts`), between two images, while the old
+ * ranks stand: copied run by run into new ones of the same room, the old ones retired by the one
+ * growth's release (`grownByCopy`) — a world the composition wrote, a box the root boxes pass
+ * derived, stay with their root, never sent nor derived again —; the roots sent and held are those
+ * of them that stay, so a root the running cut took in place past the session's is sent again at
+ * its new rank (`sendTaken`); and the roots still to send or to derive are named at their new
+ * ranks. O(runs) copies, once a compaction.
+ */
+function renumberTables(device: GPUDevice, held: RootWorlds, r: Renumbering) {
+  if (!held.worlds || r.kept === r.before) return
+  // Past the roots held, the tables hold nothing yet.
+  const placed = runsWithin(r, held.held),
+    old = tablesOf(held)
+  held.worlds = bufferLike(device, old[0]!)
+  held.boxes = bufferLike(device, old[1]!)
+  held.locals = bufferLike(device, old[2]!)
+  const made = tablesOf(held)
+  grownByCopy(
+    device,
+    old,
+    (encoder) =>
+      TABLE_WORDS.forEach((words, k) => copyRuns(encoder, old[k]!, made[k]!, placed, words * 4)),
+    'Trillion3D root worlds compaction',
+  )
+  held.sent = keptBefore(r, held.sent)
+  held.held = keptBefore(r, held.held)
+  renumberMarks(held.moved, r)
+  if (!held.roots.whole) renumberMarks(held.roots.ranks, r)
 }
 
 /** The ranks `[from, to)`. */
@@ -145,6 +190,11 @@ export function sendRootWorlds(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const held = rootWorldsOf(rt),
     roots = rt.layout.selectionRoots.length,
     all = cutRoots(rt)
+  // Tables made from none follow every compaction of the roots' ranks, on this device.
+  if (!held.worlds)
+    holdRanks(rt.layout, 'rootWorlds', ({ roots: ranks }) => {
+      if (rt.rootWorlds) renumberTables(device, rt.rootWorlds, ranks)
+    })
   ensureTables(device, held, all)
   if (held.whole) {
     held.whole = false

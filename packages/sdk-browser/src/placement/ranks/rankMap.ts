@@ -157,6 +157,11 @@ export function keptRanks(ranks: ArrayLike<number>, count: number, r: Renumberin
   return kept.length < count ? kept : undefined
 }
 
+/** `r` over the first `room` ranks: the runs a table of that room holds — a rank joined past it
+ *  holds no entry there yet. */
+export const runsWithin = (r: Renumbering, room: number) =>
+  renumberingOf(Math.min(r.before, room), (old) => r.of(old) >= 0)
+
 /** How many of the ranks below `n` stay: the count, after `r`, of a table that held the first `n`. */
 export function keptBefore(r: Renumbering, n: number) {
   const { runs, runCount } = r

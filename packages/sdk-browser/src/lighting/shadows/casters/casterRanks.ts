@@ -12,13 +12,13 @@
  */
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { WebgpuLightState } from '../../../frame/backend/state/lights.ts'
-import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
+import { bufferLike, grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import {
   copyRuns,
   holdRanks,
   keptBefore,
   renumberMarks,
-  renumberingOf,
+  runsWithin,
   type Renumbering,
 } from '../../../placement/ranks/rankMap.ts'
 import { ROOT_SECTION } from './rootWordsWgsl.ts'
@@ -26,15 +26,6 @@ import { CAST_STATE_WORDS, type CastChanges } from './castChanges.ts'
 
 /** The sections of the placements' buffer, a word a placement each. */
 const SECTIONS = Object.values(ROOT_SECTION)
-
-/** A buffer made as `held` was, empty. */
-const madeLike = (device: GPUDevice, held: GPUBuffer) =>
-  device.createBuffer({ label: held.label, size: held.size, usage: held.usage })
-
-/** `r` over the first `room` ranks: the runs a table of that room holds — a root joined past it
- *  holds no entry there yet. */
-const within = (r: Renumbering, room: number) =>
-  renumberingOf(Math.min(r.before, room), (old) => r.of(old) >= 0)
 
 /** The placements' buffer and the diff's memory at the placements `r` keeps, copied into new ones
  *  run by run, the count the placements' buffer holds written (see the module's note). */
@@ -47,12 +38,12 @@ function copyCasterTables(lights: WebgpuLightState, r: Renumbering) {
     state = casts?.state
   // The buffer's own room, its sections' stride (`rootWordsLength`): the count lies after them.
   const room = (words.size / 4 - 1) / SECTIONS.length
-  const madeWords = (lights.rootWords = madeLike(device, words)),
-    madeState = state && madeLike(device, state)
+  const madeWords = (lights.rootWords = bufferLike(device, words)),
+    madeState = state && bufferLike(device, state)
   if (casts && madeState) casts.state = madeState
   source.count = lights.mobility.count
   device.queue.writeBuffer(madeWords, words.size - 4, Uint32Array.of(source.count))
-  const placed = within(r, room)
+  const placed = runsWithin(r, room)
   grownByCopy(
     device,
     [words, state],
@@ -60,7 +51,7 @@ function copyCasterTables(lights: WebgpuLightState, r: Renumbering) {
       for (const section of SECTIONS)
         copyRuns(encoder, words, madeWords, placed, 4, section * room * 4)
       if (casts && state && madeState)
-        copyRuns(encoder, state, madeState, within(r, casts.stateRoots), CAST_STATE_WORDS * 4)
+        copyRuns(encoder, state, madeState, runsWithin(r, casts.stateRoots), CAST_STATE_WORDS * 4)
     },
     'Trillion3D shadow casters compaction',
   )
