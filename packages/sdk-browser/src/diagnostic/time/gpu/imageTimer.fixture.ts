@@ -3,6 +3,7 @@ import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { sum } from '../../../../../math/src/scalar/quantile.ts'
 import { createGpuTiming } from './timing.ts'
 import type { GpuTimingSample } from './types.ts'
+import type { Timeline } from './timeline.ts'
 import { createTimeRecord, type TimeRecord } from '../record.ts'
 import { sessionHandle } from '../../../gpu/core/sessionHandle.ts'
 import { createWebgpuTimingState } from '../../../frame/backend/state/timing.ts'
@@ -26,14 +27,16 @@ export const PART_ALIGN = 32
 export const timedDevice = (supported = true) =>
   fakeDevice({ features: supported ? ['timestamp-query'] : [] })
 
-/** A timer on the timed device; `image(frame, passes)` encodes one image whose passes the
- *  device timed at `passes` (ms pairs) and submits it, its readback not yet landed — the queue
- *  told it took the image now where `taken` (`markSubmitted`). */
-export function timer(sampleEveryFrames = 1) {
+/** A timer on the timed device, on `timeline` where one is given (its own otherwise);
+ *  `image(frame, passes)` encodes one image whose passes the device timed at `passes` (ms pairs)
+ *  and submits it, its readback not yet landed — the queue told it took the image now where
+ *  `taken` (`markSubmitted`). */
+export function timer(sampleEveryFrames = 1, timeline?: Timeline) {
   const f = timedDevice(),
     samples: GpuTimingSample[] = []
   const timing = createGpuTiming(f.device, {
     sampleEveryFrames,
+    timeline,
     onSample: (sample) => void samples.push(sample),
   })
   const image = (frame: number, passes: [number, number][], taken = false) => {

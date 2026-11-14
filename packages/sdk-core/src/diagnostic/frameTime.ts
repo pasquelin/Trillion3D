@@ -276,10 +276,11 @@ export interface TimeWindow {
      *  the device is in it; `null` without such an image. */
     readonly answerLateMs: TimeStat | null
     /** The device's own time between two main images beyond their timed passes, ms — their
-     *  presents, the queue's writes and copies, work no timer saw —: the gap from an image's last
-     *  timestamp to the next one's first, where the next was queued behind it (its submit came
-     *  sooner after the image's than that image ran), so the gap is no wait for the CPU; `null`
-     *  with no such pair sampled. Never the answer's way back. */
+     *  presents, the queue's writes and copies, the work outside the images, timed by a reader or
+     *  not —: the gap from an image's last timestamp to the next one's first, where the next was
+     *  queued behind it (its submit came sooner after the image's than that image ran), so the gap
+     *  is no wait for the CPU, the views drawn beside the main image left out of it; `null` with no
+     *  such pair sampled. Never the answer's way back. */
     readonly untimedMs: TimeStat | null
     /** The frame pace at the window's last frame; `null` with none filed. */
     readonly pace: {
