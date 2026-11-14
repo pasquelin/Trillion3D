@@ -22,6 +22,19 @@ function gpuUtilization(): number | null {
   }
 }
 
+/** The memory the macOS accelerator says the GPU holds in use, bytes — the whole machine's
+ *  (`In use system memory`) —, or `null` where none says: read beside a process's heap and
+ *  resident bytes, a growth of the GPU's own memory is told apart from theirs. */
+export function gpuMemoryInUse(): number | null {
+  try {
+    const text = execFileSync('ioreg', IOREG, { encoding: 'utf8' })
+    const found = /"In use system memory"=(\d+)/.exec(text)
+    return found ? Number(found[1]) : null
+  } catch {
+    return null
+  }
+}
+
 /** The median and highest of the readings. */
 const readingOf = (read: number[]) => {
   const { medianeMs: median } = stats(read)
