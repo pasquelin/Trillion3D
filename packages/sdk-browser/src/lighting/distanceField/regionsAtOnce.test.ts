@@ -36,8 +36,6 @@ const FRAMES = 40
 const SETTLED_FRAME = 10
 const SETTLED = [1500, 0, 500, 1950, 150, 680]
 
-/** A car's box, 4.5 m long, its back at `x` centimetres along the street. */
-const car = (x: number) => [x, 0, -90, x + 450, 150, 90]
 /** Where the car's back is at frame `f`: 10 m ahead, half a metre a frame. */
 const carAt = (f: number) => 1000 + 50 * f
 /** The region the car's move of frame `f` names: the box that holds both its places. */

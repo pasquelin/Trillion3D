@@ -3,6 +3,7 @@
 // gives it, its light at each stage, and what its marches meet — the uniform probes of the window,
 // and the adaptive ones its tiles list —; then the face pixel's integration and history. Pure: what
 // it prints is held by its test.
+import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import {
   DIRECTION_NAMES,
   f32,
@@ -114,7 +115,7 @@ export function probeLines(
     lines.push(probeRow(face, b, `${corner(b.tile) ? '*' : ''}(${b.tile.join(',')})`, scale))
   // The marches of the corners the face pixel weighs (`*`, a plane weight above none), else of
   // the probe nearest it.
-  const away = (b: ProbeBlock) => Math.hypot(b.pixel[0] - px, b.pixel[1] - py)
+  const away = (b: ProbeBlock) => length2(b.pixel[0] - px, b.pixel[1] - py)
   const weighed = blocks.filter((b) => corner(b.tile) && planeWeight(face, b, scale) > 0)
   const nearest = [...blocks].sort((a, b) => away(a) - away(b)).slice(0, 1)
   for (const b of weighed.length ? weighed : nearest)

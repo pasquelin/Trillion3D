@@ -4,6 +4,7 @@
 // field (`movingField`), run in JavaScript from the shipped text (`rejectionField.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { LUMA_TO_CHANNEL } from './colorSpaceWgsl.ts'
 import { REJECT_SHADING_OVERSCAN, REJECT_SHADING_STRIDE } from './rejectionNetworkWgsl.ts'
 import { TILE } from './rejectionNetwork.fixture.ts'
@@ -83,7 +84,7 @@ test('the rejection a tile writes stands from the untiled one only within the ch
           )
         const error = texels.map((at) => errors[at]),
           blend = texels.map((at) => untiled[at])
-        const largest = (v: number[]) => Math.max(0, ...v.filter(Number.isFinite))
+        const largest = (v: number[]) => Math.max(0, maxOf(v.filter(Number.isFinite)))
         const nan = (v: number[]) => v.filter(Number.isNaN).length
         t.diagnostic(
           [

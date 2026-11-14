@@ -5,6 +5,7 @@
 // 60 Hz: 60 or 30. The loop begins its frames that many refreshes apart (`../cadence.ts` `spans`),
 // the pace slotting their images (`scaleTick.ts` `paces`), and the scale rises to the most that aim
 // holds: the image takes back what a rate it cannot reach would have cost it.
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { GRID_TOLERANCE } from '../refreshClock.ts'
 import { SECOND_MS } from './scaleTargets.ts'
 
@@ -64,7 +65,7 @@ export function aimAfter(r: AimReading) {
     step = r.period * r.fit,
     less = r.beside * r.fit,
     ms = r.floorMs
-  if (!(ms >= 0)) return Math.min(Math.max(r.aim, 1), most)
+  if (!(ms >= 0)) return clamp(r.aim, 1, most)
   let holds = 1
   while (holds < most && ms > holds * step - less) holds++
   if (holds >= r.aim) return holds

@@ -5,6 +5,8 @@
 // indexing checked end to end (a listed probe's pixel against its sample's, its record against the
 // surface at that pixel, the readback's block against the integration's record); a line for each
 // adaptive probe the tiles list, with its rays, its gather and its marches. Pure: held by its test.
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { f32, type AdaptiveBlock, type Face, type ProbeWindow } from './vanProbesReport.ts'
 import { dot, fixed, marchesLine, offFace, PREFIX, probeHead, probeRow } from './vanProbesLines.ts'
 
@@ -23,7 +25,7 @@ const kindOf = (word: number) => ({
   hair: (word & 4) !== 0,
 })
 const distance = (a: readonly number[], b: readonly number[]) =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  length3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 const same = (a: readonly number[], b: readonly number[]) => a[0] === b[0] && a[1] === b[1]
 
 /** The pick's words decoded: the pixel's part, then the ranks its tiles keep a probe at. */
@@ -163,7 +165,7 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
     return b && 'P' in b ? [{ t, b }] : []
   })
   if (rows.length)
-    lines.push(probeHead(), ...rows.map(({ t, b }) => probeRow(face, b, name(t), scale)))
+    appendAll(lines, [probeHead(), ...rows.map(({ t, b }) => probeRow(face, b, name(t), scale))])
   // The marches of the adaptive probes the face pixel reads.
   for (const { t, b } of rows)
     if (read.some((p) => same(p.place, t.place))) lines.push(marchesLine(face, b, name(t)))

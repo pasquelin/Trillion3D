@@ -6,6 +6,7 @@
 // compound into a sharpening: the four samples stand.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { CATMULL_ROM_TAPS_WGSL, historySampleLaws } from './historyWgsl.ts'
 import { taaWindowWgsl } from './filterWeights.ts'
@@ -80,7 +81,7 @@ test('the history read passes 0.884 of half Nyquist half a texel off on an axis,
  *  kernel of four, its outer taps at `−scale/16`. */
 const alongAxis = (w: number, scale: number) => response([32, 32.5], [w, 0], scale)
 const mostGain = (scale: number) =>
-  Math.max(...Array.from({ length: 1001 }, (_, k) => alongAxis((Math.PI * k) / 1000, scale)))
+  maxOf(Array.from({ length: 1001 }, (_, k) => alongAxis((Math.PI * k) / 1000, scale)))
 
 test('no sharper read of the five taps passes more of half Nyquist without passing more than one below it', () => {
   // The shipped read keeps one at most: a history read again and again never sharpens.

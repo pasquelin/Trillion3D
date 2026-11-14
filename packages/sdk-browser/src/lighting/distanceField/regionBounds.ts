@@ -1,3 +1,4 @@
+import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import {
   clipmapExtent,
   clipmapResolution,
@@ -146,8 +147,8 @@ export function mipBoxOf(updates: readonly UpdateBound[], where: Placed, size: n
     for (let k = 0; k < 3; k++) {
       const low = (center[k] - extent[k] - grow - where.min[k]) / mipVoxel
       const high = (center[k] + extent[k] + grow - where.min[k]) / mipVoxel
-      box[k] = Math.min(box[k], Math.max(0, Math.floor(low) - MIP_STEPS))
-      box[3 + k] = Math.max(box[3 + k], Math.min(size, Math.ceil(high) + MIP_STEPS))
+      box[k] = clamp(Math.floor(low) - MIP_STEPS, 0, box[k])
+      box[3 + k] = clampLowWins(Math.ceil(high) + MIP_STEPS, box[3 + k], size)
     }
   }
   for (let k = 0; k < 3; k++) box[3 + k] = Math.max(box[3 + k], box[k])

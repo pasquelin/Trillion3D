@@ -11,6 +11,7 @@
 // read back and the PNG and depth written (about a second at 3 131 × 2 107). With t₁ = 0.1 s, H = 60
 // and r = 1 s a reference takes about 13.4 s: 15 minutes hold some 55 references beside a path of
 // 1 500 frames (2.5 min of its own), 45 beside one of 2 700 (4.5 min).
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The frames a ghost run captures along a segment: `windows`, each the start `k` of a
  *  disocclusion window, frames `k - 1` to `k + 8`; `every`, one frame every so many from the first. */
@@ -71,7 +72,7 @@ export function strided(shots: readonly number[] | null, stride: number) {
 
 /** The images a play drawing every `stride`-th frame draws of a segment of `frames` display
  *  frames: the scenario counts the display's, so a segment of 3 frames at 3 is one image. */
-export const imagesPlayed = (frames: number, stride: number) => Math.ceil(frames / stride)
+export const imagesPlayed = (frames: number, stride: number) => ceilDiv(frames, stride)
 
 /** The frames whose reference depth a window's mask is built from: each window's `k - 1` and `k`. */
 export const depthShots = ({ windows = [] }: ShotPlan) =>
