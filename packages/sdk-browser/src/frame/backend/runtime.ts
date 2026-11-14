@@ -25,6 +25,7 @@ import { createWebgpuGpuState, type WebgpuGpuState } from './state/gpu.ts'
 import { createWebgpuVisState, type WebgpuVisState } from './state/vis.ts'
 import { createWebgpuLightState, type WebgpuLightState } from './state/lights.ts'
 import { holdCasterRanks } from '../../lighting/shadows/casters/casterRanks.ts'
+import { holdRanks } from '../../placement/ranks/rankMap.ts'
 import { createWebgpuBounceState, type WebgpuBounceState } from './state/bounce.ts'
 import { createWebgpuRunState } from './state/runState.ts'
 import type { WebgpuRunState } from './state/run.ts'
@@ -154,8 +155,9 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   const run = createWebgpuRunState(context.clearColor, context.why)
   const blendState = createWebgpuBlendState(context)
   const lights = createWebgpuLightState(context.sceneLights)
-  // The shadows' casters follow every compaction of the roots' ranks.
+  // The shadows' casters and the roots' offsets follow every compaction of the roots' ranks.
   holdCasterRanks({ layout, lights })
+  holdRanks(layout, 'rootOffsets', ({ roots }) => vis.rootOffsets.renumber(roots))
   const capabilities = initialCapabilities()
   // The world's record of the frame's time, the session's own without a world: every CPU bound
   // window reads its rows.
