@@ -84,6 +84,10 @@ function frameFailures(view: Window, events: ExplorerEmitters) {
 const held = (runtime: SessionRuntime, captures: Captures) =>
   captures.count > 0 || !!runtime.frameWaits()
 
+/** Whether the loop lives its frame without drawing it: the session does not draw
+ *  (`SessionState.drawing`). */
+const lives = (runtime: SessionRuntime) => !runtime.state.drawing
+
 /** One frame of the loop: the host's prologue, the draw, the host's epilogue. Drawn whether or not
  *  the host listens: `onFrame?.(render())` would skip the render itself. */
 function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
@@ -97,24 +101,47 @@ function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
   original.onFrame?.(metrics)
 }
 
+/** One frame of the loop the session lives without its image (`lives`): the host's prologue — its
+ *  world steps, its changes applied —, then the frame's streaming and the programs its next image
+ *  binds (`explorer.live`). No image, so no epilogue: the host's `onFrame` follows a drawn frame. */
+function liveFrame({ explorer, original }: LoopWiring) {
+  original.beforeFrame?.()
+  explorer.live()
+}
+
+/** The loop's frame unless it is held (`held`): lived without its image while the session does
+ *  not draw (`liveFrame`), else drawn where the engine does not hold it (`holds`). */
+function loopFrame(
+  loop: LoopWiring,
+  captures: Captures,
+  holds: () => boolean,
+  follow?: () => boolean,
+) {
+  if (held(loop.runtime, captures)) return
+  if (lives(loop.runtime)) liveFrame(loop)
+  else if (!holds()) drawFrame(loop, follow)
+}
+
 /** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
- *  is on its way, or the engine holds it to measure the display. */
+ *  is on its way, or the engine holds it to measure the display; one the session does not draw is
+ *  lived without its image, at every display frame. */
 function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boolean) {
   const { view, runtime, fail, whole } = loop
+  // Before its first image, a frame the engine holds to measure the display draws nothing.
+  const holds = () => runtime.engine.holdsFrame()
   return createExplorerFrameScheduler({
     request: view.requestAnimationFrame.bind(view),
     cancel: view.cancelAnimationFrame.bind(view),
-    render: () => {
-      if (held(runtime, captures)) return
-      // Before its first image, a frame the engine holds to measure the display draws nothing.
-      if (!runtime.engine.holdsFrame()) drawFrame(loop, follow)
-    },
+    render: () => loopFrame(loop, captures, holds, follow),
     // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
-    // would not draw anyway — a capture, a family on its way — is not the engine's to leave out.
-    skip: () => !held(runtime, captures) && runtime.engine.skipsFrame(),
+    // would not draw anyway — a capture, a family on its way, one lived without its image — is not
+    // the engine's to leave out.
+    skip: () => !held(runtime, captures) && !lives(runtime) && runtime.engine.skipsFrame(),
     // A tick that put a paced image on the canvas: the frame drawn after the browser shows it.
-    apart: () => runtime.engine.drawsApart(),
-    pending: () => (captures.count ? Promise.resolve(false) : runtime.pendingFrame()),
+    apart: () => !lives(runtime) && runtime.engine.drawsApart(),
+    // A frame that drew nothing — a capture's, one lived without its image — waits for no device.
+    pending: () =>
+      captures.count || lives(runtime) ? Promise.resolve(false) : runtime.pendingFrame(),
     error: fail,
     whole,
     view,
@@ -176,7 +203,7 @@ export function startInteractiveExplorer(
   options.signal?.addEventListener('abort', abort, { once: true })
   options.signal?.throwIfAborted()
   resizing.resize()
-  if (!held(runtime, captures)) drawFrame(loop)
+  loopFrame(loop, captures, () => false)
   wrapCaptures(explorer, captures, invalidate, !!options.reference)
   invalidate()
   return invalidate

@@ -63,6 +63,7 @@ import {
   skipsWebgpuFrame,
 } from '../loop/interactiveFrame.ts'
 import { dropOwed } from '../loop/slot.ts'
+import { askFramePipelines } from '../loop/framePipelines.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
 import { standReference } from '../reference/referenceStand.ts'
@@ -239,6 +240,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     freezeCut: (frozen) => freezeWebgpuCut(rt, frozen),
     pendingFrame: () => pendingWebgpuFrame(rt),
     holdsFrame: () => holdsWebgpuFrame(rt),
+    foreseeImage: () => askFramePipelines(rt),
     skipsFrame: () => skipsWebgpuFrame(rt),
     drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,

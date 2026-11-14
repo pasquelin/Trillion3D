@@ -68,7 +68,6 @@ test('a frame drawn while a capture is under way holds the views beside its main
     render() {},
     captureDrawing: () => drawing,
     refreshMs: () => null,
-    pendingUrls: () => [],
     retainedRanks: () => [],
     cpuStep() {},
     cpuFrameEnd() {},
@@ -76,9 +75,9 @@ test('a frame drawn while a capture is under way holds the views beside its main
   }
   const frame = createDrawFrame({
     camera: {} as never,
-    streamer: { has: () => false, failed: () => false, retainRanks() {}, reserve() {} } as never,
-    streaming: { queueCached() {}, ask() {} } as never,
+    streamer: { retainRanks() {}, reserve() {} } as never,
     engine: engine as never,
+    askPages() {},
     hostBytes: () => 0,
     drawViews: () => void views++,
   })

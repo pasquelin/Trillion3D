@@ -89,6 +89,16 @@ export function createExplorerApi(inputs: Inputs) {
     /** The session's one engine, the WebGPU page raster. */
     engine: inputs.engine,
     render: inputs.render,
+    /** The frame a session that does not draw lives in `render`'s place (`drawing`): its streaming
+     *  and the programs its next image binds; no image, no view, no image's work submitted. Its
+     *  leader runs its own prologue first, and no epilogue: no frame was drawn. */
+    live: inputs.live,
+    /** Whether the session's frames draw their image (`MeasuredWorldOptions.drawing`); written by
+     *  `setDrawing`, from the next frame. */
+    get drawing() {
+      return state.drawing
+    },
+    setDrawing: inputs.setDrawing,
     /** What the next frame waits for: the families it draws with still on their way, a wait for
      *  pages drawing its images (`../session/familyUse.ts`). */
     frameWaits: inputs.frameWaits,
