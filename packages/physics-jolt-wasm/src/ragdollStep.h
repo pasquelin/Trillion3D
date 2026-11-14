@@ -223,7 +223,8 @@ class PushOff {
   explicit PushOff(const Rig &rig);
   /// Gives part `i` its centre's acceleration `accel`, m/s², and its turn's `spin`, rad/s², counted
   /// in `force`: none to a part torn off or moved kinematic. A part asleep wakes as a speed written
-  /// would wake it: for a push that moves it over the world's step.
+  /// would wake it: for a push that moves it over the world's step; awake, it sleeps as Jolt sleeps
+  /// it, by how far it moved over its sleep time — the push keeps no part from sleep.
   void give(int i, JPH::Vec3 accel, JPH::Vec3 spin = JPH::Vec3::sZero());
   /// Gives `against`, the body pushed against, `share` of the opposite of `force` at `at`, where it
   /// bore on it, when it gives (`Met::gives`): one asleep bears it still — it wakes as what stands on
