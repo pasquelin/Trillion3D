@@ -19,7 +19,8 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { ReflectionFrame } from '../../../packages/sdk-browser/src/lighting/reflections/viewWrite.ts'
 import { imageNumber } from './imageNumbers.ts'
 import { imagePixel } from './vanProbesReport.ts'
-import { watched, type InstrumentRig } from './vanPose.ts'
+import { watched } from './vanPose.ts'
+import type { InstrumentRig } from './vanLock.ts'
 import type { InstrumentAsk } from './vanPoseReport.ts'
 import {
   loadGlassEngine,
