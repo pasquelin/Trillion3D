@@ -35,8 +35,8 @@ interface SwitchedRuntime {
 }
 
 /** What the world holds for the sessions it opens: the registry's resolved values, read where a
- *  session opens; the render scale and the frame cap as asked; the effect chain and the guides, one
- *  for the world's life; the particle pools attached. */
+ *  session opens; the render scale, the frame cap and whether it draws as asked; the effect chain
+ *  and the guides, one for the world's life; the particle pools attached. */
 function heldSwitches(options: WorldOptions, settings: WorldSettings, invalidate: () => void) {
   const asked = options.quality?.resolution
   return {
@@ -53,6 +53,8 @@ function heldSwitches(options: WorldOptions, settings: WorldSettings, invalidate
     renderScale: (options.renderScale ?? (asked ? renderScaleOf(asked) : undefined)) as
       RenderScale | undefined,
     maxFrameRate: options.maxFrameRate ?? Infinity,
+    // Whether its frames draw their image (`world.drawing`): every session it opens is given it.
+    drawing: true,
     // One chain for the world's life: every session draws it, a change asks for a frame. It starts
     // with the bloom a view draws by default.
     effects: createWorldEffects(invalidate),
@@ -127,6 +129,7 @@ function applyHeld(
     opened.setAmbientCubemapCube(held.ambientCubemap)
   if (held.renderScale !== given.renderScale) opened.setRenderScale(held.renderScale)
   if (held.maxFrameRate !== given.maxFrameRate) opened.setMaxFrameRate(held.maxFrameRate)
+  if (held.drawing !== given.drawing) opened.setDrawing(held.drawing)
 }
 
 /** `base` with the accessors of `parts`, as written (`joined`): a getter stays a getter, so the
@@ -231,7 +234,7 @@ function ambientCubemapAccessors(
   }
 }
 
-/** The switches the open session answers: the render scale and the frame cap. */
+/** The switches the open session answers: the render scale, the frame cap and whether it draws. */
 function sessionAccessors(held: Held, runtime: () => SwitchedRuntime, invalidate: () => void) {
   return {
     /** The scale of the image the open session drew last, 1 before one opens. */
@@ -254,6 +257,16 @@ function sessionAccessors(held: Held, runtime: () => SwitchedRuntime, invalidate
       held.maxFrameRate = rate
       runtime().explorer?.setMaxFrameRate(rate)
     },
+    /** Whether the world draws its frames (`world.drawing`), held as asked and written into the
+     *  open session in place: its next frame is drawn, or lived without its image. */
+    get drawing() {
+      return held.drawing
+    },
+    set drawing(on: boolean) {
+      if (on === held.drawing) return
+      held.drawing = on
+      runtime().explorer?.setDrawing(on)
+    },
   }
 }
 
@@ -275,7 +288,7 @@ function sessionAccessors(held: Held, runtime: () => SwitchedRuntime, invalidate
  * settings of the world's registry (`settings`): the page writes them at its priority, a quality
  * preset (`quality`) below it, the first loaded scene whose manifest names a temporal
  * anti-aliasing level below that (`scene`), and each is applied once its resolved value changes.
- * The frame cap is held as asked and written into the open session's loop.
+ * The frame cap and whether the world draws are held as asked and written into the open session.
  * Temporal antialiasing reads the level resolved, as a view's does; the render scale reads back
  * what the open session draws, 1 before one opens. The chain is shared by
  * reference: a session reads it at every frame.
