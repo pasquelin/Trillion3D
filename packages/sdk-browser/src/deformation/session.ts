@@ -107,6 +107,12 @@ function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boo
   tracks.rest(rank, retired)
 }
 
+/** What the rows of root `rank` carry (`rowWord`), the block lying from pool float `base`. */
+function wordOfRank({ frame, tracks, rankEntry }: Held, base: number, rank: number) {
+  const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
+  return at ? base + at : 0
+}
+
 /**
  * The session's records at the ranks `ranks` keeps (`../placement/ranks/rankMap.ts`), `roots` the
  * roots at the ranks before, between two images: the records the roots let go held — their own,
@@ -163,11 +169,7 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
   const { tracks, rankEntry, byWorld } = held
   const append = (added: readonly ClusterRoot<PageRec>[]) => appendRoots(held, added)
   append(roots)
-  /** What the rows of root `rank` carry (`rowWord`). */
-  const wordOf = (rank: number) => {
-    const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
-    return at ? base + at : 0
-  }
+  const wordOf = (rank: number) => wordOfRank(held, base, rank)
   return {
     frame,
     tracks,

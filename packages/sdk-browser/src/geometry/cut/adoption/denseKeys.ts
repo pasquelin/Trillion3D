@@ -78,16 +78,25 @@ export function createDenseKeySet(mirror?: unknown[]) {
       if (mirror) mirror.length = 0
       if (keys.words) keys.words.count = 0
     },
-    /** Every member renumbered by `of` where it stands, those it names -1 removed as `remove`
-     *  removes one: a compaction of the keys (`../../../placement/ranks/rankMap.ts`). */
-    renumber(of: (key: number) => number) {
-      for (let i = count - 1; i >= 0; i--) if (of(list[i]) < 0) keys.remove(list[i])
-      rank.clear()
-      for (let i = 0; i < count; i++) rank.set((list[i] = of(list[i])), i + 1)
-      keys.byteLength = rank.byteLength + list.byteLength
-    },
+    /** Every member renumbered by `of` where it stands (`renumberMembers`). */
+    renumber: (of: (key: number) => number): void => renumberMembers(keys, rank, of),
   }
   return keys
+}
+
+/** Every member of `keys` renumbered by `of` where it stands, its rank in `rank` with it, those it
+ *  names -1 removed as `remove` removes one: a compaction of the keys
+ *  (`../../../placement/ranks/rankMap.ts`). */
+function renumberMembers(
+  keys: DenseKeySet,
+  rank: ReturnType<typeof createSparseInts>,
+  of: (key: number) => number,
+) {
+  const { list } = keys
+  for (let i = keys.count - 1; i >= 0; i--) if (of(list[i]) < 0) keys.remove(list[i])
+  rank.clear()
+  for (let i = 0; i < keys.count; i++) rank.set((list[i] = of(list[i])), i + 1)
+  keys.byteLength = rank.byteLength + list.byteLength
 }
 
 /** What an added member brings beside it at `at`, the list's last place: `value` into the mirror,

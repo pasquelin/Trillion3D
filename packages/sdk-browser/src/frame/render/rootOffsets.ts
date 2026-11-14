@@ -22,6 +22,43 @@ const same = (a: RootOffsetRow, b: RootOffsetRow) =>
   a.cache === b.cache &&
   a.centre.every((value, k) => value === b.centre[k])
 
+/** Root `rank`, which held `previous`, among the roots asking for the custom depth (`asking`) and
+ *  those asking `always`, in the order they were first held, as `row` says. Returns whether
+ *  `asking` changed. */
+function holdAsks(
+  asking: Set<number>,
+  always: number[],
+  rank: number,
+  row: RootOffsetRow | undefined,
+  previous: RootOffsetRow | undefined,
+) {
+  if (asksAlways(row) && !asksAlways(previous)) always.push(rank)
+  else if (!asksAlways(row) && asksAlways(previous)) always.splice(always.indexOf(rank), 1)
+  if (asksCustomDepth(row) === asksCustomDepth(previous)) return false
+  if (asksCustomDepth(row)) asking.add(rank)
+  else asking.delete(rank)
+  return true
+}
+
+/** The rows follow a compaction of the session's ranks: those of the roots let go dropped, in one
+ *  pass; every row that stays, the roots asking `always` and those asking for the custom depth at
+ *  their new ranks, the order kept. Returns how many of the rows dropped were channelled. */
+function renumberRows(
+  rows: (RootOffsetRow | undefined)[],
+  always: number[],
+  asking: Set<number>,
+  r: Renumbering,
+) {
+  let dropped = 0
+  for (let old = 0; old < rows.length; old++) if (r.of(old) < 0) dropped += +isChannelled(rows[old])
+  compactList(rows, r)
+  always.length = renumberRanks(always, r)
+  const asked = [...asking]
+  asking.clear()
+  for (const old of asked) if (r.of(old) >= 0) asking.add(r.of(old))
+  return dropped
+}
+
 /**
  * WHAT THE ROOTS OF A SESSION HOLD OF THEIR OFFSETS (`offsetReach.ts` writes it, the page-row writer
  * reads it): by the root's rank, the row of words its object says of the offsets its surfaces move
@@ -62,13 +99,7 @@ export function createRootOffsets() {
       rows[rank] = row
       if (channelsOf(row) !== channelsOf(previous)) channelsRevision++
       channelled += +isChannelled(row) - +isChannelled(previous)
-      if (asksCustomDepth(row) !== asksCustomDepth(previous)) {
-        if (asksCustomDepth(row)) asking.add(rank)
-        else asking.delete(rank)
-        askRevision++
-      }
-      if (asksAlways(row) && !asksAlways(previous)) always.push(rank)
-      else if (!asksAlways(row) && asksAlways(previous)) always.splice(always.indexOf(rank), 1)
+      if (holdAsks(asking, always, rank, row, previous)) askRevision++
       return true
     },
     /** The roots from rank `count` on forgotten: the session holds fewer roots than it did. */
@@ -77,18 +108,10 @@ export function createRootOffsets() {
         if (rows[rank]) offsets.hold(rank, undefined)
       rows.length = Math.min(rows.length, count)
     },
-    /** The rows follow a compaction of the session's ranks: those of the roots let go dropped, in
-     *  one pass, the channelled count without them; every row that stays, the roots asking `always`
-     *  and those asking for the custom depth at their new ranks, the order kept; each count moves,
-     *  its ranks naming others. */
+    /** The rows follow a compaction of the session's ranks (`renumberRows`), the channelled count
+     *  without the roots let go; each count moves, its ranks naming others. */
     renumber(r: Renumbering) {
-      for (let old = 0; old < rows.length; old++)
-        if (r.of(old) < 0) channelled -= +isChannelled(rows[old])
-      compactList(rows, r)
-      always.length = renumberRanks(always, r)
-      const asked = [...asking]
-      asking.clear()
-      for (const old of asked) if (r.of(old) >= 0) asking.add(r.of(old))
+      channelled -= renumberRows(rows, always, asking, r)
       askRevision++
       channelsRevision++
     },

@@ -41,6 +41,32 @@ export type BankedRoot = {
   resting: boolean
 }
 
+/** The banked roots `roots`, in the order they joined, and by rank (`byRank`), at the ranks `ranks`
+ *  keeps, each one's own record at its place `entries` keeps (`../placement/ranks/rankMap.ts`), in
+ *  their order; returns those let go. */
+function renumberBanked(
+  roots: BankedRoot[],
+  byRank: (BankedRoot | undefined)[],
+  ranks: Renumbering,
+  entries: Renumbering,
+) {
+  const gone: BankedRoot[] = []
+  let kept = 0
+  byRank.length = 0
+  for (const banked of roots) {
+    const rank = ranks.of(banked.rank)
+    if (rank < 0) {
+      gone.push(banked)
+      continue
+    }
+    banked.rank = rank
+    banked.entry = entries.of(banked.entry)
+    roots[kept++] = byRank[rank] = banked
+  }
+  roots.length = kept
+  return gone
+}
+
 /** The banked roots, in the order they joined, and by rank: how one is added, whether it plays
  *  a track, the record its rows name, those a frame plays, and how a class move parks one. */
 export function createBankedRoots(
@@ -83,23 +109,10 @@ export function createBankedRoots(
     },
     /** Whether root `rank` can play a track. */
     plays: (rank: number) => byRank[rank] !== undefined,
-    /** The banked roots at the ranks `ranks` keeps, each one's own record at its place `entries`
-     *  keeps (`../placement/ranks/rankMap.ts`), in their order; returns those let go. */
+    /** The banked roots at the ranks `ranks` keeps (`renumberBanked`), listed again; returns those
+     *  let go. */
     renumber(ranks: Renumbering, entries: Renumbering) {
-      const gone: BankedRoot[] = []
-      let kept = 0
-      byRank.length = 0
-      for (const banked of roots) {
-        const rank = ranks.of(banked.rank)
-        if (rank < 0) {
-          gone.push(banked)
-          continue
-        }
-        banked.rank = rank
-        banked.entry = entries.of(banked.entry)
-        roots[kept++] = byRank[rank] = banked
-      }
-      roots.length = kept
+      const gone = renumberBanked(roots, byRank, ranks, entries)
       listed = false
       return gone
     },

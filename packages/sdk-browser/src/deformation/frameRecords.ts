@@ -161,3 +161,10 @@ export function restRecord(r: Records, i: number, resting: boolean) {
   while (k > 0 && r.recorded[k - 1] > i) k--
   r.recorded.splice(k, 0, i)
 }
+
+/** Placement `i`'s record follows its world, `world` now (`DeformationFrame.rebind`): one with no
+ *  record has none to follow. */
+export function rebindRecord(r: Records, i: number, world: Deformed['world']) {
+  const entry = r.placed[i]
+  if (entry) entry.world = world
+}

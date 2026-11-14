@@ -72,12 +72,8 @@ export function createClusterState(
     surfaces: createResidentSurfaces(),
     /** The placements' records, which a cluster is decoded with (`./placementInfo.ts`). */
     placementInfo: createPlacementInfo(),
-    /** The packed pages a compaction renumbered (`../../placement/ranks/compactSession.ts`): their
-     *  residency flags and the pages the journal noted follow them. */
-    renumberPages(r: Renumbering) {
-      flags.renumber(r)
-      journal.renumber(r)
-    },
+    /** The packed pages a compaction renumbered (`renumberClusterPages`). */
+    renumberPages: (r: Renumbering) => renumberClusterPages(flags, journal, r),
     /** `packedPages` grew from `first` on (`addClusterPages`). */
     addPages(first: number) {
       state.instances.add()
@@ -85,4 +81,15 @@ export function createClusterState(
     },
   }
   return state
+}
+
+/** The packed pages a compaction renumbered (`../../placement/ranks/compactSession.ts`): their
+ *  residency `flags` and the pages the `journal` noted follow them. */
+function renumberClusterPages(
+  flags: ReturnType<typeof createClusterPageState>,
+  journal: ReturnType<typeof createClusterJournal>,
+  r: Renumbering,
+) {
+  flags.renumber(r)
+  journal.renumber(r)
 }

@@ -123,9 +123,13 @@ export function createWebgpuPagesLayout(
      *  waits for (`growthQueue.ts`). */
     growing: undefined as Promise<unknown> | undefined,
   }
-  // The placements' records and the roots the views may not draw follow every compaction of the
-  // roots' ranks.
+  holdLayoutRanks(layout, clusters)
+  return layout
+}
+
+/** The placements' records of `clusters` and the roots the views of `layout` may not draw follow
+ *  every compaction of the roots' ranks. */
+function holdLayoutRanks(layout: WebgpuPagesLayout, clusters: WebgpuPagesLayout['clusters']) {
   holdRanks(layout, 'placementInfo', ({ roots }) => clusters.placementInfo.renumber(roots))
   holdRanks(layout, 'viewHidden', ({ roots }) => layout.viewHidden.renumber(roots))
-  return layout
 }

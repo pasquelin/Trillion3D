@@ -88,30 +88,37 @@ export function readableCache(rt: Pick<WebgpuPagesRuntime, 'surfaceCache'>) {
   return state?.atlases && state.tables.buffer ? state : undefined
 }
 
+/** The instance of each root of the list last ranked (`rank`), and whether a list is that one. */
+function createRootRanks() {
+  let rankedRoots: readonly TrackedRoot[] | undefined
+  let rankedCount = -1,
+    rankedIndex = -1
+  const ranks = new Map<TrackedRoot, number>()
+  /** Whether `roots` is the list last ranked, its ranks naming the roots they did (`index`, the layout's `ranksEpoch`,
+   *  which a compaction of the ranks moves). */
+  const ranked = (roots: readonly TrackedRoot[], index: number) =>
+    roots === rankedRoots && roots.length === rankedCount && index === rankedIndex
+  return {
+    ranked,
+    rankOf: (root: TrackedRoot) => ranks.get(root),
+    /** The instance of each root of `roots`, read again only when the list changed. */
+    rank(roots: readonly TrackedRoot[], index: number) {
+      if (ranked(roots, index)) return
+      rankedRoots = roots
+      rankedCount = roots.length
+      rankedIndex = index
+      ranks.clear()
+      roots.forEach((root, at) => void (ranks.has(root) || ranks.set(root, at)))
+    },
+  }
+}
+
 /** The table from the grid's objects to the cache's placements (`hitInstances.ts`) on `device`. */
 function createInstanceTable(device: GPUDevice) {
   let table: InstanceTable | undefined
   /** The placements the table was last written of, and their version then. */
   let read: { placements: object; version: number } | undefined
-  let rankedRoots: readonly TrackedRoot[] | undefined
-  let rankedCount = -1,
-    rankedIndex = -1
-  const ranks = new Map<TrackedRoot, number>()
-  const rankOf = (root: TrackedRoot) => ranks.get(root)
-  /** Whether `roots` is the list last ranked, its ranks naming the roots they did (`index`, the layout's `ranksEpoch`,
-   *  which a compaction of the ranks moves). */
-  const ranked = (roots: readonly TrackedRoot[], index: number) =>
-    roots === rankedRoots && roots.length === rankedCount && index === rankedIndex
-
-  /** The instance of each root of `roots`, read again only when the list changed. */
-  function rank(roots: readonly TrackedRoot[], index: number) {
-    if (ranked(roots, index)) return
-    rankedRoots = roots
-    rankedCount = roots.length
-    rankedIndex = index
-    ranks.clear()
-    roots.forEach((root, at) => void (ranks.has(root) || ranks.set(root, at)))
-  }
+  const ranks = createRootRanks()
 
   return {
     /** The buffer of the table of `rt`'s placements, written where it changed. */
@@ -120,15 +127,15 @@ function createInstanceTable(device: GPUDevice) {
         index = rt.layout.ranksEpoch,
         { placements } = state
       // Each frame asks; the words change only with the placements held and the roots they stand for.
-      const same = ranked(roots, index)
+      const same = ranks.ranked(roots, index)
       if (table && same && read?.placements === placements && read.version === placements.version)
         return table.buffer
       read = { placements, version: placements.version }
-      rank(roots, index)
+      ranks.rank(roots, index)
       const words = instanceWords(
         state.cache.placements.keys(),
         state.placements.rootsOf,
-        rankOf,
+        ranks.rankOf,
         table?.scratch ?? new Uint32Array(0),
       )
       const count = 1 + words[0]
