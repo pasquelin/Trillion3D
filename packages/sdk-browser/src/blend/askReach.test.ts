@@ -67,7 +67,7 @@ test('every item retired, a frame entry asks no sorted translucency buffer, no f
   for (const pipeline of oitCombinePipelines(device)) await pipeline.prepare()
   const gpu = { translucency: { extent: [64, 32] } }
   const rt = {
-    context: {},
+    context: { oitSortedPixels: true },
     run: { gate: { resourcesChanged: () => undefined } },
     vis: { blendPipelines: { oit: {} } },
     blendState: { blendGpu: [{}], retiredItems: 1 },
