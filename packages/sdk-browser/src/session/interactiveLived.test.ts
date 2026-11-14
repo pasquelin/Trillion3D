@@ -46,3 +46,14 @@ test('a session that does not draw lives every display frame without its image, 
     'drawn from the next display frame',
   )
 })
+
+test('a frame lived without its image makes no answer of its own: it waits for no device', async (t) => {
+  const frames = frameQueue()
+  const explorer = { render: () => ({}), live() {}, resize() {} }
+  start(explorer, queued(frames), { config: { interactive: true }, drawing: false })
+  const made = t.mock.method(Promise, 'resolve')
+  for (let tick = 0; tick < 3; tick++) assert.ok(frames.run(), 'a frame at every display frame')
+  await decided()
+  const answers = made.mock.calls.filter((call) => call.arguments[0] === false)
+  assert.equal(answers.length, 0, 'none made a frame')
+})
