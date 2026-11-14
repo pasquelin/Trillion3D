@@ -1,13 +1,15 @@
 // A body that is no person (`ragdollCreature.fixture.ts`, the row `otherSkeletons`,
 // `ragdollReflexes.h` law 13): a quadruped with a tail and a bird let go of in the air fall as
-// their kinds' ragdolls — every part finite, none through the floor, at rest with every joint
-// within its limits, told passive —; standing, the quadruped's tail let go hangs under it within
-// its cones; an act drives the parts it has, a force moving it; and a person is no passive body.
+// their kinds' ragdolls — every part finite, none through the floor as it lands (`landingSink`) nor
+// sunk past the world's penetration slop at rest, at rest with every joint within its limits, told
+// passive —; standing, the quadruped's tail let go hangs under it within its cones; an act drives
+// the parts it has, a force moving it; and a person is no passive body.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { DEFAULT_PENETRATION_SLOP } from '../../../../sdk-core/src/physics/options.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { lowestOf, made, STEP, type World } from './ragdollBehaviour.fixture.ts'
+import { landingSink, lowestOf, made, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
 import { bird, limitsReach, quadruped } from './ragdollCreature.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -15,25 +17,30 @@ import type { Ragdoll } from './ragdollTypes.ts'
 /** How far past its limits a joint may stand as Jolt holds them under a body's weight: a tenth of
  *  its cone's reach, a twentieth of a radian of its twist. */
 const SLACK = { swing: 1.1, twist: 0.05 }
-/** How far a part may sink into the floor, metres: Jolt's contact margin. */
-const SINK = 0.02
+/** How far a part may sink into the floor at rest, metres: the world's penetration slop, where its
+ *  contacts begin to push it out. */
+const SINK = DEFAULT_PENETRATION_SLOP
 /** How high its paws are let go of over the floor, metres. */
 const DROP = 0.4
 
-/** `ragdoll` let go of, limp, run until at rest or `most` seconds: whether it rested, how low any
- *  part's capsule came and whether every part stayed finite. */
+/** `ragdoll` let go of, limp, run until at rest or `most` seconds: whether it rested, how far its
+ *  worst part went into the floor past what its landing allows (`landingSink`) and which, how low its
+ *  lowest part's capsule lies at the end, and whether every part stayed finite. */
 function dropped(world: World, ragdoll: Ragdoll, most: number) {
   ragdoll.fall()
-  let low = Infinity,
+  let past = -Infinity,
+    worst = -1,
     finite = true
   for (let f = 0; f < most / STEP && !ragdoll.is('settled'); f++) {
     world.run(1)
     ragdoll.parts.forEach(({ position: { x, y, z } }, k) => {
       finite &&= Number.isFinite(x + y + z)
-      low = Math.min(low, lowestOf(ragdoll, k))
+      const over = -lowestOf(ragdoll, k) - landingSink(ragdoll, k)
+      if (over > past) [past, worst] = [over, k]
     })
   }
-  return { rested: ragdoll.is('settled'), low, finite }
+  const rest = minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
+  return { rested: ragdoll.is('settled'), past, worst, rest, finite }
 }
 
 /** The worst of `ragdoll`'s joints against their limits now (`limitsReach`), its root's none. */
@@ -56,10 +63,11 @@ for (const [kind, build] of [
   test(`a ${kind} let go of in the air falls as its kind's ragdoll: nothing through the floor, at rest with every joint within its limits, told passive`, async () => {
     const world = await ragdollWorld()
     const { ragdoll } = made(world, [0, DROP, 0], { of: build() })
-    const { rested, low, finite } = dropped(world, ragdoll, 8)
+    const { rested, past, worst, rest, finite } = dropped(world, ragdoll, 8)
     assert.ok(finite, 'a part went non-finite')
     assert.ok(rested, 'it came to rest')
-    assert.ok(low > -SINK, `no part through the floor: ${n(low)} m`)
+    assert.ok(past <= 0, `no part through the floor as it landed: part ${worst} ${n(past)} m past`)
+    assert.ok(rest > -SINK, `at rest, no part sunk past the slop: ${n(rest)} m`)
     const [inside, told] = within(worstJoint(ragdoll))
     assert.ok(inside, `its joints within their limits: ${told}`)
     assert.ok(ragdoll.is('passive') && ragdoll.is('fallen'), 'told passive, and fallen')
