@@ -1,12 +1,13 @@
 // The acts in a vehicle (`ragdollActs.h` law 17), measured on the test humanoid riding a car of the
 // engine's own into a wall (`ragdollScenery.ts`): seated, it rides the run-up in its
 // seat, neither fallen nor on its feet, the car's speed reaching it through the seat alone;
-// strapped, a braced body's head goes less far forward in the crash than a relaxed one's, and a belt
-// paying out at a weak strength lets its chest go farther than one as made; unstrapped, it leaves
-// its seat — told by its state —, is thrown out over the front and its fall's own reflexes take it:
-// it braces as it comes down and lies beyond the car. Asked about another seat — another body —, a
-// ride takes it anew and a belt lets go of the old one; letting itself down into a seat, or held
-// off its feet by its straps, it hangs and never stands. Each row's proof first
+// strapped, its chest goes less far forward in the crash than unstrapped and its pelvis stays in
+// its seat, and a belt paying out at a weak strength lets its chest go farther than one as made;
+// unstrapped, it leaves its seat as the car stops — told by its state —, is thrown out over the
+// front, comes down where a body thrown at the car's speed does and its fall's own reflexes take
+// it: it braces as it comes down and lies beyond the car. Asked about another seat — another
+// body —, a ride takes it anew and a belt lets go of the old one; letting itself down into a seat,
+// or held off its feet by its straps, it hangs and never stands. Each row's proof first
 // (`MEDIA_VEHICLE_PROOFS`). Lengths in metres, a frame one fixed step; its front -z.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,13 +16,16 @@ import {
   type RagdollBehaviourId,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { RAGDOLL_STAGING } from '../../../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
+import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   centreOf,
   FRONT,
+  G,
   HUMANOID,
   made,
+  STEP,
   tipOf,
   withPerson,
   type World,
@@ -60,9 +64,10 @@ async function onItsFeet() {
 
 /** Row `id` staged — the humanoid seated in its car, the car set off —, `first` done to the body,
  *  shown with `params` — or, `null`, left alone —, run `seconds` (the row's time by default):
- *  each frame, how far its head, chest and pelvis stand ahead of the car's seat point and whether it
- *  is seated, fallen or on its feet; the car's seat point at its last frame, the frame it was
- *  seated no more (-1: never), what it told, and the ragdoll. */
+ *  each frame, how far its head, chest and pelvis stand ahead of the car's seat point, where its
+ *  pelvis's centre and the seat point stand, and whether it is seated, fallen or on its feet; the
+ *  car's seat point at its last frame, the frame it was seated no more (-1: never), what it told,
+ *  and the ragdoll. */
 async function rode(
   id: RagdollBehaviourId,
   params: RagdollPerformParams | null,
@@ -76,14 +81,20 @@ async function rode(
   if (params) ragdoll.show(id, { ...params, object })
   const run = reader(world, engine, [object])
   const [head, chest] = [rankOf(ragdoll, 'head'), rankOf(ragdoll, 'chest')]
-  const seen: { head: number; chest: number }[] = []
+  const seen: { head: number; chest: number; pelvis: number; at: Vector3; seat: Vector3 }[] = []
   let left = -1,
     fallen = false,
     standing = false
   run.run(frames(seconds), (f) => {
     const seat = run.poses[0].position
     const of = (k: number) => ahead(centreOf(ragdoll, k), seat)
-    seen.push({ head: of(head), chest: of(chest) })
+    seen.push({
+      head: of(head),
+      chest: of(chest),
+      pelvis: of(0),
+      at: centreOf(ragdoll, 0),
+      seat: seat.clone(),
+    })
     if (left < 0 && !ragdoll.is('seated')) left = f
     fallen ||= ragdoll.is('fallen')
     standing ||= ragdoll.is('standing')
@@ -92,8 +103,10 @@ async function rode(
 }
 
 /** The farthest ahead of the seat `of` goes over a showing, m. */
-const farthest = (seen: Awaited<ReturnType<typeof rode>>['seen'], of: 'head' | 'chest') =>
-  seen.reduce((most, s) => Math.max(most, s[of]), -Infinity)
+const farthest = (
+  seen: Awaited<ReturnType<typeof rode>>['seen'],
+  of: 'head' | 'chest' | 'pelvis',
+) => seen.reduce((most, s) => Math.max(most, s[of]), -Infinity)
 
 test('ride: seated in its car, it rides the run-up in its seat as the car gathers speed — seated throughout, neither fallen nor on its feet', async () => {
   // Two seconds of its run-up, well before the wall.
@@ -105,21 +118,62 @@ test('ride: seated in its car, it rides the run-up in its seat as the car gather
   assert.ok(went > 1, `the car went ${n(went)} m, the body in its seat`)
 })
 
-test('seatBelt: braced, its head goes less far forward in the crash than relaxed; strapped by a belt that pays out at a weak strength, its chest goes farther than by one as made', async () => {
-  const braced = (ragdoll: Ragdoll, car: Mesh) => ragdoll.act('ride', { object: car, value: 1 })
-  const [tense, relaxed] = [await rode('seatBelt', {}, braced), await rode('seatBelt', {})]
-  const [a, b] = [farthest(tense.seen, 'head'), farthest(relaxed.seen, 'head')]
-  assert.ok(a <= b - 0.02, `its head ${n(a)} m ahead of its seat braced, ${n(b)} m relaxed`)
-  const weak = await rode('seatBelt', { strength: 0.5 })
-  const [c, d] = [farthest(weak.seen, 'chest'), farthest(relaxed.seen, 'chest')]
-  assert.ok(c >= d + 0.1, `its chest ${n(c)} m ahead of its seat, the belt weak; ${n(d)} m as made`)
-  assert.ok(relaxed.ragdoll.is('seated'), 'strapped as made, it is in its seat at the end')
+test('seatBelt: strapped, its chest goes less far forward in the crash than unstrapped and its pelvis stays in its seat, where unstrapped it goes out of it; a belt paying out at a weak strength lets its chest go farther than one as made', async () => {
+  // At 20 g what a belt changes is the trunk's travel — the chest held, the hips kept in the seat
+  // —; the head and the arms whip on as far as the neck and the joints let them, braced or not.
+  const [strapped, loose, weak] = [
+    await rode('seatBelt', {}),
+    await rode('seatBelt', null),
+    await rode('seatBelt', { strength: 0.5 }),
+  ]
+  const [chest, unheld, paid] = [strapped, loose, weak].map((r) => farthest(r.seen, 'chest'))
+  const [pelvis, slid] = [strapped, loose].map((r) => farthest(r.seen, 'pelvis'))
+  const seat = tuned('ride.seat') * HUMANOID.leg
+  assert.ok(
+    chest <= unheld - 0.3,
+    `its chest ${n(chest)} m ahead of its seat strapped, ${n(unheld)} m unstrapped`,
+  )
+  assert.ok(
+    pelvis <= seat,
+    `its pelvis ${n(pelvis)} m ahead of its seat strapped, its seat ${n(seat)} m`,
+  )
+  assert.ok(slid > seat, `its pelvis ${n(slid)} m ahead of its seat unstrapped: out of it`)
+  assert.ok(
+    paid >= chest + 0.1,
+    `its chest ${n(paid)} m ahead of its seat, the belt weak; ${n(chest)} m as made`,
+  )
+  assert.ok(strapped.ragdoll.is('seated'), 'strapped as made, it is in its seat at the end')
 })
 
-test('ejected: thrown out of its seat — its seat’s state falls —, it flies out over the front, braces as it comes down, and lies beyond the car', async () => {
-  const { ragdoll, seat, left, told } = await rode('ejected', {})
-  assert.ok(left > 0, 'seated as the car set off, out of its seat after the crash')
+/** How high over the road its pelvis's centre stands once it has come down on it, m: lying, some
+ *  of its radius. */
+const DOWN = 0.3
+
+test('ejected: thrown out of its seat as the car stops — its seat’s state falls —, it flies out over the front, comes down where a body thrown at the car’s speed does, braces as it comes down, and lies beyond the car', async (t) => {
+  const { ragdoll, seat, left, told, seen } = await rode('ejected', {})
+  // The car's speed each frame along its front, m/s, till the wall stops it.
+  const speeds = seen.map((s, f) => (f ? ahead(s.seat, seen[f - 1].seat) / STEP : 0))
+  const top = Math.max(...speeds)
+  const stop = speeds.findIndex((v, f) => f > speeds.indexOf(top) && v < top / 2)
+  // Going on at the car's speed from where its pelvis stood as the car stopped, h over the road
+  // (its top at 0), a body comes down `top · √(2h / g)` on — less what the dashboard and the wall
+  // take of it, never more.
+  const from = seen[stop].at
+  const range = top * Math.sqrt((2 * from.y) / G)
+  const down = seen.findIndex((s, f) => f > stop && s.at.y <= DOWN)
+  const flew = down < 0 ? Number.NaN : ahead(seen[down].at, from)
+  t.diagnostic(
+    `the car at ${n(top)} m/s stopped at frame ${stop}, its seat left at ${left}; from ${n(from.y)} m up a body comes down ${n(range)} m on, it came down ${n(flew)} m on at frame ${down}`,
+  )
+  assert.ok(
+    stop > 0 && left >= stop - 1,
+    `out of its seat as the car stopped (${stop}), at ${left}`,
+  )
   assert.ok(told.includes('braced'), `its fall's reflexes took it: ${told.join(', ')}`)
+  assert.ok(
+    flew >= range / 2 && flew <= 1.1 * range,
+    `it came down ${n(flew)} m on, a body thrown at the car's speed ${n(range)} m`,
+  )
   const out = ahead(centreOf(ragdoll, 0), seat)
   const nose = RAGDOLL_STAGING.car.nose.default * HUMANOID.leg
   assert.ok(out > nose, `its pelvis lies ${n(out)} m ahead of its seat, past the car's front`)
@@ -207,11 +261,15 @@ test('ride: thrown out of a seat it never reached, let go of and at once asked a
   assert.ok(ragdoll.is('seated'), 'asked anew a seat where it is, it sits in it')
 })
 
-/** Row `seatBelt` staged — seated and strapped in its car, the car set off —, `first` done to it:
- *  how far its right forearm's tip travels about its chest over its first second, m. */
+/** The humanoid on its feet seated where its pelvis stands — a stool's seat, nothing about its
+ *  arms: a car's seat back, as wide as its sills and up to its shoulders a hand behind its hips,
+ *  stands in the back half of every circle its arms can make —, `first` done to it: how far its
+ *  right forearm's tip travels about its chest over its next second, m. */
 async function handTravel(first?: (ragdoll: Ragdoll) => void) {
-  const { world, ragdoll, object } = await staged(ragdollBehaviour('seatBelt'))
-  ragdoll.show('seatBelt', { object })
+  const { world, ragdoll } = await onItsFeet()
+  ragdoll.act('ride', { at: centreOf(ragdoll, rankOf(ragdoll, 'pelvis')) })
+  world.run(BEFORE)
+  assert.ok(ragdoll.is('seated'), 'seated where it stood')
   first?.(ragdoll)
   const [tip, chest] = [rankOf(ragdoll, 'lowerArm', 1), rankOf(ragdoll, 'chest')]
   const about = () => tipOf(ragdoll, tip).sub(centreOf(ragdoll, chest))
