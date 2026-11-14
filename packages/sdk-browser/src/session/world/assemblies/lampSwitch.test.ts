@@ -1,44 +1,55 @@
-// Lenses switched in merged cells (`remerge.fixture.ts`, `lampCells`) — a city page's signals, a lit
-// lens hidden and another shown — are written in place: a lens its cell merged stands apart from it
-// as merged still (`keepsMerge`), the merged mesh giving way to its placements till it is back
-// (`backInPlace`), and a lens the cell never merged draws itself beside it. No cell is undone, none
-// merged again, nothing joins the session; every lens draws as it is shown, the hidden ones by
-// nothing — not by a merged mesh holding their triangles —, and each merged mesh is drawn again once
-// every lens it merged is back. Where a hide or a show undid the cell and merged it again once quiet,
-// each switch merged two cells, uploaded them and moved their pages' homes, a lamp off screen alike.
+// Lenses switched over and over in merged cells (`remerge.fixture.ts`, `lampCells`) — a city page's
+// signals, a lit lens hidden and another shown — keep changing: once its cell merged, a lens hidden
+// or shown in place is volatile in it (`leftAside`, `placedAside`). The first round, its switches a
+// frame apart within one quiet window, undoes each cell once and merges it again without them: the
+// steady lenses drawn as one by the merged mesh, each switched lens by itself beside it. The rounds
+// after change no cell: nothing is merged, nothing joins the session, no pool is made, and every
+// lens draws as it is shown, the dark ones by nothing. Where a cell gave way while a lens it merged
+// stood apart, the whole cell drew its placements one by one until every lens was back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HEADS, lampCells } from './remerge.fixture.ts'
 
-test('lenses switched one at a time in merged cells undo no cell and merge nothing, each drawn as shown', async (t) => {
+/** The heads switched over and over, the first half; the others stay lit as they were. */
+const SWITCHED = HEADS / 2
+/** The rounds switched once the cells are merged without their switched lenses. */
+const ROUNDS = 3
+
+test('lenses switched over and over are merged out of their cells once, then merge nothing', async (t) => {
   const lamps = await lampCells(t)
-  const first = lamps.counts()
   assert.deepEqual(lamps.mergedLive(), [true, true], 'both cells merged, their meshes drawn')
-  const held = (what: string) => {
+  const round = async () => {
+    for (let k = 0; k < SWITCHED; k++) await lamps.switchHead(k)
+  }
+  /** Each lit lens drawn, a switched one by itself, a steady one giving way to its merged mesh;
+   *  each dark lens drawn by nothing. */
+  const drawnAsShown = async (what: string) => {
+    for (const [k, [red, green]] of lamps.heads.entries()) {
+      const [lit, dark] = red.visible ? [red, green] : [green, red]
+      assert.equal(lamps.world.draws(dark), false, `${what}: head ${k}'s dark lens hidden`)
+      await lamps.until(() => lamps.world.draws(lit), `${what}: head ${k}'s lit lens drawn`)
+      const merged = k >= SWITCHED
+      assert.equal(lamps.givesWay(lit), merged, `${what}: head ${k}'s lit lens merged: ${merged}`)
+    }
+  }
+  await round()
+  await lamps.merged('both cells merged again without their switched lenses', 2)
+  await lamps.until(() => lamps.mergedLive().every(Boolean), 'both merged meshes drawn again')
+  const keys = lamps.mergedKeys().sort()
+  assert.deepEqual(keys, ['assembly:3', 'assembly:4'], 'one merge begun for each cell, once')
+  await drawnAsShown('merged without them')
+  const after = lamps.counts()
+  for (let k = 0; k < ROUNDS; k++) {
+    await round()
+    await lamps.settled(`round ${k + 2}`)
     const now = lamps.counts()
     assert.deepEqual(
-      [now.joins, now.sources, now.pools, now.probes],
-      [first.joins, first.sources, first.pools, first.probes],
-      `${what}: no cell undone, none merged, nothing joined`,
+      [now.joins, now.sources, now.pools, now.probes, lamps.mergedKeys().sort()],
+      [after.joins, after.sources, after.pools, after.probes, keys],
+      `round ${k + 2}: no cell undone, none merged, nothing joined`,
     )
+    assert.deepEqual(lamps.mergedLive(), [true, true], `round ${k + 2}: both merged meshes drawn`)
+    await drawnAsShown(`round ${k + 2}`)
   }
-  for (const round of ['switched', 'switched back']) {
-    for (let k = 0; k < HEADS; k++) {
-      await lamps.switchHead(k)
-      held(`head ${k} ${round}`)
-      const [red, green] = lamps.heads[k]
-      const [lit, dark] = red.visible ? [red, green] : [green, red]
-      assert.equal(lamps.world.draws(dark), false, `head ${k} ${round}: its dark lens hidden`)
-      await lamps.until(() => lamps.world.draws(lit), `head ${k} ${round}: its lit lens drawn`)
-      // A lens merged and hidden: no merged mesh draws its triangles.
-      if (k < 2 && round === 'switched')
-        assert.ok(lamps.mergedLive().includes(false), `head ${k}: its merged mesh gives way`)
-    }
-    if (round === 'switched')
-      assert.deepEqual(lamps.mergedLive(), [false, false], 'every lens merged stands apart')
-  }
-  // Every lens back as merged: both merged meshes drawn again, nothing merged anew.
-  await lamps.until(() => lamps.mergedLive().every(Boolean), 'both merged meshes drawn again')
-  held('all back')
   assert.deepEqual([lamps.world.said.refused, lamps.world.said.failed], [[], []], 'nothing refused')
 })

@@ -112,7 +112,11 @@ four times more).
 
 - A cell left unchanged 0.5 s is merged in a page worker, two cells at a time
   (`geometry-rust/src/runtime/assembly.rs`): the parts' roots once each, every placement's matrix
-  about the cell's origin.
+  about the cell's origin. A world drawn from a camera merges a cell once the camera sees its box or
+  the view's streaming reaches it (`session/world/assemblies/ahead.ts`: the camera as the default
+  streaming source, at the world streaming settings' defaults, 100 m and no sector), the cells
+  reached nearer first by that streaming's rank of a loose cell; out of view and far, its placements
+  draw themselves meanwhile, culled, and nothing is merged.
   The levels above the roots are built as the compiler builds them; each placement gets the group
   replacing its root, in its part's space (`[error, x, y, z, radius]`, the error and the radius over
   the largest axis scale).
@@ -126,14 +130,16 @@ four times more).
   session opens anew.
 - A group of the merged primitive over instances' roots alone waits on no finer group
   (`finerGroup`, `geometry/cut/links.ts`): its finer level is the instances.
-- A placement that comes, goes, moves or is given another geometry undoes its cell at once, one
-  given another geometry once its new row draws (`session/world/seats.ts`, `handOver`); the cell is
-  merged again once quiet. One that hides, or is given another material, switches or casting, its
-  resource and its world those merged, stands apart from its merged cell in place
-  (`session/world/assemblies/assemblyState.ts`, `keepsMerge`): the merged mesh gives way to its
-  placements — the rows of their parents written, nothing merged again — until it is back as merged
-  (`backInPlace`), and a placement the cell never merged draws itself beside it. A lens switched on
-  a signal costs the rows it writes. A refused request (`INVALID_ASSEMBLY`: fewer than two
+- A placement that goes, moves or is given another geometry undoes its cell at once, one given
+  another geometry once its new row draws (`session/world/seats.ts`, `handOver`); the cell is merged
+  again once quiet and reached by the view. One that comes to a merged cell draws itself beside it
+  until the cell changes. One that keeps changing — once its cell merged, it hides, shows, or is
+  given another material, switches or casting, its resource and its world those it was placed with —
+  is volatile in it from then on (`session/world/assemblies/assemblyState.ts`, `leftAside`,
+  `placedAside`): the cell's merges leave it out, it draws itself beside the merged mesh, and its
+  hides, shows and switches change the cell no more. A lens switched on a signal costs its cell one
+  merge without it — those switched within one quiet window share it —, then the rows it writes. A
+  refused request (`INVALID_ASSEMBLY`: fewer than two
   placements, a part that does not hold what it names) leaves the cell's placements drawing alone,
   a new session too.
   A placement whose matrix has no inverse stays out of the levels and draws itself.

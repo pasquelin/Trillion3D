@@ -8,7 +8,9 @@
 // red: a switch hides the one and shows the other, what a city page does to a signal. Each merge is
 // a resource that joins the session (`../../../placement/append/webgpuAppend.ts`, `joinCatalogued`),
 // the one it replaced let go. What the geometry pool made and holds is read off the mock device by
-// label; a join is a run of records the catalogue takes (`growCatalogue`).
+// label; a join is a run of records the catalogue takes (`growCatalogue`); the merged meshes the
+// session draws by their resource's key (`assembly:n`, the n-th merge begun) and whether one is
+// drawn; a placement gives way to one while its row names the group above its root (`rootParent`).
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -18,6 +20,7 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Batch } from '../batches.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { ROOT_PARENT_STRIDE } from '../../../placement/rows/rows.ts'
 import { webgpuPagesEngine } from '../../../frame/backend/pages.ts'
 import {
   createWebgpuPagesRuntime,
@@ -132,7 +135,7 @@ async function cellsWorld<M>(
   await cell.until(() => shown(placed).every(world.draws), 'the meshes shown draw')
   if (view.late) answeringLate(world)
   await cell.merged('the cells merged first', view.cells)
-  return { ...cell, world, rt, placed }
+  return { ...cell, world, rt, placed, camera }
 }
 
 /** The world of a cell of six meshes merged, drawn and settled; `late`: its device answers its
@@ -144,21 +147,17 @@ export async function remergingCell(t: TestContext, late = false) {
 }
 
 /** The world of `HEADS` heads, the even heads' red lenses lit and merged in one cell, the odd
- *  heads' green ones in another, drawn and settled. `switchHead` swaps a head's lit lens and leads the frames until the
- *  world settles; `mergedLive` tells, for each merged mesh the session draws, whether it is drawn. */
+ *  heads' green ones in another, drawn and settled. `switchHead` swaps a head's lit lens and leads
+ *  one frame. */
 export async function lampCells(t: TestContext) {
   const view = { eye: [2.75, 1, 7], target: [2.75, 0.1, 0], cells: 2, late: false }
   const lit = (heads: Mesh[][]) => heads.map((lenses) => lenses.find((lens) => lens.visible)!)
   const cell = await cellsWorld(t, placeLamps, lit, view)
   const switchHead = async (k: number) => {
     for (const lens of cell.placed[k]) lens.visible = !lens.visible
-    await cell.settled(`head ${k} switched`)
+    await cell.frame()
   }
-  const mergedLive = () =>
-    (cell.rt.context.draws as unknown as readonly Batch[])
-      .filter((batch) => batch.cut.key.startsWith('assembly:'))
-      .map((batch) => batch.owners.some((owner, row) => !!owner && batch.rows?.live[row] === 1))
-  return { ...cell, heads: cell.placed, switchHead, mergedLive }
+  return { ...cell, heads: cell.placed, switchHead }
 }
 
 type Cell = ReturnType<typeof cellFrames>
@@ -207,9 +206,24 @@ function cellFrames(
     }
     assert.equal(quiet, QUIET_FRAMES, `${what}: the world settles`)
   }
+  const draws = () => rt.context.draws as unknown as readonly Batch[]
+  const mergedDraws = () => draws().filter((batch) => batch.cut.key.startsWith('assembly:'))
   return {
+    frame,
     until,
     settled,
+    /** For each merged mesh the session draws, whether it is drawn; and its resource's key. */
+    mergedLive: () =>
+      mergedDraws().map((batch) =>
+        batch.owners.some((owner, row) => !!owner && batch.rows?.live[row] === 1),
+      ),
+    mergedKeys: () => mergedDraws().map((batch) => batch.cut.key),
+    /** Whether `mesh`'s row names the group above its root: it gives way to a merged mesh. */
+    givesWay(mesh: Mesh) {
+      const seat = world.seatOf(mesh),
+        column = seat?.batch.rows?.rootParent
+      return !!seat && !!column && column[ROOT_PARENT_STRIDE * seat.row + 4] > 0
+    },
     /** `count` joins awaited, then the world settled. */
     async merged(what: string, count = 1) {
       const joins = seen.joins

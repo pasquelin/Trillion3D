@@ -117,7 +117,7 @@ export type PlacementRows = {
 }
 
 /** The values a row of the `rootParent` column takes: the error and the ball of a group. */
-const ROOT_PARENT_STRIDE = 5
+export const ROOT_PARENT_STRIDE = 5
 /** The values a row of the `instanceData` column takes: the copy's random number, its fade group
  *  and the centre of the copy's bounds in the row's mesh frame. */
 export const INSTANCE_DATA_STRIDE = 5

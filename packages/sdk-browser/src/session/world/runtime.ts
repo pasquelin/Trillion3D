@@ -49,9 +49,11 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     state.seatWanted ||= seat
     invalidate()
   }
+  // The world's cells merge ahead of the camera it draws from (`assemblies/ahead.ts`).
   const { contents, lights, volumes, decals, background } = worldServices(inputs, {
     wake,
     named: inputs.named,
+    camera,
   })
   const placeCamera = followPageCamera(camera, canvas, inputs.viewport)
   const track = worldReopens(
