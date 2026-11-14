@@ -4,7 +4,7 @@ import type { EngineDiagnostic } from '../../../diagnostic/events/types.ts'
 import { createGpuPageReader } from './reader.ts'
 import { createGpuPageLoader } from './load.ts'
 import { createGpuPagePins } from './gpuPagePins.ts'
-import { createPageBuffer, pageBufferBytes, type GrownPages } from './resize.ts'
+import { createPageBuffer, pageBufferBytes, resizedBytes, type GrownPages } from './resize.ts'
 import { disposePageCache, pageCacheStats, resizeBehind, unloadPage } from './cacheOps.ts'
 import type { PageHomes, PageUnitsOf } from './homes.ts'
 import { createEviction } from './eviction.ts'
@@ -67,10 +67,15 @@ export function createGpuPageCache(
      * Changes the pool size while keeping its pages, behind in-flight loads: nothing is written
      * into a buffer while it is being copied. The cache keeps held pins before ordinary pins.
      * Returns keys evicted for lack of room. `roots`, the new root region, keeps the one in place
-     * when absent.
+     * when absent; `most`, the bytes the pool's rule holds it to, the room its buffer grows into
+     * (`resize.ts`, `bufferBytes`).
      */
-    resize: (slots: number, grown?: GrownPages, roots?: RootSlots) =>
-      resizeBehind(context, slots, grown, roots),
+    resize: (slots: number, grown?: GrownPages, roots?: RootSlots, most?: number) =>
+      resizeBehind(context, slots, grown, roots, most),
+    /** The bytes of the buffer `resize` would lay the pool out in for the same arguments, as the
+     *  pool stands now: its own buffer's where the layout fits it. */
+    resizedBytes: (slots: number, grown?: GrownPages, roots?: RootSlots, most?: number) =>
+      resizedBytes(context, slots, grown, roots ?? context.roots, most),
     get(key: string) {
       return resident.get(key)
     },
