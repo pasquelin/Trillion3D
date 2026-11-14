@@ -6,9 +6,14 @@ import type { ResponsiveLevel } from '../../../sdk-core/src/contracts/materialAb
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 /** Largest addressable page count: the rows an identifier names (`VIS_PAGE_ROWS`). */
 export const VIS_MAX_PAGES = VIS_PAGE_ROWS
+/** Whether a page of `triangles` triangles is wider than a visibility identifier addresses, or no
+ *  whole count of them: its identifiers would name the next page's rows. Asked of every page a
+ *  session opens with or joins (`unaddressedPage`), which leaves it out by name. */
+export const visibilityPageTooWide = (triangles: number) =>
+  !Number.isInteger(triangles) || triangles < 0 || triangles > VIS_MAX_PAGE_TRIANGLES
 /** Rejects a page the identifier cannot address, naming the page so a bad cache is actionable. */
 export function assertVisibilityPageTriangles(triangles: number, page?: string) {
-  if (!Number.isInteger(triangles) || triangles < 0 || triangles > VIS_MAX_PAGE_TRIANGLES)
+  if (visibilityPageTooWide(triangles))
     throw new Error(
       `VISIBILITY_PAGE_TRIANGLES: ${triangles} triangles exceed the ${VIS_MAX_PAGE_TRIANGLES} a visibility identifier addresses${page ? ` (${page})` : ''}`,
     )

@@ -2,6 +2,8 @@ import type { PageRec } from '../../selection/types.ts'
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import type { PageUnit } from '../../pages/pool/homes.ts'
 import type { RootSlots } from '../../pages/pool/placement.ts'
+import { visibilityPageTooWide } from '../../../visibility/types.ts'
+import { VIS_MAX_PAGE_TRIANGLES } from '../../../visibility/visWords.ts'
 
 /**
  * The address one pool slot is held, pinned and read under, for one cluster record.
@@ -45,6 +47,15 @@ export const paddedPageBytes = (page: Pick<PageRec, 'geometryPage' | 'array' | '
 /** The corners a page draws: its geometry page's indices, else three a triangle. */
 export const pageCorners = (page: Pick<PageRec, 'geometryPage' | 'triangles'>) =>
   page.geometryPage ? page.geometryPage.indexCount : page.triangles * 3
+
+/** Why `page` cannot be drawn: wider than a visibility identifier addresses
+ *  (`visibilityPageTooWide`), said with its address and its corners; none where it can. The open
+ *  leaves its source out for it (`collectClusterPages`), a join is refused by it. */
+export function unaddressedPage(page: Pick<PageRec, 'url' | 'geometryPage' | 'triangles'>) {
+  const corners = pageCorners(page)
+  if (!visibilityPageTooWide(corners / 3)) return undefined
+  return `a page wider than a visibility identifier addresses (${pageAddress(page)}: ${corners} corners, ${3 * VIS_MAX_PAGE_TRIANGLES} at most)`
+}
 
 /**
  * Starts the read of a cluster's geometry page as the streaming starts the page, ahead of its
