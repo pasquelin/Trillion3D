@@ -18,6 +18,12 @@ import {
 } from '../dag/info/placementInfoLayout.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { rowFadeGroup, rowRandom, type PlacementOf } from '../../placement/rows/rows.ts'
+import {
+  compactRuns,
+  keptBefore,
+  renumberMarks,
+  type Renumbering,
+} from '../../placement/ranks/rankMap.ts'
 
 /** What the placement records are made from, read when a record is made. */
 export type PlacementInfoSource = {
@@ -195,6 +201,19 @@ const remakeAll = (s: InfoTables, placements: number) => {
   markRange(s, placements)
 }
 
+/** The tables at the placements `r` keeps (`../../placement/ranks/rankMap.ts`), between two images:
+ *  each record moved down to its new rank in place, its words as last made — what the record made
+ *  again is compared with, the point a copy is culled at among them (`make`) —, the base of its
+ *  results with it, the marks at their new ranks, and the count the placements that stay. The
+ *  results are laid out again and every record made again once the lists follow
+ *  (`../../deformation/outputs.ts`, `followPooledBlocks`). */
+const renumberInfo = (s: InfoTables, r: Renumbering) => {
+  compactRuns(s.words, r, PLACEMENT_INFO_WORDS)
+  compactRuns(s.outputsBase, r)
+  renumberMarks(s.dirty, r)
+  s.count = keptBefore(r, s.count)
+}
+
 /** The records marked made and written to `buffer`, run by run. */
 const flushRecords = (s: InfoTables, device: GPUDevice, buffer: GPUBuffer) => {
   const { count: runs, pairs } = s.dirty.runs()
@@ -256,6 +275,8 @@ export function createPlacementInfo() {
     /** The results of the placements laid out again: a root's deformation started or stopped, the
      *  float pool's tail moved. Every placement's record is made again, those that hold a base. */
     layOut: (placements: number) => remakeAll(s, placements),
+    /** The tables at the placements a compaction keeps (`renumberInfo`). */
+    renumber: (r: Renumbering) => renumberInfo(s, r),
     /** The records sent to `buffer`, whole when `buffer` is another than the last (or the table
      *  grew), else the runs marked; the results to `outputBuffer` likewise. Returns whether a
      *  buffer is to be made larger: the capacity in placements, or in result words, it wants. */

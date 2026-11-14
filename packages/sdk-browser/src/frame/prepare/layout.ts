@@ -7,6 +7,7 @@ import { createPackedPages, createPageCatalogue } from '../../geometry/selection
 import { createPackedInstances } from '../../geometry/rows/instances.ts'
 import type { NodeIndex } from '../render/movedNode.ts'
 import { createViewHidden } from '../render/viewHidden.ts'
+import { holdRanks } from '../../placement/ranks/rankMap.ts'
 
 export type WebgpuPagesLayout = ReturnType<typeof createWebgpuPagesLayout>
 
@@ -79,7 +80,7 @@ export function createWebgpuPagesLayout(
     catalogue,
   } = packedCatalogue(setup)
   const clusters = createClusterState(packedPages, instances, slotWords)
-  return {
+  const layout = {
     transparentRoots,
     selectionRoots,
     /** The roots' index by node, its slots made at its first read (`../render/movedNode.ts`). */
@@ -111,4 +112,7 @@ export function createWebgpuPagesLayout(
      *  waits for (`growthQueue.ts`). */
     growing: undefined as Promise<unknown> | undefined,
   }
+  // The placements' records follow every compaction of the roots' ranks.
+  holdRanks(layout, 'placementInfo', ({ roots }) => clusters.placementInfo.renumber(roots))
+  return layout
 }
