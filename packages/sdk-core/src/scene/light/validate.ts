@@ -224,7 +224,7 @@ export function validateSceneLight(light: SceneLight): SceneLight {
 /**
  * The fields of a rectangle: the normal of its emitting face, its width axis — made
  * perpendicular to that normal, then unit —, and its two sides, strictly positive. It casts a shadow
- * as a point light does, its source radius half its width (`projectionLight`): it takes no
+ * as a point light does, its source radius half its width (`writeProjectionLight`): it takes no
  * `emitterRadius`, the radius of a point or a spot's source, which a rectangle has none of.
  */
 function validateRect(light: SceneLight, validated: SceneLight): SceneLight {

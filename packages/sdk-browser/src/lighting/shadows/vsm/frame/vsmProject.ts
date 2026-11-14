@@ -84,7 +84,7 @@ import type { EngineVsm } from './engineVsm.ts'
 import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/projectionPass.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmThrottleState } from '../throttle.ts'
-import { projectionLight } from './vsmPlan.ts'
+import { createProjectionLight, writeProjectionLight } from './vsmPlan.ts'
 import { createSunCascades, sunCascadesOf } from './vsmDense.ts'
 import {
   classicCascadeResolution,
@@ -313,11 +313,17 @@ function projectionContext(
   const store = lights.store
   const context = scratch.context
   const projected = context.lights
+  const records = scratch.lightRecords
   const reads = Math.min(plan.projected.length, VSM_PROJECTION_MAX_PASS_LIGHTS)
   projected.length = reads
   for (let k = 0; k < reads; k++) {
     const l = plan.projected[k]
-    projected[k] = projectionLight(store.light(l.id)!, l.firstId, plan.firstPersonOf.get(l.id))
+    projected[k] = writeProjectionLight(
+      store.light(l.id)!,
+      l.firstId,
+      plan.firstPersonOf.get(l.id),
+      (records[k] ??= createProjectionLight()),
+    )
   }
   // The depth the screen ray marches, its pyramid complete (`encodeDepthPyramid`).
   const hizDepth = rt.vis.gpuHiz?.depth()

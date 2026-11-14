@@ -52,6 +52,7 @@ import {
 } from '../occlusion/occlusionPass.ts'
 import { waterDepthMarked } from '../../../../blend/water/waterTargets.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
+import type { ProjectionLightRecord } from './vsmPlan.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   markingFrontLayer,
@@ -90,6 +91,8 @@ export interface VsmFrameScratch {
   /** The frame's projection context (`projectionContext`, `vsmProject.ts`), which the opaque
    *  projection reads; this frame's while `projecting`. */
   context: VsmProjectionFrame & { lights: VsmProjectionLight[] }
+  /** The records the context's lights are written into, one a rank, kept once made (`writeProjectionLight`). */
+  readonly lightRecords: ProjectionLightRecord[]
   projecting: boolean
   /** The opaque source and where its projection stores, their fields set each frame. */
   opaque: VsmProjectionSource
@@ -121,6 +124,7 @@ const frameScratch = (vsm: EngineVsm) =>
       integrates: false,
       lights: [],
     },
+    lightRecords: [],
     projecting: false,
     opaque: {
       depth: undefined as never,
