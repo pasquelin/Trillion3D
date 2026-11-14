@@ -5,6 +5,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { atlasLayoutEntries } from '../../../gpu/bind/bindLayout.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { STANDALONE_LIGHT_BYTES, writeStandaloneLight } from '../../lightFunction/entries.ts'
@@ -86,15 +87,19 @@ export function disposeStandaloneState({ device, flags, given }: StandaloneState
   if (given) retire(device, given)
 }
 
-const kernels = new WeakMap<GPUDevice, Map<string, Kernel<typeof SHADOW_MASK_STANDALONE_ENTRY>>>()
+/** The kernels of a material by the format of the masks, made once a device for each distinct
+ *  material: a graph's by its compiled program, held weakly — an edit's kernels go with the graph
+ *  they were compiled of —, a plain material's by whether it reads its map. */
+const kernels = oncePerDeviceKey(
+  (_device: GPUDevice, _of: object | string) =>
+    new Map<AtlasFormat, Kernel<typeof SHADOW_MASK_STANDALONE_ENTRY>>(),
+)
 
-/** The program of a material over masks in `format`, made once for the device for each distinct material (the text its graph compiles to, or a
- *  plain material with or without a map): the mask's own bindings in group 0, the light's block and the maps in group 1. */
+/** The program of a material over masks in `format` (`kernels`): the mask's own bindings in group 0,
+ *  the light's block and the maps in group 1. */
 function kernelOf(device: GPUDevice, format: AtlasFormat, program: StandaloneMaskProgram) {
-  const key = `${format}|${program.graph ? `graph|${program.graph.compiled.key}` : `plain|${program.mapped}`}`
-  let held = kernels.get(device)
-  if (!held) kernels.set(device, (held = new Map()))
-  let kernel = held.get(key)
+  const held = kernels(device, program.graph ?? `plain|${program.mapped}`)
+  let kernel = held.get(format)
   if (!kernel) {
     kernel = createKernel(
       device,
@@ -119,7 +124,7 @@ function kernelOf(device: GPUDevice, format: AtlasFormat, program: StandaloneMas
         ],
       },
     )
-    held.set(key, kernel)
+    held.set(format, kernel)
   }
   return kernel
 }
