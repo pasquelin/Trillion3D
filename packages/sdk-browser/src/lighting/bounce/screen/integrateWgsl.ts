@@ -553,14 +553,28 @@ const integrateDeclarations = (
 @group(0) @binding(${at.gather}) var probeGather:texture_2d<f32>;
 @group(0) @binding(${at.base}) var sceneBase:texture_2d<f32>;
 @group(0) @binding(${at.emissiveAo}) var emissiveAo:texture_2d<f32>;
-const SP_JITTER_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.jitterPlaneWeightScale};
-const SP_PROBES_DISAGREE:f32=0.125;`
+const SP_JITTER_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.jitterPlaneWeightScale};`
 
 /** The offset the pixel reads its probes from. */
-const INTEGRATE_JITTER_WGSL = `/** The offset the pixel reads its probes from: the noise's jitter, kept where the jittered pixel is on the pixel's own plane. */
+const INTEGRATE_JITTER_WGSL = `/** The most share of moving rays the four uniform probes round the pixel \`pixel\` hold (\`probeMoving\`): what the pixel's own share may
+ *  reach, read before its probes are picked. */
+fn spNearMoving(pixel:vec2u)->f32{
+ let full=max(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x)),vec2f(0.0));
+ let edge=sp.grid.xy-vec2u(1u);
+ let tile=min(vec2u(full/f32(sp.size.z)),max(sp.grid.xy,vec2u(2u))-vec2u(2u));
+ let a=max(probeMoving[spIndexOf(tile)],probeMoving[spIndexOf(min(tile+vec2u(1u,0u),edge))]);
+ return max(a,max(probeMoving[spIndexOf(min(tile+vec2u(0u,1u),edge))],probeMoving[spIndexOf(min(tile+vec2u(1u,1u),edge))]));
+}
+/** The offset the pixel reads its probes from: the noise's jitter, kept where the jittered pixel is on the pixel's own plane. The jitter
+ *  blurs the probes' footprints into each other over the images a history averages: where the fast update cuts that history (#1598) it
+ *  is so much noise — a grain over the road round a moving car, its images too few to average it —, and gives way as far as the fast
+ *  update may run there (\`spFastAmount\` of the share its probes may hold, \`spNearMoving\`, over its most): none at its most. A pixel no
+ *  moving probe stands round is jittered as before, bit for bit. */
 fn spJitterOffset(pixel:vec2u,s:SpSurface,depth:f32)->vec2f{
  if(sp.spatial.z<=0.0){return vec2f(0.0);}
- let width=sp.spatial.z*mix(1.0,0.5,saturate((depth-5.0)/5.0));
+ let kept=1.0-saturate(spFastAmount(spNearMoving(pixel))/max(sp.motion.z,1e-6));
+ if(kept<=0.0){return vec2f(0.0);}
+ let width=sp.spatial.z*mix(1.0,0.5,saturate((depth-5.0)/5.0))*kept;
  let jitter=(blueNoiseVec2(pixel,sp.frames.y)*2.0-vec2f(1.0))*f32(sp.size.z)*width;
  let jittered=clamp(vec2f(pixel)+jitter,vec2f(0.0),vec2f(sp.size.xy)-vec2f(1.0));
  // The point is at the jittered position itself, at the depth of the texel it falls in, not at the centre of that texel.
@@ -625,27 +639,27 @@ fn spProbesSpread(picked:SpPicked,N:vec3f)->vec2f{
  return vec2f(mean,max(dot(picked.weights,y*y)-mean*mean,0.0));
 }
 /** Whether a pixel reads the four probes \`picked\` where the stochastic interpolation would draw one: where the fast update cuts
- *  its history (the share of the four's rays that move, by their weights, past the fifth the fast update takes for nothing) and the four
- *  disagree (their luminance along the normal spread past \`SP_PROBES_DISAGREE\` of its mean, by their weights: \`spread\`, \`spProbesSpread\`). */
-fn spReadsFour(picked:SpPicked,spread:vec2f)->bool{
+ *  its history (\`spFastAmount\` of the share of the four's rays that move, by their weights), whatever they give. The draw is noise a
+ *  history averages: where the fast update cuts it, four probes that agree within an eighth (#1598) drew a grain of that eighth over
+ *  the road round a moving car, as two that disagree drew a speckle of either. */
+fn spReadsFour(picked:SpPicked)->bool{
  var places=picked.atlas;
  var moving=0.0;
  for(var corner=0u;corner<4u;corner++){
   if(picked.weights[corner]>0.0){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
  }
- if(sp.motion.z<=0.0||saturate(moving*sp.motion.y)<=0.2){return false;}
- return spread.y>spread.x*spread.x*SP_PROBES_DISAGREE*SP_PROBES_DISAGREE;
+ return spFastAmount(moving)>0.0;
 }
 fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
  let depth=spDepthOf(s.P);
  var picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
  if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u,0.0);}
  // The stochastic interpolation draws one probe of the four, which the history averages over its images; where the fast update cuts the
- // history and the four disagree the draw's noise would show at a half — a speckle of dark and light probes along every border under a
- // moving car —: there the four are read.
+ // history the draw's noise would show — a speckle of dark and light probes along every border under a moving car, a grain where they
+ // agree —: there the four are read.
  // The four's spread is the noise of what the pixel reads, which the temporal pass weighs a change of its light against.
  let spread=spProbesSpread(picked,s.N);
- if(spFlag(SP_FLAG_STOCHASTIC)&&!spReadsFour(picked,spread)){picked=spPickOne(picked,pixel);}
+ if(spFlag(SP_FLAG_STOCHASTIC)&&!spReadsFour(picked)){picked=spPickOne(picked,pixel);}
  var places=picked.atlas;
  var moving=0.0;
  for(var corner=0u;corner<4u;corner++){
@@ -678,8 +692,9 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  * Only a pixel no probe round it on a lit surface stands for reads nothing (its alpha is zero: the temporal pass leans on its
  * history). With the stochastic interpolation one probe of the four is drawn by
  * the pixel's blue noise, weighed whole (`spPickOne`), the history averaging the draws over its images; where the fast update cuts that
- * history and the four disagree (`spReadsFour`: their luminance along the normal, `spProbeLuminance`, spread past an eighth of its mean)
- * the four are read: drawn there, a pixel between the dark probes under a moving car and the lit ones round it showed either, at a half. The
+ * history (`spReadsFour`) the four are read: drawn there, a pixel between the dark probes under a moving car and the lit ones round it
+ * showed either, at a half, and four that agree a grain. There the jitter of the point the pixel reads its probes from gives way too
+ * (`spJitterOffset`). The
  * four's luminance along the normal is read at every pixel (`spProbesSpread`): their relative deviation is the noise of what the pixel reads,
  * left beside its light for the temporal pass (`noise`). The alpha of a pixel that reads probes is the share of the light that moves (`probeMoving` of
  * the probes it reads, by their weights), a four-thousandth at least. The light, the rough specular and the back leave it as the

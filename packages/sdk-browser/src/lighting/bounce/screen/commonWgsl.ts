@@ -73,6 +73,12 @@ const SP_PLACES = wgslBlock(
   'SP_PLACES',
   [hammersley16, rand3dPcg16],
   `fn spFlag(bit:u32)->bool{return (sp.mode.z&bit)!=0u;}
+/** THE FAST UPDATE's amount for a light the share \`moving\` of which moves (\`sp.motion.y\` its inverse fraction): the amount a pixel's
+ *  history gives way by, a fifth of the share for nothing, up to \`sp.motion.z\` (the temporal pass); none where nothing moves. */
+fn spFastAmount(moving:f32)->f32{
+ let share=saturate(moving*sp.motion.y);
+ return saturate(min((share-0.2)/0.8,sp.motion.z));
+}
 /** The jitter of the tile's uniform probe at jitter \`index\`: a Hammersley point of the tile's side. */
 fn spTileJitter(index:u32)->vec2u{
  return vec2u(hammersley16(index%SP_TILE_JITTERS,SP_TILE_JITTERS,vec2u(0u))*f32(sp.size.z));
