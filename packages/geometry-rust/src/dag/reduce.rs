@@ -6,7 +6,7 @@
 //! edges it shares with other groups. The simplifier (`simplify/region/collapse.rs`) locks no
 //! texture seam nor hard edge: the vertices of a position stay apart as long as their attributes
 //! differ, each wedge solving its own at the merged position, the seam held by its edge quadric.
-use super::border::Border;
+use super::border::{cut_clusters, Border};
 use super::solved::attempt;
 use super::*;
 
@@ -44,13 +44,23 @@ pub(super) fn reduce_group(
         source_rank = source_rank.min(child.source_rank);
         child_triangles += child.triangles();
     }
-    // A level halves its triangles: the parents are the children's triangles over two full
-    // clusters, rounded up.
-    let parents = child_triangles.div_ceil(DAG_CLUSTER_TRIANGLES * 2);
     let mut own: WordMap<u32, u32> = WordMap::default();
     let corners: Vec<u32> = (children.iter().flat_map(|c| c.indices.iter()))
         .map(|&v| *own.entry(input.exact[v as usize]).or_insert(v))
         .collect();
+    // A level halves its triangles: the parents are the children's triangles over two full
+    // clusters, rounded up. The only group of its level makes as many as the border a cut made of
+    // the mesh fills where it fills more (`border::cut_clusters`), one fewer than its children at
+    // most, so it still reduces: no two of that border's positions merge at the DAG's top while
+    // the group can hold them (the level ends the DAG where it cannot, `levels.rs`).
+    let halved = child_triangles.div_ceil(DAG_CLUSTER_TRIANGLES * 2);
+    let parents = match input.alone {
+        true => {
+            let holding = cut_clusters(input.cut, input.positions, corners.iter().copied());
+            halved.max(holding.min(children.len().saturating_sub(1)))
+        }
+        false => halved,
+    };
     // The area each child measures of its own triangles, summed: the region's frame.
     let area = clusters_area(input.positions, children.iter().copied());
     let border = {

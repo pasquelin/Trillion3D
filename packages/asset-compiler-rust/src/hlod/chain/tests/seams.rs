@@ -7,17 +7,13 @@ use super::*;
 use std::collections::BTreeMap;
 use trillion3d_geometry::testing::{on_line, tile};
 
-/// The triangles beside its border a level needs to keep every position of it: a triangulation of
-/// a border's `b` positions alone holds `b - 2`, and the solves place a few more.
-const ROOM: usize = 32;
-
 // Behaviour: under the simple form, the actors of two HLOD 0 cells side by side, one tile each,
-// use at every level of their DAGs whose triangles can hold their border every vertex of the row
-// the tiles meet along, at its position bit for bit — the heights equal on both sides —, and at
-// every level no position off that row: no crack opens between the cells, whatever level each
-// actor draws. Their triangles per level are printed (`--nocapture`). Mutant: the actor's DAG
-// leaving the border a cut made free (`cut_border: false` in `builds.rs`) thins the row on each
-// side alone from the actor's first level, and this fails.
+// use at every level of their DAGs, the roots too, every vertex of the row the tiles meet along,
+// at its position bit for bit — the heights equal on both sides —, and no position off it: no
+// crack opens between the cells, whatever level each actor draws. Their triangles per level are
+// printed (`--nocapture`). Mutant: the actor's DAG leaving the border a cut made free
+// (`cut_border: false` in `builds.rs`) thins the row on each side alone from the actor's first
+// level, and this fails.
 #[test]
 fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
     let (n, size) = (16, 12.0);
@@ -50,7 +46,6 @@ fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
     })
     .expect("the world");
     assert!(failures.is_empty(), "{failures:?}");
-    let border = 4 * n;
     for cell in 0..2 {
         // Per level of the actor of HLOD 0 cell `cell`: its triangles and the corners it draws.
         let mut levels: BTreeMap<usize, (usize, Vec<u32>)> = BTreeMap::new();
@@ -61,7 +56,6 @@ fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
                 level.1.extend(&cluster.indices);
             }
         }
-        let mut held = 0;
         for (&level, (triangles, corners)) in &levels {
             let on = on_line(&world.positions, corners, size);
             println!(
@@ -69,19 +63,13 @@ fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
                 on.len(),
                 row.len(),
             );
-            assert!(
-                on.is_subset(&row),
-                "cell {cell}, level {level}: a position off the row"
-            );
-            if *triangles >= border + ROOM {
-                assert_eq!(on, row, "cell {cell}, level {level}: {triangles} triangles");
-                held += usize::from(level > 0);
-            }
+            assert_eq!(on, row, "cell {cell}, level {level}: {triangles} triangles");
         }
         let counts: Vec<(usize, usize)> = levels.iter().map(|(&l, &(t, _))| (l, t)).collect();
+        let coarser = levels.keys().any(|&level| level > 0);
         assert!(
-            held >= 1,
-            "cell {cell}: no level above 0 holds its border: {counts:?}"
+            coarser,
+            "cell {cell}: a level the actor's DAG made: {counts:?}"
         );
     }
 }
