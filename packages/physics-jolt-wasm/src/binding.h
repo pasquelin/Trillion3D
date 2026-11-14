@@ -276,6 +276,10 @@ void noteRagdollHit(uint32_t index, JPH::Vec3 impulse, bool struckByBody = false
 /// whose filter is `by` — its channel one of the ragdoll's `struckBy` (RAGDOLL_COLLISION): what a
 /// blow on it is noted for. Read during the step, from any thread: nothing written.
 bool ragdollReacts(uint32_t index, JPH::ObjectLayer by);
+/// The mass of the ragdoll's part in slot `index` and of all that hangs from it, kg, as simulated —
+/// what its reflexes weigh a blow on it against (`noteRagdollHit`); 0 for a slot of no ragdoll's
+/// part. Read during the step, from any thread: nothing written.
+float ragdollStruckMass(uint32_t index);
 /// Whether slot `index` is a part of a ragdoll whose acts read the water (`noteRagdollWater`): one
 /// asked none is borne up by the water alone, nothing of it noted.
 bool ragdollReadsWater(uint32_t index);

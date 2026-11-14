@@ -91,6 +91,17 @@ bool struckPart(uint32_t part, uint32_t by, const Body &striking) {
   return ragdollReacts(part & INDEX_MASK, striking.GetObjectLayer());
 }
 
+/// How much harder than Jolt's estimate — the struck part met alone, at its own mass — the blow of
+/// `striking` on ragdoll part `struck` (engine id `part`) is, its reflexes weighing it against the
+/// part and all that hangs from it (`ragdollStruckMass`): the estimate's reduced mass of the two
+/// bodies, the struck one's mass that whole's, the striker's its own — a kinematic one none to
+/// spare. The same mass basis on both sides of the hit's measure (`noteRagdollHit`).
+float subtreeBlow(const Body &struck, const Body &striking, uint32_t part) {
+  float own = struck.GetMotionProperties()->GetInverseMass(), whole = ragdollStruckMass(part & INDEX_MASK);
+  float other = striking.IsDynamic() ? striking.GetMotionProperties()->GetInverseMass() : 0.0f;
+  return own > 0 && whole > 0 ? (other + own) / (other + 1 / whole) : 1.0f;
+}
+
 /// Keeps the blow `push` (N·s, world) body `by`, coming into it at `striker` m/s along it, gave
 /// ragdoll part `part`, noted once `Update` is done (`replayContacts`).
 void deferStrike(uint32_t part, uint32_t by, Vec3 push, float striker) {
@@ -133,8 +144,8 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
   // The normal moves body 2 out of the contact: it takes the impulse along it, body 1 against it —
   // each struck at the speed the other comes into it there along that way, read before the solver.
   Vec3 normal = manifold.mWorldSpaceNormal, push = normal * impulse;
-  if (strikesA) deferStrike(ia, ib, -push, -b.GetPointVelocity(point).Dot(normal));
-  if (strikesB) deferStrike(ib, ia, push, a.GetPointVelocity(point).Dot(normal));
+  if (strikesA) deferStrike(ia, ib, -push * subtreeBlow(a, b, ia), -b.GetPointVelocity(point).Dot(normal));
+  if (strikesB) deferStrike(ib, ia, push * subtreeBlow(b, a, ib), a.GetPointVelocity(point).Dot(normal));
 }
 
 ValidateResult Listener::OnContactValidate(const Body &a, const Body &b, RVec3Arg,
