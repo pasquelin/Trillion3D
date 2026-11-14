@@ -63,7 +63,13 @@ const motion = (hit: number, scene: Scene = {}) => {
     Math.floor(((1 - H[1] - jy) / 2) * SIZE[1]),
   ]
   return shaderRun<{
-    temporalHitMotion: (coord: number[], P: number[], V: number[], N: number[], hit: number) => Motion
+    temporalHitMotion: (
+      coord: number[],
+      P: number[],
+      V: number[],
+      N: number[],
+      hit: number,
+    ) => Motion
   }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalHitMotion'], {
     REFLECTION_LAYER: scene.layer ?? 0,
     reflectionView: {
@@ -171,7 +177,11 @@ test('on the front surface, where no see-through surface moves by itself though 
 test('on an image where nothing moves by itself every hit moved by the camera alone: known still, no vector read', () => {
   // The hit's pixel says it moves (a vector of its own): the image's word says nothing does, and wins — no vector is read.
   const moving = { words: [codec.encodeOwnVector([0.02, 0.01], true), 0, 0, 0] }
-  assert.deepEqual([motion(0.25, moving).known, motion(0.25, moving).moves], [true, true], 'read where movers may move')
+  assert.deepEqual(
+    [motion(0.25, moving).known, motion(0.25, moving).moves],
+    [true, true],
+    'read where movers may move',
+  )
   const alone = motion(0.25, { ...moving, noMovers: true })
   assert.deepEqual([alone.known, alone.moves], [true, false])
   near(alone.shift, [0, 0, 0], 'unshifted')

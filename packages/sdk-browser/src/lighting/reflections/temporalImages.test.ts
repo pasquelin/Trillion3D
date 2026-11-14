@@ -27,8 +27,28 @@ const MIRROR = 10
  *  this one: no parallax, the image read where its mirror is. */
 function lastView(moved: boolean, straight = false) {
   const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, straight ? 0 : 1 / 160, 0, -1, 0, bx, 1 - 10.5 / 16, MIRROR, 1]
-  return { radianceViewProj: new Mat(m), radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]) }
+  const m = [
+    0.25,
+    0,
+    0,
+    0,
+    0,
+    0.25,
+    0,
+    0,
+    straight ? 0 : 1 / 160,
+    0,
+    -1,
+    0,
+    bx,
+    1 - 10.5 / 16,
+    MIRROR,
+    1,
+  ]
+  return {
+    radianceViewProj: new Mat(m),
+    radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]),
+  }
 }
 
 /** A history texel as the stand-ins tell it: its light (in red), whether it holds, its moment, its count, its depth. */
@@ -69,7 +89,15 @@ const unit = (a: number[]) => a.map((v) => v / Math.hypot(...a))
 function stored(rough: number, hit: number, surface: number, run: Run = {}) {
   const { moved = false, known = true, shift = [0, 0, 0], loads = [] } = run
   const { missing = () => false, occluded = () => false, straight = false, bias = 0 } = run
-  const { nearer = 0.5, still = false, reads = [], facing = 1, turn = 0, high = 0.6, ownDepth = 0 } = run
+  const {
+    nearer = 0.5,
+    still = false,
+    reads = [],
+    facing = 1,
+    turn = 0,
+    high = 0.6,
+    ownDepth = 0,
+  } = run
   const HISTORY = {}
   const texel = ([x]: number[]): Texel => [
     x! <= 18 ? hit : surface,
@@ -100,7 +128,8 @@ function stored(rough: number, hit: number, surface: number, run: Run = {}) {
     // The mirror, the plane z = 0, a pixel 10 cm across, its point at (20, 10) the origin; its lobe's normal `N` there, turning by
     // `turn` a pixel away.
     surfacePointAt: (_: number, at: number[]) => (
-      neighbour(at), [(at[0]! - 20) / 10, (at[1]! - 10) / 10, 0]
+      neighbour(at),
+      [(at[0]! - 20) / 10, (at[1]! - 10) / 10, 0]
     ),
     surfaceTopRawAt: (at: number[]) => (
       neighbour(at),
@@ -293,5 +322,9 @@ test('a mirror’s history is held within the least and the most of the 3 × 3 r
 
 test('a mirror that moved by itself in depth holds its hit’s texels to its plane where the last image held it: its own step moves what is expected', () => {
   // The mirror a unit of depth nearer since the last image, every texel holding it at 9: the hit's kept, at the centre, 0.5.
-  near(stored(0.02, 0.5, 0.9, { ownDepth: 1, nearer: 0.9, occluded: () => true }).light[0]!, 0.5, 'its step')
+  near(
+    stored(0.02, 0.5, 0.9, { ownDepth: 1, nearer: 0.9, occluded: () => true }).light[0]!,
+    0.5,
+    'its step',
+  )
 })

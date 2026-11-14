@@ -37,33 +37,38 @@ interface Run {
 
 /** What the pixel writes, a resolve that gave it nothing (its lobe traces no ray this image), and the history texels it loaded. */
 function written(run: Run = {}) {
-  const { moved = false, own = false, reflects = true, traced = true, layer = 0, movers = true } = run
+  const {
+    moved = false,
+    own = false,
+    reflects = true,
+    traced = true,
+    layer = 0,
+    movers = true,
+  } = run
   const word = (movers ? 0 : 2) | (run.layersStill ? 4 : 0)
   const HISTORY = {}
   const loads: number[][] = []
-  const out = shaderRun<{ temporalPixel: (coord: number[], local: number[], layer: number) => number[] }>(
-    wgslModule(REFLECTION_TEMPORAL_WGSL),
-    ['temporalPixel'],
-    {
-      reflectionView: {
-        traced: [traced ? 1 : 0, 0, 0, 0],
-        temporal: [0, 0, 0, word],
-        radiance: [...SIZE, 0, 0],
-        jitter: [0, 0, 0, 0],
-        radianceViewProj: lastView(moved),
-      },
-      reflectionDone: () => true,
-      temporalShare: () => [0, 0, 0, 0],
-      surfaceFlagsAt: () => 0,
-      surfaceReflects: () => reflects,
-      temporalVectorsAt: () => [own ? 1 : 0, 0, 0, 0],
-      hasOwnMotion: (word: number) => word !== 0,
-      surfacePointAt: () => [0, 0, 0],
-      historyIn: HISTORY,
-      textureLoad: (texture: object, at: number[]) =>
-        texture === HISTORY ? (loads.push([at[0]!, at[1]!]), TEXEL) : NONE,
+  const out = shaderRun<{
+    temporalPixel: (coord: number[], local: number[], layer: number) => number[]
+  }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalPixel'], {
+    reflectionView: {
+      traced: [traced ? 1 : 0, 0, 0, 0],
+      temporal: [0, 0, 0, word],
+      radiance: [...SIZE, 0, 0],
+      jitter: [0, 0, 0, 0],
+      radianceViewProj: lastView(moved),
     },
-  ).temporalPixel([20, 10], [0, 0], layer)
+    reflectionDone: () => true,
+    temporalShare: () => [0, 0, 0, 0],
+    surfaceFlagsAt: () => 0,
+    surfaceReflects: () => reflects,
+    temporalVectorsAt: () => [own ? 1 : 0, 0, 0, 0],
+    hasOwnMotion: (word: number) => word !== 0,
+    surfacePointAt: () => [0, 0, 0],
+    historyIn: HISTORY,
+    textureLoad: (texture: object, at: number[]) =>
+      texture === HISTORY ? (loads.push([at[0]!, at[1]!]), TEXEL) : NONE,
+  }).temporalPixel([20, 10], [0, 0], layer)
   return { out: Array.from(out), loads }
 }
 
@@ -74,7 +79,12 @@ test('a reflecting pixel that traces nothing this image hands on, at rest, the h
 })
 
 test('in motion, on a surface that moves by itself, on a pixel that reflects nothing or where no history is read, it writes none, as before', () => {
-  for (const run of [{ moved: true }, { own: true }, { reflects: false }, { traced: false }] as Run[]) {
+  for (const run of [
+    { moved: true },
+    { own: true },
+    { reflects: false },
+    { traced: false },
+  ] as Run[]) {
     const none = written(run)
     assert.deepEqual(none.out, NONE, JSON.stringify(run))
     assert.deepEqual(none.loads, [], JSON.stringify(run))
