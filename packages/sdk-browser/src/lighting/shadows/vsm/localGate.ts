@@ -19,7 +19,8 @@ import {
   shadowResolutionScaleOf,
   spotConesInto,
 } from '../../../../../sdk-core/src/scene/light/fields.ts'
-import { length3, NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
 import { VSM_UNIT_PER_CM } from './constants.ts'
 
 /** The fade below which a light takes no shadow: 1/256. */
@@ -122,9 +123,9 @@ export function writeLocalShadowResolution(
   const dx = cx - view.eye[0],
     dy = cy - view.eye[1],
     dz = cz - view.eye[2]
-  // `length3`'s rule, its square summed here: the far branch alone goes through the call.
+  // `length3`'s rule, its square summed here: the far branch alone goes through a call, `hypot3`'s, the square not summed again.
   const sq = dx * dx + dy * dy + dz * dz
-  const distance = sq < NORMAL_SQUARES || sq === Infinity ? +length3(dx, dy, dz) : Math.sqrt(sq)
+  const distance = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(dx, dy, dz) : Math.sqrt(sq)
   const half = Math.max(
     view.width * 0.5 * view.projection[0],
     view.height * 0.5 * view.projection[5],

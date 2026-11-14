@@ -1,4 +1,5 @@
-import { length3, NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { DFSH_PLANES } from './layout.ts'
 
@@ -85,7 +86,7 @@ function normalise(v: Float64Array) {
     y = v[1],
     z = v[2]
   const sq = x * x + y * y + z * z
-  const length = sq < NORMAL_SQUARES || sq === Infinity ? +length3(x, y, z) : Math.sqrt(sq)
+  const length = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(x, y, z) : Math.sqrt(sq)
   const s = 1 / (length || 1)
   v[0] = x * s
   v[1] = y * s
@@ -238,7 +239,7 @@ function extrudeSilhouette(planes: number) {
       uy = U[1],
       uz = U[2]
     const sq = ux * ux + uy * uy + uz * uz
-    const reach = sq < NORMAL_SQUARES || sq === Infinity ? +length3(ux, uy, uz) : Math.sqrt(sq)
+    const reach = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(ux, uy, uz) : Math.sqrt(sq)
     for (let k = 0; k < 3; k++) EDGE[k] = first[k] + LIGHT[k] * reach
     facingAway(RIGHT, sub(U, second, first), sub(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
