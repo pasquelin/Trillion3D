@@ -21,11 +21,8 @@ import { SURFACE_F0_WGSL, specularOfFlags } from '../../materials/surface/surfac
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../direct/environmentBrdfWgsl.ts'
-import {
-  CLOSURE_READ_WGSL,
-  LIGHTING_ONLY_BRIGHTNESS,
-  VIEW_BINDING_WGSL,
-} from '../deferred/litSurfaceWgsl.ts'
+import { LIT_VIEW_WGSL } from '../direct/litViewWgsl.ts'
+import { CLOSURE_READ_WGSL, VIEW_BINDING_WGSL } from '../deferred/litSurfaceWgsl.ts'
 import { SAMPLED_BINDINGS } from './bindings.ts'
 import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
 
@@ -91,21 +88,21 @@ fn pickedNormalLayer(coord:vec2i)->u32{
 /** The pick, the view, and the slice of any closure. `closurePixel` is the pixel the sampling weighs, set by `closureStatements`. */
 export const SAMPLED_CLOSURE_WGSL = wgslBlock(
   'SAMPLED_CLOSURE_WGSL',
-  [CLOSURE_PICK_WGSL, VIEW_BINDING_WGSL, SURFACE_F0_WGSL, specularOfFlags],
+  [CLOSURE_PICK_WGSL, VIEW_BINDING_WGSL, SURFACE_F0_WGSL, specularOfFlags, LIT_VIEW_WGSL],
   `var<private> closurePixel:vec2i=vec2i(0);
-/** The specular of closure closure of the pixel, its own (the lighting view's none, as the first closure's). */
+/** The specular of closure closure of the pixel, its own (the lighting view's none, as the first closure's: 'litViewSpecular'). */
 fn closureSpecularAt(coord:vec2i,closure:u32)->f32{
- return select(specularOfFlags(closureFlagsAt(coord,closure)),0.0,u32(view.views.x)==3u);
+ return litViewSpecular(u32(view.views.x),specularOfFlags(closureFlagsAt(coord,closure)));
 }
-/** What a closure past the first is lit from: its base colour and metalness, its normal and roughness, the unit normal and the colour (the lighting view's, a fixed grey). */
+/** What a closure past the first is lit from: its base colour and metalness, its normal and roughness, the unit normal and the colour (the lighting view's, a fixed grey of no metal: 'litViewSurface'). */
 struct ClosureSlice{base:vec4f,normal:vec4f,N:vec3f,albedo:vec3f}
 fn closureSlice(coord:vec2i,closure:u32)->ClosureSlice{
  let slice=closureColourLayer(closure);
  var base=textureLoad(colours,coord,slice,0);
  let normal=textureLoad(colours,coord,slice+1u,0);
- let lightingOnly=u32(view.views.x)==3u;
- if(lightingOnly){base.a=0.0;}
- return ClosureSlice(base,normal,normalize(normal.xyz),select(base.rgb,vec3f(${LIGHTING_ONLY_BRIGHTNESS}),lightingOnly));
+ let viewedSurface=litViewSurface(u32(view.views.x),base.rgb,base.a);
+ base.a=viewedSurface.w;
+ return ClosureSlice(base,normal,normalize(normal.xyz),viewedSurface.rgb);
 }`,
 )
 
@@ -130,7 +127,7 @@ export const closureStateWgsl = (lobes: boolean) =>
   let normal=textureLoad(colours,coord,layer+1u,0);
   let texel=select(textureLoad(physicalLobes,coord),closureLobesTexel(coord,closure),closure>0u);
   lobesAt(texel,1.0,N,V,normal.a);
-  setLobeBase(base.rgb,select(base.a,0.0,u32(view.views.x)==3u),normal.a);
+  setLobeBase(base.rgb,litViewSurface(u32(view.views.x),base.rgb,base.a).w,normal.a);
  }`
      : ''
  }

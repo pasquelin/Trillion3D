@@ -32,6 +32,7 @@ import {
   closureTail,
   CLOSURE_READ_WGSL,
   litPixelStatements,
+  type LitPixelCut,
 } from './litSurfaceWgsl.ts'
 import { FURNACE_WGSL, furnaceCoatWgsl, furnaceEntries } from './furnaceWgsl.ts'
 import { TILE_VERTEX_WGSL } from './tilePass.ts'
@@ -296,7 +297,7 @@ export function sunPassWgsl(key: ContractKey, tileClass: TileClass, furnace = fa
  * (`LIT_VIEWS`) draws the tiles of every class with: it sums every light of the cell, the directional
  * ones too, as a shadow catcher reads them (`MODEL_FLAG.shadow`, `CATCHER_SHADOWED`) and shows the
  * share of their light the shadows let through, white
- * where no shadowed light reaches.
+ * where no shadowed light reaches (`litViewVisibility`, the translucent layers' rule too).
  */
 const SAMPLED_LIGHT_BINDING_WGSL = wgslBlock(
   'SAMPLED_LIGHT_BINDING_WGSL',
@@ -367,23 +368,21 @@ export function localPassWgsl(
             (light) => `\n return ${resultFrom(data, light)};`,
           )}`
     }
-}${
-      visibility && data
-        ? `
+}${visibility && data ? toonMainText(cut) : ''}${visibility ? visibilityMainText(cut) : ''}`,
+  )
+}
+
+/** The entry `toonMain` of the local lights' pass of the class `cut` (`localPassWgsl`): the toon data read, the ramp applied once. */
+const toonMainText = (cut: LitPixelCut) => `
 @fragment fn toonMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{${litPixelStatements(cut)}
  if(pixelModelId!=${PIXEL_MODEL.toon}u){discard;}
  return vec4f(toonApplyDiffuse(textureLoad(toonData0,coord,0).rgb,textureLoad(toonData1,coord,0).rg),0.0);
 }`
-        : ''
-    }${
-      visibility
-        ? `
+
+/** The entry `visibilityMain` of the local lights' pass of the class `cut` (`localPassWgsl`): the shadows' view of the cell's lights. */
+const visibilityMainText = (cut: LitPixelCut) => `
 @fragment fn visibilityMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{${litPixelStatements(cut)}
  surfaceModel=${MODEL_FLAG.shadow}u;${PIXEL_CELL}
  let seen=sliceLighting(albedo,base.a,normal.a,N,V,P,screenOcclusionAt(coord),cell);
- return vec4f(vec3f(select(1.0,seen.x/seen.y,seen.y>0.0)),0.0);
+ return vec4f(litViewVisibility(seen),0.0);
 }`
-        : ''
-    }`,
-  )
-}
