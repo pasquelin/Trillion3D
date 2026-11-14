@@ -21,9 +21,11 @@ import type { ScaleControl } from './scale/scaleControl.ts'
 import { NO_TIMING } from './scale/dynamicResolution.ts'
 import {
   createQueue,
+  inFlight,
   periodAt,
   PRESENT_MS,
   put,
+  RECENT,
   run,
   shotOf,
   showAll,
@@ -33,8 +35,6 @@ import {
 
 /** The side of the images the loop draws, texels. */
 const SIDE = 4
-/** The images whose work may still run on the device, scanned back from the last drawn. */
-const RECENT = 16
 
 /** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms. */
 export type Load = { gpu: (i: number, t: number) => number; lead: (i: number, t: number) => number }
@@ -241,14 +241,6 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) frame(s, k, ts, now)
   for (const shot of s.handed) shot.end = Math.max(shot.end, clock.busy)
   s.handed.length = 0
-}
-
-/** The loop's images whose work was submitted before `now` ms and still runs. */
-function inFlight(shots: readonly Shot[], now: number) {
-  let n = 0
-  for (let i = shots.length - 1; i >= 0 && i >= shots.length - RECENT; i--)
-    if (shots[i].workAt < now && shots[i].workEnd > now) n++
-  return n
 }
 
 /** A frame drawn at refresh `k`, timestamp `ts`, begun at `now` ms on the main thread. */
