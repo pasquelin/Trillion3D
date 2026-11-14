@@ -46,7 +46,7 @@ struct RagdollPartState {
   JPH::Quat local = JPH::Quat::sIdentity();
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
-  /// The motion type its body was last given (`applyDrive`, a shot's `freeParts`): dynamic as made;
+  /// The motion type its body was last given (`applyDrive`, `freeParts`): dynamic as made;
   /// whether its joint's motors were last switched on (`driveJoint`): off as Jolt makes them.
   JPH::EMotionType motion = JPH::EMotionType::Dynamic;
   bool motors = false;
@@ -259,6 +259,11 @@ inline int rankOfSlot(const Rig &rig, uint32_t slot) {
 void followPose(Rig &rig, float dt);
 /// Applies the rig's drive for a step of `dt` seconds: motion types, motors, holds, kinematic moves.
 void applyDrive(Rig &rig, float dt);
+/// Makes simulated at once the parts of `rig` its drive lets go of — every one limp, those the
+/// animation does not move active —, as the next step would (`applyDrive`): a hit, a push or a
+/// bullet sent with the drive moves them, where a kinematic body takes none. Each is woken; with
+/// `all`, every part is — a shot's reactions drive the whole body from this step on.
+void freeParts(Rig &rig, bool all);
 /// Sets the limits of `part`'s joint on its live constraint: its own, each opened `give` radians,
 /// its frames and its cone's middle kept.
 void setLimits(RagdollPartState &part, float give);
