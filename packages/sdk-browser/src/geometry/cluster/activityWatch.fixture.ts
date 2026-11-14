@@ -1,29 +1,38 @@
 // The waits a request is watched by (`activityWatch.ts`), in the test's hands.
-import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 
-/** The platform's waits (`AbortSignal.timeout`) in the test's hands: `elapse` runs out every wait
- *  armed so far, as their 30 s going by does, then lets what it failed settle; `ends`, the signal
- *  each wait's listener is taken off by, in the order armed. */
+/** The watch's wait, 30 s: Unreal's HTTP waits. */
+const WAIT_MS = 30_000
+
+/** The watches' timers (`setTimeout` of `WAIT_MS`) in the test's hands, every other timer the
+ *  platform's: `elapse` runs every timer armed so far, as their 30 s going by does, then lets what
+ *  it failed settle; `armed`, those pending; `made`, every one armed; `cleared`, those a watch's
+ *  end took off. */
 export function activityWaits(t: TestContext) {
-  const armed: AbortController[] = [],
-    ends: AbortSignal[] = []
-  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
-    assert.equal(ms, 30_000, "Unreal's HTTP waits")
-    const wait = new AbortController(),
-      { signal } = wait,
-      listen = signal.addEventListener.bind(signal)
-    signal.addEventListener = (...[type, listener, options]: Parameters<typeof listen>) => {
-      if (typeof options === 'object' && options.signal) ends.push(options.signal)
-      listen(type, listener, options)
-    }
-    armed.push(wait)
-    return signal
-  })
+  const armed = new Map<object, () => void>(),
+    made: object[] = [],
+    cleared: object[] = []
+  const { setTimeout: platform, clearTimeout: platformClear } = globalThis
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number) => {
+    if (ms !== WAIT_MS) return platform(run, ms)
+    const timer = { unref() {} }
+    armed.set(timer, run)
+    made.push(timer)
+    return timer
+  }) as never)
+  t.mock.method(globalThis, 'clearTimeout', ((timer: unknown) => {
+    if (timer && armed.delete(timer as object)) cleared.push(timer as object)
+    else platformClear(timer as never)
+  }) as never)
   return {
-    ends,
+    armed,
+    made,
+    cleared,
     elapse: async () => {
-      for (const wait of armed.splice(0)) wait.abort(new DOMException('', 'TimeoutError'))
+      for (const [timer, run] of [...armed]) {
+        armed.delete(timer)
+        run()
+      }
       await new Promise((wake) => setImmediate(wake))
     },
   }

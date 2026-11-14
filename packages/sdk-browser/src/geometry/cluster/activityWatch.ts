@@ -1,5 +1,5 @@
 import { followSignal } from '../../../../sdk-core/src/runtime/followSignal.ts'
-import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { later } from '../../frame/scheduling.ts'
 
 /**
  * How long a request may bring nothing — no answer to it, then no byte of its body — before it is
@@ -21,9 +21,10 @@ const failsNothing = () => {}
 /**
  * THE WATCH OF ONE REQUEST (`checked`): its signal follows the caller's and aborts once a whole
  * wait of `HTTP_ACTIVITY_TIMEOUT_MS` brought nothing, with a `TimeoutError` that says so — its
- * body, once watched, fails with it, whatever the fetch under it does with its signal. The waits
- * are the platform's (`AbortSignal.timeout`), no script timer per request, and a byte costs one
- * count. A request given up fails as the network does, so the caller's retries and the
+ * body, once watched, fails with it, whatever the fetch under it does with its signal. One timer
+ * a watch, armed again as a wait ends with a byte come in it, and cleared at the watch's end — a
+ * platform wait (`AbortSignal.timeout`) cannot be, and held the watch's closure 30 s past its
+ * request —; a byte costs one count. A request given up fails as the network does, so the caller's retries and the
  * streamer's failure policy (`../streaming/failures.ts`) take it from there: a page that cannot
  * arrive is refused by name, never waited for without end, a server that answers nothing and one
  * that stops in the middle of a body alike.
@@ -31,36 +32,32 @@ const failsNothing = () => {}
 export function watchActivity(caller: AbortSignal | undefined) {
   const stop = new AbortController()
   const leave = followSignal(stop, caller)
-  // Its end takes its wait's listener off, so no wait is heard once it is over: the platform holds
-  // a wait until it runs out, and the listener would hold the watch, its body and its request as
-  // long. Each wait has its own: a long body's waits pile nothing onto one signal.
-  let armed: AbortController | undefined
+  // Its end clears its timer: nothing holds the watch, its body and its request once it is over.
+  let timer: ReturnType<typeof setTimeout> | undefined,
+    seen = 0
   const watch: Watch = {
     ...{ landed: 0, failBody: failsNothing },
     end() {
       watch.failBody = failsNothing
       leave()
-      armed?.abort(ABANDONED)
+      clearTimeout(timer)
+      timer = undefined
     },
   }
   const wait = () => {
-    const seen = watch.landed
-    const quiet = () => {
-      if (watch.landed !== seen) return wait()
-      const reason = new DOMException(
-        `No byte came for ${HTTP_ACTIVITY_TIMEOUT_MS / 1000} s`,
-        'TimeoutError',
-      )
-      const fail = watch.failBody
-      watch.end()
-      stop.abort(reason)
-      fail(reason)
-    }
-    armed = new AbortController()
-    AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS).addEventListener('abort', quiet, {
-      once: true,
-      signal: armed.signal,
-    })
+    seen = watch.landed
+    timer = later(quiet, HTTP_ACTIVITY_TIMEOUT_MS)
+  }
+  const quiet = () => {
+    if (watch.landed !== seen) return wait()
+    const reason = new DOMException(
+      `No byte came for ${HTTP_ACTIVITY_TIMEOUT_MS / 1000} s`,
+      'TimeoutError',
+    )
+    const fail = watch.failBody
+    watch.end()
+    stop.abort(reason)
+    fail(reason)
   }
   wait()
   return {
