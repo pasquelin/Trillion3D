@@ -1,8 +1,8 @@
-// A capture that takes the slot puts the images the loop owes the canvas on it first, the frame
-// held behind them sent (`captureAside`): while it holds the loop's frames no tick would put them
-// there (`skipsWebgpuFrame`), and the canvas showed the image before them the capture's whole
-// length. On the quad's runtime paced on a 120 Hz display (`slottedQuad`), the slot asked whether an
-// image is owed.
+// A capture that takes the slot puts the image the loop owes the canvas on it first, the frame held
+// behind it sent, that frame's image left for its own slot (`captureAside`, `presentFirstWaiting`):
+// while it holds the loop's frames no tick would put the owed one there (`skipsWebgpuFrame`), and
+// the canvas showed the image before it the capture's whole length. On the quad's runtime paced on
+// a 120 Hz display (`slottedQuad`), the slot asked whether an image is owed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderWebgpuPages } from '../render/render.ts'
@@ -42,7 +42,9 @@ test('a paced frame drawn after a capture’s program landed takes no canvas tex
   assert.equal(tick(4, true).length, 1, 'on the canvas at its slot, refresh 4')
 })
 
-test('a page capture that takes the slot puts the image owed on the canvas, then sends the frame held behind it and puts its image on as well', async () => {
+// One image a task: the held frame's image put on behind the owed one, in the same task, would leave
+// the owed one never seen.
+test('a capture that takes the slot puts the image owed on the canvas and sends the frame held behind it, whose image waits for its own slot: the first tick after the capture puts it on', async () => {
   const { rt, tick, takes } = await slottedQuad(2)
   tick(0, false)
   renderWebgpuPages(rt, awayCamera())
@@ -52,8 +54,10 @@ test('a page capture that takes the slot puts the image owed on the canvas, then
   const sent = rt.run.gpuFramesInFlight
   takes.length = 0
   const capturing = captureColorView(rt, awayCamera(), { width: 16, height: 16 })
-  assert.deepEqual(takes, [sent, sent + 1], 'the owed image, then the held one behind its work')
+  assert.deepEqual(takes, [sent], 'the owed image alone')
   assert.ok(!holdsImage(rt) && !Number.isFinite(rt.run.owed?.due), 'nothing held nor owed')
-  assert.ok(Number.isNaN(rt.run.presentDue))
+  assert.ok(Number.isFinite(rt.run.presentDue), 'the held image due at its slot')
   await capturing
+  assert.deepEqual(tick(2, true), [], 'not on the canvas before its slot')
+  assert.equal(tick(3, true).length, 1, 'on the canvas at its slot, refresh 3')
 })

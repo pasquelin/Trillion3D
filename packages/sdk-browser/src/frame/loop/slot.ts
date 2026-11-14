@@ -91,6 +91,21 @@ export function presentAtSlot(
   rt.views.main.scale.flight.begun = skips ? NaN : at
 }
 
+/**
+ * The first main image waiting for its slot put on the canvas as a capture takes the slot
+ * (`../io/captureAside.ts`): no tick reaches its slot while the capture holds the loop's frames. The
+ * image owed goes, the frame held behind it sent, that frame's image left on its record for its own
+ * slot (`presentDue`), which the first tick after the capture reaches; with none owed, the image
+ * due goes. One image: a second put on the canvas in the same task would leave the first never
+ * seen.
+ */
+export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
+  const { owed } = rt.run
+  if (!owed || !Number.isFinite(owed.due)) return presentAtSlot(rt, Infinity, true, false, false)
+  release(rt, owed)
+  rt.views.main.scale.flight.begun = NaN
+}
+
 /** The owed image put on the canvas, then the frame held for it sent behind it, each whatever the
  *  other threw; both taken off the record first, so that a read the present makes finds nothing
  *  held. On a lost device the held frame is dropped (`dropOwed`). Under the main view's state. */
