@@ -186,6 +186,12 @@ export class RagdollHandle implements Ragdoll {
    *  one of a tick run before, late on a busy worker, says nothing of them. */
   _woken = 0
   _wokenAt = 0
+  /** Counts what it was asked that may wake it (`_woke`). */
+  #wakes = 0
+  /** The mode it held when the page last changed it, what it had asked then (`_asks`, `_woken`)
+   *  and `#wakes` after the change: while no frame wrote it (`_woken` still 2) and nothing else was
+   *  asked, that mode is the module's still. */
+  #left: { mode: RagdollMode; asks: number; woken: number; wakes: number } | null = null
   /** Its parts whose joint is broken, and its parts torn off, a bit a part by its rank, as the
    *  simulation last told (`RagdollPartControl.broken`, `torn`). */
   _broken = 0
@@ -264,8 +270,25 @@ export class RagdollHandle implements Ragdoll {
     this._recover = 0
     this._recovering = false
     if (mode === this.#mode) return
+    const left = this.#left,
+      unsent = left !== null && left.wakes === this.#wakes && this._woken === 2
+    // Set back to the mode no frame has written it out of, nothing else asked since, it asks
+    // nothing: the module holds that mode still, and the same drive sent again would wake its
+    // bodies asleep where they lie — it reads as it was.
+    if (unsent && left.mode === mode) {
+      this.#mode = mode
+      this.#left = null
+      this._asks = left.asks
+      this._woken = left.woken
+      return
+    }
+    const held = unsent
+      ? left
+      : { mode: this.#mode, asks: this._asks, woken: this._woken, wakes: 0 }
     this.#mode = mode
     this._asked()
+    held.wakes = this.#wakes
+    this.#left = held
   }
   get strength() {
     return this.#strength
@@ -595,6 +618,7 @@ export class RagdollHandle implements Ragdoll {
   /** What may wake its body was asked — its drive, an act, a reach, a strike —: sent at the next
    *  frame, and it is settled no more until the simulation answers (`_woken`). */
   _woke() {
+    this.#wakes++
     this._woken = 2
     this._session?.invalidate()
   }

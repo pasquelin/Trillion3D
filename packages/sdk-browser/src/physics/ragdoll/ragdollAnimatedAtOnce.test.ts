@@ -80,6 +80,13 @@ test('given back to the animation, a tick its bodies told late, then taken from 
   assert.deepEqual(told, [], 'nothing told a second time')
 })
 
+test('given back to the animation, asked an act, then taken from it again before a frame sent it: what it asked may wake it, so it is settled no more until the simulation answers (no module)', () => {
+  const { ragdoll } = givenBackLying()
+  ragdoll.act('crouch')
+  ragdoll.mode = 'limp'
+  assert.deepEqual(reads(ragdoll), [false, true, true, false], 'lying, its act not yet answered')
+})
+
 test('a bit its bodies told rising while it was given back is told once, by the tick after it is taken from the animation before a frame sent it (no module)', () => {
   const page = ragdollPage()
   const { ragdoll } = page.place()
