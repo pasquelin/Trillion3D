@@ -150,7 +150,12 @@ segment:
 - the ranking: each pass by its own span, its booked time beside it and flagged as in the table, with
   what it encoded (workgroups, threads, vertices, bound and stored MiB, read from the calls the engine
   makes), its **floor** (its stores at the attachment rate, its threads at the launch rate, its fixed
-  cost; and the ceiling were every bound byte moved), its gain (at most, and at least) and its source;
+  cost; and the ceiling were every bound byte moved), its gain (at most, and at least) and its source.
+  A compute pass that sets several programs is their time together, never one shader's: the steps of
+  a compute run (`ComputeRun`: the temporal pass's, up to nine from the nearest velocity to the resolve)
+  dispatch in one pass timed under its first step's label, and each binding counts once though
+  several steps read it, so its row rules nothing out, explains nothing and says to time the steps
+  apart (`BENCH_SPLIT_DISPATCH=1`) before one is dissected;
 - the machine's limits, measured once per adapter and kept in `~/.trillion3d/machine/` beside the
   bench lock, shared by every checkout (`--recalibrate` measures again, in the first play only; a
   machine measured while the GPU is busy with others serves its run and is not kept): read, write,

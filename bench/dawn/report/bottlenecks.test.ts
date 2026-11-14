@@ -100,6 +100,46 @@ test('an encoding the bench cannot size rules nothing out and explains nothing',
   assert.equal(row.unexplainedMs, 0)
 })
 
+// The temporal pass's steps run in one compute pass (`ComputeRun`), timed under its first step's
+// label: the nearest velocity's row held the whole chain, and the table sent it to one shader.
+test('a compute pass of several programs sizes no shader: nothing ruled out, nothing unexplained, its steps to time apart', () => {
+  const [run] = rankBottlenecks(
+    [pass('temporal dilate velocity', 2.6, { work: { calls: 9, programs: 9, boundBytes: 2e8 } })],
+    machine,
+    {},
+    new Map(),
+  )
+  assert.equal(run.cause, 'unproven')
+  assert.match(run.evidence, /^9 programs in one pass: floor .* against 2\.60 ms for them all/)
+  assert.match(run.evidence, /nothing is ruled out\. Time each apart \(BENCH_SPLIT_DISPATCH=1\)/)
+  assert.doesNotMatch(run.evidence, /ruled out:|Dissect the shader/)
+  assert.equal(run.unexplainedMs, 0)
+  assert.ok(
+    run.gainMs > 2,
+    'its floor, the launches and dispatches of them all, still bounds the gain',
+  )
+  // One program dispatched as often is one shader's time; a render pass of several pipelines is
+  // a pass of draws, not a run of steps.
+  const [one] = rankBottlenecks(
+    [pass('one', 2.6, { work: { calls: 9, programs: 1 } })],
+    machine,
+    {},
+    new Map(),
+  )
+  assert.match(one.evidence, /ruled out: launch, stores, bandwidth\. Dissect the shader\./)
+  assert.ok(one.unexplainedMs > 2)
+  const draws = {
+    ...pass('draws', 2.6),
+    kind: 'render',
+    encoded: { ...emptyWork(), calls: 9, vertices: 9, programs: 9 },
+  } as BenchPass
+  assert.match(rankBottlenecks([draws], machine, {}, new Map())[0].evidence, /Dissect the shader/)
+  // A run file older than the count holds none: read as one program.
+  const older = pass('older', 2.6)
+  delete (older.encoded as Partial<typeof older.encoded>).programs
+  assert.match(rankBottlenecks([older], machine, {}, new Map())[0].evidence, /Dissect the shader/)
+})
+
 test('a render pass pays no dispatch cost in its floor', () => {
   const render = {
     ...pass('draws', 1),
