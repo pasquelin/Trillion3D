@@ -363,10 +363,16 @@ std::array<int, 2> partsOf(const Rig &rig, const Act &act) {
 /// The first rope of pull `kind`: its part's, its twin's the next.
 int ropeOf(uint32_t kind) { return kind == ACT_YANK ? 0 : kind == ACT_DRAG ? 2 : 4; }
 
-/// Takes rope `n` out, and what it was reeled to with it — `kept`, that length is the rope's tied
-/// again in its place (`reel`).
+/// Takes rope `n` out, and what it was reeled to with it — `kept`, that length, where it was tied
+/// on its part and the impulse it bore at its last step are the rope's tied again in its place
+/// (`reel`).
 void dropRope(Acts &a, int n, bool kept = false) {
   if (!kept) a.ropeLength[n] = -1;
+  else if (a.rope[n]) {
+    const auto &rope = static_cast<const DistanceConstraint &>(*a.rope[n]);
+    a.ropeTie[n] = rope.GetConstraintToBody2Matrix().GetTranslation();
+    a.ropeBore[n] = std::abs(rope.GetTotalLambdaPosition());
+  }
   untie(a.rope[n]);
 }
 
@@ -391,12 +397,13 @@ Vec3 tieOf(const Rig &rig, int on) {
 /// each made, from where it is tied on its part (`tieOf`), to the act's point — far along its way;
 /// a lift with neither, `pull.lift` above `up` —, its end tied where that point stands to the body
 /// the act is about — it follows that body, and that body feels its pull — else to the world, as
-/// long as from tie to end, or as it was reeled to when tied again in its place (`startAct`); a
-/// spring of `pull.hertz` critically damped, as the whole body's mass on it has it — whatever part
-/// it is tied to —; then shortened at its speed while it bears less than its most (`pull.force`),
-/// slowing to a stop over the last `pull.ease` of that most — what it bears its joint's pull at the
-/// last step, or, tied again at this one, its spring's stretched from its length to where its ends
-/// stand.
+/// long as from tie to end; tied again in its place (`startAct`), the same rope with its end moved:
+/// tied where it was on its part, as it was reeled to. A spring of `pull.hertz` critically damped,
+/// as the whole body's mass on it has it — whatever part it is tied to —; then shortened at its
+/// speed while it bears less than its most (`pull.force`), slowing to a stop over the last
+/// `pull.ease` of that most — what it bears its joint's pull at the last step, the rope's it was
+/// tied again from once more. Its spring stretched is no measure of that pull: a part following
+/// its rope draws its damping, a stretch that pulls on nothing.
 void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
@@ -410,20 +417,24 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
     BodyID id = rig.ragdoll->GetBodyID(on);
     float bore = -1;
     if (!a.rope[n]) {
-      // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
-      Vec3 tie = tieOf(rig, on), way = act.at.NormalizedOr(Vec3::sZero()), end = tie + way * WAY_FAR;
-      if (kind == ACT_LIFT && way.IsNearZero()) end = tie + up * rig.tuned[TUNE_PULL_LIFT];
       const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
       Body *body = locks.TryGetBody(id);
-      if (!body || (pointed(act) ? !pointOf(act, end) : end == tie)) continue;
+      if (!body) continue;
+      // Tied again in its place, it is tied where it was on its part, and bears what it bore.
+      bool again = a.ropeLength[n] >= 0;
+      Vec3 tie = again ? Vec3(body->GetCenterOfMassTransform() * RVec3(a.ropeTie[n])) : tieOf(rig, on);
+      // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
+      Vec3 way = act.at.NormalizedOr(Vec3::sZero()), end = tie + way * WAY_FAR;
+      if (kind == ACT_LIFT && way.IsNearZero()) end = tie + up * rig.tuned[TUNE_PULL_LIFT];
+      if (pointed(act) ? !pointOf(act, end) : end == tie) continue;
       Body *holder = act.body.IsInvalid() ? &Body::sFixedToWorld : locks.TryGetBody(act.body);
       if (!holder) continue;
       float made = (end - tie).Length();
-      a.ropeLength[n] = a.ropeLength[n] >= 0 ? std::min(a.ropeLength[n], made) : made;
+      a.ropeLength[n] = again ? std::min(a.ropeLength[n], made) : made;
+      bore = again ? a.ropeBore[n] / dt : 0.0f;
       // Its spring is the whole body's on it: sized by the part it is tied to — a hand, a few
       // hundred grams —, a hanging body would stretch it by half a metre.
       float rate = 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ];
-      bore = r.mass * rate * rate * (made - a.ropeLength[n]);
       a.rope[n] = tether(*holder, *body, end, tie, a.ropeLength[n], r.mass, rate, 1.0f);
       // A body it is tied to leaves the world with its rope (`forgetBody`, `dropTies`).
       if (!act.body.IsInvalid()) noteHeld();
