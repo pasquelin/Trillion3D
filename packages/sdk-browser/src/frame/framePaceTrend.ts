@@ -53,15 +53,14 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * newest left out, never read as a line from the cost before it, which the costs to come would
  * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
  * none, else 0 — a cost that falls, sways about its mean or holds reads none, nor one that steps up
- * (`levelDrop`), held at its new level —; a fall where it
- * stands as far under none; a step down (`stepped`) where costs that held, then held at a lower
- * level from the step that fits them best, leave less than that line by `SURE`² times their
- * variance, whether the line reads a fall or not — from the new level's first costs to the last of
- * the old leaving the window: the cost holds at its new level, no drift, whose turn to an earlier
- * delay need not wait (`framePace.ts` `turned`), but the reading mixes both levels, no turn to a
- * later delay taken on it (`upward`) —; and the standard error of their level about the fit the
- * slope is read on, its residuals over their count (`noise`). Fewer costs keep `trend`: a ring a
- * rise has just cut reads the rise before.
+ * (`levelDrop`), jumping to its new level and held at it (`jumps`) —; a fall where it stands as
+ * far under none; a step down (`stepped`) where costs that held, then held at a lower level from
+ * the step that fits them best, jumping to it there, leave less than that line by `SURE`² times
+ * their variance, whether the line reads a fall or not — from the new level's first costs to the
+ * last of the old leaving the window: the cost holds at its new level, no drift, but the reading
+ * mixes both levels, no turn of the delay taken on it (`framePace.ts` `turned`, `upward`) —; and
+ * the standard error of their level about the fit the slope is read on, its residuals over their
+ * count (`noise`). Fewer costs keep `trend`: a ring a rise has just cut reads the rise before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
@@ -102,8 +101,9 @@ export function trendOf(costs: Ring, trend: Trend) {
     error = Math.sqrt(variance / after.spread)
   } else held = residual - step > SURE * SURE * (step / (m - 3))
   // Costs that held at one level, then at another: a step, no drift — they hold at the new level,
-  // the reading taken from the rise on (`framePace.ts` `sinceRise`), never carried past it.
-  const apart = held ? levelDrop(stepAt, step, m) : 0
+  // the reading taken from the rise on (`framePace.ts` `sinceRise`), never carried past it. Only
+  // where they jump from one to the other: a sway's halves stand apart as two levels would.
+  const apart = held && jumps(costs, stepAt, top, bottom) ? levelDrop(stepAt, step, m) : 0
   trend.slope = rise > SURE * error && !(apart < -SURE) ? rise : 0
   trend.falls = rise < -SURE * error
   trend.stepped = apart > SURE
@@ -202,11 +202,29 @@ function level(k: number) {
  *  standard errors of it — their spread about the two levels `step` over `m` costs —: past `SURE` a
  *  step down, under `−SURE` a step up; the best of the steps a sway could be cut at reads neither. */
 function levelDrop(k: number, step: number, m: number) {
+  const after = sums[k * MOMENTS + COUNT],
+    before = sums[COUNT] - after
+  return dropAt(k) / Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
+}
+
+/** The drop from the mean of the costs before the `k`-th oldest to the mean of those from it on. */
+function dropAt(k: number) {
   const s = k * MOMENTS,
-    after = sums[s + COUNT],
-    before = sums[COUNT] - after,
-    drop = (sums[Y] - sums[s + Y]) / before - sums[s + Y] / after
-  return drop / Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
+    after = sums[s + COUNT]
+  return (sums[Y] - sums[s + Y]) / (sums[COUNT] - after) - sums[s + Y] / after
+}
+
+/** Whether the ring's costs jump at its `k`-th oldest from the level before to the level after: the
+ *  last cost before it and the first from it on — the `top`-th and the `bottom`-th left out — apart
+ *  by half the drop between the levels at least, the way it goes. A step jumps so; a sway whose
+ *  halves stand apart, two levels to their means, moves a hair from cost to cost. */
+function jumps(costs: Ring, k: number, top: number, bottom: number) {
+  let last = k - 1,
+    next = k
+  while (last === top || last === bottom) last--
+  while (next === top || next === bottom) next++
+  const drop = dropAt(k)
+  return (gpuOf(costs, last) - gpuOf(costs, next)) * drop >= (drop * drop) / 2
 }
 
 /** What the mean of `n` GPU times leaves of their spread, their sum `y` and their squares' `yy`. */
