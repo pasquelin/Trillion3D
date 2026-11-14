@@ -36,12 +36,16 @@ export function createPageAsks({ streamer, streaming, engine }: PageAsks) {
   return () => {
     const missing = engine.pendingUrls()
     streaming.queueCached(missing)
-    const head: string[] = []
-    for (let i = 0; i < missing.length && head.length < PAGE_REQUEST_BATCH; i++)
-      if (!streamer.has(missing[i]) && !streamer.failed(missing[i])) head.push(missing[i])
-    streaming.ask(head)
+    // A list only where a page is asked: a frame that lacks none, or none not yet read, makes none.
+    let head: string[] | undefined
+    for (let i = 0; i < missing.length && (head?.length ?? 0) < PAGE_REQUEST_BATCH; i++)
+      if (!streamer.has(missing[i]) && !streamer.failed(missing[i])) (head ??= []).push(missing[i])
+    streaming.ask(head ?? NO_PAGES)
   }
 }
+
+/** The head a frame that asks no page hands the asker, held once. */
+const NO_PAGES: readonly string[] = []
 
 /**
  * One frame of the engine: it draws and presents its own surface, then the pages it still lacks
