@@ -47,14 +47,14 @@ test('a still, a scrolled and a turning sun’s cascades are planned with nothin
     },
     [planCascadeCaches],
   )
-  const turn = grown(
-    (i) => {
-      // Turned first: the frames before held the light as it was, which a first frame of it again keeps.
-      if (planCascadeCaches(settings, records, still, i & 1 ? light : turned, roots).count !== 1)
-        other++
-    },
-    [planCascadeCaches],
-  )
+  // Turned first, then back, at each call — counted by the run, as the harness calls it outside its
+  // loops too (three calls to compile it), where an index's parity would plan one light twice.
+  let turns = 0
+  const turn = grown(() => {
+    turns ^= 1
+    if (planCascadeCaches(settings, records, still, turns ? turned : light, roots).count !== 1)
+      other++
+  }, [planCascadeCaches])
   assert.equal(other, 0, 'kept, scrolled, then drawn anew at every frame')
   assert.ok(keep < SAMPLES, `kept: ${keep} bytes over ${SAMPLES} frames`)
   assert.ok(scroll < SAMPLES, `scrolled: ${scroll} bytes over ${SAMPLES} frames`)
