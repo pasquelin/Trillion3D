@@ -83,7 +83,17 @@ const SP_PRE_BOX:f32=2.0;
 const SP_PRE_FLOOR:f32=0.0625;
 /** The least deviation of the pre-blurred occlusion, of its amount and its direction's components. */
 const SP_PRE_OCCLUSION_FLOOR:f32=0.03125;
-struct SpPreBlurred{light:vec3f,rough:vec3f,back:vec3f,deviation:vec3f,roughDeviation:vec3f,occlusion:vec4f,occlusionDeviation:vec4f,support:f32,}
+/** The share of the young history's settled count a pre-blur stands for at the most where it starts a history. */
+const SP_PRE_STANDS:f32=0.5;
+struct SpPreBlurred{light:vec3f,rough:vec3f,back:vec3f,deviation:vec3f,roughDeviation:vec3f,occlusion:vec4f,occlusionDeviation:vec4f,support:f32,count:f32,}
+/** THE WEIGHT A PRE-BLUR STARTS A HISTORY AT (\`spPreWeight\`), where a local cut left the pixel none or under two images (a surface a car
+ *  uncovers, a history its box or a change cut): the samples it holds, the pixel's own and its neighbours' of this image on its surface —
+ *  their effective count, (Σw)² / Σw² —, at most half the young history's settled count (\`spYoungSettled\`), one at the least. The history
+ *  restarts from the pre-blur as from that many images and counts them (\`spCountOf\`): its first image shows a settled pixel's noise and it
+ *  settles in a few, where it restarted from its one draw — the probes' noise of one image and of one pixel, half of it at the next, a third
+ *  at the one after — and stayed young for eight. Half the settled count: one image's probes are in every one of its samples, which no
+ *  neighbour averages, and the young history's filter still blends its neighbours' histories over it (a quarter of their weight). */
+fn spPreWeight(pre:SpPreBlurred)->f32{return max(min(pre.count,SP_PRE_STANDS*spYoungSettled()),1.0);}
 `
 
 /** The pre-blur round a pixel (`SP_PRE_BLUR`), reading the integration's texels at its reduction
@@ -133,7 +143,7 @@ const spPreBlurFn = (integrate: number) =>
  let meanRough=rough/sum;
  let meanOcclusion=occlusion/sum;
  let samples=squares/(sum*sum);
- return SpPreBlurred(mean,meanRough,back/sum,sqrt(max(light2/sum-mean*mean,vec3f(0.0))*samples),sqrt(max(rough2/sum-meanRough*meanRough,vec3f(0.0))*samples),meanOcclusion,sqrt(max(occlusion2/sum-meanOcclusion*meanOcclusion,vec4f(0.0))*samples),sum);
+ return SpPreBlurred(mean,meanRough,back/sum,sqrt(max(light2/sum-mean*mean,vec3f(0.0))*samples),sqrt(max(rough2/sum-meanRough*meanRough,vec3f(0.0))*samples),meanOcclusion,sqrt(max(occlusion2/sum-meanOcclusion*meanOcclusion,vec4f(0.0))*samples),sum,1.0/samples);
 }`
 
 /** THE PRE-BLUR of the fresh light and occlusion near what moves (`spPreBlur`): the light, rough specular and back the integration left
@@ -143,9 +153,9 @@ const spPreBlurFn = (integrate: number) =>
  *  its normal's angle) and, where `stop` holds a deviation, by how far its occlusion's amount lies from the stop's mean in that deviation
  *  (a bell, either way: the pixel's own side of an occluder's edge); another kind, no lit surface, a weight under `SP_OCCLUSION_MIN_WEIGHT`,
  *  no reading or a light the probes only estimated give nothing: their weighed means, the deviation of each mean (each channel's deviation over the root of the samples'
- *  effective count), and the weight they hold (`support`). The temporal pass asks two: the box's, eight pixels over a quarter of a probe
+ *  effective count), the weight they hold (`support`) and that effective count (`count`, `spPreWeight`). The temporal pass asks two: the box's, eight pixels over a quarter of a probe
  *  tile, which it holds the history to (over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
- *  box and kept a soft lobe of it); and the value's where the history is cut, sixteen over a wider disc. One image's draw of a probe or its
+ *  box and kept a soft lobe of it); and the value's where the history is cut or none is held, sixteen over a wider disc. One image's draw of a probe or its
  *  probes' noise is a ninth of itself in the first, a seventeenth in the second: where the raw short history showed as blotches a probe
  *  tile wide and the history kept at a half showed the wheels' earlier places. */
 const SP_PRE_BLUR = (integrate: number) => SP_PRE_BLUR_TERMS + spPreBlurFn(integrate)
