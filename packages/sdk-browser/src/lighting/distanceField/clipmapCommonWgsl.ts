@@ -9,7 +9,7 @@ import {
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { unorm8 } from '../../../../math/src/wgsl/color.ts'
 import { ATLAS_OFFSET_WGSL } from './atlasFetchWgsl.ts'
-import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL } from './clipmapBlock.ts'
+import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL, LISTED } from './clipmapBlock.ts'
 
 /**
  * WHAT THE PASSES OF THE GLOBAL DISTANCE FIELD SHARE: the blocks of the clipmaps a pass updates, the
@@ -20,7 +20,9 @@ import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL } from './clipmapBlock.ts'
  * A pass binds the blocks of every clipmap it updates as one array (`clips`, by their rank in the
  * pass), and one dispatch of each stage serves them all: a thread takes the block of its clipmap as
  * `clip`, which every function below reads — a tile of the lists the clipmaps share names its
- * clipmap's rank in its top byte (`packRankTile`, `takeTile`).
+ * clipmap's rank in its top byte (`packRankTile`, `takeTile`). A stage that reads a list stops its
+ * workgroups past the list's count (`gdfListedGroup`, the count at the head of the tiles buffer,
+ * `LISTED`): its indirect dispatch, in rows of 65,535 workgroups, runs whole rows.
  *
  * A page table holds a word for each page of a clipmap, the clipmaps one above the other: the page's
  * index in the atlas in the low 24 bits, the top bit set where it carries coverage, all ones where no page
@@ -38,17 +40,31 @@ const COMMON = {
   GDF_PAGE_TILES: CONTROL.pageTiles,
   GDF_CELL_TILES: CONTROL.cellTiles,
   GDF_COMPOSED_TILES: CONTROL.composedTiles,
+  GDF_LISTED_PAGES: LISTED.pages,
+  GDF_LISTED_CELLS: LISTED.cells,
+  GDF_LISTED_COMPOSED: LISTED.composed,
   CULL_FACTOR: GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR,
   FLAG_PARENT: CLIP_FLAG_PARENT,
 }
 
 const CLIP_STRUCT_WGSL = wgslBlock('CLIP_STRUCT_WGSL', [], `\n${CLIP_BLOCK.wgsl}`)
 
+/** Whether the workgroup `group` of an indirect dispatch of `n` workgroups (`groupGrid`: rows of at
+ *  most 65,535), `per` of them to a tile, takes a tile of a list that holds `listed`: the rows are
+ *  whole, so a list of more workgroups than a row runs up to a row of them past its end, over words
+ *  an earlier pass left. Of values the whole workgroup shares alone, so that it returns as one. */
+export const LISTED_GROUP_WGSL = wgslBlock(
+  'LISTED_GROUP_WGSL',
+  [],
+  `
+fn gdfListedGroup(group:vec3u,n:vec3u,per:u32,listed:u32)->bool{return (group.x+group.y*n.x)/per<listed;}`,
+)
+
 /** The shared declarations, the blocks of the pass's clipmaps bound at `binding` of `group`. */
 export function clipmapCommonWgsl(group: number, binding: number) {
   return wgslBlock(
     `CLIPMAP_COMMON_WGSL ${group} ${binding}`,
-    [CLIP_STRUCT_WGSL, ATLAS_OFFSET_WGSL],
+    [CLIP_STRUCT_WGSL, ATLAS_OFFSET_WGSL, LISTED_GROUP_WGSL],
     `
 ${wgslConsts(COMMON)}
 const GDF_INVALID_PAGE=0xFFFFFFFFu;

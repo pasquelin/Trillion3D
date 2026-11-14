@@ -85,6 +85,7 @@ function pageLayouts(layout: MakeLayout, clip: number, textured: boolean) {
       computeBufferEntry(1, rw),
       computeBufferEntry(2, rw),
       computeBufferEntry(3, rw),
+      computeBufferEntry(4, rw),
     ]),
     compose: layout([
       dynamic(clip),
