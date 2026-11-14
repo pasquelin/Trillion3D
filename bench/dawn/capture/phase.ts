@@ -5,8 +5,13 @@
 // plays disagree ends by name on the first index that differs, before any capture is judged, so a
 // floor names its own cause.
 
-/** A world whose sequences the bench reads. */
-type Sequenced = { diagnostic: { sequences(): Readonly<Record<string, number>> | null } }
+import type { ImageSequences } from '../../../packages/sdk-browser/src/frame/render/imageSequences.ts'
+
+/** A world whose sequences the bench reads: the engine's indices (`ImageSequences`), each a
+ *  number. */
+type Sequenced = {
+  diagnostic: { sequences(): Readonly<Record<keyof ImageSequences, number>> | null }
+}
 
 /** `key=value` of each index, in the engine's order: what has arrived first, the sequences last.
  *  None before the world's session opened, or from an engine that reads none. */
