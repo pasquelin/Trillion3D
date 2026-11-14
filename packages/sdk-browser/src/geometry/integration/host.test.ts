@@ -58,7 +58,7 @@ test('the cards forgotten, an address is planned only once sent its card again',
 
 test('a lane made again once its idle hold let the last go is sent each card again', (t) =>
   withNodeWorkerShim(RunnerWorker, async () => {
-    t.mock.timers.enable({ apis: ['setTimeout'] })
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
     try {
       const url = 'host:idle',
         specs = Int32Array.from([0, 1, 7])

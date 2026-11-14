@@ -14,6 +14,11 @@ class WorkerLatch<T extends Latched> {
   readonly #make: () => T | undefined
   readonly #probe: Probe<T> | undefined
   readonly #idle: ReturnType<typeof holdIdle>
+  readonly #idleMs: number
+  /** When a task last opened it, on the wall clock, written in place: a use stamps it, and the
+   *  one idle wait armed (`#armed`) is armed again for the time left when it runs out. */
+  readonly #used = new Float64Array(1)
+  #armed = false
   #held: T | undefined
   /** `undefined` until the probe answered, then its verdict; false once broken. */
   #started: boolean | undefined
@@ -23,6 +28,7 @@ class WorkerLatch<T extends Latched> {
     this.#make = make
     this.#probe = probe
     this.#idle = holdIdle(idleMs)
+    this.#idleMs = idleMs
   }
 
   /** The epoch a task is asked under: one more at each release. */
@@ -41,7 +47,8 @@ class WorkerLatch<T extends Latched> {
       if (this.#probe) void this.#probe(made).then((ok) => this.#answered(made, ok))
       else this.#started = true
     }
-    this.#idle.restart(this.#idled)
+    this.#used[0] = Date.now()
+    if (!this.#armed) this.#arm(this.#idleMs)
     if (this.#started && !this.#held.alive) this.#started = false
     return this.#started ? this.#held : undefined
   }
@@ -60,6 +67,7 @@ class WorkerLatch<T extends Latched> {
    *  before makes none, the next one asked makes it again. */
   release() {
     this.#idle.stop()
+    this.#armed = false
     this.#letGo()
     this.#epoch++
   }
@@ -71,12 +79,22 @@ class WorkerLatch<T extends Latched> {
     this.#started = undefined
   }
 
-  /** No task asked it for its hold: it retires once it owes no answer — unless it broke, dead
+  /** The one idle wait, armed for `ms`. */
+  #arm(ms: number) {
+    this.#armed = true
+    this.#idle.restart(this.#idled, ms)
+  }
+
+  /** The idle wait ran out: armed again for what is left of the hold since the last task; past it,
+   *  no task asked it for its hold, and it retires once it owes no answer — unless it broke, dead
    *  since its last task included, which only a release forgets. */
   readonly #idled = (): void => {
+    this.#armed = false
+    const left = this.#used[0] + this.#idleMs - Date.now()
+    if (left > 0) return this.#arm(left)
     if (this.#started && this.#held?.alive === false) this.#started = false
     if (this.#started === false) return
-    if (this.#held?.owed) this.#idle.restart(this.#idled)
+    if (this.#held?.owed) this.#arm(this.#idleMs)
     else this.#letGo()
   }
 
