@@ -25,7 +25,7 @@ import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
-import { createMaskHold, isPending, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import {
   sceneMaskProgramsOf,
   type SceneMaskPrograms,
@@ -360,7 +360,7 @@ function prepared(
   if (!state.resources) return undefined
   const fixed = kernelsFor(state, device, shape, format)
   const ready = state.shaped!.cull.ready && state.shaped!.combine.ready
-  return ready && Object.values(fixed).every((kernel) => kernel.ready)
+  return ready && allReady(fixed)
     ? {
         resources: state.resources,
         shaped: state.shaped!,
@@ -403,7 +403,7 @@ function stochasticOf(
     return undefined
   }
   const kernels = stochasticKernels(device, format, shape.light)
-  if (!Object.values(kernels).every((kernel) => kernel.ready)) return undefined
+  if (!allReady(kernels)) return undefined
   const made = ensureStochastic(state.stochasticBuffers, device, {
     tiles: shape.directTiles,
     samples: stochasticSamplesOf(settings),
@@ -459,9 +459,15 @@ type TracedNeeds =
 /** Why the device's limits keep rays out of the scene's triangles. */
 const TRACED_REFUSED = "the device's limits leave no room for the traced rays' buffers"
 
+/** Whether every one of `kernels` has compiled: read at each image, it makes nothing. */
+function allReady(kernels: Record<string, { readonly ready: boolean }>) {
+  for (const name in kernels) if (!kernels[name]!.ready) return false
+  return true
+}
+
 /** `kernels` where every one of them has compiled, else none. */
 const compiled = <K extends Record<string, { readonly ready: boolean }>>(kernels: K | undefined) =>
-  kernels && Object.values(kernels).every((kernel) => kernel.ready) ? kernels : undefined
+  kernels && allReady(kernels) ? kernels : undefined
 
 /** The maker of the traced shadows' kernels over a set of graph programs, for the format of the masks: one function a device and a format, so that the hold keeps the same from image to image. */
 const shadowKernelsMaker = oncePerDeviceKey(
@@ -475,10 +481,11 @@ const radiosityKernelsMaker = oncePerDeviceKey(
     tracedRadiosityKernels(device, light, programs),
 )
 
-const kernelsCompiled = (kernels: Record<string, { readonly ready: boolean }>) =>
-  !!compiled(kernels)
-const kernelsPending = (kernels: Record<string, { readonly pending: boolean }>) =>
-  Object.values(kernels).some(isPending)
+/** Whether one of `kernels` is compiling: read at each image, it makes nothing. */
+function kernelsPending(kernels: Record<string, { readonly pending: boolean }>) {
+  for (const name in kernels) if (kernels[name]!.pending) return true
+  return false
+}
 
 /** The kernels `make` makes over the programs `hold` holds for the pass `id` under `key`, where every one has compiled. */
 const heldKernels = <
@@ -488,7 +495,7 @@ const heldKernels = <
   id: string,
   key: string,
   make: (programs: SceneMaskPrograms) => K,
-) => compiled(hold.use(id, key, make, kernelsCompiled, kernelsPending)?.kernel)
+) => compiled(hold.use(id, key, make, allReady, kernelsPending)?.kernel)
 
 /** Whether the settings trace the direct light's shadows through the scene's triangles. */
 const shadowsTraced = (settings: SurfaceCacheSettings) =>
@@ -726,7 +733,7 @@ function fieldShadowsOf(
     return undefined
   }
   const kernels = fieldShadowKernels(device, format)
-  if (!Object.values(kernels).every((kernel) => kernel.ready)) return 'waiting'
+  if (!allReady(kernels)) return 'waiting'
   // The masks alone are sized by the light tiles the shape holds (`directTiles` of at most `maxLights`): 16 words a tile (32 coloured), under
   // the 128 MiB a binding is granted at the largest atlas, so that no device the lighting runs on lacks room for a binding.
   const held = ensureFieldShadowMasks(
