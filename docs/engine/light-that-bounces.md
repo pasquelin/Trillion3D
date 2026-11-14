@@ -323,6 +323,15 @@ history, the young history's filter's words laid over it where the temporal pass
   images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
   (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
   image's probes it reads.
+- Spatial filter (`spatialWgsl.ts`, `screenProbeSpatialFilterPasses` passes): a probe's texel
+  averages the same texel of the four probes beside it, each by its depth and by the angle of its
+  hit seen from the probe. A disoccluded probe drops the angle test. A probe over a hundredth of its
+  rays moving drops it too and takes eight probes more (the diagonals, two tiles off), but on its
+  own surface alone (`spSameSurface`: the neighbour's distance to its plane over its depth and the
+  angle between their normals, the pixels' one edge weight); one with backface diffuse light keeps
+  them all. Weighed by depth alone, a moving car's rear face took the light of the road under its
+  rear bumper, at its depth, in its shadow. A probe under that hundredth is filtered bit for bit as
+  before. Cost: a probe's normal word and about 25 operations a neighbour, on moving probes only.
 
 - Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points turned by
   pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
