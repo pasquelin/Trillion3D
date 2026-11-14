@@ -12,6 +12,10 @@
 import { VSM_SUN_DEPTH_KEEP, VSM_NEXT_KEEPS_PAGES } from './constants.ts'
 import { copyInto, sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import {
+  LIGHT_SHADOW_FIELDS,
+  type LightShadow,
+} from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
+import {
   vsmDefaultProjectionData,
   type VsmProjectionDataValues,
 } from './projection/projectionData.ts'
@@ -127,14 +131,40 @@ export class VsmMapCache {
   }
 }
 
-/** A clipmap's cache key: a change invalidates. `shadow` is the light's own shadow settings, each
- *  a number, in the order of `LIGHT_SHADOW_FIELDS` (the distance, the cascades,
- *  the distance-field cascade's): a sun re-created by another of them has no cached page of the old one, whatever the
- *  edge, the view's scale or its switches make of it each frame. */
+/** A clipmap's cache key: a change invalidates. `shadow` is the light's own shadow settings, the
+ *  record resolved once a light (`shadowOfLight`, the defaults for a light that names none), its
+ *  fields (the distance, the cascades, the distance-field cascade's) compared as numbers: a sun
+ *  re-created by another of them has no cached page of the old one, whatever the edge, the view's
+ *  scale or its switches make of it each frame. */
 interface VsmSunCacheKey {
   lightDirection: [number, number, number]
   firstLevel: number
+  shadow: LightShadow
+}
+
+/** The key an entry holds: the shadow settings' numbers, in the order of `LIGHT_SHADOW_FIELDS`, and
+ *  the record they were last read from. */
+interface VsmHeldSunKey {
+  lightDirection: [number, number, number]
+  firstLevel: number
   shadow: number[]
+  shadowFrom: LightShadow | undefined
+}
+
+/** Whether the shadow settings `shadow` ask other numbers than the key `held` holds, which takes
+ *  them. A record is never written once resolved: read field by field only when another than the
+ *  last is handed — a read of a field by its name boxes its number, and the suns are keyed at each
+ *  frame. */
+function takeShadowKey(held: VsmHeldSunKey, shadow: LightShadow) {
+  if (shadow === held.shadowFrom) return false
+  held.shadowFrom = shadow
+  let changed = false
+  for (let f = 0; f < LIGHT_SHADOW_FIELDS.length; f++) {
+    const value = Number(shadow[LIGHT_SHADOW_FIELDS[f]!])
+    changed ||= value !== held.shadow[f]
+    held.shadow[f] = value
+  }
+  return changed
 }
 
 /** What recreating a local light's proxy, hence its cache entry, keys by (`VsmLocalShape`): the word
@@ -193,8 +223,8 @@ export class VsmLightCache {
    *  key that is its entry's alone (its pose is the light's, `vsmLightPose`). */
   private wasDistant: boolean | undefined
   /** A sun's clipmap key of the last frame, rewritten in place when it changes. */
-  private clipmapCacheKey: VsmSunCacheKey = {
-    ...{ lightDirection: [NaN, NaN, NaN], firstLevel: 0, shadow: [NaN] },
+  private clipmapCacheKey: VsmHeldSunKey = {
+    ...{ lightDirection: [NaN, NaN, NaN], firstLevel: 0, shadow: [], shadowFrom: undefined },
   }
   /** A sun's clipmap (`buildVsmClipmap`), a local light's setup (`addVsmLocalLightShadow`): kept
    *  with the entry, rewritten in place every frame, made anew with a new entry. */
@@ -296,15 +326,15 @@ export class VsmLightCache {
    *  kept maps show does; `keepsNothing` whether its setup draws it uncached on every frame. */
   updateClipmap(key: VsmSunCacheKey, moved: boolean, keepsNothing: boolean, useCover: boolean) {
     const k = this.clipmapCacheKey
+    // The settings first: their numbers are taken whether or not the rest of the key moved.
     const changed =
+      takeShadowKey(k, key.shadow) ||
       !sameValues(key.lightDirection, k.lightDirection) ||
-      key.firstLevel !== k.firstLevel ||
-      !sameValues(key.shadow, k.shadow)
+      key.firstLevel !== k.firstLevel
     this.updateCommon(changed || moved, keepsNothing, useCover)
     if (changed) {
       copyInto(k.lightDirection, key.lightDirection)
       k.firstLevel = key.firstLevel
-      copyInto(k.shadow, key.shadow)
     }
   }
 
