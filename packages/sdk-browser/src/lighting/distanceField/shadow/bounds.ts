@@ -42,23 +42,24 @@ export const createVolumeBounds = (): VolumeBounds => ({
 
 /** The vectors the bounds are worked in, made once: the cube's eight corners and six face normals, and
  *  the scratch of each step (the cube's middle, the sphere's centre, two edges, a
- *  difference, a normal, a plane's normal, the light's right); and the hull's planes before they are
+ *  difference, a normal, a plane's normal, the light's direction, right and up); and the hull's planes before they are
  *  written out, four numbers each (at most the six faces and the twelve edges). */
 const vectors = (count: number) => Array.from({ length: count }, () => new Float64Array(3))
 const CORNERS = vectors(8)
 const FACES = vectors(6)
-const [MIDDLE, SPHERE, U, V, W, N, EDGE, RIGHT] = vectors(8)
+const [MIDDLE, SPHERE, U, V, W, N, EDGE, RIGHT, LIGHT, UP] = vectors(10)
 const AXIS_Y = new Float64Array([0, 1, 0])
 const AXIS_X = new Float64Array([1, 0, 0])
 const PLANES = new Float64Array(4 * 18)
 
 // The vector arithmetic of the hull, worked here on this file's own vectors and handed back in place or as a boolean: the shared vector
 // helpers read and write any caller's arrays, each double read or written so boxed, and a length or a dot handed back from a call the
-// optimiser leaves in place is boxed too. Their terms and orders are the shared ones (`subVector3`, `writeCrossVector3`, `dotVector3`,
-// `length3`).
+// optimiser leaves in place is boxed too. Each reads and writes these vectors alone, never the caller's arrays: a read of one site that
+// meets both kinds hands its doubles back boxed. Their terms and orders are the shared ones (`subVector3`, `writeCrossVector3`,
+// `dotVector3`, `length3`).
 
 /** `out = a - b`. */
-function sub(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<number>) {
+function sub(out: Float64Array, a: Float64Array, b: Float64Array) {
   out[0] = a[0] - b[0]
   out[1] = a[1] - b[1]
   out[2] = a[2] - b[2]
@@ -66,7 +67,7 @@ function sub(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<number>) {
 }
 
 /** `out = a × b`, the six read before the first write. */
-function cross(out: { [index: number]: number }, a: ArrayLike<number>, b: ArrayLike<number>) {
+function cross(out: Float64Array, a: Float64Array, b: Float64Array) {
   const ax = a[0],
     ay = a[1],
     az = a[2],
@@ -91,14 +92,13 @@ function normalise(v: Float64Array) {
   v[2] = z * s
 }
 
-/** Whether the face of normal `n` turns its back to the light (`dot(n, toLight) < 0`). */
-const backTo = (n: Float64Array, toLight: readonly number[]) =>
-  n[0] * toLight[0]! + n[1] * toLight[1]! + n[2] * toLight[2]! < 0
+/** Whether the face of normal `n` turns its back to the light (`dot(n, LIGHT) < 0`). */
+const backTo = (n: Float64Array) => n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2] < 0
 
 /** Whether the faces of normals `a` and `b` lie on two sides of the light: an edge between them is of the silhouette. */
-function silhouette(a: Float64Array, b: Float64Array, toLight: readonly number[]) {
-  const toA = a[0] * toLight[0]! + a[1] * toLight[1]! + a[2] * toLight[2]!
-  const toB = b[0] * toLight[0]! + b[1] * toLight[1]! + b[2] * toLight[2]!
+function silhouette(a: Float64Array, b: Float64Array) {
+  const toA = a[0] * LIGHT[0] + a[1] * LIGHT[1] + a[2] * LIGHT[2]
+  const toB = b[0] * LIGHT[0] + b[1] * LIGHT[1] + b[2] * LIGHT[2]
   return !(toA * toB >= 0)
 }
 
@@ -196,6 +196,10 @@ export function sliceBounds(
 /** The hull of the eight `CORNERS` (a cube's) and what they sweep toward the light, the bounding sphere `SPHERE` of the radius `into.radius`
  *  holds (centimetres, written by the caller), written into `into`, which it returns. */
 function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBounds {
+  // The light read once into a vector of the hull's: the steps below read it alone.
+  LIGHT[0] = toLight[0]!
+  LIGHT[1] = toLight[1]!
+  LIGHT[2] = toLight[2]!
   for (let k = 0; k < 3; k++) {
     let sum = 0
     for (let corner = 0; corner < 8; corner++) sum += CORNERS[corner][k]
@@ -211,13 +215,12 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
   let planes = 0
   // The faces that turn their back to the light.
   for (let face = 0; face < 6; face++)
-    if (backTo(FACES[face], toLight))
-      putPlane(planes++, FACES[face], CORNERS[FACE_CORNERS[3 * face]])
+    if (backTo(FACES[face])) putPlane(planes++, FACES[face], CORNERS[FACE_CORNERS[3 * face]])
   // The silhouette edges, where a face toward the light meets one away from it, extruded toward it.
   for (let edge = 0; edge < 12; edge++) {
     const a = ADJACENT[2 * edge],
       b = ADJACENT[2 * edge + 1]
-    if (!silhouette(FACES[a], FACES[b], toLight)) continue
+    if (!silhouette(FACES[a], FACES[b])) continue
     const first = CORNERS[EDGE_CORNERS[2 * edge]],
       second = CORNERS[EDGE_CORNERS[2 * edge + 1]]
     sub(U, first, second)
@@ -226,7 +229,7 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
       uz = U[2]
     const sq = ux * ux + uy * uy + uz * uz
     const reach = sq < NORMAL_SQUARES || sq === Infinity ? +length3(ux, uy, uz) : Math.sqrt(sq)
-    for (let k = 0; k < 3; k++) EDGE[k] = first[k] + toLight[k] * reach
+    for (let k = 0; k < 3; k++) EDGE[k] = first[k] + LIGHT[k] * reach
     facingAway(RIGHT, sub(U, second, first), sub(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
   }
@@ -244,9 +247,12 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
   for (let k = 0; k < 3; k++) out.centre[k] = SPHERE[k] * CM
   out.roundedRadius = Math.ceil(out.radius)
   // The light's right and up: any pair across it, stable while the light is.
-  cross(RIGHT, Math.abs(toLight[1]!) < 0.999 ? AXIS_Y : AXIS_X, toLight)
+  cross(RIGHT, Math.abs(LIGHT[1]) < 0.999 ? AXIS_Y : AXIS_X, LIGHT)
   normalise(RIGHT)
-  for (let k = 0; k < 3; k++) out.right[k] = RIGHT[k] * 1
-  cross(out.up, toLight, out.right)
+  cross(UP, LIGHT, RIGHT)
+  for (let k = 0; k < 3; k++) {
+    out.right[k] = RIGHT[k] * 1
+    out.up[k] = UP[k] * 1
+  }
   return into
 }
