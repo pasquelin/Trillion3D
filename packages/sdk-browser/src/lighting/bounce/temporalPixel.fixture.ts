@@ -123,6 +123,8 @@ export function temporalPixel(
       spSurfaceAt: () => ({ lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
       spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
       spOcclusionTexel: () => pixel.occlusion,
+      // No occluder moves against the pixel: its occlusion's history is read where the light's is.
+      spOcclusionMotion: () => [0, 0, 0],
       spOcclusionHood: () => pixel.hood,
       spReproject: () => ({
         texel: [10, 10],
