@@ -8,7 +8,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { Cut } from '../cuts.ts'
 import type { Batch, createWorldBatches } from '../batches.ts'
 import type { Cell, Group, Joined } from './cells.ts'
-import { writeParents, type Merged } from './merged.ts'
+import { asMerged, writeParents, type Merged } from './merged.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { later, quietNow, type QuietTimer } from '../quietWindow.ts'
@@ -99,6 +99,35 @@ function undo(state: AssemblyState, cell: Cell) {
   // left it (`../contents.ts`, `letGoEmptied`), or with the world.
   for (const cut of state.orphans) if (!cut.held) state.orphans.delete(cut)
   state.orphans.add(merged.cut)
+}
+
+/** Whether merged `cell` keeps its merge as `mesh` leaves it: one it never merged leaves nothing of
+ *  its own in the merged mesh; one it merged that is still in the world (`inPlace`) and stands as
+ *  merged — hidden, in another material, with other switches or casting, its resource and its world
+ *  those merged (`asMerged`) — stands apart in place: the merged mesh gives way to its placements
+ *  till it is back (`backInPlace`), the rows of its parents written, nothing merged again. False,
+ *  nothing done, where it was merged and is gone, moved or drawn from another resource: its
+ *  triangles in the merged mesh are no longer its, and the cell changes. */
+export function keepsMerge(state: AssemblyState, cell: Cell, mesh: Mesh, inPlace: boolean) {
+  const { merged } = cell
+  if (!merged) return false
+  if (!merged.as.has(mesh)) return true
+  if (!inPlace || !asMerged(merged, mesh, state.parts.batches.seats)) return false
+  merged.apart.add(mesh)
+  if (merged.live) goLive(state, merged, false)
+  return true
+}
+
+/** `mesh`, placed in merged `cell` again, back in place where it stood apart as merged still: the
+ *  merged mesh drawn again once none stands apart and it is resident (`stepCell`); a placement the
+ *  cell never merged draws itself beside it. False where it was merged and stands otherwise now:
+ *  the cell changes. */
+export function backInPlace(state: AssemblyState, cell: Cell, mesh: Mesh) {
+  const merged = cell.merged!
+  if (!merged.as.has(mesh)) return true
+  if (!merged.apart.delete(mesh) || !asMerged(merged, mesh, state.parts.batches.seats)) return false
+  if (!merged.apart.size) state.pending.add(cell)
+  return true
 }
 
 /** `cell` is undone and merges no more until it changes. */
