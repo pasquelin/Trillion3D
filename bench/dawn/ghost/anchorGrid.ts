@@ -20,6 +20,8 @@
 // 2.5 % of itself: an exposure 10 % off moves a display-referred value by 1.1^(1/2.2) − 1 = 4.4 %,
 // every cell a little, none past 8 levels.
 
+/** A grid of cells: across and down. */
+type Grid = readonly [number, number]
 /** The anchor's grid: cells across and down. */
 export const ANCHOR_GRID = [48, 32] as const
 /** Levels a cell's channel may move by and still be the same look. */
@@ -33,7 +35,7 @@ export const SHIFT_SHARE = 0.025
 export type Rgba = { width: number; height: number; rgba: Uint8Array }
 
 /** The mean colour of each cell of `grid` over `image`, RGB, cells in rows, rounded to 8 bits. */
-export function coarseGrid({ width, height, rgba }: Rgba, [across, down] = ANCHOR_GRID) {
+export function coarseGrid({ width, height, rgba }: Rgba, [across, down]: Grid = ANCHOR_GRID) {
   const sums = new Float64Array(across * down * 3),
     counts = new Float64Array(across * down)
   for (let y = 0; y < height; y++) {
@@ -51,7 +53,7 @@ export function coarseGrid({ width, height, rgba }: Rgba, [across, down] = ANCHO
 /** How `cells` hold to `anchor` (both `coarseGrid`s of `grid`): the share of the cells moved past
  *  `CELL_LEVELS`, the worst cell (its column, row and levels), the mean's shift as a share of the
  *  anchor's, and whether the look holds. */
-export function holdCells(anchor: Uint8Array, cells: Uint8Array, [across] = ANCHOR_GRID) {
+export function holdCells(anchor: Uint8Array, cells: Uint8Array, [across]: Grid = ANCHOR_GRID) {
   if (anchor.length !== cells.length)
     throw new Error(
       `BENCH_GHOST_ANCHOR: a grid of ${cells.length / 3} cells against ${anchor.length / 3}`,
@@ -86,7 +88,7 @@ export function holdCells(anchor: Uint8Array, cells: Uint8Array, [across] = ANCH
 export function sideBySide(
   anchor: Uint8Array,
   cells: Uint8Array,
-  [across, down] = ANCHOR_GRID,
+  [across, down]: Grid = ANCHOR_GRID,
   scale = 8,
 ) {
   const width = across * scale * 3 + scale * 2,
