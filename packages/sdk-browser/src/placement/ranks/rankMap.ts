@@ -121,6 +121,17 @@ export function compactRuns(table: Compactable, r: Renumbering, stride = 1) {
   }
 }
 
+/** A table that copies within itself and fills: every typed array. */
+type Fillable = Compactable & { fill(value: number, start?: number, end?: number): unknown }
+
+/** `table`, `stride` entries a rank for the first `held` ranks, compacted in place by `r`'s runs,
+ *  the entries the ranks let go leave past those that stay set `empty`: a table sized past its
+ *  ranks, whose room past them reads as no rank's. */
+export function compactHeld(table: Fillable, r: Renumbering, held: number, stride = 1, empty = 0) {
+  compactRuns(table, r, stride)
+  table.fill(empty, keptBefore(r, held) * stride, held * stride)
+}
+
 /** `list`, an entry a rank, compacted in place: the entries of the ranks that stay, in order. */
 export function compactList<T>(list: T[], r: Renumbering) {
   let kept = 0

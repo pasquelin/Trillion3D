@@ -18,6 +18,7 @@ import { PACKED_MATRIX_WORDS } from '../../../../math/src/float/splitDouble.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
+  compactHeld,
   compactRuns,
   holdRanks,
   keptBefore,
@@ -47,8 +48,7 @@ function renumberCompose(rt: WebgpuPagesRuntime, state: ComposeState, r: Renumbe
   const views = plainViews(rt, state, r),
     held = state.roots,
     count = keptBefore(r, held)
-  compactRuns(state.parentOf, r)
-  state.parentOf.fill(NO_INDEX, count, held)
+  compactHeld(state.parentOf, r, held, 1, NO_INDEX)
   compactRuns(state.locals, r, PACKED_MATRIX_WORDS)
   compactRuns(state.localMats, r, MATRIX_VALUES)
   state.roots = count

@@ -12,6 +12,8 @@ import {
   type CoplanarSource,
 } from './coplanarLayers.ts'
 import { flatFacesOf } from './flatFaces.ts'
+import { renumberCoplanar } from './coplanarRanks.ts'
+import { holdRanks, keptBefore } from '../ranks/rankMap.ts'
 
 type Roots = WebgpuPagesRuntime['layout']['selectionRoots']
 
@@ -70,6 +72,16 @@ export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
     if (layer === undefined) own.set(root.pages, (layer = depthLayerSlots(root.pages) - 1))
     compiled = Math.max(compiled, layer)
   }
+  // The layers follow every compaction of the roots' ranks: the roots that stay keep their serials
+  // and layers (`renumberCoplanar`), the deepest own layer is read again of them, and the roots
+  // looked at are those that stay, so none is laid again from none.
+  holdRanks(rt.layout, 'coplanar', ({ roots }) => {
+    if (roots.kept === roots.before) return
+    renumberCoplanar(layers, roots)
+    compiled = 0
+    for (let rank = 0; rank < known; rank++) if (roots.of(rank) >= 0) ownLayer(rank)
+    known = keptBefore(roots, known)
+  })
   return {
     get layers() {
       return layers
