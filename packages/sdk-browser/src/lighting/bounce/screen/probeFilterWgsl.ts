@@ -119,10 +119,10 @@ const SP_MOVING_HIT_SHARE:f32=0.25;
  *  under 2048 a half float holds exactly. */
 fn spMovingWord(code:f32,images:f32)->f32{return code*8.0+images;}
 /** Whether a texel's nearest hit of code \`was\` and one of code \`now\` lie as far: a step of the code apart, or a quarter of the farther's
- *  distance; a texel no ray fell in (the code 0) agrees with none but another. */
+ *  distance; a texel no ray fell in (the code 0) agrees with none but another, the nearest hit (the code 1) too. */
 fn spHitsAgree(was:f32,now:f32)->bool{
+ if(was<=0.0||now<=0.0){return was==now;}
  if(abs(was-now)<=1.0){return true;}
- if(was<=0.0||now<=0.0){return false;}
  let a=spHitFromCode(was);
  let b=spHitFromCode(now);
  return abs(a-b)<=SP_MOVING_HIT_SHARE*max(a,b);
