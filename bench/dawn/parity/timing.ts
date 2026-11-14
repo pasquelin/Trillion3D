@@ -54,6 +54,14 @@ export type CellTiming = {
   gpuMs: { mean: number; median: number; p95: number } | null
   families: Partial<Record<Family, number>>
   images: number | null
+  /** What the run drew at: ours as the page resolved it (`resolvedRun`, `../runs/benchQuality.ts`),
+   *  `null` where the report holds none (the reference's level is its file's, `timingLevel`). */
+  resolved?: {
+    preset: unknown
+    renderScale: unknown
+    canvas: string | null
+    drawn: Record<string, number>
+  } | null
 }
 
 /** Our passes' medians (`passTimes`, `../report/summary.ts`) added by family. */
@@ -74,6 +82,7 @@ export function oursTiming(report: string): Record<string, CellTiming> {
       gpuMs: frame ? { mean: frame.mean, median: frame.median, p95: frame.p95 } : null,
       families: familyCosts(segment.passes?.passes ?? []),
       images: frame?.n ?? null,
+      resolved: segment.resolved ?? null,
     }
   }
   return cells

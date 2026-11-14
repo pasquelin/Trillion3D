@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { CellMetrics } from './metrics.ts'
 import { block, cellOf, grey } from './parity.fixture.ts'
 import {
+  describeResolved,
   judgeTiming,
   judgeView,
   reportMarkdown,
@@ -77,6 +78,12 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
         judged: judgeView(metrics(0.01, 3, 4), metrics(0.05, 9, 4)),
         pictures: ['pictures/a.png'],
         ran: { ours: true, reference: true },
+        oursResolved: {
+          preset: 'auto',
+          renderScale: 0.5,
+          canvas: '2840x2020',
+          drawn: { '1420x1010': 9 },
+        },
       },
       notaa: { judged: null, pictures: [], ran: { ours: true, reference: false } },
     },
@@ -92,6 +99,30 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
   assert.match(text, /!\[home_carPass final\]\(pictures\/a\.png\)/)
   assert.match(text, /taa 1\.00 \/ 1\.00/)
   assert.match(text, /against the reference's fastest level, sg3 \(its levels, ms mean: sg4 55\.00, sg3 40\.00\)/)
+  assert.match(text, /- ours ran at: not recorded/, 'the timing run recorded none')
+  assert.match(
+    text,
+    /- final: still noise[^\n]*\n {2}- ours ran at: preset "auto", render scale 0\.5, canvas 2840x2020, drawn 1420x1010 100 %\n {2}- !\[home_carPass final\]/,
+  )
+  assert.match(
+    text,
+    /- notaa \(ran: ours true, reference false\): not run on both\n {2}- ours ran at: not recorded/,
+  )
+})
+
+test('what our run drew at is said with each internal size’s share of the images', () => {
+  const resolved = {
+    preset: 'auto',
+    renderScale: 'auto',
+    canvas: '2840x2020',
+    drawn: { '1420x1010': 3, '1136x808': 1 },
+  }
+  assert.equal(
+    describeResolved(resolved),
+    'preset "auto", render scale "auto", canvas 2840x2020, drawn 1420x1010 75 %, 1136x808 25 %',
+  )
+  assert.equal(describeResolved(null), 'not recorded')
+  assert.equal(describeResolved(undefined), 'not recorded')
 })
 
 test('the frame time is judged against the reference’s faster level, its p95 that level’s; none timed, no verdict', () => {

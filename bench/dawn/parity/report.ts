@@ -90,7 +90,13 @@ export type CellReport = {
   smear: Judged
   views: Record<
     string,
-    { judged: ViewJudged | null; pictures: string[]; ran: { ours: boolean; reference: boolean } }
+    {
+      judged: ViewJudged | null
+      pictures: string[]
+      ran: { ours: boolean; reference: boolean }
+      /** What our run of this view drew at as the page resolved it, `null` where not recorded. */
+      oursResolved?: CellTiming['resolved']
+    }
   >
 }
 
@@ -112,6 +118,18 @@ export function judgeTiming(ours: CellTiming | null, levels: Record<string, Cell
     mean: judgeLower(ours?.gpuMs?.mean, reference?.gpuMs?.mean, TOLERANCES.frameMs),
     p95: judgeLower(ours?.gpuMs?.p95, reference?.gpuMs?.p95, TOLERANCES.frameMs),
   }
+}
+
+/** What our run drew at, in a few words (`CellTiming.resolved`): the preset, the render scale the
+ *  page holds, the canvas and each internal size with its share of the images; `not recorded`
+ *  for a report older than it. */
+export function describeResolved(resolved: CellTiming['resolved']) {
+  if (!resolved) return 'not recorded'
+  const images = Object.values(resolved.drawn).reduce((sum, n) => sum + n, 0)
+  const drawn = Object.entries(resolved.drawn)
+    .map(([size, n]) => `${size} ${Math.round((100 * n) / images)} %`)
+    .join(', ')
+  return `preset ${JSON.stringify(resolved.preset)}, render scale ${JSON.stringify(resolved.renderScale)}, canvas ${resolved.canvas ?? '?'}, drawn ${drawn || 'none'}`
 }
 
 /** The verdict line of one view of a cell: each measure that both engines have, in a few words. */
@@ -173,6 +191,7 @@ export function reportMarkdown(cells: readonly CellReport[]) {
     lines.push(
       `- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}; against the reference's fastest level, ${c.timing.referenceQuality || 'unnamed'} (its levels, ms mean: ${levels || 'none'})`,
     )
+    lines.push(`- ours ran at: ${describeResolved(c.timing.ours?.resolved)}`)
     lines.push(
       `- families, ms ours / ref: ${FAMILIES.map((f) => `${f} ${(o[f] ?? 0).toFixed(2)} / ${(r[f] ?? 0).toFixed(2)}`).join(', ')}`,
     )
@@ -185,6 +204,7 @@ export function reportMarkdown(cells: readonly CellReport[]) {
           ? ''
           : ` (ran: ours ${v.ran.ours}, reference ${v.ran.reference})`
       lines.push(`- ${view}${ran}: ${viewLine(v.judged)}`)
+      if (v.ran.ours) lines.push(`  - ours ran at: ${describeResolved(v.oursResolved)}`)
       for (const picture of v.pictures) lines.push(`  - ![${c.name} ${view}](${picture})`)
     }
   }
