@@ -7,7 +7,7 @@ import { QUARTER_PI } from '../../../../../math/src/constants.ts'
 import { focalScale } from '../../../../../math/src/projection/camera.ts'
 import {
   forwardPerspectiveProjection,
-  type ForwardPerspective,
+  ForwardPerspectiveTerms,
 } from '../../../../../math/src/projection/forwardZ.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import {
@@ -116,13 +116,11 @@ export function localWorldToLight(
 
 /** A cube face's perspective, a quarter turn wide from the near plane, as deep as the light it is
  *  written for (`far`). */
-const cubeFace: ForwardPerspective = {
-  scale: focalScale(Math.fround(QUARTER_PI)),
-  near: VSM_LOCAL_NEAR_PLANE,
-  far: 0,
-}
+const cubeFace = new ForwardPerspectiveTerms()
+cubeFace.scale = focalScale(Math.fround(QUARTER_PI))
+cubeFace.near = VSM_LOCAL_NEAR_PLANE
 /** A spot's perspective, written at each spot (`spotMapProjection`). */
-const spotFrustum: ForwardPerspective = { scale: 0, near: 0, far: 0 }
+const spotFrustum = new ForwardPerspectiveTerms()
 
 /** The projection of the six faces of a point light's or a rectangle's cube, a quarter turn wide
  *  and as deep as its `range`, into `viewToClip`: the light handed, its range read here — a double
