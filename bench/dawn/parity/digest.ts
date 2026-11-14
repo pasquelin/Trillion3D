@@ -24,13 +24,7 @@ import {
 } from './cells.ts'
 import { cellMetrics } from './metrics.ts'
 import { around, cut, shrink, type Share } from './regions.ts'
-import {
-  oursTiming,
-  referenceTiming,
-  timingFile,
-  timingLevel,
-  type CellTiming,
-} from './timing.ts'
+import { oursTiming, referenceTiming, timingFile, timingLevel, type CellTiming } from './timing.ts'
 
 /** How many times smaller the preview and the thumbnail are than a capture, each way. */
 const PREVIEW_FACTOR = 8

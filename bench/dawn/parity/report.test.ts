@@ -98,7 +98,10 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
   assert.match(text, /- notaa \(ran: ours true, reference false\): not run on both/)
   assert.match(text, /!\[home_carPass final\]\(pictures\/a\.png\)/)
   assert.match(text, /taa 1\.00 \/ 1\.00/)
-  assert.match(text, /against the reference's fastest level, sg3 \(its levels, ms mean: sg4 55\.00, sg3 40\.00\)/)
+  assert.match(
+    text,
+    /against the reference's fastest level, sg3 \(its levels, ms mean: sg4 55\.00, sg3 40\.00\)/,
+  )
   assert.match(text, /- ours ran at: not recorded/, 'the timing run recorded none')
   assert.match(
     text,

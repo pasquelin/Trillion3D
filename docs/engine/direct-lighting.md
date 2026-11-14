@@ -112,7 +112,7 @@ the shadow itself.
   specular): pixel occlusion `ao` where the light has no shadow bits, its shadow where it has some;
   mesh hair none.
   - Transmission shadow weighs transmitted terms (thin back, skin, subsurface, profile, hair tint,
-  soft diffuse, eye diffuse): the shadow, 1 where the light has none.
+    soft diffuse, eye diffuse): the shadow, 1 where the light has none.
 - The shadow alone is the thickness a profile's optical depth and a subsurface colour read.
 - Contact shadow multiplies the first two.
 

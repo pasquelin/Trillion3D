@@ -200,7 +200,7 @@ words are fields of the blend's view block (`BlendView.volumeCorner`, `volumeSca
 view making none binds a one-cell stand-in and writes 0 cells a side (black).
 Injection and filters (`injectWgsl.ts`, `filterWgsl.ts`): groups of four cells a side; injection binds
 five storage buffers, two storage textures, three sampled, four uniform.
- A refused
+A refused
 memory budget (`ledgerAdmitted`, `createHeldTextures`, `gpu/core/heldTextures.ts`) reads black.
 
 ```js

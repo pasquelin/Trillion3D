@@ -29,12 +29,12 @@ and its validity at display size times the level's percent (`levels.ts`: 100, 20
 up; past the device's widest texture it is made at display size (`historyFactor`). Targets are storage textures; the 11-11-10, 1- and 2-channel 8-bit and 16-bit
 formats are storable only under `texture-formats-tier1`.
 
-| Target | With `texture-formats-tier1` | Without |
-| - | - | - |
-| colour (history's and resolved image's) | `rg11b10ufloat` | half floats |
-| validity | `r8unorm` | `rgba8unorm` |
-| shading history (on the analysis grid) | `rgb10a2unorm` (reprojection edge in the 2 bits) | `rgba16float` |
-| anti-aliaser's target | `rg8uint` | `rgba8uint` |
+| Target                                  | With `texture-formats-tier1`                     | Without       |
+| --------------------------------------- | ------------------------------------------------ | ------------- |
+| colour (history's and resolved image's) | `rg11b10ufloat`                                  | half floats   |
+| validity                                | `r8unorm`                                        | `rgba8unorm`  |
+| shading history (on the analysis grid)  | `rgb10a2unorm` (reprojection edge in the 2 bits) | `rgba16float` |
+| anti-aliaser's target                   | `rg8uint`                                        | `rgba8uint`   |
 
 (`historyFormatsOf`, `session/gpuDevice.ts`.) The LDR luma the anti-aliaser browses is an `r8unorm`
 storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer. The
@@ -529,19 +529,19 @@ holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`).
 would draw the screen-space lighting at another density, and the image would jump as the camera
 stops.
 
-| Field | Meaning | Default |
-| - | - | - |
-| `dynamicResolutionFrameTimeBudgetMs` | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower | `0` (the reference: 33.3) |
-| `dynamicResolutionThrottlingMaxPercent` | Greatest render scale, percent of display, 0 to 100; 0, none | `0` |
-| `dynamicResolutionHeadroomPercent` | Budget share left free, 0 to 99 | `10` |
-| `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99 | `0` |
-| `dynamicResolutionHistorySize` | GPU times kept, whole 1 to 4096 | `16` |
-| `dynamicResolutionFrameWeightExponent` | Weight per frame back, 0 or more | `0.9` |
-| `dynamicResolutionChangePeriod` | Fewest GPU times between changes, whole, at least 0 | `8` |
-| `dynamicResolutionIncreaseAmortization` | How far a rise goes at once, 0 to 1 | `0.9` |
-| `dynamicResolutionChangePercentThreshold` | Change under which the scale does not move, percent 0 to 100 | `2` |
-| `dynamicResolutionMaxOverBudgetFrames` | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2` |
-| `dynamicResolutionUseCpuTimeLogic` | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time | `false` |
+| Field                                        | Meaning                                                                                                 | Default                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `dynamicResolutionFrameTimeBudgetMs`         | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower                      | `0` (the reference: 33.3) |
+| `dynamicResolutionThrottlingMaxPercent`      | Greatest render scale, percent of display, 0 to 100; 0, none                                            | `0`                       |
+| `dynamicResolutionHeadroomPercent`           | Budget share left free, 0 to 99                                                                         | `10`                      |
+| `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99                                                      | `0`                       |
+| `dynamicResolutionHistorySize`               | GPU times kept, whole 1 to 4096                                                                         | `16`                      |
+| `dynamicResolutionFrameWeightExponent`       | Weight per frame back, 0 or more                                                                        | `0.9`                     |
+| `dynamicResolutionChangePeriod`              | Fewest GPU times between changes, whole, at least 0                                                     | `8`                       |
+| `dynamicResolutionIncreaseAmortization`      | How far a rise goes at once, 0 to 1                                                                     | `0.9`                     |
+| `dynamicResolutionChangePercentThreshold`    | Change under which the scale does not move, percent 0 to 100                                            | `2`                       |
+| `dynamicResolutionMaxOverBudgetFrames`       | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2`                       |
+| `dynamicResolutionUseCpuTimeLogic`           | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time       | `false`                   |
 
 The eleven settings are each also a `createWorld` option, set by `world.dynamicResolution`,
 `explorer.setDynamicResolution(field, value)` and tool `trillion3d_set_dynamic_resolution`, applied

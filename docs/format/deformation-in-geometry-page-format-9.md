@@ -14,7 +14,7 @@ Joints, weights, morph deltas and simulation-source IDs behind a geometry page's
   (`codec/encode/deformation.rs:leave_unknown_joints`) for a compiled skin — its skin of fewest
   joints — and a run-time cut — the skeleton its mesh is drawn through, the request's `SKIN_JOINTS`.
 - `deformation.still`: of a skin that is not a soft body's, the box `[lo.x, lo.y, lo.z, hi.x, hi.y,
-  hi.z]` of the vertices no weight surely moves — none normal: the blend leaves a vertex whose
+hi.z]` of the vertices no weight surely moves — none normal: the blend leaves a vertex whose
   weights total zero where it lies, and a GPU may flush a subnormal one to zero —, where their pages
   decode them, `[]` for none (`Balls::still`). The engine joins it to a posed skin's box
   (`browser/deformation/posedBox.ts:posedSkinBox`); a record without it, older, bounds no posed
