@@ -28,3 +28,12 @@ test('a runner keeps the cards of the latest addresses asked, and plans an addre
   assert.equal(runner.run(request('held:0', false)).ok, false, 'refused as unknown')
   assert.ok(runner.run(request('held:0', true)).ok, 'its card sent again: planned')
 })
+
+test('a request that says to forget lets go of every card the runner keeps before it is read', () => {
+  const runner = createPageIntegrationRunner()
+  assert.ok(runner.run(request('kept:0', true)).ok)
+  assert.ok(runner.run(request('kept:1', true)).ok)
+  assert.ok(runner.run({ ...request('kept:1', true), forget: true }).ok, 'its own card read after')
+  assert.equal(runner.knows('kept:0'), false, 'the others let go')
+  assert.equal(runner.run(request('kept:0', false)).ok, false, 'refused until sent again')
+})
