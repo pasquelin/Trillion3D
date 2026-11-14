@@ -120,18 +120,18 @@ test("a page's frame cap stays the floor: frames on time under it leave the pace
   assert.deepEqual(cadence(run(over, 2, () => 40, slowed.at).begun), new Set([5]))
 })
 
-test('a scale the dynamic resolution can still lower is fitted to the refresh, never paced', () => {
+// 10 ms at the scale's least was spaced by 11 ms at the least, one refresh or two in turn: the
+// refresh out of the floor's reach, the controller now aims at the best whole divisor of it the
+// floor holds (`scale/scaleAim.ts`) and the image takes that room.
+test('a scale the dynamic resolution can still lower is fitted to the refresh, never paced; past the floor’s reach, to two refreshes, paced there', () => {
   const control = createScaleControl('auto')
-  // 10 ms at the scale's least: spaced by 11 ms, one or two refreshes. Then a scene the resolution
-  // fits above its least, a little under a refresh — a cost the pace, judging it alone, would space.
-  const heavy = run(control, 4, (_, s) => 40 * s * s, undefined, { steer: true })
-  assert.equal(control.wanted(), control.bounds.min)
-  assert.equal(control.presentsAfter, 1, 'paced at the least scale')
-  const last = [...cadence(heavy.begun.slice(-30))]
-  assert.ok(
-    last.every((n) => n === 1 || n === 2),
-    last.join(' '),
-  )
+  // 10 ms at the scale's least: two refreshes, their target 15 ms of 16.7 at √(15/40) of the
+  // display, each image shown two on. Then a scene the floor holds the refresh at: back to every
+  // refresh, fitted to it above its least — a cost the pace, judging it alone, would space.
+  const heavy = run(control, 6, (_, s) => 40 * s * s, undefined, { steer: true })
+  assert.ok(Math.abs(control.wanted() - Math.sqrt(3 / 8)) < 1e-9, `${control.wanted()}`)
+  assert.equal(control.presentsAfter, 1, 'paced at the aim: shown two refreshes on')
+  assert.deepEqual(cadence(heavy.begun.slice(-30)), new Set([2]))
   const later = run(control, 4, (_, s) => 20 * s * s, heavy.at, { steer: true })
   const steady = run(control, 2, (_, s) => 20 * s * s, later.at, { steer: true })
   assert.ok(control.wanted() > control.bounds.min, `${control.wanted()}`)

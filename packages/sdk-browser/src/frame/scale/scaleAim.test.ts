@@ -7,11 +7,14 @@ import assert from 'node:assert/strict'
 import { aimAfter, createAimReading, slowestAim } from './scaleAim.ts'
 import { HZ120, HZ60, refreshControl } from './scaleFit.fixture.ts'
 import { delaysOf, intervals, run } from '../cadence.fixture.ts'
+import { createDynamicResolution, recordFrame, weighCosts } from './dynamicResolution.ts'
+import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
+import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
-/** The aim after `floorMs` at the scale's floor and `drawnMs` as drawn (the floor's by default),
- *  from `aim`, on a refresh of `period` ms, the fit at the defaults' share (a tenth of headroom). */
-function aimOf(floorMs: number, aim: number, drawnMs = floorMs, period = HZ120) {
-  const reading = { floorMs, drawnMs, period, fit: 0.9, aim }
+/** The aim after `floorMs` at the scale's floor, from `aim`, on a refresh of `period` ms, `beside`
+ *  ms of the device's own beside each image, the fit at the defaults' share (a tenth of headroom). */
+function aimOf(floorMs: number, aim: number, period = HZ120, beside = 0) {
+  const reading = { floorMs, period, fit: 0.9, beside, aim }
   return aimAfter(Object.assign(createAimReading(), reading))
 }
 
@@ -29,8 +32,8 @@ test('the aim is the fewest refreshes whose target the floor holds, 30 images a 
   assert.equal(aimOf(22, 1), 3, '22 ms: 40 a second')
   assert.equal(aimOf(7, 1), 1, 'the refresh held: the display’s own rate')
   assert.equal(aimOf(40, 1), 4, 'past 30 a second: 30, the pace taking the rest')
-  assert.equal(aimOf(31.5, 1, 31.5, HZ60), 2, '31.5 ms at 60 Hz: 30 a second')
-  assert.equal(aimOf(14, 1, 14, HZ60), 1, '14 ms at 60 Hz: 60 a second')
+  assert.equal(aimOf(31.5, 1, HZ60), 2, '31.5 ms at 60 Hz: 30 a second')
+  assert.equal(aimOf(14, 1, HZ60), 1, '14 ms at 60 Hz: 60 a second')
   assert.equal(aimOf(Number.NaN, 3), 3, 'a cost not read keeps the aim')
 })
 
@@ -50,11 +53,37 @@ test('the aim turns once as a cost sways about a target: faster only with a tent
   assert.deepEqual([aim, turns], [3, 1])
 })
 
-test('a faster aim waits for the cost as drawn: a time brought to the floor by its area alone is short', () => {
-  // 12 ms brought to the floor holds two refreshes with a tenth free, but the images cost 20 ms at
-  // the scale drawn: part of a frame never shrinks with its area, and the floor would pass 13.5.
-  assert.equal(aimOf(12, 3, 20), 3)
-  assert.equal(aimOf(12, 3, 13), 2, 'the cost as drawn holds it: the floor does')
+// The floor's cost was read from a scale above it by the area alone: an image whose shadows and
+// fields fall with none of it read the floor short, and an aim taken on that came back at once.
+test("the floor's cost is read by the power of the scale the history's times go as", () => {
+  const h = createDynamicResolution(),
+    f = {
+      ...{ s: 1, bounds: { min: 0.5, max: 1 }, edge: 1, edgeBudgetMs: 0, edgeMin: 0.3 },
+      ...{ vsm: 1, vsmBudgetMs: 0, cpuMs: 0 },
+      rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
+    },
+    reading = createAimReading()
+  h.ignore = 0
+  // One scale: nothing learnt, the area's power kept.
+  for (let k = 0; k < 4; k++) recordFrame(h, f, 16, 0.8)
+  weighCosts(h, f, reading)
+  assert.equal(reading.exponent, 2)
+  assert.ok(Math.abs(reading.floorMs - 6.25) < 1e-9, `${reading.floorMs}: 16 ms by the area`)
+  // 20 ms per unit of scale, at 0.8 and at 0.5 in turn: the time goes as the scale itself.
+  for (let k = 0; k < 8; k++) recordFrame(h, f, k % 2 ? 16 : 10, k % 2 ? 0.8 : 0.5)
+  weighCosts(h, f, reading)
+  assert.ok(Math.abs(reading.exponent - 1) < 1e-9, `${reading.exponent}`)
+  assert.ok(Math.abs(reading.floorMs - 10) < 1e-9, `${reading.floorMs}`)
+  // Read so, 10 ms at the floor holds no faster aim than two refreshes; the area's power read 6.25.
+  assert.equal(aimOf(reading.floorMs, 2), 2)
+  assert.equal(aimOf(6.25, 2), 1)
+})
+
+test("what the device runs beside each image comes off every aim's target: no scale shortens it", () => {
+  // 22 ms at the floor holds three refreshes' 22.5 ms; beside 4 ms of work outside the images,
+  // three hold 18.9, and the aim takes four.
+  assert.equal(aimOf(22, 1, HZ120, 4), 4)
+  assert.equal(aimOf(18, 1, HZ120, 4), 3)
 })
 
 /** An 'auto' page on a 120 Hz display whose images cost `floorMs` at the floor (0.5) and the

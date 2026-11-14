@@ -20,8 +20,9 @@ temporal antialiasing rebuilds the image.
   frames that many refreshes apart, and raises the scale to the most that interval holds: 22 ms at
   the floor of a 120 Hz display shows 40 a second over the floor, where it showed 43 at the floor
   itself; 31.5 ms, 30 a second. The aim turns slower as soon as the floor's cost passes its target
-  (the budget less its headroom), faster only once the images' cost as drawn leaves a tenth of a
-  faster target free, so a cost swaying about a target turns it once. The panel's budget is the
+  (the budget less its headroom), faster only once it leaves a tenth of a faster target free, so a
+  cost swaying about a target turns it once; the floor's cost is read by the power of the scale the
+  history's times go as (2, the area, until the history spans scales). The panel's budget is the
   interval aimed at.
 - `{ min, max }` bounds it (`max` absent: the default fraction; `min` absent: the controller's
   floor), a number fixes it. What a page asks is kept within 1/3 and 1 (`MIN_RENDER_SCALE`, the
