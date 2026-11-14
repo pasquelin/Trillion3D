@@ -60,11 +60,17 @@ const axis = [] as ArrayLike<number>
 /** A local light's setup input of `kind`, every kind's in one shape — the axis, the side, the
  *  cones —, so that the setup reads each number of one shape whatever the light: an input of a
  *  shape a kind made each read of a number a polymorphic one, boxed. */
-const localInput = <K extends VsmLocalLightInput['kind']>(kind: K) =>
-  frameRecord({ ...common, kind, direction: axis, right: axis, outerCone: 0, innerCone: 0 })
-const pointInput = localInput('point'),
-  spotInput = localInput('spot'),
-  rectInput = localInput('rect')
+const localInput = <K extends VsmLocalLightInput['kind']>(kind: K) => ({
+  ...common,
+  kind,
+  direction: axis,
+  right: axis,
+  outerCone: 0,
+  innerCone: 0,
+})
+const pointInput = frameRecord(localInput('point')),
+  spotInput = frameRecord(localInput('spot')),
+  rectInput = frameRecord(localInput('rect'))
 /** A spot's cone half-angles, inner then outer, written at each spot (`spotConesInto`). */
 const cones = new Float64Array(2)
 /** A sun's clipmap input, rewritten for each clipmap: the clipmap copies what it keeps
