@@ -105,7 +105,7 @@ function heldFrom(
 /**
  * The least spacing whose images are each shown `delay` refreshes after their frame began, with
  * `margin` ms to spare or the presents of a longer run (`spareOf`); Infinity where none. Its least
- * is its work and margin, 1 at least.
+ * is its work and its spare — the margin, or its image's present with none —, 1 at least.
  *
  * - From `delay − 1` — a whole spacing, each image put on the canvas at the next frame's tick, before
  *   its work — to `delay`, each image put on the canvas the tick before the next frame can begin,
@@ -130,7 +130,9 @@ function leastIn(
   slotted: boolean,
   vsync: number,
 ) {
-  const least = Math.max(1, (r.work + margin - ROUNDING_MS) / period)
+  // Each frame's work and its spare at least, the image's present among it with no margin: a
+  // spacing under them leaves the device more than it can run, the queue growing image by image.
+  const least = Math.max(1, (r.work + spareOf(0, margin) - ROUNDING_MS) / period)
   if (held) return heldIn(delay, least, r, period, margin, slotted, vsync)
   const n = delay - 1,
     by = slotted ? shownBy(delay, period, vsync) : delay * period
