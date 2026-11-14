@@ -95,7 +95,12 @@ test('the opaque passes call the rules, written nowhere else', () => {
   const local = litPassShaders(false, { lobeless: true }).local
   assert.match(local, /@fragment fn visibilityMain\(/)
   assert.match(local, /return vec4f\(litViewVisibility\(seen\),0\.0\);/)
-  assert.doesNotMatch(local, /seen\.x\/seen\.y/)
+  // The ratio is written once in the program: the rule's own declaration.
+  assert.equal(local.split('seen.x/seen.y').length - 1, 1)
+  assert.match(
+    local,
+    /fn litViewVisibility\(seen:vec3f\)->vec3f\{return vec3f\(select\(1\.0,seen\.x\/seen\.y,seen\.y>0\.0\)\);\}/,
+  )
   // A closure past the first, in the lit passes and in the sampled lighting.
   const closures = litPassShaders(false, { lobeless: false, closures: true }).sun
   assert.match(
