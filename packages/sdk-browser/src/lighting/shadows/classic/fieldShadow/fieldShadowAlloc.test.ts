@@ -2,8 +2,11 @@
 // `fieldShadowKit.ts`): its suns, their cascades and fades, the view's half fields and axes, the
 // slices and the lists' bounds of each sun, the stamp of the lists, a sun's uniform and the held
 // run's comparison allocate nothing — where each image listed its suns, mapped them to the lists'
-// suns and their bounds, spread the stamp and the blocks, and wrote the uniform from lists.
-// Measured as the optimiser compiles it, escape analysis off, on a process of its own
+// suns and their bounds, spread the stamp and the blocks, and wrote the uniform from lists. The
+// slices' hulls are worked by the bounds' own arithmetic, handed back in place or as booleans, the
+// radius written before the hull reads it — where the shared vector helpers read every caller's
+// arrays and handed lengths and dots back, each double boxed: 432 bytes an image. Measured as the
+// optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
