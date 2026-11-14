@@ -425,6 +425,12 @@ load, not four; where that texel holds another surface (an edge the change of ji
 across: a window's frame under one image's jitter, its glass under the next's), the four round where
 the last image drew the point, bilinearly, four loads more at those pixels alone — such a pixel lost
 its history at every image the jitter moved it across. Any other point reads its four, bilinearly.
+A reflecting pixel that traces nothing this image hands on, at rest (its point drawn at its texel's
+centre in the last image, moved by nothing of its own; the front surface, which has no vector, only
+where nothing in the image moves), the history its texel holds, whole, where it wrote none
+(`temporalHeld`): a grazing facade's pixel, a rough frame under one image's jitter and the glass under
+the next's, lost the glass's history at every image the frame came round; the last pass reflects it
+as a pixel with none (no filter run). +1 depth, vector and history load at those pixels alone.
 History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
 to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
 (0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, or one where
