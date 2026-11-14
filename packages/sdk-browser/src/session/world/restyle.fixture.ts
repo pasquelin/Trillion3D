@@ -39,6 +39,21 @@ export async function running(world: World, drawn: () => boolean) {
   assert.fail('what it opened on is shown')
 }
 
+/** The frames a world opened on its scene is given to rest (`rested`). */
+const REST_FRAMES = 240
+
+/** `world` drawn until it rests — a frame that draws nothing and waits for nothing (`still`): every
+ *  stage its opening started done, no compile in flight —, so that the frames led after a change
+ *  count that change's work alone. Fails once `REST_FRAMES` drew on. */
+export async function rested(world: World) {
+  for (let frame = 0; frame < REST_FRAMES; frame++) {
+    const metrics = world.runtime.render() as FrameMetrics | null
+    await Promise.all([pause(FRAME_MS), world.runtime.settled()])
+    if (metrics?.frameVerdict === 'still') return
+  }
+  assert.fail(`the world rests within ${REST_FRAMES} frames`)
+}
+
 /**
  * Every pipeline `world`'s mock device builds from now on compiles over `COMPILE_FRAMES` frames, as
  * a browser compiles off the thread: `frame` lands, at a frame's entry, those asked that many frames
