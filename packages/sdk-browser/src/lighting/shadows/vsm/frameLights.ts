@@ -56,16 +56,15 @@ const common = {
   ...{ id: '', position: [] as ArrayLike<number>, range: 0, movable: false },
   ...{ sourceRadius: 0, softSourceRadius: 0, sourceLength: 0 },
 }
-const pointInput = frameRecord({ ...common, kind: 'point' as const })
 const axis = [] as ArrayLike<number>
-const spotInput = frameRecord({
-  ...common,
-  kind: 'spot' as const,
-  direction: axis,
-  outerCone: 0,
-  innerCone: 0,
-})
-const rectInput = frameRecord({ ...common, kind: 'rect' as const, direction: axis, right: axis })
+/** A local light's setup input of `kind`, every kind's in one shape — the axis, the side, the
+ *  cones —, so that the setup reads each number of one shape whatever the light: an input of a
+ *  shape a kind made each read of a number a polymorphic one, boxed. */
+const localInput = <K extends VsmLocalLightInput['kind']>(kind: K) =>
+  frameRecord({ ...common, kind, direction: axis, right: axis, outerCone: 0, innerCone: 0 })
+const pointInput = localInput('point'),
+  spotInput = localInput('spot'),
+  rectInput = localInput('rect')
 /** A spot's cone half-angles, inner then outer, written at each spot (`spotConesInto`). */
 const cones = new Float64Array(2)
 /** A sun's clipmap input, rewritten for each clipmap: the clipmap copies what it keeps
