@@ -35,9 +35,13 @@ export function createWebgpuCutPublication(
 ) {
   const { run, views } = rt
   const p = publicationOf(rt, residencySets, closure)
-  // Every view's differences, the closure and the pending pages follow a compaction of the ranks.
-  holdRanks(rt.layout, 'publication', (map) => renumberPublication(p, map))
   const cutAdopter = cutAdopterOf(p)
+  // Every view's differences, the closure and the pending pages follow a compaction of the ranks;
+  // the readback the main view last adopted, taken at the ranks before, is let go with the others'.
+  holdRanks(rt.layout, 'publication', (map) => {
+    renumberPublication(p, map)
+    cutAdopter.forget()
+  })
   // Before the first readback the image asks the cache for the pinned cover and nothing else.
   // Read here and not retained: this publication's lifetime is that of the engine, and a list that
   // only serves bootstrap has no reason to stay hooked on it.
