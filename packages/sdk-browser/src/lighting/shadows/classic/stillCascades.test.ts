@@ -1,9 +1,10 @@
 // A classic sun without `shadowCsmCaching` (`stillCascades.ts`): its cascades are drawn whole on each frame anything
 // they show moved — the view, its size, its target, the camera's kind, the sun, its own light, its far shadow's edge,
 // its moving bias, the lights added or removed, a setting, a caster, a texture atlas's texels, the casters' cut — and
-// kept as drawn on a frame nothing did, another light's change among them, so a still classic world's shadows settle;
-// a sun that keeps no page for another reason is drawn whole every frame as before. What the plan notes of a frame, a
-// page's canvas copied in among it: `stillCascadesNotes.test.ts`.
+// kept as drawn on a frame nothing did, another light's change among them, so a still classic world's shadows settle:
+// each frame that draws them whole is a cause of the maps' settle (`plan.uncachedDrawn`). A sun that keeps no page for
+// another reason is drawn uncached every frame for its own image, no cause (`keepsNothingSettle.test.ts`). What the
+// plan notes of a frame, a page's canvas copied in among it: `stillCascadesNotes.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VsmCacheManager } from '../vsm/cacheManager.ts'
@@ -69,7 +70,8 @@ const still = (shadows: Shadows = CLASSIC): Inputs => ({
 })
 
 /** A sun set up frame after frame in one cache, each frame's lights marked rendered as the raster does: whether the
- *  frame drew it whole (`plan.uncachedDrawn`), its first level's flags, next-map flags and depths, and the plan. */
+ *  frame drew it whole for a change, a cause of the maps' settle (`plan.uncachedDrawn`), its first level's flags,
+ *  next-map flags and depths, and the plan. */
 function sun(cache = new VsmCacheManager()) {
   let n = 0
   return (i: Inputs) => {
@@ -203,28 +205,32 @@ test('a movable sun is drawn whole while its moving bias falls, then kept', () =
   assert.deepEqual(moving, [true, true, true, true, false])
 })
 
-test('a sun that keeps no page for another reason, or no plan saying what moved, is drawn whole every frame', () => {
-  const forced = { ...CLASSIC, shadowForceInvalidateDirectional: true }
+test('a sun with no plan saying what moved is drawn whole every frame; one that keeps no page for another reason is drawn uncached every frame, no cause', () => {
   const EVERY = [true, true, true, true]
-  assert.deepEqual(
-    wholes(4, () => still(forced)),
-    EVERY,
-    'forced',
-  )
   assert.deepEqual(
     wholes(4, () => ({ ...still(), moves: undefined })),
     EVERY,
     'no plan',
   )
-  // A classic sun's first-person clipmap and its prefiltered distant shadow keep no page, still or not.
-  const firstPerson = wholes(4, () => ({ ...still(), firstPerson: true }))
-  assert.deepEqual(firstPerson, EVERY, 'a first-person clipmap')
+  // A forced sun, a classic sun's first-person clipmap and its prefiltered distant shadow keep no page, still or not.
+  const forced = { ...CLASSIC, shadowForceInvalidateDirectional: true }
   const prefiltered = { ...CLASSIC, shadowPrefilteredDistant: true }
-  assert.deepEqual(
-    wholes(4, () => still(prefiltered)),
-    EVERY,
-    'a prefiltered distant shadow',
-  )
+  const keepNothing: [string, () => Inputs][] = [
+    ['forced', () => still(forced)],
+    ['a first-person clipmap', () => ({ ...still(), firstPerson: true })],
+    ['a prefiltered distant shadow', () => still(prefiltered)],
+  ]
+  for (const [name, inputs] of keepNothing) {
+    const frame = sun()
+    const drawn = Array.from({ length: 4 }, () => frame(inputs()))
+    const uncached = drawn.map((f) => (f.flags & VSM_MAP_UNCACHED) !== 0)
+    assert.deepEqual(uncached, EVERY, `${name}: drawn uncached`)
+    assert.deepEqual(
+      drawn.map((f) => f.whole),
+      [false, false, false, false],
+      `${name}: no cause`,
+    )
+  }
   // The cascades `shadowCsmCaching` keeps, and the virtual maps, follow the cache as before.
   const cached = { ...CLASSIC, shadowCsmCaching: true }
   assert.deepEqual(
