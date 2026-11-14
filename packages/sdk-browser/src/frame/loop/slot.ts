@@ -10,7 +10,7 @@ import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { flightSent } from '../framePace.ts'
 import { presentHeld, presentTexture } from './present.ts'
-import { followAside, keepAside, leaveAside, letAsideGo } from './owedAside.ts'
+import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
@@ -121,9 +121,7 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { gpu, run } = rt
   if (run.lost || !gpu.device) return dropOwed(rt)
   const { kept, display, drawnAside, part, selection, then } = owed
-  owed.due = NaN
-  owed.drawnAside = false
-  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
+  clearOwed(owed)
   try {
     // The owed image drawn aside goes on the canvas from there, as the display colour would.
     if (drawnAside) presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
@@ -131,6 +129,22 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   } finally {
     if (part) sendPart(rt, part, selection, owed, then)
   }
+}
+
+/** No image owed, none drawn aside, no frame held (`OwedImage`): the record as the first image owed
+ *  finds it, its aside texture kept for the next door (`owedAside.ts`). */
+function clearOwed(owed: OwedImage) {
+  owed.due = NaN
+  owed.drawnAside = false
+  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
+}
+
+/** The frame held behind the owed image taken off the record and sent, its image left for its own
+ *  slot (`sendPart`); the owed image stays owed. */
+function sendHeld(rt: WebgpuPagesRuntime, owed: OwedImage) {
+  const { part, selection, then } = owed
+  owed.part = owed.selection = owed.then = undefined
+  if (part) sendPart(rt, part, selection, owed, then)
 }
 
 /** The owed image put on the canvas from what it was composed into (`kept`, `display`), the frame
@@ -236,7 +250,7 @@ export function sendImage(
     // composed onto it with its frame (`presented`, no slot) is the canvas's whatever is put on
     // before it: the owed image drawn aside is left unshown, never put on to be drawn over.
     if (owed && Number.isFinite(owed.due) && owed.part === undefined) {
-      if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) leaveAside(owed)
+      if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) clearOwed(owed)
       else release(rt, owed)
     }
     return submitMain(rt, device, part, height, width, presented, due)
@@ -265,11 +279,9 @@ const mainView = (rt: WebgpuPagesRuntime, work: (rt: WebgpuPagesRuntime) => void
  *  holding its submit is sent now, the image owed ahead of it drawn aside to go on the canvas at its
  *  own slot, never before (`keepAside`) — put on now where the display holds no image of it. */
 function releaseOwed(rt: WebgpuPagesRuntime) {
-  const owed = rt.run.owed!,
-    { part, selection, then } = owed
-  if (!part || rt.run.lost || !keepAside(rt, owed)) return release(rt, owed)
-  owed.part = owed.selection = owed.then = undefined
-  sendPart(rt, part, selection, owed, then)
+  const owed = rt.run.owed!
+  if (!owed.part || rt.run.lost || !keepAside(rt, owed)) return release(rt, owed)
+  sendHeld(rt, owed)
 }
 
 /**
@@ -294,9 +306,8 @@ export function dropOwed(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
   if (!owed) return
   const { part, selection } = owed
-  owed.due = NaN
+  clearOwed(owed)
   letAsideGo(rt, owed)
-  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   if (part === undefined) return
   rt.timing.frameEncoder = part
   rt.timing.frameSelection = selection
