@@ -21,6 +21,7 @@ function growing() {
   const exports = {
     _initialize() {},
     jolt_init: () => 0,
+    jolt_penetration_slop: () => 0,
     jolt_buffer: (which: number) => 128 + which * 64,
     jolt_carry_ids: () => IDS,
     jolt_carry_buffer: () => (grow(), CARRY),
