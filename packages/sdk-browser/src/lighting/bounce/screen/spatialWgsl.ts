@@ -2,6 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
+import { edgeWeight } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
@@ -62,7 +63,8 @@ ${
     : ''
 }`
 
-/** What a neighbour's probe gives a texel, weighed by its depth and by the angle to the texel's hit. */
+/** What a neighbour's probe gives a texel, weighed by its depth and by the angle to the texel's hit, or, relaxed for a probe that moves, by
+ *  how far it stands on the probe's own surface. */
 const spatialNeighbour = (
   extraAo: boolean,
 ) => `/** The weight of a neighbour's probe by how near its depth lies to the probe's: nothing for a probe on no lit surface. */
@@ -71,15 +73,23 @@ fn spFilterPosition(neighbour:f32,depth:f32)->f32{
  let relative=abs(neighbour-depth)/depth;
  return exp2(-sp.spatial.x*relative*relative);
 }
+/** How far the neighbour's probe \`other\` stands on the surface of the probe \`own\`: the young history's one edge weight (\`edgeWeight\`: its
+ *  distance to the probe's plane over the probe's depth, the plane scale of the pixels' neighbourhoods, \`SP_PLANE_SCALE\`; the square of one
+ *  less the angle between their normals, in radians, nothing from one). */
+fn spSameSurface(own:SpProbe,other:SpProbe)->f32{
+ return edgeWeight(SP_PLANE_SCALE,abs(dot(other.P-own.P,own.N))/own.depth,1.0-saturate(fastAcos(saturate(dot(other.N,own.N)))));
+}
 /** What a neighbour gives a texel: its weighted light, its weight in \`light.w\`, and its weighted extra ambient occlusion. */
 struct SpNeighbour{light:vec4f,ao:f32,}
-/** The weighted light of texel \`t\` of the probe of tile \`tile\` (\`hit\` the probe's own hit distance there), none for a neighbour that gives none. */
-fn spGatherNeighbour(tile:vec2i,t:vec2u,P:vec3f,direction:vec3f,depth:f32,hit:f32,relax:bool)->SpNeighbour{
+/** The weighted light of texel \`t\` of the probe of tile \`tile\` for the probe \`own\` (\`hit\` its own hit distance there), none for a
+ *  neighbour that gives none: by the angle to the neighbour's hit, or, \`relax\`ed, whatever the angle — by how far it stands on the
+ *  probe's surface where \`surface\` (\`spSameSurface\`). */
+fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,relax:bool,surface:bool)->SpNeighbour{
  let none=SpNeighbour(vec4f(0.0),0.0);
  if(any(tile<vec2i(0))||any(tile>=vec2i(sp.grid.xy))){return none;}
  let atlas=vec2u(tile);
  let probe=spReadProbe(atlas);
- let position=spFilterPosition(probe.depth,depth);
+ let position=spFilterPosition(probe.depth,own.depth);
  if(position<=0.0){return none;}
  let kept=textureLoad(gatherIn,vec2i(atlas*SP_GATHER+t),0);
  let keptHit=spHitFromCode(kept.w);
@@ -87,9 +97,11 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,P:vec3f,direction:vec3f,depth:f32,hit:f3
  var angleWeight=1.0;
  if(!relax){
   let reach=select(keptHit,min(keptHit,hit),hit>=0.0);
-  let toHit=probe.P+direction*reach-P;
+  let toHit=probe.P+direction*reach-own.P;
   let angle=fastAcos(dot(toHit,direction)/max(length(toHit),1e-6));
   angleWeight=1.0-saturate(angle/sp.spatial.y);
+ }else if(surface){
+  angleWeight=spSameSurface(own,probe);
  }
  let weight=position*angleWeight;
  ${extraAo ? 'let ao=textureLoad(aoIn,vec2i(atlas*SP_GATHER+t),0).r*weight;' : 'let ao=0.0;'}
@@ -113,10 +125,15 @@ fn spatialFilter(@builtin(global_invocation_id) id:vec3u){
   let direction=equalAreaDecode((vec2f(t)+blueNoiseVec2(tile,sp.mode.w))/f32(SP_GATHER));
   let moving=probeMoving[index]>0.01;
   let relax=disocclusion[index]!=0u||moving;
+  // A probe that moves takes its neighbours whatever their hits' angle, eight more of them, but on its own surface alone: weighed by
+  // their depth alone, a moving car's rear face took the light of the road under its rear bumper, at its depth, in its shadow, whose
+  // rays toward the eye meet the underbody. A probe with backface diffuse light, whose normal says little of the light it gathers,
+  // keeps them all.
+  let surface=moving&&!probe.foliage;
   var total=select(vec4f(0.0),vec4f(own.rgb,1.0),ownHit>=0.0);
   var totalAo=${extraAo ? 'select(0.0,textureLoad(aoIn,vec2i(id.xy),0).r,ownHit>=0.0)' : '0.0'};
   for(var k=0u;k<select(4u,12u,moving);k++){
-   let near=spGatherNeighbour(vec2i(tile)+SP_NEIGHBOUR_OFFSETS[k],t,probe.P,direction,probe.depth,ownHit,relax);
+   let near=spGatherNeighbour(vec2i(tile)+SP_NEIGHBOUR_OFFSETS[k],t,probe,direction,ownHit,relax,surface);
    total+=near.light;
    totalAo+=near.ao;
   }
@@ -138,7 +155,11 @@ ${extraAo ? ' textureStore(aoOut,vec2i(id.xy),vec4f(spExtraAoFiltered(occlusion)
  * so that a contact shadow keeps its edge and a long distance is not mistaken for a wall. A probe flagged as
  * disoccluded (`screenData`) takes its neighbours' light whatever the angle: what its pixels hold of
  * history is too short to wait for. A probe over a hundredth of its rays moving (`probeMoving`) filters
- * strongly: eight probes more and no angle test, its history being short too. A texel that received no ray (a distance
+ * strongly, its history being short too: eight probes more — the four diagonal and the four two tiles off — and no angle test, but on
+ * its own surface alone (`spSameSurface`: the neighbour's distance to its plane over its depth and the angle between their normals, the
+ * young history's one edge weight, `edgeWeight`, nothing past a radian), unless it has backface diffuse light: weighed by their depth
+ * alone, a moving car's rear face took the light of the road under its rear bumper, at its depth, in its shadow, whose rays toward the
+ * eye meet the underbody. A probe under that hundredth, disoccluded or not, weighs its neighbours as before. A texel that received no ray (a distance
  * of `-1`) gives none and takes none; the distance is the composite's code (`spHitCode`), carried through the passes. The light a pass writes is
  * as an 11-11-10 target holds it (`spQuantize`), dithered by the blue noise of the texel at the frame, the pass's rank and eleven. With the extra
  * ambient occlusion the same weights average it (`aoIn`, `aoOut`): `ao` is the weighted occlusion of the neighbour, its weight in `w` of the
@@ -147,7 +168,7 @@ ${extraAo ? ' textureStore(aoOut,vec2i(id.xy),vec4f(spExtraAoFiltered(occlusion)
 const spSpatial = (extraAo: boolean) =>
   wgslBlock(
     `SP_SPATIAL(${extraAo})`,
-    [SP_NEIGHBOURS, SP_QUANTIZE, fastAcos],
+    [SP_NEIGHBOURS, SP_QUANTIZE, fastAcos, edgeWeight],
     [spatialDeclarations(extraAo), spatialNeighbour(extraAo), spatialKernel(extraAo)].join('\n'),
   )
 
