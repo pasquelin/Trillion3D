@@ -15,6 +15,7 @@ import type { PoseComposer } from './poseState.ts'
 import type { Seat } from '../batches.ts'
 import { noModels } from '../models/models.fixture.ts'
 import { eachRun } from './rowRuns.fixture.ts'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const N = 12000
 
@@ -171,4 +172,38 @@ test('children a session composes no more are the transform pass’s again, thei
   poses.apply(scene, seats, noModels(), () => {}, undefined) // no session composes any more
   assert.equal(tree.flags[child.index] & NODE_WORLD_LAZY, 0, 'no longer lazy')
   assert.deepEqual([...child.matrixWorld.elements], read, 'its world is the one it had')
+})
+
+test('a session that composed a parent and closed is not kept by the poses, and the next one writes the rows whole', async () => {
+  const { scene, parent, seats } = galaxy(4)
+  const poses = createWorldPoses(),
+    sent: number[][] = []
+  const send = eachRun((_, from, to) => void sent.push([from, to]))
+  const composerOf = (session: object): PoseComposer => ({
+    key: session,
+    epoch: 0,
+    link: () => true,
+  })
+  const closed = new WeakRef(
+    (() => {
+      // The session of a page then hidden: it composed the parent, then no pose moved.
+      const session = {}
+      poses.moved(parent)
+      poses.apply(scene, seats, noModels(), send, composerOf(session))
+      return session
+    })(),
+  )
+  assert.ok(await collectUntil(() => !closed.deref()), 'the closed session is let go')
+  const reopened = {}
+  parent.rotation.y = 0.3
+  poses.moved(parent)
+  poses.apply(scene, seats, noModels(), send, composerOf(reopened))
+  assert.deepEqual(
+    sent,
+    [
+      [0, 3],
+      [0, 3],
+    ],
+    'the session reopened links the rows anew, written whole',
+  )
 })
