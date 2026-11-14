@@ -31,11 +31,6 @@ export const delayOf = ({ spacing, late }: Schedule) => Math.ceil(spacing) + (la
 const chained = ({ gpu, gpuMean }: Reading, j: number) =>
   j * gpuMean + Math.sqrt(j) * (gpu - gpuMean)
 
-/** What the `j` frames queued before one add to its work read high, which its room already holds
- *  (`r.gpu`): the `j + 1` read as one run (`chained`), its spread counted once — not the one's own
- *  beside the `j`'s, two spreads where a run of two has `√2`. */
-const before = (r: Reading, j: number) => chained(r, j + 1) - r.gpu
-
 /** What the image of a frame `j` intervals into a run queued on one another is given beyond the
  *  run's work and its own: `margin`, or the run's `j + 1` presents where they pass it — the queue
  *  runs every image's present before the next frame's work, so a run of short intervals owes them
@@ -49,12 +44,12 @@ const windows = (period: number) => ceilDiv(period, FRAME_MARGIN_MS - PRESENT_MS
 /** The least spacing from `spacing` at which no frame whose work, begun on an idle device, ends
  *  `room` ms before its image's slot is held past it by the frames before it, `margin` to spare
  *  (`spareOf`): after `j` intervals, the shortest of which span `floor(j·s)` refreshes in the
- *  evenest order, its work waits for `before(j) − floor(j·s)·period` at most. None where the
+ *  evenest order, its work waits for `chained(j) − floor(j·s)·period` at most. None where the
  *  frame alone does not fit. */
 function windowsFrom(spacing: number, r: Reading, room: number, period: number, margin: number) {
   if (lacks(room, spareOf(0, margin))) return Infinity
   for (let j = 1; j <= windows(period); j++) {
-    const k = ceilDiv(before(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period)
+    const k = ceilDiv(chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS, period)
     spacing = Math.max(spacing, k / j)
   }
   return spacing
@@ -73,7 +68,7 @@ function heldFrom(
   if (lacks(room, spareOf(0, margin))) return Infinity
   for (let j = 1; j <= windows(period); j++) {
     const k = ceilDiv(
-      before(r, j) + spareOf(j, margin) - room - ROUNDING_MS - j * n * period,
+      chained(r, j) + spareOf(j, margin) - room - ROUNDING_MS - j * n * period,
       period,
     )
     if (k > 0) spacing = Math.max(spacing, n + k / (j + 1))
