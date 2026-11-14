@@ -109,7 +109,8 @@ bool setOnFeet(const Rig &rig, Vec3 up) {
 
 /// CARRIED's ask: what holds it up — its centre's acceleration over the last step against its pull,
 /// eased over a reaction, from 0 falling free to 1 held whole (`Borne::up`) —; borne while what holds
-/// it up past `carried.heldUp` is another's hand or a joint on its trunk, or moves it faster than
+/// it up past `carried.heldUp` is another's hand or a joint on its trunk, or — off its feet, not set
+/// on them (`setOnFeet`): its own sway on its feet is no carrying — moves it faster than
 /// `carried.moving` (`Acts::carried`). Lifted off its feet by what holds it, it fights for no
 /// balance — it leaves its feet, nothing lost: no fall's reactions (`leaveFeet`) —; borne off them,
 /// it neither lands nor braces (`Acts::borne`) — lying, it is borne off again (`fallAgain`). Set
@@ -125,8 +126,8 @@ void askCarried(Rig &rig, const Act &act, float dt, Vec3 up) {
   float felt = act.time > 0 && pull > 0 ? 1 + (r.ownVelocity - b.velocity).Dot(up) / (dt * pull) : 1.0f;
   b.velocity = r.ownVelocity;
   b.up += (Clamp(felt, 0.0f, 1.0f) - b.up) * reactionShare(rig, dt);
-  bool bears = b.up > rig.tuned[TUNE_CARRIED_HELD_UP], held = bears && heldUp(rig);
-  bool borne = held || (bears && r.ownVelocity.Length() > rig.tuned[TUNE_CARRIED_MOVING]);
+  bool bears = b.up > rig.tuned[TUNE_CARRIED_HELD_UP], held = bears && heldUp(rig), onFeet = setOnFeet(rig, up);
+  bool borne = held || (bears && !onFeet && r.ownVelocity.Length() > rig.tuned[TUNE_CARRIED_MOVING]);
   if (r.phase == Phase::Standing) {
     // On its feet, it stands as its balance stands it; lifted off them by what holds it, it leaves
     // them.
@@ -140,7 +141,7 @@ void askCarried(Rig &rig, const Act &act, float dt, Vec3 up) {
   }
   if (b.hug >= 0) releaseGrips(rig, handBit(b.hug));
   b.hug = b.shoulder = -1;
-  if (act.value >= rig.tuned[TUNE_CARRIED_STAND] && setOnFeet(rig, up)) standUp(rig, dt, up);
+  if (act.value >= rig.tuned[TUNE_CARRIED_STAND] && onFeet) standUp(rig, dt, up);
 }
 
 /// An awake carried body's arms, by `awake`: held by another, its hand nearer that one's chest takes
