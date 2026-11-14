@@ -275,9 +275,7 @@ export function encodeAmbientOcclusion(
   const { refusal } = state
   if (refusal?.spec === spec && ledgerRoom(inputs.device) < refusal.bytes)
     return drawNone(state, deferred)
-  const { view, why } = ensureAoView(state.view, inputs.device, spec)
-  state.view = view
-  state.why = why
+  const view = ensureAoView(state, inputs.device, spec)
   state.refusal = view ? undefined : { spec, bytes: aoViewBytes(spec) }
   if (!view) return drawNone(state, deferred)
   state.output = method.draw(encoder, view, inputs, imageOf(rt, cam, method.extent, state))

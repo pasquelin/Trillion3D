@@ -13,7 +13,7 @@ import { dfaoPrograms, dfaoProgramsReady, type DfaoPrograms } from './pipelines.
 import { writeDfaoParams, type DfaoHistory, type DfaoImage, type DfaoScene } from './params.ts'
 import { HISTORY_GROUP } from './historyWgsl.ts'
 import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
-import { ensureDfaoView, type DfaoView } from './view.ts'
+import { ensureDfaoView, type DfaoShape, type DfaoView } from './view.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
@@ -224,16 +224,15 @@ type Dfao = {
   view: NonNullable<DfaoState['view']>
 }
 
+/** The shape an image asks, written in place (`dfaoViewOf`). */
+const asked: DfaoShape = { extent: [0, 0], objects: 0, perTile: 0 }
+
 /** The view the image is drawn into, made again where it cannot hold the image (`state.why` says why it cannot be made). */
 function dfaoViewOf(state: DfaoState, device: GPUDevice, inputs: DfaoInputs) {
-  const { view, why } = ensureDfaoView(state.view, device, {
-    extent: inputs.image.extent,
-    objects: objectCapacity(inputs.objects?.count ?? 0),
-    perTile: inputs.settings.objectsPerCullTile,
-  })
-  state.view = view
-  state.why = why
-  return view
+  asked.extent = inputs.image.extent
+  asked.objects = objectCapacity(inputs.objects?.count ?? 0)
+  asked.perTile = inputs.settings.objectsPerCullTile
+  return ensureDfaoView(state, device, asked)
 }
 
 /** The image's parameters written and the bind groups of its passes. */
