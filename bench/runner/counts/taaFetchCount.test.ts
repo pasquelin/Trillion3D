@@ -65,21 +65,21 @@ test('the analysis scales with the render texels a display pixel holds, the upda
     half = countTaaFetches(0.5)
   assert.equal(full.analysis, half.analysis)
   // The finest level: a history of four pixels a display pixel, each reading its vector, rejection
-  // (a bilinear tap of the grid and its bits), reprojection word and anti-aliaser's offset, the
-  // field's boundary and jacobian — on a flat surface it sends the pixel to its own texel, whose
-  // rejection is read once — and ten history taps (the five kernel colours are words of the scene
-  // colour's buffer since it left the textures), then the resolve's sixteen colours (no share since
-  // the as-is pixels are composed after the temporal pass).
-  assert.equal(full.resolve, (5 + 2 + 10) * 4 + 16)
+  // (a bilinear tap of the grid, its bits and a gather of the four the tap blends), reprojection word
+  // and anti-aliaser's offset, the field's boundary and jacobian — on a flat surface it sends the
+  // pixel to its own texel, whose rejection is read once — and ten history taps (the five kernel
+  // colours are words of the scene colour's buffer since it left the textures), then the resolve's
+  // sixteen colours (no share since the as-is pixels are composed after the temporal pass).
+  assert.equal(full.resolve, (6 + 2 + 10) * 4 + 16)
   assert.equal(half.perDisplayPixel, half.analysis / 4 + full.resolve)
   // A level at the display's size resolves nothing, and without the field reads none of its words.
-  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 15, 'five, ten taps')
-  assert.equal(countTaaFetches(1, { kept: false }).resolve, (5 + 2) * 4 + 16)
-  // On the render texels the grid's rejection is the texel's: one fetch less.
+  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 16, 'six, ten taps')
+  assert.equal(countTaaFetches(1, { kept: false }).resolve, (6 + 2) * 4 + 16)
+  // On the render texels the grid's rejection is the texel's: two fetches less.
   assert.equal(countTaaFetches(1, { thin: true }).resolve, (4 + 2 + 10) * 4 + 16)
   assert.equal(
     countTaaFetches(1, { level: 'low', kept: false }).resolve,
-    5,
+    6,
     'a refused pixel reads no history',
   )
 })
