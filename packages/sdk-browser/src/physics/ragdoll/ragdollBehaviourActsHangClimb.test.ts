@@ -14,6 +14,7 @@ import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import type { RagdollRole } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { RAGDOLL_STAGING } from '../../../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import {
@@ -31,12 +32,14 @@ import { needOf, solesHeight, solesOf, staged } from './ragdollBehaviourStand.fi
 import { heard } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
-/** The row `ledgeHang`'s body hanging from its platform's edge, and the height of that edge. */
+/** The row `ledgeHang`'s body hanging from its platform's edge, and the height of that edge: its
+ *  row's height over the stand the hanging start stood on (`hangStand`), taken away under it. */
 async function onLedge() {
   const row = ragdollBehaviour('ledgeHang')
   const { world, ragdoll } = await staged(row)
-  const platform = needOf(row, 'platform')
-  return { world, ragdoll, top: platform.height * ragdoll.measures.height, told: heard(ragdoll) }
+  const { height } = needOf(row, 'platform'),
+    stand = RAGDOLL_STAGING.start.hangDrop.default
+  return { world, ragdoll, top: (stand + height) * ragdoll.measures.height, told: heard(ragdoll) }
 }
 
 /** How far each arm's elbow is bent now, radians from straight (left, right). */
