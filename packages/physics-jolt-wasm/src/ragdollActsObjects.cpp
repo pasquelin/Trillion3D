@@ -9,6 +9,8 @@
 
 #include <Jolt/Physics/Body/BodyLock.h>
 
+#include <cmath>
+
 using namespace JPH;
 
 namespace trillion {
@@ -521,20 +523,44 @@ void poseThrow(Rig &rig, const Act &act, Vec3 up) {
 
 // CATCH.
 
-/// Where what comes, `o`, first meets `rig`: the first point of its path under gravity, from `from`
-/// seconds on to `catching.ahead`, a world step apart, within `catching.reach` of the middle of its
-/// shoulders and before them.
-bool meetOf(const Rig &rig, const Object &o, float from, Vec3 &meet, Vec3 up) {
+/// The seconds `rig`'s free arms take to sweep to `at` at a catch's speed (`catching.speed`,
+/// `catching.rise`, `sweepTime`), each from where it points now — its sweep's way, else its wrist's
+/// from its shoulder —: the slower of them; none with no free arm.
+float sweepsTo(const Rig &rig, Vec3 at) {
+  const Reflexes &r = rig.reflexes;
+  float fastest = rig.tuned[TUNE_CATCHING_SPEED], rise = rig.tuned[TUNE_CATCHING_RISE], most = 0;
+  for (int s = 0; s < 2; ++s) {
+    if (!armFree(rig, s)) continue;
+    const Arm &arm = r.arms[s];
+    const RagdollPartState &upper = rig.parts[arm.upper];
+    Vec3 shoulder = nowAt(upper, upper.joint);
+    Vec3 way = r.targets.aiming[s] ? r.targets.aimWay[s] : (wristNow(rig, arm) - shoulder).NormalizedOr(Vec3::sZero());
+    Vec3 to = (at - shoulder).NormalizedOr(way);
+    most = std::max(most, sweepTime(std::acos(Clamp(way.Dot(to), -1.0f, 1.0f)), fastest, rise));
+  }
+  return most;
+}
+
+/// Where `rig`'s hands meet what comes, `o`: of its path under gravity, from `from` seconds on to
+/// `catching.ahead`, a world step apart, what stands within `catching.reach` of the middle of its
+/// shoulders and before them — the first point its free arms sweep to in time, `wait` seconds of
+/// its reaction waited out first (`sweepsTo`), else the last before it passes them, nearest the
+/// body: the most time they have.
+bool meetOf(const Rig &rig, const Object &o, float from, float wait, Vec3 &meet, Vec3 up) {
   Vec3 front = frontOf(rig, up), shoulders = shouldersOf(rig, Pose::Loose);
   float reach = rig.tuned[TUNE_CATCHING_REACH], step = world().fixedStep, ahead = rig.tuned[TUNE_CATCHING_AHEAD];
+  bool found = false;
   for (float t = from; t <= ahead; t += step) {
     Vec3 at = o.centre + o.velocity * t + o.gravity * (0.5f * t * t), off = at - shoulders;
-    if (off.Dot(front) > 0 && off.LengthSq() <= reach * reach) {
-      meet = at;
-      return true;
+    if (off.Dot(front) <= 0 || off.LengthSq() > reach * reach) {
+      if (found) break;
+      continue;
     }
+    meet = at;
+    found = true;
+    if (t >= wait + sweepsTo(rig, at)) break;
   }
-  return false;
+  return found;
 }
 
 /// Reads where what comes, `o`, meets `rig` for its catch `c`, at the act's time `time`, a step of
@@ -551,7 +577,7 @@ void readPath(const Rig &rig, Catching &c, const Object &o, float time, float dt
     c.found = false;
     c.checked = time;
   } else if (!c.found && time + ahead > c.checked) {
-    c.found = meetOf(rig, o, std::max(0.0f, c.checked - time), c.meet, up);
+    c.found = meetOf(rig, o, std::max(0.0f, c.checked - time), std::max(0.0f, reactionOf(rig) - time), c.meet, up);
     if (!c.found) c.checked = time + ahead;
   }
 }
@@ -615,7 +641,7 @@ void poseCatch(Rig &rig, const Act &act, Vec3 up) {
     // Its end's centre a radius off its side face, less how far within its surface reaches.
     float radius = rig.parts[endOf(arm)].radius, inside = within * radius;
     Vec3 shoulder = shoulderOf(rig, arm, Pose::Aimed), to = c.meet + right * (signOf(s) * (c.across + (radius - inside))) - shoulder;
-    sweepArm(rig, s, to.NormalizedOr(front), world().fixedStep);
+    sweepArm(rig, s, to.NormalizedOr(front), world().fixedStep, rig.tuned[TUNE_CATCHING_SPEED], rig.tuned[TUNE_CATCHING_RISE]);
     r.acts.posed = uint8_t(r.acts.posed | handBit(s));
     handTo(rig, s, shoulder + r.targets.aimWay[s] * to.Length(), elbowPole(rig, s, Pose::Aimed, up), 1, Pose::Aimed, tone, tone, straight);
   }
