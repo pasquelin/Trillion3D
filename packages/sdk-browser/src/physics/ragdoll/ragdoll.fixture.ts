@@ -6,7 +6,8 @@ import {
   GRAVITY_PRESETS,
   PHYSICS_STEP,
 } from '../../../../sdk-core/src/physics/options.ts'
-import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import { createSessionHost } from '../session/sessionHost.ts'
+import { createPendingPushes } from '../session/sessionPushes.ts'
 import type {
   RagdollAsset,
   RagdollRole,
@@ -152,7 +153,15 @@ export function ragdollPage(
   const writer = new CommandWriter()
   const full = { ...DEFAULT_PHYSICS_BUDGET, bodies: 256, ...budget }
   const state = createPhysicsPoses(full.bodies, scene).state
-  const bodies = createPhysicsBodies(writer, full, {} as PhysicsHost, scene, state, {
+  // A body's page writes — a velocity, an impulse, a wake — sent as a session's host sends them.
+  const host = createSessionHost(
+    writer,
+    () => bodies.meshes,
+    () => void (dirty = true),
+    () => {},
+    createPendingPushes(),
+  )
+  const bodies = createPhysicsBodies(writer, full, host, scene, state, {
     fixedStep: PHYSICS_STEP,
   })
   follow = createNodeFollower(bodies, writer, { moved() {} }, () => {}, failed)
