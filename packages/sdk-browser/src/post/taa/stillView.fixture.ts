@@ -56,9 +56,10 @@ export const reprojectionWord = (edge: number, bits = 0) => (Math.round(edge * 2
  *  analysis's words every texel reads (`analysisAt`: low frequency rejection, lift, validity drop,
  *  bits), the vector every texel follows (device units, none by default), its reprojection word
  *  (`reprojectionWord(1)` by default), the layers' word (`TaaView.layers`, none by default), the
- *  history's first colour and validity, whether the first image starts it (`params.x`), the history
- *  pixels updated, the images, the index of the first (its jitter phase and draw index), and
- *  functions of the program stood in for (`stubs`). */
+ *  history's first colour and validity — or the frame another run wrote last (`from`, copied) —,
+ *  whether the first image starts it (`params.x`), the history pixels updated, the images, the
+ *  index of the first (its jitter phase and draw index), and functions of the program stood in for
+ *  (`stubs`). */
 export interface StillRun {
   readonly history: readonly [number, number]
   readonly render: readonly [number, number]
@@ -69,6 +70,7 @@ export interface StillRun {
   readonly layers?: readonly number[]
   readonly colour: Texel
   readonly validity: number
+  readonly from?: HistoryFrame
   readonly fresh?: boolean
   readonly pixels: readonly (readonly [number, number])[]
   readonly images: number
@@ -87,6 +89,13 @@ const frameOf = (width: number, height: number, colour: Texel, validity: number)
   color: texture(width, height, () => colour),
   validity: texture(width, height, () => [validity, 0, 0, 0]),
 })
+export type HistoryFrame = ReturnType<typeof frameOf>
+
+/** A copy of `frame`, `width × height`. */
+const copyOf = (frame: HistoryFrame, width: number, height: number) => ({
+  color: texture(width, height, (x, y) => frame.color.load([x, y])),
+  validity: texture(width, height, (x, y) => frame.validity.load([x, y])),
+})
 
 /**
  * The images of `run` through `program` (the plain update at full precision by default): each image
@@ -94,12 +103,13 @@ const frameOf = (width: number, height: number, colour: Texel, validity: number)
  * that index (`view.draws.x`, the noise clock running) and its rank among eight that index's
  * remainder (`view.jitter.w`), the kernel moving its far neighbour (the levels from `high`), no
  * anti-aliaser, no field, the laws of a history at the display's size. Returns, image by image, the
- * colour and the validity each pixel of `run.pixels` stored.
+ * colour and the validity each pixel of `run.pixels` stored, and the frame written last (`last`).
  */
 export function runImages(run: StillRun, program: string = taaResolveShader()) {
   const [width, height] = run.history,
     [across, down] = run.render
-  let past = frameOf(width, height, run.colour, run.validity),
+  const made = frameOf(width, height, run.colour, run.validity)
+  let past = run.from ? copyOf(run.from, width, height) : made,
     next = frameOf(width, height, run.colour, run.validity)
   const viewOut = texture(width, height, () => [0, 0, 0, 0])
   const helpers = shaderRun<Helpers>(program, ['encodeVector', 'lanePixel'], {})
@@ -164,5 +174,5 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
     validities.push(run.pixels.map(([x, y]) => next.validity.load([x, y])[0]))
     ;[past, next] = [next, past]
   }
-  return { colours, validities }
+  return { colours, validities, last: past }
 }

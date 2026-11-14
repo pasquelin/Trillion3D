@@ -32,11 +32,14 @@ const T = TAA_VIEW.at,
  *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`), and
  *  whether the image shows what the last one did (`still`, the velocity stage's verdict
  *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
- *  the resources as they were). */
+ *  the resources as they were); and, beside them, the whole histories beyond one a still pixel's
+ *  history may weigh this image (`reach`, `stillReachOf`; none where untold), which an image where
+ *  something moves alone reads: a still image's view is held once its history is whole. */
 export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
   readonly still: boolean
+  readonly reach?: number
 }
 
 /** What the pass's uniform says of its history (`writeTaaView`): its size and its size over the
@@ -366,9 +369,10 @@ export function writeTaaView(
 
 /** The layers' word (`TaaView.layers`), on an image that is not still (`TaaLayerTerms.still`): their
  *  own motion where they drew it, the refraction where a refracting layer's distortion was drawn,
- *  and that surfaces may move apart. On a still image every vector is none, the one the layers
- *  would give too: the three words are 0, and every pass reads the dilated vector at the pixel
- *  alone. */
+ *  that surfaces may move apart, and how far a still pixel's history reaches beyond one whole
+ *  history (`reach`). On a still image every vector is none, the one the layers would give too: the
+ *  four words are 0, every pass reads the dilated vector at the pixel alone, and every history
+ *  weighs one whole history at most, as the hold counts it (`taaConverged`). */
 function writeLayers(terms: TaaLayerTerms | undefined) {
   const moving = !!terms && !terms.still
   packed[T.layers] = moving && terms.motion ? 1 : 0
@@ -376,4 +380,6 @@ function writeLayers(terms: TaaLayerTerms | undefined) {
   // Whether surfaces may move apart this image: the history update's box then leaves out the
   // samples of another surface than the one a pixel follows (`otherSurface`, `resolveWgsl.ts`).
   packed[T.layers + 2] = moving ? 1 : 0
+  // The whole histories beyond one a still pixel's history weighs (`stillReach`, `resolveWgsl.ts`).
+  packed[T.layers + 3] = moving ? (terms.reach ?? 0) : 0
 }

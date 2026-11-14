@@ -1,5 +1,4 @@
 import { velocityWpo } from './velocityWpo.ts'
-import { sameMatrixBits } from '../../../../math/src/matrix/matrixElements.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
@@ -12,7 +11,7 @@ import {
   NO_CAMERA,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { dropTaaHistory } from './landing.ts'
+import { cameraStood, dropTaaHistory, standCamera } from './landing.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
 import { askVelocityProgram, createVelocity } from './velocity.ts'
@@ -108,8 +107,9 @@ export const imageMovers = (rt: WebgpuPagesRuntime, moved: boolean) =>
 
 /** @internal Whether the image shows what the last one did: its history kept, the scene, the
  *  resources, the placements, the deformations and the offsets that read a clock as they were
- *  (`imageMovers`), and the camera where it stood. A still image adds to the count the temporal
- *  pass's convergence is told by, and has no motion to blur; any motion starts it again. */
+ *  (`imageMovers`), and the camera where it stood (`cameraStood`). A still image adds to the count
+ *  the temporal pass's convergence is told by, and has no motion to blur; any motion starts it
+ *  again. */
 export const imageStill = (
   rt: WebgpuPagesRuntime,
   state: TaaFrameState,
@@ -117,11 +117,9 @@ export const imageStill = (
   scan: boolean,
   moved: boolean,
 ) =>
-  state.hasHistory &&
   !scan &&
   rt.run.gate.revisions.resources === state.resourcesSeen &&
-  state.before.image !== NEVER_SEEN &&
-  sameMatrixBits(state.before.viewProjection, cam.viewProjection) &&
+  cameraStood(state, cam) &&
   !imageMovers(rt, moved)
 
 /** Keeps this image, drawn on the `render` grid, as the one the next is measured against: the
@@ -223,6 +221,8 @@ export function encodeVelocity(
   // A scene that changed may have placed anew what it holds: something may move by itself.
   velocity.movers = scan || imageMovers(rt, moved)
   velocity.still = imageStill(rt, state, cam, scan, moved)
+  // The images the camera stood, whatever else moves: what a still pixel's history reach grows by.
+  standCamera(state, cam)
   velocity.measured = true
   if (!gpu.temporal?.frame.active) keepImage(rt, state, cam, gpu.targetSize)
 }
