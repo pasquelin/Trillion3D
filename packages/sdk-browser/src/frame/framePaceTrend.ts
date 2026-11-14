@@ -50,10 +50,19 @@ export function trendOf(costs: Ring, trend: Trend) {
   if (n < 4) return
   let top = 0,
     bottom = 0,
-    every = 0
+    every = 0,
+    high = gpuOf(costs, 0),
+    low = high
   for (let j = 1; j < n; j++) {
-    if (gpuOf(costs, j) > gpuOf(costs, top)) top = j
-    if (gpuOf(costs, j) < gpuOf(costs, bottom)) bottom = j
+    const gpu = gpuOf(costs, j)
+    if (gpu > high) {
+      top = j
+      high = gpu
+    }
+    if (gpu < low) {
+      bottom = j
+      low = gpu
+    }
     every = Math.max(every, timeOf(costs, j) - timeOf(costs, j - 1))
   }
   // GPU times from the newest cost left in: costs equal but the two left out sum to none — read as
