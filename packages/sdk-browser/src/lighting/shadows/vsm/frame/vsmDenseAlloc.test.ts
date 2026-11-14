@@ -6,7 +6,9 @@
 // list of it, a plan's words, its order and its record, the cap's lists and set, and the frame's
 // record. Nor is a number boxed: the plan's and the cascades' asks are compared as doubles written
 // where they are read, a sun's cascades are worked out again only once what they come of moves, and
-// a light's resolution is worked out in one function and written into its record. Measured as the
+// a light's resolution is worked out in one function and written into its record; a light's own bias
+// factors are read off a record, never through `user?.`, whose factor-or-nothing the optimiser boxes
+// (two a sun's cascades, two a spot's map, 64 bytes a frame). Measured as the
 // optimiser compiles it, escape analysis off, on a process of its own (`heapGrowth.fixture.ts`,
 // imported first): an object made a frame weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'

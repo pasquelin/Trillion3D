@@ -17,6 +17,7 @@ import { localMip, sunLevelIndex } from './denseLevels.ts'
 import { localTileSide, tileSide, type AtlasMap, type DrawBias } from './atlas/atlasPlan.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import {
+  NO_USER_BIAS,
   cascadeDrawBias,
   spotDrawBias,
   type DrawBiasSettings,
@@ -192,8 +193,10 @@ function sunAsked(
   now[14] = biases.shadowCsmSlopeScaleDepthBias
   now[15] = biases.shadowCsmCaching ? 1 : 0
   now[16] = biases.shadowMaxSlopeScaleDepthBias
-  now[17] = sun.user?.bias ?? DEFAULT_SHADOW_BIAS
-  now[18] = sun.user?.slope ?? DEFAULT_SHADOW_BIAS
+  // The light's own factors read off a record, never through `sun.user?.`, which would join a factor and nothing and box the factor.
+  const user = sun.user ?? NO_USER_BIAS
+  now[17] = user.bias ?? DEFAULT_SHADOW_BIAS
+  now[18] = user.slope ?? DEFAULT_SHADOW_BIAS
   let same = true
   const asked = held.asked
   for (let i = 0; i < SUN_ASKED; i++)

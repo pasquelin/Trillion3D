@@ -29,16 +29,23 @@ export interface UserBias {
 }
 const factor = (x = DEFAULT_SHADOW_BIAS) => clamp(x, 0, BIAS_FACTOR_MAX)
 
+/** The factors of a light that names none, the default each: what a bias is drawn with where no light's own factors are handed. Read as
+ *  a record, never through `user?.`: a factor read so would be the factor or nothing, a double the optimiser boxes to join the two. */
+export const NO_USER_BIAS: Required<UserBias> = {
+  bias: DEFAULT_SHADOW_BIAS,
+  slope: DEFAULT_SHADOW_BIAS,
+}
+
 /** The bias of a cascade bounded by a sphere of `radius` (units): the constant is the setting's times a texel of the sphere at the cascade's `resolution` (the setting's unless the atlas holds it down, `cascadeResolutionIn`). */
 export function cascadeDrawBias(
   radius: number,
   s: DrawBiasSettings,
-  user?: UserBias,
+  user: UserBias = NO_USER_BIAS,
   resolution = s.shadowMaxCsmResolution,
   into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
 ): DrawBias {
-  into.constant = s.shadowCsmDepthBias * (radius / resolution) * factor(user?.bias)
-  into.slope = s.shadowCsmCaching ? 0 : s.shadowCsmSlopeScaleDepthBias * factor(user?.slope)
+  into.constant = s.shadowCsmDepthBias * (radius / resolution) * factor(user.bias)
+  into.slope = s.shadowCsmCaching ? 0 : s.shadowCsmSlopeScaleDepthBias * factor(user.slope)
   into.maxSlope = s.shadowMaxSlopeScaleDepthBias
   return into
 }
@@ -47,15 +54,15 @@ export function cascadeDrawBias(
 export function spotDrawBias(
   mip: number,
   s: DrawBiasSettings,
-  user?: UserBias,
+  user: UserBias = NO_USER_BIAS,
   into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
 ): DrawBias {
   into.constant =
     ((s.shadowSpotLightDepthBias * 512) / (VSM_LEVEL0_TEXELS >> mip)) *
     VSM_UNIT_PER_CM *
     2 *
-    factor(user?.bias)
-  into.slope = s.shadowSpotLightSlopeScaleDepthBias * factor(user?.slope)
+    factor(user.bias)
+  into.slope = s.shadowSpotLightSlopeScaleDepthBias * factor(user.slope)
   into.maxSlope = s.shadowMaxSlopeScaleDepthBias
   return into
 }
