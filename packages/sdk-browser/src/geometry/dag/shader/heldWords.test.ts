@@ -82,3 +82,43 @@ test('a level that holds its pass and its start appends and judges as one that r
   assert.equal(is.work[COUNTER.queue + DST], 3 * ENTRIES)
   assert.ok(is.loads < was.loads, `${is.loads} atomic reads, ${was.loads} before`)
 })
+
+// A level reads its own slot's two words once, before its guard: where its entries start and how
+// many, which give the guard, the start of the slot it fills and each entry's rank (`levelStep`).
+// Mutants, each red here: the start read from the slot it fills (`queueStart(dst)`: the entries
+// read past the level's); the slot it fills started at its own start (`start` for `start+count`);
+// the start and the count read again past the guard (`queueAfter(src)`, `queueStart(src)`: two
+// reads more a thread).
+test('a level reads where its entries start and how many once, before its guard, and opens them where they lie', () => {
+  const work = new Array<number>(32).fill(0)
+  work[COUNTER.queueStart + SRC] = START
+  work[COUNTER.queue + SRC] = ENTRIES
+  work[COUNTER.pass] = CUT_POST
+  const flags = new Uint32Array(64)
+  for (let s = 0; s < ENTRIES; s++) flags.set([10 + s, 40 + s], 2 * (START + s))
+  const opened: number[][] = []
+  let loads = 0
+  const run = shaderRun<Kernel>(DAG_SELECTION_SHADER, ['levelStep'], {
+    ...{ work, askedRoot: 0, counterBase: () => 0, hasTree: () => false },
+    cutView: { nodeCount: 1000, cellBase: 1000, queueCap: 2 * 64 },
+    flagAt: (i: number) => flags[i],
+    readAsking: (w: number) => w,
+    atomicLoad: (p: { get: () => number }) => (loads++, p.get()),
+    ...{ testRoot: () => {}, testMember: () => {}, testCell: () => {}, openCell: () => {} },
+    openNode: (dst: number, index: number, w: number) => void opened.push([dst, index, w]),
+  })
+  // Each entry's first lane, then the first lane past them, which leaves at the guard.
+  const reads = Array.from({ length: ENTRIES + 1 }, (_, s) => {
+    const before = loads
+    run.levelStep(SRC, s * LEVEL_LANES, (s * LEVEL_LANES) % 64)
+    return loads - before
+  })
+  // Start and count, then the pass a live thread holds; start and count alone past the guard.
+  assert.deepEqual(reads, [3, 3, 3, 2])
+  assert.deepEqual(opened, [
+    [DST, 10, 40],
+    [DST, 11, 41],
+    [DST, 12, 42],
+  ])
+  assert.equal(work[COUNTER.queueStart + DST], START + ENTRIES, 'the slot it fills starts behind it')
+})
