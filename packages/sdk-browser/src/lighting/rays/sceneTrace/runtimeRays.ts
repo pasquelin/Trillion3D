@@ -142,15 +142,27 @@ function treesOf(roots: readonly TracedRoot[]): readonly RuntimeTree[] {
   }))
 }
 
-/** What `hasRayTracing` read of a list of the cut's roots: how many of them, and whether one places a tree. A list is only
- *  appended to (`webgpuGrownCut.ts`) or made anew (`layout.ts`), and a root's tree is its own from its making: the roots read are
- *  never walked again — a session asked at each image (a quiet view's path tracer, the cache's lighting) walked every root each time. */
-const rootsRead = new WeakMap<readonly TracedRoot[], { read: number; places: boolean }>()
+/** What `hasRayTracing` read of a list of the cut's roots: how many of them, whether one places a tree, and the compactions of their
+ *  ranks it was read at (the layout's `ranksEpoch`). A list is appended to (`webgpuGrownCut.ts`), made anew (`layout.ts`) or compacted
+ *  in place, its roots moved down over those let go, which moves the epoch (`compactSession.ts`, a grown cut appended in the same
+ *  step); a root's tree is its own from its making: the roots read are walked again only once a compaction moved them — a session
+ *  asked at each image (a quiet view's path tracer, the cache's lighting) walked every root each time. */
+const rootsRead = new WeakMap<
+  readonly TracedRoot[],
+  { read: number; places: boolean; epoch: number }
+>()
 
-/** Whether one of `roots` places a run-time primitive with a tree, reading only the roots appended since the list was last read. */
-function rootsPlaceTree(roots: readonly TracedRoot[]) {
+/** Whether one of the cut's roots places a run-time primitive with a tree, reading only the roots appended since its list was last
+ *  read, every root again where a compaction moved them since. */
+function rootsPlaceTree({ selectionRoots, ranksEpoch }: Layout) {
+  const roots = selectionRoots as readonly TracedRoot[]
   let known = rootsRead.get(roots)
-  if (!known) rootsRead.set(roots, (known = { read: 0, places: false }))
+  if (!known) rootsRead.set(roots, (known = { read: 0, places: false, epoch: ranksEpoch }))
+  if (known.epoch !== ranksEpoch) {
+    known.read = 0
+    known.places = false
+    known.epoch = ranksEpoch
+  }
   for (; !known.places && known.read < roots.length; known.read++)
     known.places = placesTree(roots[known.read])
   return known.places
@@ -161,7 +173,7 @@ export const hasRayTracing = ({
   context,
   layout,
 }: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
-  !!context.rayTracingFile || rootsPlaceTree(layout.selectionRoots as readonly TracedRoot[])
+  !!context.rayTracingFile || rootsPlaceTree(layout)
 
 /** Whether `held` holds `trees`, each with its flags. A loop of its own: a closure in `rayTracingOf` that read one of its locals would make
  *  its context at every call, the held path's too. */
