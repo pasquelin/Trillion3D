@@ -39,9 +39,15 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // other: the transparents' front layer reads its hit at rest unless a see-through surface moves by itself (`reflectionFrontStill`, the third bit of
 // `ReflectionView.temporal.w`), in `REFLECTION_TEMPORAL_WGSL`, which every reflection trace lists.
 // Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11): a still screen hit is read in the last image at the pixel it was found at, the change of sub-pixel jitter taken out (`stillPast`, `screenPast`, `lighting/bounce/screen/vectorsWgsl.ts`, which `reflectionPast` in `lighting/reflections/past.ts` reads, 2b796b6e3f, 2bd65ce5af): the seven reflection traces alone.
+// Re-pinned 14/11 at the head that merged develop (503f27ac39), none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved on
+// either side): the seven REFLECTION_TRACE_* for develop's pin of the still screen hit and the branch's of the front layer at rest (7185b9f6e1) both
+// in their text, and the front surface standing pixel by pixel where the layer covering it drew no motion (`frontStillAt`, b3de96b3b7), in
+// `REFLECTION_TEMPORAL_WGSL`; TRANSLUCENCY_GI_TRACE(_PACKED) for the screen probes' blocks their cache read lists (e0f24dc5ac, 01d9e35bb6,
+// 4d04d24b2c, a54455223c); SURFACE_CACHE_CULL for its rounds of the reduction stopped at the first that picks none (`keepKey`, b194ec7df3), the
+// same lights kept in the same order.
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '80b6a1468e330800',
-  REFLECTION_TRACE_STATISTICS_SHADER: 'f49f31ef4ab5a075',
+  REFLECTION_TRACE_SHADER: '0dcd47d99c08bc42',
+  REFLECTION_TRACE_STATISTICS_SHADER: 'c509901df8b1e949',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -75,18 +81,18 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_RADIOSITY_FILTER_WGSL: 'b4fb5e5496e2e7b5',
   SURFACE_CACHE_RADIOSITY_INTEGRATE_WGSL: '014b65b2cfb9cc5e',
   SURFACE_CACHE_TILE_DEPTH_RANGE: '4c5ec16d5eb973a9',
-  SURFACE_CACHE_CULL: 'd849f40775dd20f2',
+  SURFACE_CACHE_CULL: '8fc7bfe4185b4983',
   SURFACE_CACHE_LIGHT_TILE_COUNTS: '0637a1d86f091a1b',
   SURFACE_CACHE_LIGHT_TILE_COMPACT: '3f284a690974065a',
   SURFACE_CACHE_COMBINE: 'ea6e1e372eb3d0e2',
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
-  TRANSLUCENCY_GI_TRACE: '6021261a40c77ede',
-  TRANSLUCENCY_GI_TRACE_PACKED: '9e86ef7e2fd3c37c',
-  REFLECTION_TRACE_HARDWARE_SHADER: 'e5a6b0a402a356ff',
-  REFLECTION_TRACE_NATIVE_SHADER: '0934a7b412969c32',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '8179e31e6cac5f24',
-  REFLECTION_TRACE_POLYFILL_SHADER: '04826af4dd7ddfba',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'f58f799557dd0970',
+  TRANSLUCENCY_GI_TRACE: '86f225a7c3ba5565',
+  TRANSLUCENCY_GI_TRACE_PACKED: 'eda8662380fe8361',
+  REFLECTION_TRACE_HARDWARE_SHADER: '0767ca49b4b4f3d4',
+  REFLECTION_TRACE_NATIVE_SHADER: 'b9b3e16594ef840a',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: 'eb0d5643630ca2c6',
+  REFLECTION_TRACE_POLYFILL_SHADER: '8d2c5eed263f5b70',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'dbf3df3b34dd81f9',
   CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
   CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }
