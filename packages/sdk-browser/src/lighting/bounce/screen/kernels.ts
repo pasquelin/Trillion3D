@@ -94,6 +94,8 @@ export const kernelShapeOf = (
     rays: settings.occlusionRays,
     gi: settings.shortRangeGi,
     slope: settings.values.screenProbeOcclusionSlopeCompareToleranceScale,
+    // The probes' own occlusion, which their temporal pass blends: its occluders' motion kept beside it.
+    moving: true,
   },
   extraAo: settings.extraAo,
   gatherMips: settings.gatherMips,
@@ -443,15 +445,16 @@ export const screenProbeSources = (
   }
 }
 
-/** The source of the short-range occlusion's kernel for a shape: the one pass the irradiance field also runs alone. */
+/** The source of the short-range occlusion's kernel for a shape: the one pass the irradiance field also runs alone (with no motion of its
+ *  occluders, `OcclusionShape.moving`). */
 export const occlusionSource = (
   { samples, occlusion }: Pick<KernelShape, 'samples' | 'occlusion'>,
   overflow = false,
 ) =>
   sourceOf(
-    `${samples}|${occlusion.downsample}|${occlusion.pyramid}|${occlusion.power}|${occlusion.bentNormal}|${occlusion.bitmask}|${occlusion.rays}|${occlusion.slope}|${occlusion.gi}${overflow ? '|overflow' : ''}`,
+    `${samples}|${occlusion.downsample}|${occlusion.pyramid}|${occlusion.power}|${occlusion.bentNormal}|${occlusion.bitmask}|${occlusion.rays}|${occlusion.slope}|${occlusion.gi}|${occlusion.moving}${overflow ? '|overflow' : ''}`,
     occlusionShader(occlusion, samples, overflow),
-    occlusionEntries(occlusion.bentNormal, occlusion.gi, overflow),
+    occlusionEntries(occlusion, overflow),
     'occlusion',
   )
 

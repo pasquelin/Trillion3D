@@ -2,9 +2,11 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { downsampleBase } from '../../../../../math/src/wgsl/sampling.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
-import { SP_OCCLUSION_CELLS } from './occlusionWgsl.ts'
+import { SP_OCCLUDERS_WORD, SP_OCCLUSION_CELLS } from './occlusionWgsl.ts'
 
-/** The occlusion texels of this image: the texel the search wrote at a cell, loaded as the pass keeps it. */
+/** The occlusion texels of this image: the texel the search wrote at a cell, loaded as the pass keeps it; and the motion of the occluders it
+ *  met (`spOccludersOf`: device coordinates in `xy`, one in `z` where any shut some sky, none else), which the screen probes' own occlusion
+ *  keeps beside it. */
 const spOcclusionLoad = (
   binding: number,
   bentNormal: boolean,
@@ -13,6 +15,10 @@ fn spOcclusionLast()->vec2i{return (vec2i(sp.size.xy)-vec2i(1))/vec2i(i32(SP_OCC
 fn spOcclusionTexel(cell:vec2i)->vec4f{
  let at=clamp(cell,vec2i(0),spOcclusionLast());
  ${bentNormal ? 'return spBentUnpack(textureLoad(occlusionIn,at,0).r);' : 'return vec4f(0.0,0.0,1.0,textureLoad(occlusionIn,at,0).r);'}
+}
+fn spOcclusionMotion(cell:vec2i)->vec3f{
+ let at=clamp(cell,vec2i(0),spOcclusionLast());
+ ${bentNormal ? 'return spOccludersRead(textureLoad(occlusionIn,at,0).g);' : 'let texel=textureLoad(occlusionIn,at,0);\n return select(vec3f(0.0),vec3f(texel.yz,1.0),texel.w>0.5);'}
 }`
 
 /** The texel a pixel picks among the four round it, stochastically, by how near each stands to the pixel's surface. */
@@ -87,7 +93,13 @@ fn spSkyAt(cell:vec2i,N:vec3f,strength:f32)->vec4f{
 export const spOcclusionRead = (binding: number, bentNormal: boolean) =>
   wgslBlock(
     `spOcclusionRead(${binding}, ${bentNormal})`,
-    [SP_BENT_WGSL, SP_OCCLUSION_CELLS, fastAcos, downsampleBase],
+    [
+      SP_BENT_WGSL,
+      ...(bentNormal ? [SP_OCCLUDERS_WORD] : []),
+      SP_OCCLUSION_CELLS,
+      fastAcos,
+      downsampleBase,
+    ],
     [spOcclusionLoad(binding, bentNormal), SP_OCCLUSION_PICK, spOcclusionSky(bentNormal)].join(
       '\n',
     ),

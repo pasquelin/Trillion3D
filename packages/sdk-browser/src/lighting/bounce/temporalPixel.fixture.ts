@@ -22,7 +22,9 @@ export const LONGEST = 10
  *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `pre` the box's pre-blur near what
  *  moves (its light, its deviation, its occlusion — the pixel's own with a deviation of one unless named, a box that holds anything —, the
  *  weight it holds: none unless named, so that the fast update's law holds), `wide` the value's where the history is cut (`pre` unless
- *  named); `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  named); `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named); `shade`
+ *  the occlusion's history where its occluders cast it and the images it gives (`spShadeOf`; unless named, the pass's own, which reads the
+ *  surface's history where no occluder moved). */
 export type TemporalPixel = {
   fresh: number[]
   noise?: number
@@ -33,6 +35,7 @@ export type TemporalPixel = {
   kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number; short?: number[] }
   around?: (texel: number[]) => number[]
   clamp?: number
+  shade?: { occlusion: number[]; images: number }
 }
 
 /** A pre-blur the pass reads: its light, its deviation, its occlusion and the occlusion's deviation, the weight it holds. */
@@ -135,6 +138,7 @@ export function temporalPixel(
         held: kept ? 1 : 0,
       }),
       spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.hold ?? 0],
+      ...(pixel.shade && { spShadeOf: () => pixel.shade }),
       blueNoiseScalar: () => 0.5,
       // The integration's texel: the pixel's own, or one round it.
       spFreshOf: (at: number[]) => ({

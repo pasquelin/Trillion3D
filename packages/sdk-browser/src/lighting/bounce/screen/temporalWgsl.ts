@@ -198,6 +198,52 @@ fn spKeptOf(h:SpHistory)->SpKept{
 }`,
 )
 
+/**
+ * THE OCCLUSION'S HISTORY WHERE ITS OCCLUDERS PUT IT (`spOccluderPast`): the darkness an occluder casts moves with the occluder, not with the
+ * surface it falls on — a van's flank shuts the sky of the road beside it wherever the van stands —, so the occlusion's history is not the
+ * surface's: it lies where the occluders of this image's search stood in the last one. Their own motion against the surface's own
+ * (`spOcclusionMotion` of the pixel's texel `cell`, less the surface's: where the camera alone carries its point less where it stood,
+ * `spMotionOf`), in this image's pixels, names the point of the surface's plane seen that far back along it — the view ray there met with
+ * the plane — whose history the pass reads as the surface's own (`spReproject`: its four texels, each on the surface's plane and normal);
+ * a plane seen edge-on has none. Where the occluders moved with the surface, by less than a sixteenth of a pixel, or where no occluder
+ * shut any sky, it is the surface's own history `h` (`moved` down). What the pass takes of it (`spShadeOf`, where the pixel's occlusion is
+ * blended in time, `reads`, and its surface holds a history `kept`): the occlusion kept there and the images it holds with this one
+ * (`images`: none where the last image kept nothing there; below zero where the surface's own is read, whose count the pass keeps).
+ * Read where the surface stood, a van's flank's darkness on the still road was its last place's: every box near what moves cut it and
+ * showed this image's few rays, and held it where the van had been.
+ */
+const SP_OCCLUDER_PAST = wgslBlock(
+  'SP_OCCLUDER_PAST',
+  [SP_KEPT],
+  `/** The least shift of the darkness, in pixels, that reads the occlusion's history apart from the surface's. */
+const SP_OCCLUDERS_LEAST:f32=0.0625;
+struct SpOccluderPast{history:SpHistory,moved:bool,}
+fn spOccluderPast(pixel:vec2u,s:SpSurface,noise:f32,cell:vec2i,h:SpHistory)->SpOccluderPast{
+ let occluders=spOcclusionMotion(cell);
+ if(occluders.z<=0.0){return SpOccluderPast(h,false);}
+ let last=reflectionView.radianceViewProj*vec4f(s.P,1.0);
+ if(last.w<=0.0){return SpOccluderPast(h,false);}
+ let camera=stillPast(last);
+ let own=camera-spMotionOf(vec2i(pixel),s.P,camera).ndc;
+ let shift=(occluders.xy-own)*vec2f(0.5,-0.5)*vec2f(sp.size.xy);
+ if(!(dot(shift,shift)>=SP_OCCLUDERS_LEAST*SP_OCCLUDERS_LEAST)){return SpOccluderPast(h,false);}
+ let at=vec2f(pixel)+vec2f(0.5)-shift;
+ let near=worldAt(at,s.z);
+ let ray=worldAt(at,0.5*s.z)-near;
+ let along=dot(ray,s.N);
+ if(abs(along)<=1e-6*length(ray)){return SpOccluderPast(SpHistory(vec2i(0),vec4f(0.0),array<u32,4>()),true);}
+ return SpOccluderPast(spReproject(pixel,near+ray*(dot(s.P-near,s.N)/along),s.N,s.foliage,noise),true);
+}
+struct SpShade{occlusion:vec4f,images:f32,}
+fn spShadeOf(pixel:vec2u,s:SpSurface,noise:f32,cell:vec2i,h:SpHistory,kept:SpKept,reads:bool)->SpShade{
+ if(!reads||kept.held<=0.0){return SpShade(kept.occlusion,-1.0);}
+ let past=spOccluderPast(pixel,s,noise,cell,h);
+ if(!past.moved){return SpShade(kept.occlusion,-1.0);}
+ let theirs=spKeptOf(past.history);
+ return SpShade(theirs.occlusion,select(0.0,spHistoryKept(past.history).z+1.0,theirs.held>0.0));
+}`,
+)
+
 /** The short-range global illumination the last image kept where the pixel's history stands (`spKeptGi`): the colours of the four texels `h` names, by their weights, none where it has none. */
 const SP_KEPT_GI = wgslBlock(
   'SP_KEPT_GI',
@@ -448,6 +494,8 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  let kept=spKeptOf(h);
  // @cut reproject keep: if(kept.light.x+kept.rough.y+kept.back.z+kept.occlusion.w+kept.held+h.weights.y<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
+ // The occlusion's history where its occluders cast it in the last image (\`spShadeOf\`).
+ let shade=spShadeOf(id.xy,s,noise,pick.cell,h,kept,occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
  var frames=0.0;
  var amount=0.0;
  var fast=0.0;
@@ -481,6 +529,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
   frames=min(frames,max(frames*(1.0-changed.cut),(1.0-sp.motion.z)*longest));
   framesFree=min(framesFree,max(framesFree*(1.0-changed.cut),(1.0-sp.motion.z)*longest));
   occlusionFrames=select(frames,min(before.z+1.0,longest),clamps);
+  if(shade.images>=0.0){occlusionFrames=select(select(frames,min(shade.images,longest),clamps),0.0,shade.images==0.0);}
  }
  // THE LIGHT HELD AFTER WHAT MOVED: for the images after the fast update last ran that a history it cut to one image takes to settle
  // (\`spYoungSettled\` less one, counted down in the frames word whatever the hold does), the history is held to the fresh light round the
@@ -540,7 +589,7 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) => `${
   var history=mix(mix(kept.light,light*toward,changed.twice),light,changed.once);
   var historyRough=mix(mix(kept.rough,rough*toward,changed.twice),rough,changed.once);
   let historyBack=mix(mix(kept.back,back*toward,changed.twice),back,changed.once);
-  var historyOcclusion=${bentNormal ? 'kept.occlusion' : 'vec4f(0.0,0.0,1.0,kept.occlusion.w)'};
+  var historyOcclusion=${bentNormal ? 'shade.occlusion' : 'vec4f(0.0,0.0,1.0,shade.occlusion.w)'};
   if(blurred){
    // THE BOX OF THE PRE-BLUR: the history of the light and of the rough specular held within the pre-blur's mean plus or minus twice its
    // deviation (\`SP_PRE_BOX\`; a sixteenth of the light at least, \`SP_PRE_FLOOR\`), each channel apart — a wheel's darkness of the last
@@ -671,7 +720,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * half, the history showed the wheels' earlier places under a moving body; given way wholly, the raw short history showed blotches a
  * probe tile wide behind it. Where that leaves the history under two images, the value shown is a wide pre-blur (sixteen neighbours over a
  * probe tile over the root of its images plus one), the box still the narrow one. The fast update's cut and the hold are the floor where the pre-blur finds no neighbour on the pixel's
- * surface. A pixel no moving light reached and no change past its noise is written bit for bit as before. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
+ * surface. A pixel no moving light reached and no change past its noise is written bit for bit as before. The history's occlusion is read
+ * where its occluders cast it in the last image (`spOccluderPast`): the surface's own texels where they stood still or moved with it, else
+ * those the motion of this image's occluders against the surface names, with their own count. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is
  * followed, not ghosted. How far the clamp moved it cuts its count, past a dead zone of the box's spread and a step of the word that a
@@ -701,6 +752,7 @@ const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
       ...(gi ? [SP_KEPT_GI] : []),
       SP_TEMPORAL_HOODS(bentNormal),
       SP_KEPT,
+      SP_OCCLUDER_PAST,
       SP_BENT_WGSL,
       packLight,
       ditherLight,
