@@ -54,7 +54,7 @@ function startOn(
     canvas: Object.assign(canvas, { ownerDocument: { defaultView: view } }),
     options: { ...options },
     ownedControls,
-    state: { disposed: false },
+    state: { disposed: false, drawing: true },
     pendingFrame: async () => false,
     frameWaits: () => undefined,
     engine: {

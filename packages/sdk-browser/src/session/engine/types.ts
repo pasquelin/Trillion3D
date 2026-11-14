@@ -168,6 +168,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  a reflection capture) —, a frame of the loop drawn once it gave the view back
    *  (`../../frame/loop/interactiveFrame.ts`, `holdsWebgpuFrame`). */
   holdsFrame(): boolean
+  /** A frame lived without its image (`MeasuredWorldOptions.drawing`): the programs the next image
+   *  binds are asked now, as a frame's entry asks them — those of what joined the scene since, and
+   *  those no frame waits for —, compiled off the thread, nothing awaiting them, so the image drawn
+   *  once the session draws again finds them made or on their way; nothing drawn, nothing
+   *  submitted (`../../frame/loop/framePipelines.ts`, `askFramePipelines`). */
+  foreseeImage(): void
   /** While a capture is under way — a sky light's captured scene, a reflection capture, a page's
    *  own —, what settles once it is over, an engine capture's once its owner applied what it drew,
    *  the frame asked meanwhile then drawn (the cause `captureDue`); none while none is under way

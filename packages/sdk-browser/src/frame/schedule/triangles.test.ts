@@ -1,6 +1,7 @@
 // A frame of `createExplorerRender`: the engine's error is the caller's, the followed guides move
 // once before it draws within the frame's budget, and the frame report files only in debug mode.
-// The triangles a frame submitted are the engine's own count, `totalSubmittedTriangles`.
+// The triangles a frame submitted are the engine's own count, `totalSubmittedTriangles`. A frame
+// lived without its image streams within the same budget and draws nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerRender } from './render.ts'
@@ -24,6 +25,7 @@ function harness(options: {
     id: 'test-backend',
     cpuStep() {},
     frameCpuMs() {},
+    foreseeImage: () => note('foresee'),
   } as unknown as Engine
   const metricsScratch = { drawCalls: 0, totalSubmittedTriangles: null } as unknown as FrameMetrics
   const session = {
@@ -31,11 +33,12 @@ function harness(options: {
     diagnosticChannel: createDiagnosticChannel(undefined, { enabled: false }),
     diagnose: () => {},
   }
-  const render = createExplorerRender(session, {
+  const state = { diagnostic: 'beauty', frame: 0 }
+  const { render, live } = createExplorerRender(session, {
     check: () => {},
     followCells: null,
     guides: { follow: () => options.order?.push('follow') },
-    state: { diagnostic: 'beauty', frame: 0 } as never,
+    state: state as never,
     engine,
     lookAtTarget: { x: 0, y: 0, z: 0 },
     setPose: () => {},
@@ -51,6 +54,7 @@ function harness(options: {
       if (options.drawFails) throw new Error('draw failed')
       options.order?.push('draw')
     },
+    askPages: () => note('ask'),
     fillMetrics: () => {
       metricsScratch.totalSubmittedTriangles = options.counted ?? null
       return { resident: 0, evictions: 0 } as never
@@ -60,7 +64,7 @@ function harness(options: {
     pageIdByUrl: new Map(),
     streamer: { stats: () => ({ resident: 0, evictions: 0 }) } as never,
   })
-  return { render, metricsScratch }
+  return { render, live, metricsScratch, state }
 }
 
 // The engine is the session's one path: an error it throws is the caller's, never swapped for
@@ -94,4 +98,19 @@ test('a frame is filed into the frame report only in debug mode', (t) => {
   setDebugMode(true)
   render()
   assert.equal(recorded.length, 1, 'in debug mode, the frame is filed')
+})
+
+// A session that does not draw lives its frame (`SessionState.drawing`): the frame's streaming
+// within its one budget, then the pages the engine lacks and the programs its next image binds
+// asked; no image, no metric, no frame counted.
+test('a frame lived without its image streams within its budget, asks its pages and its next image’s programs, and draws nothing', () => {
+  const order: string[] = []
+  const { live, metricsScratch, state } = harness({ order })
+  live()
+  assert.deepEqual(order, ['open', 'drain', 'pause', 'ask', 'foresee'])
+  assert.equal(metricsScratch.cpuFrameMs, undefined, 'no metric of a frame not drawn')
+  assert.equal(state.frame, 0, 'no frame counted')
+  order.length = 0
+  assert.throws(harness({ order, fails: true }).live)
+  assert.deepEqual(order, ['open', 'drain', 'pause'], 'a drain that throws still pauses')
 })
