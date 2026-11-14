@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
@@ -118,7 +119,7 @@ test('a clip binding a bone the ragdoll holds no drawing in blends over the turn
   assert.ok(Math.abs(half - Math.PI / 4) < 1e-6, `blended over the page's turn (${half} rad)`)
 })
 
-test("a rise its page asks is its get-up's own: on its feet, it is let go of and told up; let go of by the page, the get-up lets it go (no module)", () => {
+test("a rise its page asks is its get-up's own: down and up again, it is let go of and told up; let go of by the page, the get-up lets it go (no module)", () => {
   const page = ragdollPage()
   const { ragdoll } = page.place()
   const getUp = (ragdoll as RagdollHandle)._getUp
@@ -128,9 +129,12 @@ test("a rise its page asks is its get-up's own: on its feet, it is let go of and
   assert.deepEqual([getUp.rising, getUp.unaided], [false, false], 'and lets it go with the page')
   ragdoll.mode = 'active'
   const told = heard(ragdoll)
-  page.frame()
+  const { id } = madeIn(page)
   ragdoll.act('rise')
-  // The simulation tells it on its feet: up.
+  // Asked on its feet, it waits for its fall: the simulation tells it down, then on its feet: up.
+  page.tick(id, ragdoll, RAGDOLL_STATUS.fallen)
+  page.frame()
+  page.tick(id, ragdoll, 0)
   page.frame()
   assert.ok(told.includes('gotUp') && !ragdoll.acting('rise'), `up, let go of (${told})`)
 })
