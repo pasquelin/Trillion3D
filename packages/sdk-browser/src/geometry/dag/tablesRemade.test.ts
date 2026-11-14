@@ -3,9 +3,10 @@
 // readbacks asked (`queueGrowth.ts`) — runs on the tables in place, its image drawn, and no readback
 // copies it, which would be read behind the remaking, on the new tables' layout. The remaking starts
 // as that cut finds no readback in flight; the first cut once it is made reads back, on the new
-// tables. No cut waits on them: a frame whose cut did not run drew no image, though it took its
-// poses as drawn and began a temporal frame (#1598). On the selection's fixture over the kit's
-// device, every cut an image of the device's (`FakeImage`).
+// tables — the caps asked again meanwhile, as each image asks them, asking no second remaking
+// (`holdListCaps`). No cut waits on them: a frame whose cut did not run drew no image, though it
+// took its poses as drawn and began a temporal frame (#1598). On the selection's fixture over the
+// kit's device, every cut an image of the device's (`FakeImage`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGpuDagSelection } from './selection/selection.ts'
@@ -34,11 +35,14 @@ test('a cut asked while its tables are made again runs on those in place, read b
   selection.dispatch(uniforms)
   assert.ok(await selection.flush(), 'read back before')
   // Caps that hold fewer candidate clusters than the cut's pages: its flags laid out anew.
-  selection.holdLists({ ...cutListCaps(), candidates: 2 })
+  const caps = { ...cutListCaps(), candidates: 2 }
+  selection.holdLists(caps)
   const [cuts, reads] = counts()
   selection.dispatch(uniforms)
   assert.equal(selection.growing, true, 'the remaking started: no readback was in flight')
   assert.deepEqual(counts(), [cuts + 1, reads], 'cut on the tables in place, read back by none')
+  // The next image asks the same caps while they are laid out: no second remaking.
+  selection.holdLists(caps)
   await selection.landed()
   assert.equal(selection.growing, false, 'the tables made again')
   selection.dispatch(uniforms)
