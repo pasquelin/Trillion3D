@@ -455,9 +455,10 @@ function drawLayerMotion(
   const moved = pipelines.moved
   // A view that keeps no layer draws nothing: the image follows no layer's motion.
   if (!moved || target.apart || view < 0) return 0
-  // Compiled off the frame from the first image that draws layers under the temporal pass, still ones
-  // included, so the first moving image finds them made; one still compiling is never waited for
-  // (`startedRanked`): its draws are left out and the image follows no layer's motion.
+  // Started with each program where the temporal pass ran as it was built (`layerMotion`); one turned
+  // on later starts them at its first image that draws layers, still ones included, so the first
+  // moving image finds them made. One still compiling is never waited for (`startedRanked`): its
+  // draws are left out and the image follows no layer's motion.
   if (taaWanted(rt.gpu)) moved.start?.()
   const motion = layerMotionPass(rt, device)
   if (!motion) return 0
