@@ -2,7 +2,7 @@ import { LEVEL_QUEUES } from './shader/levelWgsl.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import type { CutSteps } from './cut/cutSteps.ts'
 import { buildComputeStages } from '../../gpu/core/computeStages.ts'
-import { buildDagArm, type DagArmWords } from './arm.ts'
+import { buildDagArm } from './arm.ts'
 
 /** The stages that read the pyramid (`shader/occlusionWgsl.ts`): the descent's levels, the
  *  clusters' tests and the post pass's retests, on the cut's group and the occlusion's. */
@@ -12,9 +12,9 @@ const SIGHTED = [...levels, 'dagWanted', 'dagPostNodes', 'dagPostClusters'] as c
 const PLAIN = ['dagPrepare', 'dagPostPrepare', 'dagFinish', 'dagDrawn'] as const
 
 /** Every selection stage of `module`: those that read the pyramid on `layout` and `occlusion`, the
- *  others on `layout` alone, and its arming kernel on `arm.layout` at the list words `arm.words`
- *  (`arm.ts`); a device whose dispatch width is not WebGPU's default sets its own (`GROUP_WIDTH`,
- *  `../../gpu/dispatch/grid.ts`). The real-GPU compile probe builds exactly these
+ *  others on `layout` alone, and its arming kernel on `armLayout`, at the counters' own words
+ *  whatever the cut's size (`arm.ts`); a device whose dispatch width is not WebGPU's default sets
+ *  its own (`GROUP_WIDTH`, `../../gpu/dispatch/grid.ts`). The real-GPU compile probe builds exactly these
  *  (`tests/gpu/dag/kernels-compile.gpu.ts`). All are asked together and compile off the thread:
  *  none waits behind a compile asked after them. */
 export async function createDagStages(
@@ -22,7 +22,7 @@ export async function createDagStages(
   layout: GPUBindGroupLayout,
   occlusion: GPUBindGroupLayout,
   module: GPUShaderModule,
-  arm: { layout: GPUBindGroupLayout; words: DagArmWords },
+  armLayout: GPUBindGroupLayout,
   steps?: CutSteps,
 ) {
   const constants = groupWidthConstants(groupWidth(device.limits))
@@ -38,7 +38,7 @@ export async function createDagStages(
   const [sighted, stage, armPipeline] = await Promise.all([
     buildComputeStages(device, [layout, occlusion], module, SIGHTED, constants, handed),
     buildComputeStages(device, [layout], module, PLAIN, constants, handed),
-    buildDagArm(device, module, arm.layout, arm.words),
+    buildDagArm(device, module, armLayout),
   ])
   const levelPipelines = levels.map((level) => sighted[level])
   return {
