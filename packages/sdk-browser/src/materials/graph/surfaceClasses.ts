@@ -1,7 +1,7 @@
 import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
 import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
-import { lingerPipelines } from '../../gpu/core/pipelineCache.ts'
+import { lingerPipelines, releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { clocksReadBy } from './clocks.ts'
@@ -22,7 +22,9 @@ import { clocksReadBy } from './clocks.ts'
  * it changed may be read until then —: its key goes back to the keys to take, the sessions' sets
  * drop its pipelines at their next frame entry (`classLetGo`, `classStands`), and the device keeps
  * them a while (`lingerPipelines`), so that a shape given back or a world opened again finds them
- * made; one a session wears again is in use once more, whoever released it.
+ * made; one a session wears again is in use once more, whoever released it. Once another class
+ * takes its key, what was asked for it since it was let go — by a set not pruned yet — goes with
+ * it (`releasePipelines`): nothing else would let it go.
  *
  * The keys of the graphs are as many as the features' (`FEATURE_CLASS_KEYS`): the shading bins
  * are sized by the key space, a record of a fixed place in the bins' head
@@ -129,7 +131,9 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
     return undefined
   }
   if (reused) {
-    // The class gone, its pipelines let go with it (`takeCensus`): its program no longer names it.
+    // The class gone: what was asked for it since it was let go (`takeCensus`) goes with it, and
+    // its program no longer names it.
+    releasePipelines(reused)
     const reusedText = reused.program.compiled.key
     const inner = byProgram.get(reusedText)
     inner?.delete(reused.features)
