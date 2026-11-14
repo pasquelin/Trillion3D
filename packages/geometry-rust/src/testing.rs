@@ -63,6 +63,32 @@ pub fn on_line(positions: &[f32], indices: &[u32], x: f32) -> std::collections::
         .collect()
 }
 
+/// A closed sphere of `rings × rings` quads, radius `radius`, as the pebbles' (`geometry.sphere`):
+/// each ring's first and last vertex apart by a rounding, its bottom pole's copies too.
+pub fn sphere(rings: usize, radius: f32) -> (Vec<f32>, Vec<u32>) {
+    let mut positions = Vec::new();
+    for y in 0..=rings {
+        let v = y as f32 / rings as f32 * std::f32::consts::PI;
+        for x in 0..=rings {
+            let u = x as f32 / rings as f32 * std::f32::consts::TAU;
+            positions.extend([
+                radius * v.sin() * u.cos(),
+                radius * v.cos(),
+                radius * v.sin() * u.sin(),
+            ]);
+        }
+    }
+    let mut indices = Vec::new();
+    let row = (rings + 1) as u32;
+    for y in 0..rings as u32 {
+        for x in 0..rings as u32 {
+            let a = y * row + x;
+            indices.extend([a, a + row, a + 1, a + 1, a + row, a + row + 1]);
+        }
+    }
+    (positions, indices)
+}
+
 /// A grid rolled onto a cylinder of radius 8: a smooth curved surface.
 pub fn cylinder(n: usize) -> (Vec<f32>, Vec<u32>) {
     let (mut positions, indices) = grid(n);
