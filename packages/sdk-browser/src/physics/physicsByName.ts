@@ -6,8 +6,8 @@ import type { WorldPhysics } from './worldPhysics.ts'
 /** The running physics' fields by name (`Fields.physics`): the world's own members
  *  (`world.physics.enabled`…), as their declarations type and say them — what the LLM kit
  *  publishes (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields`) —, the options its session starts with
- *  among them (`fixedStep`, the option `step`; `restitutionThreshold`; `budget`), each written live
- *  as its member is. */
+ *  among them (`fixedStep`, the option `step`; `restitutionThreshold`; `penetrationSlop`;
+ *  `budget`), each written live as its member is. */
 export type PhysicsFields = Pick<
   WorldPhysics,
   | 'enabled'
@@ -16,6 +16,7 @@ export type PhysicsFields = Pick<
   | 'simulationRange'
   | 'fixedStep'
   | 'restitutionThreshold'
+  | 'penetrationSlop'
   | 'budget'
 >
 /** A field of the running physics a form names. */
@@ -36,8 +37,8 @@ export type PhysicsFieldInput<N extends string> = N extends 'budget'
  * A world's running physics' fields by name (`Fields.physics`), as a form or a saved file names
  * them: each read and written through its own member, the one `world.physics.timeScale = 0.5`
  * reaches — the same bounds refused, the same frame asked; an option the session starts with
- * taken as its member takes it: `fixedStep` and `restitutionThreshold` at the next step, `budget`
- * by the session opened again on it.
+ * taken as its member takes it: `fixedStep`, `restitutionThreshold` and `penetrationSlop` at the
+ * next step, `budget` by the session opened again on it.
  */
 export interface PhysicsByName {
   /**

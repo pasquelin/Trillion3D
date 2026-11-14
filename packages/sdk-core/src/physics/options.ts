@@ -328,6 +328,12 @@ export const PHYSICS_STEP = 1 / 60
 /** The acceleration below which a contact does not bounce, m/s²: a landing slower than this times
  *  the step (`PHYSICS_STEP`) rebounds not at all, so a resting body is not set shivering. */
 export const DEFAULT_RESTITUTION_THRESHOLD = 10
+/** How far bodies sink into each other before their contacts push them apart, m: the physics
+ *  module's own as made (`PhysicsSettings::mPenetrationSlop`). A body at rest pressed on the floor
+ *  stands this deep in it. */
+export const DEFAULT_PENETRATION_SLOP = 0.02
+/** The deepest a penetration slop is set, m: past it a body sinks visibly before anything bears it. */
+export const MAX_PENETRATION_SLOP = 0.1
 /** Steps one frame may owe; beyond, its time is dropped (slow motion, never a spiral). */
 export const MAX_CATCH_UP_STEPS = 4
 

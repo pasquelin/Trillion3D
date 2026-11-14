@@ -3,14 +3,15 @@ import { besideModule, startModuleWorker } from '../session/host/besideModule.ts
 import { stepThreads } from './joltThreads.ts'
 import { PHYSICS_LAYOUT_VERSION } from '../../../sdk-core/src/physics/layout.ts'
 import { resultWords } from './protocol.ts'
+import type { PhysicsTiming } from './worldPhysicsOptions.ts'
 
 /** The physics worker, started on the module that fits the page (threaded when it can share
- *  memory) with the budget, the fixed step of `step` seconds, the restitution threshold and its two result
- *  buffers. Both the
- *  worker and its WebAssembly are named beside this module: it lies with them. */
+ *  memory) with the budget, the fixed step of `step` seconds, the restitution threshold, the
+ *  penetration slop and its two result buffers. Both the worker and its WebAssembly are named
+ *  beside this module: it lies with them. */
 export function startPhysicsWorker(
   budget: PhysicsBudget,
-  { step, restitutionThreshold }: { step: number; restitutionThreshold: number },
+  { step, restitutionThreshold, penetrationSlop }: Readonly<PhysicsTiming>,
 ) {
   const worker = startModuleWorker(besideModule('physicsWorker', import.meta.url))
   const threads = stepThreads(budget.threads)
@@ -28,6 +29,7 @@ export function startPhysicsWorker(
       threads,
       step,
       restitutionThreshold,
+      penetrationSlop,
       buffers,
     },
     buffers,

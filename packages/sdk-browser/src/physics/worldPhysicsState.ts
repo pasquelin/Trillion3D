@@ -9,9 +9,7 @@ import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import {
   DEFAULT_PHYSICS_BUDGET,
-  DEFAULT_RESTITUTION_THRESHOLD,
   GRAVITY_PRESETS,
-  PHYSICS_STEP,
   physicsBudgetOf,
   physicsBudgetValue,
   type PhysicsBudget,
@@ -25,9 +23,12 @@ import type { PhysicsSession } from './session/session.ts'
 import type { Carry } from './session/sessionCarry.ts'
 import { createStepHooks, type StepHooks } from './step/stepHooks.ts'
 import {
+  penetrationSlopOf,
   physicsStepOf,
   restitutionThresholdOf,
   simulationRangeOf,
+  timingOf,
+  type PhysicsTiming,
   type GravityInput,
   type WorldPhysicsOptions,
 } from './worldPhysicsOptions.ts'
@@ -62,10 +63,10 @@ export type PhysicsState = {
   stepping: number
   timeScale: number
   range: ReturnType<typeof simulationRangeOf>
-  /** The fixed step, s, and the restitution threshold, m/s²: the world's options, written live
-   *  since (`setFixedStep`, `setRestitutionThreshold`); a session holds a copy of those it was
-   *  started with. */
-  timing: { step: number; restitutionThreshold: number }
+  /** The fixed step, s, the restitution threshold, m/s², and the penetration slop, m: the world's
+   *  options, written live since (`setFixedStep`, `setRestitutionThreshold`, `setPenetrationSlop`);
+   *  a session holds a copy of those it was started with. */
+  timing: PhysicsTiming
   water: WaterSpec | null
   surface: WaterSurface | null
   error: EngineError | null
@@ -102,12 +103,7 @@ export function physicsState(
     stepping: 0,
     timeScale: 1,
     range: simulationRangeOf(settings.simulationRange ?? null),
-    timing: {
-      step: physicsStepOf(settings.step ?? PHYSICS_STEP),
-      restitutionThreshold: restitutionThresholdOf(
-        settings.restitutionThreshold ?? DEFAULT_RESTITUTION_THRESHOLD,
-      ),
-    },
+    timing: timingOf(settings),
     water: null,
     surface: null,
     error: null,
@@ -251,6 +247,15 @@ export function setRestitutionThreshold(s: PhysicsState, acceleration: number) {
   if (threshold === s.timing.restitutionThreshold) return
   s.timing.restitutionThreshold = threshold
   s.session?.setRestitutionThreshold(threshold)
+}
+
+/** The penetration slop written live (`world.physics.penetrationSlop`): the running session takes
+ *  it from its next step, as the module reads its contacts' settings at each step. */
+export function setPenetrationSlop(s: PhysicsState, metres: number) {
+  const slop = penetrationSlopOf(metres)
+  if (slop === s.timing.penetrationSlop) return
+  s.timing.penetrationSlop = slop
+  s.session?.setPenetrationSlop(slop)
 }
 
 /** `values` as the world's live envelopes (`world.budget.physics`), and their one write (`write`):

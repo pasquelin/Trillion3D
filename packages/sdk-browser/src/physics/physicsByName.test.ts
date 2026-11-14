@@ -60,7 +60,7 @@ test('a field or a value the running physics does not take is refused by name, n
   const set = (field: string, value: unknown) => () => byName.physics.set(world, field, value)
   assert.throws(
     set('step', 0.01),
-    /^TypeError: physics: no field step: one of enabled, paused, timeScale, simulationRange, fixedStep, restitutionThreshold, budget$/,
+    /^TypeError: physics: no field step: one of enabled, paused, timeScale, simulationRange, fixedStep, restitutionThreshold, penetrationSlop, budget$/,
   )
   assert.throws(set('timeScale', '2'), /^TypeError: physics\.timeScale: must be a number/)
   assert.throws(set('paused', 1), /^TypeError: physics\.paused: must be a boolean/)
