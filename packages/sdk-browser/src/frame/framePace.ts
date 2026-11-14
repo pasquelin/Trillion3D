@@ -113,6 +113,12 @@ const NO_SCRIPT = { cpuMs: 0 }
  * takes —, never as arguments nor results, which a call the optimiser does not inline boxes.
  */
 export function createFramePace() {
+  return { ...paceSchedule(), ...paceReadings(), ...paceTicks() }
+}
+
+/** The schedule in force of a pace that has read nothing: every refresh, its images at their
+ *  slot. */
+function paceSchedule() {
   return {
     /** The refreshes between two frames' begins on average, by the frames' cost: 1 until they ask
      *  more. */
@@ -132,6 +138,12 @@ export function createFramePace() {
     interval: 1,
     /** Whether the images go on the canvas a refresh later (`framePaceLaw.ts` `delayOf`). */
     late: false,
+  }
+}
+
+/** A pace's window of drawn frames and what it read of their costs, empty. */
+function paceReadings() {
+  return {
     /** The window's drawn frames, 1 a late one; the window's frame costs. */
     frames: createRing(),
     costs: createRing(),
@@ -158,6 +170,12 @@ export function createFramePace() {
      *  in place. */
     fit: { spacing: 1, late: false } as Schedule,
     same: { spacing: 1, late: false } as Schedule,
+  }
+}
+
+/** A pace's ticks, none read yet, and the fields its judgements hand one another. */
+function paceTicks() {
+  return {
     /** The last display frame the browser began, ms, and the time from the one before it
      *  (`paceTick`); NaN before two. */
     ticked: NaN,
