@@ -6,6 +6,11 @@ import { CAPACITY, gpuOf, SURE, timeOf, type Reading, type Ring } from './frameP
  *  read a fall instead; and the longest time between two costs filed, ms. */
 export type Trend = { slope: number; falls: boolean; stepped: boolean; every: number }
 
+/** @internal The costs a line is read through at least, the window's or the one after a cut: a rise
+ *  is read from its fourth cost on, the images begun before it shown as the costs before it read
+ *  (`paceGridRule.fixture.ts` `UNREAD_RISE_IMAGES`). */
+export const LINE_COSTS = 4
+
 /** What a row of `sums` holds of the costs from one to the newest, the costliest and the cheapest
  *  left out: their count, their times and their GPU times (as `trendOf` reads them), the squares of
  *  each and their products. */
@@ -51,7 +56,7 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
-  if (n < 4) return
+  if (n < LINE_COSTS) return
   let top = 0,
     bottom = 0,
     every = 0,
@@ -111,7 +116,7 @@ function cutsOf(n: number) {
       cuts.step = levels
       cuts.stepAt = k
     }
-    const split = k <= n - 4 ? before + line(k).residual : Infinity
+    const split = k <= n - LINE_COSTS ? before + line(k).residual : Infinity
     if (split < cuts.least) {
       cuts.least = split
       cuts.from = k

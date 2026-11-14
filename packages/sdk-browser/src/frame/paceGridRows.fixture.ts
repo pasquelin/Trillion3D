@@ -22,6 +22,7 @@ import {
   tally,
   underC,
   type Judged,
+  unreadRise,
 } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS, row, table, TAIL_MS, type Row } from './paceGridTable.fixture.ts'
 
@@ -218,7 +219,15 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
   }
   if (ratioOf(worst.ratio) === 'broken') breaks.push('d')
   if (all.turns > crossings) breaks.push('e pace turns past the crossings')
-  if (all.delayChanges > crossings) breaks.push('e delay changes past the crossings')
+  // The images begun before the drift's rise can be read excused, those alone (`unreadRise`).
+  const excused = unreadRise(shots, SETTLE_MS, all.spacing, hz),
+    changes = judge(
+      shots.filter((shot) => !excused.has(shot)),
+      vsyncs,
+      SETTLE_MS,
+      end,
+    ).delayChanges
+  if (changes > crossings) breaks.push('e delay changes past the crossings')
   if (all.skipped || all.twice || all.outOfOrder) breaks.push('b')
   if (all.maxHeld > 1 + 1e-9) breaks.push('d held')
   if (all.unmeasured) breaks.push('f unmeasured')

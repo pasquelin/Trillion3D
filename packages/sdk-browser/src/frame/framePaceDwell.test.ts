@@ -9,7 +9,7 @@ import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { delaysOf, imagesPerSecond, intervals, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
-import { allowed, SHARE_C } from './paceGridRule.fixture.ts'
+import { allowed, SHARE_C, UNREAD_RISE_IMAGES } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
 
 test('a better schedule at another delay is taken once the costlier costs left the window, within 2.5 s: 30-ms costs falling to 5 ms at 120 Hz', () => {
@@ -218,7 +218,7 @@ test('a drift of ±20 % over 20 s timed one image in twelve and the next, every 
     late = delays.filter((delay, i) => delay > ran.afters[i] + 1).length,
     changes = delays.slice(1).filter((delay, i) => delay !== delays[i]).length,
     crossings = crossingsOf(ran.begun, cost)
-  assert.ok(late <= 3, `${late} images late`)
+  assert.ok(late <= UNREAD_RISE_IMAGES, `${late} images late`)
   assert.ok(changes <= crossings, `${changes} changes of delay, ${crossings} crossings`)
   assert.ok(turnsOf(ran.afters) <= crossings, `${turnsOf(ran.afters)} turns`)
 })
