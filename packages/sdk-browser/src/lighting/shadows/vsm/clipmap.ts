@@ -55,7 +55,7 @@ import { VSM_MAP_LEVEL_INDEX_SHIFT, VSM_MAP_PREFILTERED_DISTANT } from './prefil
 import { viewOrigin } from './viewOrigin.ts'
 import { classicSunMoved } from '../classic/stillCascades.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
-import type { VsmLightCache } from './lightCache.ts'
+import { createLevelAsk, type VsmLightCache } from './lightCache.ts'
 
 /** Level radii a level's footprint spans: its corner offset is half of it. */
 const LEVEL_SPAN_RADII = 4
@@ -195,6 +195,9 @@ export interface VsmClipmap {
   levelBias: number
   levels: VsmClipmapLevel[]
 }
+
+/** What a level asks of its cache entry (`VsmMapCache.updateLevel`), written before each ask. */
+const levelAsk = createLevelAsk()
 
 /** A level's radius in centimetres (float). */
 function vsmClipmapLevelRadiusCm(absoluteLevel: number) {
@@ -400,15 +403,13 @@ function buildLevel(
   level.wpoThreshold = config.wpoDisable
     ? vsmWpoThreshold(absoluteLevel, config.wpoLodBias, clipmap.levelBias)
     : 0
-  levelEntry.updateLevel(
-    clipmap.cacheEntry,
-    entryCell,
-    levelRadiusCm,
-    eyeInLight[2],
-    depthRadius,
-    level.wpoThreshold,
-    config.wpoInvalidatesOnScale,
-  )
+  levelAsk.pageOrigin = entryCell
+  levelAsk.radius = levelRadiusCm
+  levelAsk.depthCentre = eyeInLight[2]
+  levelAsk.depthRadius = depthRadius
+  levelAsk.wpoThreshold = level.wpoThreshold
+  levelAsk.wpoInvalidates = config.wpoInvalidatesOnScale
+  levelEntry.updateLevel(clipmap.cacheEntry, levelAsk)
   depthRadius = levelEntry.clipmap.depthRadius
   level.pageCell[0] = entryCell[0]
   level.pageCell[1] = entryCell[1]
@@ -579,15 +580,13 @@ export function vsmClipmapCascadeMap(
   const level = clipmap.levels[levelIndex]
   const map = cacheEntry.mapCaches[mapIndex]
   copyVsmProjectionGeometry(map.projectionData, cacheEntry.mapCaches[levelIndex].projectionData)
-  map.updateLevel(
-    cacheEntry,
-    level.pageCell,
-    vsmClipmapLevelRadiusCm(clipmap.firstLevel + levelIndex),
-    level.depthCentre,
-    level.depthRadius,
-    level.wpoThreshold,
-    wpoInvalidates,
-  )
+  levelAsk.pageOrigin = level.pageCell
+  levelAsk.radius = vsmClipmapLevelRadiusCm(clipmap.firstLevel + levelIndex)
+  levelAsk.depthCentre = level.depthCentre
+  levelAsk.depthRadius = level.depthRadius
+  levelAsk.wpoThreshold = level.wpoThreshold
+  levelAsk.wpoInvalidates = wpoInvalidates
+  map.updateLevel(cacheEntry, levelAsk)
   return map
 }
 
