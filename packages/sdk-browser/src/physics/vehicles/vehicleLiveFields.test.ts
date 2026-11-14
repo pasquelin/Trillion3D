@@ -158,15 +158,16 @@ function addRamp(rig: VehicleRig) {
   rig.scene.add(ramp)
 }
 
-/** Drives forward, `tune` half a second in, then turns, hops off the ground and brakes. */
+/** Drives forward, `tune` half a second in, then turns at full lock — past 7 m/s, faster than a
+ *  motorcycle's lean lets it steer so far —, hops off the ground and brakes. */
 function forward(rig: VehicleRig, kind: VehicleKind, tune: () => void) {
   rig.hold({ throttle: 1 }, 0.5)
   tune()
   rig.hold({ throttle: 1 }, 1.5)
-  rig.hold({ throttle: 0.5, steer: 0.6 }, 0.6)
+  rig.hold({ throttle: 0.5, steer: 1 }, 0.6)
   // Lifted at 3 m/s: off the ground for half a second.
   rig.writer.impulse(rig.body.physics!._index, [0, 3 * MACHINES[kind].mass, 0])
-  rig.hold({ throttle: 0.5, steer: 0.6 }, 0.6)
+  rig.hold({ throttle: 0.5, steer: 1 }, 0.6)
   rig.hold({ brake: 1, handbrake: true, steer: 0.3 }, 0.6)
 }
 
