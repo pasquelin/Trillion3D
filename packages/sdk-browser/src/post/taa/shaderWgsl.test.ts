@@ -215,7 +215,8 @@ test('the colour history is rounded into its format and cut to its bits in 32 bi
       assert.ok(stored.startsWith(`${precision.V3}(clamp(cutToFloat(ditherFloat(${colour},random,`))
       assert.ok(stored.includes(`),${MASKS[format]}),vec3f(0.0),`), where)
       assert.ok(text.includes(` color=${precision.V4}(${stored},color.a);`), where)
-      assert.ok(text.includes(' let random=frameRandom(hp,u32(view.jitter.w)).x;'), where)
+      // The draw, a 32-bit one, of the pixel and the image's draw index (`historyDraws.test.ts`).
+      assert.ok(text.includes(' let random=frameRandom(hp,view.draws.x).x;'), where)
       assert.doesNotMatch(text, /ditherFloatH|halfExponentOf/, where)
     }
 })
