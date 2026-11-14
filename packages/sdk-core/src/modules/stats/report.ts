@@ -136,6 +136,9 @@ interface StatsSummary {
   readonly toNextRefreshMs: number | null
   readonly rateAtNextRefresh: number | null
   readonly refreshMs: number | null
+  /** The frame time the loop aimed its images at (`TimeWindow.budgetMs`): the panel's budget, the
+   *  dashed line of its graph; null unknown. */
+  readonly budgetMs: number | null
   /** The GPU's mean idle before an image, at most (`GpuTimeWindow.idleAtMost`), ms; null
    *  unmeasured. */
   readonly gpuIdleMs: number | null
@@ -614,6 +617,7 @@ function timeFigures(span: StatsWindow) {
     toNextRefreshMs: frame?.toNextRefreshMs ?? null,
     rateAtNextRefresh: frame?.rateAtNextRefresh ?? null,
     refreshMs: time?.refreshMs ?? null,
+    budgetMs: time?.budgetMs ?? null,
     gpuIdleMs: gpu?.idleAtMost?.mean ?? null,
     refreshesPerImage: frame?.refreshes ?? null,
     cadence: cadenceOf(time),

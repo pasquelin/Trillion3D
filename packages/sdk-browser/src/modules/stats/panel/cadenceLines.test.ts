@@ -27,6 +27,7 @@ const ragdoll = (): TimeWindow => ({
   quantumNs: 100_000,
   cpuClockMs: 0.005,
   refreshMs: HZ120,
+  budgetMs: HZ120,
   frame: {
     intervalMs: { ...stat(22.5, 0.005), p50: 3 * HZ120 },
     rate: 1000 / 22.5,
@@ -123,5 +124,21 @@ test("the download holds the loop's counts and the pace as the engine read them,
   const { cadence, frame } = saved.time.at(-1)
   assert.deepEqual(cadence, ragdoll().cadence, 'every count, the pace and its refusal')
   assert.equal(frame.bound, 'pace')
+  panel.stop()
+})
+
+// The budget was one refresh whatever the loop aimed at: 8.33 ms at 120 Hz beside images the render
+// scale fitted to four refreshes, each drawn in its tone against a budget it never had.
+test("the budget is the frame time the loop aimed at, the screen line the display's refresh", async (t) => {
+  const panel = mounted(t, false)
+  panel.windows.time = { ...ragdoll(), budgetMs: 4 * HZ120 }
+  await opening()
+  panel.tick(1000)
+  const legend = panel.byClass('t3s-legend').find((one) => one.textContent.includes('budget'))!
+  assert.match(legend.textContent, /budget 33\.33 ms/)
+  const screen = panel
+    .byClass('t3s-line')
+    .find((one) => one.children[0].textContent.startsWith('Screen'))!
+  assert.equal(screen.children[0].textContent, 'Screen 120 Hz')
   panel.stop()
 })

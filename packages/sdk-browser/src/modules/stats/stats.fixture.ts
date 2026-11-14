@@ -102,6 +102,7 @@ const timeWindow = (): TimeWindow => ({
   quantumNs: 100_000,
   cpuClockMs: 0.005,
   refreshMs: 1000 / 60,
+  budgetMs: 1000 / 60,
   frame: {
     intervalMs: stat(16.7),
     rate: 60,

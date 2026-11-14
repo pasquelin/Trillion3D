@@ -72,17 +72,17 @@ function putValue(value: HTMLElement, text: string | null) {
   setClass(value, text === null ? 't3s-none' : '')
 }
 
-/** The screen line, like the others: the display's rate, and the refreshes a typical image stays;
- *  the tooltip holds the distribution. */
+/** The screen line, like the others: the display's rate, its refresh `refreshMs`, and the
+ *  refreshes a typical image stays; the tooltip holds the distribution. */
 function renderScreen(
   { label, value, line }: PanelParts['lines'][SummaryLine],
   { word, labelOf }: PanelWords,
   s: Summary,
-  budgetMs: number,
+  refreshMs: number,
 ) {
   const key = 'summary.screen'
   const n = s.refreshesPerImage
-  put(label, fill(labelOf(key), { hz: Math.round(1000 / budgetMs) }))
+  put(label, fill(labelOf(key), { hz: Math.round(1000 / refreshMs) }))
   putValue(value, n === null ? null : fill(labelOf('summary.screenValue'), { n }))
   const shares = s.cadence
     .filter((bucket) => bucket.share >= 0.005)
@@ -267,8 +267,9 @@ function hintOf(
 
 /** The summary block, line by line, every line always laid out so the block keeps its height: a
  *  line without a value a dim dash — the still line's while an image is drawn, a time not
- *  measured —, a still view saying so on its own line (`nothing drawn`). */
-function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetMs: number) {
+ *  measured —, a still view saying so on its own line (`nothing drawn`); the screen's on the
+ *  display's refresh, `refreshMs`. */
+function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, refreshMs: number) {
   const { word, labelOf } = words
   // The times of the lines, once a render.
   const times: LineTimes = {
@@ -281,7 +282,7 @@ function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetM
   for (const id of SUMMARY_LINES) {
     const entry = parts.lines[id]
     if (id === 'screen') {
-      renderScreen(entry, words, s, budgetMs)
+      renderScreen(entry, words, s, refreshMs)
       continue
     }
     const { label, value, line } = entry
@@ -322,13 +323,15 @@ interface RenderContext {
  * The panel's drawing of one report: the header always; folded, nothing more of the panel. Open:
  * the panel's own controls, the sparkline and its budget, the image strip, the summary, the
  * instruments' controls. The details window, while open, draws the report as well, whatever the
- * panel's fold.
+ * panel's fold. The budget is the frame time the loop aimed its images at (`Summary.budgetMs`: the
+ * frame cap's interval or the render scale's aim), the display's refresh where none is known.
  */
 export function createRenderer(context: RenderContext) {
   const { parts, words, layout, spark, strip, collector, state, details } = context
   return (report: StatsReport) => {
     const { summary: s } = report
-    const budgetMs = s.refreshMs ?? FALLBACK_REFRESH_MS
+    const refreshMs = s.refreshMs ?? FALLBACK_REFRESH_MS,
+      budgetMs = s.budgetMs ?? refreshMs
     renderHeader(parts, words, s, budgetMs, collector.ask)
     parts.panel.removeAttribute('data-empty')
     details.render(report, budgetMs)
@@ -337,7 +340,7 @@ export function createRenderer(context: RenderContext) {
     spark.draw(budgetMs)
     strip.draw()
     put(parts.budget, ` ${words.labelOf('summary.budget')} ${format(budgetMs, 'ms')}`)
-    renderSummary(parts, words, s, budgetMs)
+    renderSummary(parts, words, s, refreshMs)
     renderControls(parts.controls, words, collector, state)
   }
 }
