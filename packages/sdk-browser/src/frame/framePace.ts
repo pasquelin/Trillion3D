@@ -43,6 +43,7 @@ const unread = (): Reading => ({
   gpuAt: 0,
   gpuHighAt: 0,
   untimed: Number.NaN,
+  between: Number.NaN,
 })
 
 /** The share of the window's frames shown late past which the pace slows (`FRAME_DROP_THRESHOLD`). */
@@ -126,8 +127,10 @@ export function createFramePace() {
     /** The window's drawn frames, 1 a late one; the window's frame costs. */
     frames: createRing(),
     costs: createRing(),
-    /** The device's own time between two chained images, the last read (`paceUntimed`). */
+    /** The device's own time between two chained images, the last read (`paceUntimed`); the work
+     *  the session submits outside its images each frame, the last read (`paceBetween`). */
     untimed: createUntimed(),
+    between: createUntimed(),
     /** The costs as `measure` last read them, ms, and those gaps' median (`untimed`); the rise
      *  they read (`trendOf`); the reading carried by it to the last frame begun before the next
      *  cost is known (`carry`). */
@@ -253,6 +256,15 @@ export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number
  *  `framePaceLaw.ts` `wholeHolds`). */
 export function paceUntimed(p: FramePace, ms: number) {
   if (ms >= 0) p.reading.untimed = keepUntimed(p.untimed, ms, p.reading)
+}
+
+/** The work the session submitted outside its images over a frame, `ms` (the timer of that work's
+ *  round, `diagnostic/time/gpu/outside.ts`, run at the engine's cadence whether a reader is open or
+ *  not), kept with the last read (`keepUntimed`): the device runs it each frame beside the image
+ *  whatever the scale, so a whole spacing is weighed on it too (`framePaceLaw.ts` `besideOf`).
+ *  Never dropped with the costs nor the pace: the work is the session's, not the image's. */
+export function paceBetween(p: FramePace, ms: number) {
+  if (ms >= 0) p.reading.between = keepUntimed(p.between, ms, p.reading)
 }
 
 /**

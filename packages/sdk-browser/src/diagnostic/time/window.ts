@@ -296,6 +296,7 @@ function paceOf(ring: Rows, span: RowSpan, refreshMs: number | null): Cadence['p
     spacings = wordOf(ring, span, FRAME_WORD.paceSpacing, false)
   if (!Number.isFinite(spacing)) return null
   const untimed = word(FRAME_WORD.paceUntimed),
+    between = word(FRAME_WORD.paceBetween),
     reading = {
       gpuMean: word(FRAME_WORD.paceGpuMean),
       gpu: word(FRAME_WORD.paceGpu),
@@ -303,11 +304,12 @@ function paceOf(ring: Rows, span: RowSpan, refreshMs: number | null): Cadence['p
       cpu: word(FRAME_WORD.paceCpu),
       work: word(FRAME_WORD.paceWork),
       untimed: finiteOrNull(untimed),
+      between: finiteOrNull(between),
     },
     slots = word(FRAME_WORD.paceSlots),
     slotted = (slots & 1) === 1,
     lateShare = finiteOrNull(word(FRAME_WORD.paceLateShare))
-  const read = { ...reading, untimed, gpuAt: 0, gpuHighAt: 0 }
+  const read = { ...reading, untimed, between, gpuAt: 0, gpuHighAt: 0 }
   return {
     spacing,
     spacingLow: minOf(spacings),

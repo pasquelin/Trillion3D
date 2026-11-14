@@ -25,22 +25,23 @@ import { NEVER } from './cadence.ts'
 
 /**
  * THE WORK OUTSIDE THE IMAGES: the command buffers a session submits beside its images — a geometry
- * page installed, a tree refit, a sky captured, a kernel of the distance fields — timed while a
- * reader of its world's frame time is open (`world.diagnostic.time`), each pass under its encoder's
- * label (`outsideEncoder`), on the `outside` stage, so the image's GPU time and this work are what
- * the device did. WebGPU times passes, nothing else: a buffer of copies alone reads no time, the
- * previous poses for one. One door per session: its handle's hook
- * (`../../../gpu/core/sessionHandle.ts`), set while such a reader is open, makes every encoder the
- * session asks for; the image path and the timers make theirs through the raw door and are never
- * timed as outside work. Closed, the hook is `null`: one test,
- * the device's own encoder, and no round runs. The timer is made at the first reader, never
- * before, and kept dormant between two.
+ * page installed, a tree refit, a sky captured, a kernel of the distance fields — timed from the
+ * session's first frame at the engine's cadence or its readers' (`frame/prepare/timing.ts`
+ * `followTime`): what the device runs each frame beside the image, which the frame pace and the
+ * render scale weigh a frame on, and, while a reader of its world's frame time is open
+ * (`world.diagnostic.time`), each pass under its encoder's label (`outsideEncoder`) on the `outside`
+ * stage, so the image's GPU time and this work are what the device did. WebGPU times passes,
+ * nothing else: a buffer of copies alone reads no time, the previous poses for one. One door per
+ * session: its handle's hook (`../../../gpu/core/sessionHandle.ts`), set for the session's life,
+ * makes every encoder the session asks for; the image path and the timers make theirs through the
+ * raw door and are never timed as outside work. A round not admitted runs nothing: the device's own
+ * encoder, no pair, no query set made before the first round admitted.
  *
  * A round is one main frame, held or drawn: the session's frame counter moves on at each and the
  * round under way closes (`nextOutsideRound`). It is admitted at its opening alone, whatever work it
- * then brings: the session's cadence counted in main frames, held ones included, and a readback of
- * this timer's own free; refused, it refuses nothing else — the images are sampled at their own
- * cadence, and no sample the engine needs is ever this timer's. While it
+ * then brings: the cadence counted in main frames, held ones included, and a readback of this
+ * timer's own free; refused, it refuses nothing else — the images are sampled at their own cadence.
+ * While it
  * is, each pass of an encoder the hook makes takes a pair of timestamps from a ring (`takePair`) and
  * holds it till its buffer is submitted; a round counts the passes SUBMITTED in it, whenever made,
  * resolves their pairs at once and reads them back, then frees them. An admitted round that
@@ -49,8 +50,9 @@ import { NEVER } from './cadence.ts'
  * failed sample: `droppedSamples`), the ring let go and another made for the next (`letGo`). A pair
  * whose buffer never submits, or is submitted in a round not sampled, stays held, and the ring skips it. An encoder made while its round is
  * not admitted is the device's own, untimed wherever it is submitted; a pass opened then is untimed
- * too, and gives up the admitted round its buffer is submitted in. The last
- * reader closed, the round under way is dropped unread and the ring let go (`releaseOutside`).
+ * too, and gives up the admitted round its buffer is submitted in. The last reader closed where
+ * the engine asks no round, the round under way is dropped unread and the ring let go
+ * (`releaseOutside`).
  */
 
 /** Timestamp pairs the timer holds: one query set. */
@@ -340,8 +342,9 @@ function admits(state: TimingState, round: number, every: number) {
   return true
 }
 
-/** The last reader closed: the round under way is dropped unread — nothing resolved, read back
- *  nor sampled — and the ring let go, its pairs, held or submitted, with it (`letGo`). */
+/** The last reader closed and the engine asks no round: the round under way is dropped unread —
+ *  nothing resolved, read back nor sampled — and the ring let go, its pairs, held or submitted,
+ *  with it (`letGo`); the next round admitted makes another. */
 export function releaseOutside(timer: OutsideTimer) {
   timer.admitted = false
   letGo(timer)
