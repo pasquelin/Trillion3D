@@ -67,7 +67,7 @@ function session(held: number) {
     },
   }
   // No census yet: the records the growth brings are counted by none (`ShadeCensus.count`).
-  return { setup, rt: { setup, vis: {} } as unknown as WebgpuPagesRuntime, reads }
+  return { setup, rt: { setup, vis: {}, gpu: {} } as unknown as WebgpuPagesRuntime, reads }
 }
 
 for (const held of [100, 20_000]) {
