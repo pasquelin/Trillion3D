@@ -1,7 +1,10 @@
 // What the accumulation knows of a near mirror's hit's motion since the last image (`temporalHitMotion`, run in JavaScript by
 // `shaderRun`): still under a moving camera, followed where the screen shows it move — its motion mirrored across the mirror's plane, so
 // its history is read where its image stood —, unknown off the screen, behind something, on a moving mirror and on the transparents'
-// front surface, where the history keeps the short law, but on a still image, where nothing moved.
+// front surface, where the history keeps the short law, but on a still image, where nothing moved, where no see-through surface moves,
+// and where the layer covering the pixel drew no motion of its own (#1598). Mutants of the last, each red here: the layers' motion not
+// read (`frontStillAt` as `reflectionFrontStill`); read without the view's fourth bit; its sign or its second axis dropped; its
+// bound made none; the unknown motion taken still.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -10,6 +13,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 
@@ -52,6 +56,11 @@ interface Scene {
   noMovers?: boolean
   /** Whether no see-through surface moves by itself (its third bit, `layerMovers`): not by default. */
   layersStill?: boolean
+  /** Whether the layers' motion the last image drew is their own at this image's pixels (its fourth bit, `layersOwnMotion`): not by
+   *  default; the motion drawn at a pixel (none at any); the pixel the hit is read from (the pane's, (32, 16)). */
+  layersOwn?: boolean
+  drawn?: (x: number) => number[]
+  at?: number[]
 }
 const motion = (hit: number, scene: Scene = {}) => {
   const [jx, jy, lx, ly] = scene.jitter ?? [0, 0, 0, 0]
@@ -82,7 +91,10 @@ const motion = (hit: number, scene: Scene = {}) => {
         0,
         0,
         0,
-        (scene.still ? 1 : 0) | (scene.noMovers ? 2 : 0) | (scene.layersStill ? 4 : 0),
+        (scene.still ? 1 : 0) |
+          (scene.noMovers ? 2 : 0) |
+          (scene.layersStill ? 4 : 0) |
+          (scene.layersOwn ? 8 : 0),
       ],
       denoise: [12, 1, 0.03, 10],
       slab: [0.001, 0, 0, 0],
@@ -94,9 +106,13 @@ const motion = (hit: number, scene: Scene = {}) => {
       load: ([x, y]: number[]) =>
         x === 32 && y === 16 ? [scene.mirror ?? STILL, 0, 0, 0] : (scene.words ?? [STILL, 0, 0, 0]),
     },
+    frontMotion: {
+      size: SIZE,
+      load: ([x]: number[]) => [...(scene.drawn?.(x) ?? [0, 0]), 0, 1],
+    },
     surfaceDepthAt: (_: number, at: number[]) =>
       at[0] === S[0] && at[1] === S[1] ? (scene.seen ?? H[2]) : 99,
-  }).temporalHitMotion([32, 16], P, V, N, hit)
+  }).temporalHitMotion(scene.at ?? [32, 16], P, V, N, hit)
 }
 
 const near = (a: number[], b: number[], what: string) =>
@@ -186,4 +202,28 @@ test('on an image where nothing moves by itself every hit moved by the camera al
   assert.deepEqual([alone.known, alone.moves], [true, false])
   near(alone.shift, [0, 0, 0], 'unshifted')
   assert.equal(motion(3, { noMovers: true }).known, true, 'off the screen too')
+})
+
+test('on the front surface, where the layers’ motion the last image drew is their own, a pane that drew none is known as on the opaque one, beside a car’s window that drives, which is not; a pane that moves, or drew an unknown motion, is not; the camera moving, as before (#1598)', () => {
+  // The car's window, at the pixel right of the pane, drives left and a little down.
+  const driving = (x: number) => (x === 33 ? [-2.5, 0.25] : [0, 0])
+  const front = { layer: 1, layersOwn: true, drawn: driving }
+  const pane = motion(0.25, front)
+  assert.deepEqual([pane.known, pane.moves], [true, false], 'the still pane')
+  near(pane.shift, [0, 0, 0], 'unshifted')
+  assert.equal(motion(0.25, { ...front, at: [33, 16] }).known, false, 'the car’s window')
+  const unknown = [NO_LAYER_MOTION, NO_LAYER_MOTION]
+  const drew = (drawn: number[], layer = 1) => motion(0.25, { ...front, layer, drawn: () => drawn })
+  for (const drawn of [[-0.02, 0], [0, 0.02], unknown])
+    assert.equal(drew(drawn).known, false, `the pane drew ${drawn}`)
+  // Within a 64th of a pixel on each axis, a pose that stood rounded: still.
+  assert.equal(drew([0.01, -0.01]).known, true, 'within a 64th')
+  // The opaque surface reads its own vector, whatever the layers drew.
+  assert.equal(drew(unknown, 0).known, true, 'the opaque one')
+  // The camera moved since the image that drew it (no fourth bit): the motion drawn holds the camera's, unknown; where no see-through
+  // surface moves (the third bit), the pane known still under the moving camera, as before.
+  const moved = { ...front, layersOwn: false, last: shifted(0.1, 0, 0.25) }
+  assert.equal(motion(0.25, moved).known, false, 'the camera moved')
+  const followed = motion(0.25, { ...moved, layersStill: true })
+  assert.deepEqual([followed.known, followed.moves], [true, false], 'no see-through surface moves')
 })

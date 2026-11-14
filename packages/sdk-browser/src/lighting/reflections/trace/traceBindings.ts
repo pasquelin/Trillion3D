@@ -56,8 +56,9 @@ export const REFLECTION_LAYER_WGSL = wgslBlock('REFLECTION_LAYER_WGSL', [], '')
  * `resolvedOut`, and the accumulation and the last pass, for its hit's distance, read, `temporalIn`; the history the
  * accumulation reads, `historyIn`, and writes, `historyOut`, the last pass reads, `bilateralIn`; and the
  * surfaces' vectors the velocity stage drew, `vectors`, by which the accumulation carries the history of a surface
- * that moves by itself and a screen hit finds where it stood in the last image; the depth the last image kept, `depthHistory`,
- * which a screen hit is told from a surface the last image did not show there by, and the kernel that keeps this image's, `depthKeep`), the
+ * that moves by itself and a screen hit finds where it stood in the last image; the layers' motion the last image drew,
+ * `layerMotion`, by which the accumulation tells whether the front surface at a pixel moves by itself; the depth the last
+ * image kept, `depthHistory`, which a screen hit is told from a surface the last image did not show there by, and the kernel that keeps this image's, `depthKeep`), the
  * lists the classification fills (`../tiles.ts`: `tracingOut`, `clearTracingOut`, `resolveOut`,
  * `clearOut` as it fills them, `tiles` as a kernel runs over one), and the rays the screen stage missed
  * (`pendingOut`, `pendingIn`), which the scene stage runs over and the meshes' fields stage (`pendingMesh`, the same list, bound to write the answers it gives) runs over before it; the blue noise the ray generation draws a ray's direction from (`blue`, read as a
@@ -117,6 +118,9 @@ export const REFLECTION_TRACE_BINDINGS = {
   marks: 71,
   marked: 72,
   refinedOut: 73,
+  // The layers' motion the last image drew (`../../../blend/layerMotion.ts`), which the accumulation tells the front surface's own motion
+  // by, pixel by pixel (`frontStillAt`).
+  layerMotion: 74,
 } as const
 
 const B = REFLECTION_TRACE_BINDINGS
@@ -326,6 +330,7 @@ function answerLayouts(layout: LayoutOf) {
       sampledEntry(B.temporalIn),
       sampledEntry(B.historyIn),
       sampledEntry(B.vectors),
+      computeTextureEntry(B.layerMotion, 'unfilterable-float'),
       history,
     ]),
     bilateral: layout([...field(), ...opaque, ...last]),

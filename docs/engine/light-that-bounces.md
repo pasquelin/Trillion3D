@@ -465,7 +465,7 @@ the last image drew the point, bilinearly, four loads more at those pixels alone
 its history at every image the jitter moved it across. Any other point reads its four, bilinearly.
 A reflecting pixel that traces nothing this image hands on, at rest (its point drawn at its texel's
 centre in the last image, moved by nothing of its own; the front surface, which has no vector, only
-where no see-through surface moves by itself, `reflectionFrontStill`), the history its texel holds, whole, where it wrote none
+where its layer moves by nothing of its own, `frontStillAt`), the history its texel holds, whole, where it wrote none
 (`temporalHeld`): a grazing facade's pixel, a rough frame under one image's jitter and the glass under
 the next's, lost the glass's history at every image the frame came round; the last pass reflects it
 as a pixel with none (no filter run). +1 depth, vector and history load at those pixels alone.
@@ -476,12 +476,24 @@ records), and none is deformed or offset (`unposed`) while a deformation or an o
 clock moves — whatever else moves. A car driving below a glass tower leaves the tower's panes
 standing: their hits are read as the opaque surface's, their histories hand on and settle, where
 they kept the short law and never settled while anything in the image moved (#1598). A pane that
-moves keeps them so, as before.
+moves keeps them so, as before. Where a see-through surface does move — a car's window: on a street
+under traffic, at nearly every image — the front surface stands pixel by pixel (`frontStillAt`):
+where the layers' motion the last image drew is their own at this image's pixels
+(`layersOwnMotion`, the view's fourth bit: drawn whole by the view's last image, the camera standing
+at it and at this one, without jitter, to the bit, on the same grid), at a pixel whose covering layer
+drew none of its own there, within a 64th of a pixel (`LAYER_APART`); an unknown motion or no layer
+(`NO_LAYER_MOTION`) moves. The accumulation runs before this image's blend pass draws its own, so it
+reads the last image's (`layerMotionTarget`, bound to it; one texel of none where the set holds no
+target, `noLayerMotion`): a layer that begins to move, or stops, is told an image late, its history
+then held to the box as any other. The tower's panes beside the window settle as at a standing view;
+the window keeps the short law. Under a camera that moves, the motion drawn holds the camera's of the
+image before, which no view keeps: the image's word alone, as before. +1 load at a front pixel, only
+where a see-through surface moves.
 History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
 to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
 (0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, or one where
 nothing moves by itself (`imageMovers`), no vector read, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone
-— on the front surface, which has no vector, where no see-through surface moves by itself (`reflectionFrontStill`) —, or its
+— on the front surface, which has no vector, where its layer moves by nothing of its own (`frontStillAt`) —, or its
 ray met nothing — or followed — the screen shows it moving: where it stood is its pixel's past by `screenPast`,
 taken back to the world through the last view's inverse, mirrored across the mirror's plane, its
 history read where its image stood) holds the setting's images read at rest alone (`temporalMostImages`):

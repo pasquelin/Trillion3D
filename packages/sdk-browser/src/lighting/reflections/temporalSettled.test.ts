@@ -3,7 +3,8 @@
 // still eye's jitter moves —, whose cycles, 8 and the prime 37 of a half-scale view, never repeat in step. Settled at rest, its history
 // holds the setting's images for each turn of the noise, so the image it shows stops swinging and its mean is the answer's mean; in
 // motion, on a hit followed moving, or once the clamp moves it, the law as before. The last filter reads a settled history's noise as
-// its mean carries it.
+// its mean carries it. The front surface settles where its layer drew no motion of its own (#1598): red where the layers' motion is not
+// read (`frontStillAt` as `reflectionFrontStill` in the settled test).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -53,10 +54,13 @@ function lastView(moved: boolean) {
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 const STILL: Motion = { known: true, shift: [0, 0, 0], moves: false }
+/** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
+const MOTION = {}
 
 /** How the images run: the lobe's roughness, the view `moved` half a texel since each last image, the hit's motion, the light every
- *  answer is scaled by at image `k`, the surface (`layer`, the opaque one by default) and the view's stillness bits
- *  (`ReflectionView.temporal.w`: none by default, something in the image moving by itself). */
+ *  answer is scaled by at image `k`, the surface (`layer`, the opaque one by default), the view's stillness bits
+ *  (`ReflectionView.temporal.w`: none by default, something in the image moving by itself) and the layers' motion drawn at the pixel
+ *  (`drawn`, none). */
 interface Run {
   rough: number
   images: number
@@ -65,6 +69,7 @@ interface Run {
   light?: (k: number) => number
   layer?: number
   word?: number
+  drawn?: number[]
 }
 
 /** What the pixel stores image after image, its history the one it stored the image before; its window, the pixels round it whose rays
@@ -93,6 +98,7 @@ function images(run: Run): Stored[] {
         ...lastView(moved),
       },
       historyIn: HISTORY,
+      frontMotion: MOTION,
       reflectionDone: () => true,
       view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
       temporalShare: () => [answer(k) * scale, 0, 0, 1],
@@ -100,7 +106,10 @@ function images(run: Run): Stored[] {
       temporalOwnMotion: () => [0, 0],
       temporalOwnDepth: () => 0,
       temporalIn: {},
-      textureLoad: (texture: object) => (texture === HISTORY ? texel : [0, 0, 0, 0]),
+      textureLoad: (texture: object) => {
+        if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
+        return texture === HISTORY ? texel : [0, 0, 0, 0]
+      },
       historyValid: (t: number[]) => t[1]! > 0,
       texelRadiance: (t: number[]) => [t[0], 0, 0],
       historyMoment: (t: number[]) => t[2],
@@ -169,6 +178,16 @@ test('the front surface settles where no see-through surface moves by itself, th
   assert.ok(
     unsaid.every((one) => one.count <= 2),
     `${unsaid.map((one) => one.count)}`,
+  )
+})
+
+test('the front surface settles where its layer drew no motion of its own, though a car’s window beside it drives; a pane that moves keeps its law (#1598)', () => {
+  // The view's fourth bit alone (`frontStillAt`): the layers' motion the last image drew is their own, a see-through surface moves.
+  assert.equal(images({ rough: 0, images: 120, layer: 1, word: 8 }).at(-1)!.count, 96)
+  const moving = images({ rough: 0, images: 60, layer: 1, word: 8, drawn: [0.5, 0] })
+  assert.ok(
+    moving.every((one) => one.count <= 2),
+    `${moving.map((one) => one.count)}`,
   )
 })
 
