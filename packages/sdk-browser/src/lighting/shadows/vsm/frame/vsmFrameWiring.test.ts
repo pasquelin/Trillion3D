@@ -14,6 +14,7 @@ import { observe } from '../../../../frame/restGridRows.fixture.ts'
 import * as G from '../../../../scene/host/graph/graph.fixture.ts'
 import {
   FRONT_LAMP,
+  LAMP_SHADOWS,
   MEMBERS,
   SUN,
   gridScene,
@@ -104,7 +105,9 @@ test('the one pass under a shadowed lamp, a translucent object casting its shado
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), GLASS])
-  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP] })
+  // The lamp's shadow taken at the grid's size (`LAMP_SHADOWS`): under the fade's least the local lights' gate gives it no map, and the
+  // one pass projects the sun alone.
+  const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP], settings: LAMP_SHADOWS })
   try {
     await observe(grid, () => {})
     const scratch = grid.rt.lights.vsm?.frameScratch
