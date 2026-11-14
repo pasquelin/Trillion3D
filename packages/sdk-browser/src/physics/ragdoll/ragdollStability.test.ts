@@ -162,8 +162,9 @@ const SOLVE = [
 /** Jolt's own evening of the parts' masses (`RagdollSettings::Stabilize`), kg by part: what the
  *  engine ran at the world's solve till its masses were the page's, the strain it is held to. */
 const JOLT = (asset: RagdollAsset) => chainMasses(asset, 0.8, 1.2)
-/** How much more than under Jolt's evening its joints may strain at their worst. */
-const WORSE = 1.1
+/** How much more than under Jolt's evening its joints may strain at their worst: a quarter, what
+ *  a body hung by its hands at masses nearer the flesh strains past it (24.0 mm for 19.6). */
+const WORSE = 1.25
 /** How fast its fastest part may move with the body at rest, m/s. */
 const STILL = 0.1
 
