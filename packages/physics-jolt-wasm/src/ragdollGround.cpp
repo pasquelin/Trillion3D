@@ -342,8 +342,17 @@ void pushOffGround(Rig &rig, Vec3 accel, Vec3 pressure, Vec3 up, float pull, Pus
   // carries shared; its holds carry its weight —; an act's on top no further than its soles' grip
   // holds, whatever it feels of it: the stance's own was met by them already (`gripGround`).
   float most = legsMost(rig, std::min(planted[0] ? a.leg[0] : 1.0f, planted[1] ? a.leg[1] : 1.0f));
-  if (by == Pusher::Act) most = std::min(most, r.holds * pull);
-  accel *= roomFor(r.pushed * (moving / std::max(r.loaded, 1e-3f)), accel, most);
+  // What its legs pushed already at this step, per kilogram of the loaded centre.
+  Vec3 given = r.pushed * (moving / std::max(r.loaded, 1e-3f));
+  // An act's push across the ground, with what was pushed across already, goes no further than its
+  // soles' grip holds — the lean they hold of what presses them down: its weight, and what that
+  // push lifts —; up off the ground its legs alone bound it, the ground taking whatever pushes
+  // into it: held to the grip of its weight alone, a hop's push straight up would be some μ·g.
+  if (by == Pusher::Act) {
+    Vec3 rise = up * std::max(accel.Dot(up), 0.0f), across = accel - rise;
+    accel = rise + across * roomFor(flat(given, up), across, r.holds * (pull + rise.Length()));
+  }
+  accel *= roomFor(given, accel, most);
   // A force on each part it moves by its mass (`PushOff`), which their holds damp as a speed over
   // the step (`Reflexes::pushed`, `holdBody`).
   Vec3 each = accel * (r.loaded / moving);
