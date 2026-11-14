@@ -95,6 +95,17 @@ test('a scene grown lighter gets the default fraction back in one step, four sec
   assert.ok(near(control.budgetMs, HZ120), `the budget the refresh again: ${control.budgetMs}`)
 })
 
+test('a rung above whose cost holds the target with less than a tenth of it free is not taken', () => {
+  const { control, play } = page()
+  play(300, 31.5, 6.9)
+  // 30 ms at the default fraction: three sixteenths down draw 19.8 ms, two would draw 23.0, under
+  // the 23.6-ms target but not under its nine tenths (21.2): kept, a rise of 3 % would take it back.
+  const run = play(600, 30, 6.9)
+  assert.ok(run.seconds > 15)
+  assert.deepEqual(new Set(run.scales), new Set([rungOf(3)]))
+  assert.equal(control.wanted(), rungOf(3))
+})
+
 test('a cost that sways about a rung’s target steps down at most twice and never back up', () => {
   const { play } = page()
   // 26.8 ms at the default fraction, ±3 % frame to frame: one sixteenth down draws the 23.6-ms
