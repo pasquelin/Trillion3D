@@ -4,7 +4,7 @@
 // less; asked to grab with that hand, it grips nothing, where its other hand still grips; given
 // back to the animation and taken from it again, the hand stays torn; a calf torn off — weak flesh,
 // a lighter kick —, it has nothing to stand on: it falls, passive, every part where a body can be;
-// one dropped to its knees tears nothing by its landing, and one kneeling from a shot falls on; a
+// one dropped to its knees tears no leg by its landing, and one kneeling from a shot falls on; a
 // bullet in the torn hand pushes that hand alone; a head torn off takes its look with it; torn off
 // a weightless body, a hand weighs as made and falls while the body floats on; tearing turned off
 // forgets the pull its flesh held; a bullet that tears a hand off is clutched at the stump; a hand
