@@ -5,7 +5,6 @@ import {
   length3,
   subVector3,
 } from '../../../../../math/src/vector/vector.ts'
-import { cross } from '../../../../../math/src/vector/vectorTuple.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { DFSH_PLANES } from './layout.ts'
 
@@ -31,6 +30,21 @@ export interface VolumeBounds {
   readonly right: [number, number, number]
   readonly up: [number, number, number]
 }
+
+/** Bounds as `hullOfCorners` writes them in place. */
+type Written = { -readonly [K in keyof VolumeBounds]: VolumeBounds[K] }
+
+/** Bounds to write a volume's into (`boxBounds`, `sliceBounds`): made once by a caller that bounds
+ *  a volume at each image, which then makes nothing. */
+export const createVolumeBounds = (): VolumeBounds => ({
+  planes: new Float32Array(DFSH_PLANES * 4),
+  planeCount: 0,
+  centre: [0, 0, 0],
+  radius: 0,
+  roundedRadius: 0,
+  right: [0, 0, 0],
+  up: [0, 0, 0],
+})
 
 /** The vectors the bounds are worked in, made once: the cube's eight corners and six face normals, and
  *  the scratch of each step (the cube's middle, the sphere's centre, two edges, a
@@ -76,12 +90,13 @@ const CORNER_SIGNS = [1, 1, 1, -1, -1, 1, -1, -1]
 /**
  * The bounds of the cube of half side `half` (metres) about `centre` (metres, from the eye), for the light shining from the direction
  * `toLight` (a unit vector): the hull of the cube and of the space it sweeps toward the light, for a volume of
- * the scene (the surface cache's cube about the view).
+ * the scene (the surface cache's cube about the view), written into `into`.
  */
 export function boxBounds(
   centre: readonly [number, number, number],
   half: number,
   toLight: readonly number[],
+  into: VolumeBounds = createVolumeBounds(),
 ): VolumeBounds {
   // The cube's corners in a fixed order: top right, bottom right, top left, bottom left, near then far.
   for (let corner = 0; corner < 8; corner++) {
@@ -92,7 +107,7 @@ export function boxBounds(
     CORNERS[corner][2] = centre[2] + (corner < 4 ? half : -half)
   }
   for (let k = 0; k < 3; k++) SPHERE[k] = centre[k]
-  return hullOfCorners(toLight, half * Math.sqrt(3) * CM)
+  return hullOfCorners(toLight, half * Math.sqrt(3) * CM, into)
 }
 
 /** The slice of a view's frustum between depths `near` and `far` (metres), seen from the eye along `forward`, `right` and `up` (unit) with the half-field tangents `tan`, and the sphere that holds it: the centre at depth `centre`, radius `radius` (metres). */
@@ -111,7 +126,11 @@ export interface FrustumSlice {
  * The bounds of a slice of the view's frustum (positions from the eye), for the light shining from `toLight`: the hull of the slice and of the space it
  * sweeps toward the light, in the cube's order of corners (the slice's near corners first), the sphere that holds it (`FrustumSlice`).
  */
-export function sliceBounds(slice: FrustumSlice, toLight: readonly number[]): VolumeBounds {
+export function sliceBounds(
+  slice: FrustumSlice,
+  toLight: readonly number[],
+  into: VolumeBounds = createVolumeBounds(),
+): VolumeBounds {
   const { forward, right, up, tan, near, far } = slice
   for (let corner = 0; corner < 8; corner++) {
     const sx = CORNER_SIGNS[2 * (corner % 4)],
@@ -122,14 +141,19 @@ export function sliceBounds(slice: FrustumSlice, toLight: readonly number[]): Vo
         forward[k] * depth + right[k] * sx * depth * tan[0] + up[k] * sy * depth * tan[1]
   }
   for (let k = 0; k < 3; k++) SPHERE[k] = forward[k] * slice.centre
-  return hullOfCorners(toLight, slice.radius * CM)
+  return hullOfCorners(toLight, slice.radius * CM, into)
 }
 
-/** The hull of the eight `CORNERS` (a cube's) and what they sweep toward the light, the bounding sphere `SPHERE` of radius `radius` (centimetres). */
-function hullOfCorners(toLight: readonly number[], radius: number): VolumeBounds {
+/** The hull of the eight `CORNERS` (a cube's) and what they sweep toward the light, the bounding sphere `SPHERE` of radius `radius` (centimetres),
+ *  written into `into`, which it returns. */
+function hullOfCorners(
+  toLight: readonly number[],
+  radius: number,
+  into: VolumeBounds,
+): VolumeBounds {
   for (let k = 0; k < 3; k++) {
     let sum = 0
-    for (const corner of CORNERS) sum += corner[k]
+    for (let corner = 0; corner < 8; corner++) sum += CORNERS[corner][k]
     MIDDLE[k] = sum / 8
   }
   // A face's plane through three of the corners, its normal turned away from the cube's middle.
@@ -157,7 +181,9 @@ function hullOfCorners(toLight: readonly number[], radius: number): VolumeBounds
     facingAway(RIGHT, subVector3(U, second, first), subVector3(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
   }
-  const hull = new Float32Array(DFSH_PLANES * 4)
+  const out = into as Written
+  const hull = out.planes
+  hull.fill(0)
   const count = Math.min(planes, DFSH_PLANES)
   for (let k = 0; k < count; k++) {
     hull[4 * k] = PLANES[4 * k]
@@ -165,16 +191,13 @@ function hullOfCorners(toLight: readonly number[], radius: number): VolumeBounds
     hull[4 * k + 2] = PLANES[4 * k + 2]
     hull[4 * k + 3] = PLANES[4 * k + 3] * CM
   }
+  out.planeCount = count
+  copyScaledVector3(out.centre, SPHERE, CM)
+  out.radius = radius
+  out.roundedRadius = Math.ceil(radius)
   // The light's right and up: any pair across it, stable while the light is.
   normalise(crossVector3(RIGHT, Math.abs(toLight[1]) < 0.999 ? AXIS_Y : AXIS_X, toLight))
-  const right: [number, number, number] = [RIGHT[0], RIGHT[1], RIGHT[2]]
-  return {
-    planes: hull,
-    planeCount: count,
-    centre: copyScaledVector3<[number, number, number]>([0, 0, 0], SPHERE, CM),
-    radius,
-    roundedRadius: Math.ceil(radius),
-    right,
-    up: cross(toLight, right),
-  }
+  copyScaledVector3(out.right, RIGHT, 1)
+  crossVector3(out.up, toLight, out.right)
+  return into
 }

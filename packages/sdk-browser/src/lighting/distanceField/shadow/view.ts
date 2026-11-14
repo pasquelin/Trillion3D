@@ -2,6 +2,7 @@ import { shapeView } from '../../../gpu/core/shapeView.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { viewResources, type ViewTexture } from '../viewResources.ts'
 import { DFSH_PARAMS_STRIDE, DFSH_STAND_IN_FORMAT } from './layout.ts'
+import type { DfshState } from './frame.ts'
 
 const LABEL = 'Trillion3D sun distance-field shadow'
 
@@ -35,8 +36,9 @@ export interface DfshView {
   dispose(): void
 }
 
-/** The key two shapes that agree on agree on. */
-const dfshShapeKey = (s: DfshShape) => `${s.objects}|${s.tiles}|${s.perTile}`
+/** Whether `held` and `shape` agree. */
+const sameShape = (held: DfshShape, shape: DfshShape) =>
+  held.objects === shape.objects && held.tiles === shape.tiles && held.perTile === shape.perTile
 
 /** The sizes in bytes of the buffers of a shape, by name. */
 function bufferSizes(shape: DfshShape) {
@@ -88,19 +90,26 @@ function makeView(device: GPUDevice, shape: DfshShape, bytes: number): DfshView 
 }
 
 /**
- * The view of `shape`: the one `held` while it is that, else made, the old one given back — made
- * where the device's budget leaves room (`ledgerAdmitted`, the bytes the old one gives back
- * credited); none where it does not, and the reason: the cards are then lit through the global field.
+ * The view of `shape`, held by `state`: the one it holds while it is that — asked at each image, it
+ * makes nothing —, else made, the old one given back, where the device's budget leaves room
+ * (`ledgerAdmitted`, the bytes the old one gives back credited); none where it does not, and the
+ * reason in `state.why`: the cards are then lit through the global field. A view made keeps a copy
+ * of `shape`, which its caller may write again.
  */
-export function ensureDfshView(
-  held: DfshView | undefined,
-  device: GPUDevice,
-  shape: DfshShape,
-): { view?: DfshView; why?: string } {
-  return shapeView(held, device, {
-    same: held !== undefined && dfshShapeKey(held.shape) === dfshShapeKey(shape),
+export function ensureDfshView(state: DfshState, device: GPUDevice, shape: DfshShape) {
+  const held = state.view
+  if (held && sameShape(held.shape, shape)) {
+    state.why = undefined
+    return held
+  }
+  const owned = { ...shape }
+  const made = shapeView(held, device, {
+    same: false,
     what: 'the suns’ mesh lists',
-    bytes: () => dfshViewBytes(shape),
-    make: (asked) => makeView(device, shape, asked),
+    bytes: () => dfshViewBytes(owned),
+    make: (asked) => makeView(device, owned, asked),
   })
+  state.view = made.view
+  state.why = made.why
+  return made.view
 }

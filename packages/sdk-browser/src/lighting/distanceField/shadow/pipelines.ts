@@ -75,7 +75,10 @@ export function dfshProgramsReady(
   settings: Pick<DfshSettings, 'compactTiles'>,
 ) {
   const { cull, offsets } = programs.compute
-  const wanted: { ask(): { readonly ready: boolean } }[] = [cull, programs.writeTiles]
-  if (settings.compactTiles) wanted.push(offsets, programs.countTiles)
-  return wanted.map((pipeline) => pipeline.ask()).every((pipeline) => pipeline.ready)
+  // Each asked, whatever the one before answers: they compile together. Asked at each image, it makes nothing.
+  let ready = cull.ask().ready
+  if (!programs.writeTiles.ask().ready) ready = false
+  if (!settings.compactTiles) return ready
+  if (!offsets.ask().ready) ready = false
+  return programs.countTiles.ask().ready && ready
 }
