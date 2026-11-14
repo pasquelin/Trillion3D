@@ -4,6 +4,7 @@
 use super::*;
 use crate::testing::{grid, on_line, sphere, tile};
 use std::collections::BTreeSet;
+use trillion3d_page_codec::edges::position_key;
 
 /// Per level of the DAG of `positions` and `indices`, its border a cut made kept or not: the
 /// triangles of the level's clusters and the positions they use on the line `x`. No group stalls.
@@ -125,4 +126,42 @@ fn a_sphere_has_no_border_a_cut_made() {
     let (positions, indices) = sphere(12, 0.08);
     let cut = cut_border(&positions, &indices);
     assert!(cut.is_empty(), "{} positions", cut.len());
+}
+
+// Behaviour: a fold a simplification laid on the cut — a triangle lying in the face of the box,
+// two of its edges the border, against a triangle of the surface that leaves the face — keeps its
+// border's middle position, which no other open edge ends: a fallback's region or a merged actor's
+// mesh recomputes the border over such a fold. A pane lying in the face apart from the surface
+// stays free. Mutant: an edge counted only where its own triangle leaves the face (`border.rs`'s
+// `attached` left out) frees the fold's middle, and this fails.
+#[test]
+fn a_fold_laid_on_the_cut_keeps_its_border_and_a_pane_apart_stays_free() {
+    // The cut along x = 0: r0, r1, r2 up its row, the fold (r1, r2, r0) lying in it, r1 a tenth
+    // up; q inside, s0 and s2 on the far side, s2 past the pane; a pane on the face, apart, from
+    // z = 2 to 3, on no other face of the box.
+    let points: [[f32; 3]; 10] = [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.1, 0.5],
+        [0.0, 0.0, 1.0],
+        [0.5, 0.0, 0.5],
+        [1.0, 0.0, 0.0],
+        [1.0, 0.0, 4.0],
+        [0.0, 0.0, 2.0],
+        [0.0, 0.1, 2.0],
+        [0.0, 0.1, 3.0],
+        [0.0, 0.0, 3.0],
+    ];
+    let positions: Vec<f32> = points.concat();
+    let (r0, r1, r2, q, s0, s2) = (0, 1, 2, 3, 4, 5);
+    let indices = [
+        r1, r2, r0, r0, r2, q, r0, q, s0, q, r2, s2, q, s2, s0, 6, 7, 8, 6, 8, 9,
+    ];
+    let cut = cut_border(&positions, &indices);
+    let key = |v: u32| position_key(&positions, v);
+    for v in [r0, r1, r2] {
+        assert!(cut.contains(&key(v)), "the row's vertex {v}");
+    }
+    for v in 6..10 {
+        assert!(!cut.contains(&key(v)), "the pane's vertex {v}");
+    }
 }
