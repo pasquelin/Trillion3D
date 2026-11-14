@@ -80,10 +80,11 @@ export function shadowFadeout(
 export const cascadeDistance = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
   !(view.maxCascades > 0) ? 0 : sun.distance * clamp(view.distanceScale, 0, 2)
 
-/** How many cascades the sun is drawn in: its own count held to the view's, none where the distance is 0. */
+/** How many cascades the sun is drawn in: its own count held to the view's, none where the distance is 0. A 32-bit integer, handed
+ *  back as one: a count worked as a double would be boxed where the call is left in place. */
 export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
   cascadeDistance(sun, view) > 0
-    ? clamp(Math.trunc(sun.cascades) || 0, 0, Math.trunc(view.maxCascades))
+    ? clamp(Math.trunc(sun.cascades) || 0, 0, Math.trunc(view.maxCascades)) | 0
     : 0
 
 /** Where split `index` lies: 0 is the view's near plane, `count` the end of the last cascade. */
