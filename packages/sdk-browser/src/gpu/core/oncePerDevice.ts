@@ -1,20 +1,4 @@
 /**
- * Drops `key`'s value from `values` once `value`, a promise, rejects or makes nothing. Apart from the
- * lookups: a function whose parameters a callback captures makes a context of them at every call,
- * the calls that find their value made too, and a lookup runs every image (#1576).
- */
-function droppedUnlessMade<K>(
-  value: Promise<unknown>,
-  values: { delete(key: K): unknown },
-  key: K,
-) {
-  value.then(
-    (result) => result === undefined && values.delete(key),
-    () => values.delete(key),
-  )
-}
-
-/**
  * `make`, run once a device and kept for every later caller: what prepare compiles is what a later
  * frame finds made. A promise that rejects or makes nothing is dropped, and made again at the next
  * call: one failed build is never kept as the device's answer.
@@ -26,7 +10,11 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
     if (value !== undefined) return value
     value = make(device)
     made.set(device, value)
-    if (value instanceof Promise) droppedUnlessMade(value, made, device)
+    if (value instanceof Promise)
+      value.then(
+        (result) => result === undefined && made.delete(device),
+        () => made.delete(device),
+      )
     return value
   }
 }
@@ -58,9 +46,14 @@ export function oncePerDeviceKey<K, T>(make: (device: GPUDevice, key: K) => T) {
       if (!ofDevice) made.set(device, (ofDevice = keyedValues<K, T>()))
       let value = ofDevice.get(key)
       if (value !== undefined) return value
+      const held = ofDevice
       value = make(device, key)
-      ofDevice.set(key, value)
-      if (value instanceof Promise) droppedUnlessMade(value, ofDevice, key)
+      held.set(key, value)
+      if (value instanceof Promise)
+        value.then(
+          (result) => result === undefined && held.delete(key),
+          () => held.delete(key),
+        )
       return value
     },
     {
