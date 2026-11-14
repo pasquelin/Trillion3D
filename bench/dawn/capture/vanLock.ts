@@ -1,5 +1,6 @@
 // The root the van-pose instrument follows (`vanPose.ts`): found from the pixel the run names, the
 // moving placement whose box the ray of that pixel enters first, and held from the read that found it.
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { TrackedObject } from '../../../packages/sdk-browser/src/lighting/distanceField/objectTable.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { BenchGpu } from '../machine/device.ts'
@@ -85,7 +86,7 @@ function nearestNode(world: World, p: readonly number[]) {
       matrixWorld: { elements: ArrayLike<number> }
     }
     const m = matrixWorld.elements
-    const d = Math.hypot(m[12] - p[0], m[13] - p[1], m[14] - p[2])
+    const d = length3(m[12] - p[0], m[13] - p[1], m[14] - p[2])
     if (name && (!best || d < best.d)) best = { name, d }
   })
   const found = best as { name: string; d: number } | null

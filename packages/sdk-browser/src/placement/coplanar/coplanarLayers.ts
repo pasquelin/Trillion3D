@@ -1,4 +1,5 @@
 import { LINE_DEPTH_LAYER, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createSparseInts } from '../../geometry/cut/sparseInts.ts'
 import type { FlatFaces } from './flatFaces.ts'
@@ -364,7 +365,7 @@ function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
     if (s.holding[layer] > 0) out.deepest = layer
   // The placements drawn over the faces take the deepest layer a face is drawn on, placed or compiled, their own step left
   // free above it: each told when it moves.
-  const over = Math.min(Math.max(out.deepest, compiled), DEEPEST_PLACED_LAYER)
+  const over = clamp(compiled, out.deepest, DEEPEST_PLACED_LAYER)
   if (over !== s.overLayer) {
     s.overLayer = over
     for (let i = 0; i < s.overCount; i++) changed(s.overRanks[i])

@@ -4,6 +4,9 @@
 // centimetres and in images of the root's own motion, a stage one image behind reading −1.00 —,
 // then the probe along the face (`vanPoseProbe.ts`). Pure: what it prints is held by its test.
 import { drawnZoom, perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { GpuPose } from './vanPoseGpu.ts'
 import type { ProbeRead } from './vanPoseProbe.ts'
 
@@ -60,7 +63,7 @@ export function pixelRay(camera: RayCamera, width: number, height: number, x: nu
   const vx = ((2 * (x + 0.5)) / width - 1) * slope * (width / height)
   const vy = (1 - (2 * (y + 0.5)) / height) * slope
   const dir = [0, 1, 2].map((k) => m[k] * vx + m[4 + k] * vy - m[8 + k])
-  const length = Math.hypot(dir[0], dir[1], dir[2])
+  const length = length3(dir[0], dir[1], dir[2])
   return { eye: [m[12], m[13], m[14]], dir: dir.map((v) => v / length) }
 }
 
@@ -97,7 +100,7 @@ export function rayBoxEntry(
     const a = (box[k] - eye[k]) / dir[k],
       b = (box[3 + k] - eye[k]) / dir[k]
     if (Math.min(a, b) > near) [near, axis] = [Math.min(a, b), k]
-    far = Math.min(far, Math.max(a, b))
+    far = clamp(b, a, far)
   }
   return axis >= 0 && near <= far && far >= 0 ? { t: Math.max(near, 0), axis } : null
 }
@@ -158,6 +161,7 @@ const fixed = (v: readonly number[], digits: number) =>
 const minus = (a: readonly number[], b: readonly number[]) => [0, 1, 2].map((k) => a[k] - b[k])
 const times = (a: readonly number[], s: number) => [0, 1, 2].map((k) => a[k] * s)
 const translation = (m: readonly number[]) => [m[12], m[13], m[14]]
+const lengthOf = (v: readonly number[]) => length3(v[0], v[1], v[2])
 
 /** A cell's word as `instance:distance`, `-` for a place not taken. */
 const cellWord = (w: number) => (w === 0xffffffff ? '-' : `${w & 0xffffff}:${w >>> 24}`)
@@ -206,7 +210,7 @@ export function reportLines(cpu: CpuPose, gpu: GpuPose) {
   if (cache?.localToWorld && cards) {
     // The cards' origin in the unit their CPU matrix holds: the one nearer (e) in it.
     const t = translation(cache.localToWorld)
-    const unit = Math.hypot(...minus(t, e)) < Math.hypot(...minus(t, times(e, 1 / CM))) ? 1 : CM
+    const unit = lengthOf(minus(t, e)) < lengthOf(minus(t, times(e, 1 / CM))) ? 1 : CM
     say(`(d) gpu mesh cards ${word(cards.meshCards)}, origin`, times(cards.origin, unit), e)
   }
   if (cards)
@@ -218,7 +222,7 @@ export function reportLines(cpu: CpuPose, gpu: GpuPose) {
     )
   if (gpu.error) lines.push(`${PREFIX}   the reads' error: ${gpu.error}`)
   if (gpu.refused) lines.push(`${PREFIX}   the probe refused: ${gpu.refused}`)
-  if (gpu.probe) lines.push(...probeLines(cpu, gpu.probe, step))
+  if (gpu.probe) appendAll(lines, probeLines(cpu, gpu.probe, step))
   return lines
 }
 

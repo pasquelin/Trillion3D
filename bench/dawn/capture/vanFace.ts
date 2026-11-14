@@ -4,6 +4,7 @@
 // the integration makes it (`vanPick.ts`) and the census of the image's cells a probe behind the
 // surface touches (`walkCensus.ts`), all submitted before the next frame, then said
 // (`vanProbesLines.ts`, `vanPickReport.ts`, `censusLine`).
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
 import type { Engine } from './vanPoseProbe.ts'
@@ -69,7 +70,7 @@ export function faceProbes(
     if (read.error) lines.push(`[bench] van-pose   (s) the read's error: ${read.error}`)
     const scale = f32(texels.params[at.weights])
     const adaptive = adaptiveBlocks(read.words, window)
-    if (pick.words) lines.push(...pickLines(face, pickOf(pick.words, window), adaptive, scale))
+    if (pick.words) appendAll(lines, pickLines(face, pickOf(pick.words, window), adaptive, scale))
     if (pick.error) lines.push(`[bench] van-pose   (s) the pick's error: ${pick.error}`)
     lines.push(census)
     return lines

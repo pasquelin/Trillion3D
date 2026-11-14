@@ -1,5 +1,6 @@
 import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import { f32Up } from '../../../math/src/float/bits.ts'
+import { length3 } from '../../../math/src/vector/vector.ts'
 
 /**
  * WHERE A SKIN'S VERTICES LIE UNDER A PALETTE, a box in the palette's space (the one its joints carry
@@ -79,8 +80,8 @@ export function posedBallBox(
     hy = Math.max(hy, py + radius)
     hz = Math.max(hz, pz + radius)
     // The largest sum of magnitudes a dot of this joint adds over a vertex of its ball.
-    const size = Math.hypot(cx, cy, cz) + r
-    most = Math.max(most, frobenius * size + Math.hypot(t0, t1, t2))
+    const size = length3(cx, cy, cz) + r
+    most = Math.max(most, frobenius * size + length3(t0, t1, t2))
   }
   const grow = most * BLEND_ROUNDING
   out[o] = f32Down(lx - grow)

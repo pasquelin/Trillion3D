@@ -3,6 +3,7 @@
 // next frame's, the GPU idle at both ends — in which everything it set off is counted: its passes,
 // timed on the GPU, a command buffer the engine submitted late, the main thread's busy time.
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
@@ -147,7 +148,7 @@ const IN_FLIGHT_FRAMES = 2
 const turn = () => new Promise((done) => setImmediate(done))
 
 /** The display frames a deterministic play gives one image at most (`drawFrame`, `PAUSE_MS`). */
-export const LEFT_OUT_MOST = Math.ceil(PAUSE_MS / REFRESH_MS) + 1
+export const LEFT_OUT_MOST = ceilDiv(PAUSE_MS, REFRESH_MS) + 1
 /** Gives the page the display frame at the clock's time and waits for its image — the loop may
  *  draw once a promise it waits on settles —, on a deterministic play while the answers its draw
  *  waits on move (`settleBefore`). A deterministic play's frame is one image, one step of its

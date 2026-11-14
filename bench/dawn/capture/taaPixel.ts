@@ -8,6 +8,7 @@
 // the history update of the pixel — the rejection it reads, the word, the motion it follows, the
 // history read, the weights and the reach, the box, the clamp and the blend (`taaPixelReport.ts`).
 // The programs are watched from before the page opens (`armTaaPixel`).
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { STILL_SLIDE } from '../../../packages/sdk-browser/src/post/taa/historyWgsl.ts'
@@ -39,8 +40,10 @@ function cpuLine({ gpu }: WebgpuPagesRuntime) {
 function readLines(head: string, { words, said, error }: TaaWords) {
   const lines = said.map((s) => `${head}: ${s}`)
   if (error) lines.push(`${head}: the read's error: ${error}`)
-  if (words)
-    lines.push(...rejectionLines(rejectionOf(words), STILL_SLIDE), ...updateLines(updateOf(words)))
+  if (words) {
+    appendAll(lines, rejectionLines(rejectionOf(words), STILL_SLIDE))
+    appendAll(lines, updateLines(updateOf(words)))
+  }
   return lines
 }
 

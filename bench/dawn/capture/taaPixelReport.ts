@@ -5,6 +5,7 @@
 // layers over it, the flicker, the measure, the lift), then the update (the rejection it reads, the
 // word, the motion it follows, the history read, the weights, the reach, the box and the clamp, the
 // blend). Held by its test.
+import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { REPROJECT_BITS } from '../../../packages/sdk-browser/src/post/taa/reprojectWgsl.ts'
 import { REJECTION_BITS } from '../../../packages/sdk-browser/src/post/taa/rejectionBits.ts'
 import { f32 } from './vanProbesReport.ts'
@@ -143,7 +144,7 @@ const viewLine = (name: string, v: ReturnType<typeof viewOf>) =>
 /** Why a grid texel does not stand still (`standsStill`), or that it does, told from the inputs the notes read and the view's words, in
  *  the order the engine tests them; `stillSlide` its bound (`STILL_SLIDE`). The texel's own verdict is `phased`, the engine's. */
 export function stillWhy(read: RejectionRead, stillSlide: number) {
-  const slid = Math.hypot(read.slid[0], read.slid[1])
+  const slid = length2(read.slid[0], read.slid[1])
   const why = [
     read.view.params[0] !== 0 && 'no history (params.x)',
     read.restarted && 'restarted',
@@ -186,7 +187,7 @@ export function updateLines(read: UpdateRead | null): string[] {
   if (!read) return [`${PREFIX} update: its entry ran no pixel`]
   const head = `${PREFIX} update of history pixel (${read.hp.join(', ')}), render texel (${read.at.join(', ')}):`
   const { rejection: j, past: p, weights: w, box } = read
-  const moved = Math.hypot(read.motion[0], read.motion[1])
+  const moved = length2(read.motion[0], read.motion[1])
   return [
     `${head} reads rejection ${n(j.lowFrequency)}, lift ${n(j.clampLift)}, validity drop ${n(j.validityDrop)}${read.resurrectedBit ? ', resurrected' : ''}` +
       ` at (${read.dilatedAt.join(', ')}); word ${read.word} [${wordBits(read.word).join(', ')}]; follows [${read.motion.map((x) => n(x)).join(', ')}] render px (${n(moved)}), upscale ${n(read.upscale)}`,

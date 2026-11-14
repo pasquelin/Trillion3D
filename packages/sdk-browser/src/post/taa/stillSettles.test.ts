@@ -20,6 +20,7 @@
 //   less than the rejection's share.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { STILL_HISTORIES, STILL_SLIDE } from './historyWgsl.ts'
 import { REPROJECT_BITS } from './reprojectWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
@@ -80,7 +81,7 @@ function measure(colours: Texel[][], images: number) {
     return { swing, mean: sum / (tail.length - 1) }
   })
 }
-const mostSwing = (pixels: { swing: number }[]) => Math.max(...pixels.map((p) => p.swing))
+const mostSwing = (pixels: { swing: number }[]) => maxOf(pixels.map((p) => p.swing))
 
 test("a still wire under the jitter settles: its pixels' swing two fifths of a history of one's at most, their means the same", () => {
   const one = measure(settled(ONE).colours, 3 * CYCLE)
@@ -96,7 +97,7 @@ test("a still wire under the jitter settles: its pixels' swing two fifths of a h
   // one's, the darkest well under the background.
   for (const [p, { mean }] of four.entries())
     assert.ok(Math.abs(mean - one[p].mean) < 0.04 * CONTRAST, `${p}: ${mean} ${one[p].mean}`)
-  assert.ok(Math.min(...one.map((p) => p.mean)) < BACKGROUND[0] - 0.25 * CONTRAST)
+  assert.ok(minOf(one.map((p) => p.mean)) < BACKGROUND[0] - 0.25 * CONTRAST)
   // The validity counts one whole history: a history that reaches further is whole.
   assert.ok(
     run.validities.flat().every((v) => v === 1),

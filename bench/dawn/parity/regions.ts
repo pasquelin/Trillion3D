@@ -3,6 +3,7 @@
 // and three down —, the pixels of the moving objects left out where a still view's noise is read,
 // or alone where the trail a moving object leaves is read. A pixel's move is the largest of its
 // three colour channels' (alpha is not read), in levels of 255.
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import type { Picture } from '../ghost/judge.ts'
 
 /** A rectangle of the image as shares of its width and height, y down: x0, y0, x1, y1. */
@@ -162,8 +163,8 @@ export function around(share: Share, width: number, height: number, image: Pictu
   const [w, h] = [Math.min(width, image.width), Math.min(height, image.height)]
   const cx = ((share[0] + share[2]) / 2) * image.width
   const cy = ((share[1] + share[3]) / 2) * image.height
-  const x0 = Math.min(image.width - w, Math.max(0, Math.round(cx - w / 2)))
-  const y0 = Math.min(image.height - h, Math.max(0, Math.round(cy - h / 2)))
+  const x0 = clamp(Math.round(cx - w / 2), 0, image.width - w)
+  const y0 = clamp(Math.round(cy - h / 2), 0, image.height - h)
   return [x0, y0, x0 + w, y0 + h]
 }
 

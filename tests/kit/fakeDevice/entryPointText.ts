@@ -4,6 +4,7 @@
  * takes, and a compute entry point's workgroup size. Read off the text: a value the text computes is
  * not read (`undefined`), and goes unchecked.
  */
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The occurrences of `pattern` (global) in `text`. */
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0
@@ -52,7 +53,7 @@ export function vertexOutputs(code: string, entry: string) {
   const clip = /@builtin\(\s*clip_distances\s*\)\s*\w+\s*:\s*array<\s*f32\s*,\s*(\d+)u?\s*>/.exec(
     members,
   )
-  return count(members, /@location\(/g) + (clip ? Math.ceil(Number(clip[1]) / 4) : 0)
+  return count(members, /@location\(/g) + (clip ? ceilDiv(Number(clip[1]), 4) : 0)
 }
 
 /** The fragment stage's built-in inputs each of which takes the place of an inter-stage variable. */

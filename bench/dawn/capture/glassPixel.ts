@@ -15,6 +15,7 @@
 // The replay reads what the image left: the layers' motion target as this image drew it, where the
 // accumulation read it as the image before drew it. Where that turned the front surface's verdict,
 // the replay's texel is not the one the image wrote, and the surface's last line says so.
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { ReflectionFrame } from '../../../packages/sdk-browser/src/lighting/reflections/viewWrite.ts'
 import { imageNumber } from './imageNumbers.ts'
@@ -107,7 +108,7 @@ function readImage(run: GlassRun, head: string, now: CpuSide, last: CpuSide | nu
     if (error) lines.push(`${head}: the read's error: ${error}`)
     if (words)
       SURFACES.forEach((name, k) =>
-        lines.push(...surfaceLines(name, glassOf(words, k * SURFACE_WORDS), run.apart, missing)),
+        appendAll(lines, surfaceLines(name, glassOf(words, k * SURFACE_WORDS), run.apart, missing)),
       )
     console.error(lines.join('\n'))
   }

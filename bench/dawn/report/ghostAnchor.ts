@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keptFile } from '../runs/ghostFiles.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { decodePng, encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import {
   ANCHOR_GRID,
@@ -194,10 +195,10 @@ export function rewriteAnchor(
   const lines = [`anchor: ${run.file} written from the references of ${run.commit.slice(0, 10)}`]
   if (before) {
     const held = holdToAnchor(before, seen, { pictures, decode })
-    lines.push(
+    appendAll(lines, [
       `anchor: against the one of ${before.commit.slice(0, 10)}, ${held.findings.length} of ${held.compared} instants moved`,
       ...held.findings.map((finding) => `anchor: moved ${finding}`),
-    )
+    ])
   } else lines.push('anchor: the path had none')
   for (const { shot, census } of anchor.instants)
     lines.push(

@@ -1,5 +1,6 @@
 // The penumbra the suns' disk spreads their shadow by where they trace no ray (`../denoise/penumbraWgsl.ts`): what the
 // frame hands its pass of each of its first suns — the direction toward it and the tangent of its angular radius.
+import { length3 } from '../../../../../../math/src/vector/vector.ts'
 import { PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
 import { PENUMBRA_SUN_WORDS, type DenoisePenumbra } from '../denoise/denoisePass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
@@ -32,7 +33,7 @@ export function sunPenumbraOf(
     const sine = Math.min(light.sourceRadius ?? 0, MOST_SINE)
     if (!(sine > 0)) continue
     const d = light.direction
-    const length = Math.hypot(d[0]!, d[1]!, d[2]!) || 1
+    const length = length3(d[0]!, d[1]!, d[2]!) || 1
     for (let i = 0; i < 3; i++) words[4 * k + i] = -d[i]! / length
     words[4 * k + 3] = sine / Math.sqrt(1 - sine * sine)
     any = true

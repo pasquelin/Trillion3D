@@ -5,6 +5,8 @@
 // probes and the occlusion (`occlusionLine`) —, and which gate cut the history and by how much
 // (`historyVerdict`).
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
+import { clamp, clampLowWins } from '../../../packages/math/src/scalar/reals.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { f32 } from './vanProbesReport.ts'
 
@@ -50,7 +52,7 @@ const framesOfCode = (code: number, longest: number) =>
   code === FRAME_CODES ? longest : (code / FRAME_CODES) * Math.min(longest, FRAME_CODES)
 /** The code of `frames` images (`spFramesCode`). */
 const codeOf = (frames: number, longest: number) =>
-  Math.round(Math.min(Math.max(frames / Math.min(longest, FRAME_CODES), 0), 1) * FRAME_CODES)
+  Math.round(clamp(frames / Math.min(longest, FRAME_CODES), 0, 1) * FRAME_CODES)
 
 export type FramesWord = ReturnType<typeof framesWord>
 
@@ -69,8 +71,8 @@ export function framesWord(word: number, longest: number) {
 
 /** The fast update's amount for a light whose share `moving` moves (`spFastAmount`): `inverse` its inverse fraction, `most` its most. */
 export function fastAmount(moving: number, inverse: number, most: number) {
-  const share = Math.min(Math.max(moving * inverse, 0), 1)
-  return Math.min(Math.max(Math.min((share - 0.2) / 0.8, most), 0), 1)
+  const share = clamp(moving * inverse, 0, 1)
+  return clamp(Math.min((share - 0.2) / 0.8, most), 0, 1)
 }
 
 const n = (v: number, digits = 3) => v.toFixed(digits)
@@ -82,7 +84,7 @@ export function historyVerdict(now: FramesWord, last: FramesWord, longest: numbe
   if (last.none)
     return 'the last image kept nothing at this pixel: a disocclusion, or its history stood elsewhere'
   const free = Math.min(last.frames + 1, longest)
-  const fast = Math.max(now.amount, Math.min(last.amount, most))
+  const fast = clampLowWins(last.amount, now.amount, most)
   const cap = (1 - fast) * longest
   const expected = codeOf(Math.min(free, cap), longest)
   const numbers = `free ${n(free, 1)}, the fast update's cap ${n(cap, 1)} (amount ${n(fast, 2)})`
@@ -110,7 +112,7 @@ export type BounceRead = {
 
 /** The amount of an occlusion word with its bent normal (`spBentUnpack`: the length of its 11-11-10 vector). */
 export const bentAmount = (word: number) =>
-  Math.hypot(
+  length3(
     ((word >>> 21) / 2047) * 2 - 1,
     (((word >>> 10) & 2047) / 2047) * 2 - 1,
     ((word & 1023) / 1023) * 2 - 1,

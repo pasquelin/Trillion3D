@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { decodePng, encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { Picture } from '../ghost/judge.ts'
 import {
@@ -145,7 +146,10 @@ function main() {
         kept[frame] = pictures(folder, cell, frame, view, load(frame))
     const resolved = ran[name]?.resolved ?? null
     digest[name] = { metrics, frames, missing, pictures: kept, resolved }
-    read.push(...frames.map((f) => taken.get(f)!))
+    appendAll(
+      read,
+      frames.map((f) => taken.get(f)!),
+    )
     console.log(
       `${name}: ${frames.length} captures read${missing.length ? `, ${missing.length} MISSING` : ''}`,
     )

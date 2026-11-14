@@ -7,6 +7,7 @@
 // boxes — a frame makes no object. Only whole numbers (a delay, a count of refreshes), flags and
 // records cross a call; the one-line helpers below that take fractions (`lacks`) are inlined.
 import type { TimeWindow } from '../../../sdk-core/src/diagnostic/frameTime.ts'
+import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { Reading } from './framePaceWindow.ts'
 
 /** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`): its
@@ -80,7 +81,7 @@ function chainIn(r: Reading, j: number, l: Law, margin: number) {
 
 /** The windows of intervals bounded: past `period / (FRAME_MARGIN_MS − PRESENT_MS)` of them the
  *  margin each gives back beyond its present has paid what the spread asks. */
-const windowsOf = (l: Law) => Math.ceil(l.period / (FRAME_MARGIN_MS - PRESENT_MS))
+const windowsOf = (l: Law) => ceilDiv(l.period, FRAME_MARGIN_MS - PRESENT_MS)
 
 /** The refreshes `j` intervals must span for a frame `j` into a run, begun on an idle device, to
  *  end `l.room` ms before its slot with the run's spare (`chainIn`), `less` of them spanned
@@ -88,7 +89,7 @@ const windowsOf = (l: Law) => Math.ceil(l.period / (FRAME_MARGIN_MS - PRESENT_MS
  *  integer holds and a return would box (a room within a refresh of the need). */
 function needOf(r: Reading, j: number, l: Law, margin: number, less: number) {
   chainIn(r, j, l, margin)
-  return Math.ceil((l.need - l.room - ROUNDING_MS - less * l.period) / l.period) + 0
+  return ceilDiv(l.need - l.room - ROUNDING_MS - less * l.period, l.period) + 0
 }
 
 /** The least spacing from `l.spacing` at which no frame whose work, begun on an idle device, ends

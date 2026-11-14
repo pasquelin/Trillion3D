@@ -4,6 +4,9 @@
 // window's tiles list, and the face pixel's texels; `vanProbesLines.ts` says them. Pure: what it
 // decodes is held by its test.
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { clampLowWins } from '../../../packages/math/src/scalar/reals.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 
 /** The marches from each probe: along its normal, then four about it at each of 30°, 60° and 85°. */
@@ -56,12 +59,12 @@ export function probeWindow(
   integrate: number,
 ): ProbeWindow {
   const [x, y] = pixel
-  const held = (at: number, size: number, count: number) => Math.max(0, Math.min(at, size - count))
+  const held = (at: number, size: number, count: number) => clampLowWins(at, 0, size - count)
   const w = Math.min(5, g.tilesX),
     h = Math.min(3, g.tilesY)
   const tx = held(Math.floor(x / g.tile) - 2, g.tilesX, w),
     ty = held(Math.floor(y / g.tile) - 1, g.tilesY, h)
-  const cells = [Math.ceil(g.width / integrate), Math.ceil(g.height / integrate)]
+  const cells = [ceilDiv(g.width, integrate), ceilDiv(g.height, integrate)]
   return {
     tiles: [tx, ty, w, h],
     sizes: [sides.tracing, sides.gather, g.samplesX * g.samplesY, PROBE_DIRECTIONS],
@@ -81,7 +84,7 @@ export function probeNormal(word: number) {
   const e = [word & 255, (word >>> 8) & 255].map((q) => q * (2 / 255) - 1)
   const z = 1 - Math.abs(e[0]) - Math.abs(e[1])
   const xy = z < 0 ? [0, 1].map((k) => (1 - Math.abs(e[1 - k])) * (e[k] >= 0 ? 1 : -1)) : e
-  const length = Math.hypot(xy[0], xy[1], z)
+  const length = length3(xy[0], xy[1], z)
   return [xy[0] / length, xy[1] / length, z / length]
 }
 
