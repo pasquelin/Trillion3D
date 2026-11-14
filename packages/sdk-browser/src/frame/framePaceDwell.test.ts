@@ -9,7 +9,7 @@ import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { delaysOf, imagesPerSecond, intervals, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
-import { allowed, SHARE_C, unreadRise } from './paceGridRule.fixture.ts'
+import { allowed, crossingsOf, SHARE_C, unreadRise } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
 
 test('a better schedule at another delay is taken once the costlier costs left the window, within 2.5 s: 30-ms costs falling to 5 ms at 120 Hz', () => {
@@ -134,22 +134,18 @@ test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 m
 const drift = (base: number) => (k: number) =>
   base * (1 + 0.2 * Math.sin((2 * Math.PI * Math.max(0, k * HZ120 - SETTLE_MS)) / 20000))
 
-/** The bounds `cost` crosses from image to image of those begun at `begun`, as the rule names them:
- *  the cost and its margin, and with its present, each a whole number of refreshes. */
-function crossingsOf(begun: number[], cost: (k: number) => number) {
-  let crossings = 0
-  for (let k = 1; k < begun.length; k++) {
-    const [now, last] = [k, k - 1].map((i) => cost(Math.round(begun[i] / HZ120)))
-    for (const extra of [1, 1 + PRESENT])
-      crossings += Number(Math.ceil((now + extra) / HZ120) !== Math.ceil((last + extra) / HZ120))
-  }
-  return crossings
-}
+/** The bounds `cost` crosses from image to image of those begun at `begun`, as the rule names them
+ *  (`crossingsOf`), no script before them. */
+const crossingsAt = (begun: number[], cost: (k: number) => number) =>
+  crossingsOf(
+    begun.map((at) => ({ gpu: cost(Math.round(at / HZ120)), lead: 0 })),
+    HZ120,
+  )
 
 test('a drift of ±20 % over 20 s turns the delay no more often than the cost crosses a bound: 20 ms at 120 Hz', () => {
   const cost = drift(20),
     { ran } = played(cost, 20, cost, 0),
-    crossings = crossingsOf(ran.begun, cost)
+    crossings = crossingsAt(ran.begun, cost)
   assert.ok(
     turnsOf(ran.afters) <= crossings,
     `${turnsOf(ran.afters)} turns, ${crossings} crossings`,
@@ -223,7 +219,7 @@ test('a drift of ±20 % over 20 s timed one image in twelve and the next, every 
     late = images.filter((image) => image.late).length,
     excused = unreadRise(images, SETTLE_MS, (image) => image.late).size,
     changes = delays.slice(1).filter((delay, i) => delay !== delays[i]).length,
-    crossings = crossingsOf(ran.begun, cost)
+    crossings = crossingsAt(ran.begun, cost)
   assert.equal(late, excused, `${late} images late, ${excused} begun before the rise was read`)
   assert.ok(changes <= crossings, `${changes} changes of delay, ${crossings} crossings`)
   assert.ok(turnsOf(ran.afters) <= crossings, `${turnsOf(ran.afters)} turns`)

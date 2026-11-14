@@ -1,10 +1,11 @@
 // The rule the frame pace is held to, for the pace grid (`paceGrid*.test.ts`) and the device's
 // played display (`tests/gpu/frame`), written from the rule and from nothing the pace computes:
 // what a window of a played run shows (`judge`), whether it is even (`even`, rule (b)), the images
-// a second a cost allows (`allowed`, rules (c) and (d)), and the line a row prints.
+// a second a cost allows (`allowed`, rules (c) and (d)), the bounds a drift crosses (`crossingsOf`,
+// rule (e)), and the line a row prints.
 import { LINE_COSTS } from './framePaceTrend.ts'
 import { countBy } from '../../../math/src/sequence/counts.ts'
-import { periodAt, type Shot } from './paceGridQueue.fixture.ts'
+import { periodAt, PRESENT_MS, type Shot } from './paceGridQueue.fixture.ts'
 
 /** The margin the rule gives a frame's GPU cost, ms: one image every cost and 1 ms. */
 export const MARGIN_MS = 1
@@ -116,6 +117,26 @@ export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(
 /** What a window shows, as a row prints it. */
 export const shows = (j: Judged) =>
   `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
+
+/** The refresh bounds a drifting cost crosses from image to image of `costs` — each one's GPU time
+ *  and CPU lead, ms — on refreshes of `period` ms, rule (e)'s: its GPU time and the margin; its
+ *  lead, GPU time, the margin and its present; and two frames in flight, the one after a short
+ *  interval behind the one before it — the lead, two GPU times, the margin and their two
+ *  presents —; each passing a whole number of refreshes. */
+export function crossingsOf(costs: readonly { gpu: number; lead: number }[], period: number) {
+  const bounds = ({ gpu, lead }: { gpu: number; lead: number }) => [
+    Math.ceil((gpu + MARGIN_MS) / period),
+    Math.ceil((lead + gpu + MARGIN_MS + PRESENT_MS) / period),
+    Math.ceil((lead + 2 * gpu + MARGIN_MS + 2 * PRESENT_MS) / period),
+  ]
+  let crossings = 0
+  for (let i = 1; i < costs.length; i++) {
+    const now = bounds(costs[i]),
+      last = bounds(costs[i - 1])
+    for (let b = 0; b < now.length; b++) crossings += Number(now[b] !== last[b])
+  }
+  return crossings
+}
 
 /** The images a drift may show a refresh late before its rise is read, rule (e)'s and
  *  framePaceDwell's drift test's alike: those begun before the trend holds the `LINE_COSTS` costs it
