@@ -638,19 +638,26 @@ fn spDisagree(spread:vec2f)->bool{return spread.y>spread.x*spread.x*SP_PROBES_DI
  * \`spOnSurfaceOnScreen\`) — and the others normalised again; \`picked\` itself where none is. A probe is tested where it holds more
  * than \`SP_LONE_REST\` of the weights and the others more than that without it: one holding less makes no light, and a pixel resting
  * on one probe is the lone one's case (\`spPickProbes\`). Read only where the probes disagree (\`spDisagree\`): probes that agree give
- * the pixel the same light behind a step or not.
+ * the pixel the same light behind a step or not. The way is walked only for a probe off both the shading plane and the image's own
+ * (\`spWayCanFailSeen\`): a probe on the surface the depth shows, which a relief map's normal alone put off the plane, was walked at
+ * every disagreeing pixel, fifteen depths each — the integration's cost of the test, near all of it.
  */
 fn spLeaveBehind(picked:SpPicked,pixel:vec2u,s:SpSurface)->SpPicked{
  var places=picked.atlas;
  var weights=picked.weights;
  var left=false;
+ // The image's own normal, made once for the pixel, the first time a probe lies off its shading plane (\`spWayCanFailSeen\`).
+ var seen=vec3f(0.0);
  for(var corner=0u;corner<4u;corner++){
   let w=weights[corner];
   if(!(w>SP_LONE_REST)||!(dot(weights,vec4f(1.0))-w>SP_LONE_REST)){continue;}
   let word=probePixels[spIndexOf(places[corner])];
   let to=vec2u(word&0xffffu,word>>16u);
   let Q=spReadProbe(places[corner]).P;
-  if(spWayCanFail(spWayTo(pixel,s.P,s.z,to),s.P,s.N,Q)&&!spOnSurfaceOnScreen(pixel,s.P,s.N,s.z,to,Q)){
+  let way=spWayTo(pixel,s.P,s.z,to);
+  if(!spWayCanFail(way,s.P,s.N,Q)){continue;}
+  if(!(dot(seen,seen)>0.0)){seen=spDepthNormal(pixel,s.P,s.z,s.N);}
+  if(spWayCanFail(way,s.P,seen,Q)&&!spOnSurfaceOnScreen(pixel,s.P,s.N,s.z,to,Q)){
    weights[corner]=0.0;
    left=true;
   }
