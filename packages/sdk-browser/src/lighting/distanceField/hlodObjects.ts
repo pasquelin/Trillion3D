@@ -97,7 +97,7 @@ function heldMovingOf() {
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
  * list of them with, after them, the stand-ins of the actors the cut draws now: the world DAG's
  * roots in order are its instances. The list is made again only when the cut's roots — the roots
- * their ranks name among them (`index`, the roots' index revision, which a compaction of the ranks
+ * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
  * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
 export function createHlodObjects(fields: readonly MeshDistanceField[]) {

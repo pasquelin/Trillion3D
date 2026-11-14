@@ -10,7 +10,8 @@
  * the items that stay (`followItemRanks`); the float pool's tail laid out again over the
  * deformation's records and result blocks that stay, what reads them pointed at them
  * (`placeDeformation`). Every reader that keeps what it read of the roots by their count or their
- * index reads them again (`rootIndex.revision`, `rootWritten`). The tables a rank names are bounded
+ * index reads them again (`ranksEpoch`, which a compaction alone moves, `rootIndex.revision`,
+ * `rootWritten`). The tables a rank names are bounded
  * by the roots that stay and the room the cut keeps, whatever the joins and the leaves were.
  * O(roots + packed pages + records), once a compaction.
  */
@@ -87,6 +88,7 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   followItemRanks(rt, map.items)
   placeDeformation(rt, true)
   // Every reader that kept what it read of the roots by their count or index reads them again.
+  layout.ranksEpoch++
   layout.rootIndex.revision++
   rootWritten()
 }

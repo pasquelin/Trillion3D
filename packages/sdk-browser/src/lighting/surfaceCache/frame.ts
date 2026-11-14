@@ -229,7 +229,7 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
   }
 }
 
-/** What each list of roots held, as it was last read: its length, the roots' index revision then (a compaction of the ranks
+/** What each list of roots held, as it was last read: its length, the layout's `ranksEpoch` then (a compaction of the ranks
  *  moves it), and whether a run-time primitive was among them. */
 const runtimeRootsHeld = new WeakMap<object, { length: number; index: number; any: boolean }>()
 
@@ -237,7 +237,7 @@ const runtimeRootsHeld = new WeakMap<object, { length: number; index: number; an
 function holdsRuntimeCards(rt: WebgpuPagesRuntime) {
   if (!readSurfaceCacheSetting(rt, 'runtimeMeshCards')) return false
   const roots = cacheRootsOf(rt) as readonly CardRoot[]
-  const index = rt.layout.rootIndex.revision
+  const index = rt.layout.ranksEpoch
   let held = runtimeRootsHeld.get(roots)
   if (!held || held.length !== roots.length || held.index !== index) {
     held = {
@@ -765,14 +765,14 @@ function readsCaptured(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
 }
 
 /** Brings the cache's placements level with the roots the distance fields' scene placed, the HLOD cells' stand-ins
- *  among them: one list for both, read as a whole again where its ranks name other roots (`rootIndex.revision`, which a
- *  compaction of the ranks moves). */
+ *  among them: one list for both, read as a whole again where its ranks name other roots (`ranksEpoch`, which a compaction
+ *  of the ranks moves). */
 function syncPlacements(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   const offsets = rt.vis.rootOffsets
   state.placements.sync(
     state.cache,
     cacheRootsOf(rt),
-    rt.layout.rootIndex.revision,
+    rt.layout.ranksEpoch,
     (rank) => placementChannelsOf(offsets.rowOf(rank)?.bits ?? 0),
     state.settings.runtimeMeshCards,
     offsets.channelsRevision(),

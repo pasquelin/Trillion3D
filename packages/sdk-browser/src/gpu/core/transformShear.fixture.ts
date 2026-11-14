@@ -67,6 +67,7 @@ export function runtime(
     layout = {
       selectionRoots: roots,
       rootIndex: { revision: 0 },
+      ranksEpoch: 0,
     },
     // Engine image state, as the runtime carries it: `setWebgpuTransform` increments the scene revision
     // there and aligns `worldsRevision`. A partial state would hide that contract.

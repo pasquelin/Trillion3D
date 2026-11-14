@@ -157,7 +157,7 @@ test('the roots drawing a geometry are found again where a compaction of the ran
     joins = { ...stays, pages: [], reach: 0 }
   rt.layout.selectionRoots.splice(0, 1)
   rt.layout.selectionRoots.push(joins as never)
-  rt.layout.rootIndex.revision++
+  rt.layout.ranksEpoch++
   noteRewritten(rt, attributes, box(0, 0, 0, 1, 1, 1.25), 0.25)
   assert.equal(stays.reach, 0.25, 'the root that stays, at its new rank')
   assert.equal(joins.reach, 0, 'the one at the rank it left draws none of it')

@@ -620,7 +620,7 @@ function makeSceneTrace(
     maskHold,
     /**
      * Brings the table level with `roots` — the cut's, in the order of its tables, at most `capacity` —: written again
-     * when the list, its length or the roots its ranks name (`index`, the roots' index revision, which a compaction of the
+     * when the list, its length or the roots its ranks name (`index`, the layout's `ranksEpoch`, which a compaction of the
      * ranks moves) are not those it was last written for; and its cells' words level with what the
      * cut's `world` draws; `maskOf` gives the cutout of each root's surface (`sceneMaskWords.ts`) the any-hit test reads, `actors` the
      * HLOD actors as roots wearing their materials, by the rank their records name (`RayTracing.actorRanks` of them are read), and

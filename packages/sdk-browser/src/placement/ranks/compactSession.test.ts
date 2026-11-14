@@ -21,7 +21,7 @@ test('the roots that stay take the first ranks, every list by rank following the
     releaseWebgpuPlacements(rt, rt.context.draws[0])
     assert.ok(opened.left && !joined.left)
     const roots = layout.selectionRoots,
-      revision = layout.rootIndex.revision,
+      { ranksEpoch } = layout,
       sent = Array.from(layout.worldUpdates.subarray(16, 32))
     const heard: RankMap[] = []
     holdRanks(layout, 'heard', (map) => void heard.push(map))
@@ -39,7 +39,7 @@ test('the roots that stay take the first ranks, every list by rank following the
     assert.deepEqual(Array.from(layout.worldUpdates.subarray(0, 16)), sent, 'its world at its rank')
     assert.ok(!setup.allPages.some((rec) => rec.left), 'the catalogue without the records let go')
     assert.ok(![...setup.byUrl.values()].flat().some((rec) => rec.left), 'nor its requests')
-    assert.ok(layout.rootIndex.revision > revision, 'the readers of the roots read them again')
+    assert.equal(layout.ranksEpoch, ranksEpoch + 1, 'the readers of the roots read them again')
   } finally {
     world.dispose()
   }

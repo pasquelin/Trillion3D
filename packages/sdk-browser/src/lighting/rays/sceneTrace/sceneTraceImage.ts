@@ -75,7 +75,7 @@ export function imageSceneTrace(
     textures && mapsSampler ? sceneMaskOf(rt) : NO_SCENE_CUTOUTS,
     wornActors(rt.context.worldRoots?.surfaces, file.actorRanks),
     sceneCopiesOf(rt),
-    rt.layout.rootIndex.revision,
+    rt.layout.ranksEpoch,
   )
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {

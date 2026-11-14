@@ -88,9 +88,9 @@ test('a compaction of the ranks has the groups found again, the roots’ count t
   draw()
   const box = boxOf(rec)
   // The first sea placement's root now stands on pages of its own, the count kept: what a compaction
-  // that let a root go and a join behind it leave (`compactSession`), the roots' index moved.
+  // that let a root go and a join behind it leave (`compactSession`), the ranks' epoch moved.
   roots[0].pages = [{ ...rec } as PageRec]
-  rt.layout.rootIndex.revision++
+  rt.layout.ranksEpoch++
   sea.setTime(1.3)
   assert.equal(draw(), true)
   assert.notDeepEqual(boxOf(rec), box, 'the pages the two others share bounded where they are now')
