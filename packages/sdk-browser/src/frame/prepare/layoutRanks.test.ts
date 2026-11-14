@@ -1,6 +1,7 @@
 // The layout's tables by root follow a compaction of the session's ranks (`layout.ts`): the
 // placements' records keep each record at its new rank as it was last made — the point a copy is
-// culled at does not move for the compaction —, and count the placements that stay.
+// culled at does not move for the compaction —, and count the placements that stay; the roots the
+// views may not draw keep their facts at their new ranks, those of a root let go dropped.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWebgpuPagesLayout } from './layout.ts'
@@ -9,6 +10,7 @@ import type { PlacementInfoSource } from '../../geometry/clusters/placementInfo.
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { INSTANCE_DATA_STRIDE, type PlacementOf } from '../../placement/rows/rows.ts'
 import { compactList, renumberHeld, renumberingOf } from '../../placement/ranks/rankMap.ts'
+import { HIDDEN_SHADOW_ROOT, WORLD_SPACE_ROOT } from '../../visibility/shader/castingMark.ts'
 
 /** A layout of no root: its tables by root are the test's. */
 const emptyLayout = () =>
@@ -68,4 +70,21 @@ test('the placements’ records keep each record at its new rank, as it was last
   info.flush(device, buffer, outputs, true)
   assert.deepEqual(culled, [], 'the copy, at its new rank, culled where it was')
   assert.equal(bytes, 2 * PLACEMENT_INFO_BYTES, 'the records of the placements that stay')
+})
+
+test('the roots the views may not draw keep their facts at their new ranks', () => {
+  const layout = emptyLayout(),
+    hidden = layout.viewHidden
+  // The second root stands for a first-person object, the third hides from its owner's views, the
+  // fourth is hidden and casts while hidden.
+  hidden.note(1, { mark: WORLD_SPACE_ROOT })
+  hidden.setViewed(2, true)
+  hidden.note(3, { hidden: true, mark: HIDDEN_SHADOW_ROOT })
+  hidden.sync(4, 0, 0)
+  assert.deepEqual(hidden.ranks, [1, 2, 3])
+  // The first two let go.
+  renumberHeld(layout, { roots: renumberingOf(4, (old) => old > 1), packed: none, items: none })
+  assert.deepEqual(hidden.ranks, [0, 1], 'the facts of the roots that stay, at their new ranks')
+  assert.ok(hidden.isCaster(1) && !hidden.isCaster(0))
+  assert.deepEqual(hidden.standInRanks, [], 'the stand-in let go with its root')
 })

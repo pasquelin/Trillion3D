@@ -112,7 +112,9 @@ export function createWebgpuPagesLayout(
      *  waits for (`growthQueue.ts`). */
     growing: undefined as Promise<unknown> | undefined,
   }
-  // The placements' records follow every compaction of the roots' ranks.
+  // The placements' records and the roots the views may not draw follow every compaction of the
+  // roots' ranks.
   holdRanks(layout, 'placementInfo', ({ roots }) => clusters.placementInfo.renumber(roots))
+  holdRanks(layout, 'viewHidden', ({ roots }) => layout.viewHidden.renumber(roots))
   return layout
 }
