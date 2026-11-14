@@ -10,9 +10,17 @@ import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracing
 import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { askRayTracing, hasRayTracing, rayTracingLanding, rayTracingOf } from './runtimeRays.ts'
+import { surfaceWritten } from '../../../geometry/pages/surfaceWrites.ts'
 
 const tree = rayTracingTreeOf([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2])!
-const surface = (side: string, transparent = false) => ({ side, alphaTest: 0, transparent })
+const surface = (side: string, transparent = false) => ({
+  side,
+  alphaTest: 0,
+  transparent,
+  version: 0,
+})
+/** `worn` written in place, as its owner writes a surface record (`surfaceWritten`). */
+const written = (worn: ReturnType<typeof surface>) => surfaceWritten(worn as never)
 const root = (mesh: number, rayTracing: typeof tree | undefined, worn = surface('front')) => ({
   mesh,
   primitive: 0,
@@ -54,13 +62,41 @@ test("a material's flag changed is a structure made again, not the one held", ()
   const made = rayTracingOf(rt)!
   assert.equal(made.records[2] & RAY_TRACING_FLAG_TWO_SIDED, 0)
   worn.side = 'double'
+  written(worn)
   const changed = rayTracingOf(rt)!
   assert.notEqual(changed, made)
   assert.ok((changed.records[2] & RAY_TRACING_FLAG_TWO_SIDED) !== 0)
   worn.transparent = true
+  written(worn)
   assert.ok((rayTracingOf(rt)!.records[2] & RAY_TRACING_FLAG_TRANSLUCENT) !== 0)
   worn.alphaTest = 0.5
+  written(worn)
   assert.ok((rayTracingOf(rt)!.records[2] & RAY_TRACING_FLAG_MASKED) !== 0)
+})
+
+test('the roots are walked again only where a tree or its flags may have moved: a root appended, one let go, a surface written', () => {
+  let reads = 0
+  const worn = surface('front')
+  const counted = () =>
+    Object.defineProperty(root(4, tree, worn), 'worn', { get: () => (reads++, { surface: worn }) })
+  const roots = [counted(), counted()]
+  const rt = scene(roots)
+  const layout = rt.layout as { rootsLeft?: number }
+  const made = rayTracingOf(rt)!
+  const walked = reads
+  assert.equal(rayTracingOf(rt), made)
+  assert.equal(reads, walked, 'asked again, nothing moved: no root read')
+  written(worn)
+  assert.equal(rayTracingOf(rt), made, 'a write that moves no flag: the same structure')
+  assert.ok(reads > walked, 'read again for a surface written')
+  const afterWrite = reads
+  layout.rootsLeft = 1
+  rayTracingOf(rt)
+  assert.ok(reads > afterWrite, 'read again for a root let go')
+  const afterLeft = reads
+  roots.push(counted())
+  rayTracingOf(rt)
+  assert.ok(reads > afterLeft, 'read again for a root appended')
 })
 
 test('a primitive placed by two materials is double-sided and masked where one is, translucent where both are', () => {
