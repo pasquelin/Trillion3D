@@ -57,7 +57,7 @@ interface Held {
   state: CapsuleState
   /** The frame the state's slots were last counted from the first of (`beginImage`). */
   frame: number
-  scanned: { roots: unknown; length: number; index: number; switches: number } | undefined
+  scanned: { roots: unknown; length: number; epoch: number; switches: number } | undefined
   objects: CapsuleObject[]
   shapes: Float32Array
   records: Uint32Array
@@ -115,22 +115,22 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
 }
 
 /** The objects of the cut whose nodes cast a capsule shadow, read again when the roots — their list, their count, the roots
- *  their ranks name (`rootIndex.revision`, which a compaction of the ranks moves) — or any node's switches moved. */
+ *  their ranks name (`ranksEpoch`, which a compaction of the ranks moves) — or any node's switches moved. */
 function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject[] {
   const h = heldOf(rt)
   const roots = rt.layout.selectionRoots,
-    index = rt.layout.rootIndex.revision
+    epoch = rt.layout.ranksEpoch
   const switches = offsetSwitchEdits()
   const last = h.scanned
   if (
     last &&
     last.roots === roots &&
     last.length === roots.length &&
-    last.index === index &&
+    last.epoch === epoch &&
     last.switches === switches
   )
     return h.objects
-  h.scanned = { roots, length: roots.length, index, switches }
+  h.scanned = { roots, length: roots.length, epoch, switches }
   h.objects = []
   for (const root of roots) {
     const node = rootSource(root)

@@ -59,11 +59,8 @@ function pageBox(
  *  never changes once it joined), and their boxes. */
 type Group = { ranks: number[]; entries: Int32Array; boxes: Float64Array }
 /** The groups of a session's deformation (`frame`), found once for its roots: their count and
- *  which roots they were (`rootIndex.revision`, which a compaction of their ranks moves). */
-const plans = new WeakMap<
-  SessionDeformation,
-  { roots: number; revision: number; groups: Group[] }
->()
+ *  which roots they were (`ranksEpoch`, which a compaction of their ranks moves). */
+const plans = new WeakMap<SessionDeformation, { roots: number; epoch: number; groups: Group[] }>()
 
 /** A page `PageRec.moved` may bound: a leaf — no coarser form stands for it, it stands for none,
  *  so no level of a cut reads another's bounds —, of a geometry no rewrite bounds. */
@@ -74,13 +71,12 @@ const boundable = (rec: PageRec) =>
  *  all boundable: the sets `PageRec.moved` bounds for every placement that reads it. Found again
  *  when the roots are others: another count, or a compaction of their ranks. */
 function groupsOf(
-  { selectionRoots: roots, rootIndex }: WebgpuPagesRuntime['layout'],
+  { selectionRoots: roots, ranksEpoch: epoch }: WebgpuPagesRuntime['layout'],
   deformation: SessionDeformation,
 ) {
   const { frame } = deformation,
-    plan = plans.get(deformation),
-    { revision } = rootIndex
-  if (plan?.roots === roots.length && plan.revision === revision) return plan.groups
+    plan = plans.get(deformation)
+  if (plan?.roots === roots.length && plan.epoch === epoch) return plan.groups
   const byPages = new Map<readonly PageRec[], number[]>()
   roots.forEach(({ pages }, i) => appendTo(byPages, pages, i))
   const groups: Group[] = []
@@ -97,7 +93,7 @@ function groupsOf(
         entries: Int32Array.from(ranks, deformation.entryOf),
         boxes: new Float64Array(pages.length * BOX_VALUES),
       })
-  plans.set(deformation, { roots: roots.length, revision, groups })
+  plans.set(deformation, { roots: roots.length, epoch, groups })
   return groups
 }
 

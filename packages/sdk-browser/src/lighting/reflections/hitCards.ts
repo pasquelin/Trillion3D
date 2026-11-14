@@ -98,7 +98,7 @@ function createInstanceTable(device: GPUDevice) {
     rankedIndex = -1
   const ranks = new Map<TrackedRoot, number>()
   const rankOf = (root: TrackedRoot) => ranks.get(root)
-  /** Whether `roots` is the list last ranked, its ranks naming the roots they did (`index`, the roots' index revision,
+  /** Whether `roots` is the list last ranked, its ranks naming the roots they did (`index`, the layout's `ranksEpoch`,
    *  which a compaction of the ranks moves). */
   const ranked = (roots: readonly TrackedRoot[], index: number) =>
     roots === rankedRoots && roots.length === rankedCount && index === rankedIndex
@@ -117,7 +117,7 @@ function createInstanceTable(device: GPUDevice) {
     /** The buffer of the table of `rt`'s placements, written where it changed. */
     update(rt: WebgpuPagesRuntime, state: NonNullable<WebgpuPagesRuntime['surfaceCache']>) {
       const roots = cacheRootsOf(rt),
-        index = rt.layout.rootIndex.revision,
+        index = rt.layout.ranksEpoch,
         { placements } = state
       // Each frame asks; the words change only with the placements held and the roots they stand for.
       const same = ranked(roots, index)
