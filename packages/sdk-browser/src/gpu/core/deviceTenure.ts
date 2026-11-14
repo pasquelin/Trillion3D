@@ -12,8 +12,9 @@
  */
 import { sharedGpuDevice } from './sessionHandle.ts'
 
-/** A tenure: its holds, and the buffers and textures made in it. */
-type Tenure = { holds: number; made: { destroy(): void }[]; device: GPUDevice | undefined }
+/** A tenure: its holds, and the buffers and textures made in it its end destroys — one destroyed
+ *  before by what made it leaves the list then, so nothing keeps it. */
+type Tenure = { holds: number; made: Set<{ destroy(): void }>; device: GPUDevice | undefined }
 
 /** The tenure each device is in. */
 const tenures = new WeakMap<GPUDevice, Tenure>()
@@ -28,17 +29,23 @@ const sharedOf = (device: GPUDevice) => makers.get(device) ?? sharedGpuDevice(de
 /** The tenure `shared` — a device, no handle — is in, one begun where none is. */
 function tenureAt(shared: GPUDevice) {
   let tenure = tenures.get(shared)
-  if (!tenure) tenures.set(shared, (tenure = { holds: 0, made: [], device: undefined }))
+  if (!tenure) tenures.set(shared, (tenure = { holds: 0, made: new Set(), device: undefined }))
   return tenure
 }
 
 /** The device a tenure's stand-ins are made through: `shared`, every buffer and texture it creates
- *  — at once or later, by a value that keeps it — kept for the tenure's end. Made once a tenure. */
+ *  — at once or later, by a value that keeps it — kept for the tenure's end, until destroyed before
+ *  it (a copy's source, a stand-in replaced). Made once a tenure. */
 function makerOf(shared: GPUDevice, tenure: Tenure): GPUDevice {
   if (tenure.device) return tenure.device
   const kept = (create: (descriptor: never) => { destroy(): void }) => (descriptor: never) => {
     const made = create.call(shared, descriptor)
-    tenure.made.push(made)
+    const destroy = made.destroy
+    tenure.made.add(made)
+    made.destroy = () => {
+      tenure.made.delete(made)
+      destroy.call(made)
+    }
     return made
   }
   const createBuffer = kept(shared.createBuffer as never),
@@ -67,7 +74,9 @@ export function holdDeviceTenure(device: GPUDevice) {
     held = false
     if (--tenure.holds > 0) return
     if (tenures.get(shared) === tenure) tenures.delete(shared)
-    for (const made of tenure.made.splice(0)) made.destroy()
+    const made = [...tenure.made]
+    tenure.made.clear()
+    for (const each of made) each.destroy()
   }
 }
 
