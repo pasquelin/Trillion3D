@@ -27,9 +27,11 @@ async function launch(times: Partial<VehicleOptions>, seconds: number) {
 }
 
 test('switchTime: through a shift the engine drives nothing for that long, the car coasting', async () => {
-  // The steps in second gear that gain no speed.
+  // The steps in second gear that gain no speed. The shift up comes some two seconds in, at
+  // 10 m/s: the run lasts long enough for a second's switch and the shift after it.
   const coast = async (switchTime: number) => {
-    const { speeds, at } = await launch({ switchTime }, 3)
+    const { speeds, at } = await launch({ switchTime }, 4)
+    assert.ok(at(2) > 0 && at(3) > at(2), `second gear from step ${at(2)} to ${at(3)}`)
     const second = speeds.slice(at(2), at(3))
     return second.filter((speed, k) => k > 0 && speed <= second[k - 1]).length
   }
