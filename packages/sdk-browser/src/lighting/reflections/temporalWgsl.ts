@@ -5,7 +5,8 @@ import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
 import { makeFinite, makeFinite3 } from '../../../../math/src/wgsl/integer.ts'
 import { weightedTonemap, weightedUntonemap } from '../../../../math/src/wgsl/youngHistory.ts'
 import { REFLECTION_HISTORY_FORMAT } from './grids.ts'
-import { REFLECTION_SIDE } from './constants.ts'
+import { REFLECTION_NOISE_TURNS, REFLECTION_SIDE } from './constants.ts'
+import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import {
   REFLECTION_LAYER_WGSL,
   REFLECTION_TILES_WGSL,
@@ -461,6 +462,7 @@ fn temporalMostImages(rough:f32,still:bool)->f32{
  *  a mirror's, the setting's for each turn of the view's noise (\`REFLECTION_NOISE_TURNS\`), 96 of 12, its one ray a pixel shared with no
  *  neighbour, so its noise is its own and the box round it holds its mean; a rough lobe's, whose rays its neighbours share and whose noise
  *  swings the box with it, the setting's; lerped between by the share, never under \`most\`. */
+const REFLECTION_NOISE_TURNS:f32=${wgslF32(REFLECTION_NOISE_TURNS)};
 fn temporalRestImages(most:f32,mirror:f32)->f32{
  return max(most,reflectionView.denoise.x*mix(1.0,REFLECTION_NOISE_TURNS,mirror));
 }
