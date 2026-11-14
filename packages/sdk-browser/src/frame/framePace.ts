@@ -18,6 +18,7 @@ import {
   type Reading,
 } from './framePaceWindow.ts'
 import { carry, trendOf, type Trend } from './framePaceTrend.ts'
+import { straddles } from './framePaceStraddle.ts'
 import {
   better,
   choose,
@@ -113,6 +114,10 @@ export function createFramePace() {
     /** The window's drawn frames, 1 a late one; the window's frame costs. */
     frames: createRing(),
     costs: createRing(),
+    /** The costs of a loop on time at every refresh, apart from the pace's, and what is read of
+     *  them (`framePaceStraddle.ts`). */
+    steady: createRing(),
+    even: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The costs as `measure` last read them, ms; the rise they read (`trendOf`); the reading
      *  carried by it to the last frame begun before the next cost is known (`carry`). */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
@@ -140,16 +145,25 @@ export function createFramePace() {
 
 export type FramePace = ReturnType<typeof createFramePace>
 
-/** Whether the pace wants its frames' cost: it paces, or a frame of its window came late. A loop
- *  on time at every refresh needs none, and the GPU times no image for it. */
-export const wantsCosts = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+/** Whether the pace judges its frames' costs: it paces, or a frame of its window came late. */
+const paced = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+
+/** Whether the pace wants its frames' cost: it paces, a frame of its window came late, or the loop
+ *  drew at every refresh for the sample time — its images may end on either side of a refresh,
+ *  which its costs alone show (`framePaceStraddle.ts`). A view held still draws none, and the GPU
+ *  times no image for it. */
+export const wantsCosts = (p: FramePace) => paced(p) || spansSample(p.frames)
 
 /** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
  *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
  *  whose chain spends its margin on its presents, a schedule kept in its band. A rise its costs
  *  would show half a second apart shows its images late before it is read: 37 ms at 120 Hz is
- *  4.56 refreshes at delay 5, the frame after a short interval 0.25 ms to spare. */
-export const timesEvery = (p: FramePace) => p.dense && (p.spacing > 1 || p.late)
+ *  4.56 refreshes at delay 5, the frame after a short interval 0.25 ms to spare. Or a loop timed
+ *  on time at every refresh (`steady`) begins to pace: up to its first paced cost, as one that
+ *  timed none times its first image at once — a step read no later than the timer's last sample
+ *  allows. */
+export const timesEvery = (p: FramePace) =>
+  (p.dense && (p.spacing > 1 || p.late)) || (paced(p) && p.steady.count > 0)
 
 /** The refreshes after its start the loop's image waits to be put on the canvas, 0 for with its own
  *  submit: `ceil(spacing) − 1`, the last refresh before the next frame can begin, so that each
@@ -196,6 +210,7 @@ function restart(p: FramePace) {
   p.stirred = -Infinity
   p.dense = false
   clearRing(p.frames)
+  clearRing(p.steady)
 }
 
 /** Whether the loop's images go on the canvas at their slot and whether the main view's is the only
@@ -215,8 +230,13 @@ export function slotPace(p: FramePace, slotted: boolean, alone: boolean) {
 export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number) {
   // Before the first frame drawn there is no time to file it at.
   if (!Number.isFinite(now)) return
-  push(p.costs, now, Math.max(gpuMs, cpuMs), gpuMs, cpuMs)
-  slide(p.costs, now)
+  // A loop on time at every refresh files its own apart: the pace's costs stay its paced frames',
+  // and its first ends the loop's sample on time.
+  const pacing = paced(p),
+    ring = pacing ? p.costs : p.steady
+  if (pacing) clearRing(p.steady)
+  push(ring, now, Math.max(gpuMs, cpuMs), gpuMs, cpuMs)
+  slide(ring, now)
 }
 
 /** A display frame the browser began at `now`, the loop drawing it or not (`interactiveFrame.ts`):
@@ -252,6 +272,7 @@ export function paceFrame(
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0
   repace(p, now, period, gap)
+  if (!paced(p)) straddles(p, period)
   p.interval = nextInterval(p)
 }
 
