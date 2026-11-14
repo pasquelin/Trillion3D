@@ -149,13 +149,17 @@ function nodeCells({ nodes, stride }: NonNullable<DagRoot['culling']>, cells: In
   return out
 }
 
-/** Per HLOD cell of `root`'s `cells`, the ranks of its structure nothing replaces that wear a
- *  page: a root no surface wears is no page (`../../hlod/worldRecords.ts`), never resident, and
- *  nothing to wait for. */
+/** Per HLOD cell of `root`'s `cells`, the ranks nothing replaces that wear a page — its
+ *  structure's roots; a world of no group, every actor one cluster, has no structure
+ *  (`../../selection/structure.ts`'s `structureIndex`), and each of its pages no parent replaces
+ *  is a root —: a root no surface wears is no page (`../../hlod/worldRecords.ts`), never resident,
+ *  and nothing to wait for. */
 function cellRoots(root: DagRoot, cells: number) {
   const rootsOf: number[][] = Array.from({ length: cells }, () => [])
-  for (const rank of root.structure?.roots ?? [])
-    if (root.pages[rank].url) rootsOf[root.hlod!.cells[rank]].push(rank)
+  const roots =
+    root.structure?.roots ??
+    root.pages.flatMap((page, rank) => (page.parentError == null ? [rank] : []))
+  for (const rank of roots) if (root.pages[rank].url) rootsOf[root.hlod!.cells[rank]].push(rank)
   return rootsOf
 }
 
