@@ -5,6 +5,7 @@ import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fie
 import {
   DEFAULT_SUN_CASCADES,
   cascadeCount,
+  createViewCascades,
   shadowFadeoutOf,
   type SunCascadeSettings,
   type ViewCascadeSettings,
@@ -84,16 +85,15 @@ export function writeFieldReach(
       : 0
 }
 
-/** The cascade settings the view reads: its distance scale, the most cascades, the transition scale, and its near plane in centimetres. */
+/** The cascade settings the view reads, into `into`: its distance scale, the most cascades and the transition scale; its near plane in
+ *  centimetres is left as `into` holds it, which a caller that reads it writes (`viewCascadesAt`). */
 export function viewCascadesOf(
   shadows: ClassicSettings,
-  nearCentimetres: number,
   into: Written<ViewCascadeSettings>,
 ): ViewCascadeSettings {
   into.distanceScale = shadows.shadowDistanceScale
   into.maxCascades = shadows.shadowCsmMaxCascades
   into.transitionScale = shadows.shadowCsmTransitionScale
-  into.near = nearCentimetres
   return into
 }
 
@@ -104,7 +104,7 @@ export function viewCascadesAt(
   cam: { readonly near: number },
   into: Written<ViewCascadeSettings>,
 ): ViewCascadeSettings {
-  viewCascadesOf(shadows, 0, into)
+  viewCascadesOf(shadows, into)
   into.near = cam.near * VSM_CM_PER_UNIT
   return into
 }
@@ -119,12 +119,7 @@ export interface ClassicViewInputs {
 }
 
 /** What `writeClassicView` works with, written at each call: the view's cascade settings, a sun's distance-field reach and its fade-out. */
-const classicCascades: Written<ViewCascadeSettings> = {
-  distanceScale: 0,
-  maxCascades: 0,
-  transitionScale: 0,
-  near: 0,
-}
+const classicCascades = createViewCascades()
 const sunReach = { reach: 0 }
 const fade: [near: number, far: number] = [0, 0]
 
@@ -134,7 +129,7 @@ const fade: [near: number, far: number] = [0, 0]
 export function writeClassicView(out: Float32Array, at: number, classic: ClassicViewInputs) {
   const { suns, settings: shadows } = classic
   out.fill(0, at, at + 4 * CLASSIC_VEC4S)
-  const view = viewCascadesOf(shadows, 0, classicCascades)
+  const view = viewCascadesOf(shadows, classicCascades)
   classicCascades.near = classic.nearCentimetres
   const transitionScale = Math.min(2, Math.max(0, view.transitionScale))
   for (let slot = 0; slot < CLASSIC_SUN_SLOTS; slot++) {
