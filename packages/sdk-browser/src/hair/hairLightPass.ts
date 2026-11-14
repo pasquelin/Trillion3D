@@ -1,5 +1,6 @@
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../gpu/core/deviceTenure.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
@@ -192,7 +193,7 @@ interface HairLightResources {
 }
 
 /** The buffer the draws' binding holds where the pass is not the sampled form. */
-const noDraws = oncePerDevice((device) =>
+const noDraws = oncePerSharedDevice((device) =>
   device.createBuffer({
     label: `${HAIR_STRANDS_PASS_PREFIX}no sampled draws`,
     size: 16,
