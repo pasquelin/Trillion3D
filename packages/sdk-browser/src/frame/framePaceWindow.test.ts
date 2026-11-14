@@ -3,17 +3,17 @@
 // no rise —, none about one costlier or one cheaper among them, a step where they step down,
 // none on a slope a spread hides, the slope of costs that rise, the slope of a rise that begins
 // after costs that held, read from where it began, no such slope at a step, and a fall where they
-// fall.
+// fall; the noise of costs that drift read about their line (`noiseOf`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRing, push, slide } from './framePaceWindow.ts'
-import { trendOf } from './framePaceTrend.ts'
+import { createRing, errorOf, push, slide } from './framePaceWindow.ts'
+import { noiseOf, trendOf } from './framePaceTrend.ts'
 
 /** A ring of `count` costs filed `every` ms apart from `from` ms, the `j`-th `gpu(j)` ms: the rise
  *  it reads. */
 function trendFrom(count: number, every: number, from: number, gpu: (j: number) => number) {
   const ring = createRing(),
-    trend = { slope: NaN, falls: false, stepped: false, every: 0 }
+    trend = { slope: NaN, falls: false, stepped: false, every: 0, noise: 0 }
   for (let j = 0; j < count; j++) push(ring, from + j * every, gpu(j), gpu(j), 0)
   trendOf(ring, trend)
   return trend
@@ -59,7 +59,7 @@ test('costs that step down read a step, never a drift, while it is in the window
   // one, no drift, whose turn to an earlier delay the pace would hold back (`framePace.ts` `turned`);
   // a fall all the same, the reading mixing both levels (`upward`).
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
     read: string[] = []
   let steps = 0
   for (let at = 0; at <= 5000; at += 25) {
@@ -79,7 +79,7 @@ test('costs that step up read no slope while the step is in the window, held at 
   // A step of +30 %: read as a slope and carried to the frames to come (`carry`), the reading ran
   // past the new level — 18.2 ms at 60 Hz spaced two refreshes where 1.2 holds it.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
     read: string[] = []
   for (let at = 0; at <= 5000; at += 25) {
     const cost = at < 2010 ? 14 : 18.2
@@ -105,7 +105,7 @@ test('costs that fall after costs that held read a fall from its sixth cost on, 
   // The fall of framePaceDwell's 'a cost that falls never turns the delay later', begun between two
   // costs after two seconds that held: no turn to a later delay is taken while it is read.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
     misread: string[] = []
   for (let at = 0; at <= 4000; at += 25) {
     const cost = 24 - Math.max(0, at - 2010) / 1000
@@ -123,7 +123,7 @@ test('a drift that begins at its steepest after costs that held reads its slope 
   // The pace grid's drift at 120 Hz, begun between two costs after two seconds of costs that held:
   // the line through the window, most of it before the rise, reads its slope some ten times low.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
     begins = 2010,
     turn = (at: number) => (2 * Math.PI * Math.max(0, at - begins)) / 20000,
     misread: string[] = []
@@ -145,7 +145,7 @@ test('a step after costs that held reads no rise steeper than the step over half
   // left out as the costliest: a line from the costs before the step through the other would read
   // it a rise of 16 ms a second, which the costs to come would carry the 240 ms to the next pair.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
     steep: string[] = []
   for (let pair = 0; pair * 240 <= 3000; pair++)
     for (const at of [pair * 240, pair * 240 + 20]) {
@@ -156,4 +156,23 @@ test('a step after costs that held reads no rise steeper than the step over half
       if (trend.slope > 4 / 1000) steep.push(`${at} ms: ${trend.slope} ms a ms`)
     }
   assert.deepEqual(steep, [], steep.join('\n'))
+})
+
+test('the noise of costs that drift is their spread about the line their trend reads, not about their mean: 20 ms rising 2 ms a second, a cost filed every 25 ms', () => {
+  // 80 costs over two seconds spread 1.1 ms about their mean, the rise itself: a standard error of
+  // 0.13 ms, which the pace would raise its reading by three times over; about their line, none.
+  const ring = createRing(),
+    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 }
+  for (let j = 0; j < 80; j++) push(ring, 4000 + 25 * j, 20 + 0.05 * j, 20 + 0.05 * j, 0)
+  trendOf(ring, trend)
+  assert.ok(trend.slope > 0, 'a rise read')
+  assert.ok(errorOf(ring) > 0.1, `${errorOf(ring)} ms about their mean`)
+  assert.ok(noiseOf(ring, trend) < 1e-6, `${noiseOf(ring, trend)} ms about their line`)
+  // Costs that sway, no slope read: their spread about their mean.
+  const swaying = createRing(),
+    sways = { ...trend }
+  for (let j = 0; j < 80; j++) push(swaying, 4000 + 25 * j, j % 2 ? 22 : 18, j % 2 ? 22 : 18, 0)
+  trendOf(swaying, sways)
+  assert.equal(sways.slope, 0)
+  assert.equal(noiseOf(swaying, sways), errorOf(swaying))
 })

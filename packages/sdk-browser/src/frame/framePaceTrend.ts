@@ -1,10 +1,25 @@
 // The rise the frame pace reads of the costs its window files (`framePaceWindow.ts`), and the
 // costs it carries to the frames to come (`framePace.ts` `comingOf`).
-import { CAPACITY, gpuOf, SURE, timeOf, type Reading, type Ring } from './framePaceWindow.ts'
+import {
+  CAPACITY,
+  errorOf,
+  gpuOf,
+  SURE,
+  timeOf,
+  type Reading,
+  type Ring,
+} from './framePaceWindow.ts'
 
 /** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none; whether they
- *  read a fall instead; and the longest time between two costs filed, ms. */
-export type Trend = { slope: number; falls: boolean; stepped: boolean; every: number }
+ *  read a fall instead; the longest time between two costs filed, ms; and the standard error of
+ *  their level about the fit the slope is read on, ms (`noiseOf`). */
+export type Trend = {
+  slope: number
+  falls: boolean
+  stepped: boolean
+  every: number
+  noise: number
+}
 
 /** @internal The costs a line is read through at least, the window's or the one after a cut: a rise
  *  is read from its fourth cost on, the images begun before it shown as the costs before it read
@@ -50,9 +65,10 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * variance, whether the line reads a fall or not — from the new level's first costs to the last of
  * the old leaving the window: the cost holds at its new level, no drift, whose turn to an earlier
  * delay need not wait (`framePace.ts` `turned`), but the reading mixes both levels, no turn to a
- * later delay taken on it (`upward`) —; and the longest time between two costs filed, as long as the
- * next may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise
- * before.
+ * later delay taken on it (`upward`) —; the longest time between two costs filed, as long as the
+ * next may take to be known; and the standard error of their level about the fit the slope is read
+ * on, its residuals over their count (`noise`). Fewer costs keep `trend`: a ring a rise has just
+ * cut reads the rise before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
@@ -85,12 +101,14 @@ export function trendOf(costs: Ring, trend: Trend) {
   const { from, least, step, stepAt } = cutsOf(n)
   // Two costs left: no spread about their line to weigh its slope by, none read.
   let rise = slope,
-    error = m > 2 ? Math.sqrt(residual / (m - 2) / spread) : Infinity,
+    variance = m > 2 ? residual / (m - 2) : Infinity,
+    error = Math.sqrt(variance / spread),
     held = false
   if (from > 0 && Math.min(residual, step) - least > SURE * SURE * (least / (m - 4))) {
     const after = line(from)
     rise = after.slope
-    error = Math.sqrt(least / (m - 4) / after.spread)
+    variance = least / (m - 4)
+    error = Math.sqrt(variance / after.spread)
   } else held = residual - step > SURE * SURE * (step / (m - 3))
   // Costs that held at one level, then at another: a step, no drift — they hold at the new level,
   // the reading taken from the rise on (`framePace.ts` `sinceRise`), never carried past it.
@@ -99,7 +117,19 @@ export function trendOf(costs: Ring, trend: Trend) {
   trend.falls = rise < -SURE * error
   trend.stepped = apart > SURE
   trend.every = every
+  trend.noise = Math.sqrt(variance / m)
 }
+
+/** Whether the costs drift: their trend reads a rise, or a fall that is no step to a level they
+ *  hold at (`stepped`). */
+export const drifts = (trend: Trend) => trend.slope > 0 || (trend.falls && !trend.stepped)
+
+/** The noise of the pace's reading, ms (`framePace.ts` `repace`): the standard error of the costs'
+ *  level — about the line their trend reads where they drift (`Trend.noise`), about their mean
+ *  else (`errorOf`). The spread of a drift about its mean is the drift itself, which the noise
+ *  would raise the reading by: 20 ms drifting ±20 % at 60 Hz read 0.38 ms about its mean, 0.02
+ *  about its line; 60 ms, 3 ms about its mean, 0.14 about its line. */
+export const noiseOf = (costs: Ring, trend: Trend) => (drifts(trend) ? trend.noise : errorOf(costs))
 
 /** The best cuts of the `n` costs `sums` holds, filled in place: where costs that held, then held at
  *  another level, fit best (`stepAt`, `step` their spread about the two levels), and where costs
