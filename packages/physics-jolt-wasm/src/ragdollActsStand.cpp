@@ -85,8 +85,8 @@ Leap leapOf(const Rig &rig, float depth, float pull) {
 
 /// Gathering for a hop off its legs `hops`, `since` seconds in: crouched `hop.depth` by `w` over
 /// `hop.crouch`, then its legs straightened against the ground at a constant push from rest over
-/// the `leapOf` time — its stance's crouch let go of that fast, its holds carrying the body up
-/// with it, its reference brought ahead along its way as far as its pace over `hop.reach` asks
+/// the `leapOf` time — that push its legs' off the ground (`pushOffGround`), its stance's crouch
+/// let go of as fast —, its reference brought ahead along its way as far as its pace over `hop.reach` asks
 /// (law 1: its capture point that pace over ω ahead) —; straight, asked still, every leg it hops on
 /// planted and no step on its way, its soles let go of: it leaves the ground at whatever speed its
 /// legs gave it, kept (`Act::kept`'s z). Whether it took off.
@@ -101,6 +101,10 @@ bool gather(Rig &rig, Act &act, const bool hops[2], float since, float w, Vec3 u
   }
   if (pushed < leap.push) {
     r.crouch += depth * (1 - Square(pushed / leap.push));
+    // Its legs push off the ground (law 14) at the constant push that gives that speed over that
+    // crouch, u² / 2·depth, past its weight its holds carry: its holds alone, a 3 Hz spring lagging
+    // an 0.09 s push, took it off at some 1.2 m/s where 2.1 were asked.
+    pushOffGround(rig, up * (Square(leap.rise) / (2 * depth)), r.centre, up, pull);
     // Its flight, 2u / g, carries it `hop.reach` along its way at that pace.
     float pace = rig.tuned[TUNE_HOP_REACH] * pull / (2 * leap.rise);
     if (Vec3 way = wayOf(rig, act, r.own, up); pace > 0 && !way.IsNearZero())
