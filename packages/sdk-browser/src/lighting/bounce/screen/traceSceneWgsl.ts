@@ -184,9 +184,12 @@ export const spMarchWgsl = (light: LightAtlasFormat, filterableMip: boolean) =>
   wgslBlock(
     `SP_MARCH(${light},${filterableMip})`,
     [surfaceHitWgsl(TRACE_SCENE_HIT, light, filterableMip), BOUNCE_CM_WGSL],
-    `struct SpMarch{lighting:vec3f,hit:bool,distance:f32,point:vec3f,instance:u32,}
+    `/** A march: the light of what it met, whether it met anything, at what distance (metres), its point and the object whose cards lit it;
+ *  the face of the field there, the side of the field's texel at its level (metres), and whether the hit lies within the near fade's
+ *  two texels of the ray's start (\`scGlobalTaken\`: its light faded, to none under one and a half). */
+struct SpMarch{lighting:vec3f,hit:bool,distance:f32,point:vec3f,instance:u32,face:vec3f,voxel:f32,near:bool,}
 fn spMarchRay(start:vec3f,d:vec3f,begin:f32,reach:f32,side:f32,dithered:bool,coord:vec2u)->SpMarch{
- var out=SpMarch(vec3f(0.0),false,0.0,start,0xffffffffu);
+ var out=SpMarch(vec3f(0.0),false,0.0,start,0xffffffffu,vec3f(0.0),0.0,false);
  if(begin>=reach||gdfView.clipmaps==0u){return out;}
  let origin=start*f32(BOUNCE_CM);
  let marched=gdfTraceRay(origin,d,begin*f32(BOUNCE_CM),reach*f32(BOUNCE_CM),1.0,true,dithered,coord,f32(sp.size.w%8u));
@@ -197,12 +200,32 @@ fn spMarchRay(start:vec3f,d:vec3f,begin:f32,reach:f32,side:f32,dithered:bool,coo
  out.lighting=surface.radiance;
  out.point=start+d*out.distance;
  out.instance=surface.instance;
+ let voxel=gdfView.centerExtent[marched.clipmap].w*gdfView.texel;
+ out.face=surface.face;
+ out.voxel=voxel/f32(BOUNCE_CM);
+ out.near=marched.hitTime<2.0*voxel;
  return out;
 }
 /** The normal of the side of \`probe\` a ray along \`d\` leaves by: a leaf's back for a ray that goes through it. */
 fn spLeavingNormal(probe:SpProbe,d:vec3f)->vec3f{return select(probe.N,-probe.N,probe.foliage&&dot(probe.N,d)<0.0);}
+/** Whether the march \`march\` of a ray leaving the probe \`probe\` by the side of normal \`N\` met that same surface again in the near fade: a hit
+ *  within two of the field's texels of the probe's plane, the field's face there turned within 60° of the probe's normal. */
+fn spMetOwnSurface(probe:SpProbe,N:vec3f,march:SpMarch)->bool{
+ return march.hit&&march.near&&abs(dot(march.point-probe.P,N))<=2.0*march.voxel&&dot(march.face,N)>=0.5;
+}
 fn spMarch(probe:SpProbe,d:vec3f,begin:f32,reach:f32,coord:vec2u,side:f32)->SpMarch{
- return spMarchRay(probe.P+(spLeavingNormal(probe,d)+d)*sp.scene.x,d,begin,reach,side,true,coord);
+ let N=spLeavingNormal(probe,d);
+ let march=spMarchRay(probe.P+(N+d)*sp.scene.x,d,begin,reach,side,true,coord);
+ // A RAY LEAVING THE PROBE'S SURFACE THAT THE FIELD SAYS MEETS THAT SURFACE AGAIN, in its near fade (#1598): the field of a level a
+ // probe stands in is as thick as its texel, and a ray that leaves a flat face at a slant stays within that texel of the face for as
+ // long as the slant is low — a van's rear face at 67 m, its rays at 60° and 85° meeting it again 29 to 38 cm on, faded to nothing:
+ // more than half the rays black, the face dark and blotchy where the truth is a uniform grey. Such a hit is the probe's own surface,
+ // no reading of what the ray meets: the ray is one that met nothing, the radiance cache's or the sky's along it. A ray into the
+ // surface, a hit past the fade, one on another surface — a wall across a corner, its face turned from the probe's — are as before.
+ if(dot(d,N)>0.0&&spMetOwnSurface(probe,N,march)){
+  return SpMarch(vec3f(0.0),false,0.0,march.point,0xffffffffu,vec3f(0.0),0.0,false);
+ }
+ return march;
 }`,
   )
 
@@ -246,7 +269,7 @@ fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{
 }
 fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)->SpScene{
  let reach=spLocalReachBiased(probe.P,0u,dither);
- var march=SpMarch(vec3f(0.0),false,0.0,vec3f(0.0),0xffffffffu);
+ var march=SpMarch(vec3f(0.0),false,0.0,vec3f(0.0),0xffffffffu,vec3f(0.0),0.0,false);
  if(spFlag(SP_FLAG_SCENE_TRACES)){march=spMarch(probe,d,max(sp.motion.w,missed-2.0*sp.scene.x),reach,coord,side);}
  var radiance=march.lighting;
  var end=march.distance;

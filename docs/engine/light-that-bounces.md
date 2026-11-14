@@ -159,6 +159,15 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - Ray marched through global distance field from where screen lost it (two biases back) to range
   radiance cache is trusted (`spLocalReachBiased`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
+- Ray leaving probe's surface that the field says meets that same surface again in the fade
+  (`spMetOwnSurface` in `spMarch`, #1598): a hit within two of the field's texels of the probe's
+  plane, the field's face there within 60° of the probe's normal. A level's field is as thick as
+  its texel, so a ray leaving a flat face at a low slant stays within it. On a van's rear face at
+  67 m, the 60° and 85° rays met the face again 29–38 cm on, faded to nothing: more than half the
+  rays black, the face blotchy. Such a ray is answered as one that met nothing (radiance cache or
+  sky). A ray into the surface, a hit past the fade, and a hit on another surface (a wall across a
+  corner, its face turned from the probe's) are answered as before. Cost: a few operations per hit
+  in the fade, and the radiance cache's read for the rays it frees.
 - Radiance cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
   distance = ray end; never for a ray march stopped. Of the eight probes round the point, those on
   the surface's side (`spCacheKeepFacing`): one behind stands in the wall, its rays inside it along
