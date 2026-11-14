@@ -158,53 +158,97 @@ function collectDenseLanes(
   for (let i = 0; i < lanes.length; i++) {
     const lane = lanes[i]!
     if (lane.firstPerson) continue
-    const clipmap = lane.clipmap
     const light = store.light(lane.id)
-    if (clipmap) {
-      const held = (sunRecords[sunCount] ??= {
-        sun: { firstId: 0, firstLevel: 0, levelCount: 0, settings: undefined, user: undefined },
-        settings: createSunCascades(),
-        user: { bias: DEFAULT_SHADOW_BIAS, slope: DEFAULT_SHADOW_BIAS },
-      })
-      const { sun, user } = held
-      sun.firstId = lane.firstId
-      sun.firstLevel = clipmap.firstLevel
-      sun.levelCount = clipmap.levels.length
-      sun.settings = light && sunCascadesOf(light, held.settings)
-      // A factor the light names none of is the default it is drawn with: the record holds numbers alone, written in place.
-      user.bias = light?.shadowBias ?? DEFAULT_SHADOW_BIAS
-      user.slope = light?.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS
-      sun.user = light && user
-      suns[sunCount++] = sun
-      continue
+    if (lane.clipmap) {
+      suns[sunCount] = writeSunLane(sunCount, lane, lane.clipmap, light)
+      sunCount++
+    } else if (light && light.position && light.range) {
+      locals[localCount] = writeLocalLane(localCount, lane, light, shadows)
+      localCount++
     }
-    if (!light || !light.position || !light.range) continue
-    const held = (localRecords[localCount] ??= {
-      local: {
-        key: '',
-        spot: false,
-        firstId: 0,
-        mapCount: 0,
-        resolution: 0,
-        noDynamic: false,
-        user: undefined,
-      },
-      user: { bias: DEFAULT_SHADOW_BIAS, slope: DEFAULT_SHADOW_BIAS },
-    })
-    const { local, user } = held
-    local.key = lane.id
-    local.spot = light.kind === 'spot'
-    local.firstId = lane.firstId
-    local.mapCount = lane.count
-    writeLocalShadowResolution(light, gateView, shadows, local)
-    local.noDynamic = !shadows.shadowCachedCastFromMovable
-    user.bias = light.shadowBias ?? DEFAULT_SHADOW_BIAS
-    user.slope = light.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS
-    local.user = user
-    locals[localCount++] = local
   }
   if (suns.length !== sunCount) suns.length = sunCount
   if (locals.length !== localCount) locals.length = localCount
+}
+
+type Lane = VsmFramePlan['projected'][number]
+
+/** The sun of `lane` written into its held record of rank `at` (`sunRecords`): its first map, its levels, the cascades and the bias
+ *  factors its `light` names. */
+function writeSunLane(
+  at: number,
+  lane: Lane,
+  clipmap: NonNullable<Lane['clipmap']>,
+  light: SceneLight | undefined,
+) {
+  const held = (sunRecords[at] ??= {
+    sun: { firstId: 0, firstLevel: 0, levelCount: 0, settings: undefined, user: undefined },
+    settings: createSunCascades(),
+    user: { bias: DEFAULT_SHADOW_BIAS, slope: DEFAULT_SHADOW_BIAS },
+  })
+  const { sun, user } = held
+  sun.firstId = lane.firstId
+  sun.firstLevel = clipmap.firstLevel
+  sun.levelCount = clipmap.levels.length
+  sun.settings = light && sunCascadesOf(light, held.settings)
+  // A factor the light names none of is the default it is drawn with: the record holds numbers alone, written in place.
+  user.bias = light?.shadowBias ?? DEFAULT_SHADOW_BIAS
+  user.slope = light?.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS
+  sun.user = light && user
+  return sun
+}
+
+/** The local light of `lane` written into its held record of rank `at` (`localRecords`): its maps, the resolution its view asks
+ *  (`writeLocalShadowResolution`) and the bias factors `light` names. */
+function writeLocalLane(at: number, lane: Lane, light: SceneLight, shadows: ShadowValues) {
+  const held = (localRecords[at] ??= {
+    local: {
+      key: '',
+      spot: false,
+      firstId: 0,
+      mapCount: 0,
+      resolution: 0,
+      noDynamic: false,
+      user: undefined,
+    },
+    user: { bias: DEFAULT_SHADOW_BIAS, slope: DEFAULT_SHADOW_BIAS },
+  })
+  const { local, user } = held
+  local.key = lane.id
+  local.spot = light.kind === 'spot'
+  local.firstId = lane.firstId
+  local.mapCount = lane.count
+  writeLocalShadowResolution(light, gateView, shadows, local)
+  local.noDynamic = !shadows.shadowCachedCastFromMovable
+  user.bias = light.shadowBias ?? DEFAULT_SHADOW_BIAS
+  user.slope = light.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS
+  local.user = user
+  return local
+}
+
+/** The local lights' resolutions capped (`capResolutionChanges`), which advances the held mips and waits once a frame `frame`: a second
+ *  call of the frame takes what the first resolved. */
+function capLocals(held: DenseHeld, frame: number, shadows: ShadowValues) {
+  if (held.frame === frame) {
+    for (let i = 0; i < locals.length; i++) {
+      const light = locals[i]!
+      light.resolution = resolvedOf(held, light.key, i) ?? light.resolution
+    }
+    return
+  }
+  capResolutionChanges(
+    locals,
+    held.mips,
+    shadows.shadowMaxPointCacheUpdatesPerFrame,
+    shadows.shadowMaxSpotCacheUpdatesPerFrame,
+    held.waits,
+  )
+  held.frame = frame
+  for (let i = 0; i < locals.length; i++) {
+    held.keys[i] = locals[i]!.key
+    held.resolutions[i] = locals[i]!.resolution
+  }
+  if (held.keys.length !== locals.length) held.keys.length = held.resolutions.length = locals.length
 }
 
 /** The resolution the frame's cap gave the light `key` of rank `at` of `locals`, looked up by its key where the ranks moved; none where the cap did not see it. */
@@ -251,28 +295,7 @@ export function denseOf(
   if (!store) return undefined
   collectDenseLanes(store, cam, plan, shadows, width, height)
   const held = denseHeldOf(rt)
-  // The cap advances the held mips and waits once a frame: a second call of the frame takes what the first resolved.
-  if (held.frame === rt.run.frame) {
-    for (let i = 0; i < locals.length; i++) {
-      const light = locals[i]!
-      light.resolution = resolvedOf(held, light.key, i) ?? light.resolution
-    }
-  } else {
-    capResolutionChanges(
-      locals,
-      held.mips,
-      shadows.shadowMaxPointCacheUpdatesPerFrame,
-      shadows.shadowMaxSpotCacheUpdatesPerFrame,
-      held.waits,
-    )
-    held.frame = rt.run.frame
-    for (let i = 0; i < locals.length; i++) {
-      held.keys[i] = locals[i]!.key
-      held.resolutions[i] = locals[i]!.resolution
-    }
-    if (held.keys.length !== locals.length)
-      held.keys.length = held.resolutions.length = locals.length
-  }
+  capLocals(held, rt.run.frame, shadows)
   if (
     budgetAsked.side !== maxTextureSide ||
     budgetAsked.megabytes !== shadows.shadowWholeSceneCacheMb ||
