@@ -104,3 +104,33 @@ test('the page test of the invalidation: seen where the pyramid shows the rect, 
   assert.equal(run.vsmPageVisibleHzb(map, 0, rect(0.4), 4, 5, false, true), true)
   assert.equal(run.vsmPageVisibleHzb(map, 0, rect(0.4), 4, 5, true, true), false)
 })
+
+// A box too wide for a test of its pages (`vsmBoxPastPageLevel`, the shadow views' descent's): its
+// rect past the pyramid level where a page is 4x4 texels (`vsmPastPageLevel`), the level
+// `vsmPageLevelRect` holds a rect at. In a 16 384-pixel mip, one page wide (128 pixels) is level 4,
+// tested; two pages wide is level 5, past it; a district's box, the whole mip, far past it.
+test('a box wider than a page lies past the page level, where the pages hold a rect', () => {
+  const run = shaderRun<{
+    vsmScreenRect(viewRect: number[], cull: object): { level: number }
+    vsmPageLevelRect(rect: object): { level: number; texels: number[] }
+    vsmBoxPastPageLevel(cull: object, levelTexels: number): boolean
+  }>(CULL, ['vsmScreenRect', 'vsmPageLevelRect', 'vsmBoxPastPageLevel'], occlusionScene())
+  const view = [0, 0, 16384, 16384]
+  const page = clipBox(128, 128, 255, 255, 0.5)
+  const twoPages = clipBox(128, 128, 383, 255, 0.5)
+  assert.deepEqual(
+    [run.vsmScreenRect(view, page).level, run.vsmScreenRect(view, twoPages).level],
+    [4, 5],
+  )
+  assert.equal(run.vsmBoxPastPageLevel(page, 16384), false, 'one page wide: tested')
+  assert.equal(run.vsmBoxPastPageLevel(twoPages, 16384), true, 'two pages wide: past it')
+  assert.equal(run.vsmBoxPastPageLevel(clipBox(400, 650, 420, 660, 0.5), 16384), false)
+  assert.equal(run.vsmBoxPastPageLevel(clipBox(0, 0, 16383, 16383, 0.5), 16384), true)
+  // A box two pages wide in the mip spans one page of a mip of half its side: tested there.
+  assert.equal(run.vsmBoxPastPageLevel(clipBox(256, 256, 511, 511, 0.5), 16384), true)
+  assert.equal(run.vsmBoxPastPageLevel(clipBox(256, 256, 511, 511, 0.5), 8192), false)
+  // The pages hold a rect past that level at it: one rule for both.
+  const held = run.vsmPageLevelRect(run.vsmScreenRect(view, twoPages))
+  assert.deepEqual([held.level, held.texels], [4, [4, 4, 11, 7]])
+  assert.equal(run.vsmPageLevelRect(run.vsmScreenRect(view, page)).level, 4)
+})

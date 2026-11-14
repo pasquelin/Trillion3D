@@ -5,7 +5,10 @@
  *
  * - `vsmScreenRect`: the rect's pixels, and its texels in the pyramid —
  *   level 0 half the map's mip, then the level where the rect spans 4 texels at most
- *   (`vsmLevelHoldingRect`) —, and its depth, the box's nearest (reversed Z: its greatest).
+ *   (`vsmLevelHoldingRect`) —, and its depth, the box's nearest (reversed Z: its greatest). A
+ *   level past the one where a page is 4x4 texels (`vsmPastPageLevel`) may span more than 2x2
+ *   pages: the casters' cull and the patches test such a rect page by page, the shadow views'
+ *   descent sees its box untested (`vsmBoxPastPageLevel`).
  * - `vsmPagesVisible`: the rect held at the level where a
  *   page is 4x4 texels, its pages clipped to the map's stale rect, then each page whose marks hold
  *   `testMask` and that the table maps at this mip read in the pyramid at its physical page — the
@@ -73,6 +76,17 @@ fn vsmScreenRect(viewRect:vec4i,cull:VsmBoxInView)->VsmScreenRect{
  r.texels=r.texels>>vec4u(u32(r.level));
  return r;
 }
+/** Whether pyramid level \`level\` lies past the one where a page is 4x4 texels (level 0 half the mip):
+ *  a rect of 4x4 texels there may span more than 2x2 pages. */
+fn vsmPastPageLevel(level:i32)->bool{return level>i32(VSM_LOG2_PAGE)-3;}
+/** Whether box cull \`cull\` is too wide for a test of its pages in a mip of \`levelTexels\` a side:
+ *  its rect's level past the page's (\`vsmPastPageLevel\`). The shadow views' descent sees such a box
+ *  untested, as the reference's culls of its nodes, instances and instance chunks leave a rect past
+ *  that level unclamped: a test of its pages would walk them one by one, the whole stale rect of the
+ *  map for a node over a district, and the box's children, narrower, are each tested in turn. */
+fn vsmBoxPastPageLevel(cull:VsmBoxInView,levelTexels:i32)->bool{
+ return vsmPastPageLevel(vsmScreenRect(vec4i(0,0,levelTexels,levelTexels),cull).level);
+}
 /** Whether a rect of 4x4 texels at most, at pyramid level \`level\`, is not farther than \`depth\`
  *  anywhere: its depth at least the least of them. */
 fn vsmPyramidVisible(texels:vec4i,level:i32,depth:f32,layer:u32)->bool{
@@ -90,7 +104,7 @@ fn vsmPyramidVisible(texels:vec4i,level:i32,depth:f32,layer:u32)->bool{
 const OCCLUSION_PAGES_TEXT = `/** The rect held at the level where a page is 4x4 texels: past it, the texels from the pixels. */
 fn vsmPageLevelRect(rect:VsmScreenRect)->VsmScreenRect{
  var r=rect;
- if(r.level>i32(VSM_LOG2_PAGE)-3){
+ if(vsmPastPageLevel(r.level)){
   r.texels=vec4i(r.pixels.xy,max(r.pixels.xy,r.pixels.zw))>>vec4u(VSM_LOG2_PAGE-2u);
   r.level=i32(VSM_LOG2_PAGE)-3;
  }
