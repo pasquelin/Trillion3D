@@ -4,24 +4,11 @@
 // window's light, so the centre's swing keeps a converged history whole while a change past it is held, its count cut, at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-const SIZE = [64, 32]
 /** The depth of the pixel's surface in the last view, and of every history texel. */
 const DEPTH = 10
-
-/** The last view, orthographic: a world point (x, y, z) at device (x / 4 + bx, y / 4 + by), its depth 10 − z, so that the pixel's
- *  point, the origin, stands at the centre of texel (20, 10) — a still view's read, at rest —, or half a texel right of it where the
- *  view `moved`, read between texels. */
-function lastView(moved: boolean) {
-  const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -1, 0, bx, 1 - 10.5 / 16, DEPTH, 1]
-  const inverse = new Mat([...invertMatrix4(new Float64Array(16), m)])
-  return { radianceViewProj: new Mat(m), radianceInverse: inverse }
-}
 
 /** A history as every texel holds it: its light (in red), its luminance's second moment, its count. */
 interface Held {
@@ -43,33 +30,8 @@ function stored(held: Held, { moved = false, centre = 0.5, extent = 0.05 }: Run 
   const HISTORY = {}
   const texel = [held.light, 1, held.moment, held.count, DEPTH]
   return temporalPixelOf(0.7, {
-    reflectionView: {
-      traced: [1, 0, 0, 0],
-      temporal: [0, 0, 0, 0],
-      denoise: [12, 1, 0.03, 10],
-      radiance: [...SIZE, 0, 0],
-      jitter: [0, 0, 0, 0],
-      slab: [0.01, 0, 1, 0],
-      lobe: [0, 0, 0, 0],
-      viewProj: IDENTITY,
-      ...lastView(moved),
-    },
-    historyIn: HISTORY,
-    reflectionDone: () => true,
-    view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
-    interleavedGradientNoise: () => 0.5,
-    temporalOwnMotion: () => [0, 0],
-    temporalOwnDepth: () => 0,
-    temporalIn: {},
+    ...runScope(HISTORY, orthoView(moved, DEPTH)),
     textureLoad: (texture: object) => (texture === HISTORY ? texel : [0, 0, 0, 0]),
-    historyValid: (t: number[]) => t[1]! > 0,
-    texelRadiance: (t: number[]) => [t[0], 0, 0],
-    historyMoment: (t: number[]) => t[2],
-    historyCount: (t: number[]) => t[3],
-    historyDepth: (t: number[]) => t[4],
-    reflectionDenoised: (c: number[]) => c,
-    reflectionBlock: () => [1, 1],
-    reflectionJitter: () => [0, 0],
     temporalWindow: () => ({
       centre: [centre, 0, 0],
       extent: [extent, extent, extent],
