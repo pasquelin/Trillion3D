@@ -1,8 +1,6 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { length3, NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
-import { writeSplitDouble } from '../../../../../math/src/float/splitDouble.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
-import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import type { VolumeBounds } from './bounds.ts'
 import {
   DFSH_CUBE_VERTICES,
@@ -58,16 +56,16 @@ export const tilesOf = (bounds: VolumeBounds, settings: Pick<DfshSettings, 'tile
 const origin = new Float64Array(3)
 
 /** `origin` moved along `axis` back to the grid fixed in the world: the centre's place along the axis in the world (the eye is metres),
- *  in the space's width `scale`, snapped to the step of a map of `snapTexels` across. Handed the bounds and the texels, never a
- *  number worked out of them: an argument that is no small integer is boxed at a call the optimiser leaves in place. */
+ *  in the space's width `scale`, snapped to the step of a map of `settings.snapTexels` across. Handed the records, never a number read
+ *  or worked out of them: a number handed to a call the optimiser leaves in place is boxed, a whole one too. */
 function snapAlong(
   axis: ArrayLike<number>,
   b: VolumeBounds,
   eye: ArrayLike<number>,
-  snapTexels: number,
+  settings: Pick<DfshSettings, 'snapTexels'>,
 ) {
   const scale = b.roundedRadius
-  const step = (2 * DFSH_SNAP_STEP_TEXELS) / snapTexels
+  const step = (2 * DFSH_SNAP_STEP_TEXELS) / settings.snapTexels
   let along = 0
   for (let k = 0; k < 3; k++) along += axis[k] * (eye[k] * CM + b.centre[k])
   const snap = (along / scale) % step
@@ -97,11 +95,11 @@ function putToShadow(
   b: VolumeBounds,
   toLight: readonly number[],
   eye: ArrayLike<number>,
-  snapTexels: number,
+  settings: Pick<DfshSettings, 'snapTexels'>,
 ) {
   for (let k = 0; k < 3; k++) origin[k] = b.centre[k]
-  snapAlong(b.right, b, eye, snapTexels)
-  snapAlong(b.up, b, eye, snapTexels)
+  snapAlong(b.right, b, eye, settings)
+  snapAlong(b.up, b, eye, settings)
   putAxis(out, at, 0, b.right, b)
   putAxis(out, at, 1, b.up, b)
   putAxis(out, at, 2, toLight, b)
@@ -126,10 +124,16 @@ function writeConeRadius(m: Float32Array, out: number, at: number) {
   m[out] = DFSH_MAX_CONE_RADIUS * most
 }
 
+/** The words of a sun's uniform, its stride over four. */
+const STRIDE_WORDS = DFSH_PARAMS_STRIDE / 4
+
 /**
  * Writes the uniform of sun number `index` of the frame (`DFSH_PARAMS`) into `floats` and `words`,
  * two views of the same buffer, at its stride: everything the passes of its lists read of the
  * settings, the eye, the scene and the sun's direction. `bounds` are the volume's (`boxBounds`).
+ * Every word is written here, where it is worked out or read: a number handed to a call the
+ * optimiser leaves in place is boxed, a whole one too; the calls are handed records and word
+ * indices alone.
  */
 export function writeDfshParams(
   floats: Float32Array,
@@ -144,28 +148,41 @@ export function writeDfshParams(
   scene: DfshScene,
 ) {
   const { eye, toLight, bounds } = input
-  const base = (index * DFSH_PARAMS_STRIDE) / 4
+  const base = index * STRIDE_WORDS
   const at = DFSH_PARAMS.at
-  putToShadow(floats, base + at.toShadow, bounds, toLight, eye, settings.snapTexels)
+  putToShadow(floats, base + at.toShadow, bounds, toLight, eye, settings)
   floats.set(bounds.planes, base + at.planes)
+  // The eye in centimetres as two floats, round-to-nearest then what it left (`writeSplitDouble`'s rule).
   for (let k = 0; k < 3; k++) {
-    writeSplitDouble(floats, base + at.eyeHigh + k, base + at.eyeLow + k, eye[k] * CM)
+    const value = eye[k]! * CM
+    const high = Math.fround(value)
+    floats[base + at.eyeHigh + k] = high
+    floats[base + at.eyeLow + k] = value - high
   }
-  // A word that is no small integer is written where it is worked out, never handed to a call that would box it (`snapAlong`).
   const light = base + at.light
   for (let k = 0; k < 3; k++) floats[light + k] = toLight[k]
   floats[light + 3] = 0
-  putVec4(floats, base + at.trace, 0, 0, DFSH_STEPS[clamp(Math.trunc(settings.quality), 1, 3)], 0)
-  putVec4(floats, base + at.range, 0, 0, 0, 0)
-  floats[base + at.range + 2] = settings.twoSidedBias
+  const trace = base + at.trace
+  floats[trace] = floats[trace + 1] = floats[trace + 3] = 0
+  floats[trace + 2] = DFSH_STEPS[clamp(Math.trunc(settings.quality), 1, 3)]
+  const range = base + at.range
+  floats[range] = floats[range + 1] = floats[range + 3] = 0
+  floats[range + 2] = settings.twoSidedBias
   const side = tilesOf(bounds, settings)
   const expand = base + at.expand
-  putVec4(floats, expand, 0, 0, 0, 0)
   floats[expand] = (1.414 * bounds.radius) / side
+  floats[expand + 2] = floats[expand + 3] = 0
   writeConeRadius(floats, expand + 1, base + at.toShadow)
-  putVec4(words, base + at.lists, 0, 0, 0, 0)
-  const room = settings.perTile * side * side
-  putVec4(words, base + at.tiles, side, room, scene.objects, settings.perTile)
-  const flags = settings.compactTiles ? DFSH_FLAG.compactTiles : 0
-  putVec4(words, base + at.counts, bounds.planeCount, DFSH_CUBE_VERTICES, 0, flags)
+  const lists = base + at.lists
+  words[lists] = words[lists + 1] = words[lists + 2] = words[lists + 3] = 0
+  const tiles = base + at.tiles
+  words[tiles] = side
+  words[tiles + 1] = settings.perTile * side * side
+  words[tiles + 2] = scene.objects
+  words[tiles + 3] = settings.perTile
+  const counts = base + at.counts
+  words[counts] = bounds.planeCount
+  words[counts + 1] = DFSH_CUBE_VERTICES
+  words[counts + 2] = 0
+  words[counts + 3] = settings.compactTiles ? DFSH_FLAG.compactTiles : 0
 }
