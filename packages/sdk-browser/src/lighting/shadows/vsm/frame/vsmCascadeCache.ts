@@ -40,27 +40,23 @@ const nowPool: CascadeSlot[] = []
 const rootsHeld = new WeakMap<WebgpuPagesRuntime, CascadeRoots>()
 
 /** The static casters of the layout: placements that cast shadows and are not often moving, with a world box. Read live, so one object serves every frame of a runtime. */
-const rootsOf = (rt: WebgpuPagesRuntime): CascadeRoots => {
-  let roots = rootsHeld.get(rt)
-  if (!roots)
-    rootsHeld.set(
-      rt,
-      (roots = {
-        get count() {
-          return shadowRootCount(rt)
-        },
-        objectAt: (rank) => rt.layout.selectionRoots[rank]!,
-        staticBox(rank) {
-          const root = shadowRootAt(rt, rank)
-          if (
-            !root ||
-            rt.lights.mobility.words[rank]! & (MOBILITY_OFTEN_MOVING | MOBILITY_SHADOWLESS)
-          )
-            return undefined
-          return rootWorldBox(root)
-        },
-      }),
-    )
+const rootsOf = (rt: WebgpuPagesRuntime): CascadeRoots => rootsHeld.get(rt) ?? makeRoots(rt)
+
+/** Apart from `rootsOf`, so its getters' context over `rt` is made once per runtime, not at each frame's read of the held one. */
+const makeRoots = (rt: WebgpuPagesRuntime): CascadeRoots => {
+  const roots: CascadeRoots = {
+    get count() {
+      return shadowRootCount(rt)
+    },
+    objectAt: (rank) => rt.layout.selectionRoots[rank]!,
+    staticBox(rank) {
+      const root = shadowRootAt(rt, rank)
+      if (!root || rt.lights.mobility.words[rank]! & (MOBILITY_OFTEN_MOVING | MOBILITY_SHADOWLESS))
+        return undefined
+      return rootWorldBox(root)
+    },
+  }
+  rootsHeld.set(rt, roots)
   return roots
 }
 
