@@ -67,6 +67,21 @@ Spring tuneWheel(WheelSettings &wheel, const uint32_t *p, const Load &load, cons
 /// `grip` times what it did, and nothing is read for it during a step.
 inline float carried(float grip) { return grip * grip; }
 
+/// A tyre's friction along it by its slip, as `setCurve` sets it from the `count` points at
+/// `points`, each times `grip`, but held at its peak below the slip of its peak. Jolt holds a wheel
+/// rolling on its ground at each step as far as the curve's friction lets it, read at the slip the
+/// step before left: next to none on a tyre that gripped, where the rising branch gives next to no
+/// friction — a driven or a braked wheel then slid a step and gripped the next, one in two. Holding
+/// the wheel rolling is that branch: up to its peak the tyre grips, past it it slides as the curve
+/// falls.
+void setGripAlong(LinearCurve &curve, const uint32_t *points, uint32_t count, float grip) {
+  setCurve(curve, points, count, 1, grip);
+  uint32_t top = 0;
+  for (uint32_t k = 1; k < count; ++k)
+    if (curve.mPoints[k].mY > curve.mPoints[top].mY) top = k;
+  for (uint32_t k = 0; k < top; ++k) curve.mPoints[k].mY = curve.mPoints[top].mY;
+}
+
 /// A tyre's brakes, spin and grip from its words `p`: a brake not given locks its wheel at
 /// `brakeGrip` under its share of the weight, a handbrake not given holds with twice that.
 void tuneTyre(WheelSettingsWV &tyre, const uint32_t *p, const Load &load) {
@@ -78,7 +93,7 @@ void tuneTyre(WheelSettingsWV &tyre, const uint32_t *p, const Load &load) {
   tyre.mAngularDamping = f32(p + WHEEL_AT_WHEEL_DAMPING);
   const float grip = carried(f32(p + WHEEL_AT_GRIP));
   const uint32_t along = uint32_t(f32(p + WHEEL_AT_LONGITUDINAL_GRIP)), across = uint32_t(f32(p + WHEEL_AT_LATERAL_GRIP));
-  setCurve(tyre.mLongitudinalFriction, p + WHEEL_WORDS, along, 1, grip);
+  setGripAlong(tyre.mLongitudinalFriction, p + WHEEL_WORDS, along, grip);
   // The page gives slip angles in radians, Jolt reads them in degrees.
   setCurve(tyre.mLateralFriction, p + WHEEL_WORDS + 2 * along, across, RadiansToDegrees(1.0f), grip);
 }
