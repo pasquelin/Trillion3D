@@ -10,6 +10,7 @@ import type { WebgpuPagesCore } from './runtime.ts'
 import { createBootstrapFor, createClusterSyncFor, createResidencyFor } from './serviceParts.ts'
 import { coverHeldRoots } from '../prepare/worldRoot.ts'
 import { arenaInts } from '../../wasm/arenaInts.ts'
+import { holdRanks } from '../../placement/ranks/rankMap.ts'
 import { cardRequestCuts } from '../../lighting/surfaceCache/capture/cardRequests.ts'
 import { vsmShadowRequestCuts } from '../../lighting/shadows/vsm/traversal/requests.ts'
 
@@ -53,6 +54,9 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   const residency = createResidencyFor(rt, { residencySets, hasBytes, streamingSlots })
   const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
+  // Held after the publication: the pages of the roots let go leave the sets before the wanted
+  // list is renumbered.
+  holdRanks(rt.layout, 'residencySets', ({ packed }) => residencySets.renumber(packed))
   return {
     /** The clusters' records brought level with the pool's pages (`../../geometry/clusters/clusterResidency.ts`);
      *  whether it did anything. */
