@@ -37,7 +37,8 @@ function depth(rig: Rig, a: Mesh, point: readonly number[], b: Mesh, [min, max]:
 
 /**
  * What a tank of `placeVehicle` fills as it is drawn: its hull, and under it, over its wheels'
- * footprint down to their lowest point, its running gear. The module only casts the wheels.
+ * footprint down to their lowest point, its running gear. The module only casts the wheels. And
+ * all that lies ahead of its rear face: where a car stopped behind it never goes.
  */
 function drawn({ size, wheels, radius, width }: ReturnType<typeof placeVehicle>['machine']) {
   const [hx, hy, hz] = size.map((side) => side / 2)
@@ -51,7 +52,11 @@ function drawn({ size, wheels, radius, width }: ReturnType<typeof placeVehicle>[
     [-x, wheels[0][1] - radius, -z],
     [x, -hy, z],
   ]
-  return { hull, gear }
+  const ahead: Box = [
+    [-Infinity, -Infinity, -Infinity],
+    [Infinity, Infinity, hz],
+  ]
+  return { hull, gear, ahead }
 }
 
 /** A car and a tank on flat ground, both facing −z, the car's centre `gap` metres behind the
@@ -97,18 +102,24 @@ async function carBehindTank(gap: number, slope = 0) {
     }
     return { deepest, fastest }
   }
-  return { rig, car, inside, drive }
+  return { rig, car, tank, inside, drive }
 }
 
 test('a car driven into a tank at full speed stops against it, not inside it', async () => {
-  const { car, drive } = await carBehindTank(60)
+  const { rig, tank, drive } = await carBehindTank(60)
   // Contact within a step of its closing speed, then they share no more than the module's slop.
   const hit = drive(6, 'hull')
   assert.ok(hit.fastest > 15, `it hits hard: ${hit.fastest} m/s`)
   assert.ok(hit.deepest < hit.fastest / 60, `within a step: ${hit.deepest}`)
-  const after = drive(1, 'hull')
-  assert.ok(after.deepest <= SLOP, `apart but for the slop: ${after.deepest}`)
-  assert.ok(Math.abs(car.vehicle.speed) < 2, `stopped by it: ${car.vehicle.speed}`)
+  // Its throttle held, a car the tank stopped may rebound and drive back into it: its speed at
+  // one step tells nothing of whether it was stopped. Stopped, its front never passes the tank's
+  // rear, and the tank, parked on its brakes, is not shoved along.
+  const parked = rig.at(tank.body)
+  const after = drive(1, 'ahead')
+  assert.ok(after.deepest <= SLOP, `stopped by it, apart but for the slop: ${after.deepest}`)
+  const [x, y, z] = rig.at(tank.body)
+  const shoved = Math.hypot(x - parked[0], y - parked[1], z - parked[2])
+  assert.ok(shoved < 0.1, `the tank stays: shoved ${shoved} m`)
 })
 
 test('a car driven down a slope into a tank does not slip under it among its wheels', async () => {
