@@ -10,7 +10,8 @@ test('a mirrored compound is refused by name; it makes no body', async () => {
   try {
     const raft = new Mesh(box(), new Material('meshStandard'))
     raft.name = 'raft'
-    raft.physics = { type: 'dynamic', shape: { type: 'compound', parts: [] } }
+    const plank = { type: 'box', halfExtents: [1, 0.1, 0.5], position: [0, 0, 0] } as const
+    raft.physics = { type: 'dynamic', shape: { type: 'compound', parts: [plank] } }
     raft.scale.setScalar(-1)
     scene.add(raft)
     physics.frame()
