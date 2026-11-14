@@ -9,10 +9,11 @@
  * source (`PlacedMesh.sources`), shown while that mesh is. A cell that leaves parks its rows and
  * clears them; a parent moved, a host mesh's `castShadow` changed, or a source mesh shown or
  * hidden, rewrites the rows under it (`follow.ts`). An HLOD cell's instanced actor places its rows
- * on the same meshes' rows while it is loaded, under the scene root (`placeActor`,
- * `../hlod/hlodRows.ts`). A cell placed or left, or whose rows draw as its HLOD 0 actor, moves the
- * source nodes the placed cells draw (`draws`), which the physics reads. What was written since the
- * last `touched.flush` is what the engine is told.
+ * on the same meshes' rows while it is loaded, each under the core node it names — an object that
+ * moves where its cell row hangs, following that node as its cell row does —, the scene root for
+ * none (`placeActor`, `../hlod/hlodRows.ts`). A cell placed or left, or whose rows draw as its
+ * HLOD 0 actor, moves the source nodes the placed cells draw (`draws`), which the physics reads.
+ * What was written since the last `touched.flush` is what the engine is told.
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
@@ -334,10 +335,10 @@ export function createCellPlacements(
     place: (cell: number, decoded: CellRows, url: string, hlod: number) =>
       placeCell(p, draws, instance, cell, decoded, url, hlod),
     /** Places the rows of HLOD cell `cell`'s instanced actor, of HLOD level `level` — the objects
-     *  standing as themselves in it, each its mesh at its matrix under the scene root
-     *  (`../hlod/hlodRows.ts`) —, each lying in that cell as its actor's (`RowCell.actor`): drawn
-     *  while the cell draws its actor (`../dag/worlds/worldLinks.ts`, `ACTOR_ROW`); false when a
-     *  mesh is short. */
+     *  standing as themselves in it, each its mesh at its matrix under the core node it names, the
+     *  scene root for none (`../hlod/hlodRows.ts`) —, each lying in that cell as its actor's
+     *  (`RowCell.actor`): drawn while the cell draws its actor (`../dag/worlds/worldLinks.ts`,
+     *  `ACTOR_ROW`); false when a mesh is short. */
     placeActor: (cell: number, level: number, decoded: CellRows) =>
       seat(p, [actors, cell], decoded, `HLOD cell ${cell}`, (node) => {
         return { cell: -1, node, instance: instance(), hlod: cell, proxy: true, actor: level }
@@ -354,9 +355,9 @@ export function createCellPlacements(
     /** The rows of `cell` drawn (`on`), or resting — drawing nothing, their place kept —:
      *  rewritten only when that changed. */
     activate: (cell: number, on: boolean) => activateCell(p, cell, on),
-    /** The node row `row`, lying at `at` (`rowCell`), hangs under: the core node its cell hangs
-     *  it under, the scene root for a node at the top of the file or an HLOD actor's; none for a
-     *  row these cells do not hold now. O(1). */
+    /** The node row `row`, lying at `at` (`rowCell`), hangs under: the core node its cell or its
+     *  HLOD actor hangs it under, the scene root for a node at the top of the file or a still
+     *  object's actor row; none for a row these cells do not hold now. O(1). */
     parentOf(at: RowCell, row: number): Object3D | undefined {
       const placement = (at.cell >= 0 ? held.get(at.cell) : actors.get(at.hlod))?.[at.node]
       return placement?.row === row ? placement.parent : undefined

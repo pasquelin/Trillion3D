@@ -10,6 +10,7 @@ import {
 } from '../../../sdk-browser/src/geometry/hlod/worldRootsPages.fixture.ts'
 import { encodeWorldRoots, encodeWorldRootsDag } from './worldRootsRecords.fixture.ts'
 import { readWorldRoots, readWorldRootsDag } from './worldRootsTable.ts'
+import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
 
 const refused = (error: unknown) => error instanceof EngineError && error.code === 'INVALID_CACHE'
 
@@ -37,6 +38,27 @@ test('a table of the versions before reads, its cells naming no object', () => {
     const { pages: _pages, ...read } = readWorldRoots(encodeWorldRoots(spec)),
       { pages: _stated, ...stated } = spec
     assert.deepEqual(read, stated, `version ${version}: every record, objects none`)
+  }
+})
+
+test('a cell’s rows are sized as its version lays a row: 144 bytes from 40 on, 136 before', () => {
+  // Cell 0's actor places two rows, in bundle 3, the last of the binary and one of those it holds.
+  const table = (version: number, row: number) => {
+    const { spec } = worldRootsFixture()
+    spec.version = version
+    spec.rows.bundle[0] = 3
+    spec.rows.count[0] = 2
+    spec.bundles[3].bytes = 2 * row
+    spec.payload.bytes = spec.bundles[3].offset + 2 * row
+    return () => readWorldRoots(encodeWorldRoots(spec))
+  }
+  for (const [version, row] of [
+    [WORLD_ROOTS_VERSION, 144],
+    [39, 136],
+    [38, 136],
+  ]) {
+    assert.deepEqual([...table(version, row)().rows.count], [2, 0, 0], `version ${version}`)
+    assert.throws(table(version, row === 144 ? 136 : 144), refused, `version ${version}, mis-sized`)
   }
 })
 

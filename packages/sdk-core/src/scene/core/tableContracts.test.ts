@@ -237,17 +237,18 @@ test('a root counts its main grids and says which grid lies flat unlike the firs
       JSON.stringify(shape),
     )
   // Several main grids are pages of the next version: 14 beside 13, 16 beside 15, which names the
-  // grids; this runtime reads those four and no other.
+  // grids, 18 beside 17, whose objects that move take their HLOD layer, laid out as 15; this
+  // runtime reads those six and no other.
   const names = ['MainPartition', 'MainPartition:near', 'HLOD1_256m_512m']
   const grid1 = { ...root, hlod: { ...HLOD, mains: 2 } }
-  for (const version of [14, 15, 16]) {
+  for (const version of [14, 15, 16, 17, 18]) {
     const hlod = version < 15 ? grid1.hlod : { ...grid1.hlod, names }
     const partition = { ...grid1, hlod, version }
     assert.equal(assertSceneTables({ ...tables(), partition }).partition?.version, version)
   }
   assert.throws(
-    () => assertSceneTables({ ...tables(), partition: { ...grid1, version: 17 } }),
-    hasCode('UNSUPPORTED_SCENE_TABLES', 'version 17'),
+    () => assertSceneTables({ ...tables(), partition: { ...grid1, version: 19 } }),
+    hasCode('UNSUPPORTED_SCENE_TABLES', 'version 19'),
   )
   // Each grid's name, from 15 on: one a grid, a text, never left out; a root before names none.
   assert.deepEqual(
