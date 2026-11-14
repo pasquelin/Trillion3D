@@ -310,10 +310,21 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
  *  it reads how its GPU time follows the scale (`learnExponent`): 5 %, past a frame's noise. */
 const EXPONENT_SPREAD = 0.05
 
-/** What the history is read into (`weighCosts`): how its GPU time follows the scale, the power of
- *  the scale it goes as (`exponent`: 2 the area alone, 0 none of it), learnt where the history spans
- *  scales and kept where it does not; and its time at the bounds' floor, ms. */
-type CostReading = { exponent: number; floorMs: number }
+/** What the history is read into (`weighCosts`), the render scale's aim's own (`scaleAim.ts`
+ *  `AimReading`): how its GPU time follows the scale, the power of the scale it goes as
+ *  (`exponent`: 2 the area alone, 0 none of it), learnt where the history spans scales and kept
+ *  where it does not; what the device runs beside each image, ms, read before (`beside`); and,
+ *  written, the middle of what its newest images need at the bounds' floor and how far the high
+ *  one passes it (`needMs`, `swayMs`, ms), how many were read (`count`), sorted in `needs`, whose
+ *  length is the most read. */
+type CostReading = {
+  exponent: number
+  beside: number
+  needMs: number
+  swayMs: number
+  count: number
+  needs: Float64Array
+}
 
 /**
  * The power of the scale the GPU time of the render scale's history goes as, into `into.exponent`:
@@ -356,31 +367,45 @@ function learnExponent(
   into.exponent = clamp((sxy / w - (sx / w) * (sy / w)) / spread, 0, 2)
 }
 
-/** The GPU time the render scale's history reads at the bounds' floor, ms, into `into.floorMs`:
- *  each frame's time brought there by its scale's ratio to it to the power the history shows
- *  (`learnExponent`), weighed as the browse weighs its frames
- *  (`dynamicResolutionFrameWeightExponent` a frame back); NaN with none. What the render scale's
- *  aim is judged on (`scaleAim.ts`). Fields only: a frame boxes no number. */
+/** The share of the newest needs the high one holds (`weighCosts`): fifteen images in sixteen, a
+ *  lone hitch of the history's sixteen past it. */
+const HIGH_SHARE = 15 / 16
+
+/**
+ * What the newest images of the render scale's history need at the bounds' floor, into `into`:
+ * each one's interval — its GPU time brought there by its scale's ratio to it to the power the
+ * history shows (`learnExponent`), over the share of the budget a frame may take before it is over
+ * (`dynamicResolutionOverBudgetHeadroomPercent`), what the device runs beside it (`into.beside`)
+ * on top; the script's time of its frame where longer —, the `into.needs.length` newest at most,
+ * sorted, `count` of them; their middle (`needMs`, NaN with none) and how far over it the high one
+ * goes (`swayMs`): the need fifteen images in sixteen hold (`HIGH_SHARE`). A middle and a high
+ * one, not a weighed mean: a lone hitch moves neither, where a mean carried it for the whole ring,
+ * and the frames' sway is read, where a mean read none. What the render scale's aim is judged on
+ * (`scaleAim.ts`). Fields only: a frame boxes no number.
+ */
 export function weighCosts(h: DynamicResolution, f: Fraction, into: CostReading) {
   const size = Math.min(h.size, h.sizes[RENDER_SCALE]),
     from = RENDER_SCALE * h.capacity,
     floor = f.bounds.min,
-    decay = f.rules.dynamicResolutionFrameWeightExponent
+    share = 1 - f.rules.dynamicResolutionOverBudgetHeadroomPercent / 100,
+    { needs } = into
   learnExponent(h, f, size, into)
-  const k = into.exponent
-  let atFloor = 0,
-    total = 0,
-    weight = 1
-  for (let back = 0; back < size; back++) {
+  let n = 0
+  for (let back = 0; back < size && n < needs.length; back++) {
     const slot = (h.newest - back + h.capacity) % h.capacity,
       ms = h.gpuMs[from + slot],
       at = h.fractions[from + slot]
     if (ms < 0 || !(at > 0)) continue
-    atFloor += weight * ms * Math.pow(floor / at, k)
-    total += weight
-    weight *= decay
+    const gpu = (ms * Math.pow(floor / at, into.exponent)) / share + into.beside,
+      need = Math.max(gpu, h.cpuMs[slot])
+    let i = n++
+    for (; i > 0 && needs[i - 1] > need; i--) needs[i] = needs[i - 1]
+    needs[i] = need
   }
-  into.floorMs = total > 0 ? atFloor / total : Number.NaN
+  const middle = n > 0 ? (needs[(n - 1) >> 1] + needs[n >> 1]) / 2 : Number.NaN
+  into.count = n
+  into.needMs = middle
+  into.swayMs = n > 0 ? needs[Math.max(n >> 1, Math.floor(HIGH_SHARE * (n - 1)))] - middle : 0
 }
 
 /** What the newest times are read into (`newestCosts`): the power learnt as `weighCosts` learns

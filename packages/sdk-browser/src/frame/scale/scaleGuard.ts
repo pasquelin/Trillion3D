@@ -16,11 +16,13 @@ import {
   type RenderScale,
   type RenderScaleBounds,
 } from './renderScaleOption.ts'
-import { AIM_BAND } from './scaleAim.ts'
 
 /** The steps the guard takes the default fraction down by: a sixteenth of it per axis, an eighth
  *  of its pixels at its top. */
 const RUNGS = 16
+/** The share of the target a higher rung's time must leave free for the guard to take it: a cost
+ *  that sways about a rung's target steps once, never to and fro. */
+const UP_BAND = 0.1
 /** The newest GPU times the guard reads, and the fewest it judges on: their middle one is past a
  *  lone hitch, which a weighed mean carries for the whole ring — four heavy images of nine move
  *  nothing, a fifth does. */
@@ -103,7 +105,7 @@ export function armGuard(
  * The rung after the guard's reading — the middle of its newest times since its last step, brought
  * to its scale (`reading`), against the image's target (`target`), at `now`: where the middle time
  * passes the target, the fewest rungs below that hold it, the last at most, taken at once; where it
- * holds it, the most rungs above whose time holds it with `AIM_BAND` of it free, taken once its
+ * holds it, the most rungs above whose time holds it with `UP_BAND` of it free, taken once its
  * reading asked them for `UP_MS`. Between the two a cost that sways moves nothing. Fewer than
  * `LEAST_SAMPLES` times since the last step judge nothing. Fields only: a frame boxes no number.
  */
@@ -123,7 +125,7 @@ export function judgeGuard(g: ScaleGuard) {
     while (
       rung > 0 &&
       ms * Math.pow(Math.max(floor, max * (1 - (rung - 1) / RUNGS)) / g.scale, k) <=
-        g.target * (1 - AIM_BAND)
+        g.target * (1 - UP_BAND)
     )
       rung--
   const asks = Math.sign(rung - g.rung)
