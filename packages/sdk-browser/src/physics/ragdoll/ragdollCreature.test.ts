@@ -39,8 +39,17 @@ function dropped(world: World, ragdoll: Ragdoll, most: number) {
       if (over > past) [past, worst] = [over, k]
     })
   }
-  const rest = minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
-  return { rested: ragdoll.is('settled'), past, worst, rest, finite }
+  const lows = ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)),
+    rest = minOf(lows)
+  const name = (k: number) => `${k} ${ragdoll.parts[k]?.role}`
+  return {
+    rested: ragdoll.is('settled'),
+    past,
+    worst: name(worst),
+    rest,
+    lowest: name(lows.indexOf(rest)),
+    finite,
+  }
 }
 
 /** The worst of `ragdoll`'s joints against their limits now (`limitsReach`), its root's none. */
@@ -63,11 +72,11 @@ for (const [kind, build] of [
   test(`a ${kind} let go of in the air falls as its kind's ragdoll: nothing through the floor, at rest with every joint within its limits, told passive`, async () => {
     const world = await ragdollWorld()
     const { ragdoll } = made(world, [0, DROP, 0], { of: build() })
-    const { rested, past, worst, rest, finite } = dropped(world, ragdoll, 8)
+    const { rested, past, worst, rest, lowest, finite } = dropped(world, ragdoll, 8)
     assert.ok(finite, 'a part went non-finite')
     assert.ok(rested, 'it came to rest')
     // Each told with the other: which of the two a red is.
-    const depths = `landing, part ${worst} ${n(past)} m past its bound; at rest, lowest ${n(rest)} m`
+    const depths = `landing, part ${worst} ${n(past)} m past its bound; at rest, part ${lowest} lowest at ${n(rest)} m`
     assert.ok(rest > -SINK, `at rest, no part sunk past the slop: ${depths}`)
     assert.ok(past <= 0, `no part through the floor as it landed: ${depths}`)
     const [inside, told] = within(worstJoint(ragdoll))
