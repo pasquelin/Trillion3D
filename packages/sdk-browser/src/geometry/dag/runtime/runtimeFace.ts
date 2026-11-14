@@ -116,7 +116,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
     keepPoses: () => live() && frames.previous.keep(),
     posesDrawn: () => frames.previous.drawn(),
     poses: frames.previous,
-    keepPosesOf: (older) => frames.previous.adopt(older.poses),
+    keepPosesOf: (older, ranks) => frames.previous.adopt(older.poses, ranks),
     get posesMoving() {
       return frames.previous.moving
     },
