@@ -7,7 +7,7 @@ import type { ScreenProbeGroups } from './groups.ts'
 import type { CastKernels, ScreenProbeKernels } from './kernels.ts'
 import type { ScreenProbeResources } from './resources.ts'
 import type { ScreenProbeGeometry } from './screenProbeLayout.ts'
-import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
+import { BEHIND_FINISH_POINT, BEHIND_POINT, CLASSIFIED_POINTS } from './integratePassWgsl.ts'
 import {
   INTEGRATE_TILE_SIDE,
   PIXEL_TILE_SIDE,
@@ -222,15 +222,16 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
 /** The integration of the probes the pixels read: where the tiles are classified, the tiles of cells (pixels, or one in each two by two block where the integration is downsampled) classified
  *  by the most complete mode their pixels need (a tile with no lit pixel cleared), then the integration of the tiles of each mode, dispatched over the workgroups the classification counted;
  *  else one integration over every cell. For the closure `closure` past the first the tiles classified are its overflow tiles, the dispatch of the classification the closure tiles' own;
- *  where its region is not there, none. */
+ *  where its region is not there, none. Then the walk's pass (#1598): the list of the cells whose probes may lie behind a step, which the integration made, finished
+ *  (`behindShader`), and those cells integrated again over the workgroups it counted (`BEHIND_POINT`); the list is left empty for the next closure. */
 function integratePixels(
   pass: GPUComputePassEncoder,
   run: ScreenProbeRun,
   cast: CastRun,
-  { tile, integrate }: PixelGroups,
+  { tile, integrate, behind }: PixelGroups,
   closure = 0,
 ) {
-  const { geometry: g, tileArgs } = run.resources
+  const { geometry: g, tileArgs, behindArgs } = run.resources
   if (!integrate) return
   const { integrateEvery } = cast.kernels
   const classify = closure ? cast.kernels.tileOverflow : cast.kernels.tile
@@ -257,9 +258,27 @@ function integratePixels(
     CLASSIFIED_POINTS.forEach((point, mode) =>
       dispatchOver(pass, modes.pipelines[point], integrate, tileArgs, integrateArgsAt(mode)),
     )
+    walkBehind(pass, cast, modes.pipelines[BEHIND_POINT], integrate, behind, behindArgs)
   } else if (integrateEvery) {
     dispatch(pass, integrateEvery.pipelines.integrateEvery, integrate, ...cells)
+    walkBehind(pass, cast, integrateEvery.pipelines[BEHIND_POINT], integrate, behind, behindArgs)
   }
+}
+
+/** The walk's pass after an integration (#1598): the list the integration made finished in its own group (`behind`, which holds the walk's
+ *  arguments writable: the integration's group cannot, its pass reading them), then the walk's pass (`walk`) over the integration's group, a
+ *  workgroup a unit it listed. */
+function walkBehind(
+  pass: GPUComputePassEncoder,
+  cast: CastRun,
+  walk: GPUComputePipeline,
+  integrate: GPUBindGroup,
+  behind: GPUBindGroup | undefined,
+  args: GPUBuffer,
+) {
+  if (!behind) return
+  dispatch(pass, cast.kernels.behind.pipelines[BEHIND_FINISH_POINT], behind, 1, 1)
+  dispatchOver(pass, walk, integrate, args, 0)
 }
 
 /** The short-range occlusion's pass over an image of the geometry `g`, a thread a texel of the image over `downsample`. */
@@ -296,7 +315,7 @@ export function encodeOcclusionOnly(
 
 /** The groups of a closure's pixels: the first closure's are the run's own, those of each closure past it are `ScreenProbeGroups.closures`' (the same kernels over the closure's textures). */
 type PixelGroups = Pick<ScreenProbeGroups, 'occlusion' | 'temporal' | 'young' | 'scatter'> &
-  Pick<ScreenProbeGroups, 'tile' | 'stochastic' | 'integrate'>
+  Pick<ScreenProbeGroups, 'tile' | 'stochastic' | 'integrate' | 'behind'>
 
 /** The list of the young tiles of the closure `closure` (0 the first): its own where it is past the first. */
 const youngTilesOf = (resources: ScreenProbeResources, closure: number) =>

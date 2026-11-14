@@ -13,6 +13,8 @@ import {
   SCREEN_PROBE_PARAMS_BYTES,
   type ScreenProbeGeometry,
   gatherMipSide,
+  integrateBehindWords,
+  INTEGRATE_BEHIND_ARGS_WORDS,
   integrateTiles,
   pixelTiles,
 } from './screenProbeLayout.ts'
@@ -261,6 +263,10 @@ export function createScreenProbeResources(
       settings.tileClassification ? INTEGRATE_TILE_ARGS_WORDS : 1,
       'args',
     ),
+    // The cells the way's walk takes (\`INTEGRATE_BEHIND\`): the integration lists them, the walk's pass integrates them again over its arguments. The closures past the first
+    // list theirs at the integration's reduction, over the same tiles of cells, one closure after the other.
+    behind: storage('integration walk list', integrateBehindWords(capacity, settings.integrateDownsample)),
+    behindArgs: a.buffer('integration walk arguments', INTEGRATE_BEHIND_ARGS_WORDS, 'args'),
     sceneRays: a.buffer('scene rays', listBytes(rays, SCENE_RAY_WORDS) / 4, 'list'),
     meshRays: a.buffer('mesh rays', listBytes(rays, SCENE_RAY_WORDS) / 4, 'list'),
     listHead: a.buffer('scene rays head', 4, 'head'),

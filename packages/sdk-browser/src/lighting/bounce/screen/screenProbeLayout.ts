@@ -400,3 +400,30 @@ export const INTEGRATE_TILE_ARGS_WORDS = INTEGRATE_TILE_MODE_COUNT * 4
 export const INTEGRATE_TILE_COUNTS_AT = INTEGRATE_TILE_MODE_COUNT * 3
 /** Bytes at which the indirect arguments of the integration of the mode `mode` (a value of `INTEGRATE_TILE_MODE`) start. */
 export const integrateArgsAt = (mode: number) => mode * 3 * 4
+
+/**
+ * THE LIST OF THE CELLS THE WAY'S WALK TAKES (`integratePassWgsl.ts`, #1598): the integration lists a cell whose probes may lie behind a step
+ * of its surface, and the walk's pass (`integrateBehind`) integrates it again. The cells are marked by tiles of `INTEGRATE_TILE_SIDE` pixels
+ * (`integrateBehindSide` cells a side), a word of 32 cells a unit (`integrateBehindUnits` a tile); a unit is listed once, by the cell that marks
+ * it first. The buffer holds the count of units the integration lists (`filling`), the count the walk's pass takes (`taken`: the finish of the
+ * list moves the one into the other, `behindFinish`), the units' marks from `marks`, then the list of the units, each its index and its tile's
+ * mode in the two high bits.
+ */
+export const INTEGRATE_BEHIND = { filling: 0, taken: 1, marks: 2 } as const
+/** The cells a side of a tile of the walk's list at the integration's reduction `downsample` (1 or 2): a tile of `INTEGRATE_TILE_SIDE` pixels. */
+export const integrateBehindSide = (downsample: number) => INTEGRATE_TILE_SIDE / downsample
+/** The units (words of 32 cells) a tile of the walk's list holds at the reduction `downsample`. */
+export const integrateBehindUnits = (downsample: number) =>
+  Math.ceil(integrateBehindSide(downsample) ** 2 / 32)
+/** Words of the walk's list for a view of the geometry's size whose integration runs at the reduction `downsample` (`INTEGRATE_BEHIND`): the two
+ *  counts, then a mark and a place in the list for each unit. */
+export const integrateBehindWords = (g: Pick<ScreenProbeGeometry, 'width' | 'height'>, downsample = 1) => {
+  const side = integrateBehindSide(downsample)
+  const units =
+    ceilDiv(ceilDiv(g.width, downsample), side) *
+    ceilDiv(ceilDiv(g.height, downsample), side) *
+    integrateBehindUnits(downsample)
+  return INTEGRATE_BEHIND.marks + 2 * units
+}
+/** Words of the indirect arguments of the walk's pass (`x, y, z`, a fourth word for the alignment). */
+export const INTEGRATE_BEHIND_ARGS_WORDS = 4

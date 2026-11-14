@@ -1,4 +1,5 @@
-// The way test walked only for a probe off the image's own plane (`probesWgsl.ts`, `spDepthNormal`, `spWayCanFailSeen`; #1598): the
+// The way test walked only for a probe off the image's own plane (`probesWgsl.ts`, `spDepthNormal`, `spWayCanFailSeen`; the integration's
+// gates `spBehindCorners`, the walk's pass's `spLeaveBehind`; #1598): the
 // walk from a pixel to a probe reads fifteen depths, and it ran for every probe off the pixel's shading plane — at every disagreeing
 // pixel of a surface with a relief map, of one seen at a slant, the probes of the very surface the pixel stands on: near all the
 // integration's cost of the test, and on a road seen far off a walk the shading normal's slant failed, its probes taken for ones behind a
@@ -26,9 +27,12 @@ const unit = (v: number[]) => {
   return v.map((c) => c / length)
 }
 
+/** The spread of probes that disagree (`spDisagree`): the gates are read. */
+const DISAGREE = [0.2, 0.01]
+
 /** The pixel (10, 8) on the screen `screen`, its shading normal `N`, reading the probe of its own surface at pixel (12, 8) at 0.6 and the
- *  probe at pixel (25, 8) at 0.4: what `spLeaveBehind` keeps of them, the depths it read, and the image's own normal at the pixel `x` of
- *  row 8 (`spDepthNormal`, its reads not counted). */
+ *  probe at pixel (25, 8) at 0.4, which disagree: what the integration's gates (`spBehindCorners`) and the walk's pass (`spLeaveBehind`) keep
+ *  of them, the depths both read, and the image's own normal at the pixel `x` of row 8 (`spDepthNormal`, its reads not counted). */
 function leave(screen: Screen, N: number[], x = 10) {
   const reads: number[][] = []
   const z = (x: number) => (screen(x) > 0 ? 1 / screen(x) : 0)
@@ -38,9 +42,10 @@ function leave(screen: Screen, N: number[], x = 10) {
   pixels[0] = at[0]![0]! | (at[0]![1]! << 16)
   pixels[1] = at[1]![0]! | (at[1]![1]! << 16)
   const run = shaderRun<{
+    spBehindCorners: (...args: unknown[]) => number
     spLeaveBehind: (...args: unknown[]) => { weights: number[] }
     spDepthNormal: (...args: unknown[]) => number[]
-  }>(program, ['spLeaveBehind', 'spDepthNormal'], {
+  }>(program, ['spBehindCorners', 'spLeaveBehind', 'spDepthNormal'], {
     sp: { grid: [4, 4, 4, 0] },
     probePixels: pixels,
     spReadProbe: (place: number[]) => ({ P: point(at[place[0]!]!), depth: 10, N, speed: 0, foliage: false, hair: false }),
@@ -52,7 +57,8 @@ function leave(screen: Screen, N: number[], x = 10) {
   })
   const s = { lit: true, P: point([10, 8]), N, z: z(10), hair: false, foliage: false, backface: false }
   const picked = { atlas: [[0, 0], [1, 0], [0, 1], [1, 1]], weights: [0.6, 0.4, 0, 0], valid: true, estimated: false }
-  const kept = run.spLeaveBehind(picked, [10, 8], s).weights
+  const corners = run.spBehindCorners({ picked, spread: DISAGREE }, [10, 8], s)
+  const kept = corners ? run.spLeaveBehind(picked, [10, 8], s, corners).weights : picked.weights
   const walked = reads.length
   return { kept, reads: reads.slice(0, walked), normal: run.spDepthNormal([x, 8], point([x, 8]), z(x), N) }
 }
