@@ -33,6 +33,10 @@ const LATE_SHARE = 0.1
 /** The longest spacing the pace takes, refreshes of `period` ms: whole, every interval it spaces
  *  under a pause (`PAUSE_MS`), so that every frame it spaces is judged and the pace comes back. */
 const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / period))
+/** The images a second an earlier delay shows over the schedule in force for the pace to turn to it
+ *  while the costs move (`turned`): 1 % more, as the rule judges two schedules at one delay; under
+ *  it, a refresh of latency its gain, it waits for costs that hold. */
+const EARLIER_GAIN = 1.01
 
 /**
  * THE LOOP'S AUTOMATIC FRAME PACE: frames begun `spacing` refreshes apart, any real number from 1 —
@@ -321,11 +325,13 @@ function comingOf(p: FramePace, period: number) {
  *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
  *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own. Where
- *   it shows fewer images than the schedule in force, a refresh of latency its only gain, once the
- *   costs read neither a rise nor a fall for the sample time (`still`): a cost that drifts through
- *   such an edge and back would turn twice for no image — 25 ms behind 2 ms of script at 60 Hz
- *   drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough, and back as it
- *   rose.
+ *   it shows under `EARLIER_GAIN` more images than the schedule in force, a refresh of latency its
+ *   only gain, once the costs read neither a rise nor a fall for the sample time (`still`): a cost
+ *   that drifts through such an edge and back would turn twice for no image — 25 ms behind 2 ms of
+ *   script at 60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough,
+ *   and back as it rose; 20 ms behind 6 ms from 1.081 at delay 3 to 1.079 at delay 2 as it fell. A
+ *   cost that drops is followed so, only later: a refresh of latency kept two seconds more, where
+ *   each turn of the delay may show an image a refresh apart from the last.
  */
 function turned(
   p: FramePace,
@@ -342,7 +348,7 @@ function turned(
   if (late > 0 || p.trend.slope > 0) return delay
   raise(reading, noise, false, moved)
   const to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit))
-  if (!(to < delay) || (!still && !better(fit, p))) return delay
+  if (!(to < delay) || (!still && !(fit.spacing * EARLIER_GAIN <= p.spacing))) return delay
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 
