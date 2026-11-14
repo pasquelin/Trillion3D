@@ -224,8 +224,9 @@ type Dfao = {
   view: NonNullable<DfaoState['view']>
 }
 
-/** The shape an image asks, written in place (`dfaoViewOf`). */
-const asked: DfaoShape = { extent: [0, 0], objects: 0, perTile: 0 }
+/** The shape an image asks, written in place (`dfaoViewOf`): a frame record, the extent of a
+ *  closed session's image let go (`frameRecord`). */
+const asked: DfaoShape = frameRecord({ extent: [0, 0], objects: 0, perTile: 0 })
 
 /** The view the image is drawn into, made again where it cannot hold the image (`state.why` says why it cannot be made). */
 function dfaoViewOf(state: DfaoState, device: GPUDevice, inputs: DfaoInputs) {

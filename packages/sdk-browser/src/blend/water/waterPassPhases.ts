@@ -25,6 +25,7 @@ import { WATER_GROUP, WATER_TILE_PIXELS } from './waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from './waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterTargets.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }
@@ -289,14 +290,14 @@ function drawSunShadow(f: WaterFrame, pipeline: GPURenderPipeline, mask: GPUText
 }
 
 /** What the sun's shadow on the water reads of the image's targets (`encodeSunShadow`), written again at each image: the passes read it as
- *  they are encoded. */
-const sunSource: VsmWaterSunSource = {
+ *  they are encoded; a frame record, a closed session's targets let go (`frameRecord`). */
+const sunSource: VsmWaterSunSource = frameRecord({
   depth: undefined as never,
   normals: undefined as never,
   tiles: undefined as never,
   count: undefined as never,
   dispatch: undefined as never,
-}
+})
 
 /** The sun's shadow on the water, over the listed tiles: the suns projected onto its surface from the shadow maps (the projection of
  *  the shadow maps, input `water`) and, with the classic shadows, the sun's distance-field cascade traced on the water's depth and
