@@ -251,6 +251,7 @@ uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps) {
     trillion::leaveSoft();
   }
   trillion::breakJoints(dt);
+  if (dt > 0) trillion::closeHeldRagdolls();
   trillion::writeVehicles();
   trillion::writeCharacter();
   trillion::writeSoft();
