@@ -11,7 +11,8 @@
 // Its mutants, each set by `TRILLION3D_SOAK_MUTANT` at every frame of the play, each red on its
 // own reading: `buffer` (a buffer the ledger counts, never destroyed: buffers and bytes),
 // `closure` (a closure kept: the heap), `encoder` (an encoder held open: the retire list), `slow`
-// (2 µs more a frame: the last turn's frame time).
+// (2 µs more a frame: the last turn's frame time). With `TRILLION3D_SOAK_SNAPSHOTS=<folder>`, the
+// resize and hidden phases write a heap snapshot after their start's and their end's readings.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -51,14 +52,16 @@ function moved(start: Record<string, number>, end: Record<string, number>) {
 const total = (reading: Reading) => Object.values(reading.kinds).reduce((sum, n) => sum + n, 0)
 
 /** What a run prints: each phase's moves from its start to its end, the heap's noise and bound,
- *  the play's frame times, the resources held while the page was hidden, the widths reached. */
+ *  its growth after each cycle — by the cycle, a leak; once, a growth to a steady size —, the
+ *  play's frame times, the resources held while the page was hidden, the widths reached. */
 function told({ phases, p95, hidden, widths, mutant }: Soak) {
   return {
     mutant,
     phases: phases.map((phase) => {
-      const { name, noise, start, end } = phase
+      const { name, noise, cycles, start, end } = phase
       return {
         ...{ name, noise, bound: heapBound(phase), heap: end.heap - start.heap },
+        cycles: cycles.map((heap) => heap - start.heap),
         ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
         ...{ kinds: moved(start.kinds, end.kinds), labels: moved(start.labels, end.labels) },
         ...{ live: total(start), backlog: end.backlog },
