@@ -7,7 +7,7 @@ import { runOnDawn, loadPage } from './onDawn.ts'
 import type { LobeReading } from '../../gpu/visibility/physicalLobesPage.ts'
 
 /** One entry of the `events` array a page result reports diagnostics through. */
-interface PageProofEvent {
+export interface PageProofEvent {
   phase: string
   context?: { reason?: string }
 }
@@ -49,19 +49,17 @@ export async function runPageProof(
   return { ...result, errors: [...(result.errors ?? []), ...pageErrors] }
 }
 
+/** Whether `event` tells a failure: an uncaptured GPU error is announced as a loss with that reason,
+ *  so a proof that provokes a loss of its own still fails on one the engine's work caused. */
+export const failedEvent = (event: PageProofEvent) =>
+  /failed/.test(event.phase) || event.context?.reason === 'uncaptured-error'
+
 /** Checks every proof of this kind must pass before examining its own reading. */
 export function assertSoundProof(result: PageProofResult): void {
   assert.equal(result.unavailable ?? null, null, String(result.unavailable))
   assert.equal(result.error ?? null, null, String(result.error))
   assert.deepEqual(result.errors, [])
-  // An uncaptured GPU error is announced as a loss with that reason: a proof that provokes a
-  // loss of its own still fails on one the engine's work caused.
-  assert.ok(
-    !(result.events ?? []).some(
-      (event) => /failed/.test(event.phase) || event.context?.reason === 'uncaptured-error',
-    ),
-    JSON.stringify(result.events),
-  )
+  assert.ok(!(result.events ?? []).some(failedEvent), JSON.stringify(result.events))
 }
 
 /** Prints the adapter, the passes and the errors of a result that reports per-pass readings, then
