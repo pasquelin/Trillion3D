@@ -114,7 +114,8 @@ fn adaptiveMark(@builtin(global_invocation_id) id:vec3u){
  if(any(pix>=sp.size.xy)){return;}
  let s=spSurfaceAt(pix);
  if(!s.lit){return;}
- let covered=spInterpolation(pix,vec2f(0.0),s.P,s.N,spDepthOf(s.P),s.foliage);
+ // The placement weighs its samples' probes by their plane alone (no \`seen\`): a probe behind a step covers no sample by its way (\`spCoversSample\`).
+ let covered=spInterpolation(pix,vec2f(0.0),s.P,s.N,spDepthOf(s.P),s.foliage,vec3f(0.0));
  if(!spCoversSample(pix,s,covered)){atomicOr(&mask[at.tile.y*sp.grid.x+at.tile.x],1u<<at.rank);}
 }
 /** Whether the probe at the pixel \`to\` and the point \`Q\` stands on the surface of the sample \`pix\` (\`s\`) as the image shows it, the way
@@ -158,7 +159,7 @@ fn spCovered(pix:vec2u,rank:u32,s:SpSurface,depth:f32)->bool{
    if(k>=rank){break;}
    let other=spAdaptivePixel(cornerTile,k);
    let Q=spSurfaceAt(other).P;
-   let weight=spAdaptiveWeight(pix,s.P,s.N,depth,s.foliage,other,Q);
+   let weight=spAdaptiveWeight(pix,s.P,s.N,depth,s.foliage,other,Q,vec3f(0.0));
    // A sample behind a step of the image's surface covers none (\`spSampleSees\`): the face keeps its own probe.
    if(weight.x>covered[corner]&&spSampleSees(pix,s,other,Q)){covered[corner]=weight.x;}
    if(covered.x+covered.y+covered.z+covered.w>=SP_MIN_WEIGHT){return true;}

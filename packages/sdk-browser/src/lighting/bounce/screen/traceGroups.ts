@@ -9,7 +9,7 @@ import { FIXUP_BINDINGS, MIP_BINDINGS } from './gatherMipsWgsl.ts'
 import { buffers, groupOf, type GroupParts } from './groupParts.ts'
 import { hitLitBinder } from './hitLitStage.ts'
 import type { CastKernels, ScreenProbeKernels } from './kernels.ts'
-import { BEHIND_BINDINGS, INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
+import { INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
 import { OCCLUSION_BINDINGS, OCCLUSION_OVERFLOW_BINDING } from './occlusionWgsl.ts'
 import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
@@ -287,8 +287,7 @@ function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   ])
 }
 
-/** The integration of the probes: the classification of the tiles it is dispatched over, the texel each pixel reads where it is downsampled, the integration with
- *  the walk's pass, and the finish of the walk's list between them (\`behind\`). */
+/** The integration of the probes: the classification of the tiles it is dispatched over, the texel each pixel reads where it is downsampled, the integration. */
 function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, common, probe, surface } = g
   const { cast } = kernels
@@ -347,17 +346,9 @@ function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
             indices: r.indices,
             moving: r.moving,
             counts: r.counts,
-            behind: r.behind,
           }),
           ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
         }),
-      ),
-    behind:
-      integration &&
-      groupOf(
-        device,
-        cast.behind,
-        namedEntries(BEHIND_BINDINGS.at, buffers({ behind: r.behind, args: r.behindArgs })),
       ),
   }
 }

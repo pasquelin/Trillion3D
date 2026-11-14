@@ -391,40 +391,50 @@ history, the young history's filter's words laid over it where the temporal pass
   probe's point last (`spOnSurfaceOnScreen`). The probe stands on the pixel's surface only where
   that surface moves off the pixel's plane by at most two of the pixel's footprints per pixel of the
   way from one point to the next (a surface turned under some 63°), and the way crosses no sky. Any
-  pixel or sample whose probes all stand on its surface reads as before, bit for bit. Four places
+  pixel or sample whose probes all stand on its surface reads as before, bit for bit. Three places
   use it:
   - The one probe a pixel's weights rest on (`spPickProbes`; the others hold at most a 256th of the
     sum, and the pixel is not foliage). Behind a step it is no reading of the pixel: the pixel is
     estimated from the probes round it, that one left out. If no other probe on a lit surface is
     round it, the pixel reads as before. Its way is always read: such pixels are few.
-  - Probes that disagree (`spBehindCorners`, `spLeaveBehind`; luminance spread past an eighth of
-    the mean, the gate of `spReadsFour`; not foliage, not an estimate). Each one behind a step is
-    left out, and the others are normalised again. Only probes holding more than a 256th of the
-    weights are tested, while the others hold more than that without them. Beside a probe on the
-    face, the wheel's probe darkened the face by its share and speckled it where one probe is drawn.
-    The walk runs in a pass of its own (`integrateBehind`). Inside the integration, its code cost
-    every tile about half a millisecond an image, even where it ran for few pixels. The integration
-    reads the gates alone and lists each cell a probe of which may lie behind a step: a word marks
-    32 cells, and the cell that marks a word first lists it (`INTEGRATE_BEHIND`). A small pass turns
-    the count into the walk's workgroups (`behindFinish`). The walk's pass integrates a listed cell
-    again where the walk leaves a probe out; elsewhere the integration's texel stands, bit for bit.
   - The adaptive placement (`spCoversSample`, `spCovered` in `placeWgsl.ts`; not foliage). A probe
     behind a step covers no sample, so a face only such a probe covered gets an adaptive probe of
     its own.
   - The spatial filter of a moving probe (`spSeenOnSurface` in `spatialWgsl.ts`): a neighbour
     behind a step of its surface gives none (see "Spatial filter").
 
-  In the last three, a way is read only for a probe off the pixel's plane by more than one step's
-  limit (`spWayCanFail`): a probe on the plane cannot fail. In the integration and the placement,
-  the probe must also lie off the image's own plane (`spDepthNormal`: the depth's tangents toward
-  the neighbours on the pixel's surface; `spWayCanFailSeen`). A relief map's normal, or that of a
-  surface seen at a slant, put the probes of the pixel's own surface off its shading plane. They
-  were walked at every disagreeing pixel, and on a road seen far off the shading normal's slant
-  failed the walk. That made the road's probes look
-  like probes behind a step and its samples took adaptive probes up to the atlas's room. Where the
-  shading normal is the image's own, the answer is the walk's, as before. Cost: one walk per such probe of a
-  disagreeing pixel or of a covered sample, and per lone pixel; a point of the walk on the texel of
-  the one before it is not read again.
+  In the last two, a way is read only for a probe off the pixel's plane by more than one step's
+  limit (`spWayCanFail`): a probe on the plane cannot fail. In the placement, the probe must also
+  lie off the image's own plane (`spDepthNormal`: the depth's tangents toward the neighbours on the
+  pixel's surface; `spWayCanFailSeen`). A relief map's normal, or that of a surface seen at a
+  slant, puts the probes of the pixel's own surface off its shading plane, and on a road seen far
+  off the shading normal's slant failed the walk. That made the road's probes look like probes
+  behind a step, and its samples took adaptive probes up to the atlas's room. Where the shading
+  normal is the image's own, the answer is the walk's, as before. Cost: one walk per such probe of
+  a covered sample, and per lone pixel; a point of the walk on the texel of the one before it is
+  not read again.
+- Probe behind the pixel's surface, no setting (`spBehind` in `probesWgsl.ts`). Beside the probes
+  of the van's rear face, its wheel's probe darkened the face by its share and speckled it where one
+  probe is drawn. The plane weight of a probe now takes a term more where the probe lies on the far
+  side of the image's own plane by more than half a hundredth of the depth (`SP_BEHIND_TOLERANCE`).
+  The plane is the depth's (`spEyeNormal`: `spDepthNormal` turned to the eye), not the shading
+  normal's, which a relief map turns. The term is 32 times the square of what the probe lies past the
+  tolerance, over the depth, added to the plane's own (`SP_BEHIND_SCALE`). The wheel's probe, a
+  hundredth of the depth behind, weighed half of the face's own; it now weighs 2^-9 of it, so its
+  corner falls under the minimum and its tile's adaptive probes are searched. Both the uniform
+  corners (`spInterpolation`) and the adaptive probes (`spAdaptiveWeight`) take it, in the
+  integration alone (`spPickProbes`). The gentler plane's weights a pixel falls back to do not take
+  it, so a pixel the term leaves bare reads as it did. These probes weigh as before, bit for bit:
+  - a probe in front of the plane (a wall over the floor, the face's probe for a pixel of the
+    wheel);
+  - a probe on the plane (a slanted road's, a relief-mapped face's own);
+  - a probe behind it within the tolerance (a gently rounded body);
+  - a sheet's pixel, and the placement's samples.
+
+  A probe behind a convex edge, past the tolerance, weighs less, as the wheel's does. No way is
+  walked: a walk cost the integration about 0.27 ms an image even out of its kernel (the gates and
+  the list in it, batch 141), and a pass of its own as much again. Cost: the four depths of the
+  image's normal at a pixel, and a few products a probe.
 
 - Pixel no probe round it on a lit surface stands for: zero alpha; the lighting gives it none while
   the probes gather light, the sky light's irradiance where they gather none.
