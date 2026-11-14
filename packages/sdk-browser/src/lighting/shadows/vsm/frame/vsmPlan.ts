@@ -510,8 +510,11 @@ export function writeProjectionLight(
   into.shadowSharpen = light.shadowSharpen
   if (light.kind === 'directional') {
     into.firstPersonMapId = firstPersonId
-    // A sun without its own disk takes the engine's published one.
-    into.sourceRadius = Math.sin(light.angularRadius ?? LIGHT_SETTINGS.sunAngularRadius)
+    // A sun without its own disk takes the engine's published one, each branch written apart: the
+    // light's angle merged with the setting was boxed.
+    if (light.angularRadius === undefined)
+      into.sourceRadius = Math.sin(LIGHT_SETTINGS.sunAngularRadius)
+    else into.sourceRadius = Math.sin(light.angularRadius)
     into.position = NOWHERE
     into.radius = 0
     into.coneAngle = 0
