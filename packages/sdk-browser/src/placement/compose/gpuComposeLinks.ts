@@ -21,6 +21,7 @@ import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { readerViews, releaseReaderViews } from './composeReaders.ts'
 import { noteMovedRank } from '../roots/rootMoves.ts'
 import type { PlacementLink } from './gpuCompose.ts'
+import { holdComposeRanks } from './composeRanks.ts'
 
 /** The session's composition over its root list: a growth appends to it, its links kept; a list
  *  shortened — another list — unlinks every root through the one unlink path (`unlinkHeld`) and
@@ -38,7 +39,10 @@ export function composeState(rt: WebgpuPagesRuntime) {
     state.gpu?.dispose()
     rt.compose = undefined
   }
-  return (rt.compose ??= createComposeState(roots))
+  if (rt.compose) return rt.compose
+  // A composition made follows every compaction of the roots' ranks.
+  holdComposeRanks(rt)
+  return (rt.compose = createComposeState(roots))
 }
 
 /** The root rank of each link a root reads (`ranks`, with those links as `rooted`), and the links
