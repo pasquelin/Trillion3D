@@ -98,7 +98,8 @@ test('every kernel reads the blue noise where the probes need a random number â€
     traceField: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     traceScene: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     screenData: ['blueNoiseScalar(pixel,sp.frames.z)'],
-    occlusion: ['blueNoiseVec2(pixel,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
+    // The occlusion draws its slices and steps at its texel (`id`), not at the pixel the texel stands for, which the jitter moves.
+    occlusion: ['blueNoiseVec2(id.xy,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
     integrate: [
       'blueNoiseScalar(pixel,sp.frames.y)',
       'blueNoiseScalar(cell,sp.size.w%8u)',
