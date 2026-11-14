@@ -136,7 +136,7 @@ test("the budget is the frame time the loop aimed at, the screen line the displa
   panel.tick(1000)
   // The sparkline's legend, whose budget carries its time (the History tab's names it alone).
   const legend = panel.byClass('t3s-legend').find((one) => /budget \d/.test(one.textContent))!
-  assert.match(legend.textContent, /budget 33\.33 ms/)
+  assert.match(legend.textContent, /budget 33\.33$/, 'the legend says its milliseconds bare')
   const screen = panel
     .byClass('t3s-line')
     .find((one) => one.children[0].textContent.startsWith('Screen'))!

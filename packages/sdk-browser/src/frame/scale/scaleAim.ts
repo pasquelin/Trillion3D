@@ -23,17 +23,24 @@ export const AIM_BAND = 0.1
 export const slowestAim = (period: number) =>
   Math.max(1, Math.floor(SECOND_MS / LEAST_IMAGE_RATE / period + GRID_TOLERANCE))
 
+/** `slowestAim` of a reading's refresh, read from its field: a frame passes no number. */
+const slowestOf = (r: { period: number }) =>
+  Math.max(1, Math.floor(SECOND_MS / LEAST_IMAGE_RATE / r.period + GRID_TOLERANCE))
+
 /** What the aim is judged on (`aimAfter`), written in place at each GPU time the controller fits
- *  (`scaleTick.ts` `aimFrom`), ms unless said: the GPU time the history reads at the scale's floor,
- *  each image's time brought there by its area, and as drawn, at the scales the images were drawn
- *  at (`dynamicResolution.ts` `floorCost`), NaN unread; the display's refresh; the share of an
- *  aim's interval the fit targets (`fit`: its headrooms); the aim in force, refreshes. Fields: a
- *  GPU time boxes no number. */
+ *  (`scaleTick.ts` `aimFrom`), ms unless said: how the history's GPU time follows the scale, the
+ *  power of the scale it goes as (`exponent`, learnt and kept by `dynamicResolution.ts`
+ *  `weighCosts`: the area's 2 until the history spans scales), and its time at the scale's floor,
+ *  each image's brought there by that power, NaN unread; the display's refresh; the share of an
+ *  aim's interval the fit targets (`fit`: its headrooms); what the device runs each frame beside the
+ *  image (`beside`), which no scale shortens; the aim in force, refreshes. Fields: a GPU time boxes
+ *  no number. */
 export const createAimReading = () => ({
+  exponent: 2,
   floorMs: Number.NaN,
-  drawnMs: Number.NaN,
   period: Number.NaN,
   fit: 1,
+  beside: 0,
   aim: 1,
 })
 export type AimReading = ReturnType<typeof createAimReading>
@@ -46,21 +53,24 @@ export type AimReading = ReturnType<typeof createAimReading>
  * - slower, at once, where the floor's cost passes the target of the aim in force: the fewest
  *   refreshes whose target holds it — the controller has no lower scale to draw at —, `slowestAim`
  *   at most, where the floor draws and the pace takes what the cost asks past it;
- * - faster where the cost as drawn holds a fewer refreshes' target with `AIM_BAND` of it free: the
- *   fewest such. As drawn, never brought to the floor: an image's time falls with its area only in
- *   part — its shadows, its fields, its geometry do not —, so the floor's cost read from a scale
- *   above it is short, and an aim taken on it would find the floor over its target and turn back;
- *   the floor draws in no more than the scale above it, so a target the cost as drawn holds, the
- *   floor holds. At the floor the two are one.
+ * - faster where the floor's cost holds a fewer refreshes' target with `AIM_BAND` of it free: the
+ *   fewest such. The floor's cost is read by the power the history shows (`exponent`): read by the
+ *   area alone from a scale above the floor, an image whose shadows, fields and geometry fall with
+ *   none of it reads the floor short, and an aim taken on it would find the floor over its target
+ *   and turn back — once, the turn itself spanning the scales the power is then learnt on;
  * - else the one in force. A cost not read keeps it.
  */
 export function aimAfter(r: AimReading) {
-  const most = slowestAim(r.period),
-    step = r.period * r.fit
-  if (!(r.floorMs >= 0)) return Math.min(Math.max(r.aim, 1), most)
+  // An aim of `n` refreshes targets `n · step − less`: its interval less what the device runs
+  // beside the image, the fit's share of it. Written out: a frame calls nothing that returns a number.
+  const most = slowestOf(r),
+    step = r.period * r.fit,
+    less = r.beside * r.fit,
+    ms = r.floorMs
+  if (!(ms >= 0)) return Math.min(Math.max(r.aim, 1), most)
   let holds = 1
-  while (holds < most && r.floorMs > holds * step) holds++
+  while (holds < most && ms > holds * step - less) holds++
   if (holds >= r.aim) return holds
-  for (let n = holds; n < r.aim; n++) if (r.drawnMs <= n * step * (1 - AIM_BAND)) return n
+  for (let n = holds; n < r.aim; n++) if (ms <= (n * step - less) * (1 - AIM_BAND)) return n
   return Math.min(r.aim, most)
 }

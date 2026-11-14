@@ -11,7 +11,7 @@ import { samePeriod, type createRefreshClock } from '../refreshClock.ts'
 import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
-import { floorCost, recordFrame, refreshFraction } from './dynamicResolution.ts'
+import { recordFrame, refreshFraction, weighCosts } from './dynamicResolution.ts'
 import { aimAfter } from './scaleAim.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
@@ -62,12 +62,13 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   cap.drawnAt = now
 }
 
-/** Whether the pace spaces the frames drawn at `scale` and files their costs: a fixed scale, one at
- *  its floor, or one the controller fits to more than a refresh — the cap's interval or its aim
- *  (`budgetRefreshes`) —, the frames begun that many apart and their images slotted. A scale fitted
- *  to the refresh with room to fall is the controller's alone: its frames at every refresh. */
-const paces = ({ w, cap }: ScaleParts, scale: number) =>
-  !w.bounds.auto || !(scale > w.bounds.min) || budgetRefreshes(cap) > 1
+/** Whether the pace spaces the frames drawn at a scale `above` the bounds' floor or not, and files
+ *  their costs: a fixed scale, one at its floor, or one the controller fits to more than a refresh —
+ *  the cap's interval or its aim (`budgetRefreshes`) —, the frames begun that many apart and their
+ *  images slotted. A scale fitted to the refresh with room to fall is the controller's alone: its
+ *  frames at every refresh. Told a comparison, never a scale: a frame passes no number. */
+const paces = ({ w, cap }: ScaleParts, above: boolean) =>
+  !w.bounds.auto || !above || budgetRefreshes(cap) > 1
 
 /** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
  *  loop's to set (`paces`), at the render scale's aim at the least (`paceAtLeast`): a scale the
@@ -78,19 +79,19 @@ const paces = ({ w, cap }: ScaleParts, scale: number) =>
  *  load runs unpaced, the window starts at its end. */
 function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
   const { w, cap, refresh } = p
-  if (withheld || !paces(p, Math.min(w.s, w.max))) return resetPace(cap.pace)
+  if (withheld || !paces(p, Math.min(w.s, w.max) > w.bounds.min)) return resetPace(cap.pace)
   paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
   paceAtLeast(cap.pace, cap.aim, period)
 }
 
 /** The aim the render scale is fitted to (`scaleAim.ts`), judged on the history's cost at the
- *  bounds' floor (`floorCost`) and the share of a budget the fit targets — its headroom and its
+ *  bounds' floor (`weighCosts`) and the share of a budget the fit targets — its headroom and its
  *  over-budget headroom —, written in place: none past the refresh where the page names its budget
  *  or the refresh is not measured yet. */
 function aimFrom({ w, refresh, cap }: ScaleParts) {
   const { rules, aimed } = w
   if (rules.dynamicResolutionFrameTimeBudgetMs > 0 || !refresh.settled) return forgetAim(cap)
-  floorCost(w.dynamic, w, aimed)
+  weighCosts(w.dynamic, w, aimed)
   aimed.period = refresh.display
   aimed.fit =
     (1 - rules.dynamicResolutionOverBudgetHeadroomPercent / 100) *
@@ -126,7 +127,7 @@ export function observeFrame(
   // since, and its time would read the frames to come far costlier than they are — a time of the
   // full scale filed as the pace begins beside an aim, the pace would space its frames past the aim
   // till that time left its window.
-  if (paces(p, scale) && !(w.bounds.auto && scale > Math.min(w.s, w.max)))
+  if (paces(p, scale > w.bounds.min) && !(w.bounds.auto && scale > Math.min(w.s, w.max)))
     paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
