@@ -35,9 +35,11 @@ export const CLOUD_TRACE_BINDING = {
   closest: 13,
   /** The alpha holdout's coverage, written beside the colours where the clouds hold out (`CloudTraceKey.holdout`). */
   holdout: 14,
+  /** The faces' block of a trace over a cube's faces (`CloudTraceKey.faces`, `CLOUD_FACES_LAYOUT`). */
+  faces: 15,
 } as const
 
-/** What the trace's group is made of (`CLOUD_TRACE_BINDING`): the material's entries, then each resource at its binding; `secondary`, `closest` and `holdout` only where the pass writes them. */
+/** What the trace's group is made of (`CLOUD_TRACE_BINDING`): the material's entries, then each resource at its binding; `secondary`, `closest` and `holdout` only where the pass writes them, `faces` and no `depth` where it traces the faces of a cube. */
 export const cloudTraceEntries = (
   material: readonly GPUBindGroupEntry[],
   r: {
@@ -46,9 +48,10 @@ export const cloudTraceEntries = (
     depthRange: GPUBindingResource
     colour: GPUBindingResource
     secondary?: GPUBindingResource
-    depth: GPUBindingResource
+    depth?: GPUBindingResource
     closest?: GPUBindingResource
     holdout?: GPUBindingResource
+    faces?: GPUBindingResource
   },
 ): GPUBindGroupEntry[] => [
   ...material,
@@ -57,10 +60,38 @@ export const cloudTraceEntries = (
   { binding: CLOUD_TRACE_BINDING.depthRange, resource: r.depthRange },
   { binding: CLOUD_TRACE_BINDING.colour, resource: r.colour },
   ...(r.secondary ? [{ binding: CLOUD_TRACE_BINDING.secondary, resource: r.secondary }] : []),
-  { binding: CLOUD_TRACE_BINDING.depth, resource: r.depth },
+  ...(r.depth ? [{ binding: CLOUD_TRACE_BINDING.depth, resource: r.depth }] : []),
   ...(r.closest ? [{ binding: CLOUD_TRACE_BINDING.closest, resource: r.closest }] : []),
   ...(r.holdout ? [{ binding: CLOUD_TRACE_BINDING.holdout, resource: r.holdout }] : []),
+  ...(r.faces ? [{ binding: CLOUD_TRACE_BINDING.faces, resource: r.faces }] : []),
 ]
+
+/** The faces of a cube a trace covers in one dispatch (`CloudTraceKey.faces`): six. */
+const CLOUD_FACES = 6
+
+/** The faces' block of a trace over the faces of a cube (`CloudTraceKey.faces`): the inverse
+ *  view-projection of each face, which its rays are unprojected through in the place of the trace
+ *  block's (`inverseView`), and in `first.x` the face the dispatch's first slice of threads traces —
+ *  the slice `z` traces the face `first.x + z`. The trace block and the air's frame are the same for
+ *  every face but for their matrices and the frame's axes, which the trace does not read. */
+export const CLOUD_FACES_LAYOUT = fieldLayout('CloudFaces', [
+  ['inverseView', { wgsl: `array<mat4x4f,${CLOUD_FACES}>`, words: 16 * CLOUD_FACES, align: 4 }],
+  ['first', 'vec4u'],
+] as const)
+
+/** The faces' block into `out` (`CLOUD_FACES_LAYOUT.words` words): `first`, the face of the
+ *  dispatch's first slice, and the inverse view-projections of the dispatch's faces, `inverses`
+ *  (column-major), from face `first` on; the other faces' are left as they are, read by no thread. */
+export function writeCloudFaces(
+  out: Float32Array,
+  first: number,
+  inverses: readonly ArrayLike<number>[],
+) {
+  const { at } = CLOUD_FACES_LAYOUT
+  inverses.forEach((inverse, slice) => out.set(inverse, at.inverseView + 16 * (first + slice)))
+  putVec4(wordsOf(out), at.first, first)
+  return out
+}
 
 /** The block's fields:
  *  - `inverseView`: the inverse of the view-projection without the temporal jitter;
