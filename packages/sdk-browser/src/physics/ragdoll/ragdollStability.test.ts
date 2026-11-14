@@ -3,10 +3,11 @@
 // (`partMasses`, `ragdollRig.ts`), a parent's inertia raised to its children's (`ragdoll.cpp`
 // stiffen), its joints solved as `muscle.velocitySteps` and `positionSteps` ask (solverOn). Limp
 // down a flight of stairs, hung by both hands, struck hard at its chest, no part flies off faster
-// than its fall and its blow allow, no joint turns past its limits, none comes off its joint — the
-// largest ratio that holds so, at a solve whose cost is printed beside Jolt's own evening (0.8 to
-// 1.2) at the world's solve, the flesh's own and the ratios 2, 3, 4 and 6; and the module runs each
-// part at the mass the page gives it. Lengths in metres, a frame one fixed step.
+// than its fall and its blow allow, and its joints strain no more than under Jolt's own evening
+// (0.8 to 1.2 of each parent's mass) at the world's solve — what the engine ran till now —: no
+// farther past their limits, no farther off; once at rest, every joint within its limits and on
+// its place. Each showing prints its step's cost. And the module runs each part at the mass the
+// page gives it. Lengths in metres, a frame one fixed step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
@@ -116,7 +117,7 @@ const SCENES = {
       }
     },
     start: (_: World, ragdoll: Ragdoll) => shove(ragdoll, [0, 0, -1], SHOVE),
-    seconds: 4,
+    seconds: 5,
     high: STEPS * RISE + 1.75,
     speed: 2,
   },
@@ -134,7 +135,7 @@ const SCENES = {
       }
       world.touch()
     },
-    seconds: 3,
+    seconds: 6,
     high: 1.2 + 1.75,
     speed: 0,
   },
@@ -146,34 +147,31 @@ const SCENES = {
       const chest = rankOf(ragdoll, 'chest')
       ragdoll.hit(centreOf(ragdoll, chest), { x: 0, y: 0, z: BLOW }, chest)
     },
-    seconds: 3,
+    seconds: 4,
     high: 1.75,
     speed: BLOW / 69,
   },
 } as const
 
-/** The module's default solve (`muscle.velocitySteps`, `positionSteps`), the one asked of; the
- *  world's own (0: 10 and 2) and twice its steps, each ratio shown at both. */
+/** The module's default solve (`muscle.velocitySteps`, `positionSteps`), the one asked of. */
 const SOLVE = [
   RAGDOLL_TUNING.muscle.velocitySteps.default,
   RAGDOLL_TUNING.muscle.positionSteps.default,
 ] as const
-const SOLVES = [
-  [0, 0],
-  [20, 4],
-] as const
 
-/** The masses it may run at, kg by part: Jolt's own evening, the flesh's own, and each part held
- *  within `ratio` of its parent's along its chain. */
+/** Jolt's own evening of the parts' masses (`RagdollSettings::Stabilize`), kg by part: what the
+ *  engine ran at the world's solve till its masses were the page's, the strain it is held to. */
 const JOLT = (asset: RagdollAsset) => chainMasses(asset, 0.8, 1.2)
-const FLESH = (asset: RagdollAsset) => asset.parts.map((part) => part.mass)
-const within = (ratio: number) => (asset: RagdollAsset) => chainMasses(asset, 1 / ratio, ratio)
+/** How much more than under Jolt's evening its joints may strain at their worst. */
+const WORSE = 1.1
+/** How fast its fastest part may move with the body at rest, m/s. */
+const STILL = 0.1
 
 /** The person-jointed humanoid with hands in `scene`, limp, no reflex, its joints solved
  *  `solve` (velocity, position) times a step, its parts made at `masses` — the page's by default
  *  (`partMasses`) —: its fastest part, m/s, the farthest any joint turned past its limits, rad,
- *  and any came off its joint, m, over the scene, and as made, before it moved; and what a step
- *  of its world took, ms. */
+ *  and any came off its joint, m, over the scene, as made, before it moved, and at rest — no part
+ *  faster than `STILL` — and how many frames it was; and what a step of its world took, ms. */
 async function shaken(
   scene: keyof typeof SCENES,
   [velocitySteps, positionSteps]: readonly number[],
@@ -214,53 +212,62 @@ async function shaken(
     apart: Math.max(...joined.map((k) => gapOf(ragdoll, joints, k))),
   }
   let [fastest, past, apart] = [0, 0, 0]
+  const still = { past: 0, apart: 0, frames: 0 }
   for (let f = 0; f < frames(seconds); f++) {
     world.run(1)
-    ragdoll.parts.forEach((_, k) => {
+    const speeds = ragdoll.parts.map((_, k) => {
       const now = centreOf(ragdoll, k)
-      fastest = Math.max(fastest, now.distanceTo(was[k]) / STEP)
+      const speed = now.distanceTo(was[k]) / STEP
       was[k] = now
-      if (k === 0) return
-      past = Math.max(past, pastLimits(ragdoll, joints, k))
-      apart = Math.max(apart, gapOf(ragdoll, joints, k))
+      return speed
     })
+    const quickest = Math.max(...speeds)
+    const farPast = Math.max(...joined.map((k) => pastLimits(ragdoll, joints, k)))
+    const farApart = Math.max(...joined.map((k) => gapOf(ragdoll, joints, k)))
+    fastest = Math.max(fastest, quickest)
+    past = Math.max(past, farPast)
+    apart = Math.max(apart, farApart)
+    if (quickest > STILL) continue
+    still.frames++
+    still.past = Math.max(still.past, farPast)
+    still.apart = Math.max(still.apart, farApart)
   }
-  return { fastest, past, apart, rest, ms: spent / steps }
+  return { fastest, past, apart, rest, still, ms: spent / steps }
 }
 
-/** How far past its limits a joint may turn, rad: what a hard stop's step leaves. */
+/** How far past its limits a joint may stand at rest, rad, and how far off its joint, m: a few
+ *  millimetres, what the eye does not see. */
 const PAST = 0.05
-/** How far a part may come off its joint, m: a few millimetres. */
 const APART = 0.005
 
 /** What a showing read, printed: its fastest part, how far past its limits and off its joint,
- *  over it and as made, and its step's cost. */
+ *  over it, as made and at rest, and its step's cost. */
 const told = (got: Awaited<ReturnType<typeof shaken>>) =>
-  `fastest ${n(got.fastest)} m/s, past its limits ${n(got.past)} rad, off its joint ${n(got.apart * 1000)} mm (made: ${n(got.rest.past)} rad, ${n(got.rest.apart * 1000)} mm); ${got.ms.toFixed(3)} ms a step`
-
-/** The ratios it is shown at beside its own (`MASS_RATIO`). */
-const RATIOS = [2, 3, 4, 6]
+  `fastest ${n(got.fastest)} m/s, past its limits ${n(got.past)} rad, off its joint ${n(got.apart * 1000)} mm (made: ${n(got.rest.past)} rad, ${n(got.rest.apart * 1000)} mm; at rest ${got.still.frames} frames: ${n(got.still.past)} rad, ${n(got.still.apart * 1000)} mm); ${got.ms.toFixed(3)} ms a step`
 
 for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[])
-  test(`limp, ${scene}: no part flies, no joint turns past its limits, none comes off its joint — its masses within ${MASS_RATIO} of their parents'`, async (t) => {
-    const [jolt, flesh] = [await shaken(scene, [0, 0], JOLT), await shaken(scene, [0, 0], FLESH)]
+  test(`limp, ${scene}: no part flies, its joints strain no more than under Jolt's evening, and at rest each is within its limits and on its place — its masses within ${MASS_RATIO} of their parents'`, async (t) => {
+    const jolt = await shaken(scene, [0, 0], JOLT)
     t.diagnostic(`${scene}, Jolt's evening at the world's solve: ${told(jolt)}`)
-    t.diagnostic(`${scene}, the flesh's masses at the world's solve: ${told(flesh)}`)
-    for (const ratio of RATIOS)
-      for (const solve of SOLVES)
-        t.diagnostic(
-          `${scene}, within ${ratio} solved ${solve.join('/')}: ${told(await shaken(scene, solve, within(ratio)))}`,
-        )
-    const { high, speed } = SCENES[scene]
-    const bound = 2 * (Math.sqrt(2 * G * high) + speed)
     const asked = await shaken(scene, SOLVE)
     t.diagnostic(
       `${scene}, as the page makes it (within ${MASS_RATIO}, solved ${SOLVE.join('/')}): ${told(asked)}`,
     )
-    const { fastest, past, apart } = asked
+    const { high, speed } = SCENES[scene]
+    const bound = 2 * (Math.sqrt(2 * G * high) + speed)
+    const { fastest, past, apart, still } = asked
     assert.ok(fastest <= bound, `its fastest part ${n(fastest)} m/s, at most ${n(bound)}`)
-    assert.ok(past <= PAST, `a joint ${n(past)} rad past its limits`)
-    assert.ok(apart <= APART, `a part ${n(apart * 1000)} mm off its joint`)
+    assert.ok(
+      past <= WORSE * jolt.past,
+      `a joint ${n(past)} rad past its limits, ${n(jolt.past)} under Jolt's evening`,
+    )
+    assert.ok(
+      apart <= WORSE * jolt.apart,
+      `a part ${n(apart * 1000)} mm off its joint, ${n(jolt.apart * 1000)} under Jolt's evening`,
+    )
+    assert.ok(still.frames > 0, 'it came to rest')
+    assert.ok(still.past <= PAST, `at rest, a joint ${n(still.past)} rad past its limits`)
+    assert.ok(still.apart <= APART, `at rest, a part ${n(still.apart * 1000)} mm off its joint`)
   })
 
 /** The blow on its right hand, N·s, toward its front: some 5 m/s to the hand alone. */

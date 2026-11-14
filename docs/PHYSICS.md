@@ -439,7 +439,7 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   frame (a 4 Hz spring at strength 1, its torque at most three times its subtree's weight held out);
   the hold springs each part toward the clip's frame in the world (3 Hz, critically damped, its
   motion followed, its weight carried by its share). Each part's mass is held within
-  `MASS_RATIO` (3) of its parent's along each chain, their total kept (`partMasses`, where Jolt's
+  `MASS_RATIO` (2) of its parent's along each chain, their total kept (`partMasses`, where Jolt's
   `Stabilize` holds 0.8 to 1.2), a parent's inertia raised to its children's (`stiffen`); its
   joints' solve is `muscle.velocitySteps` and `positionSteps`. The module's per-step controller
   (`RagdollController`, `ragdoll.h`) reads the parts and writes motor targets and strengths: the
