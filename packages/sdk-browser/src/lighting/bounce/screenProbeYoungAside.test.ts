@@ -3,8 +3,10 @@
 // `screenProbeYoungCopy.test.ts`; the view of the history's frames: `screenProbeHistoryFramesView.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { SP_ASIDE } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
+import { temporalShader } from './screen/temporalWgsl.ts'
 import { LONGEST, settledPixel, temporalPixel } from './temporalPixel.fixture.ts'
 import { words, asideOf, written, filterField } from './screenProbeYoung.fixture.ts'
 
@@ -119,6 +121,48 @@ test('the temporal pass sets a young pixel’s words aside, stores no more than 
   assert.equal(young.youngTiles.count, 1)
   assert.deepEqual([young.youngTiles.x, young.youngTiles.y], [1, 1], 'one workgroup to dispatch')
   assert.equal(young.youngMarks[1 * 8 + 1], 1)
+})
+
+test('a workgroup’s pixels mark their tile with one atomic of the device’s memory, the first of them to set its words aside, and list it once', () => {
+  // The marks of the 8 × 8 tiles of a 64 by 64 image, each write to them one atomic, and their list, shared by the workgroups.
+  let atomics = 0
+  const youngMarks = new Proxy(new Array<number>(64).fill(0), {
+    set(marks, key, value: number) {
+      atomics++
+      marks[Number(key)] = value
+      return true
+    },
+  })
+  const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
+  /** The workgroup of the tile `tile`, its memory its own, each of its 64 pixels setting its words aside where `aside` says. */
+  const workgroup = (tile: number[], aside: (lane: number) => boolean) => {
+    const { spMarkYoung } = shaderRun<{ spMarkYoung: (pixel: number[], code: number) => void }>(
+      temporalShader(1, [4, 2], true, 1),
+      ['spMarkYoung'],
+      {
+        sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0], mode: [0, 0, F.youngHistory, 0] },
+        youngMarks,
+        youngTiles,
+        spTileMarked: 0,
+      },
+    )
+    for (let lane = 0; lane < 64; lane++)
+      spMarkYoung(
+        [tile[0]! * 8 + (lane % 8), tile[1]! * 8 + Math.floor(lane / 8)],
+        aside(lane) ? SP_ASIDE : 0,
+      )
+  }
+  workgroup([1, 1], (lane) => lane % 3 !== 0)
+  assert.equal(atomics, 1, 'one mark for the 42 pixels set aside')
+  assert.deepEqual(youngTiles.entries, [1 | (1 << 16)])
+  workgroup([2, 1], () => false)
+  assert.equal(atomics, 1, 'none where no pixel is set aside')
+  workgroup([2, 1], (lane) => lane === 63)
+  assert.equal(atomics, 2, 'one where its last pixel alone is')
+  assert.deepEqual(youngTiles.entries, [1 | (1 << 16), 2 | (1 << 16)])
+  assert.equal(youngTiles.count, 2)
+  assert.equal(youngMarks[1 * 8 + 1], 1)
+  assert.equal(youngMarks[1 * 8 + 2], 1)
 })
 
 test('where the young history’s words are not held, the temporal pass sets no pixel aside and lists no tile: drawn without its filter', () => {
