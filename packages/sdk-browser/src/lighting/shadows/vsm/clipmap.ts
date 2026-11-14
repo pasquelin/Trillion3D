@@ -43,8 +43,9 @@ import {
   VSM_DEFAULT_MAPS,
   vsmClipmapConfig,
   vsmFirstPersonClipmapConfig,
-  vsmLightMobility,
-  vsmSunBias,
+  writeLightMobility,
+  writeSunBias,
+  type VsmBiasTerms,
   type VsmClipmapConfig,
   type VsmMapSettings,
 } from './mapSettings.ts'
@@ -147,7 +148,7 @@ export interface VsmDirectionalLightInput {
   id: string
   /** Propagation direction, from the sun toward the ground (the light's direction). */
   direction: ArrayLike<number>
-  /** Whether the light is `movable`: only a movable light takes the moving bias (`vsmLightMobility`). */
+  /** Whether the light is `movable`: only a movable light takes the moving bias (`writeLightMobility`). */
   movable?: boolean
   /** The cascades the frame laid for it (`sunCascades`): no part of the cache key. */
   cascades?: SunCascades
@@ -272,23 +273,33 @@ const heldLevel = (levels: VsmClipmapLevel[], k: number) =>
 const projectionScaleX = ({ projection, perspective }: VsmCameraInput) =>
   perspective ? projection[0] : projection[0] / VSM_CM_PER_UNIT
 
-/** The clipmap's resolution bias from the screen: log2 of the level-0 texels a pixel spans, the
- *  setting's width (`VsmViewport.minScreenWidth`) the floor of the drawn one; an orthographic view
- *  takes the wider of its own width, `viewHalfWidth` doubled, and the drawn one. */
-function clipmapScreenBias(camera: VsmCameraInput, viewport: VsmViewport, viewHalfWidth: number) {
+/** What a sun's clipmap works out of its view before its levels, written in place
+ *  (`createVsmClipmap`): the view's half width (1 over its projection's X scale) and the light's
+ *  bias terms (`VsmBiasTerms`), its screen's written by `clipmapScreenBias`. A double handed to or
+ *  returned from a call the optimiser leaves in place is boxed, and every sun is set up each frame. */
+const sunView = { halfWidth: 0 },
+  sunBias: VsmBiasTerms = { mobility: 0, screen: 0, bias: 0 }
+
+/** The clipmap's resolution bias from the screen, into the sun's bias terms: log2 of the level-0
+ *  texels a pixel spans, the setting's width (`VsmViewport.minScreenWidth`) the floor of the drawn
+ *  one; an orthographic view takes the wider of its own width, its half width doubled, and the
+ *  drawn one. */
+function clipmapScreenBias(camera: VsmCameraInput, viewport: VsmViewport) {
   let screenWidthPx = viewport.width
-  if (!camera.perspective) screenWidthPx = Math.max(Math.ceil(viewHalfWidth * 2), screenWidthPx)
+  if (!camera.perspective) screenWidthPx = Math.max(Math.ceil(sunView.halfWidth * 2), screenWidthPx)
   screenWidthPx = Math.max(viewport.minScreenWidth ?? 0, screenWidthPx)
   // An orthographic view has no field of view to scale by: its projection scale is 1.
   const texelsPerPixel = Math.fround(0.5 / (camera.perspective ? camera.projection[0] : 1))
-  return Math.log2(Math.fround(texelsPerPixel * Math.fround(VSM_LEVEL0_TEXELS / screenWidthPx)))
+  sunBias.screen = Math.log2(
+    Math.fround(texelsPerPixel * Math.fround(VSM_LEVEL0_TEXELS / screenWidthPx)),
+  )
 }
 
 /** The first level of a view: the settings', an orthographic view's own width raising it
  *  (`shadowOrthoEstimateClipmapLevels`), then `shadowOrthoClipmapLodBias` levels added, never below 0. */
-function firstLevelOf(config: VsmClipmapConfig, isOrthographic: boolean, viewHalfWidth: number) {
+function firstLevelOf(config: VsmClipmapConfig, isOrthographic: boolean) {
   if (!isOrthographic || !config.orthoEstimateLevels) return config.firstLevel
-  const orthoFirstLevel = Math.floor(Math.log2(Math.fround(viewHalfWidth)))
+  const orthoFirstLevel = Math.floor(Math.log2(Math.fround(sunView.halfWidth)))
   return Math.max(Math.max(config.firstLevel, orthoFirstLevel) + config.orthoLodBias, 0)
 }
 
@@ -435,36 +446,34 @@ function buildLevel(
   for (let k = 0; k < 3; k++) level.worldCentre[k] = swc[k] * VSM_UNIT_PER_CM
 }
 
-/** The light's bias: the view's, coarser while the light moves (`vsmLightMobility`, by its
- *  `pose`: its direction). */
-function lightLevelBias(
+/** The light's bias, into its clipmap: the view's (`clipmapScreenBias`), coarser while the light
+ *  moves (`writeLightMobility`, by its `pose`: its direction). */
+function writeLevelBias(
+  clipmap: VsmClipmap,
   cache: VsmCacheManager,
   light: VsmDirectionalLightInput,
   maps: VsmMapSettings,
   pose: ArrayLike<number>,
-  screenBias: number,
 ) {
   const { shadows } = maps
   const frame = maps.frame,
     active = shadows.shadowLightActiveFrameCount
-  const mobility = light.firstPerson
-    ? 1
-    : light.movable
-      ? vsmLightMobility(cache.lightMoves, light.id, pose, frame, active)
-      : 0
-  return vsmSunBias(shadows, mobility, screenBias, VSM_LIGHT_SHADOW.levelBias)
+  if (light.firstPerson) sunBias.mobility = 1
+  else if (light.movable)
+    writeLightMobility(sunBias, cache.lightMoves, light.id, pose, frame, active)
+  else sunBias.mobility = 0
+  writeSunBias(sunBias, shadows, VSM_LIGHT_SHADOW.levelBias)
+  clipmap.levelBias = sunBias.bias
 }
 
 /** The light's clipmap held by its cache entry, rewritten for this frame's light, direction, origin and first level. */
 function fillClipmap(
-  cacheEntry: Parameters<typeof heldClipmap>[0],
+  clipmap: VsmClipmap,
   light: VsmDirectionalLightInput,
   lightDirection: ArrayLike<number>,
   origin: ArrayLike<number>,
   firstLevel: number,
-  levelBias: number,
 ) {
-  const clipmap = heldClipmap(cacheEntry)
   // The light copied into the clipmap's own: the frame's input is rewritten for its next sun.
   const own = clipmap.light
   own.id = light.id
@@ -480,8 +489,6 @@ function fillClipmap(
   }
   clipmap.lightViewRotation.set(worldToLightView)
   clipmap.firstLevel = firstLevel
-  clipmap.levelBias = levelBias
-  return clipmap
 }
 
 /** The levels of `clipmap` from `firstLevel` to `lastLevel` about the world origin `origin` (metres), its entry's
@@ -532,13 +539,13 @@ export function createVsmClipmap(
   transposeMatrix4(viewToWorldRotation, worldToLightView)
 
   // Perspective or not, from the camera's own kind rather than M[3][3] < 1.
-  const viewHalfWidth = 1 / projectionScaleX(camera)
-  const screenBias = clipmapScreenBias(camera, viewport, viewHalfWidth)
+  sunView.halfWidth = 1 / projectionScaleX(camera)
+  clipmapScreenBias(camera, viewport)
 
   // World origin in metres: the eye, moved onto an orthographic view's target (`viewOrigin`).
   const origin = viewOrigin(originScratch, camera)
 
-  const firstLevel = firstLevelOf(config, !camera.perspective, viewHalfWidth)
+  const firstLevel = firstLevelOf(config, !camera.perspective)
   const lastLevel = Math.max(firstLevel, config.lastLevel)
   const levelCount = lastLevel - firstLevel + 1
 
@@ -549,17 +556,19 @@ export function createVsmClipmap(
     camera.viewId ?? '',
     shadowType,
   )
-  const levelBias = lightLevelBias(cache, light, maps, lightDirection, screenBias)
+  const clipmap = heldClipmap(cacheEntry)
+  writeLevelBias(clipmap, cache, light, maps, lightDirection)
   // A clipmap that keeps nothing from one frame to the next is drawn uncached on every frame (the
   // first-person one always, and biased as a moving light); a classic sun's cascades keep theirs,
   // drawn uncached on a frame that moved them alone — a change, a cause of the maps' settle.
   const edge = light.cascades?.edge ?? 0
   const keepsNothing = !cache.cacheEnabled || (config.forceInvalidate && !config.keepsStill)
   const moved =
-    config.keepsStill && classicSunMoved(cacheEntry, camera, viewport, edge, levelBias, maps)
+    config.keepsStill &&
+    classicSunMoved(cacheEntry, camera, viewport, edge, clipmap.levelBias, maps)
   updateEntry(cacheEntry, light, firstLevel, moved, keepsNothing, config.useCover)
 
-  const clipmap = fillClipmap(cacheEntry, light, lightDirection, origin, firstLevel, levelBias)
+  fillClipmap(clipmap, light, lightDirection, origin, firstLevel)
   buildLevels(
     clipmap,
     cacheEntry,
