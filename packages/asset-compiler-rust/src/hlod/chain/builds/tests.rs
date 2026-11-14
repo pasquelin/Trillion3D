@@ -201,7 +201,11 @@ fn a_moving_object_stands_in_its_actors_on_a_row_following_its_node() {
     let float = |at: usize| f64::from_le_bytes(payload[at..at + 8].try_into().expect("a float"));
     let words = |row: usize| [0, 4, 8, 12].map(|k| word(row * ROW_BYTES + k));
     assert_eq!(words(0), [9, u32::MAX, u32::MAX, 0], "the still one");
-    assert_eq!(words(1), [0, u32::MAX, 3, 1], "the moving one: its node, drawn from it");
+    assert_eq!(
+        words(1),
+        [0, u32::MAX, 3, 1],
+        "the moving one: its node, drawn from it"
+    );
     // Each matrix after the four words: the still one's world, the moving one's pose under its node.
     assert_eq!(float(16 + 12 * 8), 5.0);
     assert_eq!(float(ROW_BYTES + 16 + 13 * 8), 2.0);
