@@ -3,7 +3,7 @@
 // at the ticks it is given, a held frame waiting for the next of them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { broken, even, judge, shownLate, unreadRise } from './paceGridRule.fixture.ts'
+import { broken, crossingsOf, even, judge, shownLate, unreadRise } from './paceGridRule.fixture.ts'
 import { display, shotOf } from './paceGridQueue.fixture.ts'
 
 /** Frames begun at every other refresh of 60 Hz, a tick and a tick, then two ticks, apart — 4/3 of
@@ -63,4 +63,27 @@ test('rule (e) excuses the images a drift shows late before the pace read its ri
   assert.equal(driftChanges([61, 62, 63, 64], 64), 2, 'a fourth: none excused')
   assert.equal(driftChanges([61, 65], 64), 2, 'one begun after the rise was read counts')
   assert.equal(driftChanges([61], Infinity), 2, 'a rise never read excuses none')
+})
+
+/** The grid's drift of 20 ms ±20 % from 8 s, behind a lead of `lead` ms, an image at every refresh
+ *  of 60 Hz begun before `to` ms: the bounds rule (e) counts it crossing (`crossingsOf`). */
+function driftCrossings(lead: number, to = 28000) {
+  const period = 1000 / 60,
+    costs: { gpu: number; lead: number }[] = []
+  for (let k = 480; k * period < to; k++) {
+    const turn = (2 * Math.PI * (k * period - 8000)) / 20000
+    costs.push({ gpu: 20 * (1 + 0.2 * Math.sin(turn)), lead })
+  }
+  return crossingsOf(costs, period)
+}
+
+test('rule (e) counts the bound two frames in flight cross, the one after a short interval behind the one before: 20 ms drifting ±20 % behind 2 ms at 60 Hz crosses it at 11.03 s and back at 14.98 s, behind no script never', () => {
+  // The lead, two GPU times, the margin and two presents pass 50 ms, three refreshes, at 23.25 ms;
+  // the frame's own bounds, its GPU time and the margin, and with its lead and present, never move.
+  assert.equal(driftCrossings(2, 11000), 0)
+  assert.equal(driftCrossings(2, 11050), 1, 'up')
+  assert.equal(driftCrossings(2, 14950), 1)
+  assert.equal(driftCrossings(2, 15000), 2, 'down')
+  assert.equal(driftCrossings(2), 2)
+  assert.equal(driftCrossings(0), 0, 'two frames behind no script stay within three refreshes')
 })
