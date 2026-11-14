@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
@@ -20,7 +21,7 @@ import {
   wayOf,
   withPerson,
 } from './ragdollBehaviour.fixture.ts'
-import { frames, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
+import { frames, jointOf, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
 
 /** Where the body stands across the world, m: off the origin, so a way read from the origin is no
@@ -65,26 +66,33 @@ test('dragged toward a free crate, its rope is tied to the crate: the crate feel
 })
 
 /** A slow drag's speed, legs a second: a frame's reel of it, a rope tied anew each frame, pulls far
- *  under `pull.force`. How long it is drawn, s: its rope first straightens the arm it lies with —
- *  some 0.37 m of the hand's way before the body follows, 4 s at that speed —, then draws the body. */
+ *  under `pull.force`; and how long it is drawn, s. */
 const SLOW = 0.1
 const DRAWN = 8
 
-/** The humanoid of row `dragged` drawn at `SLOW` toward a node no body carries `AHEAD` before it —
- *  `jiggled`, moved a millimetre across its line each frame, so the page writes the drag again —:
- *  how far its pelvis came toward it over `DRAWN` s, m. */
+/** The humanoid of row `dragged` drawn at `SLOW` toward a node no body carries, `AHEAD` past its
+ *  right hand along its arm as it lies — from its shoulder through its hand, across the ground: its
+ *  rope swings no arm round before it draws the body, wherever its lying put the arm —, `jiggled`,
+ *  moved a millimetre across that line each frame, so the page writes the drag again: how far its
+ *  pelvis came along that line over `DRAWN` s, m. */
 async function drawnIn(jiggled: boolean) {
   const { world, ragdoll } = await staged(ragdollBehaviour('dragged'))
+  const hand = ragdoll.part('hand', 1)
+  const shoulder = jointOf(ragdoll, ragdoll.part('upperArm', 1).index),
+    at = centreOf(ragdoll, hand.index)
+  const way = new Vector3(at.x - shoulder.x, 0, at.z - shoulder.z).normalize()
+  const end = new Vector3(at.x + way.x * AHEAD, 0.5, at.z + way.z * AHEAD)
   const node = new Object3D()
-  node.position.set(0, 0.5, -AHEAD)
+  node.position.copy(end)
   world.scene.add(node)
-  const from = centreOf(ragdoll, 0).z
-  ragdoll.act('drag', { object: node, part: ragdoll.part('hand', 1), value: SLOW })
+  const from = centreOf(ragdoll, 0).dot(way)
+  ragdoll.act('drag', { object: node, part: hand, value: SLOW })
   for (let f = 0; f < frames(DRAWN); f++) {
-    if (jiggled) node.position.x = f % 2 ? 0.001 : -0.001
+    const side = jiggled ? (f % 2 ? 0.001 : -0.001) : 0
+    node.position.set(end.x - way.z * side, end.y, end.z + way.x * side)
     world.run(1)
   }
-  return from - centreOf(ragdoll, 0).z
+  return centreOf(ragdoll, 0).dot(way) - from
 }
 
 test('a drag toward what no body carries, written again each frame as that moves, keeps what it reeled in: it draws the body as one written once does', async () => {
