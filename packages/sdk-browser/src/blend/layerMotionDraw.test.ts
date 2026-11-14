@@ -72,8 +72,7 @@ test('a draw whose translucency the temporal pass does not read draws no motion'
 // still image —, and the image after a still one follows the layers as any other.
 test('the view alone is written, once an image that draws the pass, nothing per item: both view-projections anchored at the eye, the grid the image draws at, the eye', () => {
   const { image, rt } = layerMotionScene([layerAt(-1), layerAt(1)])
-  const camera = rt.run.gate.cam as { eye: number[]; viewProjection: Float64Array }
-  camera.eye = [2, 0, 0]
+  rt.run.gate.cam.eye = new Float64Array([2, 0, 0])
   const moving = image()
   assert.deepEqual(moving.written, [192], 'one write of the view, no table')
   const view = moving.view!
