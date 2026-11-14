@@ -44,7 +44,7 @@ import {
   rayTracedAoStage,
   rayTracedMethod,
 } from './rayTraced/rayTracedAoMethod.ts'
-import { aoViewBytes, ensureAoView, type AoView, type AoViewSpec } from './view.ts'
+import { aoTextureNamed, aoViewBytes, ensureAoView, type AoView, type AoViewSpec } from './view.ts'
 
 /** What the mode of an image is decided from (`ambientOcclusionMode`), refilled each image: the ray-traced method counts only where its scene trace is there. */
 const modeInput = { enabled: false, withScreenProbes: false, rayTraced: { wanted: false } }
@@ -282,7 +282,7 @@ export function encodeAmbientOcclusion(
   state.denoised =
     !!traced && denoiseRayTracedAo(rt, encoder, cam, settings.rayTraced, state.output)
   // The strands darken the surfaces about them (`hairSkyAO`): the occlusion the lighting reads is the least of the two.
-  const drawn = view.spec.textures.find(({ name }) => name === 'ao')
+  const drawn = aoTextureNamed(view.spec, 'ao')
   if (drawn && state.output)
     state.output =
       encodeHairSkyAo(rt, inputs.device, encoder, state.output, drawn.size, inputs.normals) ??
