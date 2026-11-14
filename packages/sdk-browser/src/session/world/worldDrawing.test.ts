@@ -75,6 +75,7 @@ test('a page left hidden while its world does not draw gives the session back af
   world.drawing = false
   await world.awaitPages()
   const session = runtime.explorer
+  assert.ok(session, 'a session opened on the page')
   t.mock.timers.enable({ apis: ['setTimeout'] })
   page.show('hidden')
   t.mock.timers.tick(HIDDEN_RELEASE_MS - 1)
