@@ -14,8 +14,10 @@
  * (`waitsOnFailed`). A cell may turn visible once the actors in it — its children's, and those in a
  * child shown along — are warmed up, and invisible once its own actor — drawn then, its parent
  * visible, or none, the actor always loaded — is resident and warmed up: one whose hold failed for
- * good (`failedOut`) stays shown while its parent is visible. A top whose actor failed stays shown,
- * its children's actors drawn, never its own unread one over the world.
+ * good (`failedOut`) stays shown while its parent is visible, and hides with it, in the image its
+ * parent's actor takes over — what it draws held no longer than its parent shows, its hold let go
+ * with its parent's actors. A top whose actor failed stays shown, its children's actors drawn, never
+ * its own unread one over the world.
  *
  * Cost: O(children of the cell) per question, and of each child shown along.
  */
@@ -99,7 +101,8 @@ export function createCellReadiness(state: ReadyState) {
     /** Whether cell `cell` at `base` may turn invisible: its own actor, drawn once it hides — its
      *  parent visible, or none, the actor always loaded —, resident and warmed up. One that stands
      *  for nothing waits for nothing; one not resident — on its way, or its hold failed for good —
-     *  keeps the cell shown, what it draws drawn until a resident actor replaces it. */
+     *  keeps the cell shown, what it draws drawn until a resident actor replaces it: its own, or,
+     *  its hold failed, its parent's, the cell hiding with its parent. */
     warmedOut(base: number, cell: number) {
       const up = parent[cell]
       if (!stands(cell) || (up >= 0 && !visible[base + up])) return true

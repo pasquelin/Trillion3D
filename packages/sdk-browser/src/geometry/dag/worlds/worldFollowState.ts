@@ -164,10 +164,16 @@ function parentPending(s: Follow, base: number, cell: number) {
 }
 
 /** Whether a child of cell `cell` at `base` is visible and wished no more: it hides first, what
- *  it draws drawn until then. */
+ *  it draws drawn until then — but one whose actor failed, which hides with it, its area drawn by
+ *  the cell's actor in the same image (`worldReady.ts` `failedOut`). */
 function childLeaving(s: Follow, base: number, cell: number) {
   for (const child of s.below[cell])
-    if (s.visible[base + child] === 1 && !wishedAt(s, base + child)) return true
+    if (
+      s.visible[base + child] === 1 &&
+      !wishedAt(s, base + child) &&
+      !s.ready.failedOut(base, child)
+    )
+      return true
   return false
 }
 
