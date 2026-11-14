@@ -52,7 +52,8 @@ export function createCellView(
    *  in the world's frame: where it stands in the cells' frame (`eye`, `axis`, `heading` — the way
    *  it heads on the ground — and `velocity`, metres per second), the reach of its grids there,
    *  the rung its view asks, the way it heads in the world's frame (`aim`), the `moves` that
-   *  made the last plan stale, and the root's `world` the cells' frame is read through. */
+   *  made the last plan stale, the root's `world` the cells' frame is read through, and whether
+   *  the camera was put there since the last frame (`jumped`, `sourceVelocity.ts`). */
   const view = (
     eye: ArrayLike<number>,
     axis?: ArrayLike<number>,
@@ -65,12 +66,14 @@ export function createCellView(
     const local = inCellFrame(world, eye, placedReach(partition.hlod.grids, source, pulls), axis)
     boxes.refresh()
     const rung = rungOf(heldSide(local.reach, partition.cube, boxes.stretch), partition.cube)
+    const average = velocity.update(eye, time)
     return {
       ...local,
       rung,
       aim,
       heading: directionInCellFrame(world, aim, heading),
-      velocity: vectorInCellFrame(world, velocity.update(eye, time), moving),
+      velocity: vectorInCellFrame(world, average, moving),
+      jumped: velocity.jumped,
       moves: worldMoves + boxes.moves,
       world,
     }
