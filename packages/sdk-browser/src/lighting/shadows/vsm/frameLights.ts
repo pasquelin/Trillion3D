@@ -49,9 +49,13 @@ const lightIds = frameRecord({
 })
 // The local lights' input and views, rewritten for each light: the setup keeps neither. One input a
 // kind, each holding what its kind's maps are cut by — the last light's axes, the last camera's
-// view, until a session's close.
+// view, until a session's close —, its source's sizes numbers in every kind's: a size one input
+// held as a number and another as none would box at each read of it.
 const localViews: ReturnType<typeof vsmLocalViewData>[] = frameRecord([])
-const common = { id: '', position: [] as ArrayLike<number>, range: 0, movable: false }
+const common = {
+  ...{ id: '', position: [] as ArrayLike<number>, range: 0, movable: false },
+  ...{ sourceRadius: 0, softSourceRadius: 0, sourceLength: 0 },
+}
 const pointInput = frameRecord({ ...common, kind: 'point' as const })
 const axis = [] as ArrayLike<number>
 const spotInput = frameRecord({
@@ -144,9 +148,9 @@ function localInputOf(light: SceneLight): VsmLocalLightInput {
   input.position = light.position!
   input.range = light.range!
   input.movable = mobilityOf(light) === 'movable'
-  input.sourceRadius = light.emitterRadius
-  input.softSourceRadius = light.emitterSoftRadius
-  input.sourceLength = light.emitterLength
+  input.sourceRadius = light.emitterRadius ?? 0
+  input.softSourceRadius = light.emitterSoftRadius ?? 0
+  input.sourceLength = light.emitterLength ?? 0
   if (input.kind === 'spot') {
     input.direction = light.direction!
     spotConesInto(light, cones)
