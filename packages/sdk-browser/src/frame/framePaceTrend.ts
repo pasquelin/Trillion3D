@@ -150,10 +150,11 @@ function line(k: number) {
  * `reading` carried by the rise `trend` to the last frame begun before the next cost is known —
  * the newest filed, the longest time between two and `delay` refreshes of `law.period` ms, from a
  * frame's begin to its cost filed —, into `out`: the GPU time's high raised by the slope from when
- * it was filed, its mean from when they were, as far as the high, the work that mean at least. The
- * costs filed half a second apart while a drift adds a millisecond in that time, the schedule kept
- * on the reading as it is would show the frames begun before the next its images late. No rise
- * reads it as it is. The refresh read in place: a frame passes no fractional number.
+ * it was filed, its mean from when they were, as far as the high, the work that mean at least; what
+ * the device runs beside the images as read (`Reading.untimed`, `Reading.between`). The costs filed
+ * half a second apart while a drift adds a millisecond in that time, the schedule kept on the
+ * reading as it is would show the frames begun before the next its images late. No rise reads it as
+ * it is. The refresh read in place: a frame passes no fractional number.
  */
 export function carry(
   costs: Ring,
@@ -173,5 +174,6 @@ export function carry(
   out.gpuAt = reading.gpuAt
   out.gpuHighAt = reading.gpuHighAt
   out.untimed = reading.untimed
+  out.between = reading.between
   return out
 }
