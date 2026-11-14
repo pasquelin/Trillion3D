@@ -96,10 +96,34 @@ struct SpPreBlurred{light:vec3f,rough:vec3f,back:vec3f,deviation:vec3f,roughDevi
 fn spPreWeight(pre:SpPreBlurred)->f32{return max(min(pre.count,SP_PRE_STANDS*spYoungSettled()),1.0);}
 `
 
+/** A pre-blur's tap, read from the workgroup's tile of occlusion cells where it lies in it (`spPreTap`). */
+const SP_PRE_TAP = `/** The tap \`q\` of a pre-blur: whether it is a lit surface and of which kind, its point and normal, and, where the workgroup's tile of
+ *  occlusion cells holds it (\`held\`: \`cells\` says the tile was filled, \`origin\` is its first cell, \`spCellOrigin\`), the word of its
+ *  occlusion texel. A cell held is the tap's occlusion texel at any reduction, and at the image's size the tap's own pixel too
+ *  (\`spOcclusionPixel\`): its surface is read from the tile there, the same numbers bit for bit, where each tap read three textures and
+ *  unprojected its point; downsampled, a cell stands for one pixel of its block, and the tap's own surface is read. */
+struct SpPreTap{lit:bool,foliage:bool,P:vec3f,N:vec3f,word:u32,held:bool,}
+fn spPreTap(q:vec2i,origin:vec2i,cells:bool)->SpPreTap{
+ let cell=q/vec2i(i32(SP_OCCLUSION_DOWNSAMPLE))-origin;
+ var tap=SpPreTap(false,false,vec3f(0.0),vec3f(0.0),0u,cells&&all(cell>=vec2i(0))&&all(cell<vec2i(SP_TILE_SIDE)));
+ if(tap.held){
+  let c=spCellAt(cell);
+  tap=SpPreTap(c.lit,c.foliage,c.P,c.N,c.word,true);
+ }
+ if(!tap.held||SP_OCCLUSION_DOWNSAMPLE>1u){
+  let other=spSurfaceAt(vec2u(q));
+  tap.lit=other.lit;
+  tap.foliage=other.foliage;
+  tap.P=other.P;
+  tap.N=other.N;
+ }
+ return tap;
+}`
+
 /** The pre-blur round a pixel (`SP_PRE_BLUR`), reading the integration's texels at its reduction
  *  `integrate`. */
 const spPreBlurFn = (integrate: number) =>
-  `fn spPreBlur(at:vec2i,s:SpSurface,own:SpFresh,ownOcclusion:vec4f,occluded:bool,stop:vec2f,radius:f32,taps:u32,turn:f32)->SpPreBlurred{
+  `fn spPreBlur(at:vec2i,s:SpSurface,own:SpFresh,ownOcclusion:vec4f,occluded:bool,stop:vec2f,radius:f32,taps:u32,turn:f32,cells:bool)->SpPreBlurred{
  var light=own.light.rgb;
  var light2=light*light;
  var rough=own.rough;
@@ -110,16 +134,18 @@ const spPreBlurFn = (integrate: number) =>
  var sum=1.0;
  var squares=1.0;
  let depth=spDepthOf(s.P);
+ let origin=spCellOrigin(vec2u(at));
  for(var k=0u;k<taps;k++){
   let a=6.2831853*(f32(k)*0.618034+turn);
   let q=clamp(at+vec2i(round(vec2f(cos(a),sin(a))*radius*sqrt((f32(k)+0.5)/f32(taps)))),vec2i(0),vec2i(sp.size.xy)-vec2i(1));
   if(all(q==at)){continue;}
-  let other=spSurfaceAt(vec2u(q));
+  let other=spPreTap(q,origin,cells);
   if(!other.lit||other.foliage!=s.foliage){continue;}
   var w=edgeWeight(SP_PLANE_SCALE,abs(dot(other.P-s.P,s.N))/depth,1.0-saturate(fastAcos(saturate(dot(other.N,s.N)))));
   var o=vec4f(0.0);
   if(occluded){
-   o=spOcclusionTexel(q/vec2i(i32(SP_OCCLUSION_DOWNSAMPLE)));
+   if(other.held){o=spOcclusionOfWord(other.word);}
+   else{o=spOcclusionTexel(q/vec2i(i32(SP_OCCLUSION_DOWNSAMPLE)));}
    // The pixel's own side of an occluder's edge: a neighbour whose occlusion lies off the pixel's neighbourhood weighs as it lies off.
    if(stop.y>0.0){
     let apart=(o.w-stop.x)/stop.y;
@@ -148,7 +174,8 @@ const spPreBlurFn = (integrate: number) =>
 
 /** THE PRE-BLUR of the fresh light and occlusion near what moves (`spPreBlur`): the light, rough specular and back the integration left
  *  the pixel (`own`, weighing one) and its occlusion (`ownOcclusion`, where `occluded`), and those of `taps` pixels round it on a spiral of
- *  radius `radius` turned by the pixel's noise of the image (`turn`; their occlusion texel the pixel's cell's), each pixel weighed by how
+ *  radius `radius` turned by the pixel's noise of the image (`turn`; their occlusion texel the pixel's cell's; each read from the workgroup's
+ *  tile of occlusion cells where `cells` says it was filled and the tap lies in it, `spPreTap`), each pixel weighed by how
  *  far it lies on the pixel's surface `s` (the occlusion's neighbourhood's edge weight: its distance to the pixel's plane over the depth,
  *  its normal's angle) and, where `stop` holds a deviation, by how far its occlusion's amount lies from the stop's mean in that deviation
  *  (a bell, either way: the pixel's own side of an occluder's edge); another kind, no lit surface, a weight under `SP_OCCLUSION_MIN_WEIGHT`,
@@ -158,7 +185,8 @@ const spPreBlurFn = (integrate: number) =>
  *  box and kept a soft lobe of it); and the value's where the history is cut or none is held, sixteen over a wider disc. One image's draw of a probe or its
  *  probes' noise is a ninth of itself in the first, a seventeenth in the second: where the raw short history showed as blotches a probe
  *  tile wide and the history kept at a half showed the wheels' earlier places. */
-const SP_PRE_BLUR = (integrate: number) => SP_PRE_BLUR_TERMS + spPreBlurFn(integrate)
+const SP_PRE_BLUR = (integrate: number) =>
+  [SP_PRE_BLUR_TERMS, SP_PRE_TAP, spPreBlurFn(integrate)].join('\n')
 
 /** What the integration left of a pixel at its texel \`texel\` (\`spFreshOf\`), the four words of its one texel (\`SCREEN_PROBE_FORMATS.integrated\`,
  *  at `integrated` of group 0; the offsets of a downsampled integration at `offsets`): its light, then the share of it that moves and the relative deviation of the four probes it read (\`noise\`) as half floats, then its rough
