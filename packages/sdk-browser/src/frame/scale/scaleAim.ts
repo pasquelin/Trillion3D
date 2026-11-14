@@ -39,10 +39,9 @@ export const slowestOf = (r: { period: number }) =>
  *  beside the image (`beside`), which no scale shortens; the interval the newest images need at the
  *  scale's floor, the middle of them (`needMs`, NaN unread), how far the high one passes it
  *  (`swayMs`), how many were read (`count`) and the scratch they are sorted in (`needs`, its length
- *  the most read), as `weighCosts` reads them; the display's refresh; the share of an interval the
- *  fit targets (`fit`: its headrooms), which the default fraction's guard is judged on
- *  (`scaleTick.ts` `guardFrame`) — the aim takes no share of it, its sway is its margin —; the aim
- *  in force, refreshes. Fields: a GPU time boxes no number. */
+ *  the most read), as `weighCosts` reads them — or the default fraction's guard its own
+ *  (`scaleGuard.ts` `aimGuard`) —; the display's refresh; the aim in force, refreshes. No share of
+ *  an interval is taken off: the sway is the margin. Fields: a GPU time boxes no number. */
 export const createAimReading = () => ({
   exponent: 2,
   beside: 0,
@@ -51,10 +50,13 @@ export const createAimReading = () => ({
   count: 0,
   needs: new Float64Array(AIM_SAMPLES),
   period: Number.NaN,
-  fit: 1,
   aim: 1,
 })
 export type AimReading = ReturnType<typeof createAimReading>
+
+/** The sway a reading's need is judged with, ms: what it read, the timer's grain at the least
+ *  (`LEAST_SWAY_MS`). */
+export const aimSway = (r: Pick<AimReading, 'swayMs'>) => Math.max(r.swayMs, LEAST_SWAY_MS)
 
 /**
  * The aim after the reading `r`, whole refreshes — a page's frame cap apart: the budget and the
@@ -78,7 +80,7 @@ export type AimReading = ReturnType<typeof createAimReading>
 export function aimAfter(r: AimReading) {
   const most = slowestOf(r),
     ms = r.needMs,
-    sway = Math.max(r.swayMs, LEAST_SWAY_MS)
+    sway = aimSway(r)
   if (!(ms >= 0)) return clamp(r.aim, 1, most)
   const holds = Math.min(most, Math.max(1, Math.ceil((ms + sway - ROUNDING_MS) / r.period)))
   if (holds >= r.aim) return holds
