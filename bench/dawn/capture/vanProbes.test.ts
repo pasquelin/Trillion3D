@@ -59,8 +59,8 @@ test("a probe's normal word unfolds to its normal, on either half of the octahed
 
 /** The words of a window of two probes, two rays and two gather texels a side: the second probe
  *  on the face, two of its rays white and two black, two marked moving, its first march meeting
- *  instance 2100 at 12.5 cm, its light faded to nothing; then the face pixel's texels and the
- *  parameters. */
+ *  instance 2100 at 12.5 cm, the cards' light there one, faded to nothing; then the face pixel's
+ *  texels and the parameters. */
 function windowWords() {
   const window = probeWindow({ ...GEOMETRY, tilesX: 2, tilesY: 1 }, SIDES, [17, 3], 1)
   const size = blockWords(window)
@@ -97,8 +97,8 @@ test("a probe's block reads back where the kernel writes it: record, rays, gathe
   assert.deepEqual(probe.pixel, [18, 4])
   assert.deepEqual(probe.rays, { light: [0.5, 0.5, 0.5], black: 0.5, moving: 0.5, end: 2 })
   close([...probe.gather.light, probe.gather.code], [0.2, 0.4, 0.6, 10], 1e-6)
-  assert.deepEqual(probe.marches[0], { hit: 12.5, instance: 2100, weight: 1, fade: 0 })
-  assert.deepEqual(probe.marches[1], { hit: -2, instance: NONE, weight: -1, fade: -1 })
+  assert.deepEqual(probe.marches[0], { hit: 12.5, instance: 2100, light: 1, fade: 0 })
+  assert.deepEqual(probe.marches[1], { hit: -2, instance: NONE, light: -1, fade: -1 })
 })
 
 test("the face pixel's texels: an estimate of the integration, the history, the parameters", () => {
@@ -136,7 +136,8 @@ test('the lines: the parameters, a row a probe off the face, its marches, the fa
   assert.match(probe, / 0\.500 +0\.50 +0\.50 +2\.0 +0\.372 +1\.000 /)
   assert.match(probe, /1\/1\/1 \[2100\]$/)
   const marches = lines.find((l) => l.includes('marches of'))!
-  assert.match(marches, /\(1,0\).*: N 12\.5\/2100\/1\.00\/0\.00; 30°0 -;/)
+  assert.match(marches, /\(1,0\) at \(-?0\.0, -?0\.0, 5\.0\) cm off the face,/)
+  assert.match(marches, /unfaded\/fade: N 12\.5\/2100\/1\.000\/0\.00; 30°0 -;/)
   const [integrated, history] = lines.slice(-2)
   assert.match(
     integrated,

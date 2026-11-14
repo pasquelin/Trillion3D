@@ -100,8 +100,8 @@ export function probeBlocks(words: Uint32Array, window: ProbeWindow) {
       rows.reduce((sum, row) => sum + row[k], 0) / Math.max(rows.length, 1)
     const marches = Array.from({ length: PROBE_DIRECTIONS }, (_, k) => {
       const m = 8 + 2 * T * T + 4 * G * G + 4 * k
-      const [hit, weight, fade] = [m, m + 2, m + 3].map((j) => f32(at(j)))
-      return { hit, instance: at(m + 1), weight, fade }
+      const [hit, light, fade] = [m, m + 2, m + 3].map((j) => f32(at(j)))
+      return { hit, instance: at(m + 1), light, fade }
     })
     const share = (test: (ray: (typeof rays)[number]) => boolean) =>
       rays.filter(test).length / Math.max(rays.length, 1)
@@ -178,11 +178,13 @@ const HEADS = [
   ...['moving', 'end m', 'gather', 'plane w', `marches <${NEAR_CM} cm/hits/faded`],
 ]
 
-/** A march as the line of the nearest probe says it: its hit, centimetres, instance, weight and fade. */
+/** A march as a probe's line says it: its hit, centimetres, the instance, the luminance of the cards' light there before the
+ *  fade (`-` where they give none) and the fade. */
 const marchWord = (m: ProbeBlock['marches'][number]) => {
   if (m.hit < 0) return '-'
   const instance = m.instance === NONE ? '-' : m.instance
-  return `${m.hit.toFixed(1)}/${instance}/${m.weight.toFixed(2)}/${m.fade.toFixed(2)}`
+  const light = m.light < 0 ? '-' : m.light.toFixed(3)
+  return `${m.hit.toFixed(1)}/${instance}/${light}/${m.fade.toFixed(2)}`
 }
 
 /** The lines of a read of the screen probes: the parameters, a row a probe of the window (the four
@@ -215,11 +217,11 @@ export function probeLines(
       ` (${canvas}), depth ${face.depth.toFixed(2)} m`,
     row(COLUMNS, HEADS),
   ]
+  const offFace = (b: ProbeBlock) => b.P.map((v, k) => (v - face.point[k]) * 100)
+  const relative = (b: ProbeBlock) => (dot(offFace(b), face.normal) / 100 / face.depth) ** 2
+  const plane = (b: ProbeBlock) => (b.depth > 0 ? 2 ** (p('weights', 0) * relative(b)) : 0)
   for (const b of blocks) {
-    const off = dot(
-      b.P.map((v, k) => v - face.point[k]),
-      face.normal,
-    )
+    const off = dot(offFace(b), face.normal) / 100
     const hits = b.marches.filter((m) => m.hit >= 0)
     const instances = [...new Set(hits.map((m) => m.instance).filter((i) => i !== NONE))]
     const counts = [hits.filter((m) => m.hit < NEAR_CM).length, hits.length]
@@ -238,17 +240,21 @@ export function probeLines(
         b.rays.moving.toFixed(2),
         b.rays.end.toFixed(1),
         luminance(b.gather.light).toFixed(3),
-        (2 ** (p('weights', 0) * (off / face.depth) ** 2)).toFixed(3),
+        plane(b).toFixed(3),
         `${counts.join('/')} [${instances.join(' ')}]`,
       ]),
     )
   }
+  // The marches of the corners the face pixel weighs (`*`, a plane weight above none), else of the probe nearest it; each with
+  // its point from the face's, centimetres.
   const away = (b: ProbeBlock) => Math.hypot(b.pixel[0] - px, b.pixel[1] - py)
-  const nearest = [...blocks].sort((a, b) => away(a) - away(b))[0]
-  if (nearest)
+  const weighed = blocks.filter((b) => corner(b.tile) && plane(b) > 0)
+  const nearest = [...blocks].sort((a, b) => away(a) - away(b)).slice(0, 1)
+  for (const b of weighed.length ? weighed : nearest)
     lines.push(
-      `${PREFIX} marches of (${nearest.tile.join(',')}), hit cm/instance/weight/fade: ` +
-        nearest.marches.map((m, k) => `${DIRECTION_NAMES[k]} ${marchWord(m)}`).join('; '),
+      `${PREFIX} marches of (${b.tile.join(',')}) at ${fixed(offFace(b), 1)} cm off the face,` +
+        ` hit cm/instance/cards' light unfaded/fade: ` +
+        b.marches.map((m, k) => `${DIRECTION_NAMES[k]} ${marchWord(m)}`).join('; '),
     )
   const centre = texels.integrated[4]
   const state = centre.noise < 0 ? ' (estimated)' : centre.read ? '' : ' (read nothing)'

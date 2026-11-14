@@ -1,8 +1,8 @@
 // The screen probes round the van's face (`vanPose.ts`, #1598): for the uniform probes of a window
 // of tiles about the pixel (e) puts the face on, what the image left of each — its record, its pixel,
 // its share of moving rays, its rays' light and ends, its gathered radiance — and, from its own point
-// and normal, thirteen marches through the field and the cards as the scene stage marches (`spMarch`,
-// `scGlobalTaken`); then the integration's and the history's texels about the face pixel, and the
+// and normal, thirteen marches through the field and the cards as the scene stage marches (`spMarch`:
+// each hit's instance, the cards' light there unfaded and the stage's fade); then the integration's and the history's texels about the face pixel, and the
 // parameters. One kernel a probe over the view's own resources (`vanProbesReport.ts` says them).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
@@ -112,10 +112,12 @@ fn vanBlock()->u32{
   let marched=gdfTraceRay(origin,d,begin*100.0,${REACH}.0,1.0,true,false,vec2u(0u),0.0);
   ${f('m', 'marched.hitTime')}
   if(marched.hitTime<0.0){continue;}
-  let taken=scGlobalTaken(origin,d,marched,0.01,true,-1.0,false);
+  let taken=scGlobalTaken(origin,d,marched,0.01,false,-1.0,false);
+  let lit=scEvaluate(taken.taken,vec2u(0u),false);
+  let voxel=gdfView.centerExtent[marched.clipmap].w*gdfView.texel;
   vanOut[m+1u]=taken.instance;
-  ${f('m+2u', 'taken.taken.weightSum')}
-  ${f('m+3u', 'taken.factor')}
+  ${f('m+2u', 'select(-1.0,dot(lit.radiance,vec3f(0.2126,0.7152,0.0722)),lit.valid)')}
+  ${f('m+3u', 'smoothstep(1.5*voxel,2.0*voxel,marched.hitTime)')}
  }
  if(p!=0u){return;}
  let tail=w*vanWindow.tiles.w*vanBlock();
