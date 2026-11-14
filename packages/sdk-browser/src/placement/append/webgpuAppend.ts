@@ -58,6 +58,7 @@ import { askedUnder } from '../../geometry/dag/asking.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
 import { forgetLandingAsk, joiningOf, sourcePrimitive } from './classMoves.ts'
+import { letRefusedPagesGo } from './webgpuRelease.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -88,9 +89,13 @@ type JoinWatch = {
 
 /** `refusal`, said of a join whose records the catalogue took (`growCatalogue`): they leave it for
  *  good (`leaveCatalogue`), the census counting out what they wore — counted in, they would hold
- *  their classes for the session's life. */
+ *  their classes for the session's life —, and the pages they brought leave the cover, its list,
+ *  the pool and the streamer's catalogue as a released source's do (`letRefusedPagesGo`). */
 function leftRefused(rt: WebgpuPagesRuntime, into: Collected, refusal: string) {
+  // Read before they name no source.
+  const source = into.allPages[0]?.drawSource
   leaveCatalogue(rt, into.allPages)
+  letRefusedPagesGo(rt, into.roots, source)
   return refusal
 }
 
