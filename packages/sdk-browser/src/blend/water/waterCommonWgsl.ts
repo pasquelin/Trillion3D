@@ -24,7 +24,7 @@ export const WATER_COMMON_WGSL = wgslBlock(
 @group(${WATER_GROUP}) @binding(${WATER_BINDINGS.mask}) var waterMask:texture_2d<f32>;
 @group(${WATER_GROUP}) @binding(${WATER_BINDINGS.point}) var waterPoint:sampler;
 @group(${WATER_GROUP}) @binding(${WATER_BINDINGS.normals}) var waterNormals:texture_2d<f32>;
-@group(${WATER_GROUP}) @binding(${WATER_BINDINGS.specular}) var waterSpecular:texture_2d<u32>;
+@group(${WATER_GROUP}) @binding(${WATER_BINDINGS.specular}) var waterSpecular:texture_2d<f32>;
 @group(${WATER_GROUP}) @binding(${WATER_BINDINGS.waterDepth}) var waterDepthTexture:texture_depth_2d;
 @group(${WATER_GROUP}) @binding(${WATER_BINDINGS.sun}) var waterSun:texture_2d<f32>;
 struct WaterBehind{depth:f32,weights:vec4f,mask:vec4f,}
