@@ -117,12 +117,26 @@ function treesOf(roots: readonly TracedRoot[]): readonly RuntimeTree[] {
   }))
 }
 
+/** What `hasRayTracing` read of a list of the cut's roots: how many of them, and whether one places a tree. A list is only
+ *  appended to (`webgpuGrownCut.ts`) or made anew (`layout.ts`), and a root's tree is its own from its making: the roots read are
+ *  never walked again — a session asked at each image (a quiet view's path tracer, the cache's lighting) walked every root each time. */
+const rootsRead = new WeakMap<readonly TracedRoot[], { read: number; places: boolean }>()
+
+/** Whether one of `roots` places a run-time primitive with a tree, reading only the roots appended since the list was last read. */
+function rootsPlaceTree(roots: readonly TracedRoot[]) {
+  let known = rootsRead.get(roots)
+  if (!known) rootsRead.set(roots, (known = { read: 0, places: false }))
+  for (; !known.places && known.read < roots.length; known.read++)
+    known.places = placesTree(roots[known.read])
+  return known.places
+}
+
 /** Whether the scene has acceleration structures, read yet or not. */
 export const hasRayTracing = ({
   context,
   layout,
 }: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
-  !!context.rayTracingFile || (layout.selectionRoots as readonly TracedRoot[]).some(placesTree)
+  !!context.rayTracingFile || rootsPlaceTree(layout.selectionRoots as readonly TracedRoot[])
 
 /** The structure the rays of `rt` are cast through (see above): none for a scene with neither, and none while its file is not read, the
  *  run-time trees waiting for it, so that no trace is made to be thrown away when it lands. */
