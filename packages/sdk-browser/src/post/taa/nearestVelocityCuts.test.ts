@@ -27,7 +27,11 @@ test('every nearest velocity program carries its cuts in the order its threads r
 
 test('the scatter is the plain program’s last step, the fused one’s flattening comes after it', () => {
   const after = (code: string, cut: string) => code.slice(code.indexOf(`// @cut ${cut} `))
-  assert.match(after(velocityShader(), 'marks'), /^[^\n]*\n\s*scatterOccluder\([^\n]*\n\}\s*$/)
+  // The scatter, then the occluders' window given to the buffer (`flushOccluders`).
+  assert.match(
+    after(velocityShader(), 'marks'),
+    /^[^\n]*\n\s*if\(valid\)\{scatterOccluder\([^\n]*\n\s*flushOccluders\(lane\);\n\}\s*$/,
+  )
   const fused = velocityShader({ directions: 1, flat: 'packed' })
   assert.match(after(fused, 'marks'), /^[^\n]*\n\s*if\(valid\)\{scatterOccluder\(/)
   assert.match(after(fused, 'scatter'), /^[^\n]*\n\s*var blurMotion=nearest\.xy;/)
