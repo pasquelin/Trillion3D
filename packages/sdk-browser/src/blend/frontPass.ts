@@ -221,7 +221,7 @@ type FrontRunsWith = {
 /**
  * @internal The front pass's render passes over the layer `front`, the first into `descriptor` (`FrontLayer.begin`): one where the device
  * holds the layer's targets in one. Where it draws the lit layer in two (`set.base`, chosen once with the stages, `frontStage.ts`),
- * the base colour's after it (`FrontLayer.basePass`), over the same runs in the same order — the same fragment kept at each pixel,
+ * the base colour's after it (`FrontLayer.basePass()`), over the same runs in the same order — the same fragment kept at each pixel,
  * the same image —, said once a session (`front-layer-split`).
  */
 export function encodeFrontRuns(
@@ -236,7 +236,8 @@ export function encodeFrontRuns(
   const { base } = runs.set
   if (!base) return
   sayFrontSplit(rt, device)
-  drawFrontRuns(rt, device, encoder.beginRenderPass(front.basePass), runs, base, runs.cutSet?.base)
+  const second = encoder.beginRenderPass(front.basePass())
+  drawFrontRuns(rt, device, second, runs, base, runs.cutSet?.base)
 }
 
 /** The runs drawn into `pass` through `set`, the water's apart through `cutSet` where the programs cut its surface, on the items
