@@ -19,7 +19,10 @@ import {
 import type { SunCascades } from '../../../../../sdk-core/src/contracts/sunCascades.ts'
 import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
 import { multiplyMatrix4, transposeMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { forwardOrthographicProjection } from '../../../../../math/src/projection/forwardZ.ts'
+import {
+  forwardOrthographicProjection,
+  type ForwardOrthographic,
+} from '../../../../../math/src/projection/forwardZ.ts'
 import {
   length2,
   normalizeVector3OrZero,
@@ -224,7 +227,9 @@ const direction: [number, number, number] = [0, 0, 0],
   entryCell: [number, number] = [0, 0],
   // Where the level before ends its band toward the light, centimetres: 0 before the first level,
   // each level's projection writing its own end over it (`projectLevel`).
-  bandEnd = new Float64Array(1)
+  bandEnd = new Float64Array(1),
+  // A level's projection from metres, written at each level (`projectLevel`).
+  levelBox: ForwardOrthographic = { halfWidth: 0, halfHeight: 0, depthScale: 0, depthOffset: 0 }
 
 /** The clipmap `cacheEntry` keeps, made with it. */
 function heldClipmap(cacheEntry: VsmLightCache) {
@@ -352,13 +357,10 @@ function projectLevel(
     if (config.useCover && config.cullTightly)
       level.dynamicCullNear = 1 - (cullingEnd + zOffset) * zScale
   }
-  const viewToClip = forwardOrthographicProjection(
-    level.viewToClip,
-    halfWidthCm * VSM_UNIT_PER_CM,
-    halfWidthCm * VSM_UNIT_PER_CM,
-    zScale * VSM_CM_PER_UNIT,
-    zOffset * VSM_UNIT_PER_CM,
-  )
+  levelBox.halfWidth = levelBox.halfHeight = halfWidthCm * VSM_UNIT_PER_CM
+  levelBox.depthScale = zScale * VSM_CM_PER_UNIT
+  levelBox.depthOffset = zOffset * VSM_UNIT_PER_CM
+  const viewToClip = forwardOrthographicProjection(level.viewToClip, levelBox)
   viewToClip[14] = 1 - zOffset * zScale
 
   level.dynamicCullFar = FLOAT32_MAX
