@@ -267,9 +267,9 @@ void dropRagdollOf(uint32_t index);
 /// its head guard (`ragdollReflexes.cpp`), and a planted sole swept past what its friction holds
 /// (`ragdollGround.cpp`). Struck by a body (`contacts.cpp`) moving at `striker` m/s into the part
 /// along `impulse` as they met, one too light to move it (`stagger.struck` of `stagger.speed`) is
-/// none, nor is the ground its planted soles stand on, and its reflexes feel `bump.felt` of the
-/// share that body brought (`bump.share`); a blow they answer is written for a ragdoll that asks it
-/// (`EVENT_STRUCK`), naming that body, engine id `by`.
+/// none, and its reflexes feel `bump.felt` of the share that body brought (`bump.share`); a blow
+/// they answer is written for a ragdoll that asks it (`EVENT_STRUCK`), naming that body, engine id
+/// `by`.
 void noteRagdollHit(uint32_t index, JPH::Vec3 impulse, bool struckByBody = false, float striker = 0,
                     uint32_t by = MISS);
 /// Whether slot `index` is a part of a ragdoll whose reflexes run and answer the blows of a body

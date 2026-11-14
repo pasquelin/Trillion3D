@@ -163,14 +163,6 @@ float strikersShare(const Rig &rig, int struck, Vec3 impulse, float striker) {
   return 1 - share * (1 - brought);
 }
 
-/// Whether body `by` (engine id) is the ground a planted sole of `r` stands on (`Leg::ground`).
-bool groundOf(const Reflexes &r, uint32_t by) {
-  BodyID body = world().slots[by & INDEX_MASK].id;
-  for (const Leg &leg : r.legs)
-    if (leg.planted && leg.ground.body == body) return true;
-  return false;
-}
-
 }  // namespace
 
 void countLimbs(Rig &rig) {
@@ -359,10 +351,8 @@ void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody, float strik
   if (!rig || !rig->controller) return;
   Reflexes &r = rig->reflexes;
   int struck = rankOfSlot(*rig, index);
-  // A part torn off is the body's no more (`ragdollTear.cpp`): a blow on it is no hit. What its
-  // planted soles stand on is its ground, moving or not — a deck, a platform that sets off —, as the
-  // static scene is (`contacts.cpp`): a foot set down on it is its footing, never a blow.
-  if (rig->parts[size_t(struck)].torn || (struckByBody && groundOf(r, by))) return;
+  // A part torn off is the body's no more (`ragdollTear.cpp`): a blow on it is no hit.
+  if (rig->parts[size_t(struck)].torn) return;
   // The part struck and every part hanging from it.
   std::vector<RagdollPartState> &parts = rig->parts;
   float mass = 0;
