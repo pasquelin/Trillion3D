@@ -12,10 +12,6 @@ import { compositeEntries, compositeShader, convertEntries, convertShader } from
 import { FIXUP_BINDINGS, fixupShader, MIP_BINDINGS, mipShader } from './gatherMipsWgsl.ts'
 import { raysEntries, raysShader } from './importanceWgsl.ts'
 import {
-  BEHIND_BINDINGS,
-  BEHIND_FINISH_POINT,
-  BEHIND_POINT,
-  behindShader,
   CLASSIFIED_POINTS,
   EVERY_POINT,
   integrateEntries,
@@ -356,7 +352,6 @@ const castPixelSources = (shape: KernelShape) => {
         integrated.code,
         integrated.entries,
         ...CLASSIFIED_POINTS,
-        BEHIND_POINT,
       ),
     }),
     ...(overflowed && {
@@ -373,20 +368,11 @@ const castPixelSources = (shape: KernelShape) => {
         overflowed.code,
         integrated.entries,
         ...CLASSIFIED_POINTS,
-        BEHIND_POINT,
       ),
     }),
     ...(!classified && {
-      integrateEvery: sourceOf(
-        integrated.key,
-        integrated.code,
-        integrated.entries,
-        EVERY_POINT,
-        BEHIND_POINT,
-      ),
+      integrateEvery: sourceOf(integrated.key, integrated.code, integrated.entries, EVERY_POINT),
     }),
-    // The finish of the list of the cells the way's walk takes, between the integration and the walk's pass (\`behindShader\`).
-    behind: sourceOf('behind', behindShader(), BEHIND_BINDINGS.entries, BEHIND_FINISH_POINT),
   }
 }
 
@@ -505,16 +491,14 @@ export interface CastKernels {
   mips: Kernel<'mip'>[]
   /** The classification of the integration's tiles and the integration over the lists of each mode (`screenProbeIntegrationTileClassification`): none where the tiles are not classified. */
   tile?: Kernel<'tileInit' | 'tileClassify' | 'tileFinish'>
-  integrate?: Kernel<(typeof CLASSIFIED_POINTS)[number] | typeof BEHIND_POINT>
+  integrate?: Kernel<(typeof CLASSIFIED_POINTS)[number]>
   /** The short-range occlusion over the overflow tiles of the closures past the first (`closureTilesOf`), where the view holds several (`KernelShape.overflow`). */
   occlusionOverflow?: Kernel<'occlusion'>
   /** The same two over the overflow tiles of the closures past the first, where the view holds several and its tiles are classified (`KernelShape.overflow`). */
   tileOverflow?: Kernel<'tileInit' | 'tileClassify' | 'tileFinish'>
-  integrateOverflow?: Kernel<(typeof CLASSIFIED_POINTS)[number] | typeof BEHIND_POINT>
+  integrateOverflow?: Kernel<(typeof CLASSIFIED_POINTS)[number]>
   /** The integration over every pixel at once, where the tiles are not classified. */
-  integrateEvery?: Kernel<typeof EVERY_POINT | typeof BEHIND_POINT>
-  /** The finish of the list of the cells the way's walk takes (\`behindShader\`): its count moved to the walk's pass, its arguments made. */
-  behind: Kernel<typeof BEHIND_FINISH_POINT>
+  integrateEvery?: Kernel<typeof EVERY_POINT>
   /** The pass that picks the texel each pixel reads of the integration where it is downsampled (`screenProbeIntegrateDownsampleFactor` above one): none else. */
   stochastic?: Kernel<'stochasticOffsets'>
 }

@@ -1,17 +1,12 @@
-// Probes behind a step of a pixel's surface beside others, and in the placement (`spWay` in `probesWgsl.ts`; `spBehindCorners` and
-// `spLeaveBehind` in `integrateWgsl.ts`, the integration's gates and the walk's pass, `integratedImage`; `spCoversSample`, `spCovered` in
-// `placeWgsl.ts`; #1598): a van's rear face read the probe of its wheel, 47 cm
-// behind it under the bumper, which the plane test weighs half. Beside a probe of the face it darkened the face by its share and
-// speckled it where one probe is drawn; alone, it covered the face's samples, which took no adaptive probe of their own. A probe the way
-// to which on screen steps off the pixel's surface is left out of what disagreeing probes give a pixel, and covers no sample; every
-// other pixel and sample reads as before, bit for bit.
+// Probes behind a step of a pixel's surface in the placement (`spWay` in `probesWgsl.ts`; `spCoversSample`, `spCovered` in
+// `placeWgsl.ts`; #1598): a van's rear face read the probe of its wheel, 47 cm behind it under the bumper, which the plane test weighs
+// half. Alone, it covered the face's samples, which took no adaptive probe of their own. A probe the way to which on screen steps off
+// the sample's surface covers no sample; every other sample is covered as before, bit for bit. In the integration the probe behind the
+// pixel's surface weighs less by its plane weight (`screenProbeBehind.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from './screen/integratePassWgsl.ts'
-import { INTEGRATE_TILE_MODE } from './screen/screenProbeLayout.ts'
 import { placeShader } from './screen/placeWgsl.ts'
-import { integratedImage, WALK_FUNCTIONS, type WalkRun } from './screenProbeWalk.fixture.ts'
 
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
  *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */
@@ -113,90 +108,4 @@ test('a marked sample behind a step covers no other: the face keeps its own prob
   assert.equal(coveredBy(step, WHEEL), false, 'the wheel')
   assert.equal(coveredBy(step, [14, 8]), true, 'a sample of the face')
   assert.equal(coveredBy(ramp, WHEEL), true, 'the face turning: as before')
-})
-
-// ---- The integration ----
-
-const integrate = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)
-
-type Picked = { atlas: number[][]; weights: number[]; valid: boolean; estimated: boolean }
-
-/** The probes at the atlas places of the four corners (tiles (0, 0) … (1, 1)): their pixels, and their luminance along the normal. */
-type Corner = { at: number[]; y: number }
-
-/** What the integration and the walk's pass give the face pixel on the screen `screen` whose pick holds the corners `corners` weighing
- *  `weights` (`estimated`: an estimate; `foliage`: a sheet's pixel; `integratedImage`): the probes it reads, its noise, and whether the
- *  integration listed it for the walk's pass. */
-function read(screen: Screen, corners: Corner[], weights: number[], { estimated = false, foliage = false } = {}) {
-  const { point, surface, scope } = shown(screen)
-  const atlas = [[0, 0], [1, 0], [0, 1], [1, 1]]
-  const probe = (place: number[]) => corners[place[0]! + 2 * place[1]!]!
-  const pixels = new Array(16).fill(0)
-  for (const place of atlas) pixels[place[0]! + 4 * place[1]!] = probe(place).at[0]! | (probe(place).at[1]! << 16)
-  let seen: Picked | undefined
-  const run = shaderRun<WalkRun>(integrate, [...WALK_FUNCTIONS], {
-    sp: SP,
-    spPickProbes: (): Picked => ({ atlas, weights: [...weights], valid: true, estimated }),
-    spJitterOffset: () => [0, 0],
-    spDepthOf: () => 10,
-    spProbeLuminance: (place: number[]) => probe(place).y,
-    spReadProbe: (place: number[]) => ({ P: point(probe(place).at) }),
-    probePixels: pixels,
-    probeMoving: new Array(16).fill(0.01),
-    spDiffuse: (picked: Picked) => {
-      seen = picked
-      return [0.4, 0.4, 0.4]
-    },
-    spRoughSpecular: () => [0, 0, 0],
-    spPickedIrradiance: () => [0, 0, 0],
-    blueNoiseScalar: () => 0.5,
-    ...scope,
-  })
-  const s = surface(PIXEL_AT, foliage)
-  const out = integratedImage(run, PIXEL_AT, PIXEL_AT, s, INTEGRATE_TILE_MODE.simple, false, [0, 0, 1, 1])
-  return { weights: seen!.weights, noise: out.integrated.noise, listed: out.listed }
-}
-
-const close = (a: readonly number[], b: readonly number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9)
-
-/** The face's probe grey, the wheel's dark nook, a second face probe, the face's again at the last corner. */
-const face = (y = 0.2): Corner => ({ at: FACE, y })
-const wheel = (y = 0.01): Corner => ({ at: WHEEL, y })
-const FOUR = [face(), wheel(), { at: [4, 2], y: 0.2 }, face()]
-
-test('the probe behind a step among probes that disagree is left out: the face reads its own', () => {
-  const left = read(step, FOUR, [0.6, 0.4, 0, 0])
-  assert.ok(close(left.weights, [1, 0, 0, 0]), `${left.weights}`)
-  assert.equal(left.noise, 0, 'their spread measured again: the face alone')
-  // The wheel holding the most: left out all the same.
-  assert.ok(close(read(step, FOUR, [0.3, 0.7, 0, 0]).weights, [1, 0, 0, 0]))
-  // Two behind it: both left out.
-  const two = read(step, [face(), wheel(), face(), wheel()], [0.4, 0.3, 0, 0.3])
-  assert.ok(close(two.weights, [1, 0, 0, 0]), `${two.weights}`)
-  // A probe holding a 200th of the weights beside the wheel: the face reads it alone.
-  const trace = read(step, [face(1), wheel(0), face(), face()], [0.005, 0.995, 0, 0])
-  assert.ok(close(trace.weights, [1, 0, 0, 0]), `${trace.weights}`)
-})
-
-test('any other pixel reads its probes as before, bit for bit', () => {
-  const weights = [0.7, 0.2, 0.1, 0]
-  for (const [name, screen, corners] of [
-    ['flat', flat, FOUR],
-    ['turning', ramp, FOUR],
-    ['agreeing', step, [face(), wheel(0.19), face(), face()]],
-  ] as const) {
-    assert.deepEqual(read(screen, [...corners], weights).weights, weights, name)
-  }
-  // The integration lists for the walk's pass only a pixel a probe of which may lie behind a step: none on the flat face, nor where they agree.
-  assert.equal(read(flat, FOUR, weights).listed, false)
-  assert.equal(read(step, [face(), wheel(0.19), face(), face()], weights).listed, false)
-  assert.equal(read(ramp, FOUR, weights).listed, true, 'the face turning: walked, kept')
-  assert.deepEqual(read(step, FOUR, weights, { foliage: true }).weights, weights, 'a sheet lit from its back')
-  assert.deepEqual(read(step, FOUR, weights, { estimated: true }).weights, weights, 'an estimate')
-  // The wheel's share under a 256th makes no light: not tested.
-  const bright = [face(), wheel(100), face(), face()]
-  assert.deepEqual(read(step, bright, [0.997, 0.003, 0, 0]).weights, [0.997, 0.003, 0, 0], 'a trace of the wheel')
-  // The others under a 256th of the weights: the pixel rests on the wheel, the lone one's case (`spPickProbes`).
-  const rest = [face(1), wheel(0), face(), face()]
-  assert.deepEqual(read(step, rest, [0.002, 0.998, 0, 0]).weights, [0.002, 0.998, 0, 0], 'the pixel resting on it')
 })

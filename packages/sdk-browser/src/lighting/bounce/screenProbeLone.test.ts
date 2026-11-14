@@ -39,6 +39,8 @@ function pick(depthAt: (x: number) => number, weights: Weights, foliage = false)
       tile: [0, 0],
     }),
     spAdaptiveCorner: (tile: number[]) => ({ place: tile, weight: [0, 0], found: false }),
+    // The weights are given: the image's normal they read their probes behind the surface by is the face's (`screenProbeBehind.test.ts`).
+    spEyeNormal: () => [0, 0, 1],
     spReadProbe: () => ({ P: probe, depth: 10, N: [0, 0, 1], speed: 0, foliage: false }),
     probePixels: pixels,
     hizOpaqueDepth: (texel: number[]) => z(texel[0]!),

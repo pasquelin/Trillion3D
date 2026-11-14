@@ -16,11 +16,12 @@ import { PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.t
  * pixel's footprints a pixel of the way (a surface turned under some 63° from the pixel's plane) and the way crosses no sky. A probe
  * behind a step — a car's wheel under its bumper for a pixel of its rear face, a recess, an object behind — is not on it, however near
  * its plane. Only a probe off the pixel's plane by more than one step's most can be behind one (`spWayCanFail`): where many probes are
- * tested (`spLeaveBehind`, `spCoversSample`), the way is read past that test alone — and past the same test on the image's own
- * plane (`spDepthNormal`, the depth's normal): the shading normal of a surface with a relief map, or of one seen at a slant, puts a probe
- * on that very surface off its plane, and a slant of a few degrees past the walk's own on a road seen far off failed it — the probes
- * of the road taken for ones behind a step, its samples given adaptive probes up to the atlas's room. Reads the depth
- * (`hizOpaqueDepth`) and the points (`worldAt`) the kernel binds.
+ * tested (`spCoversSample`), the way is read past that test alone — and past the same test on the image's own plane (`spDepthNormal`,
+ * the depth's normal): the shading normal of a surface with a relief map, or of one seen at a slant, puts a probe on that very surface
+ * off its plane, and a slant of a few degrees past the walk's own on a road seen far off failed it — the probes of the road taken for
+ * ones behind a step, its samples given adaptive probes up to the atlas's room. The integration walks no way but the lone probe's
+ * (`spPickProbes`): the probes behind its surface weigh less by their plane weight (`spBehind`, the image's normal turned to the eye,
+ * `spEyeNormal`). Reads the depth (`hizOpaqueDepth`) and the points (`worldAt`) the kernel binds.
  */
 export const spWay = wgslBlock(
   'spWay',
@@ -57,6 +58,12 @@ fn spDepthNormal(pixel:vec2u,P:vec3f,z:f32,N:vec3f)->vec3f{
  if(!(squared>0.0)||!(squared<3.0e38)){return N;}
  let g=n*inverseSqrt(squared);
  return select(g,-g,dot(g,N)<0.0);
+}
+/** The image's own normal at the pixel \`pixel\` (\`spDepthNormal\`) turned to the eye: the side of its surface the image shows, which the plane
+ *  weight's term for a probe behind it reads (\`spBehind\`). */
+fn spEyeNormal(pixel:vec2u,P:vec3f,z:f32,N:vec3f)->vec3f{
+ let n=spDepthNormal(pixel,P,z,N);
+ return select(n,-n,dot(n,viewToEye(P))<0.0);
 }
 /** Whether the probe at \`Q\` could lie behind a step on the way \`way\` from the pixel \`pixel\` at \`P\` (shading normal \`N\`, device depth \`z\`): off
  *  the shading plane by more than one step's most (\`spWayCanFail\`), and off the image's own plane as well (\`spDepthNormal\`, read only past the first). */
@@ -102,11 +109,29 @@ export const spWeights = wgslBlock(
   [],
   `/** The scale of the depth weight of a pixel: the foliage's where it has backface diffuse light, else the plane's. */
 fn spDepthWeight(foliage:bool)->f32{return select(sp.weights.x,sp.foliage.z,foliage);}
-/** The weights of the four uniform probes of the tile round a pixel: \`w\`, each by its plane and its place in the tile;
- *  \`fallback\`, by a gentler plane, for a pixel the first leaves bare; \`near\`, by its place alone, each probe on a lit surface, for
- *  a pixel both leave bare (\`spPickProbes\`); \`tile\`, the first probe's tile. */
+/**
+ * THE PROBE BEHIND THE PIXEL'S SURFACE (#1598): the plane weight's term more for a probe at \`Q\` behind the surface of the pixel at \`P\` (view
+ * depth \`depth\`) along the view — on the far side of the image's own plane there, \`seen\` its normal turned to the eye (\`spEyeNormal\`) — by
+ * more than \`SP_BEHIND_TOLERANCE\` of the depth: \`SP_BEHIND_SCALE\` times the square of what it lies past it, over the depth, added to the
+ * plane's own (\`spInterpolation\`, \`spAdaptiveWeight\`, times the plane's scale). A van's rear face at 47 m read the probe of its wheel
+ * 47 cm behind it under the bumper at about half the weight of its own (a hundredth of the depth off its plane): with the term, at 2^-9 of it.
+ * A probe in front of the plane — a wall over the floor, the face's probe for a pixel of the wheel — or on it, a slanted road's or a
+ * relief-mapped face's own (the image's plane, not the shading normal's), or behind it by no more than the tolerance — a gently rounded
+ * body — weighs as before; one behind a convex edge, past the tolerance, weighs less, as the wheel's. \`seen\` none: no term (a sheet's
+ * pixel, lit from its back; the placement's samples).
+ */
+const SP_BEHIND_TOLERANCE:f32=0.005;
+const SP_BEHIND_SCALE:f32=32.0;
+fn spBehind(Q:vec3f,P:vec3f,seen:vec3f,depth:f32)->f32{
+ let past=max(-dot(Q-P,seen)/depth-SP_BEHIND_TOLERANCE,0.0);
+ return SP_BEHIND_SCALE*past*past;
+}
+/** The weights of the four uniform probes of the tile round a pixel: \`w\`, each by its plane, its place in the tile and, where
+ *  \`seen\` is the image's normal, how far behind the pixel's surface it lies (\`spBehind\`); \`fallback\`, by a gentler plane alone,
+ *  for a pixel the first leaves bare; \`near\`, by its place alone, each probe on a lit surface, for a pixel both leave bare
+ *  (\`spPickProbes\`); \`tile\`, the first probe's tile. */
 struct SpWeights{w:vec4f,fallback:vec4f,near:vec4f,tile:vec2u,}
-fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool)->SpWeights{
+fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool,seen:vec3f)->SpWeights{
  let size=vec2f(sp.size.xy);
  let full=floor(clamp(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x))+noise,vec2f(0.0),size-vec2f(1.0)));
  let last=max(sp.grid.xy,vec2u(2u))-vec2u(2u);
@@ -120,22 +145,24 @@ fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:boo
  let plane=dot(P,N);
  let away=vec4f(abs(dot(a.P,N)-plane),abs(dot(b.P,N)-plane),abs(dot(c.P,N)-plane),abs(dot(e.P,N)-plane))/depth;
  let relative=away*away;
+ let behind=vec4f(spBehind(a.P,P,seen,depth),spBehind(b.P,P,seen,depth),spBehind(c.P,P,seen,depth),spBehind(e.P,P,seen,depth));
  let valid=vec4<bool>(a.depth>0.0,b.depth>0.0,c.depth>0.0,e.depth>0.0);
  let blend=vec4f(
   (1.0-bilinear.y)*(1.0-bilinear.x),(1.0-bilinear.y)*bilinear.x,
   bilinear.y*(1.0-bilinear.x),bilinear.y*bilinear.x);
- let depthWeights=select(vec4f(0.0),exp2(spDepthWeight(foliage)*relative),valid);
+ let depthWeights=select(vec4f(0.0),exp2(spDepthWeight(foliage)*(relative+behind)),valid);
  let fallbackWeights=select(vec4f(0.0),exp2(sp.weights.y*relative),valid);
  return SpWeights(blend*depthWeights,blend*fallbackWeights,select(vec4f(0.0),blend,valid),tile);
 }
-/** The weight of an adaptive probe at pixel \`probePixel\`, of world point \`probe\`, for a pixel: its plane's, as the uniform
- *  ones', and its nearness along the nearer axis of the tile's side; the fallback's in \`y\`. */
-fn spAdaptiveWeight(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,probePixel:vec2u,probe:vec3f)->vec2f{
+/** The weight of an adaptive probe at pixel \`probePixel\`, of world point \`probe\`, for a pixel: its plane's and how far behind the pixel's
+ *  surface it lies (\`spBehind\`, where \`seen\` is the image's normal), as the uniform ones', and its nearness along the nearer axis of the
+ *  tile's side; the fallback's, by the gentler plane alone, in \`y\`. */
+fn spAdaptiveWeight(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,probePixel:vec2u,probe:vec3f,seen:vec3f)->vec2f{
  let away=abs(dot(probe,N)-dot(P,N))/depth;
  let relative=away*away;
  let across=abs(vec2f(probePixel)-vec2f(pixel));
  let corner=1.0-saturate(min(across.x,across.y)/f32(sp.size.z));
- return vec2f(exp2(spDepthWeight(foliage)*relative),exp2(sp.weights.y*relative))*corner;
+ return vec2f(exp2(spDepthWeight(foliage)*(relative+spBehind(probe,P,seen,depth))),exp2(sp.weights.y*relative))*corner;
 }`,
 )
 

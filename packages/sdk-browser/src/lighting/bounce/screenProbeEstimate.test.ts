@@ -37,6 +37,8 @@ const integrate = (weights: Weights, moving = 0.01) => {
     sp: { size: [64, 64, 16, 0], grid: [4, 4, 4, 0], mode: [0, 0, 0, 0], motion: [0.005, 10, 0.9, 0], frames: [0, 0, 0, 0] },
     spInterpolation: () => ({ ...weights, tile: [0, 0] }),
     spAdaptiveCorner: (tile: number[]) => ({ place: tile, weight: [0, 0], found: false }),
+    // The weights are given: the image's normal they read their probes behind the surface by is the plane's (`screenProbeBehind.test.ts`).
+    spEyeNormal: () => [0, 1, 0],
     spJitterOffset: () => [0, 0],
     spDepthOf: () => 10,
     spProbesSpread: () => [0.4, 0],

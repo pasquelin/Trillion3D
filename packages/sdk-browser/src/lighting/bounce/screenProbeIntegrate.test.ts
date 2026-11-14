@@ -62,8 +62,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
   assert.ok(tile && integrate, 'a level that casts classifies and integrates its tiles')
   assert.equal(ultra.integrateEvery, undefined, 'and does not integrate every pixel at once')
   assert.deepEqual(tile.points, ['tileInit', 'tileClassify', 'tileFinish'])
-  // The walk's pass after them (#1598): it integrates again the cells they list (`screenProbeWalkPass.test.ts`).
-  assert.deepEqual(integrate.points, ['integrateSimple', 'integrateSampled', 'integrateComplete', 'integrateBehind'])
+  assert.deepEqual(integrate.points, ['integrateSimple', 'integrateSampled', 'integrateComplete'])
   // The workgroups of the three modes are emptied to (0, 1, 1) each and the counts to zero; a tile adds one to the count of the most complete mode its pixels need
   // and is listed one past its coordinates, so that an empty entry is zero; the finish turns a count into rows of at most 65535 workgroups.
   assert.match(tile.code, /const SP_COUNTS_AT:u32=9u;/)
@@ -83,7 +82,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
   assert.match(tile.code, /const SP_TILE_ROW:u32=65535u;/)
   assert.match(tile.code, /atomicOr\(&tileModes,spTileBitOf\(s\.hair,rough\)\)/)
   assert.match(tile.code, /if\(inside\)\{\n {3}textureStore\(integratedOut,vec2i\(cell\),vec4u\(0u\)\);/)
-  for (const [mode, point] of integrate.points.slice(0, 3).entries())
+  for (const [mode, point] of integrate.points.entries())
     assert.match(
       integrate.code,
       new RegExp(`fn ${point}\\(.*\\)\\{\\n spIntegrateTile\\(group,local\\.xy,${mode}u\\);`),
@@ -183,7 +182,7 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   )
   assert.equal(numerical.tile, undefined, 'the numerical integral has no classification of tiles')
   assert.equal(numerical.integrate, undefined)
-  assert.deepEqual(numerical.integrateEvery!.points, ['integrateEvery', 'integrateBehind'])
+  assert.deepEqual(numerical.integrateEvery!.points, ['integrateEvery'])
   assert.match(numerical.integrateEvery!.code, /const SP_INTEGRAL_METHOD:u32=2u;/)
   assert.match(
     numerical.integrateEvery!.code,
