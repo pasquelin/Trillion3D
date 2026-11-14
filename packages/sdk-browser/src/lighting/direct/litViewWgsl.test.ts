@@ -62,6 +62,20 @@ test('the shadows’ view shows the share of the shadowed lights’ light the sh
   assert.deepEqual(rules.litViewVisibility([0, 0, 0]), [1, 1, 1])
 })
 
+test('a pixel’s lobes take the surface the view lights for their base: under the lighting view a coat over a metal tints nothing', () => {
+  for (const bounce of [false, true]) {
+    const lobed = litPassShaders(bounce, { lobeless: false })
+    for (const pass of ['sun', 'local', 'indirect'] as const) {
+      const text = lobed[pass]
+      const viewed = text.indexOf('let viewedSurface=litViewSurface(lightView,base.rgb,base.a);')
+      const based = text.indexOf(
+        'readLobes(coord,N,V,normal.a);setLobeBase(base.rgb,base.a,normal.a);',
+      )
+      assert.ok(viewed > 0 && based > viewed, `${pass}, bounce ${bounce}`)
+    }
+  }
+})
+
 test('the opaque passes call the rules, written nowhere else', () => {
   for (const bounce of [false, true])
     for (const lobeless of [true, false]) {
