@@ -19,6 +19,7 @@ import { createScaleFollow } from './scaleFollow.ts'
 import { observeFrame, tickScale, type ScaleParts } from './scaleTick.ts'
 import { createScaleWindow, edgeOf, holdFrame, vsmOf } from './scaleWindow.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
+import { slowestAim } from './scaleAim.ts'
 
 /** `observe` over the controller's `parts`: the GPU time of an image, and the times of its visibility
  *  passes and its shadow raster's where there are some to fit. */
@@ -107,10 +108,19 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
     return Math.max(cap.pace.interval, cap.aim) > cap.floor
   },
   /** The frame time the loop aims each image at, ms: the page's frame cap interval or the render
-   *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`), the display's refresh where
-   *  neither spans more; null before the refresh is measured. */
+   *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`) — the slowest aim's while the
+   *  default fraction's guard holds the scale under it (`scaleGuard.ts`) —, the display's refresh
+   *  where none spans more; null before the refresh is measured. */
   get budgetMs() {
-    return refresh.settled ? frameTimeBudget(cap, refresh.display) : null
+    if (!refresh.settled) return null
+    const { display } = refresh,
+      budget = frameTimeBudget(cap, display)
+    return w.guard.rung > 0 ? Math.max(budget, slowestAim(display) * display) : budget
+  },
+  /** Whether the default fraction's guard holds the scale under it (`scaleGuard.ts`): its images
+   *  are timed as a pace's are, to step back up on (`../prepare/timing.ts`). */
+  get guarding() {
+    return w.guard.rung > 0
   },
   get pacing() {
     return wantsCosts(cap.pace)
@@ -142,6 +152,10 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  *   the fraction refreshed (`observe`).
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
  *   maximum (`scaleTick.ts`).
+ * - The default fraction's guard, where the page leaves the scale unset (`scaleGuard.ts`): the
+ *   display's default fraction while it shows 30 images a second, whole sixteenths of it lower,
+ *   seconds apart, where it no longer does — where the controller `governs`, never where the
+ *   world's clock is its own (a fixed time step, a reference: `../backend/runtime.ts`).
  * - The cut's edge scale, one more budget of the same heuristic: a fraction of its screen error
  *   (`edge`), fitted to the GPU time of the passes that build the visibility buffer
  *   (`observe`) while the host gives it a budget. It is forgotten, and back at 1, where the render
@@ -160,7 +174,7 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * from the previous display frame `tick` read to the last (null before two); `set`, another scale:
  * the history forgotten, `asked` the one asked last; `fit(width, height)`, the view's drawing-buffer size, which the bounds
  * follow (`renderScaleBounds`); `maxFrameRate`, the page's frame cap (`../cadence.ts`); `wanted`, the scale an
- * image is drawn at, the fraction under the targets' upper bound, or the fixed one; `allocated`,
+ * image is drawn at, the fraction under the targets' upper bound, the guard's rung, or the fixed one; `allocated`,
  * `capMemory`, `uncapMemory`, `memoryCapped`, `memoryRefused` and `liftMemoryCap`, the render
  * targets' scale, their memory cap and the clock its refusals are asked again by
  * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed, withheld)`, a
@@ -181,13 +195,18 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * (`../framePace.ts` `createFlight`); `tally`, the loop's cadence counted at each display frame,
  * `pace` and `spacedByPace`, the pace as it stands and whether its interval or the aim leaves out
  * the ticks `skips` does (`../loop/cadenceTally.ts`); `budgetMs`, the frame time the loop aims
- * each image at — the cap's interval or the render scale's aim (`scaleAim.ts`) —, which a frame's
- * row files for the panel's budget.
+ * each image at — the cap's interval or the render scale's aim (`scaleAim.ts`), the slowest aim's
+ * while the guard holds the scale under the default —, which a frame's row files for the panel's
+ * budget; `guarding`, whether the guard does.
  */
-export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
+export function createScaleControl(
+  option: RenderScale | undefined,
+  maxFrameRate?: number,
+  governs = true,
+) {
   const display = currentDisplay(),
     refresh = createRefreshClock(FALLBACK_REFRESH_MS),
-    w = createScaleWindow(renderScaleBounds(option, 0)),
+    w = createScaleWindow(renderScaleBounds(option, 0), governs),
     targets = createTargetCap(w.bounds.max),
     memory = createScaleMemory(w, targets),
     cap = createFrameCap(maxFrameRate),
@@ -208,7 +227,10 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     set maxFrameRate(rate: number) {
       follow.capFrames(rate)
     },
-    wanted: () => (w.bounds.auto ? Math.min(w.s, w.max) : w.bounds.max),
+    wanted() {
+      if (w.bounds.auto) return Math.min(w.s, w.max)
+      return w.guard.on ? w.guard.scale : w.bounds.max
+    },
     edge: edgeOf(w),
     vsm: vsmOf(w),
     rules: w.rules,

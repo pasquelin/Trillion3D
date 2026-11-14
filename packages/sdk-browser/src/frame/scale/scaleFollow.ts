@@ -3,11 +3,13 @@ import type { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale, type RenderScaleBounds } from './renderScaleOption.ts'
 import type { createTargetCap } from './scaleTargets.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
+import { armGuard } from './scaleGuard.ts'
 
 /** What the controller's bounds and budget follow (`scaleControl.ts`): the scale the page asked
  *  (`set`), the drawing-buffer size of the view (`fit`) and the page's frame cap (`capFrames`).
  *  Each one that moves them puts the targets at their new maximum, uncapped, and the history
- *  forgotten, the aim with it (`../cadence.ts` `forgetAim`). */
+ *  forgotten, the aim with it (`../cadence.ts` `forgetAim`), the default fraction's guard armed
+ *  anew at it (`armGuard`). */
 export function createScaleFollow(
   w: ScaleWindow,
   targets: ReturnType<typeof createTargetCap>,
@@ -23,7 +25,9 @@ export function createScaleFollow(
     w.max = next.max
     forgetHistory(w)
     forgetAim(cap)
+    armGuard(w.guard, asked, next)
   }
+  armGuard(w.guard, asked, w.bounds)
   return {
     /** The scale the page asked last (`set`), none for the default. */
     get asked() {

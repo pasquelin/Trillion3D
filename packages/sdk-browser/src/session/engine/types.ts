@@ -371,9 +371,9 @@ export interface EngineContext extends SettingOptions {
   textureCompression?: import('../../materials/texture/blockFormats.ts').TextureCompression
   /** Temporal antialiasing's level (`TEMPORAL_AA_LEVELS`), the default one by default, `true` the
    *  same: `false` or `'off'` renders the image sampled at the pixel centre, no jitter, no
-   *  history. `renderScale`: the display resolution's default fraction, fixed, when absent;
-   *  `'auto'` from the controller's floor to that default; 1 draws at the display's own size
-   *  (`renderScaleOption.ts`). */
+   *  history. `renderScale`: the display resolution's default fraction when absent, held while it
+   *  shows 30 images a second (`scaleGuard.ts`); `'auto'` from the controller's floor to that
+   *  default; 1 draws at the display's own size (`renderScaleOption.ts`). */
   temporalAntialiasing?: boolean | TemporalAntialiasingLevel
   renderScale?: import('../../frame/scale/renderScaleOption.ts').RenderScale
   /** The interactive loop's frame cap, frames a second (`../../frame/cadence.ts`); none when

@@ -79,7 +79,7 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
   maxFrameRate?: number
   /** The quality: a preset, groups at levels of their own, the resolution (`world.quality`). Left
    *  out, the preset `'auto'` and the engine's own resolution, the display's default fraction,
-   *  fixed. */
+   *  held while it shows 30 images a second. */
   quality?: WorldQualityOptions
   /** Debug mode, a development build's tools against a shipping build: the frames are filed
    *  into the CPU step profile (`world.cpuSteps`) and the frame report only in it. It is the
