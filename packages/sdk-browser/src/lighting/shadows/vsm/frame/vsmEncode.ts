@@ -398,7 +398,9 @@ function fillMarkingView(
 ) {
   const { rt, device, cam, projection, vsm } = frame
   const { gpu } = rt
-  const [width, height] = gpu.targetSize
+  // Read by index: a destructured pair walks an iterator, which the frame would make.
+  const width = gpu.targetSize[0],
+    height = gpu.targetSize[1]
   const view = scratch.markingView
   view.depth = gpu.depthView!
   view.normalRough = views[1]
@@ -433,6 +435,20 @@ function fillMarkingView(
   return view
 }
 
+/** The frame the marking's throttle runs for (`throttleAfterRects`), written before the marking is encoded and let go after. */
+const throttleRun: { frame: VsmFrame | undefined } = { frame: undefined }
+/** The compute throttle of `throttleRun`'s frame, encoded into the marking's pass. */
+const runThrottle = (pass: GPUComputePassEncoder) => encodeVsmThrottle(pass, throttleRun.frame!)
+
+/** @internal What the marking runs between its page rects and its tables (`VsmMarkingFrame.afterRects`): the compute throttle where the
+ *  frame runs it, one hook made once (`runThrottle`), the frame written into `throttleRun`; none otherwise. Where each frame made a
+ *  closure of its frame, and its context. */
+export function throttleAfterRects(frame: VsmFrame) {
+  if (!frame.throttle) return undefined
+  throttleRun.frame = frame
+  return runThrottle
+}
+
 /** The page marking, a compute pass of the run `steps`: the physical page addresses remapped to this frame's ids,
  *  then the marking's clears, coarse pages and every pixel of the visibility buffer. The suns' ids
  *  and the light ids go up only where they changed. */
@@ -446,7 +462,9 @@ function encodeVsmMarking(
   const { rt, device, cam, vsm, plan, throttle } = frame
   const { lights, gpu } = rt,
     { res } = vsm
-  const [width, height] = gpu.targetSize
+  // Read by index: a destructured pair walks an iterator, which the frame would make.
+  const width = gpu.targetSize[0],
+    height = gpu.targetSize[1]
   const directional = uploadLightIds(frame, scratch.suns)
   const views = gpu.surfaces!.views()
   const tiles = lights.tiles?.buffer
@@ -482,9 +500,10 @@ function encodeVsmMarking(
   const marking = steps.pass(MARKING_PASS)
   // The compute throttle runs inside the marking, between the page rects' initialisation and the page tables' clear, so that the
   // marking's pixels read the bias it adds to the maps' records.
-  markingFrame.afterRects = throttle ? (pass) => encodeVsmThrottle(pass, frame) : undefined
+  markingFrame.afterRects = throttleAfterRects(frame)
   encodeVsmPageCarry(marking, res, pmFrame)
   vsm.marking.encode(marking, markingFrame)
+  throttleRun.frame = undefined
   encodeVsmPageMapping(steps, res, pmFrame)
   return views
 }
