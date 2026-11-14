@@ -50,6 +50,11 @@ export function createGraphFrame() {
     },
     /** The words, as last written. */
     words: () => words,
+    /** The buffer destroyed, at the session's teardown (`disposeVis`); a later ask makes another. */
+    dispose() {
+      buffer?.destroy()
+      buffer = undefined
+    },
   }
 }
 
