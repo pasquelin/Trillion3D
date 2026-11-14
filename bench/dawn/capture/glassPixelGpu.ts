@@ -17,6 +17,7 @@ import type * as Reproject from '../../../packages/sdk-browser/src/post/taa/repr
 import type { BenchGpu } from '../machine/device.ts'
 import { engineModule } from './vanPoseProbe.ts'
 import { AT, noteGates, SURFACE_WORDS } from './glassPixelReport.ts'
+import { readStaging } from './stagingRead.ts'
 
 const LABEL = 'bench glass-pixel'
 const ENTRY = 'glassPixel'
@@ -248,9 +249,7 @@ export async function readGlass(
     device.queue.submit([encoder.finish()])
     scope = device.popErrorScope()
   })
-  const error = await scope
-  await staging.mapAsync(GPUMapMode.READ)
-  const words = new Uint32Array(staging.getMappedRange().slice(0))
+  const read = await readStaging(scope, staging)
   for (const buffer of [out, staging, ...asks]) buffer.destroy()
-  return { words, missing: made.missing, error: error ? error.message.slice(0, 400) : null }
+  return { ...read, missing: made.missing }
 }

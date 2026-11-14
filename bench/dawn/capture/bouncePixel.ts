@@ -11,12 +11,14 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { BenchGpu } from '../machine/device.ts'
 import { BOUNCE_AT as A, BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { imageNumber } from './imageNumbers.ts'
-import { imageGroupsOf, integrationOf } from './vanPick.ts'
+import { segmentsOf } from './instrumentSegments.ts'
+import { imageGroupsOf, integrationOf, pickLayouts } from './vanPick.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { loadEngine, type Engine } from './vanPoseProbe.ts'
 import type { InstrumentAsk } from './vanPoseReport.ts'
 import { imagePixel } from './vanProbesReport.ts'
+import { readStaging } from './stagingRead.ts'
 
 const LABEL = 'bench bounce-pixel'
 
@@ -118,12 +120,7 @@ function pipelines(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime): M
   if (typeof integration === 'string') return integration
   if (made?.of === integration.layout) return made
   const { code } = integration
-  const { computeBufferEntry } = engine.bindings
-  const own = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
-  })
-  const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
+  const { own, layouts } = pickLayouts(engine, device, integration.layout, LABEL)
   const near = code.includes('fn spNearMoving(')
   const bySpread = code.includes('fn spReadsFour(picked:SpPicked,spread:vec2f)')
   // The occlusion the integration reads with the bent normal is a word (`spOcclusionLoad`).
@@ -236,11 +233,9 @@ function readBounce(
     scope = device.popErrorScope()
   })
   return (async () => {
-    const error = await scope
-    await staging.mapAsync(GPUMapMode.READ)
-    const words = new Uint32Array(staging.getMappedRange().slice(0))
+    const read = await readStaging(scope, staging)
     for (const buffer of buffers) buffer.destroy()
-    return { words, error: error ? error.message.slice(0, 400) : null, pixel, cell, canvas }
+    return { ...read, pixel, cell, canvas }
   })()
 }
 
@@ -253,12 +248,12 @@ export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: Ins
   const stochastic = engine.screen.SCREEN_PROBE_FLAGS.stochastic
   const io = { gpu: rig.gpu, device: rig.device }
   const pending: Promise<void>[] = []
-  let label: string | null = null,
-    index = 0
+  const segments = segmentsOf(ask.at)
+  const { playing } = segments
   const stop = rig.world.onFrame(({ metrics }) => {
-    if (label === null) return
+    if (playing.label === null) return
     const frame = imageNumber(metrics)
-    const head = `[bench] bounce-pixel ${label} image ${++index} (frame ${frame ?? 'held'})`
+    const head = `[bench] bounce-pixel ${playing.label} image ${++playing.index} (frame ${frame ?? 'held'})`
     // An error of the instrument is said, never thrown into the engine's frame.
     try {
       if (frame === null) return void console.error(`${head}: held, nothing read`)
@@ -277,15 +272,5 @@ export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: Ins
       console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
     }
   })
-  return {
-    /** The segment playing now, by its label and its name, `null` between two. */
-    segment(playing: string | null, name = playing) {
-      label = playing !== null && ask.at.includes(name!) ? playing : null
-      index = 0
-    },
-    async done() {
-      stop()
-      await Promise.all(pending)
-    },
-  }
+  return segments.handle(stop, pending)
 }

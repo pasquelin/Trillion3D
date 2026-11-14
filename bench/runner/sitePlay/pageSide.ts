@@ -42,6 +42,9 @@ interface PlayState {
   t0: number
   t1: number
   pictures: Promise<{ count: number; cut: unknown }> | null
+  /** Every element the selector finds in the document and under every open shadow root of the page,
+   *  the document's first: the panel and the page's controls live under such roots. */
+  everywhere<T extends Element>(selector: string): T[]
 }
 
 type Globals = { __workbench?: Workbench; __sitePlay?: PlayState }
@@ -85,6 +88,15 @@ export function keepWindows(pollMs: number) {
     t0: 0,
     t1: 0,
     pictures: null,
+    everywhere<T extends Element>(selector: string) {
+      const found: T[] = []
+      const read = (root: Document | ShadowRoot) => {
+        for (const one of root.querySelectorAll<T>(selector)) found.push(one)
+        for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
+      }
+      read(document)
+      return found
+    },
   }
   page.__sitePlay = state
   setInterval(() => {
@@ -118,17 +130,7 @@ export function closeDetails() {
 export function beginPath({ label, series }: { label: string | null; series: PageSeries | null }) {
   const page = globalThis as Globals
   const state = page.__sitePlay!
-  // The panel and the page's controls live under an open shadow root of the page: every root is
-  // read, the document's first.
-  const everywhere = <T extends Element>(selector: string) => {
-    const found: T[] = []
-    const read = (root: Document | ShadowRoot) => {
-      for (const one of root.querySelectorAll<T>(selector)) found.push(one)
-      for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
-    }
-    read(document)
-    return found
-  }
+  const { everywhere } = state
   const buttons = (selector: string) => everywhere<HTMLElement>(selector)
   const reset = buttons('button.t3s-ctl').find((b) => b.textContent?.trim().startsWith('↺'))
   if (!reset) return 'the stats panel shows no reset button'
@@ -208,17 +210,7 @@ export async function picturesTaken() {
  * `null` without a list.
  */
 export function panelViews(mode: string | null) {
-  // The panel and the page's controls live under an open shadow root of the page: every root is
-  // read, the document's first.
-  const everywhere = <T extends Element>(selector: string) => {
-    const found: T[] = []
-    const read = (root: Document | ShadowRoot) => {
-      for (const one of root.querySelectorAll<T>(selector)) found.push(one)
-      for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
-    }
-    read(document)
-    return found
-  }
+  const { everywhere } = (globalThis as Globals).__sitePlay!
   const lists = everywhere<HTMLSelectElement>('select.t3s-sel')
   const list = lists.find((select) => [...select.options].some((o) => o.value === 'beauty'))
   if (!list) return null

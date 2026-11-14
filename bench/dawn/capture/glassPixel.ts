@@ -19,6 +19,7 @@ import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { ReflectionFrame } from '../../../packages/sdk-browser/src/lighting/reflections/viewWrite.ts'
 import { imageNumber } from './imageNumbers.ts'
+import { segmentsOf } from './instrumentSegments.ts'
 import { imagePixel } from './vanProbesReport.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
@@ -128,21 +129,21 @@ export async function openGlassPixel(ask: InstrumentAsk, root: string, rig: Inst
   const io = { gpu: rig.gpu, device: rig.device }
   const apart = engine.reproject.LAYER_APART
   const run: GlassRun = { rt, engine, io, rig, ask, apart, pending: [] }
-  let label: string | null = null,
-    index = 0,
-    before: CpuSide | null = null
+  const segments = segmentsOf(ask.at)
+  const { playing } = segments
+  let before: CpuSide | null = null
   const stop = rig.world.onFrame(({ metrics }) => {
     const now = cpuSide(rt)
     const last = before
     before = now
     const frame = imageNumber(metrics)
-    const at = label === null ? '-' : ++index
-    const head = `[bench] glass-pixel ${label} image ${at} (frame ${frame ?? 'held'})`
+    const at = playing.label === null ? '-' : ++playing.index
+    const head = `[bench] glass-pixel ${playing.label} image ${at} (frame ${frame ?? 'held'})`
     // An error of the instrument is said, never thrown into the engine's frame.
     try {
       // The entry is made off the frame from the first image, before the segments it reads at.
       prepareGlass(engine, rig.device, rt)
-      if (label === null) return
+      if (playing.label === null) return
       // A held image drew nothing new: its reflections are the last image's.
       if (frame === null) return void console.error(`${head}: held, nothing read`)
       readImage(run, head, now, last)
@@ -150,15 +151,5 @@ export async function openGlassPixel(ask: InstrumentAsk, root: string, rig: Inst
       console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
     }
   })
-  return {
-    /** The segment playing now, by its label and its name, `null` between two. */
-    segment(playing: string | null, name = playing) {
-      label = playing !== null && ask.at.includes(name!) ? playing : null
-      index = 0
-    },
-    async done() {
-      stop()
-      await Promise.all(run.pending)
-    },
-  }
+  return segments.handle(stop, run.pending)
 }

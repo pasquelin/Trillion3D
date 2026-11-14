@@ -13,6 +13,7 @@ import type { BenchGpu } from '../machine/device.ts'
 import type { Engine } from './vanPoseProbe.ts'
 import type { ProbeWindow } from './vanProbesReport.ts'
 import { PICK_HEAD, PICK_SLOT, pickWords } from './vanPickReport.ts'
+import { readStaging } from './stagingRead.ts'
 
 const LABEL = 'bench van-pose pick'
 const ENTRY = 'vanPick'
@@ -127,6 +128,22 @@ export function integrationOf(engine: Engine, rt: WebgpuPagesRuntime) {
   }
 }
 
+/** The layouts a program appended to the integration's own runs over: the integration's group 0, the reflections' and `own`, a
+ *  uniform at 0 and a storage buffer at 1 (the cell asked, the words), labelled `label`. */
+export function pickLayouts(
+  engine: Engine,
+  device: GPUDevice,
+  integration: GPUBindGroupLayout,
+  label: string,
+) {
+  const { computeBufferEntry } = engine.bindings
+  const own = device.createBindGroupLayout({
+    label,
+    entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
+  })
+  return { own, layouts: [integration, engine.reflections.reflectionLayout(device), own] }
+}
+
 /** The groups the integration of this image read — its own of the turn the hand-over turned from, as its records are
  *  (`readScreenProbes`), and the reflection group —, or none. */
 export function imageGroupsOf(engine: Engine, rt: WebgpuPagesRuntime) {
@@ -143,12 +160,7 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
   if (typeof integration === 'string') return integration
   if (made?.of === integration.layout) return made
   const { code } = integration
-  const { computeBufferEntry } = engine.bindings
-  const own = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
-  })
-  const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
+  const { own, layouts } = pickLayouts(engine, device, integration.layout, LABEL)
   const pick = pickWgsl(
     code.includes('fn spEyeNormal('),
     code.includes('fn spReadsFour(picked:SpPicked,spread:vec2f)'),
@@ -213,9 +225,7 @@ export async function readPick(
     device.queue.submit([encoder.finish()])
     scope = device.popErrorScope()
   })
-  const error = await scope
-  await staging.mapAsync(GPUMapMode.READ)
-  const words = new Uint32Array(staging.getMappedRange().slice(0))
+  const read = await readStaging(scope, staging)
   for (const buffer of buffers) buffer.destroy()
-  return { words, error: error ? error.message.slice(0, 400) : null }
+  return read
 }

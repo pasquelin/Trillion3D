@@ -174,18 +174,27 @@ export async function openProbe(
       ...engine.hit.surfaceHitLayoutEntries(b, light, filterableMip),
     ],
   })
-  const module = device.createShaderModule({
-    label: PROBE_LABEL,
-    code: probeWgsl(engine, light, filterableMip),
-  })
+  const code = probeWgsl(engine, light, filterableMip)
+  return closeKernel(device, { label: PROBE_LABEL, entryPoint: ENTRY, code }, { light, b, layout })
+}
+
+/** Makes the pipeline of `program` over the kernel's layout and closes the validation scope its device pushed: the kernel,
+ *  or why the device refused it. */
+export async function closeKernel(
+  device: GPUDevice,
+  program: { label: string; entryPoint: string; code: string },
+  kernel: Omit<Kernel, 'pipeline'>,
+): Promise<Probe> {
+  const { label, entryPoint, code } = program
+  const module = device.createShaderModule({ label, code })
   const pipeline = device.createComputePipeline({
-    label: PROBE_LABEL,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    compute: { module, entryPoint: ENTRY },
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [kernel.layout] }),
+    compute: { module, entryPoint },
   })
   const error = await device.popErrorScope()
   if (error) return { refused: error.message.slice(0, 400) }
-  return { light, b, layout, pipeline }
+  return { ...kernel, pipeline }
 }
 
 /** The probe's line: a point on the face, world centimetres, its outward normal, and the field's
