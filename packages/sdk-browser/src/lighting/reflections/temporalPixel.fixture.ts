@@ -37,7 +37,13 @@ export const temporalPixelOf = (rough: number, scope: object, layer = 0) =>
       reflectionToneScale: () => 0,
       makeFinite3: (c: number[]) => c,
       makeFinite: (x: number) => x,
-      historyPack: (light: number[], _d: number, moment: number, count: number, mover: boolean) => ({
+      historyPack: (
+        light: number[],
+        _d: number,
+        moment: number,
+        count: number,
+        mover: boolean,
+      ) => ({
         light,
         moment,
         count,

@@ -157,7 +157,11 @@ test('the view says whether the image is still and whether anything in it moves 
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 3)
   frame.still = false
   write(frame, held)
-  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'in motion, movers unsaid: they may move')
+  assert.equal(
+    sent.bits[REFLECTION_VIEW_AT.temporal + 3],
+    0,
+    'in motion, movers unsaid: they may move',
+  )
   frame.movers = false
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 2, 'the camera alone moved')

@@ -45,7 +45,10 @@ for (let k = 0; k < CYCLE; k++) MEAN += answer(k) / CYCLE
 function lastView(moved: boolean) {
   const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
   const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -1, 0, bx, 1 - 10.5 / 16, DEPTH, 1]
-  return { radianceViewProj: new Mat(m), radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]) }
+  return {
+    radianceViewProj: new Mat(m),
+    radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]),
+  }
 }
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
@@ -73,7 +76,9 @@ function images(run: Run): Stored[] {
   for (let k = 0; k < count; k++) {
     const HISTORY = {}
     const last = held
-    const texel = last ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover] : [0, 0, 0, 0, 0, false]
+    const texel = last
+      ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover]
+      : [0, 0, 0, 0, 0, false]
     const scale = light(k)
     const scope = {
       reflectionView: {
@@ -139,9 +144,15 @@ test('a still mirror whose ray turns between two answers settles: the setting’
 
 test('in motion, as before: the short law, whatever the history held', () => {
   const moving = images({ rough: 0, images: 60, moved: true })
-  assert.ok(moving.every((one) => one.count <= 2), `${moving.map((one) => one.count)}`)
+  assert.ok(
+    moving.every((one) => one.count <= 2),
+    `${moving.map((one) => one.count)}`,
+  )
   const glass = images({ rough: 0.025, images: 60, moved: true })
-  assert.ok(glass.every((one) => one.count <= 7), `${glass.map((one) => one.count)}`)
+  assert.ok(
+    glass.every((one) => one.count <= 7),
+    `${glass.map((one) => one.count)}`,
+  )
 })
 
 test('at rest, a hit whose motion is not known settles as a still one; a hit followed moving keeps the short law', () => {
@@ -155,7 +166,10 @@ test('the front surface settles where no see-through surface moves by itself, th
   // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand.
   assert.equal(images({ rough: 0, images: 120, layer: 1, word: 4 }).at(-1)!.count, 96)
   const unsaid = images({ rough: 0, images: 60, layer: 1 })
-  assert.ok(unsaid.every((one) => one.count <= 2), `${unsaid.map((one) => one.count)}`)
+  assert.ok(
+    unsaid.every((one) => one.count <= 2),
+    `${unsaid.map((one) => one.count)}`,
+  )
 })
 
 test('a light quartered under a settled mirror is held by the clamp at once: its count cut to the setting’s before its trust, then to its law, its light gone down', () => {

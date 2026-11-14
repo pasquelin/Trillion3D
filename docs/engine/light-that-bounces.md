@@ -300,6 +300,7 @@ history, the young history's filter's words laid over it where the temporal pass
   and behind every moving car beside the filtered diffuse. The result is never written back: the history keeps its own samples. A lit pixel that
   read nothing and holds nothing takes its neighbours' four words (no black hole), and keeps them as
   its history — it has no sample of its own — so a still one counts up, settles and costs nothing.
+
 - One bit of the pixel's frames word (`SP_ASIDE`), written by the temporal pass where a count is
   young, is the one predicate every later pass reads. The temporal pass lists the 8 × 8 tiles that
   hold such a pixel; over that list alone the filter writes the pixel's history words into the
@@ -388,6 +389,7 @@ history, the young history's filter's words laid over it where the temporal pass
   In the last two, a way is read only for a probe off the pixel's plane by more than one step's
   limit (`spWayCanFail`): a probe on the plane cannot fail. Cost: one walk per such probe of a
   disagreeing pixel or of a covered sample, and per lone pixel.
+
 - Pixel no probe round it on a lit surface stands for: zero alpha; the lighting gives it none while
   the probes gather light, the sky light's irradiance where they gather none.
 
