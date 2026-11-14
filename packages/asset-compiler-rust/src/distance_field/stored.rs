@@ -1,7 +1,6 @@
 //! A field kept in the compile cache with the HLOD cell's actors it was built of
 //! (`hlod/chain/builds/stored.rs`): every number as it is held, its owner named again when it is
 //! read back, so the field read is the field built, to the bit.
-use super::abi::DISTANCE_FIELD_MIPS;
 use super::build::{Field, Mip};
 use super::encode::{Owner, Placed};
 use crate::support::derived::record::{Fields, Record};
@@ -17,7 +16,6 @@ impl Placed {
             .chain(&field.high)
             .for_each(|&v| record.f64(v));
         record.flag(field.two_sided);
-        record.size(field.mips.len());
         for mip in &field.mips {
             mip.bricks.iter().for_each(|&b| record.size(b));
             (mip.scale_bias
@@ -33,14 +31,13 @@ impl Placed {
         record.into_bytes()
     }
 
-    /// The field `bytes` hold (`stored`), standing for `owner`; none when they are not a field — one
-    /// of `DISTANCE_FIELD_MIPS` mips, as every field is built and its file record holds.
+    /// The field `bytes` hold (`stored`), standing for `owner`; none when they are not a field.
     pub(crate) fn from_stored(owner: Owner, bytes: &[u8]) -> Option<Self> {
         let mut fields = Fields::new(bytes);
         let low = fields.array(Fields::f64)?;
         let high = fields.array(Fields::f64)?;
         let two_sided = fields.flag()?;
-        let mips = fields.list(1, |fields| {
+        let mips = fields.array(|fields| {
             Some(Mip {
                 bricks: fields.array(Fields::size)?,
                 scale_bias: fields.array(Fields::f64)?,
@@ -60,7 +57,7 @@ impl Placed {
             on_cpu,
             remeasured,
         };
-        (fields.done() && field.mips.len() == DISTANCE_FIELD_MIPS).then_some(Self { owner, field })
+        fields.done().then_some(Self { owner, field })
     }
 }
 
@@ -68,8 +65,8 @@ impl Placed {
 mod tests {
     use super::*;
 
-    /// A field of `count` mips, each its own.
-    fn with_mips(count: usize) -> Placed {
+    /// A field whose mips are each their own.
+    fn field() -> Placed {
         let mip = |k: usize| Mip {
             bricks: [2, 1, 3 + k],
             scale_bias: [0.5, -1.0 / 3.0],
@@ -84,7 +81,7 @@ mod tests {
                 low: [-1.0, 0.0, 2.5],
                 high: [3.0, 4.0, 5.0],
                 two_sided: true,
-                mips: (0..count).map(mip).collect(),
+                mips: std::array::from_fn(mip),
                 on_cpu: Some("no GPU".into()),
                 remeasured: 11,
             },
@@ -92,11 +89,10 @@ mod tests {
     }
 
     // Behaviour: a field read back is the field stored, its file record and its mips' data the
-    // same bytes, its owner the one it is read for; bytes cut short are refused, and so is a field
-    // of fewer mips than the file's record holds.
+    // same bytes, its owner the one it is read for; bytes cut short are refused.
     #[test]
     fn a_stored_field_reads_back_whole() {
-        let placed = with_mips(DISTANCE_FIELD_MIPS);
+        let placed = field();
         let bytes = placed.stored();
         let back = Placed::from_stored(Owner::HlodCell(9), &bytes).expect("whole");
         assert_eq!(back.owner, Owner::HlodCell(9));
@@ -110,7 +106,5 @@ mod tests {
             super::super::encode::encode(&[renamed])
         );
         assert!(Placed::from_stored(Owner::HlodCell(9), &bytes[..bytes.len() - 1]).is_none());
-        let fewer = with_mips(DISTANCE_FIELD_MIPS - 1).stored();
-        assert!(Placed::from_stored(Owner::HlodCell(9), &fewer).is_none());
     }
 }
