@@ -1,9 +1,10 @@
 // A view asked at each image for the shape it holds is found with nothing allocated (`shapeView`):
 // the holder keeps it and the reason, a kind's maker is one record made once, and the shapes are
 // compared by their numbers — where each ask made the options, two closures and the answer, and
-// keyed the shapes by text. Measured as the optimiser compiles it, escape analysis off, on a process
-// of its own (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes
-// at least.
+// keyed the shapes by text —, and no context is made for the closure that makes a view, which read
+// the call's arguments: 64 bytes a view and an image. Measured as the optimiser compiles it, escape
+// analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an object made
+// an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
