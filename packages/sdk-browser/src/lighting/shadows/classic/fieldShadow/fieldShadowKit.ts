@@ -343,7 +343,7 @@ export interface CascadeSun {
   /** The light's own reach of a ray (`distanceFieldShadowTraceDistance`, metres) and start offset (`distanceFieldShadowRayStartOffsetDepthScale`). */
   traceDistance: number
   startOffset: number
-  /** The depth, centimetres, from which the sun's shadow fades out to its cascade's end (`shadowFadeout`). */
+  /** The depth, centimetres, from which the sun's shadow fades out to its cascade's end (`shadowFadeoutOf`). */
   fadeNear: number
   /** Its place among the run's suns: the block of the lists' uniform it reads. */
   block: number

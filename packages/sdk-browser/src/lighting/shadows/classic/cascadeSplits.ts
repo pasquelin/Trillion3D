@@ -55,25 +55,11 @@ export interface ViewCascadeSettings {
 /**
  * WHERE A SUN'S CLASSIC SHADOW FADES OUT (`shadowDistanceFadeoutFraction`), the reference's fade of the whole scene's dynamic shadow to its
  * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
- * its distance-field cascade where the view draws one past them (`fieldReach`, centimetres, its distance scaled by the view's; 0 for none).
- * The depth it starts at and the one it ends at, centimetres; equal where it has none (a fraction of 0, or no reach).
+ * its distance-field cascade where the view draws one past them (`field.reach`, centimetres, its distance scaled by the view's; 0 for none).
+ * The depth it starts at and the one it ends at, centimetres, into `into`; equal where it has none (a fraction of 0, or no reach). Handed the
+ * reach in a record, the cascades' distance (`cascadeDistance`'s rule: there are cascades, so the view allows some) and the clamp worked
+ * here — a number handed to or back from a call the optimiser leaves in place is boxed.
  */
-export function shadowFadeout(
-  sun: SunCascadeSettings,
-  view: ViewCascadeSettings,
-  fieldReach: number,
-  into: [near: number, far: number] = [0, 0],
-): [near: number, far: number] {
-  fadeReach.reach = fieldReach
-  return shadowFadeoutOf(sun, view, fadeReach, into)
-}
-
-/** The reach `shadowFadeout` hands on, written at each call. */
-const fadeReach = { reach: 0 }
-
-/** `shadowFadeout` of the distance-field reach `field.reach` holds: handed the record, no reach, the cascades' distance (`cascadeDistance`'s
- *  rule: there are cascades, so the view allows some) and the clamp worked here — a number handed to or back from a call the optimiser
- *  leaves in place is boxed. */
 export function shadowFadeoutOf(
   sun: SunCascadeSettings,
   view: ViewCascadeSettings,

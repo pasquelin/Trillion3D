@@ -1,7 +1,7 @@
 // A light's own filter of its classic shadow (`shadowVirtualEnable` off): its two bias factors and its sharpening packed in one word the
 // shipped shader unpacks (`classicBiasWord`, `classicUserBias`), the sharpening (`classicSharpened`; its place in each kind's chain:
 // `classicSharpen.test.ts`), and a sun's shadow fading out over the end of its reach (`shadowDistanceFadeoutFraction`,
-// `shadowFadeout`, `classicFadedOut`), its words in the view's block.
+// `shadowFadeoutOf`, `classicFadedOut`), its words in the view's block.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -10,10 +10,21 @@ import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
 import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import { vsmLayout } from '../vsm/layout.ts'
 import { vsmSunsProjectionWgsl } from '../vsm/projection/projectionWgsl.ts'
-import { CLASSIC_VEC4S, classicBiasWord, writeClassicView } from './classicView.ts'
+import {
+  CLASSIC_VEC4S,
+  classicBiasWord,
+  writeClassicView,
+  type ClassicSettings,
+  type ClassicSun,
+} from './classicView.ts'
 import { VSM_PROJECTION_LIGHT_STRUCT } from '../vsm/projection/projectionView.ts'
 import { CLASSIC_PCF_WGSL } from './pcfWgsl.ts'
-import { DEFAULT_SUN_CASCADES, shadowFadeout } from './cascadeSplits.ts'
+import {
+  DEFAULT_SUN_CASCADES,
+  shadowFadeoutOf,
+  type SunCascadeSettings,
+  type ViewCascadeSettings,
+} from './cascadeSplits.ts'
 
 const program = vsmSunsProjectionWgsl(
   vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
@@ -22,6 +33,19 @@ const pcf = shaderRun<{
   classicSharpened: (visibility: number, sharpen: number) => number
   classicFadedOut: (visibility: number, depth: number, fadeout: number[]) => number
 }>(wgslModule(CLASSIC_PCF_WGSL), ['classicSharpened', 'classicFadedOut'], {})
+
+/** Where `sun`'s shadow fades out in `view` past a distance-field cascade reaching `reach`: a new pair. */
+const shadowFadeout = (sun: SunCascadeSettings, view: ViewCascadeSettings, reach: number) =>
+  shadowFadeoutOf(sun, view, { reach }, [0, 0])
+
+/** The view's block of `suns` under `settings`, its near plane at 10 cm, into `out`. */
+const writeView = (out: Float32Array, suns: ClassicSun[], settings: ClassicSettings) =>
+  writeClassicView(out, 0, {
+    suns,
+    settings,
+    nearCentimetres: 10,
+    cascadeResolution: settings.shadowMaxCsmResolution,
+  })
 
 /** The shipped unpacking of a record holding `word`. */
 const unpacked = (word: number) =>
@@ -85,27 +109,19 @@ test('a sun’s shadow fades out over the last share of its reach: its cascades�
 test('the view’s block holds each sun’s fade-out, its start and inverse length in the shader’s units', () => {
   const out = new Float32Array(4 * CLASSIC_VEC4S)
   const noField = { ...VSM_DEFAULT_SHADOWS, distanceFieldShadowing: false }
-  writeClassicView(out, 0, [{ mapId: 3 }], noField, 10)
+  writeView(out, [{ mapId: 3 }], noField)
   assert.ok(Math.abs(out[6]! - 36000 * VSM_UNIT_PER_CM) < 1e-3)
   assert.ok(Math.abs(out[7]! - 1 / (4000 * VSM_UNIT_PER_CM)) < 1e-6)
   // A sun at its defaults has a distance-field cascade to 512 m where the view draws one: its end is the shadow's.
-  writeClassicView(out, 0, [{ mapId: 3 }], VSM_DEFAULT_SHADOWS, 10)
+  writeView(out, [{ mapId: 3 }], VSM_DEFAULT_SHADOWS)
   assert.ok(Math.abs(out[6]! - 46080 * VSM_UNIT_PER_CM) < 1e-3)
-  writeClassicView(
-    out,
-    0,
-    [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fieldDistance: 60000 } }],
-    { ...VSM_DEFAULT_SHADOWS, distanceFieldShadowing: true, distanceFieldShadowQuality: 1 },
-    10,
-  )
+  writeView(out, [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fieldDistance: 60000 } }], {
+    ...VSM_DEFAULT_SHADOWS,
+    distanceFieldShadowing: true,
+    distanceFieldShadowQuality: 1,
+  })
   assert.ok(Math.abs(out[6]! - 54000 * VSM_UNIT_PER_CM) < 1e-3)
-  writeClassicView(
-    out,
-    0,
-    [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fadeoutFraction: 0 } }],
-    noField,
-    10,
-  )
+  writeView(out, [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fadeoutFraction: 0 } }], noField)
   assert.equal(out[7], 0)
   // The sun's classic trace reads its fade-out from that slot.
   assert.ok(
