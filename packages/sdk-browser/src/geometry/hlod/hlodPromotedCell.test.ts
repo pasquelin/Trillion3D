@@ -158,7 +158,10 @@ function followed(reach: Reach = {}) {
   const streaming = resolveWorldStreaming(
     loadingCells === undefined ? {} : { worldStreamingMaxLoadingCells: loadingCells },
   )
-  const source = createStreamingSource(streaming, { scheme: 'hashSet', hlod: { grids: GRIDS } })
+  const source: StreamingSource = createStreamingSource(streaming, {
+    scheme: 'hashSet',
+    hlod: { grids: GRIDS },
+  })
   const slots =
     loadingCells === undefined
       ? { loads: () => true, priorityOf: () => 0, admit: (_: LoadingCell[], __: boolean) => {} }

@@ -85,7 +85,9 @@ test('a page left hidden while its world does not draw gives the session back af
   assert.equal(runtime.explorer, null, 'given back after its delay')
   page.show('visible')
   await world.awaitPages()
-  assert.ok(runtime.explorer && runtime.explorer !== session, 'a session opened again')
-  assert.equal(runtime.explorer.drawing, false, 'that one does not draw either')
+  // Read anew: the asserts above narrowed what the runtime holds, which the opening changed since.
+  const reopened = (runtime as { explorer: typeof session }).explorer
+  assert.ok(reopened && reopened !== session, 'a session opened again')
+  assert.equal(reopened.drawing, false, 'that one does not draw either')
   world.dispose() // while the page it watches is the test's
 })
