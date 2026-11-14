@@ -126,3 +126,33 @@ test('the history of a moving texel is the mean of the probes on its plane whose
   const other = spMovingHistory({ P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }, [0, 0], [0, 0], 140)
   assert.deepEqual([other.found, other.held, ...other.radiance], [1, 3, 2, 1, 0])
 })
+
+test('a probe whose point stood off the last image, or behind its eye, reads no history: the setting’s or the moving probes’', () => {
+  /** Both readers of a point the last image's motion puts at `ndc`, its projection's `w` sign `w`: every probe round it on its plane, with a
+   *  history whose hit agrees. */
+  const read = (ndc: number[], w = 1) => {
+    const historyInfo = {}
+    const run = shaderRun<{
+      spHistoryRadiance: (probe: object, pixel: number[], t: number[]) => History
+      spMovingHistory: (probe: object, pixel: number[], t: number[], code: number) => History
+    }>(program, ['spHistoryRadiance', 'spMovingHistory'], {
+      sp: { grid: [4, 4, 4, 0], mode: [0, 0, 0, 0], size: [64, 64, 16, 0], screen: [0, 10, 0, 0] },
+      reflectionView: {
+        radianceViewProj: builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, w),
+        radiance: [64, 64, 0, 0],
+      },
+      historyInfo,
+      historyRadiance: {},
+      spMotionOf: () => ({ ndc, speed: 0 }),
+      stillPast: () => [0, 0],
+      spTileJitter: () => [0, 0],
+      textureLoad: (texture: object) => (texture === historyInfo ? [0, 0, 0.5, 1] : [1, 1, 1, 100 * 8 + 3]),
+    })
+    const probe = { P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }
+    return [run.spHistoryRadiance(probe, [0, 0], [0, 0]).found, run.spMovingHistory(probe, [0, 0], [0, 0], 100).found]
+  }
+  assert.deepEqual(read([0, 0]), [4, 4], 'on the image: the four round it')
+  assert.deepEqual(read([2, 0]), [0, 0], 'past its right edge')
+  assert.deepEqual(read([-2, 0]), [0, 0], 'past its left edge')
+  assert.deepEqual(read([0, 0], -1), [0, 0], 'behind its eye')
+})
