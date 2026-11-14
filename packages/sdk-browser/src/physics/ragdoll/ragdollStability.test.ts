@@ -213,7 +213,12 @@ async function shaken(
     apart: Math.max(...joined.map((k) => gapOf(ragdoll, joints, k))),
   }
   let [fastest, past, apart] = [0, 0, 0]
-  const still = { past: 0, apart: 0, frames: 0 }
+  // Its worst joints at rest, named by their part's role and side.
+  const nameOf = (k: number) => {
+    const { role, side } = ragdoll.asset.parts[k]
+    return side ? `${role} ${side}` : role
+  }
+  const still = { past: 0, apart: 0, frames: 0, pastAt: '', apartAt: '' }
   for (let f = 0; f < frames(seconds); f++) {
     world.run(1)
     const speeds = ragdoll.parts.map((_, k) => {
@@ -223,15 +228,22 @@ async function shaken(
       return speed
     })
     const quickest = Math.max(...speeds)
-    const farPast = Math.max(...joined.map((k) => pastLimits(ragdoll, joints, k)))
-    const farApart = Math.max(...joined.map((k) => gapOf(ragdoll, joints, k)))
+    const pasts = joined.map((k) => pastLimits(ragdoll, joints, k))
+    const gaps = joined.map((k) => gapOf(ragdoll, joints, k))
+    const [farPast, farApart] = [Math.max(...pasts), Math.max(...gaps)]
     fastest = Math.max(fastest, quickest)
     past = Math.max(past, farPast)
     apart = Math.max(apart, farApart)
     if (quickest > STILL) continue
     still.frames++
-    still.past = Math.max(still.past, farPast)
-    still.apart = Math.max(still.apart, farApart)
+    if (farPast > still.past) {
+      still.past = farPast
+      still.pastAt = nameOf(joined[pasts.indexOf(farPast)])
+    }
+    if (farApart > still.apart) {
+      still.apart = farApart
+      still.apartAt = nameOf(joined[gaps.indexOf(farApart)])
+    }
   }
   return { fastest, past, apart, rest, still, ms: spent / steps }
 }
@@ -244,7 +256,7 @@ const APART = 0.005
 /** What a showing read, printed: its fastest part, how far past its limits and off its joint,
  *  over it, as made and at rest, and its step's cost. */
 const told = (got: Awaited<ReturnType<typeof shaken>>) =>
-  `fastest ${n(got.fastest)} m/s, past its limits ${n(got.past)} rad, off its joint ${n(got.apart * 1000)} mm (made: ${n(got.rest.past)} rad, ${n(got.rest.apart * 1000)} mm; at rest ${got.still.frames} frames: ${n(got.still.past)} rad, ${n(got.still.apart * 1000)} mm); ${got.ms.toFixed(3)} ms a step`
+  `fastest ${n(got.fastest)} m/s, past its limits ${n(got.past)} rad, off its joint ${n(got.apart * 1000)} mm (made: ${n(got.rest.past)} rad, ${n(got.rest.apart * 1000)} mm; at rest ${got.still.frames} frames: ${n(got.still.past)} rad at its ${got.still.pastAt || 'none'}, ${n(got.still.apart * 1000)} mm at its ${got.still.apartAt || 'none'}); ${got.ms.toFixed(3)} ms a step`
 
 for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[])
   test(`limp, ${scene}: no part flies, its joints strain no more than under Jolt's evening, and at rest each is within its limits and on its place — its masses within ${MASS_RATIO} of their parents'`, async (t) => {
@@ -267,8 +279,14 @@ for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[])
       `a part ${n(apart * 1000)} mm off its joint, ${n(jolt.apart * 1000)} under Jolt's evening`,
     )
     assert.ok(still.frames > 0, 'it came to rest')
-    assert.ok(still.past <= PAST, `at rest, a joint ${n(still.past)} rad past its limits`)
-    assert.ok(still.apart <= APART, `at rest, a part ${n(still.apart * 1000)} mm off its joint`)
+    assert.ok(
+      still.past <= PAST,
+      `at rest, its ${still.pastAt} ${n(still.past)} rad past its limits`,
+    )
+    assert.ok(
+      still.apart <= APART,
+      `at rest, its ${still.apartAt} ${n(still.apart * 1000)} mm off its joint`,
+    )
   })
 
 /** The blow on its right hand, N·s, toward its front: some 5 m/s to the hand alone. */
