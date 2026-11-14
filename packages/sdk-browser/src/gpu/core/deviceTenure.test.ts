@@ -82,3 +82,24 @@ test('a stand-in made of another binds the tenure’s own, destroyed once at its
   world()
   assert.equal(destroyedOf(gpu), 1, 'one made, one destroyed')
 })
+
+/** A stand-in that makes a source, copies it and destroys it at once (as the blue noise's frame). */
+const copied = oncePerSharedDevice((device) => {
+  const source = device.createBuffer({ label: 'source', size: 16, usage: GPUBufferUsage.COPY_SRC })
+  source.destroy()
+  return { kept: standIn(device) }
+})
+
+// Behaviour: what a stand-in destroys before the tenure ends leaves it: the end destroys it no
+// second time, and nothing the tenure keeps names it. Mutant: the tenure's list kept whole until its
+// end destroys the source twice.
+test('a source a stand-in destroyed at once leaves the tenure: its end destroys it no second time', () => {
+  const gpu = fakeDevice()
+  const world = holdDeviceTenure(gpu.device)
+  const claim = claimGpuDevice(gpu.device, deviceOwner())
+  copied(claim.device)
+  claim.release()
+  world()
+  const sources = gpu.destroyed.filter(({ label }) => label === 'source').length
+  assert.deepEqual([sources, destroyedOf(gpu)], [1, 1])
+})
