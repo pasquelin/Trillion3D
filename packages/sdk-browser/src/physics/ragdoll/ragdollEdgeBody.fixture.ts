@@ -25,7 +25,7 @@ import type { Ragdoll } from './ragdollTypes.ts'
 export type EdgeBody = ReturnType<typeof edgeBody>
 
 /** What parts `ks` of `ragdoll` take of its angular momentum about its centre turning about `axis`
- *  through `pivot` as they stand now, kg·m², own masses: each a rod its capsule long, less what
+ *  through `pivot` as they stand now, kg·m², made masses: each a rod its capsule long, less what
  *  their own centre's turn leaves the rest of the body (`ragdollBalance.cpp` turnedInertia). */
 function turnedInertia(ragdoll: Ragdoll, ks: readonly number[], pivot: Vector3, axis: Vector3) {
   const masses = partMasses(ragdoll.asset),

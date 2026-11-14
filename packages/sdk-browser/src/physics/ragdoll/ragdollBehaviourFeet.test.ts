@@ -34,10 +34,10 @@ const FLAT_FROM = 0.5
 /** How far its pelvis may stand across the ground from its model's place once in its ready stance,
  *  m: its knees bent some 23° (`LEG_REACH`) put its thighs' and calves' centres some 4.5 cm ahead
  *  of the hip-to-ankle line, and the stance keeps its centre of mass where the animation's stands,
- *  its pelvis going back by their share of the mass over the rest's, some 1.9 cm (its parts' own
- *  masses, as the module runs them). How far it may wander from there standing still, m;
- *  how far from level a standing foot's long axis may lie, rad; how far from the ground its
- *  lowest point, m. */
+ *  its pelvis going back by their share of the mass over the rest's, some 1.7 to 1.9 cm (the
+ *  module's masses, `partMasses`, the asset's own). How far it may wander from there standing
+ *  still, m; how far from level a standing foot's long axis may lie, rad; how far from the ground
+ *  its lowest point, m. */
 const READY = 0.03
 const WANDER = 0.02
 const LEVEL = 0.1

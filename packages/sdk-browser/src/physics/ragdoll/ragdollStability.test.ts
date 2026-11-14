@@ -1,12 +1,16 @@
-// A body of real masses — a hand of 0.4 kg on a forearm of 1.5, an arm of 4.1 on a chest of 12 —
-// held together by its joints' solve alone (`ragdoll.cpp` stiffen, solverOn;
-// `muscle.velocitySteps`, `positionSteps`), never by masses evened along its chains: limp down a
-// flight of stairs, hung by both wrists, struck hard at its chest, no part flies off faster than
-// its fall and its blow allow, no joint turns past its limits, none comes off its joint; and the
-// module runs each part at its asset's own mass. Lengths in metres, a frame one fixed step.
+// A person's masses — a hand of 0.4 kg on a forearm of 1.5, an arm of 4.1 on a chest of 12 — as
+// the module runs them: held within `MASS_RATIO` of their parents' along each chain by the page
+// (`partMasses`, `ragdollRig.ts`), a parent's inertia raised to its children's (`ragdoll.cpp`
+// stiffen), its joints solved as `muscle.velocitySteps` and `positionSteps` ask (solverOn). Limp
+// down a flight of stairs, hung by both hands, struck hard at its chest, no part flies off faster
+// than its fall and its blow allow, no joint turns past its limits, none comes off its joint — the
+// largest ratio that holds so, at a solve whose cost is printed beside Jolt's own evening (0.8 to
+// 1.2) at the world's solve, the flesh's own and the ratios 2, 3, 4 and 6; and the module runs each
+// part at the mass the page gives it. Lengths in metres, a frame one fixed step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_PART_AT,
   RAGDOLL_PART_WORDS,
@@ -18,7 +22,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { block, centreOf, G, made, pointOf, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { partMasses } from './ragdollMeasures.ts'
+import { chainMasses, MASS_RATIO, partMasses } from './ragdollMeasures.ts'
 import { NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import type { Written } from './ragdollWords.fixture.ts'
@@ -116,15 +120,17 @@ const SCENES = {
     high: STEPS * RISE + 1.75,
     speed: 2,
   },
-  /** Hung limp by both wrists, its arms out, each hand welded to a block where it was made. */
+  /** Hung limp by both hands, its arms out, each hand held at its middle by a ball joint to a
+   *  block where it was made: a hand on a bar, turning about it. */
   hung: {
     at: [0, 1.2, 0],
     lay() {},
     start(world: World, ragdoll: Ragdoll) {
       for (const side of [-1, 1] as const) {
         const hand = ragdoll.part('hand', side)
-        const grip = block(world, [0.04, 0.04, 0.04], centreOf(ragdoll, hand.index).toArray())
-        world.wanted.add(joint.fixed(hand, grip, { collide: false }))
+        const at = centreOf(ragdoll, hand.index)
+        const grip = block(world, [0.04, 0.04, 0.04], at.toArray())
+        world.wanted.add(joint.point(hand, grip, { anchor: at, collide: false }))
       }
       world.touch()
     },
@@ -146,28 +152,48 @@ const SCENES = {
   },
 } as const
 
-/** Its joints' solves: the world's own (0: 10 and 2), then more and more steps; the module's
- *  default (`muscle.velocitySteps`, `positionSteps`) the one asked of. */
+/** The module's default solve (`muscle.velocitySteps`, `positionSteps`), the one asked of; the
+ *  world's own (0: 10 and 2) and twice its steps, each ratio shown at both. */
+const SOLVE = [
+  RAGDOLL_TUNING.muscle.velocitySteps.default,
+  RAGDOLL_TUNING.muscle.positionSteps.default,
+] as const
 const SOLVES = [
   [0, 0],
-  [10, 4],
-  [RAGDOLL_TUNING.muscle.velocitySteps.default, RAGDOLL_TUNING.muscle.positionSteps.default],
-  [30, 8],
+  [20, 4],
 ] as const
 
+/** The masses it may run at, kg by part: Jolt's own evening, the flesh's own, and each part held
+ *  within `ratio` of its parent's along its chain. */
+const JOLT = (asset: RagdollAsset) => chainMasses(asset, 0.8, 1.2)
+const FLESH = (asset: RagdollAsset) => asset.parts.map((part) => part.mass)
+const within = (ratio: number) => (asset: RagdollAsset) => chainMasses(asset, 1 / ratio, ratio)
+
 /** The person-jointed humanoid with hands in `scene`, limp, no reflex, its joints solved
- *  `solve` (velocity, position) times a step: its fastest part, m/s, the farthest any joint
- *  turned past its limits, rad, and any came off its joint, m, over the scene; and what a step
+ *  `solve` (velocity, position) times a step, its parts made at `masses` — the page's by default
+ *  (`partMasses`) —: its fastest part, m/s, the farthest any joint turned past its limits, rad,
+ *  and any came off its joint, m, over the scene, and as made, before it moved; and what a step
  *  of its world took, ms. */
 async function shaken(
   scene: keyof typeof SCENES,
   [velocitySteps, positionSteps]: readonly number[],
+  masses?: (asset: RagdollAsset) => number[],
 ) {
   const world = await ragdollWorld()
   const { at, lay, start, seconds } = SCENES[scene]
   lay(world)
   let joints: Made[] = []
-  const { ragdoll } = made(world, at, { asset: withPerson, patch: (c) => (joints = jointsOf(c)) })
+  let person: RagdollAsset | null = null
+  const asset = (given: RagdollAsset) => (person = withPerson(given))
+  // Its masses written over the page's in its RAGDOLL, as it is made.
+  const patch = (c: Written) => {
+    joints = jointsOf(c)
+    if (!masses || !person) return
+    masses(person).forEach((m, k) => {
+      c.floats[RAGDOLL_WORDS + k * RAGDOLL_PART_WORDS + RAGDOLL_PART_AT.mass] = m
+    })
+  }
+  const { ragdoll } = made(world, at, { asset, patch })
   ragdoll.reflexes = NO_REFLEXES
   ragdoll.mode = 'limp'
   ragdoll.tuning = { muscle: { velocitySteps, positionSteps } }
@@ -182,6 +208,11 @@ async function shaken(
     return count
   }
   const was = ragdoll.parts.map((_, k) => centreOf(ragdoll, k))
+  const joined = ragdoll.parts.slice(1).map((_, k) => k + 1)
+  const rest = {
+    past: Math.max(...joined.map((k) => pastLimits(ragdoll, joints, k))),
+    apart: Math.max(...joined.map((k) => gapOf(ragdoll, joints, k))),
+  }
   let [fastest, past, apart] = [0, 0, 0]
   for (let f = 0; f < frames(seconds); f++) {
     world.run(1)
@@ -194,7 +225,7 @@ async function shaken(
       apart = Math.max(apart, gapOf(ragdoll, joints, k))
     })
   }
-  return { fastest, past, apart, ms: spent / steps }
+  return { fastest, past, apart, rest, ms: spent / steps }
 }
 
 /** How far past its limits a joint may turn, rad: what a hard stop's step leaves. */
@@ -202,20 +233,31 @@ const PAST = 0.05
 /** How far a part may come off its joint, m: a few millimetres. */
 const APART = 0.005
 
+/** What a showing read, printed: its fastest part, how far past its limits and off its joint,
+ *  over it and as made, and its step's cost. */
+const told = (got: Awaited<ReturnType<typeof shaken>>) =>
+  `fastest ${n(got.fastest)} m/s, past its limits ${n(got.past)} rad, off its joint ${n(got.apart * 1000)} mm (made: ${n(got.rest.past)} rad, ${n(got.rest.apart * 1000)} mm); ${got.ms.toFixed(3)} ms a step`
+
+/** The ratios it is shown at beside its own (`MASS_RATIO`). */
+const RATIOS = [2, 3, 4, 6]
+
 for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[])
-  test(`limp, ${scene}: no part flies, no joint turns past its limits, none comes off its joint — its parts at their own masses`, async (t) => {
+  test(`limp, ${scene}: no part flies, no joint turns past its limits, none comes off its joint — its masses within ${MASS_RATIO} of their parents'`, async (t) => {
+    const [jolt, flesh] = [await shaken(scene, [0, 0], JOLT), await shaken(scene, [0, 0], FLESH)]
+    t.diagnostic(`${scene}, Jolt's evening at the world's solve: ${told(jolt)}`)
+    t.diagnostic(`${scene}, the flesh's masses at the world's solve: ${told(flesh)}`)
+    for (const ratio of RATIOS)
+      for (const solve of SOLVES)
+        t.diagnostic(
+          `${scene}, within ${ratio} solved ${solve.join('/')}: ${told(await shaken(scene, solve, within(ratio)))}`,
+        )
     const { high, speed } = SCENES[scene]
     const bound = 2 * (Math.sqrt(2 * G * high) + speed)
-    const runs = []
-    for (const solve of SOLVES) {
-      const got = await shaken(scene, solve)
-      t.diagnostic(
-        `${scene} solved ${solve.join('/')}: fastest ${n(got.fastest)} m/s, past its limits ${n(got.past)} rad, off its joint ${n(got.apart * 1000)} mm; ${got.ms.toFixed(3)} ms a step`,
-      )
-      runs.push(got)
-    }
-    // Asked of the module's default solve.
-    const { fastest, past, apart } = runs[2]
+    const asked = await shaken(scene, SOLVE)
+    t.diagnostic(
+      `${scene}, as the page makes it (within ${MASS_RATIO}, solved ${SOLVE.join('/')}): ${told(asked)}`,
+    )
+    const { fastest, past, apart } = asked
     assert.ok(fastest <= bound, `its fastest part ${n(fastest)} m/s, at most ${n(bound)}`)
     assert.ok(past <= PAST, `a joint ${n(past)} rad past its limits`)
     assert.ok(apart <= APART, `a part ${n(apart * 1000)} mm off its joint`)
@@ -224,7 +266,7 @@ for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[])
 /** The blow on its right hand, N·s, toward its front: some 5 m/s to the hand alone. */
 const SLAP = 2
 
-test('the module runs each part at its own mass: a blow on its right hand in no gravity moves its parts by the momentum it gave, weighed by their asset masses', async () => {
+test('the module runs each part at the mass the page gives it: a blow on its right hand in no gravity moves its parts by the momentum it gave, weighed by those masses', async () => {
   const world = await ragdollWorld()
   world.writer.gravity([0, 0, 0])
   const { ragdoll } = made(world, [0, 2, 0], { asset: withPerson })
@@ -249,7 +291,7 @@ test('the module runs each part at its own mass: a blow on its right hand in no 
   const off = given.distanceTo(new Vector3(0, 0, -SLAP))
   assert.ok(
     off <= 0.03 * SLAP,
-    `the momentum read at its asset's masses ${given
+    `the momentum read at the page's masses ${given
       .toArray()
       .map((v) => n(v))
       .join(', ')} N·s, ${n(off)} off the blow's ${SLAP} toward its front`,

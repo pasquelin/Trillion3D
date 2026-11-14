@@ -109,8 +109,9 @@ export async function standing(
 }
 
 /** Asserts that the humanoid placed in `world`, animated two frames then active, stands as it was
- *  animated, every part within 2 cm; that a punch at its left elbow — 20 N·s on a forearm of
- *  1.5 kg, its own — moves the forearm and turns its bone with it; and
+ *  animated, every part within 2 cm; that a punch at its left elbow — 20 N·s on a forearm of a
+ *  few kilograms as the page makes it (`partMasses`) — moves the forearm and turns its bone with
+ *  it; and
  *  that it comes back to its animated pose. Returns the forearm and the part the punch struck. */
 export function holdsAndRecovers(world: World, placed: { ragdoll: Ragdoll; model: LoadedModel }) {
   const { ragdoll, model } = placed
