@@ -171,7 +171,7 @@ interface VsmClipmapLevel {
   depthCentre: number
   depthRadius: number
   /** Square of the distance, metres, past which the level draws no object's offset; 0 where the
-   *  rule is off (`vsmWpoThreshold`). */
+   *  rule is off (`writeWpoThreshold`). */
   wpoThreshold: number
   /** The clip depth short of which a moving caster is not drawn into the level
    *  (`VsmProjectionDataValues.dynamicDepthCullRange`); 0 for no limit. */
@@ -217,7 +217,10 @@ const direction: [number, number, number] = [0, 0, 0],
   originScratch = new Float64Array(3),
   swc = new Float64Array(3),
   corner = new Float64Array(2),
-  entryCell: [number, number] = [0, 0]
+  entryCell: [number, number] = [0, 0],
+  // Where the level before ends its band toward the light, centimetres: 0 before the first level,
+  // each level's projection writing its own end over it (`projectLevel`).
+  bandEnd = new Float64Array(1)
 
 /** The clipmap `cacheEntry` keeps, made with it. */
 function heldClipmap(cacheEntry: VsmLightCache) {
@@ -315,17 +318,21 @@ function snapLastLevel(ox: number, oy: number, oz: number, lastLevel: number) {
 const depthOfViewZ = (viewToClip: ArrayLike<number>, zScale: number, z: number) =>
   z * -zScale + viewToClip[14]
 
-/** The level's view-to-clip from metres and the distances its moving casters are drawn between; where the level ends its band (centimetres). */
+/** The level's view-to-clip from metres, over the depth radius its cache entry holds
+ *  (`level.depthRadius`), and the distances its moving casters are drawn between; where the level
+ *  ends its band (centimetres) written over the one before's (`bandEnd`). No number handed in or
+ *  out: a double a call the optimiser leaves in place takes or returns is boxed, at each level of
+ *  each frame. */
 function projectLevel(
   clipmap: VsmClipmap,
   level: VsmClipmap['levels'][number],
   levelEntry: VsmClipmap['cacheEntry']['mapCaches'][number],
   absoluteLevel: number,
-  halfWidthCm: number,
-  depthRadius: number,
   config: VsmClipmapConfig,
-  prevCullDistance: number,
 ) {
+  const halfWidthCm = 2 * vsmClipmapLevelRadiusCm(absoluteLevel),
+    depthRadius = level.depthRadius,
+    prevCullDistance = bandEnd[0]
   // The level's view-to-clip from metres; its depth offset 1 − zOffset·zScale is unitless,
   // taken from the centimetre values themselves: the exact value, no unit round trip. The
   // distance its moving casters are drawn to is the level's own radius less the resolution bias.
@@ -360,7 +367,7 @@ function projectLevel(
     level.dynamicCullNear = depthOfViewZ(viewToClip, zScale, -prevCullDistance)
     level.dynamicCullFar = depthOfViewZ(viewToClip, zScale, -cullingEnd)
   }
-  return cullingEnd
+  bandEnd[0] = cullingEnd
 }
 
 /** The level's corner snapped to whole steps of `snapCm` under the eye, into `corner`, its offset from the last level's written into `level`, and its world centre in `swc`. */
@@ -385,20 +392,18 @@ function snapLevel(level: VsmClipmap['levels'][number], snapCm: number) {
 
 /** Level `levelIndex` of `clipmap` (its first level `firstLevel`, the depth of its levels
  *  `depthSpanRatio` times their radius): its snapped corner, its offset from the last level's, its
- *  cache entry's depth range and its projection from metres. `prevCullDistance`, in centimetres, is
- *  where the level before ends its band (0 for the first); returns where this one ends it. */
+ *  cache entry's depth range and its projection from metres, which ends its band where the level
+ *  before ended its own (`bandEnd`). */
 function buildLevel(
   clipmap: VsmClipmap,
   levelIndex: number,
   firstLevel: number,
   depthSpanRatio: number,
   config: VsmClipmapConfig,
-  prevCullDistance: number,
 ) {
   const level = heldLevel(clipmap.levels, levelIndex)
   const absoluteLevel = levelIndex + firstLevel
   const levelRadiusCm = vsmClipmapLevelRadiusCm(absoluteLevel)
-  const halfWidthCm = 2 * levelRadiusCm
   const snapCm = levelRadiusCm
 
   snapLevel(level, snapCm)
@@ -408,9 +413,7 @@ function buildLevel(
   entryCell[0] = corner[0] * (VSM_LEVEL0_PAGES >> 2)
   entryCell[1] = corner[1] * (VSM_LEVEL0_PAGES >> 2)
 
-  level.wpoThreshold = config.wpoDisable
-    ? vsmWpoThreshold(absoluteLevel, config.wpoLodBias, clipmap.levelBias)
-    : 0
+  writeWpoThreshold(level, absoluteLevel, config, clipmap)
   levelAsk.pageOrigin = entryCell
   levelAsk.radius = levelRadiusCm
   levelAsk.depthCentre = eyeInLight[2]
@@ -424,18 +427,8 @@ function buildLevel(
   level.depthCentre = eyeInLight[2]
   level.depthRadius = depthRadius
 
-  const cullingEnd = projectLevel(
-    clipmap,
-    level,
-    levelEntry,
-    absoluteLevel,
-    halfWidthCm,
-    depthRadius,
-    config,
-    prevCullDistance,
-  )
+  projectLevel(clipmap, level, levelEntry, absoluteLevel, config)
   for (let k = 0; k < 3; k++) level.worldCentre[k] = swc[k] * VSM_UNIT_PER_CM
-  return cullingEnd
 }
 
 /** The light's bias: the view's, coarser while the light moves (`vsmLightMobility`, by its
@@ -506,16 +499,9 @@ function buildLevels(
   transformAffinePoint(eyeInLight, worldToLightView, ox, oy, oz)
   const levelCount = lastLevel - firstLevel + 1
   clipmap.levels.length = Math.min(clipmap.levels.length, levelCount)
-  let prevCullDistance = 0
+  bandEnd[0] = 0
   for (let levelIndex = 0; levelIndex < levelCount; levelIndex++)
-    prevCullDistance = buildLevel(
-      clipmap,
-      levelIndex,
-      firstLevel,
-      depthSpanRatio,
-      config,
-      prevCullDistance,
-    )
+    buildLevel(clipmap, levelIndex, firstLevel, depthSpanRatio, config)
   for (let i = 0; i < levelCount; i++)
     vsmClipmapProjectionData(clipmap, i, cacheEntry.mapCaches[i].projectionData, config)
 }
@@ -607,18 +593,30 @@ export function vsmClipmapCascadeMap(
 }
 
 /**
- * The square of the distance, in metres, past which a clipmap level draws no object's offset: the
+ * The square of the distance, in metres, past which a clipmap level draws no object's offset,
+ * written into `level` (0 where `config` turns the rule off): the
  * level is shown from far enough that the motion of an object whose offset stops nearer than its
- * `lodBias` levels past the distance cannot be seen in it. Two to the power of twice the level less
- * the bias and the clipmap's `resolutionBias` (that of its levels' records), rounded up to a whole
+ * `config.wpoLodBias` levels past the distance cannot be seen in it. Two to the power of twice the
+ * level less that bias and the clipmap's resolution bias (`clipmap.levelBias`, that of its levels'
+ * records), rounded up to a whole
  * level — the levels are powers of two, so a change of the view redraws no page for it unless
  * `shadowClipmapWpoDisableDistanceInvalidateOnScaleChange` is on —, the radius' centimetres taken to
  * metres. An object evaluates its offset in the level while this does not pass its own square
- * (`wpoAllowed`, `../../../visibility/shader/wpoGraphWgsl.ts`).
+ * (`wpoAllowed`, `../../../visibility/shader/wpoGraphWgsl.ts`). Written, not returned: a double a
+ * call the optimiser leaves in place returns is boxed.
  */
-function vsmWpoThreshold(absoluteLevel: number, lodBias: number, resolutionBias: number) {
-  const level = Math.ceil(absoluteLevel - lodBias - resolutionBias)
-  return Math.fround(Math.pow(2, 2 * level) * VSM_UNIT_PER_CM * VSM_UNIT_PER_CM)
+function writeWpoThreshold(
+  level: VsmClipmapLevel,
+  absoluteLevel: number,
+  config: VsmClipmapConfig,
+  clipmap: VsmClipmap,
+) {
+  if (!config.wpoDisable) {
+    level.wpoThreshold = 0
+    return
+  }
+  const shown = Math.ceil(absoluteLevel - config.wpoLodBias - clipmap.levelBias)
+  level.wpoThreshold = Math.fround(Math.pow(2, 2 * shown) * VSM_UNIT_PER_CM * VSM_UNIT_PER_CM)
 }
 
 /** The projection shader data, written into the record `out`. */
