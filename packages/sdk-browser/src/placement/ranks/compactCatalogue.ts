@@ -32,8 +32,7 @@ export function compactCatalogue(rt: WebgpuPagesCore) {
   const stay = setup.allPages,
     byAddress = new Map<string, PageRec>()
   stay.length = partitionBy(stay, stay.length, (rec) => !rec.left)
-  for (const rec of stay)
-    if (!byAddress.has(pageAddress(rec))) byAddress.set(pageAddress(rec), rec)
+  for (const rec of stay) if (!byAddress.has(pageAddress(rec))) byAddress.set(pageAddress(rec), rec)
   // The requests none of whose records stays, dropped while their lists stand.
   const waiting = new Map<string, PageRec[]>()
   for (const [url, recs] of setup.byUrl) {
