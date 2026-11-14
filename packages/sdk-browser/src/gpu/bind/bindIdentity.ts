@@ -23,7 +23,8 @@ export type WebgpuBindIdentity = {
   /** The identity held at `slot` is forgotten: the next `moved()` naming it is true again, and a
    *  new identity takes the slot before one still held. */
   forget(): void
-  /** Every identity held is forgotten: the next ones fill the slots from 0 again. */
+  /** Every identity held is forgotten, and what the family named last let go (`next`, which it
+   *  writes whole at each reading): the next ones fill the slots from 0 again. */
   clear(): void
 }
 
@@ -83,6 +84,7 @@ export function createWebgpuBindIdentity(depth = 1): WebgpuBindIdentity {
     },
     clear() {
       for (const kept of held) kept.length = 0
+      next.length = 0
     },
     entriesMoved(layout: unknown) {
       next[0] = layout
