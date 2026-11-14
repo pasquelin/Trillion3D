@@ -164,6 +164,11 @@ bool settle(Rig &rig, const uint32_t *w) {
     part.mPosition = RVec3(vec3(p + RAGDOLL_AT_NOW));
     part.mRotation = quat(p + RAGDOLL_AT_NOW + 3);
     part.mMotionType = EMotionType::Dynamic;
+    // Cast along its motion where a step carries it past a share of its width
+    // (`EMotionQuality::LinearCast`): a thin limb — a wing's tip, a hand — swung or dropped fast
+    // stops on the floor it would cross in a step, where the contacts found ahead of it
+    // (`mSpeculativeContactDistance`) reach 2 cm.
+    part.mMotionQuality = EMotionQuality::LinearCast;
     part.mObjectLayer = ObjectLayer(w[3]);
     part.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
     part.mMassPropertiesOverride.mMass = std::max(f32(p + RAGDOLL_AT_MASS), 1e-3f);
