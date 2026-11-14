@@ -116,8 +116,15 @@ export function listRun(cam: EngineCamera, count: number) {
   return volume
 }
 
-/** The trace's and the upsample's stages of the device, asked once, off the frame; none while either compiles. */
-function stagesOf(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+/** @internal The trace's and the upsample's stages of the device, asked once, off the frame (`askStages`); none while either compiles. */
+export function stagesOf(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+  if (!kit.trace || !kit.upsample) askStages(kit, device, rt)
+  return kit.trace!.get() && kit.upsample!.get()
+}
+
+/** The trace's and the upsample's stages asked of the device (`stagesOf`). A function of its own: the closures that tell a refusal
+ *  read `rt`, which would put it in a context `stagesOf` made at every image. */
+function askStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
   kit.trace ??= askedComputeStage(
     device,
     [kit.traceGroup, reflectionLayout(device), kit.lists],
@@ -134,7 +141,6 @@ function stagesOf(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
     `${LABEL} upsample`,
     (error) => rt.diag.engineDiagnostic('field-shadow-cascade', String(error), {}),
   )
-  return kit.trace.get() && kit.upsample.get()
 }
 
 /** `prepared` written as this image's run of `count` suns: the stamp, the encoder, the suns, the traced image's factor and size, the window, the view's axis and its groups. */
