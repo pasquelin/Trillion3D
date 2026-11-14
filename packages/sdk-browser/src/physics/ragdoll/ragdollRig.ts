@@ -109,7 +109,7 @@ function jointOnParent(
 }
 
 /** Part `k`'s RAGDOLL words into `words` (`f` its float view): its body slot `engine`, its `mass`
- *  as the module runs it (`partMasses`), its capsule and joint at `scale` from its frame at rest
+ *  as the module runs it (`partMasses`) and its flesh's own, the asset's, its capsule and joint at `scale` from its frame at rest
  *  (`frames`, by part), its frame `now` and where the animation holds it (`targets`), its role and side (what the reflexes find it by), its joint's
  *  limits and soft limit (`limitsInto`), and the engine id of the body it goes on from (`was`). */
 function writePart(
@@ -135,6 +135,7 @@ function writePart(
   words[o + A.engine] = engine
   words[o + A.parent] = part.parent < 0 ? NO_INDEX : part.parent
   f[o + A.mass] = mass
+  f[o + A.flesh] = part.mass
   f.set([part.radius * scale, part.halfHeight * scale], o + A.capsule)
   f.set([...part.center.map((v) => v * scale), ...part.rotation], o + A.capsule + 2)
   jointOnParent(f, o + A.jointOnParent, part, self, frames[part.parent] ?? self, scale)
