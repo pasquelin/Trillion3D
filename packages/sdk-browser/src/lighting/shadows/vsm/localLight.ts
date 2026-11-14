@@ -83,16 +83,19 @@ interface VsmLocalViewData {
 }
 
 /** The per-view footprint factors, from our projection (w = −p[11]·depth + p[15]). */
-export function vsmLocalViewData(camera: VsmCameraInput, viewport: VsmViewport): VsmLocalViewData {
+export function vsmLocalViewData(
+  camera: VsmCameraInput,
+  viewport: VsmViewport,
+  into: VsmLocalViewData = { view: camera.view, clipToSizeScale: 0, clipToSizeBias: 0 },
+): VsmLocalViewData {
   const p = camera.projection
   const radiusX = Math.fround(Math.fround(2 / viewport.width) / Math.fround(p[0])),
     radiusY = Math.fround(Math.fround(2 / viewport.height) / Math.fround(p[5]))
   const minRadiusClip = Math.min(radiusX, radiusY)
-  return {
-    view: camera.view,
-    clipToSizeScale: Math.fround(-p[11] * minRadiusClip),
-    clipToSizeBias: Math.fround(p[15] * minRadiusClip),
-  }
+  into.view = camera.view
+  into.clipToSizeScale = Math.fround(-p[11] * minRadiusClip)
+  into.clipToSizeBias = Math.fround(p[15] * minRadiusClip)
+  return into
 }
 
 /** What a local light's frame set up: kept by its cache entry, rewritten each frame. */
@@ -134,9 +137,9 @@ function finestMipNeeded(
 ) {
   const footprintPerDistance = Math.fround(Math.fround(projectionScale) * VSM_LEVEL0_TEXELS)
   let finestMip = VSM_MIPS
-  for (const view of views) {
+  for (let k = 0; k < views.length; k++) {
     const needed = coarsestMipNeeded(
-      view,
+      views[k],
       origin,
       radius,
       footprintPerDistance,

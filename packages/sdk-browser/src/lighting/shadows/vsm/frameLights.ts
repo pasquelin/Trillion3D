@@ -9,13 +9,14 @@ import {
   innerConeAngleOf,
   lightingChannelMaskOf,
   mobilityOf,
-  spotConesOf,
+  spotConesInto,
 } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { shadowOfLight } from '../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import {
   createVsmClipmap,
   type VsmCameraInput,
   type VsmClipmap,
+  type VsmDirectionalLightInput,
   type VsmViewport,
 } from './clipmap.ts'
 import {
@@ -32,7 +33,8 @@ import type { VsmFrameLight, VsmLightAllocation } from './frameSetup.ts'
 import { cascadeMapCount } from './frame/vsmDense.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
-// The frame's suns and their clipmaps, its local lights and their setups, side by side.
+// The frame's suns and their clipmaps, its local lights and their setups, side by side, written by
+// index at each frame.
 const suns: SceneLight[] = frameRecord([])
 const clipmaps: VsmClipmap[] = frameRecord([])
 const locals: SceneLight[] = frameRecord([])
@@ -60,6 +62,19 @@ const spotInput = frameRecord({
   innerCone: 0,
 })
 const rectInput = frameRecord({ ...common, kind: 'rect' as const, direction: axis, right: axis })
+/** A spot's cone half-angles, inner then outer, written at each spot (`spotConesInto`). */
+const cones = new Float64Array(2)
+/** A sun's clipmap input, rewritten for each clipmap: the clipmap copies what it keeps
+ *  (`createVsmClipmap`). */
+const sunInput: VsmDirectionalLightInput = frameRecord({
+  id: '',
+  direction: axis,
+  movable: false,
+  cascades: undefined,
+  firstPerson: false,
+  cascadeMaps: 0,
+  shadow: undefined,
+})
 
 /** The frame's next allocation record, rewritten whole. */
 function allocation(
@@ -69,7 +84,8 @@ function allocation(
   clipmap: VsmClipmap | undefined,
   local: VsmLocalLightSetup | undefined,
 ) {
-  const record = (allocationRecords[allocationScratch.length] ??= {} as VsmLightAllocation)
+  const at = allocationCount++
+  const record = (allocationRecords[at] ??= {} as VsmLightAllocation)
   record.id = light.id
   record.kind = light.kind
   record.channels = lightingChannelMaskOf(light)
@@ -79,8 +95,11 @@ function allocation(
   record.clipmap = clipmap
   record.local = local
   record.firstPerson = clipmap?.light.firstPerson === true
-  allocationScratch.push(record)
+  allocationScratch[at] = record
 }
+
+/** The allocations written so far this frame (`allocation`). */
+let allocationCount = 0
 
 /** The directional lights' shadows: one clipmap each, into `suns` and `clipmaps`. */
 function setupDirectionalLights(
@@ -89,41 +108,31 @@ function setupDirectionalLights(
   camera: VsmCameraInput,
   viewport: VsmViewport,
 ) {
-  for (const { light, cascades } of casting) {
+  const input = sunInput
+  let n = 0
+  for (let k = 0; k < casting.length; k++) {
+    const { light, cascades } = casting[k]
     if (light.kind !== 'directional' || !light.direction) continue
-    const clipmap = createVsmClipmap(
-      state.cache,
-      {
-        ...{
-          id: light.id,
-          direction: light.direction,
-          cascades,
-          movable: mobilityOf(light) === 'movable',
-          cascadeMaps: cascadeMapCount(light, state.maps.shadows, camera.perspective),
-        },
-        shadow: shadowOfLight(light),
-      },
-      camera,
-      viewport,
-      state.maps,
-    )
-    suns.push(light)
-    clipmaps.push(clipmap)
-    // The sun's second clipmap, for the objects that stand for a first-person one (`firstPerson`).
+    input.id = light.id
+    input.direction = light.direction
+    input.cascades = cascades
+    input.movable = mobilityOf(light) === 'movable'
+    input.cascadeMaps = cascadeMapCount(light, state.maps.shadows, camera.perspective)
+    input.shadow = shadowOfLight(light)
+    input.firstPerson = false
+    suns[n] = light
+    clipmaps[n++] = createVsmClipmap(state.cache, input, camera, viewport, state.maps)
+    // The sun's second clipmap, for the objects that stand for a first-person one (`firstPerson`):
+    // no mobility of its own, no cascade.
     if (state.maps.firstPerson?.active) {
-      const own = { id: light.id, direction: light.direction }
-      suns.push(light)
-      clipmaps.push(
-        createVsmClipmap(
-          state.cache,
-          { ...own, cascades, shadow: shadowOfLight(light), firstPerson: true },
-          camera,
-          viewport,
-          state.maps,
-        ),
-      )
+      input.movable = false
+      input.cascadeMaps = 0
+      input.firstPerson = true
+      suns[n] = light
+      clipmaps[n++] = createVsmClipmap(state.cache, input, camera, viewport, state.maps)
     }
   }
+  if (suns.length !== n) suns.length = clipmaps.length = n
 }
 
 /** `light` as its kind's setup input, rewritten in place: a spot's map is as wide as the outer cone it
@@ -140,7 +149,8 @@ function localInputOf(light: SceneLight): VsmLocalLightInput {
   input.sourceLength = light.emitterLength
   if (input.kind === 'spot') {
     input.direction = light.direction!
-    input.outerCone = spotConesOf(light)[1]
+    spotConesInto(light, cones)
+    input.outerCone = cones[1]!
     input.innerCone = innerConeAngleOf(light)
   } else if (input.kind === 'rect') {
     input.direction = light.direction!
@@ -157,30 +167,39 @@ function setupLocalLights(
   camera: VsmCameraInput,
   viewport: VsmViewport,
 ) {
-  localViews.length = 0
-  for (const { light } of casting) {
+  let n = 0
+  for (let k = 0; k < casting.length; k++) {
+    const light = casting[k].light
     if (light.kind === 'directional' || !light.position || !light.range) continue
-    if (!localViews.length) localViews.push(vsmLocalViewData(camera, viewport))
-    const setup = addVsmLocalLightShadow(state.cache, localInputOf(light), localViews, state.maps)
-    locals.push(light)
-    setups.push(setup)
+    if (n === 0) vsmLocalViewData(camera, viewport, (localViews[0] ??= emptyView()))
+    locals[n] = light
+    setups[n++] = addVsmLocalLightShadow(state.cache, localInputOf(light), localViews, state.maps)
   }
+  if (locals.length !== n) locals.length = setups.length = n
 }
+
+/** A local view's record before its first frame writes it (`vsmLocalViewData`). */
+const emptyView = (): ReturnType<typeof vsmLocalViewData> => ({
+  view: axis,
+  clipToSizeScale: 0,
+  clipToSizeBias: 0,
+})
 
 /** The id claims, by run of maps (`mapIds.ts`): the suns' clipmaps, the local lights' maps, the entries
  *  no light referenced; and the plan's records, which keep the lights' order, with where each light's
  *  maps landed. */
 function allocateLightIds(state: VsmFrameState) {
   const ids = state.ids.reset()
-  for (const { cacheEntry } of clipmaps) ids.claim(cacheEntry, 'sun')
-  for (const { cacheEntry } of setups) ids.claim(cacheEntry, 'light')
+  for (let i = 0; i < clipmaps.length; i++) ids.claim(clipmaps[i].cacheEntry, 'sun')
+  for (let i = 0; i < setups.length; i++) ids.claim(setups[i].cacheEntry, 'light')
   state.cache.claimUnseenLights(ids)
   ids.seal()
-  allocationScratch.length = 0
+  allocationCount = 0
   for (let i = 0; i < suns.length; i++)
     allocation(ids, suns[i], clipmaps[i].cacheEntry, clipmaps[i], undefined)
   for (let i = 0; i < locals.length; i++)
     allocation(ids, locals[i], setups[i].cacheEntry, undefined, setups[i])
+  if (allocationScratch.length !== allocationCount) allocationScratch.length = allocationCount
   lightIds.ids = ids
   return lightIds
 }
@@ -193,7 +212,6 @@ export function allocateFrameLights(
   camera: VsmCameraInput,
   viewport: VsmViewport,
 ) {
-  suns.length = clipmaps.length = locals.length = setups.length = 0
   setupDirectionalLights(state, casting, camera, viewport)
   setupLocalLights(state, casting, camera, viewport)
   const { shadows, sceneFrame } = state.maps
