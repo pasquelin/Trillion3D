@@ -369,8 +369,11 @@ function comingOf(p: FramePace, now: number, period: number) {
  * turns nothing: one turn a crossing. (Out of its reach, the schedule leaves it at once: `within`.)
  *
  * - Past its upper edge (`upward`), never while a fall is read: to the later delay.
- * - Under an earlier delay's edge, with no frame of the window late and no rise read — a delay
- *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
+ * - Under an earlier delay's edge, with no frame of the window late, no rise read — a delay
+ *   turned down on a rise would turn back as it goes on — and no step down (`stepped`), whose
+ *   reading mixes both levels, the costlier still read high while they are in the window, a level
+ *   many frames showed in a row, which a run's spread read as a sway's would take for one frame
+ *   now and then (`framePaceLaw.ts` `chained`): the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
  *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own. Where
  *   it is no better (`better`: under `EARLIER_GAIN` more images), a refresh of latency its
@@ -378,7 +381,8 @@ function comingOf(p: FramePace, now: number, period: number) {
  *   that drifts through such an edge and back would turn twice for no image — 25 ms behind 2 ms of
  *   script at 60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough,
  *   and back as it rose; 20 ms behind 6 ms from 1.081 at delay 3 to 1.079 at delay 2 as it fell. A
- *   cost that steps down reads no fall (`trendOf`): it turns once the costlier leave the window.
+ *   cost that steps down turns once the costlier leave the window: 30 ms stepping to 5 at 120 Hz
+ *   turned 0.87 s after the step, on a reading still 30 ms high.
  */
 function turned(
   p: FramePace,
@@ -392,7 +396,7 @@ function turned(
   const { reading, moved, fit, slotted } = p,
     delay = delayOf(p)
   if (upward(p, delay, noise, period, held, most)) return delayOf(fit)
-  if (late > 0 || p.trend.slope > 0) return delay
+  if (late > 0 || p.trend.slope > 0 || p.trend.stepped) return delay
   raise(reading, noise, false, moved)
   const vsync = vsyncOf(p, period),
     to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit, vsync))
