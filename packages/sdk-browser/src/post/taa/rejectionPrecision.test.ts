@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
-import { GUIDE_FORMATS as FORMATS, gridStepAt as stepAt } from './guide.fixture.ts'
+import { GUIDE_FORMATS as FORMATS, fartherOf, rampOf } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import {
   type Column,
@@ -107,13 +107,8 @@ const written = (at: number) =>
 test('a history its store rounds is never rejected, in 16 bits as in 32: a smooth ramp in deep shadow, mid grey and bright, its history the farther of the two grid points around it', () => {
   const levels = [0.05, 0.5, 0.9]
   for (const format of FORMATS) {
-    const input = (x: number, y: number) =>
-      levels.map((level, c) => level + (0.047 * x + 0.031 * y + 0.3 * c) * stepAt(format, level))
-    const farther = (v: number) => {
-      const step = stepAt(format, v)
-      const below = Math.floor(v / step) * step
-      return v - below >= below + step - v ? below : below + step
-    }
+    const input = rampOf(format, levels)
+    const farther = fartherOf(format)
     const tile = (value: (x: number, y: number) => number[]): Texel[] =>
       Array.from({ length: TILE * TILE }, (_, at) =>
         value(at % TILE, Math.floor(at / TILE)).map((g) => Math.fround(Math.fround(g) ** 2)),
