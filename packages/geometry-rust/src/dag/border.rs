@@ -1,7 +1,8 @@
 //! The border of a group's simplification: its children's external edges (`clusters.rs`) less
 //! those another of its children runs, the positions their ends lock, and the count each takes
 //! back when a solve leaves it end to end as it was. Beside it, the border a cut made of the whole
-//! mesh (`cut_border`), which every group of every level keeps as it locks its own.
+//! mesh (`cut_border`), which every group of every level keeps as it locks its own, and the
+//! clusters a solve needs to hold it (`cut_clusters`).
 use trillion3d_math::geometry::triangle::next_corner;
 use trillion3d_page_codec::clusters::{Linking, Links};
 use trillion3d_page_codec::edges::position_key;
@@ -86,15 +87,20 @@ impl Border {
 /// millimetre over a kilometre, past the rounding a transform leaves on a straight cut.
 const ON_FACE: f32 = 1e-6;
 
+/// How deep across a face the box must be for the face to be a cut, in parts of its largest side:
+/// a tile, a block, a wall's end are cut along their faces; a ribbon's long sides are only where it
+/// ends, thin.
+const DEEP: f32 = 1.0 / 8.0;
+
 /// The positions of the border a cut made of the surface of the triangles `indices` over
 /// `positions`: the ends of each edge one triangle alone runs — its positions one whatever copies
 /// draw them — that lies on a face of the box around those triangles (within `ON_FACE`) while its
-/// triangle leaves that face, the surface meeting the face across. So a tile or a chunk cut out of
-/// a larger surface along its box ends where its neighbour begins, and both keep that line whatever
-/// each is simplified to: a border each simplified apart opened a crack between them, the sky seen
-/// through it. An edge of a sheet lying in the face — a pane on the facade a box closes — is none,
-/// nor any edge inside the box — a card, a leaf —: every other open border stays free, as the
-/// reference leaves it.
+/// triangle leaves that face, the surface meeting the face across, the box at least `DEEP` across
+/// it. So a tile or a chunk cut out of a larger surface along its box ends where its neighbour
+/// begins, and both keep that line whatever each is simplified to: a border each simplified apart
+/// opened a crack between them, the sky seen through it. An edge of a sheet lying in the face — a
+/// pane on the facade a box closes — is none, nor a ribbon's long sides, nor any edge inside the
+/// box — a card, a leaf —: every other open border stays free, as the reference leaves it.
 pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
     let point = |key: [u32; 3]| key.map(f32::from_bits);
     let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
@@ -108,6 +114,7 @@ pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
         .map(|axis| high[axis] - low[axis])
         .fold(0.0, f32::max);
     let near = side * ON_FACE;
+    let deep: [bool; 3] = std::array::from_fn(|axis| high[axis] - low[axis] >= side * DEEP);
     // Per edge, both ways one, the triangles that run it and the corner the last one leaves out.
     let mut runs: WordMap<([u32; 3], [u32; 3]), (u32, [u32; 3])> = word_map(indices.len());
     for &[a, b, c] in indices.as_chunks::<3>().0 {
@@ -125,7 +132,7 @@ pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
             continue;
         }
         let [a, b, c] = [from, to, other].map(point);
-        let across = (0..3).any(|axis| {
+        let across = (0..3).filter(|&axis| deep[axis]).any(|axis| {
             let on = |p: [f32; 3], face: f32| (p[axis] - face).abs() <= near;
             [low[axis], high[axis]]
                 .into_iter()
@@ -137,4 +144,26 @@ pub fn cut_border(positions: &[f32], indices: &[u32]) -> WordSet<[u32; 3]> {
         }
     }
     cut
+}
+
+/// The clusters a solve of the vertices `corners` name over `positions` needs to keep every
+/// position of the border a cut made, `cut`, that they use: a triangulation of a border's `b`
+/// positions alone holds `b - 2` triangles, so about one triangle a position, at the triangles a
+/// cluster of a solve holds (`DAG_CLUSTER_TRIANGLES - 2`). None for none.
+pub(super) fn cut_clusters(
+    cut: &WordSet<[u32; 3]>,
+    positions: &[f32],
+    corners: impl IntoIterator<Item = u32>,
+) -> usize {
+    if cut.is_empty() {
+        return 0;
+    }
+    let mut used = WordSet::default();
+    for v in corners {
+        let key = position_key(positions, v);
+        if cut.contains(&key) {
+            used.insert(key);
+        }
+    }
+    used.len().div_ceil(super::DAG_CLUSTER_TRIANGLES - 2)
 }

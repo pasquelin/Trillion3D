@@ -10,7 +10,9 @@
 //! and the clusters its reduction makes are laid in the order it made them. A group no target size
 //! re-splits (`solved.rs`) is kept with its children and no outputs, and its surface is carried no
 //! further; but a level whose every group stalls ends the DAG with its clusters as roots (the DAG
-//! never ends with none).
+//! never ends with none), as does a level of one group whose border a cut made of the mesh fills
+//! as many clusters as it holds (`border::cut_clusters`): that border is never thinned.
+use super::border::cut_clusters;
 use super::*;
 use trillion3d_math::geometry::aabb::extend_aabb_f32;
 
@@ -92,6 +94,13 @@ pub(super) fn coarsen_from(
             extend_aabb_f32(&mut reached.0, &mut reached.1, high);
         }
         let one_group = current.len() <= DAG_GROUP_MAX;
+        // A level of one group whose border a cut made fills as many clusters as it holds ends the
+        // DAG, its clusters the roots: a coarser one would merge positions of that border, each
+        // mesh cut apart its own way, a crack between them (`border::cut_clusters`).
+        let corners = lists.iter().flat_map(|list| list.iter().copied());
+        if one_group && cut_clusters(welds.cut(), level_positions, corners) >= current.len() {
+            break;
+        }
         let adjacency_by_slot = match one_group {
             true => Vec::new(),
             false => {
@@ -115,7 +124,10 @@ pub(super) fn coarsen_from(
                 let edges: Vec<&[u8]> = group.iter().map(|&slot| &outer[slot][..]).collect();
                 let identity =
                     identity::of_group(group.iter().map(|&slot| identities[current[slot]]));
-                let input = welds.input(level_positions, &carried, &weighted, settings.rules);
+                let input = GroupReductionInput {
+                    alone: one_group,
+                    ..welds.input(level_positions, &carried, &weighted, settings.rules)
+                };
                 reduce_group(&input, &children, &edges, identity)
             })
             .collect::<Result<Vec<_>>>()?;
