@@ -2,9 +2,12 @@
 // (`encodeMeshShadow`): the suns, their bounds and grids, the view's shape, the passes' groups, their
 // dynamic offsets and the group the shadow pass reads are records the state holds, written in place —
 // where each image made the suns' list, their bounds and tuples, the sides, the shapes, three bind
-// groups, the offsets and a group of the lists. Measured as the optimiser compiles it, escape analysis
-// off, on a process of its own (`heapGrowth.fixture.ts`, imported first): the image's writes and
-// commands dropped, an object made an image weighs sixteen bytes at least.
+// groups, the offsets and a group of the lists. No context is made for the closures that make the
+// store and the view, which read the calls' arguments (64 bytes each an image); a sun's bounds are
+// made again only once it or the reach moved; and the parameters' words worked out of no small
+// integer are written where they are worked, none boxed at a call. Measured as the optimiser compiles
+// it, escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): the
+// image's writes and commands dropped, an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
