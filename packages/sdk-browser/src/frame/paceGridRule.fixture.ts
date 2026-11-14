@@ -28,12 +28,21 @@ export const BETTER_SAME = 1.01,
 export const allowed = (hz: number, gpu: number) => Math.min(hz, 1000 / (gpu + MARGIN_MS))
 
 /** What the images begun in `[from, to)` ms of a run show: the images a second shown, the mean
- *  interval between them (`spacing`, refreshes), the histograms of their delays — the refreshes from
- *  each frame's begin to its image shown — and of the intervals, the changes of delay from image to
- *  image, the turns of the pace's `presentsAfter`, the images never shown, shown twice or out of
- *  order, the frames that held their submit and the longest hold (refreshes), the frames the pace
- *  slotted on a refresh it had not measured, and the costliest GPU time. */
-export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number, to: number) {
+ *  interval between them (`spacing`, the page's refreshes), the histograms of their delays — the
+ *  display's refreshes from each frame's begin to its image shown — and of the intervals, the
+ *  changes of delay from image to image, the turns of the pace's `presentsAfter`, the images never
+ *  shown, shown twice or out of order, the frames that held their submit and the longest hold (the
+ *  page's refreshes), the frames the pace slotted on a refresh it had not measured, and the
+ *  costliest GPU time. The page's refresh spans `every` of the display's: two where the browser
+ *  gives it every other — the ticks its frames are begun at, its schedule's whole intervals, and
+ *  the tick a held frame waits for. */
+export function judge(
+  shots: readonly Shot[],
+  vsyncs: Float64Array,
+  from: number,
+  to: number,
+  every = 1,
+) {
   const begun = shots.filter((shot) => shot.at >= from && shot.at < to),
     seen = begun.filter((shot) => Number.isFinite(shot.shown)),
     delays = new Map<number, number>(),
@@ -46,13 +55,14 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
   for (let j = 0; j < seen.length; j++) {
     countBy(delays, seen[j].shown - seen[j].k, 1)
     if (j === 0) continue
-    countBy(intervals, seen[j].shown - seen[j - 1].shown, 1)
+    countBy(intervals, (seen[j].shown - seen[j - 1].shown) / every, 1)
     if (seen[j].shown - seen[j].k !== seen[j - 1].shown - seen[j - 1].k) delayChanges++
     if (seen[j].order < seen[j - 1].order) outOfOrder++
   }
   for (let j = 0; j < begun.length; j++) {
     if (j > 0 && begun[j].after !== begun[j - 1].after) turns++
-    if (begun[j].held) maxHeld = Math.max(maxHeld, begun[j].heldMs / periodAt(vsyncs, begun[j].k))
+    if (begun[j].held)
+      maxHeld = Math.max(maxHeld, begun[j].heldMs / (every * periodAt(vsyncs, begun[j].k)))
     gpu = Math.max(gpu, begun[j].gpu)
   }
   const first = seen[0],
@@ -61,7 +71,7 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
   return {
     images: seen.length,
     rate: span > 0 ? ((seen.length - 1) * 1000) / span : 0,
-    spacing: seen.length > 1 ? (last.shown - first.shown) / (seen.length - 1) : NaN,
+    spacing: seen.length > 1 ? (last.shown - first.shown) / (seen.length - 1) / every : NaN,
     delays,
     intervals,
     delayChanges,
