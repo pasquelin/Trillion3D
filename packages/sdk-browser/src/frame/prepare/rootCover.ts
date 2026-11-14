@@ -12,6 +12,7 @@ import type { WebgpuPageTracking } from '../../geometry/rows/page/pageTracking.t
 import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import { DEFAULT_INITIAL_ROOT_PAGES } from '../../session/engine/common.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
+import { partitionBy } from '../../../../math/src/select.ts'
 
 /** The pages `roots` hold whatever the view: each root page (`rootPages`), a page a cell holds
  *  (`PageRec.holder`) joining it with its cell. Records without a page take no slot. */
@@ -66,10 +67,11 @@ export function leaveRootCover(
 ) {
   if (held) sets.holdCover(pages, false)
   const gone = new Set(pages.map(pageAddress))
-  let kept = 0
-  for (const page of setup.bootstrap)
-    if (!gone.has(pageAddress(page))) setup.bootstrap[kept++] = page
-  setup.bootstrap.length = kept
+  setup.bootstrap.length = partitionBy(
+    setup.bootstrap,
+    setup.bootstrap.length,
+    (page) => !gone.has(pageAddress(page)),
+  )
   setup.hostRanks.layOut()
 }
 

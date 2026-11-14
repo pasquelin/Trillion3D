@@ -23,17 +23,17 @@ import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPagesByUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
 import { forgetPageIntegrationCards } from '../../geometry/integration/host.ts'
+import { partitionBy } from '../../../../math/src/select.ts'
 
 /** The catalogue `rt` holds leaves the records let go for good (see the module's note). */
 export function compactCatalogue(rt: WebgpuPagesCore) {
   const { setup } = rt
-  const stay: PageRec[] = [],
+  // The catalogue's records: those that stay, in their order, the same list.
+  const stay = setup.allPages,
     byAddress = new Map<string, PageRec>()
-  for (const rec of setup.allPages)
-    if (!rec.left) {
-      stay.push(rec)
-      if (!byAddress.has(pageAddress(rec))) byAddress.set(pageAddress(rec), rec)
-    }
+  stay.length = partitionBy(stay, stay.length, (rec) => !rec.left)
+  for (const rec of stay)
+    if (!byAddress.has(pageAddress(rec))) byAddress.set(pageAddress(rec), rec)
   // The requests none of whose records stays, dropped while their lists stand.
   const waiting = new Map<string, PageRec[]>()
   for (const [url, recs] of setup.byUrl) {
@@ -44,9 +44,6 @@ export function compactCatalogue(rt: WebgpuPagesCore) {
   setup.byUrl.clear()
   indexPagesByUrl(stay, setup.byUrl)
   for (const [url, recs] of waiting) setup.byUrl.set(url, recs)
-  // The catalogue's records: those that stay, in their order, the same list.
-  setup.allPages.length = 0
-  for (const rec of stay) setup.allPages.push(rec)
   const { bootstrap } = setup
   for (let k = 0; k < bootstrap.length; k++)
     if (bootstrap[k].left) bootstrap[k] = byAddress.get(pageAddress(bootstrap[k])) ?? bootstrap[k]

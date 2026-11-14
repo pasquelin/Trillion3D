@@ -21,6 +21,7 @@ import {
   type Renumbering,
 } from '../placement/ranks/rankMap.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
+import { partitionBy } from '../../../math/src/select.ts'
 import { disposeBlendResources, mountBlendResources } from './resources.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
@@ -30,9 +31,7 @@ import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
 function leaveCopies(copies: BlendCopy[], items: readonly BlendGpuItem[]) {
   const gone = new Set<BlendCopy | undefined>()
   for (const item of items) if (item.left) gone.add(item.copy)
-  let kept = 0
-  for (const copy of copies) if (!gone.has(copy)) copies[kept++] = copy
-  copies.length = kept
+  copies.length = partitionBy(copies, copies.length, (copy) => !gone.has(copy))
 }
 
 /** The table at the items and pages `map` keeps, its rows written again into the compaction's

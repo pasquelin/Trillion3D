@@ -84,9 +84,7 @@ export function createClusterJournal() {
       const noted = Array.from(settled())
       clearResidencyChanges()
       for (const page of noted) if (r.of(page) >= 0) changed.mark(r.of(page))
-      const named = Array.from(touchedSet.list.subarray(0, touchedSet.count))
-      touchedSet.clear()
-      for (const page of named) if (r.of(page) >= 0) touchedSet.add(r.of(page))
+      touchedSet.renumber(r.of)
     },
   }
 }

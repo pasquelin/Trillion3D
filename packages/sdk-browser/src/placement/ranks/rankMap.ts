@@ -9,6 +9,7 @@
  * new one (`copyRuns`): what was written of the ranks that stay — a pose, a composed world, a
  * shadow's state — stays with them. Cost: O(ranks) once a compaction, none in a frame.
  */
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 /** One kind of rank renumbered: the new rank of each old one, and the runs that stay. */
 export type Renumbering = {
@@ -39,11 +40,7 @@ function createRuns() {
       const last = (count - 1) * 3
       if (count && runs[last] + runs[last + 2] === from && runs[last + 1] + runs[last + 2] === to)
         return void (runs[last + 2] += length)
-      if (runs.length < (count + 1) * 3) {
-        const grown = new Int32Array(runs.length * 2)
-        grown.set(runs)
-        runs = grown
-      }
+      runs = resized(runs, (count + 1) * 3)
       runs.set([from, to, length], count++ * 3)
     },
     done: () => ({ runs: runs.subarray(0, count * 3), runCount: count }),

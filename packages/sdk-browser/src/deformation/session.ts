@@ -9,7 +9,12 @@ import { createRowsAnimate, rootHasOutputs, unsourced } from './outputs.ts'
 import { createBankTracks } from './bankTracks.ts'
 import { createRootTracks } from './rootTracks.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
-import { renumberingOf, renumberRanks, type Renumbering } from '../placement/ranks/rankMap.ts'
+import {
+  compactList,
+  renumberingOf,
+  renumberRanks,
+  type Renumbering,
+} from '../placement/ranks/rankMap.ts'
 
 type Capacities = Parameters<typeof placementDeformation>[2]
 
@@ -125,10 +130,9 @@ function renumberSession(held: Held, roots: readonly ClusterRoot<PageRec>[], ran
   const entries = renumberingOf(frame.count, (entry) => !letGo[entry])
   frame.renumber(entries)
   appendAll(blocks, tracks.renumber(ranks, entries))
-  let kept = 0
-  for (let rank = 0; rank < rankEntry.length; rank++)
-    if (ranks.of(rank) >= 0) rankEntry[kept++] = entries.of(rankEntry[rank])
-  rankEntry.length = kept
+  // The record of a root that stays is its own, never let go: each renumbered, none dropped.
+  compactList(rankEntry, ranks)
+  renumberRanks(rankEntry, entries)
   recordRanks.length = renumberRanks(recordRanks, ranks)
   byWorld.clear()
   roots.forEach((root, rank) => {
