@@ -61,27 +61,6 @@ test('a body that stops in the middle fails after a wait; one that keeps coming 
   assert.equal((rest.error as DOMException | undefined)?.name, 'TimeoutError')
 })
 
-test("a long body's waits are one timer armed again, cleared as the body ends", async (t) => {
-  const time = activityWaits(t)
-  let body!: ReadableStreamDefaultController<Uint8Array>
-  t.mock.method(globalThis, 'fetch', async () => {
-    const stream = new ReadableStream<Uint8Array>({ start: (control) => void (body = control) })
-    return new Response(stream, { status: 200 })
-  })
-  const bytes = watched((await checked(URL_, undefined, 1)).arrayBuffer())
-  for (let chunk = 0; chunk < 3; chunk++) {
-    body.enqueue(new Uint8Array([chunk]))
-    await turn()
-    await time.elapse()
-  }
-  body.close()
-  await turn()
-  assert.deepEqual([bytes.settled, bytes.error], [true, undefined])
-  assert.ok(time.made.length > 3, 'a wait armed again after each one a byte came in')
-  assert.equal(time.armed.size, 0, 'none left once the body ended')
-  assert.deepEqual(time.cleared, [time.made.at(-1)], 'the last one cleared as the body ends')
-})
-
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {
   const time = activityWaits(t)
   t.mock.method(globalThis, 'fetch', silentFetch)
@@ -92,17 +71,27 @@ test("the caller's abort keeps its own reason, and nothing waits after it", asyn
   await time.elapse()
 })
 
-// Behaviour: a watch ended — its request failed, or its answer let go unread — clears its one timer:
-// nothing holds the watch, its body or its request past it. Mutant: a platform wait
-// (`AbortSignal.timeout`), which no end takes off: it held its watch's closure 30 s.
-test('an ended watch clears its timer and is let go at once', async (t) => {
+// Behaviour: every watch waits on the one clock, armed for the first: no timer is a request's,
+// and a watch ended leaves its queue — nothing holds the watch, its body or its request past it.
+// Mutants: a platform wait a watch (`AbortSignal.timeout`, its listener holding the watch 30 s):
+// a thousand waits, and the ended watch still named; an end that leaves the watch queued: given
+// up at the clock's wake, and still named.
+test('a thousand watches share one wait, and their ends leave nothing waiting', async (t) => {
   const time = activityWaits(t)
+  const watches = Array.from({ length: 1000 }, () => watchActivity(undefined))
+  assert.deepEqual(time.made, [30_000], 'one wait, for the first')
+  for (const watch of watches) watch.end()
+  await time.elapse()
+  assert.deepEqual(time.made, [30_000], 'none armed again: nothing waits')
+  assert.equal(watches.filter((watch) => watch.signal.aborted).length, 0, 'none given up')
+})
+
+test('an ended watch is let go at once', async (t) => {
+  activityWaits(t)
   const signal = (() => {
     const watch = watchActivity(undefined)
     watch.end()
     return new WeakRef(watch.signal)
   })()
-  assert.equal(time.made.length, 1, 'its wait, armed')
-  assert.deepEqual(time.cleared, time.made, 'and cleared by its end')
   assert.ok(await collectUntil(() => !signal.deref()), 'nothing names it any more')
 })
