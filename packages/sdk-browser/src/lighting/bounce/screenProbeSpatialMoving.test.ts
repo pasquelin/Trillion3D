@@ -70,7 +70,10 @@ const filtered = (own: Probe, moving: number, disoccluded: boolean) => {
   const disocclusion = new Array<number>(25).fill(0)
   probeMoving[12] = moving
   disocclusion[12] = disoccluded ? 1 : 0
-  const run = shaderRun<{ spatialFilter: (id: number[]) => void }>(program, ['spatialFilter'], {
+  const run = shaderRun<{
+    spFillPairs: (wg: number[], lane: number) => void
+    spFilterTexel: (id: number[], wg: number[]) => void
+  }>(program, ['spFillPairs', 'spFilterTexel'], {
     sp: {
       grid: [5, 5, 5, 0],
       spatial: [1000, (10 * Math.PI) / 180, 0, 0],
@@ -79,6 +82,7 @@ const filtered = (own: Probe, moving: number, disoccluded: boolean) => {
     },
     spatialPass: [0, 0, 0, 0],
     SP_NEIGHBOUR_OFFSETS: OFFSETS,
+    spPairs: [],
     probePixels: new Array<number>(25).fill(0),
     probeMoving,
     disocclusion,
@@ -98,7 +102,9 @@ const filtered = (own: Probe, moving: number, disoccluded: boolean) => {
     },
     textureStore: (_texture: object, _at: number[], value: number[]) => void (written = value),
   })
-  run.spatialFilter([2 * SIDE, 2 * SIDE, 0])
+  // The workgroup of the texel (8, 8): its lanes make the pairs of its probes, then the texel reads them (`spatialFilter`).
+  for (let lane = 0; lane < 64; lane++) run.spFillPairs([1, 1], lane)
+  run.spFilterTexel([2 * SIDE, 2 * SIDE], [1, 1])
   return written[0]!
 }
 

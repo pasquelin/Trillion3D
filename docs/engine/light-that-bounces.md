@@ -338,8 +338,12 @@ history, the young history's filter's words laid over it where the temporal pass
   the depth. A van's wheel 47 cm behind its rear face at 47 m weighed a fifth of the face's own
   light, at each of the three passes, so the face's probes kept 0.82 of their light a pass and
   0.55 after three: dark slate where the truth is grey. The face's adaptive probes are no probe's
-  neighbours, so nothing offset it. Cost: one depth read a neighbour on the plane, and a 16-point
-  walk only for a neighbour off it by more than a step.
+  neighbours, so nothing offset it. What two probes give each other alone (the neighbour's record,
+  its depth's weight, its surface's and its way's) is made once for each pair of the probes a
+  workgroup's texels lie in (`spFillPairs`, workgroup memory), not at every texel of every pass; the
+  angle to a neighbour's hit stays the texel's. Cost: a probe's pairs, a depth read each on the
+  plane and a walk off it, per workgroup and pass; each texel reads its neighbour's gathered texel
+  alone, where it read the neighbour's record too.
 
 - Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points turned by
   pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
@@ -397,7 +401,8 @@ history, the young history's filter's words laid over it where the temporal pass
 
   In the last three, a way is read only for a probe off the pixel's plane by more than one step's
   limit (`spWayCanFail`): a probe on the plane cannot fail. Cost: one walk per such probe of a
-  disagreeing pixel or of a covered sample, and per lone pixel.
+  disagreeing pixel or of a covered sample, and per lone pixel; a point of the walk on the texel of
+  the one before it is not read again.
 
 - Pixel no probe round it on a lit surface stands for: zero alpha; the lighting gives it none while
   the probes gather light, the sky light's irradiance where they gather none.
