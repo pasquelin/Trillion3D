@@ -1,9 +1,10 @@
 // A session that does not draw (`MeasuredWorldOptions.drawing`) lives the frames its page asks
 // (`MeasuredWorld.live`): each steps, asks the pages its engine lacks and the programs its next
 // image binds, a mesh added meanwhile is seated, and no image is cut nor any pass of one encoded —
-// once its pages are in, nothing is submitted at all —; the frame after it draws again draws. The record of why each image was drawn (`world.diagnostic.why`) holds none of
-// the frames lived, and reaches the settled image once the session draws again. On the engine's own
-// session over the mock device (`engineWorld`).
+// once its pages are in, nothing is submitted at all —; the frame after it draws again draws. The
+// record of why each image was drawn (`world.diagnostic.why`) holds none of the frames lived, and
+// reaches the settled image once the session draws again. On the engine's own session over the
+// mock device (`engineWorld`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
