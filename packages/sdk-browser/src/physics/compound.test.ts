@@ -10,7 +10,9 @@ test('a mirrored compound is refused by name; it makes no body', async () => {
   try {
     const raft = new Mesh(box(), new Material('meshStandard'))
     raft.name = 'raft'
-    raft.physics = { type: 'dynamic', shape: { type: 'compound', parts: [] } }
+    // A deck: a compound of no part is refused at the page's write already (`checkedShape`).
+    const deck = { type: 'box', halfExtents: [0.5, 0.1, 0.5] } as const
+    raft.physics = { type: 'dynamic', shape: { type: 'compound', parts: [deck] } }
     raft.scale.setScalar(-1)
     scene.add(raft)
     physics.frame()
