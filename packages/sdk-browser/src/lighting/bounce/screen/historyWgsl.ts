@@ -111,6 +111,20 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
 }`,
   )
 
+/** What the last image kept at a point's history (`spHistoryKept`, `spHistoryFrames`), its four
+ *  texels' words weighed. */
+const SP_HISTORY_KEPT_WGSL = `/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the images
+ *  its light is still held for (\`spHoldHeld\`); none where it has none. */
+fn spHistoryKept(h:SpHistory)->vec4f{
+ var codes=h.codes;
+ var kept=vec4f(0.0);
+ for(var i=0u;i<4u;i++){
+  if(h.weights[i]>0.0){kept+=h.weights[i]*vec4f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]),spHoldHeld(codes[i]));}
+ }
+ return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
+}
+fn spHistoryFrames(h:SpHistory)->f32{return spHistoryKept(h).x;}`
+
 /**
  * WHERE A POINT WAS IN THE LAST IMAGE, and what that image kept there (`depthIn`, at `depth`: the pixels' depths; `shadingIn`, at `shading`: their normals and frames,
  * `SP_SHADING_WGSL`). `spReproject` takes the surface of `pixel`, at the world point `P` of normal `N`, that has backface diffuse light
@@ -179,15 +193,5 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  }
  return out;
 }
-/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the images
- *  its light is still held for (\`spHoldHeld\`); none where it has none. */
-fn spHistoryKept(h:SpHistory)->vec4f{
- var codes=h.codes;
- var kept=vec4f(0.0);
- for(var i=0u;i<4u;i++){
-  if(h.weights[i]>0.0){kept+=h.weights[i]*vec4f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]),spHoldHeld(codes[i]));}
- }
- return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
-}
-fn spHistoryFrames(h:SpHistory)->f32{return spHistoryKept(h).x;}`,
+` + SP_HISTORY_KEPT_WGSL,
   )

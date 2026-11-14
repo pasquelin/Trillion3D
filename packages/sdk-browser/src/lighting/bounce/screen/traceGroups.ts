@@ -288,7 +288,7 @@ function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
 
 /** The integration of the probes: the classification of the tiles it is dispatched over, the texel each pixel reads where it is downsampled, the integration. */
 function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
-  const { device, r, inputs, common, probe, surface } = g
+  const { device, r, inputs, common, surface } = g
   const { cast } = kernels
   // The closures past the first integrate the tiles their pixels are in (the overflow tiles, `closureTilesOf`), not every tile of the view; where their region is not there yet, they integrate none.
   const flowing = g.closure !== undefined
@@ -322,34 +322,44 @@ function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
           blue: inputs.blue,
         }),
       ),
-    integrate:
-      integration &&
-      groupOf(
-        device,
-        integration,
-        namedEntries(INTEGRATE_BINDINGS.at, {
-          ...common,
-          ...surface,
-          ...probe,
-          ...integrated,
-          occlusion: r.occlusion,
-          irradiance: r.irradiance,
-          gather: r.mips.all,
-          blue: inputs.blue,
-          lobes: inputs.lobes,
-          base: inputs.base,
-          emissiveAo: inputs.emissiveAo,
-          ...buffers({
-            pixels: r.pixels,
-            header: r.header,
-            indices: r.indices,
-            moving: r.moving,
-            counts: r.counts,
-          }),
-          ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
-        }),
-      ),
+    integrate: integration && integrateGroup(g, integration, tiles),
   }
+}
+
+/** The integration's group on its kernel (`integration`), reading the lists of the classified
+ *  tiles where they are classified (`tiles`). */
+function integrateGroup(
+  g: GroupParts,
+  integration: { layout: GPUBindGroupLayout },
+  tiles: CastKernels['tile'],
+) {
+  const { device, r, inputs, common, probe, surface } = g
+  const integrated = { integrated: r.integrated }
+  return groupOf(
+    device,
+    integration,
+    namedEntries(INTEGRATE_BINDINGS.at, {
+      ...common,
+      ...surface,
+      ...probe,
+      ...integrated,
+      occlusion: r.occlusion,
+      irradiance: r.irradiance,
+      gather: r.mips.all,
+      blue: inputs.blue,
+      lobes: inputs.lobes,
+      base: inputs.base,
+      emissiveAo: inputs.emissiveAo,
+      ...buffers({
+        pixels: r.pixels,
+        header: r.header,
+        indices: r.indices,
+        moving: r.moving,
+        counts: r.counts,
+      }),
+      ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
+    }),
+  )
 }
 
 /** The temporal pass's group, which blends what the integration left. */
