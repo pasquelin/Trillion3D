@@ -43,8 +43,9 @@ export type Law = ReturnType<typeof createLaw>
  *  engine's own cadence), the larger. The room the render scale's governor leaves it in every aim's
  *  interval (`scale/scaleAim.ts`); a frame takes its present beside its work at the least, more
  *  where the device was read to run more — the law as it was before the device was read where it
- *  was not. A field written: a frame boxes no number. */
-export function readBeside(r: Reading, into: { beside: number }) {
+ *  was not; the loop's account of the device runs each queued image after it too
+ *  (`loop/deviceAccount.ts`). A field written: a frame boxes no number. */
+export function readBeside(r: Pick<Reading, 'untimed' | 'between'>, into: { beside: number }) {
   into.beside = Math.max(
     r.untimed > 0 ? r.untimed : 0,
     r.between! >= 0 ? r.between! + PRESENT_MS : 0,
