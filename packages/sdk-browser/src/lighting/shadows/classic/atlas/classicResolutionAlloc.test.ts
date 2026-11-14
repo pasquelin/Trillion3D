@@ -8,7 +8,7 @@ import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
-import { atlasBudget, atlasBudgetOf, classicCascadeResolution } from './atlasPlan.ts'
+import { atlasBudgetOf, classicCascadeResolution } from './atlasPlan.ts'
 
 test('the classic cascades’ resolution is read at each frame with nothing allocated, the atlas’s size as before', () => {
   const shadows = {
@@ -17,10 +17,10 @@ test('the classic cascades’ resolution is read at each frame with nothing allo
     shadowWholeSceneCacheMb: 150,
   }
   const resolution = classicCascadeResolution(shadows, 16384)
-  assert.deepEqual(
-    atlasBudgetOf(16384, shadows, { side: 0, pages: 0 }),
-    atlasBudget(16384, 150, true),
-  )
+  assert.deepEqual(atlasBudgetOf(16384, shadows, { side: 0, pages: 0 }), {
+    side: 4352,
+    pages: 1,
+  })
   assert.ok(resolution > 0 && Number.isInteger(resolution))
   let other = 0
   const bytes = grown(() => {

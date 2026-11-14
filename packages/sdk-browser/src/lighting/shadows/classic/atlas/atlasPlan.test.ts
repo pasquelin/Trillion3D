@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  atlasBudget,
+  atlasBudgetOf,
   cascadeResolutionIn,
   atlasTileAt,
   createAtlasPlan,
@@ -88,6 +88,12 @@ test('the tile holds the depth bias of its map as three floats', () => {
 })
 
 test('the atlas side is held to the device and to the memory of every layer, down to the page', () => {
+  const atlasBudget = (side: number, megabytes: number, cached: boolean) =>
+    atlasBudgetOf(
+      side,
+      { shadowWholeSceneCacheMb: megabytes, shadowCacheWholeScene: cached },
+      { side: 0, pages: 0 },
+    )
   // 150 MB for two layers of 32-bit depth: a side of 4434 texels, 4352 to the page.
   assert.deepEqual(atlasBudget(16384, 150, true), { side: 4352, pages: 1 })
   assert.deepEqual(atlasBudget(2048, 150, true), { side: 2048, pages: 4 })

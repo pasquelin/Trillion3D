@@ -92,7 +92,7 @@ export const createAtlasPlan = (): HeldAtlasPlan => ({
   order: [],
 })
 
-/** The size the atlases are held to (`atlasBudget`): the most texels a side and the most atlases. */
+/** The size the atlases are held to (`atlasBudgetOf`): the most texels a side and the most atlases. */
 export interface AtlasLimits {
   readonly side: number
   readonly pages: number
@@ -313,26 +313,11 @@ export const classicCascadeResolution = (s: CascadeAtlasSettings, maxTextureSide
   )
 
 /**
- * The size of the atlases: the most texels a side an atlas takes and the most atlases there are. The device's texture limit holds the side; while the static layer is kept (`cached`), the
- * memory `megabytes` (`shadowWholeSceneCacheMb`) holds every atlas of every layer as 32-bit depth, a side down to the page, the atlases as many as the memory affords of that side (at least one).
- * The memory holds nothing while the static depths are not kept. Written into `into`.
+ * The size of the atlases under the settings `s`: the most texels a side an atlas takes and the most atlases there are. The device's texture limit holds the side; while the static
+ * layer is kept (`shadowCacheWholeScene`), the memory (`shadowWholeSceneCacheMb`) holds every atlas of every layer as 32-bit depth, a side down to the page, the atlases as many as
+ * the memory affords of that side (at least one). The memory holds nothing while the static depths are not kept. Written into `into`, the side as a 32-bit integer; the memory
+ * read here, from its record: a number of megabytes is no small integer to hand a call.
  */
-export function atlasBudget(
-  maxTextureSide: number,
-  megabytes: number,
-  cached: boolean,
-  into: Written<AtlasLimits> = { side: 0, pages: 0 },
-): AtlasLimits {
-  budgetSettings.shadowWholeSceneCacheMb = megabytes
-  budgetSettings.shadowCacheWholeScene = cached
-  return atlasBudgetOf(maxTextureSide, budgetSettings, into)
-}
-
-/** The settings `atlasBudget` hands `atlasBudgetOf`, written at each call. */
-const budgetSettings = { shadowWholeSceneCacheMb: 0, shadowCacheWholeScene: false }
-
-/** `atlasBudget` of the settings `s`, read here: the memory handed as its record, a number of megabytes being no small integer to hand a
- *  call; the side written as a 32-bit integer. */
 export function atlasBudgetOf(
   maxTextureSide: number,
   s: Pick<CascadeAtlasSettings, 'shadowWholeSceneCacheMb' | 'shadowCacheWholeScene'>,
