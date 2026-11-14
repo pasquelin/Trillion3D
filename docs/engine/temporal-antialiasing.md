@@ -106,6 +106,36 @@ cubic gives. Three things follow:
 - reading the validity with one tap, which would pay for nine colour taps, buys no sharpness and
   is not done.
 
+## A still pixel's longer reach
+
+At half the display's side the jitter's 37 phases reach a display pixel with about a quarter of a
+sample an image, ten a cycle: a history of sixteen spans under two cycles, so a still pixel's colour
+follows the cycle, each well aligned image moving it by up to a sixteenth of the contrast it meets —
+a wire's against the sky, a mullion's against the glass. That is the shimmer of thin edges at a
+still view: the history update's, not the lighting's.
+
+On an image where something moves (`TaaView.layers.z`; a still image's view is held once its history
+is whole, `taaConverged`), a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
+of a pixel an image) and is no pixel animation weighs up to `STILL_HISTORIES`, four, whole histories
+(`stillReach`, `view.layers.w`): its colour keeps accumulating toward the cycle's mean, moved four
+times less an image. The reach grows as the camera stands (`TaaFrameState.stood`, `stillReachOf`):
+none until a history has filled (`taaHistoryImages`), four once one has forgotten the view before
+(`taaForgettingImages`), so the softer samples the camera's motion left fade as fast as before. What
+stays:
+
+- a moving pixel, a pixel animation, a history still filling and a still image: updated as before,
+  bit for bit;
+- the rejection: the history weighs at most `(1 − b) / b` of the image's weight, so a change the
+  analysis rejects is taken as fast as before;
+- the validity: one whole history at most, as the hold and the next image read it;
+- the kernel and its weights: a still pixel converges to the same mean (`stillSettles.test.ts`: a
+  wire 0.6 of a pixel wide moves under a third as much an image, its mean within 4 % of its
+  contrast).
+
+It costs a few operations a pixel. A change the analysis does not reject — under its clamp error,
+within a textured surface's box — is followed up to four times slower at a still pixel of such an
+image.
+
 ## The passes
 
 Compute dispatches (`analysis.ts`, `historyUpdate.ts`), timed under `TAA_*_PASS`
@@ -188,7 +218,8 @@ Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
   `temporalVelocityWeightClampingSampleCount`, `temporalVelocityWeightClampingPixelSpeed`) are
   `view.history`, `view.fraction` and `view.rates.y` (`historySampleLaws`); they set the still view's
   convergence too. See [A moving history's four samples](#a-moving-historys-four-samples) for the
-  clamp in motion.
+  clamp in motion, [A still pixel's longer reach](#a-still-pixels-longer-reach) for the still
+  pixels of an image where something moves.
 - Flicker period, frame rate cap and parallax speed: `view.exposure.zw` and `view.rates.x`
   (`flickerRates.ts`); a period of 0 skips the measure.
 - Offset in stops: `view.preExposure.y`, multiplying the exposure in the flicker, thin geometry and

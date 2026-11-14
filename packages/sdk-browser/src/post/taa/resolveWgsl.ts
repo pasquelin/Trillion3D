@@ -314,9 +314,11 @@ const updateWeightsText = ({ p }: UpdateText) => {
  let factor=mix(1.0-0.5*noise,ratioP,kernelLerp);
  let align=mix(${F}(1.0),ratioP,kernelLerp);
  let currentWeight=taaAlignment${S}(d2*align*align)*hysteresis;
- var prevWeight=min(select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection),held);
- prevWeight=min(prevWeight,1.0-currentWeight);
- // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
+ // The most whole histories the history weighs: one, more where the pixel and its view stand (\`stillReach\`).
+ let reach=${F}(stillReach(f32(speed),f32(held),isAnimated(word)));
+ var prevWeight=min(select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection),held*reach);
+ prevWeight=min(prevWeight,reach-currentWeight);
+ // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(reach)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
 /** The WGSL of the history's colour `c`, a `vec3f`, rounded by the draw `e` into `historyFormat`
@@ -355,8 +357,9 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  let prevLuma=luma4${S}(blended.rgb);let nowLuma=luma4${S}(filtered.rgb);
  // Held from zero: WGSL leaves 0/0 indeterminate, where a black pixel's two lumas are both zero.
  let stable=abs(nowLuma-prevLuma)/max(max(nowLuma,prevLuma),${wgslF32(p.tiny)});
- prevWeight=min(prevWeight,max(1.0-${F}(movingValidityDrop())*saturate(speed*${F}(movingSpeedInverse())),stable));
- let validity=ceil(255.0*(currentWeight+prevWeight))/255.0;
+ prevWeight=min(prevWeight,max(1.0-${F}(movingValidityDrop())*saturate(speed*${F}(movingSpeedInverse())),stable)*reach);
+ // The validity counts one whole history at most: a history that reaches further is whole.
+ let validity=min(ceil(255.0*(currentWeight+prevWeight))/255.0,1.0);
  // @cut clamp keep: if(f32(blended.x)+f32(blended.y)+f32(blended.z)+f32(validity)+f32(prevWeight)+f32(currentWeight)+f32(stable)+f32(filtered.x)+f32(nowLuma)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  // The blend's weights in 32 bits, as the reference keeps them against extreme differences.
  let wh=f32(prevWeight*toneWeightOfLuma4${S}(prevLuma));let wc=f32(currentWeight*toneWeightOfLuma4${S}(nowLuma));
@@ -417,7 +420,15 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * image's is its nearest texel's alignment at the kernel's alignment scale; the history's, the
  * image's weight (the coarse alignment's where it has none) times `(1 − b) / b` of the rejection's
  * blend factor, at most the history's validity — clamped by the validity drop
- * (`rejectedValidityDrop`) — and the whole less the image's. The kernel refines — its footprint a
+ * (`rejectedValidityDrop`) — times its reach and the reach less the image's. The reach is one whole
+ * history, and, on an image where something moves under a view that stood (`view.layers.w`,
+ * `stillReachOf`), up to `STILL_HISTORIES` where the pixel stands still — its slide under
+ * `STILL_SLIDE`, no pixel animation — and its history is whole (`stillReach`): a still pixel's colour
+ * then keeps accumulating toward the mean of the jitter's cycle, where a history of one moved it by
+ * up to a sixteenth of the contrast it met at every well aligned image, the shimmer of thin edges at
+ * a still view. The rejection bounds it as it did, the history weighing at most `(1 − b) / b` of the
+ * image's weight. A still image's view takes one — it is held once its history is whole
+ * (`taaConverged`) —, and so does every moving pixel, as it did. The kernel refines — its footprint a
  * history pixel, its alignment at the history's scale — as far as the rejection passes 13/16
  * (`saturate(16·r − 13)`) where the history refines: its weight when refining is no less than when
  * rejecting, and it holds a sample; elsewhere a render pixel, softened by the noise filtering.
@@ -425,9 +436,10 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * The history is clamped to the kernel's box and lifted back toward itself as far as the rejection
  * lifts the clamp, each by its tone weight; its weight is then held below
  * `1 − movingValidityDrop · speed` of its motion, unless the image and the history's lumas differ
- * by more — a contrasted edge keeps its weight, so it stays stable. The image and the history are
- * blended by their weights times their tone weights; the validity, the weights' sum, is kept in
- * eight bits, rounded up; the colour is rounded stochastically to the format the history keeps it
+ * by more — a contrasted edge keeps its weight, so it stays stable —, times the reach. The image and
+ * the history are blended by their weights times their tone weights; the validity, the weights' sum,
+ * one whole history at most, is kept in eight bits, rounded up; the colour is rounded stochastically
+ * to the format the history keeps it
  * in (`historyFormat`), by a draw of the pixel and the image's draw index (`view.draws.x`), and held
  * within the largest small float. What a material asks of its
  * history is not read here: a pixel that restarts it reaches this pass disoccluded

@@ -55,6 +55,11 @@ export interface TaaFrameState {
    *  how converged a still view is (`taaConverged`). A moving history keeps fewer samples than a
    *  still one (`historySampleLaws`), so motion restarts the count. */
   accumulated: number
+  /** Images drawn in a row, the history kept, under a camera that stood since the image before —
+   *  its view-projection the same to the bit (`standCamera`) —, whatever else moves: how long a
+   *  still pixel's history has had to forget the view before, which its reach grows by
+   *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it. */
+  stood: number
   /** Resources revision of the last accumulated image: another one restarts `accumulated`. */
   resourcesSeen: number
   /** Whether the last accumulated image ran the flicker measure: one that runs it after an image
@@ -98,6 +103,7 @@ export function createTaaFrameState(): TaaFrameState {
     slices: planFrame(ring, false),
     historyScale: 1,
     accumulated: 0,
+    stood: 0,
     resourcesSeen: -1,
     flickerRan: false,
     thinRan: false,

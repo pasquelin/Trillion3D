@@ -18,7 +18,7 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { dropTaaHistory } from './landing.ts'
+import { dropTaaHistory, stillReachOf } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -363,19 +363,27 @@ function writeImageUniform(
     pre.now,
     shownTranslucencyDrawn(gpu, translucencyDrawn),
     temporal.shading,
-    layersOf(rt),
+    layersOf(rt, frame),
   )
 }
 
 /** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
  *  their own motion where this image's pass drew it whole (`layerMotionThisImage`), the refraction
  *  where it drew the distortion (`distortedThisImage`), none on an image the velocity stage found
- *  still (`Velocity.still`). */
-const layerTerms = { motion: false, refracted: false, still: true }
-const layersOf = (rt: WebgpuPagesRuntime) => {
-  layerTerms.still = rt.gpu.velocity?.still !== false
+ *  still (`Velocity.still`); and how far a still pixel's history reaches as the camera of `frame`
+ *  stood (`stillReachOf`). */
+const layerTerms = { motion: false, refracted: false, still: true, reach: 0 }
+const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
+  const { gpu } = rt
+  layerTerms.still = gpu.velocity?.still !== false
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
+  layerTerms.reach = stillReachOf(
+    frame,
+    gpu.targetSize[0],
+    gpu.displaySize[0],
+    settings.temporalHistorySampleCount,
+  )
   return layerTerms
 }
 
