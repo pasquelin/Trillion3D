@@ -9,6 +9,58 @@ import { CACHE_DITHER_MOST } from '../gridWgsl.ts'
 import { PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.ts'
 
 /**
+ * THE WAY FROM A PIXEL TO A PROBE ON SCREEN (#1598): whether a probe stands on the pixel's surface as the image shows it, which the
+ * plane test (`spWeights`) cannot tell — it weighs a distance to the pixel's plane, never the way to it. The image's surface is read at
+ * `SP_WAY_POINTS` points along the way from the pixel to the probe's pixel, the probe's own point last (`spOnSurfaceOnScreen`): a
+ * probe stands on it where that surface moves off the pixel's plane by no more from one point to the next than `SP_WAY_SLOPE` of the
+ * pixel's footprints a pixel of the way (a surface turned under some 63° from the pixel's plane) and the way crosses no sky. A probe
+ * behind a step — a car's wheel under its bumper for a pixel of its rear face, a recess, an object behind — is not on it, however near
+ * its plane. Only a probe off the pixel's plane by more than one step's most can be behind one (`spWayCanFail`): where many probes are
+ * tested (`spLeaveBehind`, `spCoversSample`), the way is read past that test alone. Reads the depth (`hizOpaqueDepth`) and the points
+ * (`worldAt`) the kernel binds.
+ */
+export const spWay = wgslBlock(
+  'spWay',
+  [WORLD_AT_WGSL],
+  `const SP_WAY_POINTS:u32=16u;
+const SP_WAY_SLOPE:f32=2.0;
+/** The way from the pixel \`pixel\` (its point \`P\` at the device depth \`z\`) to the pixel \`to\`: its length in pixels, and the most the
+ *  surface may move off the pixel's plane from one of its points to the next — the pixel's footprint is the world's size of a pixel beside it. */
+struct SpWay{pixels:f32,most:f32,}
+fn spWayTo(pixel:vec2u,P:vec3f,z:f32,to:vec2u)->SpWay{
+ let pixels=length(vec2f(to)-vec2f(pixel));
+ let footprint=distance(worldAt(vec2f(pixel)+vec2f(1.5,0.5),z),P);
+ return SpWay(pixels,SP_WAY_SLOPE*footprint*pixels/f32(SP_WAY_POINTS));
+}
+/** Whether the probe at \`Q\` could lie behind a step on the way \`way\` from the pixel at \`P\` (normal \`N\`): off its plane by more than one step's most. */
+fn spWayCanFail(way:SpWay,P:vec3f,N:vec3f,Q:vec3f)->bool{
+ return way.pixels>=1.0&&!(abs(dot(Q-P,N))<=way.most);
+}
+/** Whether the probe at the pixel \`to\` and the point \`Q\` stands on the surface of the pixel \`pixel\` (point \`P\`, normal \`N\`, device depth \`z\`) as the image shows it. */
+fn spOnSurfaceOnScreen(pixel:vec2u,P:vec3f,N:vec3f,z:f32,to:vec2u,Q:vec3f)->bool{
+ let way=spWayTo(pixel,P,z,to);
+ if(way.pixels<1.0){return true;}
+ let here=vec2f(pixel);
+ let along=vec2f(to)-here;
+ let plane=dot(P,N);
+ let probe=dot(Q,N)-plane;
+ var before=0.0;
+ for(var k=1u;k<=SP_WAY_POINTS;k++){
+  var off=probe;
+  if(k<SP_WAY_POINTS){
+   let texel=floor(here+along*(f32(k)/f32(SP_WAY_POINTS)));
+   let depth=hizOpaqueDepth(vec2i(texel));
+   if(!(depth>0.0)){return false;}
+   off=dot(worldAt(texel+vec2f(0.5),depth),N)-plane;
+  }
+  if(!(abs(off-before)<=way.most)){return false;}
+  before=off;
+ }
+ return true;
+}`,
+)
+
+/**
  * THE WEIGHTS OF THE PROBES ROUND A PIXEL: bilinear in the tile — the pixel's place in it cut to a whole pixel once the tile's
  * jitter and the read's noise are in —, each corner's by how near its plane the pixel's point lies
  * — `exp2(scale · (distance / depth)²)`, the scale the parameters'. A kernel that reads them names the uniform probes it
