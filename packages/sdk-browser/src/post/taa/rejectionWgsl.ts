@@ -269,14 +269,32 @@ fn nearerMoves(word:u32,vector:vec2f)->bool{
  *  animation, the vector its history follows (\`followed\`) slides it under \`STILL_SLIDE\` history pixels
  *  an image (\`slid\`, twice them) with no layer's motion apart from it, and the layers over it
  *  (\`layers\`), where some cover it, stand with it: on a still image (\`view.layers.z\` 0) every motion
- *  is none; on another, only where their own motion was drawn (\`view.layers.x\`) and is known at its
- *  closest texel \`closest\` (\`layerMotionAt\`) — a layer whose motion is not, a particle, may move
+ *  is none; on another, only where their own motion was drawn (\`view.layers.x\`) and stands where it
+ *  covers the quad \`q\` (\`layersStandOver\`) — a layer whose motion is not known, a particle, may move
  *  over a still scene. */
-fn standsStill(word:u32,followed:TaaFollowed,closest:vec2i,layers:vec4f)->bool{
+fn standsStill(word:u32,followed:TaaFollowed,q:vec2i,layers:vec4f)->bool{
  let slid=followed.vector*view.viewport.xy;
  if(view.params.x!=0.0||isRestarted(word)||isAnimated(word)||followed.astray||dot(slid,slid)>=${wgslF32((2 * STILL_SLIDE) ** 2)}){return false;}
  if(layers.a>=1.0&&all(layers.rgb<=vec3f(0.0))){return true;}
- return view.layers.z==0.0||(view.layers.x!=0.0&&layerMotionAt(closest).z!=0.0);
+ return view.layers.z==0.0||(view.layers.x!=0.0&&layersStandOver(q));
+}
+/** Whether the layers over the quad \`q\` stand: some texel of it drew its covering layer's motion, known (\`layerMotionAt\`), and none
+ *  drew one that slides it \`STILL_SLIDE\` history pixels or more — a pane drew none of its own wherever it covers a texel. A texel
+ *  the layers do not cover drew none (\`NO_LAYER_MOTION\`, as a layer of no known motion): a quad on a mullion's edge, the pane over
+ *  one of its texels under one image's jitter, over none under the next's, was told moving by its closest texel, the mullion's —
+ *  measured against the shading history one image in two under traffic, where a standing view phased it at every image. Where no
+ *  texel drew a known motion, the quad moves, as before. */
+fn layersStandOver(q:vec2i)->bool{
+ let last=vec2i(view.render.xy)-vec2i(1);
+ var known=false;
+ for(var k=0;k<STEP*STEP;k++){
+  let m=layerMotionAt(min(quadCorner(q)+vec2i(k%STEP,k/STEP),last));
+  if(m.z==0.0){continue;}
+  let slid=m.xy*view.viewport.xy;
+  if(dot(slid,slid)>=${wgslF32((2 * STILL_SLIDE) ** 2)}){return false;}
+  known=true;
+ }
+ return known;
 }
 override RESURRECTION:bool=false;
 /** The words of analysis view \`mode\` (\`FIRST_ANALYSIS_VIEW\`) of texel \`c\`, its reprojection word
@@ -366,7 +384,7 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   back[r]=historyPlace(c,followed.vector);
   nearMoves[r]=nearerMoves(word[r],followed.vector);
   if(view.layers.x!=0.0&&followed.astray&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],lay)')};}
-  phased[r]=standsStill(word[r],followed,closest[r],lay);
+  phased[r]=standsStill(word[r],followed,c,lay);
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
