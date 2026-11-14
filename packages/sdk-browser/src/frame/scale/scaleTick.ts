@@ -6,7 +6,7 @@ import {
   spans,
   type FrameCap,
 } from '../cadence.ts'
-import { paceCost, paceFrame, resetPace } from '../framePace.ts'
+import { paceAtLeast, paceCost, paceFrame, resetPace } from '../framePace.ts'
 import { samePeriod, type createRefreshClock } from '../refreshClock.ts'
 import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
@@ -70,15 +70,17 @@ const paces = ({ w, cap }: ScaleParts, scale: number) =>
   !w.bounds.auto || !(scale > w.bounds.min) || budgetRefreshes(cap) > 1
 
 /** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
- *  loop's to set (`paces`): a scale the dynamic resolution can still lower to fit the refresh is
- *  fitted by it, the pace at every refresh meanwhile. Nor is a frame whose image is `withheld`
- *  while the view loads (`../loop/firstImage.ts`): the page sees no cadence of it, and its images
- *  — streaming, compiling, filling caches — are the opening's, not the cost of the play the pace is
- *  for; the load runs unpaced, the window starts at its end. */
+ *  loop's to set (`paces`), at the render scale's aim at the least (`paceAtLeast`): a scale the
+ *  dynamic resolution can still lower to fit the refresh is fitted by it, the pace at every refresh
+ *  meanwhile. Nor is a frame whose image is `withheld` while the view loads
+ *  (`../loop/firstImage.ts`): the page sees no cadence of it, and its images — streaming,
+ *  compiling, filling caches — are the opening's, not the cost of the play the pace is for; the
+ *  load runs unpaced, the window starts at its end. */
 function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
   const { w, cap, refresh } = p
-  if (withheld || !paces(p, Math.min(w.s, w.max))) resetPace(cap.pace)
-  else paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
+  if (withheld || !paces(p, Math.min(w.s, w.max))) return resetPace(cap.pace)
+  paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
+  paceAtLeast(cap.pace, cap.aim, period)
 }
 
 /** The aim the render scale is fitted to (`scaleAim.ts`), judged on the history's cost at the
@@ -94,7 +96,6 @@ function aimFrom({ w, refresh, cap }: ScaleParts) {
     (1 - rules.dynamicResolutionOverBudgetHeadroomPercent / 100) *
     (1 - rules.dynamicResolutionHeadroomPercent / 100)
   aimed.aim = cap.aim
-  aimed.floor = cap.floor
   cap.aim = aimAfter(aimed)
 }
 
@@ -121,8 +122,12 @@ export function observeFrame(
   w.timedAt = w.images
   // An image drawn above the least scale the dynamic resolution could still lower to fit the
   // refresh is no cost of the pace's (`paceDrawn`): read a frame or two late, it would be filed
-  // after the pace begins.
-  if (paces(p, scale)) paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
+  // after the pace begins. Nor is one drawn above the scale now in force: the controller dropped
+  // since, and its time would read the frames to come far costlier than they are — a time of the
+  // full scale filed as the pace begins beside an aim, the pace would space its frames past the aim
+  // till that time left its window.
+  if (paces(p, scale) && !(w.bounds.auto && scale > Math.min(w.s, w.max)))
+    paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
   aimFrom(p)
