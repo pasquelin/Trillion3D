@@ -16,7 +16,7 @@ import { noDofBias, type VsmDofBias } from './dofBias.ts'
 export const VSM_DEFAULT_SHADOWS: ShadowValues = Object.freeze(resolveSettings(SHADOW_RULES, {}))
 
 /** What the maps' setup reads of a frame: the view's shadow settings, the image number the lights'
- *  mobility counts in (`vsmLightMobility`), and the scene frame — the main view's images, which every
+ *  mobility counts in (`writeLightMobility`), and the scene frame — the main view's images, which every
  *  view drawn beside it shares — the distant lights' turns are given once in by each view
  *  (`giveDistantTurns`). */
 export interface VsmMapSettings {
@@ -77,23 +77,33 @@ export const vsmSunLevels = ({ shadowClipmapFirstLevel, shadowClipmapLastLevel }
 const vsmMovingBias = (still: number, moving: number, factor: number) =>
   still + factor * (Math.max(still, moving) - still)
 
-/** A sun's resolution bias at mobility `mobility` (`vsmLightMobility`): the settings' at rest and
- *  moving, the screen's term and the light's own added, never below 0 — a negative bias sharpens
- *  only until it has used up the screen term; below it a receiver would read a level too small to
- *  reach it. */
-export function vsmSunBias(shadows: ShadowValues, mobility: number, screen: number, own: number) {
-  const still = shadows.shadowResolutionLodBiasDirectional,
-    moving = shadows.shadowResolutionLodBiasDirectionalMoving
-  const bias = Math.fround(vsmMovingBias(still, moving, mobility) + screen)
-  return Math.max(0, Math.fround(bias + own))
+/** A light's resolution bias as its maps take it, worked out in a record its caller keeps: its
+ *  `mobility` (`writeMobility`), a sun's `screen` term — the resolution its clipmap is drawn at, 0
+ *  for a local light —, and the `bias` worked out of them (`writeSunBias`, `writeLocalBias`). A
+ *  double handed to or returned from a call the optimiser leaves in place is boxed, and every
+ *  light's bias is worked out at each frame. */
+export interface VsmBiasTerms {
+  mobility: number
+  screen: number
+  bias: number
 }
 
-/** A local light's resolution bias at mobility `mobility`: the settings' at rest and moving, the
- *  light's own added. */
-export function vsmLocalBias(shadows: ShadowValues, mobility: number, own: number) {
+/** A sun's resolution bias at the terms' mobility: the settings' at rest and moving, the screen's
+ *  term and the light's `own` added, never below 0 — a negative bias sharpens only until it has
+ *  used up the screen term; below it a receiver would read a level too small to reach it. */
+export function writeSunBias(terms: VsmBiasTerms, shadows: ShadowValues, own: number) {
+  const still = shadows.shadowResolutionLodBiasDirectional,
+    moving = shadows.shadowResolutionLodBiasDirectionalMoving
+  const bias = Math.fround(vsmMovingBias(still, moving, terms.mobility) + terms.screen)
+  terms.bias = Math.max(0, Math.fround(bias + own))
+}
+
+/** A local light's resolution bias at the terms' mobility: the settings' at rest and moving, the
+ *  light's `own` added. */
+export function writeLocalBias(terms: VsmBiasTerms, shadows: ShadowValues, own: number) {
   const still = shadows.shadowResolutionLodBiasLocal,
     moving = shadows.shadowResolutionLodBiasLocalMoving
-  return Math.fround(vsmMovingBias(still, moving, mobility) + own)
+  terms.bias = Math.fround(vsmMovingBias(still, moving, terms.mobility) + own)
 }
 
 /** What a light's mobility keeps of it: the scene frame it last moved at and the pose it was last
@@ -132,21 +142,27 @@ export function vsmLightPose(
  * the frame it moved, then falling to 0 over the next `activeFrames` frames in equal steps
  * (`shadowLightActiveFrameCount`), and 0 from there until it moves again.
  */
-export function vsmMobilityAt(move: VsmLightMove, frame: number, activeFrames: number) {
+export function writeMobility(
+  terms: VsmBiasTerms,
+  move: VsmLightMove,
+  frame: number,
+  activeFrames: number,
+) {
   const elapsed = Math.max(0, frame - move.movedAt)
-  return elapsed < activeFrames ? 1 - elapsed / activeFrames : 0
+  terms.mobility = elapsed < activeFrames ? 1 - elapsed / activeFrames : 0
 }
 
-/** The mobility factor of the light `lightId` asked at `pose` (`vsmLightPose`, `vsmMobilityAt`). Only a
- *  `movable` light asks it (`VsmLocalLightInput.movable`): a static or stationary one rests at the
- *  still bias from its first frame. */
-export const vsmLightMobility = (
+/** The mobility factor of the light `lightId` asked at `pose` (`vsmLightPose`, `writeMobility`),
+ *  written into `terms`. Only a `movable` light asks it (`VsmLocalLightInput.movable`): a static or
+ *  stationary one rests at the still bias from its first frame. */
+export const writeLightMobility = (
+  terms: VsmBiasTerms,
   moves: Map<string, VsmLightMove>,
   lightId: string,
   pose: ArrayLike<number>,
   frame: number,
   activeFrames: number,
-) => vsmMobilityAt(vsmLightPose(moves, lightId, pose, frame), frame, activeFrames)
+) => writeMobility(terms, vsmLightPose(moves, lightId, pose, frame), frame, activeFrames)
 
 /** A clipmap's level range and coarse-page marking, from the settings. */
 export interface VsmClipmapConfig {
