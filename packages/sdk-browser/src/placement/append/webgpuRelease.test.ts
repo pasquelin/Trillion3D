@@ -117,6 +117,8 @@ test('a source whose primitive another draws lets its records go and leaves the 
     assert.equal(shared.url, page.url, 'the same primitive, in another surface')
     const census = rt.vis.shadeCensus!
     assert.ok([...census.surfaces].includes(shared.material), 'counted by the census once joined')
+    const worn = page.material,
+      [root] = rt.layout.selectionRoots
     releaseWebgpuPlacements(rt, opened)
     assert.deepEqual(rt.context.draws, [shared.drawSource], 'the old source drawn no more')
     assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 1, 'still covered')
@@ -124,7 +126,12 @@ test('a source whose primitive another draws lets its records go and leaves the 
     assert.deepEqual(forgotten, [], 'nothing out of the catalogue')
     assert.ok(page.left && !shared.left, 'the old records alone leave')
     const surfaces = [...census.surfaces]
-    assert.ok(!surfaces.includes(page.material) && surfaces.includes(shared.material))
+    assert.ok(!surfaces.includes(worn) && surfaces.includes(shared.material))
+    assert.ok(
+      page.material !== worn && root.worn === undefined,
+      'its surface let go, by its records and its root',
+    )
+    assert.ok(rt.layout.selectionRoots.at(-1)!.worn, 'the one drawn keeps its own')
   } finally {
     world.dispose()
   }
