@@ -34,18 +34,36 @@ export function capResolutionChanges(
   limitSpot: number,
   waits: HeldWaits = new Map(),
 ) {
+  capChanging(listChanging(lights, held, waits), held, waits, limitPoint, limitSpot)
+  forgetGone(lights, held, waits)
+}
+
+/** The lights of `lights` drawn before whose resolution moved to another mip, into `changing`, the longest waiting first, of two as
+ *  long the first in `lights`: how many. */
+function listChanging(lights: readonly BudgetedLight[], held: HeldMips, waits: HeldWaits) {
   let count = 0
   for (let i = 0; i < lights.length; i++) {
     const light = lights[i]!
     const before = held.get(light.key)
     if (before === undefined || before === localMip(light.resolution)) continue
-    // Placed among the changing ones, the longest waiting first, of two as long the first in `lights`.
     const wait = waits.get(light.key) ?? 0
     let j = count - 1
     for (; j >= 0 && (waits.get(changing[j]!.key) ?? 0) < wait; j--) changing[j + 1] = changing[j]
     changing[j + 1] = light
     count++
   }
+  return count
+}
+
+/** The first `count` lights of `changing`, emptied as read, each kept at its mip of last frame past its kind's limit or inside the
+ *  guard band of a shrink, a light held back past the limit waiting one frame more. */
+function capChanging(
+  count: number,
+  held: HeldMips,
+  waits: HeldWaits,
+  limitPoint: number,
+  limitSpot: number,
+) {
   let points = 0
   let spots = 0
   for (let i = 0; i < count; i++) {
@@ -66,7 +84,11 @@ export function capResolutionChanges(
       if (over) waits.set(light.key, (waits.get(light.key) ?? 0) + 1)
     } else waits.delete(light.key)
   }
-  // The lights gone are forgotten: every entry marked unseen, those of `lights` seen again, the others dropped.
+}
+
+/** The lights gone forgotten: every entry of `held` and `waits` marked unseen, those of `lights` seen again — `held` at the mip
+ *  each draws now —, the others dropped. */
+function forgetGone(lights: readonly BudgetedLight[], held: HeldMips, waits: HeldWaits) {
   held.forEach(markUnseen)
   for (let i = 0; i < lights.length; i++) {
     const light = lights[i]!
