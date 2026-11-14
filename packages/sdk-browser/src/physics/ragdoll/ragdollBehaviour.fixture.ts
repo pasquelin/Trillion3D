@@ -6,7 +6,11 @@
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
-import { GRAVITY_PRESETS, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import {
+  DEFAULT_PENETRATION_SLOP,
+  GRAVITY_PRESETS,
+  PHYSICS_STEP,
+} from '../../../../sdk-core/src/physics/options.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   writeRagdollShot,
@@ -257,6 +261,22 @@ export const lineOf = (ragdoll: Ragdoll, k: number) =>
 export function lowestOf(ragdoll: Ragdoll, k: number) {
   const part = ragdoll.asset.parts[k]
   return centreOf(ragdoll, k).y - Math.abs(lineOf(ragdoll, k).y) * part.halfHeight - part.radius
+}
+
+/** Jolt's contacts as the module makes its world (`PhysicsSettings`): how far ahead of a body they
+ *  are found, m (`mSpeculativeContactDistance`), and the shares of a part's radius a step must carry
+ *  it past to be cast along its motion (`mLinearCastThreshold`) and that a cast lets it into what it
+ *  meets (`mLinearCastMaxPenetration`) — every ragdoll part's motion is cast
+ *  (`EMotionQuality::LinearCast`). */
+export const CONTACTS = { ahead: 0.02, castFrom: 0.75, castInto: 0.25 } as const
+
+/** How deep part `k` of `ragdoll` may go into a floor in the step it lands on it, m: as far as a
+ *  step carries it past the contacts found ahead of it uncast — under `castFrom` of its radius —,
+ *  or as far as a cast lets it in, else the penetration `slop` it sinks to at rest. */
+export function landingSink(ragdoll: Ragdoll, k: number, slop = DEFAULT_PENETRATION_SLOP) {
+  const { radius } = ragdoll.asset.parts[k]
+  const { ahead, castFrom, castInto } = CONTACTS
+  return Math.max(slop, castFrom * radius - ahead, castInto * radius)
 }
 
 export const dot = (a: XYZLike, b: XYZLike) => a.x * b.x + a.y * b.y + a.z * b.z
