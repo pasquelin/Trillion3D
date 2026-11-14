@@ -19,7 +19,8 @@ test('each event reaches the page with the step that found it, in order, four st
   writer.add(body(0, 0, -50, 50))
   // Crates landing on the floor one after the other, each telling its events.
   for (let i = 1; i < 4; i++) writer.add(body(i, 2, 0.6 + 0.5 * i, 0.1, FLAG.events))
-  const scene = writer.take()
+  const scene = writer.take(),
+    copy = scene.slice()
   // The same steps straight on the module: the step of each event, in order.
   const jolt = await startModule({ bodies: 8, ...limits })
   const expected: number[] = []
@@ -32,7 +33,7 @@ test('each event reaches the page with the step that found it, in order, four st
   const bound = resultWords(budget) * 4
   let read = 0
   const found: number[] = []
-  receive({ type: 'commands', words: scene.slice() })
+  receive({ type: 'commands', words: copy })
   for (let to = 4; to <= 60; to += 4) {
     receive({ type: 'advance', to, steps: 4 })
     for (; read < sent.length; read++) {
