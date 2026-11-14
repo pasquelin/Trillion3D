@@ -92,7 +92,7 @@ export const withPerson = (asset: RagdollAsset) => withHands(personJoints(asset)
  * The humanoid — or a placement of the model `of` — placed in `world` with its soles `at` (`asset`
  * turning its own first), made in the module by frames whose RAGDOLL command `patch` may rewrite
  * before the step takes it; its id there read from that command, then tuned for its body (`tune`,
- * for `measures`).
+ * for `measures`, by default its own).
  */
 export function made(
   world: World,
@@ -123,7 +123,10 @@ export function made(
     world.receive()
   }
   world.frame(0)
-  tune(world, id, {}, measures)
+  // Tuned for the body it is — its own measures, a hand's length in its arm (`withHands`) —, as
+  // the page tunes a ragdoll it makes: tuned for the bare humanoid's 0.53 m arm, a body with hands
+  // (0.71 m) reached no farther than 0.53 m, and a bar 0.58 m from its shoulder was out of reach.
+  tune(world, id, {}, measures ?? ragdoll.measures)
   return { ragdoll, model, id }
 }
 
