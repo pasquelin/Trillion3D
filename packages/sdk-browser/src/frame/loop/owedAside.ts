@@ -4,37 +4,35 @@
 // work rewrites what that image goes on the canvas from: the display colour, or the lit image and the
 // record an image composed onto the canvas alone is composed again from. So the owed image is drawn
 // aside first, into a texture of the display's own, and put on the canvas from there at its own
-// slot, never before (`presentAside`): one draw a door. The texture is made at the first such door
-// and drawn into by every later one while frames hold their submits; it goes once they hold them no
-// more, once it is not the display's size (`followAside`), or with the session or its device
-// (`letAsideGo`).
+// slot, never before (`presentAside`): one draw a door. The texture, of the display's size and
+// format (`DISPLAY_FORMAT`), is made at the first such door and drawn into by every later one while
+// frames hold their submits; it is retired — an encoder not yet submitted may still name it — once
+// they hold them no more, once it is not the display's size (`followAside`), or with the session or
+// its device (`letAsideGo`).
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { releaseSized, sizedTexture, type SizedTextureSpec } from '../../gpu/core/sizedTexture.ts'
+import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import type { OwedImage } from './slot.ts'
 
-/** What the owed image is drawn into aside: drawn into, sampled by the present, copied into. Read
- *  when a texture is made, never at the module's load: no WebGPU global is there before a device. */
-const asideUsage = () =>
-  GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
-
-/** Whether `aside` takes an image of `display`: its size and its format. */
-const fits = (aside: GPUTexture, display: GPUTexture) =>
-  aside.width === display.width &&
-  aside.height === display.height &&
-  aside.format === display.format
-
-/** The texture `owed` is drawn aside into: the one kept where it fits `display`, else one made in
- *  its place, the other let go. */
-function asideFor(device: GPUDevice, owed: OwedImage, display: GPUTexture) {
-  if (owed.aside && fits(owed.aside, display)) return owed.aside
-  owed.aside?.destroy()
-  const { width, height, format } = display
-  return (owed.aside = device.createTexture({
+/** What the owed image is drawn into aside: drawn into, sampled by the present, copied into. Made
+ *  at the first texture, never at the module's load: no WebGPU global is there before a device. */
+let spec: SizedTextureSpec | undefined
+const asideSpec = () =>
+  (spec ??= {
     label: 'Trillion3D owed image',
-    size: { width, height },
-    format,
-    usage: asideUsage(),
-  }))
-}
+    format: DISPLAY_FORMAT,
+    usage:
+      GPUTextureUsage.RENDER_ATTACHMENT |
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.COPY_DST,
+  })
+
+/** The display's size, written in place for `sizedTexture`, which copies what it keeps. */
+const sized: [number, number] = [0, 0]
+
+/** Whether `aside` takes an image of `display`: its size. */
+const fits = (aside: NonNullable<OwedImage['aside']>, display: GPUTexture) =>
+  aside.size[0] === display.width && aside.size[1] === display.height
 
 /** `owed` drawn aside (`OwedImage.drawnAside`), before the frame held behind it is sent: its display
  *  colour copied, or the image it composed onto the canvas alone composed again into the texture
@@ -45,16 +43,24 @@ export function keepAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
     { kept } = owed
   if (!device || !display || owed.drawnAside || owed.display !== display || (kept && !deferred))
     return false
-  const aside = asideFor(device, owed, display)
+  sized[0] = display.width
+  sized[1] = display.height
+  const aside = (owed.aside = sizedTexture(device, owed.aside, sized, asideSpec()))
+  // Past the device's texture edge: none, the owed image put on the canvas now as ever.
+  if (!aside) return false
   const encoder = device.createCommandEncoder({ label: 'Trillion3D owed image aside' })
   if (kept) {
     const grade = rt.views.active.toneDrawn
     if (grade) deferred!.toneLut.encode(encoder, grade.values, grade.rank)
     else deferred!.toneLut.restore()
-    deferred!.recompose(encoder, aside.createView(), kept)
+    deferred!.recompose(encoder, aside.view, kept)
   } else {
     const { width, height } = display
-    encoder.copyTextureToTexture({ texture: display }, { texture: aside }, { width, height })
+    encoder.copyTextureToTexture(
+      { texture: display },
+      { texture: aside.texture },
+      { width, height },
+    )
   }
   device.queue.submit([encoder.finish()])
   owed.drawnAside = true
@@ -94,13 +100,14 @@ export function followAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
     display = rt.gpu.displayTexture
   if (!aside || owed.drawnAside) return
   if (rt.views.main.scale.holdsSubmits && display && fits(aside, display)) return
-  letAsideGo(owed)
+  letAsideGo(rt, owed)
 }
 
-/** The texture let go, and the owed image in it if any: frames hold their submits no more
- *  (`followAside`), the session goes or its device is lost (`dropOwed`). */
-export function letAsideGo(owed: OwedImage) {
-  owed.aside?.destroy()
-  owed.aside = undefined
+/** The texture let go, retired, and the owed image in it if any: frames hold their submits no more
+ *  (`followAside`), the session goes or its device is lost (`dropOwed`). With no device, nothing
+ *  can name it any more: it is dropped. */
+export function letAsideGo(rt: WebgpuPagesRuntime, owed: OwedImage) {
+  const { device } = rt.gpu
+  owed.aside = device ? releaseSized(device, owed.aside) : undefined
   owed.drawnAside = false
 }
