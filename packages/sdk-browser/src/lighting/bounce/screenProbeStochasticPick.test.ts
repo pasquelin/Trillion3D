@@ -21,7 +21,7 @@ const pick = (weights: number[], light: number[], moving: number[]) => {
   const rank = (at: number[]) => atlas.findIndex((a) => a[0] === at[0] && a[1] === at[1])
   const run = shaderRun<{
     spProbesSpread: (picked: object, N: number[]) => number[]
-    spReadsFour: (picked: object, spread: number[]) => boolean
+    spReadsFour: (picked: object) => boolean
     spPickOne: (picked: object, pixel: number[]) => { atlas: number[][]; weights: number[] }
   }>(code, ['spProbesSpread', 'spReadsFour', 'spPickOne'], {
     sp: { grid: [4, 4, 0, 0], motion: [0.005, 10, 0.9, 0], frames: [0, 0, 0, 0] },
@@ -32,17 +32,19 @@ const pick = (weights: number[], light: number[], moving: number[]) => {
   })
   const picked = { atlas, weights, valid: true }
   const spread = run.spProbesSpread(picked, [0, 1, 0])
-  return { four: run.spReadsFour(picked, spread), one: run.spPickOne(picked, [3, 3]), spread }
+  return { four: run.spReadsFour(picked), one: run.spPickOne(picked, [3, 3]), spread }
 }
 
-test('under the fast update the four probes are read where they disagree: a pixel between dark probes under a car and lit ones', () => {
+test('under the fast update the four probes are read, whatever they give: a pixel between dark probes under a car and lit ones, and four that agree', () => {
   const border = pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.5, 0.5, 0, 0])
   assert.equal(border.four, true, 'their light 0.2 and 1: a speckle of either where one is drawn')
+  // Within an eighth of each other (#1598): drawn, a grain of that eighth over the road round a moving car, its history too short to average it.
+  assert.equal(pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.5, 0.5, 0, 0]).four, true, 'within an eighth')
 })
 
-test('one probe is drawn where the history averages the draw — nothing moves — or where the four agree', () => {
+test('one probe is drawn where the history averages the draw: nothing moves, or under the fast update’s threshold', () => {
   assert.equal(pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.004, 0.004, 0, 0]).four, false, 'still: its images average the draw')
-  assert.equal(pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.5, 0.5, 0, 0]).four, false, 'within an eighth: the draw gives nothing')
+  assert.equal(pick([0.5, 0.5, 0, 0], [1, 1.05, 0, 0], [0.004, 0.004, 0, 0]).four, false, 'still, within an eighth')
   // The fast update takes a fifth of its share for nothing: a moving share under 0.02 at the inverse fraction 10 cuts no history.
   assert.equal(pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.015, 0.015, 0, 0]).four, false, 'under the fast update’s threshold')
   assert.equal(pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0.03, 0.03, 0, 0]).four, true, 'past it')
@@ -58,7 +60,7 @@ test('the draw is the one the interpolation always made: by the blue noise over 
     [0, 1],
   ])
   assert.deepEqual(one.weights, [1, 0, 0, 0])
-  assert.match(code, /let spread=spProbesSpread\(picked,s\.N\);\n if\(spFlag\(SP_FLAG_STOCHASTIC\)&&!spReadsFour\(picked,spread\)\)\{picked=spPickOne\(picked,pixel\);\}/)
+  assert.match(code, /let spread=spProbesSpread\(picked,s\.N\);\n if\(spFlag\(SP_FLAG_STOCHASTIC\)&&!spReadsFour\(picked\)\)\{picked=spPickOne\(picked,pixel\);\}/)
 })
 
 test('the four probes’ spread is the noise of what the pixel reads, left beside its light for the temporal pass: none where one probe weighs', () => {
