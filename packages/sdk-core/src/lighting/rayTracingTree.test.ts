@@ -204,6 +204,38 @@ test('a tree the walk would not hold is built again split in halves, and none wh
   assert.equal(walk(halves).reached.length, 300)
 })
 
+/** The most nodes the walk's stack holds going down `tree`, read off its bytes: at a node every internal child but the nearest, and
+ *  the most of its children's. */
+function stackOf(tree: RayTracingTree) {
+  const bytes = new DataView(tree.nodes.buffer, tree.nodes.byteOffset, tree.nodes.byteLength)
+  const count = tree.nodes.byteLength / RAY_TRACING_NODE_BYTES
+  const need = new Array<number>(count).fill(0)
+  for (let rank = count - 1; rank >= 0; rank--) {
+    const at = rank * RAY_TRACING_NODE_BYTES
+    let inner = 0
+    for (let mask = bytes.getUint8(at + 15); mask; mask &= mask - 1) inner++
+    const base = bytes.getUint32(at + 16, true)
+    for (let c = base; c < base + inner; c++)
+      need[rank] = Math.max(need[rank], inner - 1 + need[c])
+  }
+  return need[0]
+}
+
+test('coincident triangles split in halves are opened level by level within the stack', () => {
+  // 3 · 2^15 triangles in one place: no cut parts centres that coincide, so the cheapest cuts are the halves, fifteen levels deep,
+  // whose children, of one surface, open down the first one: a walk would keep 68 nodes, past the 64 the shader holds (the
+  // compiler's `coincident_triangles_split_in_halves_are_opened_level_by_level_within_the_stack`).
+  const count = 3 << 15
+  const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0],
+    indices = Array.from({ length: 3 * count }, (_, k) => k % 3)
+  assert.equal(stackOf(rayTracingTreeOf(positions, indices, 68)!), 68)
+  // Opened level by level, a node's eight children lie three levels under it: the nodes at levels 0, 3, 6 and 9 keep seven each,
+  // those at level 12 none, their children leaves.
+  const tree = rayTracingTreeOf(positions, indices)!
+  assert.equal(stackOf(tree), 7 * 4)
+  assert.equal(walk(tree).reached.length, count)
+})
+
 test('an index out of the vertices, a corner that is not a number, or a mesh that is not triples is a range error', () => {
   const corners = [0, 0, 0, 1, 0, 0, 0, 1, 0]
   assert.throws(() => rayTracingTreeOf(corners, [0, 1, 3]), RangeError)
