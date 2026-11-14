@@ -4,7 +4,7 @@
 // work rewrites what that image goes on the canvas from: the display colour, or the lit image and the
 // record an image composed onto the canvas alone is composed again from. So the owed image is drawn
 // aside first, into a texture of the display's own, and put on the canvas from there at its own
-// slot, never before (`presentAside`): one draw a door. The texture, of the display's size and
+// slot, never before (`present.ts` `presentTexture`): one draw a door. The texture, of the display's size and
 // format (`DISPLAY_FORMAT`), is made at the first such door and drawn into by every later one while
 // frames hold their submits; it is retired — an encoder not yet submitted may still name it — once
 // no door drew into it for `ASIDE_TICKS` ticks, once frames hold their submits no more, once it is
@@ -72,24 +72,6 @@ export function keepAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   owed.idle = 0
   owed.kept = owed.display = undefined
   return true
-}
-
-/** The owed image put on the canvas from where it was drawn aside, at its slot, as a held present
- *  puts the display colour (`present.ts` `presentHeld`): nothing while the image is withheld or the
- *  targets are awaited (`awaited`). */
-export function presentAside(rt: WebgpuPagesRuntime, aside: GPUTexture, awaited: boolean) {
-  const { run, gpu, views } = rt,
-    { presenter, device } = gpu
-  if (!presenter || !device || run.imageRevision <= 0 || run.imageWithheld || awaited) return
-  const [width, height] = gpu.displaySize,
-    { active, main } = views
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
-  const owns = active === main || active.ownsCanvas
-  presenter.present(encoder, aside, width, height, active.rect, owns, active.frame)
-  device.queue.submit([encoder.finish()])
-  // Submitted: what it drew is what the canvas holds (`canvasRecord`).
-  presenter.submitted()
-  run.imageRevision++
 }
 
 /** The owed image drawn aside left unshown: an image composed onto the canvas with its frame is the

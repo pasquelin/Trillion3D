@@ -9,8 +9,8 @@ import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { flightSent } from '../framePace.ts'
-import { presentHeld } from './present.ts'
-import { followAside, keepAside, leaveAside, letAsideGo, presentAside } from './owedAside.ts'
+import { presentHeld, presentTexture } from './present.ts'
+import { followAside, keepAside, leaveAside, letAsideGo } from './owedAside.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
@@ -125,7 +125,8 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   owed.drawnAside = false
   owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   try {
-    if (drawnAside) presentAside(rt, owed.aside!.texture, frameTargetsAwaited(rt))
+    // The owed image drawn aside goes on the canvas from there, as the display colour would.
+    if (drawnAside) presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
     else presentOwed(rt, kept, display, part !== undefined)
   } finally {
     if (part) sendPart(rt, part, selection, owed, then)
