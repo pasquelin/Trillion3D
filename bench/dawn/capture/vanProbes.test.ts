@@ -1,18 +1,22 @@
 // The screen probes round the van's face (#1598), their pure parts: the face pixel in the image drawn
-// and the window of tiles about it, a probe's normal word, a probe's block and the face pixel's
-// texels decoded as the kernel writes them, and the lines they make.
+// and the window of tiles about it, a probe's normal word, a probe's block — a uniform one's, an
+// adaptive one's the tiles list — and the face pixel's texels decoded as the kernel writes them, and
+// the lines they make.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { toHalf } from '../../../packages/math/src/float/half.ts'
+import { probeLines } from './vanProbesLines.ts'
 import {
+  adaptiveBlocks,
+  BEYOND,
   blockWords,
   faceTexels,
   imagePixel,
   PROBE_DIRECTIONS,
   probeBlocks,
-  probeLines,
   probeNormal,
   probeWindow,
+  slotCount,
 } from './vanProbesReport.ts'
 
 const close = (actual: readonly number[], expected: readonly number[], within: number) =>
@@ -34,7 +38,10 @@ function probeWord(n: readonly number[], speed: number, hair = false) {
   return (q[0] | (q[1] << 8) | (((toHalf(speed) & 0x7ffe) | (hair ? 1 : 0)) << 16)) >>> 0
 }
 
-const GEOMETRY = { width: 1317, height: 886, tile: 16, tilesX: 83, tilesY: 56 }
+const GEOMETRY = {
+  ...{ width: 1317, height: 886, tile: 16, tilesX: 83, tilesY: 56 },
+  ...{ samplesX: 4, samplesY: 2 },
+}
 const SIDES = { tracing: 2, gather: 2 }
 
 test('the face pixel in the image drawn, and five by three tiles about it held in the grid', () => {
@@ -42,7 +49,7 @@ test('the face pixel in the image drawn, and five by three tiles about it held i
   assert.deepEqual(imagePixel([2633, 1771], [2634, 1772], [1317, 886]), [1316, 885])
   assert.deepEqual(probeWindow(GEOMETRY, SIDES, [727, 465], 1), {
     tiles: [43, 28, 5, 3],
-    sizes: [2, 2, 83, PROBE_DIRECTIONS],
+    sizes: [2, 2, 8, PROBE_DIRECTIONS],
     pixel: [727, 465, 727, 465],
     bounds: [1317, 886, 1317, 886],
   })
@@ -57,15 +64,25 @@ test("a probe's normal word unfolds to its normal, on either half of the octahed
     close(probeNormal(probeWord(n, 0)), n, 0.02)
 })
 
-/** The words of a window of two probes, two rays and two gather texels a side: the second probe
- *  on the face, two of its rays white and two black, two marked moving, its first march meeting
- *  instance 2100 at 12.5 cm, the cards' light there one, faded to nothing; then the face pixel's
+/** The words of a window of two probes, two rays and two gather texels a side, a sample a tile: the
+ *  second probe on the face, two of its rays white and two black, two marked moving, its first march
+ *  meeting instance 2100 at 12.5 cm, the cards' light there one, faded to nothing; the first tile's
+ *  adaptive probe numbered past the atlas, the second's at index 9 on the face; then the face pixel's
  *  texels and the parameters. */
 function windowWords() {
-  const window = probeWindow({ ...GEOMETRY, tilesX: 2, tilesY: 1 }, SIDES, [17, 3], 1)
+  const window = probeWindow(
+    { ...GEOMETRY, tilesX: 2, tilesY: 1, samplesX: 1, samplesY: 1 },
+    SIDES,
+    [17, 3],
+    1,
+  )
   const size = blockWords(window)
-  const words = new Uint32Array(2 * size + 72 + 24)
+  const words = new Uint32Array(slotCount(window) * size + 72 + 24)
   const floats = new Float32Array(words.buffer)
+  words.set([BEYOND], 2 * size + 7)
+  words.set([77], 2 * size + 5)
+  floats.set([3.2, 0.9, -31.75, 43.7], 3 * size)
+  words.set([probeWord([0, 0, 1], 0.5), 20 | (6 << 16), bits(0), 9], 3 * size + 4)
   const o = size
   floats.set([3.187, 0.86, -31.7, 43.7], o)
   words.set([probeWord([0, 0, 1], 0.5, true), 18 | (4 << 16), bits(0.25), 1], o + 4)
@@ -75,7 +92,7 @@ function windowWords() {
   const missed = [bits(-2), NONE, bits(-1), bits(-1)]
   for (let k = 0; k < PROBE_DIRECTIONS; k++)
     words.set(k ? missed : [bits(12.5), 2100, bits(1), 0], o + 32 + 4 * k)
-  const tail = 2 * size
+  const tail = slotCount(window) * size
   for (let t = 0; t < 9; t++) {
     words.set([WHITE, toHalf(0.5) | (toHalf(-1) << 16), 0, 0], tail + 4 * t)
     words.set([WHITE, 0, 0, 0], tail + 36 + 4 * t)
@@ -99,6 +116,16 @@ test("a probe's block reads back where the kernel writes it: record, rays, gathe
   close([...probe.gather.light, probe.gather.code], [0.2, 0.4, 0.6, 10], 1e-6)
   assert.deepEqual(probe.marches[0], { hit: 12.5, instance: 2100, light: 1, fade: 0 })
   assert.deepEqual(probe.marches[1], { hit: -2, instance: NONE, light: -1, fade: -1 })
+})
+
+test('the adaptive probes the tiles list: one numbered past the atlas, one read where its number puts it', () => {
+  const { window, words } = windowWords()
+  assert.equal(slotCount(window), 4, 'two uniform probes, then a rank of each tile')
+  const [beyond, adaptive, ...rest] = adaptiveBlocks(words, window)
+  assert.deepEqual([beyond, rest], [{ tile: [0, 0], rank: 0, beyond: 77 }, []])
+  assert.ok('P' in adaptive, 'a probe the second tile lists')
+  assert.deepEqual([adaptive.tile, adaptive.rank, adaptive.index, adaptive.pixel], [[1, 0], 0, 9, [20, 6]])
+  close([...adaptive.P, adaptive.depth, adaptive.speed], [3.2, 0.9, -31.75, 43.7, 0.5], 1e-5)
 })
 
 test("the face pixel's texels: an estimate of the integration, the history, the parameters", () => {

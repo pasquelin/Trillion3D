@@ -28,7 +28,7 @@ import { hookAfter, type Proto } from '../page/hook.ts'
 import { imageNumber } from './imageNumbers.ts'
 import { readPoseGpu } from './vanPoseGpu.ts'
 import { engineModule, loadEngine, openProbe } from './vanPoseProbe.ts'
-import { faceProbes, openScreenKernel } from './vanProbes.ts'
+import { faceProbes, openScreenKernel } from './vanFace.ts'
 import { CM, pixelOf, pixelRay, rayBoxEntry, reportLines } from './vanPoseReport.ts'
 import type { CpuPose, InstrumentAsk } from './vanPoseReport.ts'
 
