@@ -5,6 +5,7 @@ import { FLAG_DISPLACED } from '../../visibility/types.ts'
 import { surfaceEmitsLight, surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
 import { hasPhysicalLobes } from '../surface/physicalLobes.ts'
 import { writesSubsurfaceTarget } from '../surface/subsurface.ts'
+import { sameProgram } from '../graph/surfaceProgram.ts'
 import type { MaterialSurface } from './materialRecord.ts'
 import type { SurfaceSeen } from './materialState.ts'
 
@@ -65,9 +66,9 @@ export function readAhead(ahead: Ahead, mat: MaterialSurface, layers: MaterialLa
 
 /** Whether what a surface brings to its rows, read ahead (`ahead`), may draw them under another
  *  resolve class than `seen`'s, or displaced where they were not: the features of the class
- *  without geometry moved, what a geometry adds to it — the vertex colours, a second UV set —, its
- *  graph, or its displacement (`FLAG_DISPLACED`, no class feature). A colour or a factor moves
- *  none of these. */
+ *  without geometry moved, what a geometry adds to it — the vertex colours, a second UV set —, the
+ *  program of its graph (`sameProgram`: a graph built again to the same text moves none), or its
+ *  displacement (`FLAG_DISPLACED`, no class feature). A colour or a factor moves none of these. */
 export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
   const worn = seen.row,
     { row } = ahead
@@ -76,7 +77,7 @@ export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
     ((ahead.flags ^ seen.flags) & FLAG_DISPLACED) !== 0 ||
     row.vertexColors !== worn.vertexColors ||
     row.readsExtraUv !== worn.readsExtraUv ||
-    row.graph !== worn.graph
+    !sameProgram(row.graph, worn.graph)
   )
 }
 
@@ -106,7 +107,7 @@ export function summarize(
     !first &&
     (flags !== seen.flags ||
       features !== seen.features ||
-      row.graph !== worn.graph ||
+      !sameProgram(row.graph, worn.graph) ||
       facts !== seen.facts ||
       seen.row.wpo !== offsetBefore ||
       (changed && blendedSurface(mat)))
