@@ -283,7 +283,7 @@ const atlasLayers = (cached: boolean) => (cached ? 2 : 1)
  * less than the atlas's side). A cascade the atlas could not hold is drawn at a coarser level of the clipmap, never left without its shadow.
  */
 export const cascadeResolutionIn = (requested: number, atlasSide: number) =>
-  clampLowWins(requested, VSM_PAGE_TEXELS, atlasSide - VSM_PAGE_TEXELS)
+  clampLowWins(requested, VSM_PAGE_TEXELS, atlasSide - VSM_PAGE_TEXELS) | 0
 
 /** The atlas settings the cascades' resolution is held by. */
 export interface CascadeAtlasSettings {
@@ -292,11 +292,15 @@ export interface CascadeAtlasSettings {
   readonly shadowCacheWholeScene: boolean
 }
 
-/** The resolution a sun's cascades are drawn at in the atlas the settings and the device make (`cascadeResolutionIn`). */
+/** The atlas size `classicCascadeResolution` reads, written at each call. */
+const resolutionBudget: Written<AtlasLimits> = { side: 0, pages: 0 }
+
+/** The resolution a sun's cascades are drawn at in the atlas the settings and the device make (`cascadeResolutionIn`), a 32-bit
+ *  integer: the settings handed whole to the atlas's size (`atlasBudgetOf`), worked into a held record. */
 export const classicCascadeResolution = (s: CascadeAtlasSettings, maxTextureSide: number) =>
   cascadeResolutionIn(
     s.shadowMaxCsmResolution,
-    atlasBudget(maxTextureSide, s.shadowWholeSceneCacheMb, s.shadowCacheWholeScene).side,
+    atlasBudgetOf(maxTextureSide, s, resolutionBudget).side,
   )
 
 /**
@@ -310,11 +314,28 @@ export function atlasBudget(
   cached: boolean,
   into: Written<AtlasLimits> = { side: 0, pages: 0 },
 ): AtlasLimits {
+  budgetSettings.shadowWholeSceneCacheMb = megabytes
+  budgetSettings.shadowCacheWholeScene = cached
+  return atlasBudgetOf(maxTextureSide, budgetSettings, into)
+}
+
+/** The settings `atlasBudget` hands `atlasBudgetOf`, written at each call. */
+const budgetSettings = { shadowWholeSceneCacheMb: 0, shadowCacheWholeScene: false }
+
+/** `atlasBudget` of the settings `s`, read here: the memory handed as its record, a number of megabytes being no small integer to hand a
+ *  call; the side written as a 32-bit integer. */
+export function atlasBudgetOf(
+  maxTextureSide: number,
+  s: Pick<CascadeAtlasSettings, 'shadowWholeSceneCacheMb' | 'shadowCacheWholeScene'>,
+  into: Written<AtlasLimits>,
+): AtlasLimits {
+  const cached = s.shadowCacheWholeScene
   const layers = atlasLayers(cached)
-  const bytes = megabytes * 1048576
+  const bytes = s.shadowWholeSceneCacheMb * 1048576
   const fits = cached ? Math.floor(Math.sqrt(bytes / (4 * layers))) : maxTextureSide
   const side =
-    Math.max(Math.floor(Math.min(maxTextureSide, fits) / VSM_PAGE_TEXELS), 1) * VSM_PAGE_TEXELS
+    (Math.max(Math.floor(Math.min(maxTextureSide, fits) / VSM_PAGE_TEXELS), 1) * VSM_PAGE_TEXELS) |
+    0
   into.side = side
   into.pages = cached ? Math.max(Math.floor(bytes / (side * side * 4 * layers)), 1) : Infinity
   return into
