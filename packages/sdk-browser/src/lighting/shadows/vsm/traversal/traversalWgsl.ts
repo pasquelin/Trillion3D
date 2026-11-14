@@ -49,12 +49,12 @@
  *   (`vsmHiddenNow`): seen, a node enters queue 0 and every level runs again on it; hidden in both
  *   layers, it is gone. A box that hides holds every box under it, so no cluster the cull would
  *   draw is lost. A box whose rect lies past the pyramid level where a page is 4x4 texels — more
- *   than 2x2 pages, a cell over a district, a group a car has driven away from — is seen untested
- *   in either pass (`vsmBoxPastPageLevel`), as the reference's culls of its nodes, instances and
- *   chunks leave such a rect: its test would read its pages one by one, in one thread, up to the
- *   map's whole stale rect, for a box its children narrow, each tested in turn, down to the
- *   clusters the cull tests page by page. A box seen walks more, never draws less: the pages hold
- *   the same depths.
+ *   than 2x2 pages: a car's root at the finest levels, a cell over a district, a group a car has
+ *   driven away from — is seen untested in either pass (`vsmBoxPastPageLevel`), as the reference's
+ *   culls of its nodes, instances and chunks leave such a rect: its test reads its pages one by
+ *   one, in one thread, and a box hidden on every page — a car in a building's shade — reads them
+ *   all, for a box its children narrow, each tested in turn, down to the clusters the cull tests
+ *   page by page. A box seen walks more, never draws less: the pages hold the same depths.
  * A kept leaf asks for its pages in each view that keeps it (`depositLeaf`, `requestPage`, the
  * shadow views' priority word, `vsmDescentPriority`, at the category the reference gives them),
  * and lists its resident pages once, whichever views keep it (`candAppend`): the casters' kernel

@@ -110,12 +110,14 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      (`postNode`). A box whose rect lies past the pyramid level where a page is 4×4 texels — wider
      than a page, so more than 2×2 pages — is seen untested in either pass
      (`vsmBoxPastPageLevel`), as the reference's node, instance and chunk culls leave such a rect:
-     its test would read its pages one by one in one thread, up to the map's whole stale rect, and
-     a cell opens its children in one thread. Under the receiver cover every wanted page's dynamic
-     layer is stale, so a group holding a moving caster — its box stretched from its still members
-     to where the caster went — would read the whole map in every view, in proportion to the scene,
-     not to what moves. Its children, narrower, are tested in turn, and the cull tests every cluster
-     page by page: the pages hold the same depths.
+     its test reads its pages one by one in one thread, eighteen texture reads a page, and stops
+     only at one that shows it, so a box hidden on every page reads them all. Under the receiver
+     cover every wanted page's dynamic layer is stale: a moving caster in a building's shade at the
+     finest levels (a car spans hundreds of pages there, a tram thousands), or a group of the tree
+     holding one — its box stretched from its still members to where the caster went, its test one
+     of a cell's children opened one after another in one thread —, would read them every image.
+     Its children, narrower, are tested in turn, and the cull tests every cluster page by page: the
+     pages hold the same depths.
    - First cull (`vsmRenderCullFirst`): tests each mip view of a caster against the previous
      pyramid (previous id, table and clip matrix in the map's record, `occlusionView.ts`); a
      hidden caster draws and marks nothing and is held back from the records' list end.
