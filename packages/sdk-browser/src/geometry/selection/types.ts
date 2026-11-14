@@ -87,9 +87,10 @@ export type PageRec = {
   carded?: boolean
   /** What the page is drawn from: its attributes, declaration and node (`./drawSource.ts`). */
   drawSource?: DrawSource
-  /** Its root let go for good — its source left the session, or a class move left its generation
-   *  (`../../placement/append/classMoveParked.ts`) —: no cluster record of it is written or counted
-   *  any more (`../clusters/clusterResidency.ts`), nor its surface by the census
+  /** Its root let go for good — its source left the session, a class move left its generation
+   *  (`../../placement/append/classMoveParked.ts`), or its join was refused once the catalogue took
+   *  it (`../../frame/prepare/catalogueGrowth.ts`, `leaveCatalogue`) —: no cluster record of it is
+   *  written or counted any more (`../clusters/clusterResidency.ts`), nor its surface by the census
    *  (`../../visibility/passes/shadeCensus.ts`). Its rank stays, as its root's does. */
   left?: true
   sourceOrder?: number

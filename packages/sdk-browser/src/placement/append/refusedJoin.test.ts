@@ -1,0 +1,42 @@
+// A join refused once the catalogue took its records — the pool refused, or the host gave no bytes
+// for its cover (`joinCatalogued`) — lets them go for good (`leaveCatalogue`): the census, which
+// counted them in as the catalogue took them, counts them out, so that the classes they drew under
+// can be let go. Where they stayed counted, every refused join held its classes for the session's
+// life.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
+import { createPlacementRows } from '../rows/rows.ts'
+import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
+import { addWebgpuPlacements } from './webgpuAppend.ts'
+import { primitive, session } from './appendSession.fixture.ts'
+
+test('a join refused once the catalogue took its records lets them go, their surface out of the census', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    // The host has no bytes for any page: the cover of the primitive it brings is never read.
+    rt.services.hasBytes = () => false
+    const rows = createPlacementRows(1)
+    rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    rows.live[0] = 1
+    const surface = G.basicSurface({ color: 0x0000ff, side: G.DOUBLE_SIDE })
+    const source = drawSourceOf(G.mesh(triangleGeometry(), surface), {
+      meshes: 8,
+      primitives: 0,
+      placements: rows,
+    })
+    const refused = await addWebgpuPlacements(rt, source, primitive(8, 'fresh'))
+    assert.equal(refused, 'the host gave no bytes for the pages of its cover')
+    const records = rt.setup.allPages.filter((rec) => rec.drawSource === source)
+    assert.ok(records.length > 0, 'taken by the catalogue')
+    assert.ok(records.every((rec) => rec.left), 'let go for good')
+    assert.ok(
+      ![...rt.vis.shadeCensus!.surfaces].includes(records[0].material),
+      'their surface out of the census',
+    )
+  } finally {
+    world.dispose()
+  }
+})
