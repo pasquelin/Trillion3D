@@ -1,7 +1,8 @@
 // The publication at a compaction of the session's ranks (`publicationRanks.ts`): the pages of the
 // roots let go leave every view's differences as any page leaves, then the lists take the new packed
 // ranks in place — the closure, the pending pages, every view's desired and shown lists — and the
-// next readback naming the same pages at their new ranks is held: renumbered, never reset.
+// next readback naming the same pages at their new ranks is held: renumbered, never reset. The
+// readbacks the views adopted, at the ranks before, are let go: the streaming reads none of them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // The asked cut's lists live in the module's arena (`./publication.ts`).
@@ -69,6 +70,7 @@ function bench() {
     cut: {
       asked: createCutDelta(packedPages, aside.desired, aside.desiredPacked),
       drawn: createCutDelta(packedPages, aside.shown, aside.shownPacked),
+      adopted: undefined as GpuCut | undefined,
     },
   }
   const main = {}
@@ -93,7 +95,7 @@ function bench() {
     cut.now = readback(asked, drawn)
     return publication.adoptGpuCut()
   }
-  return { packedPages, run, aside, persistent, layout, publication, adopt, left }
+  return { packedPages, run, aside, persistent, layout, publication, adopt, left, cut }
 }
 
 /** The first root let go: its pages 0 and 1 leave, the second root's 2 and 3 take 0 and 1. */
@@ -140,4 +142,21 @@ test('every view keeps its pages at their new ranks, the pages let go leaving as
   const heard = left.cut.length + left.drawn.length
   assert.equal(adopt([0, 1], [1]), false, 'the lists held')
   assert.equal(left.cut.length + left.drawn.length, heard, 'no set stirred')
+})
+
+test('the readbacks the views adopted, at the ranks before, are let go: the streaming reads none until the next', () => {
+  const { packedPages, persistent, layout, publication, adopt, cut } = bench()
+  adopt([0, 2, 3], [0, 3])
+  persistent.cut.adopted = readback([2, 3], [3])
+  assert.equal(publication.viewReadbacks().cuts.length, 2, 'both views’ readbacks read')
+  renumberHeld(layout, firstRootLetGo())
+  packedPages.splice(0, 2)
+  // The cut made over the roots that stay has landed no readback yet.
+  cut.now = null
+  publication.adoptGpuCut()
+  assert.equal(persistent.cut.adopted, undefined, 'the aside one')
+  assert.deepEqual(publication.viewReadbacks().cuts, [], 'none at the ranks before')
+  // The next readback is the main view's again.
+  adopt([0, 1], [1])
+  assert.equal(publication.viewReadbacks().cuts.length, 1)
 })

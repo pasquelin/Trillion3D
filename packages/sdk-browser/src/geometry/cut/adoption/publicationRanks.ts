@@ -7,8 +7,9 @@
  * their records and packed ranks into, every view's `desired` and a persistent view's `shown`, with
  * them — and the main view's `shown`, a copy of its drawn difference's, take their new packed ranks
  * in place. Renumbered, never reset: no page that stays leaves, nothing is unpinned, no hole opens in
- * the image, and the next readback naming the same pages at their new ranks is held.
- * O(what the cuts hold), once a compaction.
+ * the image, and the next readback naming the same pages at their new ranks is held. The readbacks
+ * every view adopted name the ranks before: let go, never applied — the streaming reads none of
+ * them (`viewReadbacks`) until a view adopts its next. O(what the cuts hold), once a compaction.
  */
 import { publishCut, type Publication } from './publicationAdopt.ts'
 import { viewGroup, type ViewCut } from '../../../frame/backend/state/view.ts'
@@ -40,9 +41,10 @@ export function renumberPublication(p: Publication, map: RankMap) {
   for (const cut of cuts) leaveLetGo(p, cut, map.packed)
   p.closure.renumber(map)
   p.cutPending.renumber(map.packed)
-  for (const { asked, drawn } of cuts) {
-    asked.renumber(map.packed)
-    drawn.renumber(map.packed)
+  for (const cut of cuts) {
+    cut.asked.renumber(map.packed)
+    cut.drawn.renumber(map.packed)
+    cut.adopted = undefined
   }
   const { shown, shownPacked } = viewGroup(p.rt, views.main, 'run')
   shownPacked.count = renumberRanks(shownPacked.ids, map.packed, shownPacked.count, shown)

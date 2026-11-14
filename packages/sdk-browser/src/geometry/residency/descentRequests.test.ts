@@ -3,7 +3,8 @@
 // written again as the ring's buffers come round; the rise of the nodes asked past the budget is one record written at
 // each rise. Defect this test catches: a tag written into while its copy flies (a landing read at another copy's
 // ranks or image), a record made at each rise, or a landing read past its copy in a buffer made larger for an
-// earlier one (requests the counter names past its ranks read from that copy's words).
+// earlier one (requests the counter names past its ranks read from that copy's words). At a compaction of the session's
+// ranks, the landed cut and the copies on their way, at the ranks before, are let go: none is read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -115,5 +116,24 @@ test('a copy landed in a buffer made for more ranks reads its own words alone, i
   const landed = requests.landed(owner)!.result.requests
   assert.equal(landed.count, 8, 'its ranks bound what it reads')
   assert.equal(countedRequests(landed)[0]![0], 5, 'its own first request')
+  requests.release(owner)
+})
+
+test('at a compaction of the ranks the landed cut and the copies on their way are let go, the next copy read', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const requests = descentRequests('test descent compaction'),
+    owner = {}
+  copy(requests, owner, device, [readout(device, 8, 1, 0), 8, 0])
+  await tick()
+  assert.ok(requests.landed(owner), 'the first copy landed')
+  // On its way as the ranks are compacted.
+  copy(requests, owner, device, [readout(device, 8, 2, 0), 8, 1])
+  requests.forget(owner)
+  assert.equal(requests.landed(owner), undefined, 'the landed one let go')
+  await tick()
+  assert.equal(requests.landed(owner), undefined, 'the one on its way lands as none')
+  copy(requests, owner, device, [readout(device, 8, 3, 0), 8, 2])
+  await tick()
+  assert.deepEqual(countedRequests(requests.landed(owner)!.result.requests), [[3], [1], [7]])
   requests.release(owner)
 })
