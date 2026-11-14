@@ -73,17 +73,23 @@ test('a top whose own actor cannot be read stays shown as the view leaves it', a
 const TREES_A = 1
 const TREES_B = 2
 const TREES_HLOD_1 = 4
-/** A view among the trees, the plan placing the tile's and both trees' HLOD 0 cells around it. */
+/** A view among the trees, the plan placing the tile's and both trees' HLOD 0 cells around it; and
+ *  one 2.5 km north of the tile, its HLOD 2 cell within range, its HLOD 1 cells not. */
 const NEAR = [1300, 100, -384]
+const NORTH = [1536, 1000, 2500]
 
-/** The failures followed: a tree cell's actor, seen from among the trees, its cell's content and its
- *  neighbours' placed; and the trees' HLOD 1 actor, seen from above the city, its children's actors
- *  within reach. Each with what draws the tile once settled: the cell of the failed actor shown
- *  along with the cell it lies in, drawing its own area — its content, or its children's actors. */
+/** The failures followed, each from the view it settles at first to the one it comes to: a tree
+ *  cell's actor, from above the city to among the trees, its cell's content and its neighbours'
+ *  placed; and the trees' HLOD 1 actor, from the north — the cell it lies in loaded, its failure
+ *  read, before its own children's actors are held — to above the city, those actors then landing
+ *  after every other load the cell it lies in waits on. Each with what draws the tile once settled:
+ *  the cell of the failed actor shown along with the cell it lies in, drawing its own area — its
+ *  content, or its children's actors. */
 const FAILURES = [
   {
     name: "a tree cell's actor",
     fails: [TREES_A],
+    from: ABOVE,
     eye: NEAR,
     leaves: [TILE, TREES_A, TREES_B],
     drawn: ['tile shown', 'trees a shown', 'trees b shown'],
@@ -91,6 +97,7 @@ const FAILURES = [
   {
     name: "the trees' HLOD 1 actor",
     fails: [TREES_HLOD_1],
+    from: NORTH,
     eye: ABOVE,
     leaves: [],
     drawn: ['tile actor', 'trees a actor', 'trees b actor'],
@@ -98,13 +105,13 @@ const FAILURES = [
 ] as const
 
 /** The tile followed with `failure`'s actor unreadable, the pages `lag` frames late, `loadingCells`
- *  loading at once — all when left out —: settled above the city, then at `failure`'s view as long
- *  as every switch takes, every point drawn once at every frame of it. */
+ *  loading at once — all when left out —: settled at `failure`'s first view, then at the one it
+ *  comes to as long as every switch takes, every point drawn once at every frame of it. */
 async function shownAlong(failure: (typeof FAILURES)[number], lag: number, loadingCells?: number) {
   const run = followed({ lag, loadingCells, fails: failure.fails })
   const what = `${failure.name}, pages ${lag} frames late, ${loadingCells ?? 'all'} loading at once`
-  for (let k = 0; k < settled(lag); k++) await run.frame(ABOVE)
-  assert.deepEqual(miscovered(run.covers()), [], `${what}: above the city`)
+  for (let k = 0; k < settled(lag); k++) await run.frame(failure.from)
+  assert.deepEqual(miscovered(run.covers()), [], `${what}: settled at its first view`)
   run.follower.firstImageShown()
   for (let k = 0; k < settled(lag); k++) {
     await run.frame(failure.eye, failure.leaves)
