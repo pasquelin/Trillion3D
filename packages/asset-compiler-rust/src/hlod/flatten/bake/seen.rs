@@ -10,13 +10,16 @@
 //! it draws blended, times, where it transmits, the largest of the share it does not transmit, its
 //! metallic and its roughness: a metal transmits nothing, a rough surface scatters what it does —,
 //! and what lies behind it shows through the rest, tinted where the layer transmits by its colour
-//! through both faces' Fresnel at its reflectance (`passes`, at normal incidence). A baked texel is
-//! one opaque surface lit as the engine lights any: so the bake adds up what each layer sends back
-//! — its diffuse albedo `(1 − metallic)·colour` and its specular reflectance (`reflectance`), at the
-//! share of the light the layers before it let through, its roughness weighed by that reflectance
-//! —, front to back, until an opaque surface, which takes all that is let through, or `LAYERS`
-//! layers (`Layers`); where nothing opaque lies behind, the last layer met stands for the share of
-//! the pixel no layer covered: a pane against the sky keeps its own colour. Then it solves for the
+//! through both faces' Fresnel at its reflectance (`passes`, at normal incidence); its specular
+//! lobe is added whole over it (`blend/transmission/transmitStagesWgsl.ts`'s `thinAdd`), the
+//! mirror of a glass being no less for what it lets through. A baked texel is one opaque surface
+//! lit as the engine lights any: so the bake adds up what each layer sends back — its diffuse
+//! albedo `(1 − metallic)·colour` where its layer covers and its specular reflectance
+//! (`reflectance`) where it draws, at the share of the light the layers before it let through, its
+//! roughness weighed by that reflectance —, front to back, until an opaque surface, which takes all
+//! that is let through, or `LAYERS` layers (`Layers`); where nothing opaque lies behind, the last
+//! layer met stands for the shares of the pixel no layer and no lobe covered: a pane against the
+//! sky keeps its own colour. Then it solves for the
 //! one base colour and metallic that send back as much: the diffuse albedo per channel, the
 //! reflectance at its luminance (`resolved`). The normal is the outermost surface's: the shape the
 //! eye meets first. An opaque surface is baked as it is.
@@ -27,8 +30,9 @@
 //! metallic diluted raised the diffuse albedo a third, and the core's roughness blurred the panes'
 //! reflection. A curtain wall of base colour (0.35, 0.45, 0.55), metallic 0.3, roughness 0.06 and
 //! transmission 0.4 half a metre before a core of (0.08, 0.09, 0.10), roughness 0.6, bakes to
-//! (0.212, 0.274, 0.335), metallic 0.268, roughness 0.087, where it baked to (0.244, 0.307,
-//! 0.374), 0.18 and 0.27. The capture and the merge bake by this one rule, so no level differs
+//! (0.268, 0.345, 0.423), metallic 0.420, roughness 0.076, where it baked to (0.244, 0.307,
+//! 0.374), 0.18 and 0.27 — and, its reflection counted at the pane's cover alone, to (0.212, 0.274,
+//! 0.335), metallic 0.268: the glass's mirror cut by its transmission. The capture and the merge bake by this one rule, so no level differs
 //! from the next. What the engine lays on the light passing through beyond the tint — the
 //! absorption of a volume, the path a grazing look lengthens — no material channel holds.
 use crate::trace::surface::material::Surface;

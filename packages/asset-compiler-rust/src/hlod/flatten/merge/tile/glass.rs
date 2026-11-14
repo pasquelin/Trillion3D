@@ -1,7 +1,7 @@
 //! A curtain wall seen through into a merged texel (`bake::seen`): a transmissive pane half a metre
 //! before the opaque core it wraps bakes into the one opaque surface that sends back what the two
-//! do — the pane's reflection kept sharp, the core seen darkened through the pane —, as the
-//! coastal city's towers wear them.
+//! do — the pane's reflection whole and sharp, the core seen darkened through the pane —, as the
+//! engine draws them on the coastal city's towers.
 use super::{baked, Behind, Read};
 use crate::hlod::flatten::bake::sources::Piece;
 use crate::hlod::flatten::bake::Maps;
@@ -55,12 +55,16 @@ fn linear(byte: u8) -> f32 {
 
 // Behaviour: the towers' curtain wall — base colour (0.35, 0.45, 0.55), metallic 0.3, roughness
 // 0.06, transmission 0.4 — half a metre before their core — (0.08, 0.09, 0.10), roughness 0.6 —
-// bakes to base colour (0.212, 0.274, 0.335), metallic 0.268 and roughness 0.087: the diffuse
-// albedo and the reflectance the pane and the core seen through it send back, the core through
-// the pane's tint, the reflection the pane's own. Each channel mixed at the layers' shares baked
-// (0.244, 0.307, 0.374), metallic 0.18 and roughness 0.27: paler, the reflection blurred by the
-// core. Mutants: the core seen untinted (`passes` one), the channels mixed as they were, or the
-// roughness mixed at the shares, each moves a channel past its tolerance, and this fails.
+// bakes to base colour (0.268, 0.345, 0.423), metallic 0.420 and roughness 0.076: the diffuse
+// albedo and the reflectance the pane and the core seen through it send back, the pane's diffuse
+// where its layer covers, 0.6, its reflection whole — the engine's thin layer adds its specular
+// whole (sdk-browser `thinAdd`) —, the core through the pane's tint. Its reflection counted at the
+// pane's cover baked (0.212, 0.274, 0.335), metallic 0.268: the glass's mirror cut by its
+// transmission, a dark pane a black metal; each channel mixed at the layers' shares baked (0.244,
+// 0.307, 0.374), metallic 0.18 and roughness 0.27: paler, the reflection blurred by the core.
+// Mutants: the lobe laid at the layer's cover (`laid_behind`), the core seen untinted (`passes`
+// one), the channels mixed as they were, or the roughness mixed at the shares, each moves a channel
+// past its tolerance, and this fails.
 #[test]
 fn a_curtain_wall_before_its_core_bakes_the_light_the_two_send_back() {
     let dir = crate::tests::directories::scratch("bake-seen", "curtain-wall");
@@ -91,10 +95,10 @@ fn a_curtain_wall_before_its_core_bakes_the_light_the_two_send_back() {
     let colour = [0, 1, 2].map(|k| linear(base[k]));
     let (rough, metal) = (metal_rough[1], metal_rough[2]);
     let (rough, metal) = (f32::from(rough) / 255.0, f32::from(metal) / 255.0);
-    for (k, want) in [0.212, 0.274, 0.335].into_iter().enumerate() {
+    for (k, want) in [0.268, 0.345, 0.423].into_iter().enumerate() {
         assert!((colour[k] - want).abs() < 0.01, "base colour {colour:?}");
     }
-    assert!((metal - 0.268).abs() < 0.02, "metallic {metal}");
-    assert!((rough - 0.087).abs() < 0.02, "roughness {rough}");
+    assert!((metal - 0.420).abs() < 0.02, "metallic {metal}");
+    assert!((rough - 0.076).abs() < 0.02, "roughness {rough}");
     fs::remove_dir_all(&dir).expect("cleanup");
 }
