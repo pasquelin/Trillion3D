@@ -1,6 +1,5 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
 import { hasLightFunctionWgsl } from '../../lightFunction/readWgsl.ts'
 import { lightingCommonWgsl } from './commonWgsl.ts'
 import { LIGHT_CENTRE_FACING_WGSL } from './shadowMaskWgsl.ts'
@@ -13,8 +12,9 @@ import { tileLightAppendWgsl, TILE_LIGHT_REACH_WGSL } from './tileLightsWgsl.ts'
  * (`tileDepthRangeWgsl.ts`) — bounds the tile's box in its card's space (the card's whole depth, 0 to 1, where
  * `surfaceCacheDirectLightingCullToTileDepthRange` is off); the threads walk the scene's lights between them, each its share, and keep the
  * `maxLights` of the most weight (`cullLights`, `lightSampleKey`): which lights are candidates and their weights are `tileLightsWgsl.ts`'s. Each
- * thread keeps its own best lights, ordered by key (the weight over the light's type and whether it needs a shadow mask), and the workgroup takes the greatest of their heads `maxLights` times
- * (`groupMax`): the lights a tile keeps are its heaviest first. The thread of the workgroup that leads gives the tile a light
+ * thread keeps its own best lights, ordered by key (the weight over the light's type and whether it needs a shadow mask), and the workgroup takes the greatest of their heads
+ * (`groupMax`) up to `maxLights` times, until no head is left: the lights a tile keeps are its heaviest first, and a tile few lights reach
+ * makes as few rounds of the reduction. The thread of the workgroup that leads gives the tile a light
  * tile for each (`appendTileLights`, `lightTilesWgsl.ts`).
  *
  * A light that wears a light function the atlas holds no slot of (`standalone`, a bit a light) needs a shadow mask like one that
@@ -48,14 +48,18 @@ const B = CULL_BINDINGS
 const cullHelpersWgsl =
   () => `@group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
 @group(0) @binding(${B.depthRanges}) var<storage,read> depthRanges:array<u32>;
-var<workgroup> reduction:array<u32,${WORKGROUP_THREADS}>;
-/** The greatest of \`value\` over the workgroup. */
-fn groupMax(lane:u32,value:u32)->u32{
- reduction[lane]=value;
- ${workgroupSumLoop(WORKGROUP_THREADS, 'reduction[lane]=max(reduction[lane],reduction[lane+stride]);')}
- let greatest=reduction[0];
- workgroupBarrier();
- return greatest;
+var<workgroup> reduction:array<u32,${2 * WORKGROUP_THREADS}>;
+/** The greatest of \`value\` over the workgroup, the same for every thread (\`workgroupUniformLoad\`, whose barrier waits for the last
+ *  step), taken in the half \`turn\` of the reduction's memory: a round writes the half the round before did not read, whose threads
+ *  have all read theirs before any passes the barrier of this round's first step — no barrier of its own after the read. */
+fn groupMax(lane:u32,value:u32,turn:u32)->u32{
+ let at=lane+turn*${WORKGROUP_THREADS}u;
+ reduction[at]=value;
+ for(var stride=${WORKGROUP_THREADS / 2}u;stride>0u;stride>>=1u){
+  workgroupBarrier();
+  if(lane<stride){reduction[at]=max(reduction[at],reduction[at+stride]);}
+ }
+ return workgroupUniformLoad(&reduction[turn*${WORKGROUP_THREADS}u]);
 }
 /** The light's key (\`lightSampleKey\`): its rank in bits 0 to 13, its type in bits 14 and 15 (0 for a standalone light, whatever its kind), whether it needs a shadow mask
  *  (\`needsShadowMask\`) in bit 16, the weight's top bits over them. */
@@ -96,12 +100,13 @@ fn ${CULL_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) n:v
  for(var k=0u;k<MAX_LIGHTS;k++){
   var mine=0u;
   if(cursor<MAX_LIGHTS){mine=best[cursor];}
-  let picked=groupMax(lane,mine);
-  if(picked!=0u){
-   if(picked==mine){cursor++;}
-   if(lane==0u){tilePicks[kept]=picked;}
-   kept++;
-  }
+  let picked=groupMax(lane,mine,k&1u);
+  // No thread holds a key past the greatest it holds, its keys kept in descending order and its none last (\`keepKey\`): once no head is left
+  // no round picks any, and the tile keeps its lights in as many rounds as it has lights, one more where it has fewer than the most.
+  if(picked==0u){break;}
+  if(picked==mine){cursor++;}
+  if(lane==0u){tilePicks[kept]=picked;}
+  kept++;
  }
  if(lane==0u){appendTileLights(tile,kept);}
 }`
