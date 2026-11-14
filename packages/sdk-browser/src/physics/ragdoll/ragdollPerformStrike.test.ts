@@ -119,7 +119,8 @@ test('a row of a tuning group sets the values given and its own, leaving the oth
 })
 
 test('a hanging body is off its feet; each hand tells its own grip; asked what may wake it, it is settled no more until the simulation answers (no module)', () => {
-  const { ragdoll } = placed()
+  // The simulation's: an animated one is held by its animation, whatever its bodies told.
+  const { ragdoll } = placedOnPage({ mode: 'active' })
   const handle = ragdoll as RagdollHandle
   handle._told(RAGDOLL_STATUS.hanging | RAGDOLL_STATUS.leftGripping)
   assert.deepEqual(
