@@ -1,24 +1,7 @@
 import { retire } from './frameRetire.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
 import { sizedBuffer } from './sizedBuffer.ts'
-import { later } from '../../frame/scheduling.ts'
-
-/** How long a hold keeps what no use took: a burst of uses (an A/B proof, rounds until a cut
- *  lands) shares one; a use now and then holds nothing between. Every idle hold's time. */
-const HOLD_IDLE_MS = 1000
-
-/** THE idle timer of every hold: `restart(onIdle)` runs `onIdle` once nothing restarted it for
- *  `ms`; `stop()` cancels it. A host process never waits on it. */
-export function holdIdle(ms = HOLD_IDLE_MS) {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return {
-    restart(onIdle: () => void) {
-      clearTimeout(timer)
-      timer = later(onIdle, ms)
-    },
-    stop: () => clearTimeout(timer),
-  }
-}
+import { holdIdle } from '../../frame/scheduling.ts'
 
 /**
  * Buffers a device holds between the uses that take them, one a slot, so a burst of uses

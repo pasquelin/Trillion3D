@@ -6,9 +6,16 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
-import { classIdentity, graphClassOf } from '../../materials/graph/surfaceClasses.ts'
+import {
+  censusGate,
+  classIdentity,
+  classStands,
+  graphClassOf,
+  keepPrograms,
+  programTextsOf,
+} from '../../materials/graph/surfaceClasses.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { SHADE_UNIFORM_BYTES } from '../../visibility/shader/request.ts'
 import { pipelineLayoutOf, preparedComputePipeline } from '../deferred/fullscreen.ts'
 import { PT_SHADE_ENTRY, PT_SHADE_PATHS, shadeHitProgram } from './shadeHitWgsl.ts'
@@ -63,7 +70,8 @@ function shadeLayouts(device: GPUDevice, weighted: boolean) {
 
 /**
  * THE PIPELINES OF THE SHADE OF THE HITS, one for each class of surfaces (`shadeHitProgram`): the layouts of the two groups (`shadeLayouts`), and for a class key the pipeline that shades
- * the hits of that class, its features the resolve's overrides, the module of a graph's program shared by every class of the program, each prepared off the frame.
+ * the hits of that class, its features the resolve's overrides, the module of a graph's program shared by every class of the program, each prepared off the frame. A class let go,
+ * or whose key another class took, leaves the set at its next prune, and the module of its program with the last class of it (`prune`).
  */
 const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean, copies = false) => {
   const layouts = shadeLayouts(device, weighted)
@@ -104,33 +112,41 @@ const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean, copies = fa
       graph,
     )
   }, classIdentity)
-  return { layouts, weighted, of: classes.of, prune: classes.prune }
+  const prune = () => {
+    classes.prune(classStands)
+    keepPrograms(graphModules, programTextsOf(classes.keys(), new Set()))
+  }
+  return { layouts, weighted, of: classes.of, prune }
 }
 
-export const hitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
-  hitShadePipelinesMade(device, false),
-)
+type HitShades = ReturnType<typeof hitShadePipelinesMade>
+/** The sets of the shade each device made (`shadePipelinesFor`), by the view's closures and its
+ *  hits' copies, and the gate they are pruned behind (`censusGate`). */
+const madeOn = new WeakMap<GPUDevice, { sets: Map<number, HitShades>; due: () => boolean }>()
+const noShades = () => ({ sets: new Map<number, HitShades>(), due: censusGate() })
 
-/** The same pipelines for a view whose pixels hold several closures: the shade of a hit chooses one closure of its material and writes the weight of the choice beside the record (`ptHitMaterialStride`). */
-const weightedHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
-  hitShadePipelinesMade(device, true),
-)
+/** The shade's pipelines for a view whose pixels hold several closures or not (`weighted`) — the
+ *  shade of a hit then chooses one closure of its material and writes the weight of the choice
+ *  beside the record (`ptHitMaterialStride`) —, its hits carrying a copy's words or not (`copies`,
+ *  `ptHitBytes`) — a graph that reads what a copy carries reads them (`shadeHitProgram`'s
+ *  `copies`), every other the same program as the plain set's —: four sets, each made once a
+ *  device. */
+export function shadePipelinesFor(device: GPUDevice, weighted: boolean, copies: boolean) {
+  const { sets } = entryOf(madeOn, device, noShades)
+  const variant = Number(weighted) | (Number(copies) << 1)
+  let set = sets.get(variant)
+  if (!set) sets.set(variant, (set = hitShadePipelinesMade(device, weighted, copies)))
+  return set
+}
 
-/** The pipelines of a session whose hits carry a copy's words (`ptHitBytes`): a graph that reads what a copy carries reads them (`shadeHitProgram`'s `copies`), every
- *  other the same program as `hitShadePipelinesOf`'s. */
-const copyHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
-    hitShadePipelinesMade(device, false, true),
-  ),
-  weightedCopyHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
-    hitShadePipelinesMade(device, true, true),
-  )
+/** The plain set: a view of one closure a pixel, its hits carrying no copy's words. */
+export const hitShadePipelinesOf = (device: GPUDevice) => shadePipelinesFor(device, false, false)
 
-/** The shade's pipelines for a view whose pixels hold several closures or not (`weighted`), its hits carrying a copy's words or not (`copies`). */
-export const shadePipelinesFor = (device: GPUDevice, weighted: boolean, copies: boolean) =>
-  (copies
-    ? weighted
-      ? weightedCopyHitShadePipelinesOf
-      : copyHitShadePipelinesOf
-    : weighted
-      ? weightedHitShadePipelinesOf
-      : hitShadePipelinesOf)(device)
+/** The classes let go since the sets `device` made were last pruned leave them, the modules of
+ *  their programs with the last class of each: asked at each frame entry
+ *  (`../../frame/loop/framePipelines.ts`), whether the tracer runs or not, read only once a census
+ *  was taken since. */
+export function pruneHitShades(device: GPUDevice) {
+  const made = madeOn.get(device)
+  if (made?.due()) for (const set of made.sets.values()) set.prune()
+}

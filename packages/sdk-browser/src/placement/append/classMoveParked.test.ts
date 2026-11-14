@@ -2,13 +2,15 @@
 // (`classMoveParked.ts`): the move back draws the generation the source parked in that class again,
 // in the write itself, no join — unless the source's rows grew since it parked it, which a join
 // then covers —; toggles hold one generation per class, never one per write; the source let go,
-// the generations it parked let go of their pages' bytes.
+// the generations it parked let go of their pages' bytes. A compaction of the ranks, the one a cut
+// made beside makes as it is adopted included, keeps a parked generation at its new ranks.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   census,
   imagesUntil,
   movingSession,
+  oneImage,
   retiresHeard,
   rowSource,
   still,
@@ -24,6 +26,9 @@ import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { compactSession, compactionOf } from '../ranks/compactSession.ts'
+import { growthInFlight } from '../growth/growthOf.ts'
+import { compactionDue } from '../growth/grownCutStart.ts'
 
 test('the move back draws the parked generation again in the write itself, no join', async () => {
   const surface = surfaceOf()
@@ -184,4 +189,55 @@ test('the last blended source let go leaves the transparent pass: its items draw
   releaseWebgpuPlacements(rt, source)
   assert.equal(drawnBlendItems(rt.blendState), 0, 'let go for good: the pass prepares nothing')
   assert.ok(rt.layout.selectionRoots[0].retired, 'its root parked for good')
+  assert.ok(
+    rt.layout.selectionRoots[0].left && rt.blendState.blendGpu[0].left,
+    'its root and item let go',
+  )
+})
+
+/** A session drawing a blended source of `rows` rows and a source whose surface was written blended
+ *  then opaque — its blended generation parked, its root and its item the last —, the first source
+ *  then let go. */
+async function parkedBesideLetGo(rows: number) {
+  const gone = rowSource(surfaceOf(0.5), rows),
+    surface = surfaceOf(),
+    source = rowSource(surface)
+  const { rt } = await movingSession([gone, source])
+  writeMode(rt, [surface], 'blend', 0.5)
+  await imagesUntil(rt, () => still(rt))
+  assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'taken')
+  const roots = rt.layout.selectionRoots,
+    blended = roots.at(-1)!,
+    item = rt.blendState.blendGpu.at(-1)!
+  gone.rows!.live.fill(0)
+  releaseWebgpuPlacements(rt, gone)
+  return { rt, surface, roots, blended, item }
+}
+
+/** The parked generation's root second and its item first once the ranks were compacted: the move
+ *  back draws them again, in the write. */
+async function drawnAgain({ rt, surface, roots, blended, item }: Parked) {
+  assert.deepEqual([roots.indexOf(blended), rt.blendState.blendGpu.indexOf(item)], [1, 0])
+  assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'drawn again, in the write')
+  assert.ok(!blended.retired && !item.retired, 'the parked generation and its item drawn again')
+  assert.equal(drawnBlendItems(rt.blendState), 1)
+  await oneImage(rt)
+}
+
+type Parked = Awaited<ReturnType<typeof parkedBesideLetGo>>
+
+test('a compaction of the ranks keeps a parked generation at its roots’ and items’ new ranks: the move back draws it again', async () => {
+  const parked = await parkedBesideLetGo(1)
+  const { rt, roots } = parked
+  compactSession(rt, compactionOf(rt, new Set(roots.filter((root) => !root.left))))
+  await drawnAgain(parked)
+})
+
+test('a generation parked is drawn again after the cut made beside for the roots let go took the session’s ranks', async () => {
+  const parked = await parkedBesideLetGo(64)
+  const { rt, roots } = parked
+  // They outnumber the two generations that stay: a cut is made beside, no root joining.
+  await imagesUntil(rt, () => roots.length === 2 && !growthInFlight(rt.growth))
+  assert.equal(compactionDue(rt), false)
+  await drawnAgain(parked)
 })

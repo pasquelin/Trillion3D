@@ -150,6 +150,11 @@ test('the stand-ins are made again only when the roots, the world cells or the a
   assert.notEqual(grown, more)
   assert.equal(grown.length, 4)
   assert.equal(grown[0], roots[0])
+  // The same list, as long, naming other roots at its ranks: a compaction of the ranks moved the
+  // roots' index.
+  const renamed = hlod.join(roots, cut, 1)
+  assert.notEqual(renamed, grown, 'the ranks naming other roots')
+  assert.equal(hlod.join(roots, cut, 1), renamed)
   roots[0] = worldRoot()
   assert.notEqual(hlod.join(roots, cut), grown, 'a world root replaced')
   // No world cells, no HLOD cell’s field, no world root, no actor drawn: the cut’s roots as they are.

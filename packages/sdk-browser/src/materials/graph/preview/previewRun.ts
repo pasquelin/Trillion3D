@@ -5,14 +5,13 @@ import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph
 import { graphError } from '../../../../../sdk-core/src/world/material/graph/valueType.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { buildComputePipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { noteCreated, releasePipelines } from '../../../gpu/core/pipelineCache.ts'
+import { noteCreated, ownerUntilCollected } from '../../../gpu/core/pipelineCache.ts'
 import { readGpuBuffer } from '../../../gpu/core/readback.ts'
 import { gpuOf } from '../../../api/capability/capabilities.ts'
 import { createTileScratch, type TileScratch } from '../../virtual/scratch.ts'
 import { prepareHostReductions } from '../../texture/mips.ts'
 import type { PoolEncoding } from '../../texture/blockFormats.ts'
 import { pictureSize } from '../../texture/imageExtent.ts'
-import type { CompiledGraph } from '../compile.ts'
 import {
   PREVIEW_BINDING,
   PREVIEW_TEXTURES,
@@ -69,31 +68,18 @@ const deviceOf = (given?: GPUDevice) =>
         throw error
       }))
 
-/** What owns the pipelines of each preview's program on the device's cache (`cachedBuild`): they go
- *  with the program — which `compileGraph` keeps while it is asked, an editor making one at each
- *  edit —, never kept for the device's life. */
-const owners = new WeakMap<CompiledGraph, object>()
-const programGone = new FinalizationRegistry<object>((owner) => releasePipelines(owner))
-function ownerOf(compiled: CompiledGraph) {
-  let owner = owners.get(compiled)
-  if (!owner) {
-    owners.set(compiled, (owner = {}))
-    programGone.register(compiled, owner)
-  }
-  return owner
-}
-
 /** The pipeline of `program` on `device`: its module noted by its content, the pipeline the device
  *  keeps for it found, or built once (`cachedBuild`) — a node previewed again compiles nothing —,
- *  owned by its program (`ownerOf`). */
+ *  owned by its program — which `compileGraph` keeps while it is asked, an editor making one at
+ *  each edit —, never kept for the device's life (`ownerUntilCollected`). */
 function pipelineOf(device: GPUDevice, program: PreviewProgram) {
   const descriptor = { label: 'Trillion3D graph preview', code: program.code }
   const module = device.createShaderModule(descriptor)
-  noteCreated('createShaderModule', descriptor, module)
+  noteCreated(device, 'createShaderModule', descriptor, module)
   return buildComputePipeline(
     device,
     { layout: 'auto', compute: { module, entryPoint: 'previewMain' } },
-    ownerOf(program.compiled),
+    ownerUntilCollected(program.compiled),
   )
 }
 

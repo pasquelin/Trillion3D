@@ -63,6 +63,10 @@ export const releaseCardRequests = (run: Run) => requests.release(run)
 /** Whether the cards ask the streaming for anything, or a copy that may is on its way: what they draw is about to change. */
 export const cardsAsking = (run: Run) => requests.flying(run) || !!requests.landed(run, run.frame)
 
+/** What the cards asked, landed or on its way, let go at a compaction of the session's ranks: it names the packed ranks
+ *  before (`descentRequests`, `forget`). */
+export const forgetCardRequests = (run: Run) => requests.forget(run)
+
 /** The views' readbacks `handed` with what the cards last asked behind them. */
 export const cardRequestCuts = (run: Run, handed: ViewReadbacks): ViewReadbacks =>
   requests.behind(run, handed, run.frame)

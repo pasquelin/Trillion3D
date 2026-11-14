@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRootOffsets } from './rootOffsets.ts'
+import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_HOLDOUT,
@@ -114,4 +115,30 @@ test('the channels revision moves with the lighting channels of a row and a clea
   const cleared = offsets.channelsRevision()
   offsets.clear()
   assert.notEqual(offsets.channelsRevision(), cleared)
+})
+
+test('the rows follow a compaction of the ranks: each at its root’s new rank, those let go dropped', () => {
+  const offsets = createRootOffsets()
+  const channels = 3 << PLACEMENT_CHANNELS_SHIFT,
+    asks = { ...row(0), customDepth: 1 << 16 }
+  offsets.hold(0, row(channels, 'always'))
+  offsets.hold(1, row(PLACEMENT_HOLDOUT))
+  offsets.hold(2, asks)
+  offsets.hold(3, row(channels, 'always'))
+  const revisions = [offsets.channelsRevision(), offsets.customDepthRevision()]
+  // The first root and the second let go: the third and the fourth take ranks 0 and 1.
+  offsets.renumber(renumberingOf(4, (old) => old >= 2))
+  assert.equal(offsets.rowOf(0)?.customDepth, asks.customDepth, 'the third root’s row at its rank')
+  assert.equal(offsets.rowOf(1)?.bits, channels, 'the fourth’s')
+  assert.equal(offsets.rowOf(2), undefined, 'no row past the roots that stay')
+  assert.deepEqual(offsets.always(), [1])
+  assert.deepEqual([...offsets.askingCustomDepth()], [0])
+  assert.equal(offsets.channelled(), 1, 'the channelled root let go counts no more')
+  const [channelsAt, askedAt] = revisions
+  assert.notEqual(
+    offsets.channelsRevision(),
+    channelsAt,
+    'what reads the channels by rank reads again',
+  )
+  assert.notEqual(offsets.customDepthRevision(), askedAt, 'and the custom depth')
 })

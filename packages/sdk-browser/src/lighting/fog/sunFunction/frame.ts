@@ -8,7 +8,7 @@ import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { keyedValues, oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import {
   fullscreenDescriptor,
@@ -72,7 +72,9 @@ interface SunFog {
   readonly device: GPUDevice
   /** The view block (`SunFogView`), read by the pass that draws the texture and by the volume. */
   readonly viewBuffer: GPUBuffer
-  readonly programs: Map<string, Program>
+  /** The programs of a plain material by whether it reads its map, those of a graph by its
+   *  compiled program, kept while it is — its graph's —, an edit's going with the graph. */
+  readonly programs: ReturnType<typeof keyedValues<object | string, Program>>
   texture?: GPUTexture
   view?: GPUTextureView
   side: number
@@ -131,7 +133,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       }),
       next: { data: new Uint8Array(0), view: new Float32Array(SUN_FOG_VIEW_FLOATS) },
-      programs: new Map(),
+      programs: keyedValues(),
       side: 0,
       givenBytes: 0,
       groupOf: [],
@@ -146,11 +148,11 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** The program of a material over the texture: its layout (the sun's block and the material's, the maps' where it reads any, the view), its pipeline. */
 function programOf(state: SunFog, p: StandaloneMaskProgram) {
-  const key = p.graph ? `graph|${p.graph.compiled.key}` : `plain|${p.mapped}`
+  const key = p.graph ?? `plain|${p.mapped}`
   let program = state.programs.get(key)
   if (!program) {
     const { device } = state
-    const label = `Trillion3D fog sun light function ${key}`
+    const label = `Trillion3D fog sun light function ${p.graph ? 'graph' : key}`
     const layout = device.createBindGroupLayout({
       entries: [
         computeUniformEntry(
@@ -168,7 +170,8 @@ function programOf(state: SunFog, p: StandaloneMaskProgram) {
       device,
       fullscreenDescriptor(device, module, layout, 'sunTexel', targets, label),
     )
-    state.programs.set(key, (program = { layout, pipeline }))
+    program = { layout, pipeline }
+    state.programs.set(key, program)
   }
   return program
 }

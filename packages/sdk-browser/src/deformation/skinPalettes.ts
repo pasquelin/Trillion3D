@@ -6,6 +6,7 @@ import {
 import type { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import { keepNumbers } from '../../../math/src/vector/vector.ts'
 import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
+import { compactList, type Renumbering } from '../placement/ranks/rankMap.ts'
 import type { Deformed } from './frame.ts'
 import { keepPrevious } from './layout.ts'
 import { joinBox, posedSkinBox } from './posedBox.ts'
@@ -90,6 +91,27 @@ function appendPlacements(inputs: Inputs, entries: readonly (Deformed | null)[])
   }
 }
 
+/** The placements `entries` keeps (`./frameRecords.ts`, `renumberRecords`), what each palette holds
+ *  of its inputs with it — its joints ranked behind those before them, each bone as last read —:
+ *  a palette that stays is written again only when an input it reads changes. */
+function renumberPlacements(inputs: Inputs, entries: Renumbering) {
+  const { starts, bones, versions } = inputs,
+    was = starts.slice()
+  let at = 0
+  for (let old = 0; old + 1 < was.length; old++) {
+    const now = entries.of(old)
+    if (now < 0) continue
+    for (let j = was[old]; j < was[old + 1]; j++, at++) {
+      bones[at] = bones[j]
+      versions[at] = versions[j]
+    }
+    starts[now + 1] = at
+  }
+  starts.length = entries.kept + 1
+  bones.length = versions.length = at
+  compactList(inputs.held, entries)
+}
+
 /** True when bone `j` of placement `i` is the world held for it, which it is from here on. */
 function holdBone(inputs: Inputs, i: number, j: number, skeleton: Skeleton) {
   const { starts, bones, versions } = inputs
@@ -161,6 +183,8 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
   append(placed)
   return {
     append,
+    /** The placements `entries` keeps, at their places (`renumberPlacements`). */
+    renumber: (entries: Renumbering) => renumberPlacements(inputs, entries),
     /** The block the palettes are written into: a larger one replaces it when the records grew. */
     use(grown: Float32Array) {
       kept = grown

@@ -5,6 +5,7 @@ import {
   paceBetween,
   paceTick,
   paceUntimed,
+  paced,
   presentsAfter,
   slotPace,
   timesEvery,
@@ -20,12 +21,20 @@ import { observeFrame, tickScale, type ScaleParts } from './scaleTick.ts'
 import { createScaleWindow, edgeOf, holdFrame, vsmOf } from './scaleWindow.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
 
-/** `observe` over the controller's `parts`: the GPU time of an image, and the times of its visibility
- *  passes and its shadow raster's where there are some to fit. */
+/** `observe` over the controller's `parts`: the GPU time of an image, the times of its visibility
+ *  passes and its shadow raster's where there are some to fit, and whether it was drawn as one of
+ *  the pace's paced frames (`paced` as it was drawn). */
 const observerOf =
   (parts: ScaleParts) =>
-  (gpuMs: number | null, scale: number, steered = true, edgeMs = NO_TIMING, vsmMs = NO_TIMING) =>
-    observeFrame(parts, gpuMs, scale, steered, edgeMs, vsmMs)
+  (
+    gpuMs: number | null,
+    scale: number,
+    steered = true,
+    edgeMs = NO_TIMING,
+    vsmMs = NO_TIMING,
+    drawnPaced?: boolean,
+  ) =>
+    observeFrame(parts, gpuMs, scale, steered, edgeMs, vsmMs, drawnPaced)
 
 /** Whether the loop leaves out the display frame that began at `now` (`skipsDisplayFrame`), the
  *  pace told whether its images go on the canvas at their slot and whether the main view's image
@@ -75,11 +84,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
    *  cadence the browser gives the page (`../refreshClock.ts` `given`); a new one counted, with the
    *  refreshes before it the browser gave no tick for — a gap of `n` refreshes counts `n − 1`, a
-   *  pause (`PAUSE_MS`) none; `onDevice`, whether the device still runs the loop's last image. */
-  ticked(now: number, onDevice = false) {
+   *  pause (`PAUSE_MS`) none. */
+  ticked(now: number) {
     const { pace } = cap,
       fresh = !(now <= pace.ticked)
-    paceTick(pace, now, onDevice)
+    paceTick(pace, now)
     refresh.given(now, w.cpuMs)
     if (!fresh) return
     tally[CADENCE.ticks]++
@@ -121,11 +130,17 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   get pacing() {
     return wantsCosts(cap.pace)
   },
+  get paced() {
+    return paced(cap.pace)
+  },
   get timesEvery() {
     return timesEvery(cap.pace)
   },
   get presentsAfter() {
     return presentsAfter(cap.pace)
+  },
+  get holdsSubmits() {
+    return cap.pace.late
   },
 })
 
@@ -176,17 +191,22 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed, withheld)`, a
  * frame of the display began at `now`, ms, its rAF timestamp, `timed`: the device has a GPU timer,
  * `withheld`: its image is not shown while the view loads, and paces nothing
- * (`tickScale`); `observe(gpuMs, scale, steered, edgeMs, vsmMs)`, the GPU busy time of an image drawn at
- * `scale`, a few frames late, null where the timer read none, the time of its visibility
- * passes and the time of its shadow raster's (`NO_TIMING` where there is none to fit); `edge`, the cut's
- * edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
+ * (`tickScale`); `observe(gpuMs, scale, steered, edgeMs, vsmMs, drawnPaced)`, the GPU busy time
+ * of an image drawn at `scale`, a few frames late, null where the timer read none, the time of
+ * its visibility passes and the time of its shadow raster's (`NO_TIMING` where there is none to
+ * fit), and whether it was drawn as one of the pace's paced frames, `paced` as it was drawn;
+ * `edge`, the cut's edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
  * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU lead
- * of the engine's image just drawn, from the loop's tick (`../schedule/render.ts`); `pacing`, whether the frame pace wants the GPU times of the
- * images (`../framePace.ts`), which a fixed scale then samples; `timesEvery`, whether it wants every
- * image's rather than one in twelve (`../framePace.ts` `timesEvery`); `presentsAfter`, the refreshes
+ * of the engine's image just drawn, from the loop's tick (`../schedule/render.ts`); `pacing`,
+ * whether the frame pace wants the GPU times of the images (`../framePace.ts`), which a fixed scale
+ * then samples; `paced`, whether the image drawn now is one of its paced frames, its cost the
+ * pace's (`../framePace.ts` `paced`); `timesEvery`, whether it wants every image's rather than one
+ * in twelve (`../framePace.ts` `timesEvery`); `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
- * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `flight`, when each main image
+ * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `holdsSubmits`, whether its
+ * images go a refresh later (`late`), each frame drawn before the last image's slot holding its
+ * submit till it (`../loop/slot.ts` `sendImage`); `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
  * (`../framePace.ts` `createFlight`); `tally`, the loop's cadence counted at each display frame,
  * `pace` and `spacedByPace`, the pace as it stands and whether its interval or the aim leaves out

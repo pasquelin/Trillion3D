@@ -4,7 +4,6 @@ import { writeClipDepth } from '../../gpu/core/selectionProjection.ts'
 import type { CutPyramid } from '../../geometry/dag/occlusion.ts'
 import { OCCLUSION_TWO_PASS } from '../../geometry/dag/shader/occlusionWgsl.ts'
 import { HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
 import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrigin.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -42,12 +41,10 @@ export function notePyramidBuilt(
   whole: boolean,
 ) {
   const pyramid = cutPyramid(rt),
-    view = rt.views.active,
     device = rt.gpu.device!
-  let source = pyramidSources.get(view)
+  let source = pyramidSources.get(rt.gpu)
   if (source && (!pyramid || !whole || source.view !== pyramid.view)) {
-    retire(device, source.levels)
-    pyramidSources.delete(view)
+    pyramidSources.release(rt.gpu)
     source = undefined
   }
   if (!pyramid || !whole) return
@@ -56,6 +53,7 @@ export function notePyramidBuilt(
     depthMap: [0, 0],
     size: [0, 0],
     view: pyramid.view,
+    device,
     levels: device.createBuffer({
       label: 'Trillion3D cut pyramid levels',
       size: LEVELS_BYTES,
@@ -69,7 +67,7 @@ export function notePyramidBuilt(
   source.size[0] = rt.gpu.targetSize[0]
   source.size[1] = rt.gpu.targetSize[1]
   encoder.copyBufferToBuffer(pyramid.levels, 0, source.levels, 0, LEVELS_BYTES)
-  pyramidSources.set(view, source)
+  pyramidSources.set(rt.gpu, source)
 }
 
 /** The pair of numbers of the depth map and of the size the occlusion reads of the pyramid it tests against. */

@@ -1,3 +1,5 @@
+import { weakValues } from '../../runtime/weakValues.ts'
+
 /**
  * A LIGHT PROFILE (Unreal's IES Texture, `UTextureLightProfile`): the shape of the light a lamp gives, as an IES photometric file
  * measures it, which any point or spot light wears (`light.iesProfile = profile`), read toward the light's target and round its
@@ -19,14 +21,10 @@ export interface LightProfile {
 
 /** The profiles read so far (`loader.lightProfile`), by id, each held weakly: a lamp that wears one holds it, by the profile or by its
  *  id (`Light.iesProfile`), as Unreal's light holds its IES texture; one nothing holds is let go. */
-const read = new Map<string, WeakRef<LightProfile>>()
-const gone = new FinalizationRegistry<string>((id) => read.delete(id))
+const read = weakValues<string, LightProfile>()
 
 /** Lists `profile` among the profiles read. */
-export function holdReadProfile(profile: LightProfile) {
-  read.set(profile.id, new WeakRef(profile))
-  gone.register(profile, profile.id)
-}
+export const holdReadProfile = (profile: LightProfile) => read.set(profile.id, profile)
 
 /** The profile read whose id is `id`, while anything holds it; none for the id of a cache's profile. */
-export const readProfile = (id: string) => read.get(id)?.deref()
+export const readProfile = (id: string) => read.get(id)

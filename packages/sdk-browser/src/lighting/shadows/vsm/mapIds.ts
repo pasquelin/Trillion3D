@@ -30,7 +30,8 @@ type VsmClaimKind = 'sun' | 'light' | 'unreferenced'
 
 /** One entry's claim on `count` ids of a run, its first id once the claims are sealed. */
 interface VsmIdClaim {
-  entry: VsmLightCache
+  /** None once its frame is over (`reset`): a claim kept for its storage names no light that left. */
+  entry: VsmLightCache | undefined
   run: number
   /** The ids before it in its run. */
   offset: number
@@ -68,8 +69,11 @@ export class VsmMapIds {
   private readonly runSizes = new Int32Array(RUNS)
   private readonly runStarts = new Int32Array(RUNS)
 
-  /** Empties the allocator for a new frame, keeping its storage. */
+  /** Empties the allocator for a new frame, keeping its storage: the claims made name their
+   *  entries no more, where a slot past the next frame's claims held the cache of a light that left
+   *  — its maps and their records — until a claim took the slot again. */
   reset() {
+    for (let i = 0; i < this.claimCount; i++) this.claims[i].entry = undefined
     this.mapCount = this.sunBase = this.claimCount = this.claimedCount = this.singleCount = 0
     this.exhausted = false
     this.nextMapCount = 0

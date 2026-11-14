@@ -1,6 +1,7 @@
 // The playing sequences a world's frame moves before its clips: the one hook the sequencer, fetched
 // with the cinematics family on first use, needs in the core. A sequence joins while it plays and
 // leaves when it stops; a frame with none walks an empty set.
+import { rootHeldList } from './rootHeld.ts'
 import type { Object3D } from '../object/object3d.ts'
 import { hangsUnder } from '../object/hangsUnder.ts'
 
@@ -12,8 +13,9 @@ export interface SequenceStep {
   pause(): void
 }
 
-/** Every sequence playing: what `advanceSequences` walks. */
-export const playingSequences = new Set<SequenceStep>()
+/** Every sequence playing: what `advanceSequences` walks, in the order they began to play, each
+ *  held by its root (`rootHeldList`): a closed world's scene let go takes its sequences with it. */
+export const playingSequences = rootHeldList((step: SequenceStep) => step.root)
 /** The sequences a walk moves, copied first: a step may stop or start one. */
 const stepping: SequenceStep[] = []
 
@@ -27,8 +29,7 @@ export function advanceSequences(scene: Object3D, seconds: number) {
   const from = stepping.length
   let playing = false
   try {
-    for (const sequence of playingSequences) stepping.push(sequence)
-    const to = stepping.length
+    const to = playingSequences.copyInto(stepping, from)
     for (let i = from; i < to; i++) {
       const sequence = stepping[i]
       if (sequence.root._alive === false) sequence.pause()

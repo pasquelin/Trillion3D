@@ -1,4 +1,5 @@
 import { createVoxelSteps } from '../../visibility/passes/voxelSteps.ts'
+import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { createWebgpuBlendPipelines, type BlendedSurface } from '../../blend/pipelines.ts'
 import { ensureWebgpuShadeBindings } from '../../gpu/bind/shadeBindings.ts'
 import type { createWebgpuVisibilityShaders } from '../../visibility/passes/shaders.ts'
@@ -68,26 +69,30 @@ export async function prepareRasterPipelines(
   variant: Variant,
   depthMoves: boolean,
 ) {
-  const { vis } = rt
+  const { vis } = rt,
+    shown = vis.raster
   const rasterPipelines = await createWebgpuVisibilityRasterPipelines(
     gpuDevice,
     shaders.visModule,
     shaders.visBindGroupLayout,
-    variant,
-    rt.setup.clipping,
-    voxelWpo(vis.rasters),
-    depthMoves,
-    vis.voxelTwins,
+    { variant, clipping: rt.setup.clipping, wpo: voxelWpo(vis.rasters), depthMoves, shown },
   ).catch((error: unknown) => {
     if (isCancelled(rt.signal)) throw error
     throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)
   })
+  // A session closed while they compiled let go of what it held then: these, never its, go too.
+  if (isCancelled(rt.signal)) {
+    releasePipelines(rasterPipelines.raster)
+    rt.signal.throwIfAborted()
+  }
   ;({
     visPipelineBack: vis.visPipelineBack,
     visPipelineNone: vis.visPipelineNone,
     visPipelineFront: vis.visPipelineFront,
-    voxelTwins: vis.voxelTwins,
+    raster: vis.raster,
   } = rasterPipelines)
+  // The last preparation's pipelines let go, once this one's hold those it shares with them.
+  if (shown) releasePipelines(shown)
 }
 
 /** Each resolve class of the census (`preparePages.ts`), read now that the atlases are laid out,

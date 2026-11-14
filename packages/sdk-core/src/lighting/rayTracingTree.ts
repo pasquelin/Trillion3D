@@ -16,14 +16,15 @@ import { spliceAll } from '../../../math/src/sequence/lists.ts'
  * so that the one walk reads both. It follows the compiler's steps and takes its values, but its bytes are not promised equal:
  * where no bin cut exists (centres on one point, or all in one bin) the compiler halves a node with `select_nth_unstable_by`,
  * whose order within the halves is not specified; here the halves are sorted whole by the same key, so they hold the same triangles,
- * and the leaves may take them in another order. And a tree the walk's stack would not hold even split in halves is none, where the
- * compiler stops with `RAY_TRACING_TREE_TOO_DEEP`. The steps:
+ * and the leaves may take them in another order. And a tree the walk's stack would not hold even split in halves and opened level by
+ * level is none, where the compiler stops with `RAY_TRACING_TREE_TOO_DEEP`. The steps:
  *
  * 1. a binary tree over the triangles, each node split at the cheapest of the cuts between `BINS` bins of the triangles' centres
  *    along each axis — each side's box surface times its triangle count —, a node of no more than `RAY_TRACING_LEAF_TRIANGLES` a leaf;
  * 2. the tree collapsed into nodes of eight children, a node opening the child of largest surface until it has eight children or
  *    none of them has children of its own (Ylitie, Karras, Laine, "Efficient Incoherent Ray Traversal on GPUs Through Compressed
- *    Wide BVHs", 2017), the nodes and the leaves' triangles laid breadth first;
+ *    Wide BVHs", 2017) — or, for a tree the walk's stack would not hold so, the child fewest levels under it (`Opening`) —, the
+ *    nodes and the leaves' triangles laid breadth first;
  * 3. the nodes as words: each child's box quantised to a byte a side in its node's frame, rounded outwards.
  *
  * Boxes and costs are `f32`, as the compiler's.
@@ -309,27 +310,53 @@ interface WideNode {
 /** The slot no child takes, shared by every wide node: only read. */
 const EMPTY_SLOT: Slot = { kind: 'empty' }
 
-/** The children of the binary node `at` a wide node holds: its two, then the child of largest surface replaced by its two while there are fewer than eight. */
-function opened(nodes: BinaryNode[], at: number) {
+/**
+ * Which child with children of its own a node of fewer than eight opens next, the earlier among equals: the widest, of largest
+ * surface, as the paper opens it; or the shallowest, fewest levels under the node. Opened shallowest first, an internal child two
+ * levels under the node or less would mean that every child opened lay within two levels, so its eight children within three: all
+ * three levels under, then. Every internal child lies three levels under its node at least, and a walk keeps no more than seven
+ * nodes on its stack for every three levels of the binary tree's depth (`stackNeed`), whatever the boxes. Opened widest first,
+ * equal or nested boxes open down one child, and the walk can keep seven for every level. The compiler's `Opening`.
+ */
+type Opening = 'widest' | 'shallowest'
+
+/** Whether child `k` of `children` is opened ahead of child `than` as `opening` says: of larger surface, or fewer levels under
+ *  their node (`depths`). */
+const ahead = (
+  nodes: BinaryNode[],
+  children: number[],
+  depths: number[],
+  k: number,
+  than: number,
+  opening: Opening,
+) =>
+  opening === 'widest'
+    ? halfArea(nodes[children[k]].box) > halfArea(nodes[children[than]].box)
+    : depths[k] < depths[than]
+
+/** The children of the binary node `at` a wide node holds: its two, then the child `opening` takes replaced by its two while there are fewer than eight. */
+function opened(nodes: BinaryNode[], at: number, opening: Opening) {
   const first = nodes[at].children
   if (!first) return [at]
   const children = [...first]
+  // How many levels under the node each child lies.
+  const depths = [1, 1]
   while (children.length < RAY_TRACING_WIDTH) {
-    let widest = -1
+    let next = -1
     for (let k = 0; k < children.length; k++) {
       if (!nodes[children[k]].children) continue
-      // Among equal surfaces, the earlier child.
-      if (widest < 0 || halfArea(nodes[children[k]].box) > halfArea(nodes[children[widest]].box))
-        widest = k
+      // Among equals, the earlier child.
+      if (next < 0 || ahead(nodes, children, depths, k, next, opening)) next = k
     }
-    if (widest < 0) break
-    spliceAll(children, widest, 1, nodes[children[widest]].children!)
+    if (next < 0) break
+    spliceAll(children, next, 1, nodes[children[next]].children!)
+    depths.splice(next, 1, depths[next] + 1, depths[next] + 1)
   }
   return children
 }
 
-/** The wide tree of `binary`: its nodes breadth first and the order of the triangles its leaves take. */
-function collapse({ nodes, order }: ReturnType<typeof build>) {
+/** The wide tree of `binary`, its nodes opening their children as `opening` says: its nodes breadth first and the order of the triangles its leaves take. */
+function collapse({ nodes, order }: ReturnType<typeof build>, opening: Opening) {
   const wide: WideNode[] = [],
     triangles: number[] = [],
     queue = [0]
@@ -338,7 +365,7 @@ function collapse({ nodes, order }: ReturnType<typeof build>) {
     const childBase = queue.length,
       triangleBase = triangles.length
     const slots: Slot[] = Array.from({ length: RAY_TRACING_WIDTH }, () => EMPTY_SLOT)
-    opened(nodes, at).forEach((child, slot) => {
+    opened(nodes, at, opening).forEach((child, slot) => {
       const { box, leaf } = nodes[child]
       if (!leaf) {
         queue.push(child)
@@ -457,9 +484,12 @@ export function binaryTreeOf(
 }
 
 /**
- * The tree of the triangles `indices` name in `positions` (three floats a vertex, metres), none for a mesh with no triangle or
- * one a walk's stack would not hold even split in halves (the compiler stops with `RAY_TRACING_TREE_TOO_DEEP` there: a mesh cut
- * at run time goes on without its tree instead); `stack` is the nodes the walk holds, `RAY_TRACING_STACK`. A `RangeError` for an index out of the vertices or a corner that is not a number.
+ * The tree of the triangles `indices` name in `positions` (three floats a vertex, metres): split at the cheapest cuts, else in halves
+ * — as shallow as a binary tree can be —, their nodes opening their widest children, else opening them level by level: seven nodes
+ * of stack for every three levels, within the shader's 64 for any tree of up to 3 · 2^30 triangles, as the compiler's
+ * `within_stack`. None for a mesh with no triangle or one a walk's stack would not hold even so (the compiler stops with
+ * `RAY_TRACING_TREE_TOO_DEEP` there: a mesh cut at run time goes on without its tree instead); `stack` is the nodes the walk holds,
+ * `RAY_TRACING_STACK`. A `RangeError` for an index out of the vertices or a corner that is not a number.
  */
 export function rayTracingTreeOf(
   positions: ArrayLike<number>,
@@ -469,10 +499,11 @@ export function rayTracingTreeOf(
   const items = itemsOf(positions, indices)
   if (items.count === 0) return undefined
   let binary = build(items, false)
-  let { wide, triangles } = collapse(binary)
+  let { wide, triangles } = collapse(binary, 'widest')
   if (stackNeed(wide) > stack) {
     binary = build(items, true)
-    ;({ wide, triangles } = collapse(binary))
+    ;({ wide, triangles } = collapse(binary, 'widest'))
+    if (stackNeed(wide) > stack) ({ wide, triangles } = collapse(binary, 'shallowest'))
     if (stackNeed(wide) > stack) return undefined
   }
   const box = binary.nodes[0].box

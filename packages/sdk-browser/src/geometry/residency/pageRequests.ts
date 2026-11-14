@@ -10,6 +10,7 @@ import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { createRequestedUnits, type KeptOptions } from './requestedUnits.ts'
 import { createRequestReach, liftsTo, type ReachOptions, type RequestList } from './requestReach.ts'
+import { holdRanks, renumberRanks, type RankMap } from '../../placement/ranks/rankMap.ts'
 
 /** The highest priority a lift hands: a u32's. */
 const PRIORITY_MAX = 0xffffffff
@@ -219,7 +220,10 @@ type RequestOptions = Streaming &
   Omit<ReachOptions, 'recordOf' | 'holds'> & {
     packedPages: PageList
     /** A counted closure of the requests' own: never the publication's. */
-    closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver'>
+    closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver' | 'renumber'>
+    /** The layout whose compactions the requests follow (`holdRanks`), the session's: none for
+     *  requests of a world whose ranks never move. */
+    owner?: object
   }
 
 /** The requests' state: the kept set, the reach of the priorities, their walk, the prefetches still
@@ -276,6 +280,21 @@ function askPrefetch(r: Requests, pages: readonly number[], updates: number, pri
   return ask as { readonly left: number }
 }
 
+/** The requests at the ranks a compaction gives (`../../placement/ranks/rankMap.ts`), between two
+ *  images: the kept set at its new packed ranks (`createRequestedUnits`), each prefetch's pages at
+ *  theirs, those let go dropped, and the lists the last update read let go — the readbacks they are
+ *  a view of name the ranks before; the next update that reads a readback reads the new cut's. */
+function renumberRequests(r: Requests, map: RankMap) {
+  r.kept.renumber(map)
+  for (const ask of r.prefetches) {
+    const pages = [...ask.pages]
+    pages.length = renumberRanks(pages, map.packed)
+    ask.pages = pages
+    ask.ranks = ask.ranks.subarray(0, pages.length)
+  }
+  r.lists.length = 0
+}
+
 /** Bytes of the requests' tables: 14 a streaming page, then bounded by the requests, what they close
  *  over and the prefetches asking. */
 function requestBytes(r: Requests) {
@@ -310,6 +329,7 @@ function requestBytes(r: Requests) {
 export function createPageRequests(options: RequestOptions) {
   const r = requestsState(options),
     { kept } = r
+  if (options.owner) holdRanks(options.owner, 'requests', (map) => renumberRequests(r, map))
   return joined({
     /** The readbacks `cuts` of the update, the drawn capture's first, and the prefetches — each one
      *  update nearer its deadline, let go once there —: the streaming pages requested follow. */

@@ -11,9 +11,10 @@
  * never N, and the tables, the catalogue and the transparent pass's walk stop growing with the
  * writes. One is taken back only while it covers every row its source's live one reads, at the same
  * rows, with an item per blended root: rows grown since have roots it lacks, and one none can take
- * back any more — parked before they grew, or left without the items the pass refused — lets go of
- * its pages' bytes at its source's next park (`keep`). The source let go (`webgpuRelease.ts`), its
- * parked generations let go of their pages' bytes with it.
+ * back any more — parked before they grew, or left without the items the pass refused — is let go
+ * for good at its source's next park (`keep`, `letGoForGood`): its pages' bytes, its cluster
+ * records and the classes they wore, its surfaces out of the census. The source let go
+ * (`webgpuRelease.ts`), its parked generations go with it.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
@@ -29,6 +30,8 @@ import { drawnBlendItems, transparentPassOff } from '../../blend/drawnItems.ts'
 import { readsVolume } from '../../materials/surface/blendLightSource.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
+import { leaveCatalogue } from '../../frame/prepare/catalogueGrowth.ts'
+import { holdRanks, renumberRanks, type RankMap } from '../ranks/rankMap.ts'
 
 /** A root and its rank among the roots the cut walks. */
 export type Ranked = { root: ClusterRoot<PageRec>; rank: number }
@@ -43,10 +46,34 @@ type Parked = { roots: readonly Ranked[]; items: readonly number[]; readers: num
 
 const parked = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, Parked[]>>()
 
-/** The generations `source` parked, the table made at the first. */
+/** The generations parked at the ranks a compaction of the session's gives their roots and items
+ *  (`../ranks/rankMap.ts`): a parked generation is retired, never let go, so each stays whole — a
+ *  root or an item the map would let go leaves its generation all the same, which then never comes
+ *  back (`comesBack`). */
+function renumberParked(bySource: Map<DrawSource, Parked[]>, { roots, items }: RankMap) {
+  for (const list of bySource.values())
+    list.forEach(({ roots: ranked, items: drawn, readers }, k) => {
+      const held = [...drawn]
+      held.length = renumberRanks(held, items)
+      list[k] = {
+        roots: ranked.flatMap(({ root, rank }) =>
+          roots.of(rank) < 0 ? [] : [{ root, rank: roots.of(rank) }],
+        ),
+        items: held,
+        readers,
+      }
+    })
+}
+
+/** The generations `source` parked, the table made at the first, which follows every compaction of
+ *  the session's ranks (`renumberParked`). */
 function parkedOf(rt: WebgpuPagesRuntime, source: DrawSource) {
   let bySource = parked.get(rt)
-  if (!bySource) parked.set(rt, (bySource = new Map()))
+  if (!bySource) {
+    const made = new Map<DrawSource, Parked[]>()
+    parked.set(rt, (bySource = made))
+    holdRanks(rt.layout, 'classMoveParked', (map) => renumberParked(made, map))
+  }
   let list = bySource.get(source)
   if (!list) bySource.set(source, (list = []))
   return list
@@ -96,9 +123,33 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
   if (rt.vis.deformedEntries) rt.vis.deformedEntries.stale = true
 }
 
-/** The records of `roots` let go of their pages' bytes, as a released source's do. */
-function dropBytes(roots: readonly Ranked[]) {
-  for (const { root } of roots) for (const rec of root.pages) rec.array = undefined
+/** The records of `roots`, let go for good, let go of their pages' bytes, as a released source's
+ *  do, and of the surface their roots wore, and leave the catalogue (`leaveCatalogue`): each packed page of theirs is named to the
+ *  cluster residency, which lets their cluster records go and the classes they wore with them
+ *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
+ *  wore, once each — the pages themselves stay where another source reads them
+ *  (`webgpuRelease.ts`). */
+function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'roots' | 'items'>) {
+  const { clusters, placement } = rt.layout,
+    records: PageRec[] = []
+  // Its items are drawn never again either: the next cut made beside drops them with its roots.
+  for (const rank of items) rt.blendState.blendGpu[rank].left = true
+  for (const { root, rank } of roots) {
+    const base = placement.baseOfRoot[rank]
+    // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), as
+    // its records' do — its rank stays until the next cut made beside packs the roots without it,
+    // counted till then (`rootsLeft`).
+    root.worn = undefined
+    if (!root.left) rt.layout.rootsLeft++
+    root.left = true
+    for (let offset = 0; offset < root.pages.length; offset++) {
+      const rec = root.pages[offset]
+      rec.array = undefined
+      if (base !== undefined) clusters.touchPage(base + offset)
+      records.push(rec)
+    }
+  }
+  leaveCatalogue(rt, records)
 }
 
 /** Whether `generation` can ever be drawn again (`takesBack`): it covers every row of the rows it
@@ -114,24 +165,24 @@ function comesBack({ roots, items }: Parked) {
 }
 
 /** `generation` kept by `source` for the move back, unless none can draw it again; those it kept
- *  that none can draw again any more — parked before its rows grew — let go of their pages' bytes
- *  and are kept no more. What a parked generation holds besides — its roots, records, items and
- *  transparent entries — stays at its ranks: the tables a rank names only grow, as a released
- *  source's roots stay (`webgpuRelease.ts`). */
+ *  that none can draw again any more — parked before its rows grew — are let go for good
+ *  (`letGoForGood`) and kept no more. What a generation let go holds besides — its roots, records,
+ *  items and transparent entries — stays at its ranks until the next cut made beside packs the
+ *  session's without them, as a released source's do (`../ranks/compactSession.ts`). */
 function keep(rt: WebgpuPagesRuntime, source: DrawSource, generation: Parked) {
   const list = parkedOf(rt, source)
   let kept = 0
   for (const held of list)
     if (comesBack(held)) list[kept++] = held
-    else dropBytes(held.roots)
+    else letGoForGood(rt, held)
   list.length = kept
   if (comesBack(generation)) list.push(generation)
-  else dropBytes(generation.roots)
+  else letGoForGood(rt, generation)
 }
 
 /** `leaving` leave for good: parked and read by no row, their copies out of the table keyed by
  *  their views, their deformation records and their items no frame's; each kept by its source for
- *  the move back (`keep`) — one whose source left lets go of its pages' bytes at once. */
+ *  the move back (`keep`) — one whose source left is let go for good at once (`letGoForGood`). */
 export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const flip = flipWorld(rt),
     { setup, layout } = rt
@@ -146,9 +197,9 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
     }
   const generations = retireItems(rt, leaving)
   retiredMoved(rt)
-  leaving.forEach(({ source, roots }, k) => {
+  leaving.forEach(({ source }, k) => {
     if (source) keep(rt, source, generations[k])
-    else dropBytes(roots)
+    else letGoForGood(rt, generations[k])
   })
 }
 
@@ -211,12 +262,12 @@ export function takeParked(rt: WebgpuPagesRuntime, source: DrawSource, want: Cla
   return true
 }
 
-/** `source` left the session (`webgpuRelease.ts`): the records of the generations it parked let
- *  go of their pages' bytes, as its live ones do, and are kept no more. */
+/** `source` left the session (`webgpuRelease.ts`): the generations it parked are let go for good,
+ *  as its live one is (`letGoForGood`), and kept no more. */
 export function releaseParked(rt: WebgpuPagesRuntime, source: DrawSource) {
   const bySource = parked.get(rt),
     list = bySource?.get(source)
   if (!list) return
   bySource!.delete(source)
-  for (const { roots } of list) dropBytes(roots)
+  for (const generation of list) letGoForGood(rt, generation)
 }

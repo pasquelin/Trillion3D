@@ -3,6 +3,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { flattenCalls } from '../../../../sdk-core/src/world/material/graph/flatten.ts'
 import type { CompileOptions, CompiledGraph } from './compile.ts'
+import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 import { GraphCheck, type GraphProblem } from './graphCheck.ts'
 
 /** A program kept, and the keys of the declarations its options name (`declKey`). */
@@ -12,7 +13,8 @@ type Kept = { readonly program: CompiledGraph; readonly decls: readonly string[]
  *  longest ago is compiled again at its next ask. A refusal is not kept: what asks a graph keeps
  *  its answer, refusal included, for the graph's shape (`compileKept`). */
 const kept = new Map<string, Kept>()
-const KEPT = 256
+/** The programs `kept` holds at most. */
+export const COMPILES_KEPT = 256
 
 /** The compiles made since the page opened: what proves a program shared (`compileOnce`). */
 let compiles = 0
@@ -164,18 +166,13 @@ export function compileOnce(
   try {
     const key = `${optionsKey(options, decls, fresh)}\n${graph.signature()}`
     let held = kept.get(key)
-    if (held) kept.delete(key)
-    else {
+    if (!held) {
       held = { program: compiled(graph, options, compile), decls }
       for (const decl of decls) hold(decl)
     }
-    kept.set(key, held)
-    if (kept.size > KEPT) {
-      const [oldest, gone] = kept.entries().next().value!
-      kept.delete(oldest)
+    return askedLast(kept, key, held, COMPILES_KEPT, (_, gone) => {
       for (const decl of gone.decls) release(decl)
-    }
-    return held.program
+    }).program
   } finally {
     // What this ask interned and no program kept names — a refusal's — goes, the latest first.
     for (const key of fresh.reverse()) {

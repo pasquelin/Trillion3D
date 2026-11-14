@@ -16,6 +16,7 @@ import {
 import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { copyPoses, POSE_FIELDS, submitCopies } from './poseCopies.ts'
 import { createPoseFollows } from './poseFollows.ts'
+import { keptBefore, runsWithin, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** The previous poses' table: the worlds' layout, read by the same accessors (`worldTableWgsl`),
  *  under a name of its own. */
@@ -60,9 +61,11 @@ export type Kept = {
 
 /**
  * `k`, the kept poses of a cut that replaces the one `older` keeps, takes what that one holds of
- * the placements both hold, at once, before the frame's keep — a cut replaces another only as its
- * growth (`../../frame/prepare/cut.ts`, `adoptCut`), which keeps each placement at its rank and
- * appends the new ones after them: its kept poses; its worlds into `k`'s, the last drawn frame's
+ * the placements both hold, at once, before the frame's keep — by rank where the cut replaces the
+ * other as its growth (`../../frame/prepare/cut.ts`, `adoptCut`), which keeps each placement at its
+ * rank and appends the new ones after them; run by run where it was packed over the placements a
+ * compaction keeps (`ranks`, `../../placement/ranks/rankMap.ts`), each at its new rank: its kept
+ * poses; its worlds into `k`'s, the last drawn frame's
  * poses until the frame sends one, where the new worlds hold the placements a parent composes as
  * they stood when they were packed — frames before, on a device slow to make them — till their
  * first roots pass, after the keep, which copies from them and the follows read
@@ -73,17 +76,33 @@ export type Kept = {
  * as the first frame that draws it posed it (`poseFollows.ts`, `arrive`), never the one it was
  * packed at.
  */
-function adoptKept(k: Kept, older: Kept) {
+function adoptKept(k: Kept, older: Kept, ranks?: Renumbering) {
   const n = Math.min(older.count, k.count)
   if (n > 0)
     submitCopies(k.device, (encoder) => {
+      if (ranks) return copyKept(encoder, k, older, ranks)
       copyPoses(encoder, older.worlds, k.worlds, 0, n)
       copyPoses(encoder, older.table, k.table, 0, n)
     })
-  k.follows.adopt(older.follows.held(), older.count)
-  k.follows.arrive(older.count, k.count)
+  // The follows name the placements by rank: a compaction's new ranks hold none of them.
+  if (!ranks) k.follows.adopt(older.follows.held(), older.count)
+  k.follows.arrive(ranks ? keptBefore(ranks, older.count) : older.count, k.count)
   k.moved.whole = true
   k.drawn = older.drawn
+}
+
+/** `older`'s worlds and kept poses of the placements a compaction keeps (`ranks`) copied into
+ *  `k`'s run by run, each at its new rank: no velocity jumps for them. */
+function copyKept(encoder: GPUCommandEncoder, k: Kept, older: Kept, ranks: Renumbering) {
+  const { runs, runCount } = runsWithin(ranks, older.count)
+  for (let r = 0; r < runCount; r++) {
+    const from = runs[r * 3],
+      to = runs[r * 3 + 1],
+      length = Math.min(runs[r * 3 + 2], k.count - to)
+    if (!(length > 0)) continue
+    copyPoses(encoder, older.worlds, k.worlds, from, length, to)
+    copyPoses(encoder, older.table, k.table, from, length, to)
+  }
 }
 
 /** The poses the last drawn frame drew, those that moved since the last copy — none where no view
@@ -132,7 +151,8 @@ const previousTable = (device: GPUDevice, count: number, make?: TextureMaker) =>
  * other view does: the scene keeps one previous pose a placement, whichever view drew it last.
  * A placement made — the whole table, or those a growth appends (`born`) — takes its pose at once,
  * behind the writes that sent it: it was drawn at no other; a cut made anew over the placements of
- * the one it replaces takes that one's kept poses and worlds of them (`adopt`, `adoptKept`).
+ * the one it replaces takes that one's kept poses and worlds of them (`adopt`, `adoptKept`), each
+ * at the rank a compaction gave it.
  *
  * An instance that took another slot of its object since the last drawn frame takes the pose the
  * placement of that slot holds here, copied behind the moved poses as the frame opens; one new to
@@ -164,8 +184,8 @@ export function createPreviousPoses(
     /** What it copies from and into, for the cut that replaces it to take (`adopt`). */
     kept,
     /** What `older`, the kept poses of the cut this one replaces, holds of the placements both
-     *  hold, taken at once (`adoptKept`). */
-    adopt: (older: { kept: Kept }) => adoptKept(kept, older.kept),
+     *  hold, taken at once (`adoptKept`), at the ranks a compaction gave them (`ranks`). */
+    adopt: (older: { kept: Kept }, ranks?: Renumbering) => adoptKept(kept, older.kept, ranks),
     /** Placement `w`, whose pose a send or a composition moved. */
     moved: (w: number) => noteMovedRank(moved, w),
     born,

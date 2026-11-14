@@ -1,9 +1,10 @@
 // The rise the pace reads of its costs (`framePaceTrend.ts` `trendOf`): none on costs that hold,
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
-// no rise —, none on a slope a spread hides, the slope of costs that rise, the slope of a rise
-// that begins after costs that held, read from where it began, no such slope at a step, and a
-// fall where they fall. And one cheaper cost among costs that hold moves nothing the pace reads of
-// them (`framePaceWindow.ts` `measure`, `errorOf`): their mean, their noise, their trend.
+// no rise —, none about one costlier or one cheaper among them, no fall where they step down,
+// none on a slope a spread hides, the slope of costs that rise, the slope of a rise that begins
+// after costs that held, read from where it began, no such slope at a step, and a fall where they
+// fall. And one cheaper cost among costs that hold moves nothing the pace reads of them
+// (`framePaceWindow.ts` `measure`, `errorOf`): their mean, their noise, their trend.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -48,6 +49,39 @@ test('costs that hold read no rise nor fall, one costlier among them left out wh
             rises.push(`${cost} ms, ${count} every ${every.toFixed(2)}: ${slope}, falls ${falls}`)
         }
   assert.deepEqual(rises, [], `${rises.length} rises read:\n${rises.slice(0, 8).join('\n')}`)
+})
+
+test('costs that hold read no rise nor fall about one cheaper among them, wherever it is: a dip of 3.8 ms, the costs after it as before', () => {
+  // One frame cheaper than the others, as one spike is costlier: the costs that follow it, back
+  // at their level, read as a rise from it where it is kept (60 Hz, 43 ms, one of 40).
+  const read: string[] = []
+  for (const cost of COSTS)
+    for (const every of EVERY)
+      for (let count = 4; count <= 60; count++)
+        for (const dip of [0, count >> 1, count - 1]) {
+          const gpu = (j: number) => (j === dip ? cost - 3.8 : cost),
+            { slope, falls } = trendFrom(count, every, 6541.7 - count * every, gpu)
+          if (slope !== 0 || falls)
+            read.push(`${cost} ms, ${count} every ${every.toFixed(2)}: ${slope}, falls ${falls}`)
+        }
+  assert.deepEqual(read, [], `${read.length} trends read:\n${read.slice(0, 8).join('\n')}`)
+})
+
+test('costs that step down read no fall while the step is in the window: 37 ms to 31.84, a cost filed every 25 ms', () => {
+  // An opening's costs, then the play's, lower: two levels, each held — the cost holds at the new
+  // one, no drift, whose turn to an earlier delay the pace would hold back (`framePace.ts` `turned`).
+  const ring = createRing(),
+    trend = { slope: 0, falls: false, every: 0 },
+    read: string[] = []
+  for (let at = 0; at <= 5000; at += 25) {
+    const cost = at < 2010 ? 37 : 31.84
+    file(ring, at, cost, cost, 0)
+    slide(ring)
+    trendOf(ring, trend)
+    if (trend.slope !== 0 || trend.falls)
+      read.push(`${at} ms: ${trend.slope}, falls ${trend.falls}`)
+  }
+  assert.deepEqual(read, [], read.slice(0, 8).join('\n'))
 })
 
 test('a slope a spread hides reads no rise, and costs that rise read their slope', () => {

@@ -39,6 +39,8 @@ function runtime(temporalAntialiasing: boolean) {
     capture: { capturing: false },
     vis: { rasters: NO_RASTERS },
     bounce: { wanted: false },
+    // A frame asked of the views: every one's by the resources revision (a switch of the main
+    // view's pass), the view's own by its hold broken (a pass rigged, `breakHeldFrame`).
     run: {
       diagnostic: 'beauty',
       gate: {

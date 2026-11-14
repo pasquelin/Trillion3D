@@ -13,7 +13,8 @@ function sameStamp(next: readonly unknown[], held: readonly unknown[]) {
 /**
  * The writer of the placements' copy words (`SCENE_COPY_WORDS` a placement, `sceneCopies.ts`) into `table` from the word `at`, room
  * for `count` (none: nothing written). The words a table holds are kept beside it: a root's are made again where its rank is new
- * (the cut's roots only ever grow by appending) or its copy moved since the reader's mark (`TracedCopyReader.moved`), and every root's
+ * (the cut's roots grow by appending until a cut made beside packs them without those let go, which lets the marks go:
+ * `../../../placement/ranks/compactSession.ts`) or its copy moved since the reader's mark (`TracedCopyReader.moved`), and every root's
  * only where the roots' list or the reader's stamp (the fade groups' table) is another, or the marks were let go. The words that
  * differ from those held are sent, the span from the first to the last, and `changed` is told then — what an accumulation over the
  * traced image restarts at —, never for a word written as it was. The reader writes its stamp over in place: the one it named is held as

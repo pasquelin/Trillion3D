@@ -78,7 +78,11 @@ import { ATLAS_VIEWS } from './debugWgsl.ts'
 import { sceneDebugOf, sceneDebugShown } from './sceneDebug/views.ts'
 import { createSurfaceFeedback, type SurfaceFeedback } from './feedbackBuffer.ts'
 import { createGpuDrivenUpdate, type GpuDrivenUpdate } from './gpuDriven.ts'
-import { disposeSurfaceLighting, type SurfaceLightingState } from './lighting/surfaceLighting.ts'
+import {
+  askLightingKernels,
+  disposeSurfaceLighting,
+  type SurfaceLightingState,
+} from './lighting/surfaceLighting.ts'
 import { placementChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
 import {
   cacheRootsOf,
@@ -171,7 +175,8 @@ export interface SurfaceCacheFrameState {
   /** Whether `surfaceCacheReset` and `surfaceCacheForceEvictHiResPages` were on in the last image: each acts once when it is turned on. */
   resetHeld: boolean
   evictHeld: boolean
-  /** The lighting's own state (`lighting/surfaceLighting.ts`), made when it first lights. */
+  /** The lighting's own state (`lighting/surfaceLighting.ts`), made as the atlases are, which
+   *  asks its kernels (`askLightingKernels`). */
   lighting?: SurfaceLightingState
 }
 
@@ -184,8 +189,9 @@ const streamingOrigins: [number, number, number][] = []
 const streamingSlots: [number, number, number][] = []
 /** The camera of the streaming view whose eye the image kept, if any: the second view the lighting's priority is measured from. */
 const kept = frameRecord({ view: undefined as EngineCamera | undefined })
-const cardViews: CardView[] = []
-const drawnPages: CapturePage[] = []
+/** The views of the pages an image draws and the pages it drew, refilled by each image that captures. */
+const cardViews: CardView[] = frameRecord([])
+const drawnPages: CapturePage[] = frameRecord([])
 /** The page-table indices an image confirms, reused. */
 const confirmed: number[] = []
 
@@ -228,16 +234,22 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
   }
 }
 
-/** What each list of roots held, as it was last read: its length and whether a run-time primitive was among them. */
-const runtimeRootsHeld = new WeakMap<object, { length: number; any: boolean }>()
+/** What each list of roots held, as it was last read: its length, the layout's `ranksEpoch` then (a compaction of the ranks
+ *  moves it), and whether a run-time primitive was among them. */
+const runtimeRootsHeld = new WeakMap<object, { length: number; index: number; any: boolean }>()
 
 /** Whether the cut holds a primitive a world cut at run time, whose cards the cache makes from its box (`runtimeMeshCards`). */
 function holdsRuntimeCards(rt: WebgpuPagesRuntime) {
   if (!readSurfaceCacheSetting(rt, 'runtimeMeshCards')) return false
   const roots = cacheRootsOf(rt) as readonly CardRoot[]
+  const index = rt.layout.ranksEpoch
   let held = runtimeRootsHeld.get(roots)
-  if (!held || held.length !== roots.length) {
-    held = { length: roots.length, any: roots.some((root) => root.runtime && root.localBox) }
+  if (!held || held.length !== roots.length || held.index !== index) {
+    held = {
+      length: roots.length,
+      index,
+      any: roots.some((root) => root.runtime && root.localBox),
+    }
     runtimeRootsHeld.set(roots, held)
   }
   return held.any
@@ -554,8 +566,8 @@ function release(state: SurfaceCacheFrameState) {
 }
 
 /** The GPU's side of the cache made for this image: the atlases at the size the settings ask — with
- *  what the capture shades into and draws with —, the capture's kernels. Where the budget
- *  leaves no room, the cache is off and says why. */
+ *  what the capture shades into and draws with —, the capture's kernels and the lighting's. Where
+ *  the budget leaves no room, the cache is off and says why. */
 function ensureGpu(rt: WebgpuPagesRuntime, device: GPUDevice, state: SurfaceCacheFrameState) {
   const pages = atlasPages(state.settings)
   const side = pages * PAGE_SIZE
@@ -589,6 +601,7 @@ function ensureGpu(rt: WebgpuPagesRuntime, device: GPUDevice, state: SurfaceCach
     state.shading?.dispose()
     state.shading = undefined
     state.refused = false
+    askLightingKernels(state, rt, device, state.settings, made.atlases)
   }
   // The kernels are for one kind of atlas and one format of its light: an atlas made the other kind brings new ones.
   if (
@@ -758,13 +771,14 @@ function readsCaptured(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
 }
 
 /** Brings the cache's placements level with the roots the distance fields' scene placed, the HLOD cells' stand-ins
- *  among them: one list for both. */
+ *  among them: one list for both, read as a whole again where its ranks name other roots (`ranksEpoch`, which a compaction
+ *  of the ranks moves). */
 function syncPlacements(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   const offsets = rt.vis.rootOffsets
   state.placements.sync(
     state.cache,
     cacheRootsOf(rt),
-    0,
+    rt.layout.ranksEpoch,
     (rank) => placementChannelsOf(offsets.rowOf(rank)?.bits ?? 0),
     state.settings.runtimeMeshCards,
     offsets.channelsRevision(),

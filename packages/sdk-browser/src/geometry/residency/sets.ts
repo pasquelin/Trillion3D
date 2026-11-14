@@ -9,6 +9,7 @@ import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import type { Ints } from '../../wasm/arenaInts.ts'
+import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 
 export type WebgpuResidencySets = ReturnType<typeof createWebgpuResidencySets>
 
@@ -58,6 +59,19 @@ function dropKey(s: Sets, key: number) {
   if (!s.options.tracking.wanted.remove(key)) return
   s.acceptedRevision++
   s.keep.release(key)
+}
+
+/** The wanted list's packed pages at the ranks `packed` gives them (`renumber`): a member whose page
+ *  it lets go dropped as `dropKey` drops one, the last member — renumbered already, the list walked
+ *  from its end — taking its place. */
+function renumberWanted(s: Sets, packed: Renumbering) {
+  const { wanted } = s.options.tracking
+  for (let i = wanted.count - 1; i >= 0; i--) {
+    const words = s.wantedPacked.ints.view,
+      now = packed.of(words[i])
+    if (now >= 0) words[i] = now
+    else dropKey(s, wanted.list[i])
+  }
 }
 
 /**
@@ -199,6 +213,11 @@ function setsMoves(s: Sets) {
     take: (key: number, page?: PageRec) => takeKey(s, key, page),
     /** The streaming let `key`'s streaming page go. */
     drop: (key: number) => dropKey(s, key),
+    /** A compaction of the session's ranks (`../../placement/ranks/rankMap.ts`), once the
+     *  publication let the pages of the roots let go leave the cut (`publicationRanks.ts`): the
+     *  wanted list names each page at its new packed rank, a member whose page the compaction
+     *  lets go dropped (`renumberWanted`). */
+    renumber: (packed: Renumbering) => renumberWanted(s, packed),
     /** Applies one difference of what the cut asks for — its pages and the groups they close over
      *  (`../cut/groupClosure.ts`): only the pages that entered and left are touched. */
     applyCut(delta: IdDelta) {

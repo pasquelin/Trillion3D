@@ -44,7 +44,7 @@ function swinging(output: GraphOutput, surface: Omit<GraphSurface, 'graph'> = {}
 /** A still world as the read sees it, its parts each case moves: the gate, the clocks, what landed,
  *  the deformation, the change boxes, the cut and the active view. */
 function stillWorld() {
-  // The world's time in its slot `[0]`, which the engine reads in place (`worldClock`).
+  // The world's time in its slot, as the frames write it (`EngineContext.worldClock`).
   const clock = Float64Array.of(1)
   const changes = {
     boxes: 0,

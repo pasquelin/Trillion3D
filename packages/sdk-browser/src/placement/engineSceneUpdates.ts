@@ -80,10 +80,10 @@ export type PlacementGrowth = {
    *  atlas, no table rebuilt. `undefined` once joined; else the refusal, by name — a catalogue
    *  past its keys, a device that refuses the pool or a pass —, nothing joined: the owner says it. */
   addPlacements?(source: DrawSource, primitive: Primitive): Promise<string | undefined>
-  /** `source`, the last the session draws its primitive from — opened with or joined
-   *  (`addPlacements`) —, draws no more, every row of it parked for good: the pages its roots read
-   *  leave the cover, the catalogue and the pool with their bytes, its roots kept parked
-   *  (`append/webgpuRelease.ts`). */
+  /** `source` — opened with or joined (`addPlacements`) — draws no more, every row of it parked for
+   *  good: its roots kept parked, its records and the classes they wore let go; the last the
+   *  session draws its primitive from lets the pages its roots read leave the cover, the catalogue
+   *  and the pool with their bytes (`append/webgpuRelease.ts`). */
   releasePlacements?(source: DrawSource): void
   /** A model's manifest was read, its sources to join later (`addPlacements`): what its content
    *  will draw with is asked now, nothing awaiting it — the join finds it ready or on its way. */

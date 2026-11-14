@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dictionaries, saturateEmptyShape } from '../../../math/src/fastProperties.fixture.ts'
+import { collectUntil } from '../runtime/collect.fixture.ts'
 import {
   contextReader,
   numberSetting,
@@ -75,4 +76,14 @@ test('a reader of two contexts reads each', () => {
   assert.equal(read({ context: a }, 'near'), 4)
   assert.equal(read({ context: b }, 'near'), 6)
   assert.equal(read({ context: a }, 'near'), 4)
+})
+
+test("a context the reader read last is not kept by it: a closed session's goes, its values with it", async () => {
+  const read = contextReader(RULES)
+  const gone = (() => {
+    const context = trackSettings({ near: 4 })
+    assert.equal(read({ context }, 'near'), 4)
+    return new WeakRef(context)
+  })()
+  assert.ok(await collectUntil(() => !gone.deref()), 'its context let go')
 })

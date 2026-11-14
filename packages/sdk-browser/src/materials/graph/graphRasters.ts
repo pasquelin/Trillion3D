@@ -11,7 +11,8 @@ import { timeReadOf } from './clocks.ts'
  * from its open, so that every module it makes holds the same ones — a cutout that was not the same on
  * both sides would make a shadow that does not match the silhouette, a vertex moved in one pass and
  * not in another a surface that does not meet its own shadow. Only the programs its surfaces wear:
- * the programs an earlier session, or an earlier text of an edited graph, compiled are not in it.
+ * the programs an earlier session compiled are not in it, nor, once the modules are made again,
+ * those of an earlier text of an edited graph or of a source let go (`liveGraphRasters`).
  * Sorted by key, so that two sessions of the same surfaces build the same modules. `textures` is the
  * device's answer to whether a vertex stage may read the colour atlas (`grantsVertexTextures`): an
  * offset that reads a texture is held only where it does.
@@ -26,6 +27,12 @@ export interface GraphRasters {
 
 /** No graph output, on a device that lets a vertex stage read the atlas. */
 export const NO_RASTERS: GraphRasters = { pixelPrograms: [], offsets: [], textures: true }
+
+/** What the modules a session's graph outputs are written into are held by: those outputs, which
+ *  the session names from image to image and an edit replaces; for none, the device (`'none'`),
+ *  every session of no output sharing them. */
+export const rastersOwner = (rasters: GraphRasters): GraphRasters | 'none' =>
+  rasters.pixelPrograms.length || rasters.offsets.length ? rasters : 'none'
 
 /** `held` and the programs of `surfaces` joined, each once, by key. */
 const joined = <P extends RasterProgram>(held: readonly P[], added: Iterable<P | undefined>) => {
@@ -56,6 +63,32 @@ export function graphRastersOf(
     held.offsets,
     programs.map((program) => wpoOf(program, held.textures)),
   )
+  return pixelPrograms === held.pixelPrograms && offsets === held.offsets
+    ? held
+    : { pixelPrograms, offsets, textures: held.textures, closures }
+}
+
+/** Whether two lists hold the programs of the same keys, in order. */
+const sameKeys = (held: readonly RasterProgram[], live: readonly RasterProgram[]) =>
+  held.length === live.length && held.every((program, at) => program.key === live[at].key)
+
+/**
+ * The outputs of the programs `surfaces` wear and of no other (compiling them where not yet): those
+ * `held` holds that no surface wears any more — a graph edited away, a source let go — left out,
+ * `held` itself, or each of its lists, kept where they hold the same programs. What a rebuild of the
+ * modules that happens anyway takes (`../../frame/prepare/lateGraphs.ts`): a program that leaves
+ * makes no module again.
+ */
+export function liveGraphRasters(
+  surfaces: Iterable<GraphSurface>,
+  held: GraphRasters,
+  closures = held.closures,
+): GraphRasters {
+  const live = graphRastersOf(surfaces, { ...NO_RASTERS, textures: held.textures }, closures)
+  const pixelPrograms = sameKeys(held.pixelPrograms, live.pixelPrograms)
+      ? held.pixelPrograms
+      : live.pixelPrograms,
+    offsets = sameKeys(held.offsets, live.offsets) ? held.offsets : live.offsets
   return pixelPrograms === held.pixelPrograms && offsets === held.offsets
     ? held
     : { pixelPrograms, offsets, textures: held.textures, closures }

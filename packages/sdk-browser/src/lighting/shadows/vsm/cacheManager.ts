@@ -200,7 +200,8 @@ export class VsmCacheManager {
   commitIds(ids: VsmMapIds) {
     for (const [key, entry] of this.entries) if (!ids.holds(entry)) this.entries.delete(key)
     for (let i = 0; i < ids.claimCount; i++) {
-      const { entry, id, unreferenced } = ids.claims[i]
+      const { id, unreferenced } = ids.claims[i],
+        entry = ids.claims[i].entry!
       entry.moveToMapId(id)
       if (unreferenced)
         for (const map of entry.mapCaches) {

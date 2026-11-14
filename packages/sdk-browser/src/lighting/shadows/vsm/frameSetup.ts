@@ -119,7 +119,8 @@ function packTables(state: VsmFrameState, ids: VsmMapIds, lights: readonly VsmLi
       map.projectionData.tableOrigin = blocks.take(map.projectionData.finestMip)
   }
   for (const light of lights) pack(light.entry)
-  for (let i = 0; i < ids.claimCount; i++) if (ids.claims[i].unreferenced) pack(ids.claims[i].entry)
+  for (let i = 0; i < ids.claimCount; i++)
+    if (ids.claims[i].unreferenced) pack(ids.claims[i].entry!)
   return blocks.blocks
 }
 
