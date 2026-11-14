@@ -339,7 +339,8 @@ time held (`heldSubmitMs`), the time from a main image's submit to the device's 
 (`answerMs`) and that answer less the image's GPU time for the images sampled that began on an idle
 device (`answerLateMs`, how late it came at most), the device's own time between two images beyond
 their timed passes, read where the second was queued behind the first (`untimedMs`, ms: presents,
-the queue's writes and copies, work no timer saw — never the answer's way back), and the `pace` at
+the queue's writes and copies, the work outside the images whether a reader times it or not, the
+views drawn beside the main image left out — never the answer's way back), and the `pace` at
 the window's last frame — its `spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`,
 its `lateShare`, whether its images go at their slot (`slotted`) and are the only ones drawn
 (`alone`), the `reading` it sized on (the GPU's `gpuMean` and high `gpu`, the CPU's, the mean

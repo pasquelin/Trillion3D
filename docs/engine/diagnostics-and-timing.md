@@ -154,7 +154,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   their GPU time (`answerLateMs`, an upper bound of how late it came, the submit's way in it), the device's own
   time before each image queued behind the one before (`untimedMs`: the gap from the last timestamp of one
   image to the first of the next where the queue took the next sooner after the first than the first ran, so
-  the device waited for no CPU — `timeline.ts` `queuedBehind`; the pace keeps the median of the last 31 and
+  the device waited for no CPU — `timeline.ts` `queuedBehind`; the work outside the images kept in it whether
+  a reader times it or not, the views drawn beside the main image left out, their time counted with the
+  image's — `Timeline.own`; the pace keeps the median of the last 31 and
   weighs a whole spacing's give on it past an image's present, `framePaceLaw.ts` `besideOf`), the pace at its
   last frame, and why the pace shows no schedule of one refresh fewer (`refusalOf` in `framePaceLaw.ts`, the
   law's own checks at the latest delay that can show it: `mean`, `script`, `serial` — the frame's CPU then

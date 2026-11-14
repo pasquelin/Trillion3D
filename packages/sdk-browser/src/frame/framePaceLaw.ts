@@ -13,7 +13,8 @@ export const FRAME_MARGIN_MS = 1
 export const PRESENT_MS = 0.25
 /** What a frame takes the device beside its timed work, ms: its present, or more where the gaps
  *  between chained images read more (`Reading.untimed`: presents, the queue's writes and copies,
- *  work nobody timed); its present unread — the law as it was before the device was read. */
+ *  the work outside the images, timed by a reader or not); its present unread — the law as it was
+ *  before the device was read. */
 const besideOf = (r: Reading) => (r.untimed > PRESENT_MS ? r.untimed : PRESENT_MS)
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005

@@ -119,6 +119,27 @@ test('an image queued behind the one before carries its gap as `untimedMs`; one 
   timing.dispose()
 })
 
+// The pace weighs a whole spacing on the device's own time beside an image (`untimedMs`,
+// `framePaceLaw.ts` `besideOf`): with a reader of the frame's time open, the work outside the
+// images was timed and taken off that gap, and the pace read a device lighter than the one it ran
+// on whenever the panel was open.
+test('the gap before a chained image keeps the work outside the images, timed or not; a view drawn beside, counted with the image, is left out', async () => {
+  /** Image 2 (7–9 ms) queued behind image 1 (1–3 ms), work between them at 4–5 ms told to their
+   *  timeline as the work outside the images (`outside`) or a view's image: its idle and own gap. */
+  const gap = async (outside: boolean) => {
+    const timeline = createTimeline(),
+      { timing, samples, image } = timer(1, timeline)
+    image(1, [[1, 3]], true)
+    timeline.between([span(4, 5)], outside)
+    image(2, [[7, 9]], true)
+    await timing.flush()
+    timing.dispose()
+    return [samples[1].idleBetweenMs, samples[1].untimedMs]
+  }
+  assert.deepEqual(await gap(true), [3, 4], 'the device ran the work outside the images: its own')
+  assert.deepEqual(await gap(false), [3, 3], "a view's image: the frame's cost holds it already")
+})
+
 test('a device without `timestamp-query` publishes no idle: the metric and the frame time read none, never a 0', async () => {
   const session = timedSession({ supported: false })
   const { rt, time } = session
