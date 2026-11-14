@@ -25,6 +25,7 @@ import type { VsmLightCache } from './lightCache.ts'
 import type { VsmCameraInput, VsmClipmap, VsmViewport } from './clipmap.ts'
 import type { VsmLocalLightSetup } from './localLight.ts'
 import type { VsmMapIds } from './mapIds.ts'
+import type { VsmTableBlocks } from './tableBlocks.ts'
 import { dropRemovedLights, type VsmFrameState } from './frameState.ts'
 import { allocateFrameLights } from './frameLights.ts'
 import { uploadFilterableHistory, uploadNextMaps, uploadProjectionData } from './frameUploads.ts'
@@ -102,11 +103,56 @@ export interface VsmFramePlan {
   overflow: boolean
 }
 
-// The frame's light lists of `planVirtualShadowFrame`, emptied at each call.
+// The frame's light lists of `planVirtualShadowFrame`, written again by index at each call.
 const castingScratch: VsmFrameLight[] = frameRecord([])
 // The plan's channel order and its suns' first-person clipmaps, rebuilt in place by each call.
 const projectedScratch: VsmLightAllocation[] = frameRecord([])
 const firstPersonScratch = new Map<string, number>()
+
+/** The frame's uniform counts and the plan `planVirtualShadowFrame` hands out, written again by each call (`frameUniforms`): the plan's
+ *  lists are the frame's held ones above. A plan is read within its frame, the next plan writing it again. */
+const uniformsScratch: VsmFrameUniforms = {
+  mapCount: 0,
+  frameStamp: 0,
+  pressureBias: 0,
+  detailPixelsStatic: 0,
+  detailPixelsDynamicClusters: 0,
+  includeInCoarsePages: false,
+  normalBias: 0,
+  screenRayLength: 0,
+  pageKeepFrames: 0,
+  traceConeCot: 0,
+  traceReachSun: 0,
+  traceSlopeCapLocal: 0,
+  traceSlopeCapSun: 0,
+  tracePlaneBiasCap: 0,
+  traceDitherLocal: 0,
+  traceDitherSun: 0,
+  mipModeLocal: 0,
+  deferredBudget: 0,
+  lodDeltaInvalidates: 0,
+  dof: undefined as unknown as VsmFrameUniforms['dof'],
+  subsurfaceMinSourceRadius: 0,
+  onePassMaxLights: 0,
+  cullBackfacing: false,
+}
+const planScratch: VsmFramePlan = frameRecord({
+  frameStamp: 0,
+  projectionCount: 0,
+  claimedCount: 0,
+  singleCount: 0,
+  sunBase: 0,
+  tableBlocks: 0,
+  lights: [] as VsmLightAllocation[],
+  projected: projectedScratch,
+  firstPersonOf: firstPersonScratch,
+  uniforms: uniformsScratch,
+  nextMapCount: 0,
+  exhausted: false,
+  uncachedDrawn: false,
+  distantOwed: false,
+  overflow: false,
+})
 
 /** Packs every map's table into the page table's blocks (`tableBlocks.ts`) — the suns' first, then the
  *  lights' in their order, then the entries no light referenced —,
@@ -114,14 +160,18 @@ const firstPersonScratch = new Map<string, number>()
  *  blocks taken. */
 function packTables(state: VsmFrameState, ids: VsmMapIds, lights: readonly VsmLightAllocation[]) {
   const blocks = state.tableBlocks.reset()
-  const pack = (entry: VsmLightCache) => {
-    for (const map of entry.mapCaches)
-      map.projectionData.tableOrigin = blocks.take(map.projectionData.finestMip)
-  }
-  for (const light of lights) pack(light.entry)
+  for (let i = 0; i < lights.length; i++) packEntry(blocks, lights[i].entry)
   for (let i = 0; i < ids.claimCount; i++)
-    if (ids.claims[i].unreferenced) pack(ids.claims[i].entry!)
+    if (ids.claims[i].unreferenced) packEntry(blocks, ids.claims[i].entry!)
   return blocks.blocks
+}
+
+/** `entry`'s maps' tables packed into `blocks` (`packTables`). A function of its own: a closure over the blocks would be made at each
+ *  frame. */
+function packEntry(blocks: VsmTableBlocks, entry: VsmLightCache) {
+  const maps = entry.mapCaches
+  for (let k = 0; k < maps.length; k++)
+    maps[k].projectionData.tableOrigin = blocks.take(maps[k].projectionData.finestMip)
 }
 
 /** Each map's record of the view the occlusion pyramid last held it by: a map drawn this frame with
@@ -144,36 +194,56 @@ function recordOcclusionViews(
   }
 }
 
-/** The frame's uniform counts. */
+/** The frame's uniform counts, written into the held record (`uniformsScratch`). */
 function frameUniforms(state: VsmFrameState, ids: VsmMapIds) {
   const { shadows } = state.maps
-  const uniforms: VsmFrameUniforms = {
-    mapCount: ids.mapCount,
-    frameStamp: state.frameStamp,
-    pressureBias: state.cache.pressureBias,
-    detailPixelsStatic: shadows.shadowCoarsePagePixelThresholdStatic,
-    detailPixelsDynamicClusters: shadows.shadowCoarsePagePixelThresholdDynamicClusters,
-    includeInCoarsePages: shadows.shadowCoarsePagesIncludeNonClusterCasters,
-    // The option is thousandths of the distance.
-    normalBias: shadows.shadowNormalBias / 1000,
-    screenRayLength: shadows.shadowScreenRayLength,
-    pageKeepFrames: shadows.shadowCacheMaxPageAgeSinceLastRequest,
-    traceConeCot: focalScale(shadows.shadowSmrtMaxRayAngleFromLight),
-    traceReachSun: shadows.shadowSmrtRayLengthScaleDirectional,
-    traceSlopeCapLocal: shadows.shadowSmrtExtrapolateMaxSlopeLocal,
-    traceSlopeCapSun: shadows.shadowSmrtExtrapolateMaxSlopeDirectional,
-    tracePlaneBiasCap: shadows.shadowSmrtMaxSlopeBiasLocal,
-    traceDitherLocal: shadows.shadowSmrtTexelDitherScaleLocal,
-    traceDitherSun: shadows.shadowSmrtTexelDitherScaleDirectional,
-    mipModeLocal: shadows.shadowMarkPixelPagesMipModeLocal,
-    deferredBudget: shadows.shadowDeferredInvalidationBudget,
-    lodDeltaInvalidates: shadows.shadowInvalidateOnLodDelta ? 1 : 0,
-    dof: state.maps.dof,
-    subsurfaceMinSourceRadius: Math.sin(0.5 * shadows.shadowSubsurfaceMinSourceAngle * DEG2RAD),
-    onePassMaxLights: shadows.shadowOnePassProjectionMaxLightsPerPixel,
-    cullBackfacing: shadows.shadowCullBackfacingPixels,
-  }
+  const uniforms = uniformsScratch
+  uniforms.mapCount = ids.mapCount
+  uniforms.frameStamp = state.frameStamp
+  uniforms.pressureBias = state.cache.pressureBias
+  uniforms.detailPixelsStatic = shadows.shadowCoarsePagePixelThresholdStatic
+  uniforms.detailPixelsDynamicClusters = shadows.shadowCoarsePagePixelThresholdDynamicClusters
+  uniforms.includeInCoarsePages = shadows.shadowCoarsePagesIncludeNonClusterCasters
+  // The option is thousandths of the distance.
+  uniforms.normalBias = shadows.shadowNormalBias / 1000
+  uniforms.screenRayLength = shadows.shadowScreenRayLength
+  uniforms.pageKeepFrames = shadows.shadowCacheMaxPageAgeSinceLastRequest
+  uniforms.traceConeCot = focalScale(shadows.shadowSmrtMaxRayAngleFromLight)
+  uniforms.traceReachSun = shadows.shadowSmrtRayLengthScaleDirectional
+  uniforms.traceSlopeCapLocal = shadows.shadowSmrtExtrapolateMaxSlopeLocal
+  uniforms.traceSlopeCapSun = shadows.shadowSmrtExtrapolateMaxSlopeDirectional
+  uniforms.tracePlaneBiasCap = shadows.shadowSmrtMaxSlopeBiasLocal
+  uniforms.traceDitherLocal = shadows.shadowSmrtTexelDitherScaleLocal
+  uniforms.traceDitherSun = shadows.shadowSmrtTexelDitherScaleDirectional
+  uniforms.mipModeLocal = shadows.shadowMarkPixelPagesMipModeLocal
+  uniforms.deferredBudget = shadows.shadowDeferredInvalidationBudget
+  uniforms.lodDeltaInvalidates = shadows.shadowInvalidateOnLodDelta ? 1 : 0
+  uniforms.dof = state.maps.dof
+  uniforms.subsurfaceMinSourceRadius = Math.sin(
+    0.5 * shadows.shadowSubsurfaceMinSourceAngle * DEG2RAD,
+  )
+  uniforms.onePassMaxLights = shadows.shadowOnePassProjectionMaxLightsPerPixel
+  uniforms.cullBackfacing = shadows.shadowCullBackfacingPixels
   return uniforms
+}
+
+/** The plan's first-person clipmaps (`VsmFramePlan.firstPersonOf`) as the frame's `allocations` place them: the map is filled again only
+ *  where they moved — another sun, another first map — as emptying it makes its table anew. */
+function noteFirstPerson(allocations: readonly VsmLightAllocation[]) {
+  let count = 0,
+    same = true
+  for (let i = 0; i < allocations.length; i++) {
+    const a = allocations[i]
+    if (!a.firstPerson) continue
+    count++
+    same &&= firstPersonScratch.get(a.id) === a.firstId
+  }
+  if (same && count === firstPersonScratch.size) return
+  firstPersonScratch.clear()
+  for (let i = 0; i < allocations.length; i++) {
+    const a = allocations[i]
+    if (a.firstPerson) firstPersonScratch.set(a.id, a.firstId)
+  }
 }
 
 /**
@@ -200,42 +270,43 @@ export function planVirtualShadowFrame(
   cache.poolPages = layout.poolPages
   const { shadows } = state.maps
   const casting = castingScratch
-  casting.length = 0
-  for (const l of lights) if (vsmShadowed(l)) casting.push(l)
+  let shadowed = 0
+  for (let k = 0; k < lights.length; k++)
+    if (vsmShadowed(lights[k])) casting[shadowed++] = lights[k]
+  if (casting.length !== shadowed) casting.length = shadowed
   const { ids, allocations } = allocateFrameLights(state, casting, camera, viewport)
-  projectedScratch.length = 0
-  firstPersonScratch.clear()
   // A light owed a turn the schedule never gives (`0`) is stale by the settings' choice: no cause.
   const turns = shadows.shadowMaxDistantUpdatePerFrame !== 0
-  let distantOwed = false
-  for (const a of allocations) {
+  let distantOwed = false,
+    projected = 0
+  for (let k = 0; k < allocations.length; k++) {
+    const a = allocations[k]
     distantOwed ||= turns && a.entry.owesTurn(cache.world.changedAt)
-    if (a.firstPerson) firstPersonScratch.set(a.id, a.firstId)
-    else projectedScratch.push(a)
+    if (!a.firstPerson) projectedScratch[projected++] = a
   }
+  if (projectedScratch.length !== projected) projectedScratch.length = projected
+  noteFirstPerson(allocations)
   const uniforms = frameUniforms(state, ids)
   const blocks = packTables(state, ids, allocations)
   if (blocks > layout.fullMapCapacity && grow?.(blocks)) layout = resources.layout
-  return {
-    frameStamp: state.frameStamp,
-    projectionCount: ids.mapCount,
-    claimedCount: ids.claimedCount,
-    singleCount: ids.singleCount,
-    sunBase: ids.sunBase,
-    tableBlocks: blocks,
-    lights: allocations,
-    projected: projectedScratch,
-    firstPersonOf: firstPersonScratch,
-    uniforms,
-    nextMapCount: ids.nextMapCount,
-    exhausted: ids.exhausted,
-    uncachedDrawn: false,
-    distantOwed,
-    overflow:
-      blocks > layout.fullMapCapacity ||
-      ids.mapCount > layout.mapSlots ||
-      ids.nextMapCount > layout.mapSlots,
-  }
+  const plan = planScratch
+  plan.frameStamp = state.frameStamp
+  plan.projectionCount = ids.mapCount
+  plan.claimedCount = ids.claimedCount
+  plan.singleCount = ids.singleCount
+  plan.sunBase = ids.sunBase
+  plan.tableBlocks = blocks
+  plan.lights = allocations
+  plan.uniforms = uniforms
+  plan.nextMapCount = ids.nextMapCount
+  plan.exhausted = ids.exhausted
+  plan.uncachedDrawn = false
+  plan.distantOwed = distantOwed
+  plan.overflow =
+    blocks > layout.fullMapCapacity ||
+    ids.mapCount > layout.mapSlots ||
+    ids.nextMapCount > layout.mapSlots
+  return plan
 }
 
 /**
@@ -272,7 +343,8 @@ export function markVirtualShadowRendered(
   drawn: readonly VsmLightAllocation[],
 ) {
   plan.uncachedDrawn = false
-  for (const { entry } of drawn) {
+  for (let k = 0; k < drawn.length; k++) {
+    const entry = drawn[k].entry
     if (!entry.keepsNothing && (entry.isUncached || entry.isInvalidated()))
       plan.uncachedDrawn = true
     entry.markRendered(plan.frameStamp)
