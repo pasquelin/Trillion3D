@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
+import { createFramePace, paceCost, paceFrame, presentsAfter, type FramePace } from './framePace.ts'
 import { choose, delayOf, FRAME_MARGIN_MS, holds, stay } from './framePaceLaw.ts'
 
 /** Images a GPU time is filed after its frame's begin, as the engine's timer files them. */
@@ -16,9 +16,15 @@ const MOST = 11
 
 /** The pace alone at 120 Hz for `ms`: frames four refreshes apart till it spaces them — late at
  *  every refresh —, then at its interval; the GPU timing one image in `every` and the next of
- *  `gpu(t, image)` ms, each filed `LAG` images on. When each frame began, and the delay its image
- *  is shown at. */
-function paced(gpu: (t: number, image: number) => number, ms: number, every: number) {
+ *  `gpu(t, image)` ms, each filed `LAG` images on; `seen`, the pace after each frame judged at
+ *  `now`, the next image due at `due` ms as it stood before. When each frame began, and the delay
+ *  its image is shown at. */
+function paced(
+  gpu: (t: number, image: number) => number,
+  ms: number,
+  every: number,
+  seen?: (pace: FramePace, now: number, due: number) => void,
+) {
   const pace = createFramePace(),
     timed: { image: number; ms: number }[] = [],
     begun: number[] = [],
@@ -28,7 +34,9 @@ function paced(gpu: (t: number, image: number) => number, ms: number, every: num
     now += gap
     if (image % every < 2) timed.push({ image, ms: gpu(now, image) })
     while (timed.length && image - timed[0].image >= LAG) paceCost(pace, now, timed.shift()!.ms, 0)
+    const due = now + (Math.ceil(pace.spacing) + presentsAfter(pace) + 1) * HZ120
     paceFrame(pace, now, gap, HZ120, pace.interval)
+    seen?.(pace, now, due)
     if (pace.spacing > 1 || begun.length) begun.push(now)
     if (begun.length) delays.push(presentsAfter(pace) + 1)
   }
@@ -167,4 +175,21 @@ test('a run of frames read high sums its spread once, its last frame among them:
     out = stay(2, r, period, FRAME_MARGIN_MS, true, false, { spacing: 1, late: false })
   assert.equal(delayOf(out), 2)
   assert.ok(Math.abs(out.spacing - 10.6 / period) < 0.001, `${out.spacing}: its work and margin`)
+})
+
+test('the costs to come are carried to the due of the next image, never ahead to the next cost filed: 30 ms rising 3 ms a second at 120 Hz, one image in twelve and the next timed', () => {
+  // The pairs of costs come a dozen frames apart: carried over that gap, the costs to come read the
+  // cost of a frame begun some 0.3 s on as a pair lands, 0.9 ms over the frame begun next — the pace
+  // is judged again at each frame.
+  const gpu = (t: number) => 30 + 0.003 * Math.max(0, t - SETTLE_MS),
+    past: string[] = []
+  let read = 0
+  paced(gpu, SETTLE_MS + 3000, 12, (pace, now, due) => {
+    if (!(pace.trend.slope > 0)) return
+    read++
+    if (pace.coming.gpu > gpu(due) + 1e-9)
+      past.push(`${now.toFixed(1)} ms: ${pace.coming.gpu} for ${gpu(due)} at the next image's due`)
+  })
+  assert.ok(read > 0, 'a rise read')
+  assert.deepEqual(past, [], past.slice(0, 8).join('\n'))
 })
