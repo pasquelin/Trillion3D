@@ -395,9 +395,15 @@ export function createFrontLayer(
       /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
        *  before any. */
       surfaced: 0,
-      /** The layer as a surface buffer's layers, once a pass wrote it: the views the lighting reads. */
+      /** The layer as a surface buffer's layers, once a pass wrote it: the views the lighting reads,
+       *  and the base colour's the front pass draws into. */
       get surface():
-        { readonly coloursView: GPUTextureView; readonly wordsView: GPUTextureView } | undefined {
+        | {
+            readonly coloursView: GPUTextureView
+            readonly wordsView: GPUTextureView
+            readonly baseView: GPUTextureView
+          }
+        | undefined {
         return held.surface
       },
       /** The tiles the layer lights, once a pass of `outputs` 3 made them. */
