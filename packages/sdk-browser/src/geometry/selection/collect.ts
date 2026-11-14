@@ -19,6 +19,7 @@ import type { DrawSource } from './drawSource.ts'
 import { rowCasting, rowDrawDistance, rowRootParent } from '../../placement/rows/rows.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { pagesBlend } from './collectBlend.ts'
+import { unaddressedPage } from '../rows/page/pageSlots.ts'
 /** One primitive drawn by pages: its source mesh, the surface it wears, its records and shape —
  *  shared by every placement. */
 type Drawn = {
@@ -157,18 +158,45 @@ export function createCollector(
   return { add, worlds, primitiveOf }
 }
 
-/** The records of `draws`, one source after another (`createCollector`). */
+/** The first of `into`'s records from `from` on that no visibility identifier addresses, said
+ *  (`unaddressedPage`); none where every one is addressed. */
+function firstUnaddressed(into: Collected, from: number) {
+  for (let k = from; k < into.allPages.length; k++) {
+    const why = unaddressedPage(into.allPages[k])
+    if (why) return why
+  }
+  return undefined
+}
+
+/**
+ * The records of `draws`, one source after another (`createCollector`). A source with a page no
+ * visibility identifier addresses is left out whole, its records and its placements, and told to
+ * `refused` by name: the open goes on without it, as a join is refused by it — where the page was
+ * taken and its record's write threw at its first install. Not given `refused`, the collection
+ * throws it.
+ */
 export function collectClusterPages(
   source: Object3D,
   draws: readonly DrawSource[],
   metadata: ClusterManifest,
   indices: Map<string, Uint32Array>,
-  options: Parameters<typeof createCollector>[3] = {},
+  options: Parameters<typeof createCollector>[3] & { refused?: (error: Error) => void } = {},
 ) {
   const collector = createCollector(source, metadata, indices, options)
   const into = collectedSink()
   const { roots, allPages } = into
-  for (const draw of draws) collector.add(draw, into)
+  for (const draw of draws) {
+    const pages = allPages.length,
+      placed = roots.length
+    collector.add(draw, into)
+    const why = firstUnaddressed(into, pages)
+    if (!why) continue
+    allPages.length = pages
+    roots.length = placed
+    const error = new Error(why)
+    if (!options.refused) throw error
+    options.refused(error)
+  }
   const { worlds } = collector
   return {
     ...{ roots, allPages, worlds },
