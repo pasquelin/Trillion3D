@@ -15,8 +15,9 @@ export const CM = 100
  *  890: row 880 lies above it). */
 const DEFAULT_PIXEL: [number, number] = [1455, 930]
 
-/** The instruments a play may read beside its images: the van's pose (`vanPose.ts`), a glass pixel's reflection (`glassPixel.ts`). */
-const INSTRUMENTS = ['van-pose', 'glass-pixel'] as const
+/** The instruments a play may read beside its images: the van's pose (`vanPose.ts`), a glass pixel's reflection (`glassPixel.ts`), a
+ *  pixel's temporal anti-aliasing (`taaPixel.ts`). */
+const INSTRUMENTS = ['van-pose', 'glass-pixel', 'taa-pixel'] as const
 
 /** What `--instrument` and `--instrument-at` ask, `null` where no instrument is: refused by name
  *  where they do not read as an instrument and the segments it reads at. */
@@ -27,12 +28,12 @@ export function readInstrument(kind?: string, at?: string) {
   }
   const [name, pixel, ...rest] = kind.split(':')
   const named = INSTRUMENTS.find((known) => known === name)
-  // The van's pose reads at its pixel by default; the glass pixel's reflection (`glassPixel.ts`) names its own.
+  // The van's pose reads at its pixel by default; the others name their own.
   const fallback = named === 'van-pose' ? DEFAULT_PIXEL : []
   const xy = pixel === undefined ? fallback : pixel.split(',').map(Number)
   if (!named || rest.length || xy.length !== 2 || !xy.every((v) => v >= 0))
     throw new Error(
-      `BENCH_INSTRUMENT: --instrument ${kind}: van-pose[:<x>,<y>] or glass-pixel:<x>,<y>`,
+      `BENCH_INSTRUMENT: --instrument ${kind}: van-pose[:<x>,<y>], glass-pixel:<x>,<y> or taa-pixel:<x>,<y>`,
     )
   const segments = (at ?? '').split(',').map((s) => s.trim())
   if (!segments.every(Boolean))
