@@ -2,16 +2,19 @@
 // the CPU never sends — survives the tables outgrowing their roots, as the world boxes do, so no
 // pass reads a zeroed world between the growth and the next composition; and roots the running cut
 // took in place before they join are sent at their ranks and listed for the root boxes pass, the
-// one writer of their stretch. Generated roots, one composed under a parent.
+// one writer of their stretch; a compaction of the ranks keeps every table of a root that stays at
+// its new rank, copied on the GPU, and what is still to send at it. Generated roots, one composed
+// under a parent.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { sendRootWorlds } from './rootWorlds.ts'
+import { noteRootWorld, sendRootWorlds } from './rootWorlds.ts'
 import { ROOT_WORLD_WORDS } from './rootWorldSends.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
 
 const at = (x: number) => ({
   world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
@@ -103,4 +106,40 @@ test('roots taken in place are not sent again when they join: the one the cut ne
     'the one the cut never took',
   )
   assert.deepEqual(Array.from(held.roots.ranks.take()), [4])
+})
+
+test('a compaction keeps each root that stays at its new rank: its composed world copied, its move still to send', () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice
+  const selectionRoots = [at(1), at(2), at(3), at(4)],
+    parentOf = new Uint32Array(64).fill(NO_INDEX)
+  // Root 2 is composed: its world is the GPU's, never the CPU's.
+  parentOf[2] = 0
+  const rt = {
+    layout: { selectionRoots },
+    compose: { roots: 64, parentOf },
+  } as never as Parameters<typeof sendRootWorlds>[0]
+  sendRootWorlds(rt, device)
+  const held = rt.rootWorlds!,
+    before = held.worlds!
+  const composed = Uint32Array.from({ length: ROOT_WORLD_WORDS }, (_, k) => 0x1000 + k)
+  device.queue.writeBuffer(before, 2 * ROOT_WORLD_WORDS * 4, composed)
+  const sent = new Uint32Array((before as unknown as { data: Uint8Array }).data.buffer.slice(0))
+  noteRootWorld(rt, 3)
+  // The second root let go.
+  const none = renumberingOf(0, () => true)
+  renumberHeld(rt.layout, {
+    roots: renumberingOf(4, (old) => old !== 1),
+    packed: none,
+    items: none,
+  })
+  assert.notEqual(held.worlds, before, 'copied into new tables')
+  assert.ok(!fake.destroyed.includes(before), 'the old ones retired, not destroyed at once')
+  const words = new Uint32Array((held.worlds as unknown as { data: Uint8Array }).data.buffer)
+  const rank = (table: Uint32Array, at: number) =>
+    Array.from(table.subarray(at * ROOT_WORLD_WORDS, (at + 1) * ROOT_WORLD_WORDS))
+  assert.deepEqual(rank(words, 1), Array.from(composed), 'the composed world, at its new rank')
+  assert.deepEqual(rank(words, 2), rank(sent, 3), 'the last world, at its new rank')
+  assert.deepEqual([held.sent, held.held], [3, 3], 'the roots that stay')
+  assert.deepEqual(Array.from(held.moved.take()), [2], 'the move still to send, at its new rank')
 })

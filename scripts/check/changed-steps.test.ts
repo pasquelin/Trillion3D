@@ -118,3 +118,24 @@ test('several changed reference files read each candidate once', () => {
   })
   assert.deepEqual(reads.toSorted(), Object.keys(sources).toSorted())
 })
+
+// Behaviour: what an engine module keeps is read where an engine source changed — deleted too, which
+// can leave a name of the baseline nothing writes — or the gate's reading or its baseline did, never
+// for another script, a test or a fixture alone.
+test('the held-state gate follows the engine sources, its reading and its baseline', () => {
+  const engine = 'packages/sdk-browser/src/frame/frameRecord.ts'
+  assert.ok(changedSteps([engine], [engine], 0).includes('check:held'))
+  assert.ok(changedSteps([engine], [], 0).includes('check:held'), 'deleted')
+  for (const gate of [
+    'scripts/check/check-held-baseline.json',
+    'scripts/check/check-held.ts',
+    'tsconfig.browser.json',
+  ])
+    assert.ok(changedSteps([gate], [gate], 0).includes('check:held'), gate)
+  for (const alone of [
+    'scripts/check/changed-steps.ts',
+    'packages/sdk-browser/src/frame/frameRecord.test.ts',
+    'packages/sdk-browser/src/frame/frameRecord.fixture.ts',
+  ])
+    assert.ok(!changedSteps([alone], [alone], 0).includes('check:held'), alone)
+})

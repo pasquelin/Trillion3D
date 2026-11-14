@@ -37,10 +37,12 @@ import type { SourceAsked, SourcePages } from '../engineSceneUpdates.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
+import { wornWhileJoining } from '../../frame/prepare/lateGraphs.ts'
 import {
   catalogueRefusal,
   growCatalogue,
   holdCatalogueCover,
+  leaveCatalogue,
   loadCatalogueCover,
 } from '../../frame/prepare/catalogueGrowth.ts'
 import { growWebgpuPagePool } from '../../frame/io/memory.ts'
@@ -55,7 +57,8 @@ import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 import { askedUnder } from '../../geometry/dag/asking.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
-import { forgetLandingAsk, joiningOf } from './classMoves.ts'
+import { forgetLandingAsk, joiningOf, sourcePrimitive } from './classMoves.ts'
+import { letRefusedPagesGo } from './webgpuRelease.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -84,6 +87,18 @@ type JoinWatch = {
   collected(into: Collected, copies: readonly BlendCopy[]): void
 }
 
+/** `refusal`, said of a join whose records the catalogue took (`growCatalogue`): they leave it for
+ *  good (`leaveCatalogue`), the census counting out what they wore — counted in, they would hold
+ *  their classes for the session's life —, and the pages they brought leave the cover, its list,
+ *  the pool and the streamer's catalogue as a released source's do (`letRefusedPagesGo`). */
+function leftRefused(rt: WebgpuPagesRuntime, into: Collected, refusal: string) {
+  // Read before they name no source.
+  const source = into.allPages[0]?.drawSource
+  leaveCatalogue(rt, into.allPages)
+  letRefusedPagesGo(rt, into.roots, source)
+  return refusal
+}
+
 /**
  * The end of every join, once nothing refused what `into` collected: the catalogue ranks its pages
  * (`growCatalogue`), the pool is laid out for them, the cover holds what an open's would and loads
@@ -98,12 +113,20 @@ export async function joinCatalogued(
   overtaken?: () => boolean,
 ) {
   // The object enters the scene once the pipelines of its classes are compiled, the image's and the cards' (`classGate.ts`): none of the tables knows it before.
-  await objectClassesCompiled(rt, into.allPages)
+  // Its programs stay in the modules a rebuild makes meanwhile (`wornWhileJoining`): no await
+  // comes between their release and the catalogue taking its records.
+  const worn = wornWhileJoining(rt, into.allPages)
+  try {
+    await objectClassesCompiled(rt, into.allPages)
+  } finally {
+    worn()
+  }
   if (closed(rt)) return CLOSED
   // The last wait before the catalogue takes its pages: from here on, it lands.
   if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
-  if (!(await growWebgpuPagePool(rt, grown))) return 'the device refused the size of the page pool'
+  if (!(await growWebgpuPagePool(rt, grown)))
+    return leftRefused(rt, into, 'the device refused the size of the page pool')
   if (closed(rt)) return CLOSED
   // The cover's pages served from memory — a geometry cut at run time — are read from the host
   // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
@@ -111,7 +134,8 @@ export async function joinCatalogued(
   const unread = () => cover.filter((page) => !rt.services.hasBytes(page))
   const read = await fetchHostPages(rt, unread()).catch(() => undefined)
   if (closed(rt)) return CLOSED
-  if (read !== 0 || unread().length) return 'the host gave no bytes for the pages of its cover'
+  if (read !== 0 || unread().length)
+    return leftRefused(rt, into, 'the host gave no bytes for the pages of its cover')
   holdCatalogueCover(rt, cover)
   // In the pool before its roots join, as a new resource's root pages are uploaded with its add:
   // the image they join draws it.
@@ -132,13 +156,12 @@ export async function addWebgpuPlacements(
   source: DrawSource,
   primitive: Primitive,
 ): Promise<string | undefined> {
-  const { gpu, setup, context } = rt
+  const { gpu, context } = rt
   if (shut(rt) || !gpu.device) return CLOSED
   if (!source.rows) return NO_ROWS
   // The primitive the session holds under the source's ranks is the one the source draws: the
   // manifest's entry shares its pages. One it does not hold joins the manifest.
-  const ranks = { meshes: source.mesh, primitives: source.primitives }
-  const held = setup.collector.primitiveOf(ranks)
+  const held = sourcePrimitive(rt, source)
   if (held && held.pages !== primitive.pages)
     return 'a primitive of the same ranks drawn from other pages'
   const blend = pagesBlend(primitive, sourceSurface(source)) && blendRefusal(rt)

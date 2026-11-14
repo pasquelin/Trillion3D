@@ -12,6 +12,7 @@ import {
 } from './gbufferOverrideWgsl.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import { HAIR_ALL_TILES_DISPATCH, HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}g-buffer override`
 
@@ -63,14 +64,15 @@ interface OverrideGroups {
 }
 const groups = new WeakMap<HairViewGpu, OverrideGroups>()
 
-/** The pass that writes the depth, its descriptor refilled in place for each image. */
-const depthPass: GPURenderPassDescriptor & {
-  depthStencilAttachment: GPURenderPassDepthStencilAttachment
-} = {
+/** The pass that writes the depth, its descriptor refilled in place for each image: its view is the
+ *  session's until its close puts it back (`frameRecord`). */
+const depthPass = frameRecord<
+  GPURenderPassDescriptor & { depthStencilAttachment: GPURenderPassDepthStencilAttachment }
+>({
   label: `${LABEL} depth`,
   colorAttachments: [],
   depthStencilAttachment: { view: undefined as never, depthLoadOp: 'load', depthStoreOp: 'store' },
-}
+})
 
 /** The groups of the override over the resources of `view`, made again when one moved. */
 function groupsOf(

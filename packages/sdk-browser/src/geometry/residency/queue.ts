@@ -3,6 +3,7 @@ import type { GpuPageCache } from '../pages/pool/pages.ts'
 import type { PageRec } from '../selection/types.ts'
 import {
   createQueueState,
+  forgetReadbacks,
   freshCuts,
   limitsOf,
   type QueueOptions,
@@ -146,8 +147,7 @@ function reset(s: QueueState, cache: GpuPageCache) {
   s.rootsShort = 0
   s.pacing.installFrame = -1
   s.more = false
-  s.readFirst = null
-  s.readCuts.length = s.readAll.length = 0
+  forgetReadbacks(s)
   s.cache = cache
 }
 

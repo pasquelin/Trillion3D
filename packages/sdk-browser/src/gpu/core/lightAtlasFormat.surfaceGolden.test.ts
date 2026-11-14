@@ -38,9 +38,10 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 14/11 at 7185b9f6e1, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved), the seven REFLECTION_TRACE_* and no
 // other: the transparents' front layer reads its hit at rest unless a see-through surface moves by itself (`reflectionFrontStill`, the third bit of
 // `ReflectionView.temporal.w`), in `REFLECTION_TEMPORAL_WGSL`, which every reflection trace lists.
+// Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11): a still screen hit is read in the last image at the pixel it was found at, the change of sub-pixel jitter taken out (`stillPast`, `screenPast`, `lighting/bounce/screen/vectorsWgsl.ts`, which `reflectionPast` in `lighting/reflections/past.ts` reads, 2b796b6e3f, 2bd65ce5af): the seven reflection traces alone.
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '7bd01908078235b3',
-  REFLECTION_TRACE_STATISTICS_SHADER: '7bd92061c568c308',
+  REFLECTION_TRACE_SHADER: '80b6a1468e330800',
+  REFLECTION_TRACE_STATISTICS_SHADER: 'f49f31ef4ab5a075',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -81,11 +82,11 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '6021261a40c77ede',
   TRANSLUCENCY_GI_TRACE_PACKED: '9e86ef7e2fd3c37c',
-  REFLECTION_TRACE_HARDWARE_SHADER: '9f56d4c8611e2289',
-  REFLECTION_TRACE_NATIVE_SHADER: 'e9d5588c129524a2',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: 'b850154605daceca',
-  REFLECTION_TRACE_POLYFILL_SHADER: 'e11727a326d5a7fa',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'fef100cd449fe1b7',
+  REFLECTION_TRACE_HARDWARE_SHADER: 'e5a6b0a402a356ff',
+  REFLECTION_TRACE_NATIVE_SHADER: '0934a7b412969c32',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '8179e31e6cac5f24',
+  REFLECTION_TRACE_POLYFILL_SHADER: '04826af4dd7ddfba',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'f58f799557dd0970',
   CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
   CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }

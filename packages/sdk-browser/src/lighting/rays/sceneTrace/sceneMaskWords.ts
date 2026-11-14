@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
-import { rowFlags } from '../../../geometry/rows/surfaceRow.ts'
+import { rowFeatures } from '../../../geometry/rows/surfaceRow.ts'
 import { alphaModeOf } from '../../../../../sdk-core/src/contracts/material.ts'
 import { maskOf } from '../../../materials/graph/maskProgram.ts'
 import type { TracedMaskReader } from './sceneTraceResources.ts'
@@ -41,7 +41,7 @@ const readers = new WeakMap<WebgpuPagesRuntime, TracedMaskReader<{ readonly worn
 /**
  * THE CUTOUT OF A PLACEMENT'S SURFACE, as the any-hit test of the scene trace reads it (`sceneMaskWgsl.ts`): for a root whose surface is masked (a cut
  * `alphaTest` and no blend), the threshold its record holds, the slot of its base map in the colour atlas and the bits the visibility rows give its reads
- * of it (`rowFlags`: the map, the filter its slot takes, the vertex colour on a triangle that carries attributes). A surface that wears a graph that wires an `opacityMask`
+ * of it (`rowFeatures`: the map, the filter its slot takes, the vertex colour on a triangle that carries attributes). A surface that wears a graph that wires an `opacityMask`
  * (which the rasters evaluate, `maskProgram.ts`) is cut by it whatever its alpha mode: its cutout names its record in the material table (`TRACED_MASK_FLAGS.graph`) and the
  * texture set the graph reads. A surface that is not masked, or whose graph wires none, has none: its triangles are kept whole. Made once for a surface and kept while its
  * version and the atlases' slots (`SurfaceSeen.epoch`) stand.
@@ -96,7 +96,7 @@ function maskOfSeen(
 ): TracedMask | undefined {
   const { graph } = seen.row
   if (graph && !maskOf(graph)) return undefined
-  const { flags } = rowFlags(seen.row, attributed(!!surface.vertexColors), rt.vis.textures)
+  const { flags } = rowFeatures(seen.row, attributed(!!surface.vertexColors), rt.vis.textures)
   // The texture set the map or the graph reads is the row's three flags, one bit each (0 to 7).
   const set = mapUvSetOf(flags) << TRACED_MASK_SET_SHIFT
   if (graph) {

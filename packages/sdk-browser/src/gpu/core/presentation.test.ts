@@ -255,3 +255,24 @@ test('a view placed on the canvas asks no image to put back while the present pr
   await pipelinesSettled(device)
   presenter.dispose()
 })
+
+test('two presenters on one canvas: the first to close, either one, leaves it configured; the last withdraws it', () => {
+  for (const firstCloses of [0, 1]) {
+    let unconfigured = 0
+    const context = {
+      configure() {},
+      unconfigure: () => void unconfigured++,
+    }
+    const canvas = {
+      width: 1,
+      height: 1,
+      getContext: () => context,
+    } as unknown as HTMLCanvasElement
+    const { device } = fakeDevice()
+    const presenters = [createGpuPresenter(device, canvas), createGpuPresenter(device, canvas)]
+    presenters[firstCloses].dispose()
+    assert.equal(unconfigured, 0, 'the other presenter still draws on the canvas')
+    presenters[1 - firstCloses].dispose()
+    assert.equal(unconfigured, 1)
+  }
+})

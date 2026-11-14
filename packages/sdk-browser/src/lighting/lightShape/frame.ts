@@ -41,9 +41,9 @@ import {
  * (the farther ones first, by a delay growing as they near the eye) and out (all together).
  */
 
-/** What the frame keeps of the visualization: when the switch last toggled (positive while shown, negative while fading out, 0 never), and whether the shapes still move. */
+/** What the frame keeps of the visualization: when the switch last toggled (positive while shown, negative while fading out, 0 never or once faded out), and whether the shapes still move. */
 export interface LightShapeFrame {
-  /** The wall clock's time of the last toggle: positive when it turned the shapes on, its negative when it turned them off, 0 for none. */
+  /** The wall clock's time of the last toggle: positive when it turned the shapes on, its negative when it turned them off, 0 for none or a fade out done. */
   toggle: number
   /** Whether the shapes are fading in or out, till the fade has run its length (`toggledShapes`): a quiet view is drawn again meanwhile. */
   animating: boolean

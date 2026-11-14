@@ -230,6 +230,16 @@ export const preparedPipeline = (
   owner?: object,
 ) => prepared(device, descriptor, (d) => buildRenderPipeline(device, d, owner))
 
+/** A render pipeline prepared off the frame (`prepared`) whose descriptor is made at its first
+ *  compile (`make`) — a module nothing draws with yet is never made —, named `label` meanwhile,
+ *  kept by its device for `owner` where one is named (`releasePipelines`). */
+export const preparedLazyPipeline = (
+  device: GPUDevice,
+  label: string,
+  make: () => GPURenderPipelineDescriptor,
+  owner?: object,
+) => prepared(device, { label, make }, (lazy) => buildRenderPipeline(device, lazy.make(), owner))
+
 /** A compute pipeline prepared off the frame (`prepared`), kept by its device for `owner` where
  *  one is named (`releasePipelines`). */
 export const preparedComputePipeline = (

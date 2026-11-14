@@ -135,6 +135,9 @@ test('the word format writes the text the passes held before the setting existed
   // cache's own (fixup, filter, whose map filter's noise turned too, trace, splat, traced, these two with the probes' ray `probeRayWgsl`), the field's
   // maps and gather (`mapsWgsl.ts`, `gatherWgsl.ts`), and the screen probes' stages and the translucency GI's trace through `spCacheRead` (rays, scene,
   // sceneFog, mesh — the scene stage's program with the meshes' blocks —, stage, gi); scene, sceneFog and mesh moved with a7a1029dca too (`spHitHistory`).
+  // Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11):
+  // the screen probes' rays read their probes' history at the pixel the point is seen at, the change of sub-pixel jitter taken out
+  // (`STILL_PAST_WGSL`, `bounce/screen/vectorsWgsl.ts`, 3950f3fd59): rays alone.
   assert.deepEqual(got, {
     fixup: '5beca542a4087e1a',
     filter: '1e8cd66b5ae32a27',
@@ -144,7 +147,7 @@ test('the word format writes the text the passes held before the setting existed
     irradiance: '7ade97bf66cb3324',
     occlusion: '5a1b9a8785b7fc7d',
     gather: 'e94a3014a1d6fcfc',
-    rays: '33c076105ae513de',
+    rays: 'bc497006354aa2f1',
     scene: '46f3af25e22072da',
     sceneFog: 'f611534b10fffa02',
     mesh: '49a38569bc84d15f',

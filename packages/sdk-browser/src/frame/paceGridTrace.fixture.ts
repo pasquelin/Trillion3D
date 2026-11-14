@@ -1,7 +1,7 @@
 // The pace grid's trace (`paceGrid*.test.ts`): what the engine's own pace read and chose at each
 // frame of a row's play (`paceGrid.fixture.ts` `play` with no pacer of the row's) — its spacing,
 // whether its images go a refresh later, its next interval, its reading and that reading's noise
-// (`SURE` standard errors, `errorOf`), the mark the frame left in its window (late, slipped) and the
+// (`SURE` standard errors, `errorOf`), the mark the frame left in its window (late or none) and the
 // window's counts — beside what the frame was (its refresh, cost, lead, `presentsAfter`, slot
 // due, held submit, when its work ran, the refresh whose task put its image on the canvas and when
 // it was handed over) and the refresh its image was shown at. Nothing is printed for a row that
@@ -10,7 +10,7 @@
 // frames; the row named by the `PACE_TRACE` environment variable — its head as the table prints
 // it — prints the frames about every turn, `MOST` lines at most, whether it breaks or not
 // (`paceGridTable.fixture.ts`).
-import { CAPACITY, errorOf, gpuOf, SLIP, SURE, timeOf, WORK, type Ring } from './framePaceWindow.ts'
+import { CAPACITY, errorOf, SURE, timeOf, WORK, type Ring } from './framePaceWindow.ts'
 import type { Shot } from './paceGridQueue.fixture.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
 
@@ -20,7 +20,7 @@ const AROUND = 4,
   TAIL = 40,
   MOST = 400
 /** What the pace kept of a frame, in order (`traceFrame`). */
-const FIELDS = 13
+const FIELDS = 12
 
 const trace = { values: [] as number[], shots: [] as Shot[], named: false, on: false }
 
@@ -61,22 +61,21 @@ export function traceFrame(pacer: ScaleControl, shot: Shot) {
     p.costs.count,
     markOf(frames, shot.at),
     frames.sums[WORK],
-    frames.sums[SLIP],
     frames.count,
   )
 }
 
 /** The mark the frame begun at `at` left in the drawn frames' window (`framePace.ts` `paceFrame`):
- *  1 late, 2 slipped, 3 both, 0 none; NaN where it left none — a pause, or the window cleared. */
+ *  1 late, 0 none; NaN where it left none — a pause, or the window cleared. */
 function markOf(frames: Ring, at: number) {
   const n = frames.count
   if (!n || timeOf(frames, n - 1) !== at) return NaN
   const columns = frames.values.length / CAPACITY,
     newest = (frames.first + n - 1) % CAPACITY
-  return frames.values[newest * columns + WORK] + 2 * gpuOf(frames, n - 1)
+  return frames.values[newest * columns + WORK]
 }
 
-const MARKS = ['none', 'late', 'slipped', 'late slipped']
+const MARKS = ['none', 'late']
 const fixed = (value: number, digits = 2) => (Number.isFinite(value) ? value.toFixed(digits) : '-')
 
 /** Frame `i` as a line. */
@@ -89,7 +88,7 @@ function lineOf(i: number) {
     `k ${shot.k} at ${fixed(shot.at, 1)} cost ${fixed(shot.gpu)}/${fixed(shot.lead)} after ` +
     `${shot.after} | s ${fixed(v(0), 3)} late ${v(1)} next ${v(2)} | read work ${fixed(v(3))} ` +
     `gpu ${fixed(v(4))}/${fixed(v(5))} cpu ${fixed(v(6))} noise ${fixed(v(7), 3)} of ${v(8)} | ` +
-    `${mark}, window ${Math.round(v(10))} late ${Math.round(v(11))} slipped of ${v(12)} | due ` +
+    `${mark}, window ${Math.round(v(10))} late of ${v(11)} | due ` +
     `+${fixed(shot.due - shot.at)} held ${shot.held ? fixed(shot.heldMs) : 0} | work ` +
     `+${fixed(shot.workAt - shot.at)}..+${fixed(shot.workEnd - shot.at)} put at ` +
     `+${shot.task - shot.k} ready +${fixed(shot.end - shot.at)} | shown ${shown}`

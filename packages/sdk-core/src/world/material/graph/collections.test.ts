@@ -4,7 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../index.ts'
 import { MaterialGraph } from './api.ts'
-import { collectionSlot } from './collections.ts'
+import { collectionReaders, collectionSlot } from './collections.ts'
+import { collectUntil } from '../../../runtime/collect.fixture.ts'
 
 /** A collection named `name` for one test: freed at its end. */
 function made(name: string, values: Record<string, number | number[]>) {
@@ -93,4 +94,19 @@ test('a saved graph read back takes its collections’ live values, not the ones
     const read = MaterialGraph.fromJSON(JSON.parse(json))
     assert.equal(read.values.get('@Gale/strength'), 0.9, `graph ${at}: the live value`)
   }
+})
+
+test('a graph let go takes its reader out of the collection it reads, written since or not', async () => {
+  const still = made('Still', { level: 1 })
+  ;(() => {
+    for (let k = 0; k < 20; k++) {
+      const g = material.graph('surface')
+      g.output('emissive', g.collectionParameter(still, 'level'))
+    }
+  })()
+  assert.equal(collectionReaders('Still'), 20)
+  assert.ok(
+    await collectUntil(() => collectionReaders('Still') === 0),
+    'each reader gone with its graph, the collection never written again',
+  )
 })

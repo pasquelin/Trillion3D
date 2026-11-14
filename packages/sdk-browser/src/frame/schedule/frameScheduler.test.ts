@@ -4,7 +4,12 @@ import { createExplorerFrameScheduler } from './frameScheduler.ts'
 import { frameQueue } from './frameQueue.fixture.ts'
 import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
 
-function fixture(pending: () => Promise<unknown> = async () => undefined) {
+/** The loop on a frame queue the test runs: `pending` its feedback; `over.render`, what its `n`th
+ *  render does besides being counted; `over.error`, the watcher in place of the list it fills. */
+function fixture(
+  pending: () => Promise<unknown> = async () => undefined,
+  over: { render?: (n: number) => void; error?: (error: unknown) => void } = {},
+) {
   const frames = frameQueue()
   const errors: unknown[] = []
   let renders = 0
@@ -13,11 +18,10 @@ function fixture(pending: () => Promise<unknown> = async () => undefined) {
     cancel: frames.cancel,
     render: () => {
       renders++
+      over.render?.(renders)
     },
     pending,
-    error: (error) => {
-      errors.push(error)
-    },
+    error: over.error ?? ((error) => void errors.push(error)),
   })
   return {
     ...scheduler,
@@ -84,48 +88,38 @@ test('a failed feedback is said and the loop goes on; disposal cancels a queued 
 })
 
 test('a frame that throws is said and the next one draws again', async () => {
-  const frames = frameQueue()
-  const errors: unknown[] = []
-  let renders = 0
-  createExplorerFrameScheduler({
-    request: frames.request,
-    cancel: frames.cancel,
-    render: () => {
-      if (++renders === 1) throw new Error('Scene node node-351 was destroyed')
+  const run = fixture(undefined, {
+    render(n) {
+      if (n === 1) throw new Error('Scene node node-351 was destroyed')
     },
-    pending: async () => undefined,
-    error: (error) => void errors.push(error),
-  }).invalidate()
-  assert.ok(frames.run())
-  assert.match(String(errors[0]), /was destroyed/)
-  assert.ok(frames.run(), 'a frame asked after the failed one')
-  assert.deepEqual([renders, errors.length], [2, 1], 'drawn again, nothing more said')
+  })
+  run.invalidate()
+  await run.frame()
+  assert.match(String(run.errors[0]), /was destroyed/)
+  await run.frame()
+  assert.deepEqual([run.renders, run.errors.length], [2, 1], 'drawn again, nothing more said')
 })
 
 test('a watcher that throws is reported as an uncaught error is, and the loop goes on drawing and asking', async (t) => {
   const report = reportsIn(t)
-  const frames = frameQueue()
-  let asked = 0,
-    renders = 0
-  createExplorerFrameScheduler({
-    request: frames.request,
-    cancel: frames.cancel,
-    render() {
-      if (++renders === 1) throw Error('Scene node node-351 was destroyed')
-    },
-    pending: async () => {
+  let asked = 0
+  const run = fixture(
+    async () => {
       if (++asked === 1) throw Error('device lost')
     },
-    error() {
-      throw Error('a watcher that throws')
+    {
+      render(n) {
+        if (n === 1) throw Error('Scene node node-351 was destroyed')
+      },
+      error() {
+        throw Error('a watcher that throws')
+      },
     },
-  }).invalidate()
-  for (let tick = 0; tick < 6; tick++) {
-    assert.ok(frames.run())
-    await new Promise(setImmediate)
-  }
+  )
+  run.invalidate()
+  for (let tick = 0; tick < 6; tick++) await run.frame()
   assert.equal(asked, 5, 'every frame drawn asks its feedback')
-  assert.equal(renders, 6, 'the frame after a failed one draws')
+  assert.equal(run.renders, 6, 'the frame after a failed one draws')
   assert.equal(report.reported.length, 2, "the watcher's throw on the frame and the feedback")
   assert.match(report.lines()[0], /watcher threw; the loop goes on/)
 })

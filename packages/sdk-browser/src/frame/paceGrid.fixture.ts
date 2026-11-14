@@ -16,6 +16,7 @@ import { holdsImage, sendImage } from './loop/slot.ts'
 import { beginTimingFrame } from './prepare/timing.ts'
 import { waitsForSlot } from './render/encoder.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
+import { NO_TIMING } from './scale/dynamicResolution.ts'
 import {
   createQueue,
   dueOf,
@@ -72,8 +73,8 @@ type Sim = {
    *  whether the phase is a frame's (its submit) or a tick's (its slot). */
   owed: number
   inFrame: boolean
-  /** The images whose GPU time the timer read, not yet handed over, and when each lands, ms. */
-  samples: { at: number; shot: Shot }[]
+  /** The images whose GPU time the timer read and has not handed over, and when each lands, ms. */
+  samples: { at: number; frame: Shot }[]
   /** The images put on the canvas in the task under way. */
   handed: Shot[]
   vsyncs: Float64Array
@@ -140,7 +141,7 @@ function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
     frame.workAt = clock.at
     frame.workEnd = end
     frame.heldMs = clock.at - frame.cpuEnd
-    if (frame.sampled) s.samples.push({ at: end + periodAt(s.vsyncs, clock.task), shot: frame })
+    if (frame.sampled) s.samples.push({ at: end + periodAt(s.vsyncs, clock.task), frame })
   }
   if (!took) return
   const shot = (name === 'own' ? frame : name) ?? clock.last
@@ -196,8 +197,6 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): 
   rt.timing.round = 0
   Object.assign(rt.diag, { diagnosticFailure: (code: string) => void failures.push(code) })
   if (pacer) rt.views.main.scale = pacer
-  // A run begins with its display written and on no canvas (`canvasRecord`'s `written`).
-  stage.presenter.submitted(stage.image)
   return {
     rt,
     stage,
@@ -217,12 +216,13 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): 
   }
 }
 
-/** The GPU times landed by `at` ms, told the device's account and the pace (`feedScale`). */
+/** The GPU times landed by `at` ms, told the device's account and the pace (`feedScale`), each
+ *  with whether its image was drawn as one of the pace's paced frames. */
 function deliver(s: Sim, at: number) {
   while (s.samples.length > 0 && s.samples[0].at <= at) {
-    const { gpu, round } = s.samples.shift()!.shot
+    const { gpu, round, paced } = s.samples.shift()!.frame
     deviceTimed(accountOf(s.rt.run), round, gpu)
-    s.pacer.observe(gpu, 1, false)
+    s.pacer.observe(gpu, 1, false, NO_TIMING, NO_TIMING, paced)
   }
 }
 
@@ -259,12 +259,13 @@ function frame(s: Sim, k: number, ts: number, now: number, posted: boolean) {
   shot.sampled = sampled(s, i)
   shot.round = rt.timing.round
   shot.posted = posted
+  shot.paced = pacer.paced
   s.shots.push(shot)
-  // Its composition: a display colour the canvas does not hold yet, put on the canvas with the
-  // frame's submit or at its slot, whose due the slot records (`presentDue`): the frame wrote the
-  // display the canvas showed, which then holds no image known (`written`).
-  s.stage.presenter.submitted(s.stage.image)
-  rt.gpu.composedDisplay = s.stage.image
+  // Its composition, for the display colour as the frame's own compose writes it: the display's
+  // state once submitted (`displaySubmitted`), the canvas then no longer known to hold the image
+  // before — put on the canvas with the frame's submit or at its slot, whose due the slot records
+  // (`presentDue`).
+  rt.gpu.composingDisplay = s.stage.image
   const slot = waitsForSlot(rt)
   if (slot) shot.due = rt.run.presentDue
   const encoder = device.createCommandEncoder(),

@@ -231,16 +231,20 @@ test('the transparent pass names the clocks its programs’ graphs read: the ima
   }
   const still = material.graph('surface')
   still.output('opacity', still.constant(0.5))
-  const ids = (...graphs: MaterialGraph[]) =>
+  const programs = (...graphs: MaterialGraph[]) =>
     graphs.map((graph) => {
       const program = programOf({ graph, transparent: true })
       assert.ok(isProgram(program))
-      return program.id
+      return program
     })
   const real = timeReadOf({ time: false, realTime: true })
-  assert.equal(blendGraphsAnimated(ids(pulse(false))), WORLD_TIME)
-  assert.equal(blendGraphsAnimated(ids(pulse(true))), real, 'its own clock, which a pause leaves')
-  assert.equal(blendGraphsAnimated(ids(still, pulse(false), pulse(true))), WORLD_TIME | real)
-  assert.equal(blendGraphsAnimated(ids(still)), 0)
+  assert.equal(blendGraphsAnimated(programs(pulse(false))), WORLD_TIME)
+  assert.equal(
+    blendGraphsAnimated(programs(pulse(true))),
+    real,
+    'its own clock, which a pause leaves',
+  )
+  assert.equal(blendGraphsAnimated(programs(still, pulse(false), pulse(true))), WORLD_TIME | real)
+  assert.equal(blendGraphsAnimated(programs(still)), 0)
   assert.equal(blendGraphsAnimated(undefined), 0)
 })

@@ -67,7 +67,7 @@ import { waterWgsl } from './water/waterStageWgsl.ts'
 import { createWaterPipelines } from './water/waterPipelines.ts'
 import { createForwardVariants, type ForwardLit } from '../lighting/deferred/forwardVariants.ts'
 import { variantLabel, type ContractKey } from '../lighting/deferred/contractCuts.ts'
-import { graphProgramsOf } from './graphWgsl.ts'
+import { blendGraphsAnimated, graphProgramsOf } from './graphWgsl.ts'
 import type { LightAtlasFormat } from '../gpu/core/lightAtlasFormat.ts'
 import {
   grantsTranslucentReflection,
@@ -713,6 +713,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     mask: set.routed.mask,
     graphs: setup.graphs.map((program) => program.id),
     copies: readsCopies(setup.graphs),
+    graphClocks: blendGraphsAnimated(setup.graphs),
     shadowClocks: objectShadowClocks(setup.graphs),
     reads: setup.reads,
     scene: setup.scene,

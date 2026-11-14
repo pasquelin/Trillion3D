@@ -179,7 +179,7 @@ test('where an offset moves vertices, the velocity places a pixel on them now an
   g.output('worldPositionOffset', g.multiply(g.time(), g.constant(1, 0, 0)))
   const rasters = graphRastersOf([{ graph: g }])
   assert.equal(rasters.offsets.length, 1)
-  const offsets = velocityWpo(rasters)
+  const offsets = velocityWpo(rasters.offsets)
   assert.deepEqual(
     velocityInputEntries().map(({ binding }) => binding),
     Object.values(VELOCITY_INPUT_BINDINGS).sort((a, b) => a - b),

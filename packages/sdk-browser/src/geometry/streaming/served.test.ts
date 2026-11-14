@@ -8,6 +8,7 @@ import { createPageStreamer } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import { sha256Hex } from './sha256Hex.ts'
 import { served, standServed } from './served.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 /** Runs `body` with every way a page could leave memory refused: no `Blob`, no object URL, no
@@ -77,4 +78,25 @@ test('while a session on a fixed time step is open, a read served from memory is
   session.abort()
   assert.ok((await tasksOverTenReads()) >= 2, 'closed, the reads go back to their slices')
   served.release(urls)
+})
+
+test('bytes served for an owner are let go once the owner is collected, never before', async () => {
+  const kept: string[] = [],
+    owner = { manifest: 'held' }
+  served.page(new Uint8Array([1, 2, 3]), 'digest', kept)
+  served.releaseWith(owner, kept)
+  const left: string[] = []
+  served.page(new Uint8Array([4]), 'digest', left)
+  ;(() => served.releaseWith({ manifest: 'gone' }, left))()
+  const gone = async () =>
+    served.read(left[0]).then(
+      () => false,
+      () => true,
+    )
+  let released = false
+  for (let turn = 0; turn < 30 && !(released = await gone()); turn++)
+    await collectUntil(() => false, 1, 20)
+  assert.ok(released, 'its manifest gone, its voxel bundles go too')
+  assert.deepEqual([...(await served.read(kept[0]))], [1, 2, 3], 'held while its owner lives')
+  assert.ok(owner.manifest)
 })

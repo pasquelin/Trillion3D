@@ -4,6 +4,8 @@
 #[cfg(test)]
 pub(crate) mod attributes;
 #[cfg(test)]
+mod coarser;
+#[cfg(test)]
 pub(crate) mod culling;
 #[cfg(test)]
 pub(crate) mod decoded;

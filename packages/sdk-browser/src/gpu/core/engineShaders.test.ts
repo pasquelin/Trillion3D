@@ -88,6 +88,7 @@ const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
   'compiler/wasi/gpuHost.ts',
   'post/materials/postMaterials.ts',
+  'post/materials/postMaterialParts.ts',
   'decals/decalGpu.ts',
   'post/materials/postCopy.ts',
   'materials/graph/preview/previewRun.ts',

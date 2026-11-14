@@ -224,16 +224,18 @@ export function surfaceRow(mat: VisMaterial, layers: MaterialLayers, into = empt
 }
 
 /**
- * What a page row says of its material: its flags word — its surface's bits, its geometry's, and
- * `FLAG_SAMPLED` where one of its maps, by its atlas slot, takes its filter rule, read off the
- * atlases' headers now —, and its resolve class.
+ * What a page row says of its material, read alone: its flags word — its surface's bits, its
+ * geometry's, and `FLAG_SAMPLED` where one of its maps, by its atlas slot, takes its filter rule,
+ * read off the atlases' headers now —, and the features of its resolve class (`materialClassKey`).
+ * What a reader of the flags, or of the features a class is made over, reads: no class of its
+ * graph made, none that no row wears (`rowFlags` makes it).
  */
-export function rowFlags(
+export function rowFeatures(
   s: SurfaceRow,
   geo: GeometryBlock | undefined,
   textures: MaterialLayers['textures'],
 ) {
-  if (geo?.voxel) return voxelRowFlags(s)
+  if (geo?.voxel) return voxelRowFeatures(s)
   let flags = s.bits
   if (geo?.hasUv) flags |= FLAG_HAS_UV
   if (geo?.hasNormal) flags |= FLAG_HAS_NORMAL
@@ -259,12 +261,23 @@ export function rowFlags(
       lobe[6],
     )
   const features = materialClassKey(flags, s, s.readsExtraUv && !!geo?.hasExtraUv)
-  // A graph's program is its own class, over the features its rows are worn on.
-  const classKey = (s.graph?.kind === 'resolve' && graphClassKey(s.graph, features)) || features
   // Where the row reads its geometry is not a material feature: it never splits a resolve class.
   if (geo?.quantized) flags |= FLAG_CLUSTER_PAGE
   if (geo?.dynamic) flags |= FLAG_DYNAMIC
-  return { flags, classKey }
+  return { flags, features }
+}
+
+/** What a page row says of its material (`rowFeatures`), and its resolve class: a graph's program
+ *  is its own class, over the features its rows are worn on, made at its first ask
+ *  (`graphClassKey`); a voxel row reads its voxels, never its graph. */
+export function rowFlags(
+  s: SurfaceRow,
+  geo: GeometryBlock | undefined,
+  textures: MaterialLayers['textures'],
+) {
+  const { flags, features } = rowFeatures(s, geo, textures),
+    graph = !geo?.voxel && s.graph?.kind === 'resolve' ? s.graph : undefined
+  return { flags, classKey: (graph && graphClassKey(graph, features)) || features }
 }
 
 /** The bits a voxel row keeps of its surface's (`surfaceBits`): lit, fogged, its model. */
@@ -281,12 +294,12 @@ const VOXEL_KEPT = ~(
 /** A row of no map: what a voxel row resolves with, whatever its surface's. */
 const NO_MAPS = { rough: 0, metal: 0, ao: 0, emissive: 0, normal: 0 }
 
-/** The flags and class of a voxel brick's row (`FLAG_VOXEL`): its surface's lighting and model,
- *  none of its maps — its voxels carry their own prefiltered colour, roughness and occlusion —,
- *  its side the back one — a voxel brick's boxes are drawn by their back faces alone, each pixel
- *  traced once, from the eye or the box's entry, whichever is farther, so an eye inside a box or a
- *  box across the near plane still draws its voxels —, its normals its voxels'. */
-function voxelRowFlags(s: SurfaceRow) {
+/** The flags and class features of a voxel brick's row (`FLAG_VOXEL`): its surface's lighting
+ *  and model, none of its maps — its voxels carry their own prefiltered colour, roughness and
+ *  occlusion —, its side the back one — a voxel brick's boxes are drawn by their back faces alone,
+ *  each pixel traced once, from the eye or the box's entry, whichever is farther, so an eye inside a
+ *  box or a box across the near plane still draws its voxels —, its normals its voxels'. */
+function voxelRowFeatures(s: SurfaceRow) {
   const flags = (s.bits & VOXEL_KEPT) | FLAG_VOXEL | FLAG_HAS_NORMAL | FLAG_BACK
-  return { flags, classKey: materialClassKey(flags, { ...NO_MAPS, shadingCode: s.shadingCode }) }
+  return { flags, features: materialClassKey(flags, { ...NO_MAPS, shadingCode: s.shadingCode }) }
 }

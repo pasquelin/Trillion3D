@@ -103,14 +103,19 @@ test('a texture input reads the texture object a call wires, and refuses a numbe
   g.output('emissive', g.call(fn, { t: g.textureObject(map) }).rgb)
   const program = compiled(g)
   assert.ok(program.uses.textures)
-  assert.deepEqual(
-    program.slots.textures.map((slot) => slot.texture),
-    [map],
-  )
+  assert.deepEqual(program.slots.current(g), [map])
   const wrong = material.graph('surface')
   wrong.output('emissive', wrong.call(fn, { t: wrong.constant(1) }).rgb)
   assert.match(refusal(wrong).message, /function input 't' takes a texture/)
   const unwired = material.graph('surface')
   unwired.output('emissive', unwired.call(fn).rgb)
   assert.match(refusal(unwired).message, /Missing function input 't'/)
+})
+
+test('a texture after a call is the one the graph wears, whatever the flattened graph numbers it', () => {
+  const map = new Texture()
+  const g = material.graph('surface')
+  const doubled = g.call(doubler('f3', [1, 2, 3])).out
+  g.output('baseColor', g.multiply(g.channel(g.textureSample(map), 'rgb'), doubled))
+  assert.deepEqual(compiled(g).slots.current(g as unknown as MaterialGraph), [map])
 })

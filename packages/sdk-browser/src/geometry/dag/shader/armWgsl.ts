@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { GROUP_GRID_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { COMPUTE, computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
-import { dagWorkLayout } from './floorWgsl.ts'
+import { COUNTER } from './floorWgsl.ts'
 
 /** The arming group's bindings in group 0: past every binding of the selection's (`bindings.ts`,
  *  `DAG_BINDING`, which ends at `edges`, 13), so no two variables of the module share one. */
@@ -32,7 +32,8 @@ export const dagArmEntries = (work: GPUBuffer, args: GPUBuffer): GPUBindGroupEnt
  * An entry point of the cut's module (`shader.ts`), compiled in the batch of its stages
  * (`../stages.ts`): it never waits behind a compile asked after them. Its group is its own, at
  * bindings the selection's group leaves free (`DAG_ARM_BINDING`), and its list words are the
- * pipeline's overrides, which no other stage reads.
+ * pipeline's overrides, which no other stage reads: the words from the first frame counter
+ * (`DAG_ARM_CONSTANTS`), the group binding `work` from there, so every descent arms with one.
  */
 /** The lists `dagArm` arms, in the order of their records in `args`: its lanes, one a list. The
  *  descent queues lie in `work` in this order from `QUEUE_GROUPS`. */
@@ -99,13 +100,25 @@ export const DAG_ARGS_INITIAL = new Uint32Array(ARMED.length * 3).map((_, at) =>
   at % 3 === 2 ? 1 : 0,
 )
 
+/** The words of the lists `dagArm` arms, its pipeline's overrides, from the first frame counter
+ * its group binds (`COUNTER`): the same for every descent, whatever lies before its counters in
+ * `work` — the camera cut binds it from them (`dagWorkLayout`, `base`) —, so one pipeline arms
+ * every cut of a module whatever its size, where the words behind its masks compiled one more at
+ * each size a growth gave the cut. */
+export const DAG_ARM_CONSTANTS = {
+  VISIBLE_GROUPS: COUNTER.visibleGroups,
+  CAND_GROUPS: COUNTER.candGroups,
+  POST_NODE_GROUPS: COUNTER.postNodeGroups,
+  POST_CLUSTER_GROUPS: COUNTER.postClusterGroups,
+  QUEUE_GROUPS: COUNTER.queueGroups,
+} as const
+
 /**
  * What the pipe of `dagArm` is made of in a descent whose `work` starts with the frame counters
- * (`counterBase` 0, `dagWorkLayout(0)`): its group, which binds the work and the arguments alone, and
- * the words of the lists it arms, its pipeline's overrides.
+ * (`counterBase` 0): its group, which binds the work and the arguments alone, and the words of the
+ * lists it arms, its pipeline's overrides (`DAG_ARM_CONSTANTS`).
  */
 function armPipeOf() {
-  const words = dagWorkLayout(0)
   return {
     groups: [
       [
@@ -113,13 +126,7 @@ function armPipeOf() {
         computeBufferEntry(DAG_ARM_BINDING.args, 'storage', COMPUTE),
       ],
     ],
-    constants: {
-      VISIBLE_GROUPS: words.visibleGroups,
-      CAND_GROUPS: words.candGroups,
-      POST_NODE_GROUPS: words.postNodeGroups,
-      POST_CLUSTER_GROUPS: words.postClusterGroups,
-      QUEUE_GROUPS: words.queueGroups,
-    },
+    constants: DAG_ARM_CONSTANTS,
   }
 }
 
