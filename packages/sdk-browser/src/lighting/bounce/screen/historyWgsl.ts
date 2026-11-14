@@ -113,7 +113,7 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
 
 /** What the last image kept at a point's history (`spHistoryKept`, `spHistoryFrames`), its four
  *  texels' words weighed. */
-const SP_HISTORY_KEPT_WGSL = `/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the images
+const SP_HISTORY_KEPT_TEXT = `/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the images
  *  its light is still held for (\`spHoldHeld\`); none where it has none. */
 fn spHistoryKept(h:SpHistory)->vec4f{
  var codes=h.codes;
@@ -193,5 +193,5 @@ fn spReproject(pixel:vec2u,P:vec3f,N:vec3f,foliage:bool,noise:f32)->SpHistory{
  }
  return out;
 }
-` + SP_HISTORY_KEPT_WGSL,
+` + SP_HISTORY_KEPT_TEXT,
   )

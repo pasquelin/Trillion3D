@@ -245,8 +245,12 @@ const atlasPipes = oncePerDevice((device: GPUDevice) =>
       const tiers = casterTiers(device, rasterModule, rasterLayout)
       return { raster1, tiers, ...copyInPipes(device, layout) }
     },
+    // Keyed by the two modules' texts, side by side: a key, never one shader.
     ({ layout, held }) =>
-      `${vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held))}\n${vsmAtlasCopyInWgsl(layout)}`,
+      [
+        vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+        vsmAtlasCopyInWgsl(layout),
+      ].join('\n'),
   ),
 )
 

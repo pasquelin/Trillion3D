@@ -327,7 +327,7 @@ const updateWeightsText = ({ p }: UpdateText) => {
  *  and held within the largest small float, in the precision `p`'s type: rounded and cut in 32 bits
  *  (`ditherIntoFloat`), so the store — and a 16-bit program's conversion before it — takes a value
  *  it holds as it is, and no rounding is left to the device. */
-export const historyColorWgsl = (
+export const historyColorText = (
   c: string,
   e: string,
   historyFormat: GPUTextureFormat,
@@ -336,7 +336,7 @@ export const historyColorWgsl = (
   `${V3}(clamp(${ditherIntoFloat(c, e, historyFormat)},vec3f(0.0),vec3f(${wgslF32(Math.min(MAX_10_BIT_FLOAT, HALF_MAX))})))`
 
 /** The kernel, the history held to its box, the validity, and the blend rounded stochastically
- *  into the history's format as every device stores it (`historyColorWgsl`): in 16 bits, the blend's
+ *  into the history's format as every device stores it (`historyColorText`): in 16 bits, the blend's
  *  colour is made again in 32 bits from its two weights, which are 32-bit already. The rounding draws
  *  by the pixel and the image's draw index (`view.draws.x`, `guideDrawOf`), as the shading history's
  *  does (`keptGuide`, `guideWgsl.ts`): a pixel that met its draws again every eight images (the
@@ -371,7 +371,7 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  // @cut blend keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  // One draw a pixel and an image, by the image's draw index as the shading history draws (\`keptGuide\`).
  let random=frameRandom(hp,view.draws.x).x;
- color=${V4}(${historyColorWgsl(colour, 'random', historyFormat, p)},color.a);
+ color=${V4}(${historyColorText(colour, 'random', historyFormat, p)},color.a);
  // @cut dither keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
