@@ -506,13 +506,19 @@ fn temporalBlend(kept:vec3f,now:vec3f,share:f32,rough:f32)->vec3f{
  *  its texel holds as the last image left it, for the next image that resolves one there to read whole: its own point drawn at that
  *  texel's centre in the last image, within \`REFLECTION_STILL_READ\`, the change of jitter taken out, its surface moved by nothing of its
  *  own (the front surface has no vector to tell it: only where its layer moves by nothing of its own, \`frontStillAt\`). None
- *  elsewhere, nor where no history is read. Such a pixel lost the glass's history at every image the jitter moved it onto the frame, and read it back young. */
+ *  elsewhere, nor where no history is read. Such a pixel lost the glass's history at every image the jitter moved it onto the frame, and read it back young.
+ *  The front surface hands it on so too where it reflects nothing at the pixel this image — none of it there: the jitter put the pixel on
+ *  a tower's mullion beside the pane it showed the image before —, its place told by the opaque surface's point there, the front layer
+ *  holding none: a pixel on a mullion's edge, on the pane one image in two, read its history back from none at every image it came back
+ *  to the pane, never past a count of one or two, under a camera that stood. The last pass reads no history of a pixel with no surface's
+ *  normal (\`bilateralTop\`). */
 fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
  let none=vec4u(0u);
- if(reflectionView.traced.x==0u||!reflectionDone(REFLECTION_TEMPORAL)||!surfaceReflects(surfaceFlagsAt(coord))){return none;}
- if(layer==0u){if(hasOwnMotion(temporalVectorsAt(coord).r)){return none;}}
+ if(reflectionView.traced.x==0u||!reflectionDone(REFLECTION_TEMPORAL)){return none;}
+ let reflects=surfaceReflects(surfaceFlagsAt(coord));
+ if(layer==0u){if(!reflects||hasOwnMotion(temporalVectorsAt(coord).r)){return none;}}
  else if(!frontStillAt(coord)){return none;}
- let camera=reflectionView.radianceViewProj*vec4f(surfacePointAt(layer,coord),1.0);
+ let camera=reflectionView.radianceViewProj*vec4f(surfacePointAt(select(0u,layer,reflects),coord),1.0);
  if(!(camera.w>0.0)){return none;}
  let at=ndcToPixel(stillPast(camera),reflectionView.radiance.xy)-vec2f(0.5);
  if(any(abs(at-vec2f(coord))>=vec2f(REFLECTION_STILL_READ))){return none;}

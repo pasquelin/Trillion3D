@@ -298,10 +298,14 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
   if(any(tap<vec2i(0))||any(tap>=size)){continue;}
   let n=textureLoad(bilateralIn,tap,0);
   if(!historyValid(n)){continue;}
+  // A neighbour with no surface's normal holds no surface of the pixel's: the front surface absent there this image, its history handed
+  // on for the next image (\`temporalHeld\`), its depth none.
+  let normal=surfaceNormalAt(tap).xyz;
+  if(!(dot(normal,normal)>0.0)){continue;}
   // Depth and normal: the neighbour's distance from the pixel's plane over the pixel's depth, and the angle between the two normals
   // over the lobe's half angle (\`edgeWeight\`).
   let off=abs(dot(surfacePointAt(layer,tap)-own.P,own.N))/depth;
-  let angle=fastAcos(saturate(dot(own.N,normalize(surfaceNormalAt(tap).xyz))));
+  let angle=fastAcos(saturate(dot(own.N,normalize(normal))));
   let across=1.0-saturate(angle/halfAngle);
   let theirs=reflectionDenoised(texelRadiance(n.xy));
   // Luminance weight: a neighbour as far from the pixel as its own spread weighs half, whole as the history is young, where the
