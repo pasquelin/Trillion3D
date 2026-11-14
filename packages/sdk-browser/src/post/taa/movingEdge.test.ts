@@ -114,7 +114,7 @@ function image(motion: Motion, apart: number) {
     historyOut: next.color,
     validityOut: next.validity,
     viewOut: texture(() => [0, 0, 0, 0]),
-    reprojected: texture((x) => [word(motion.edge(x)), 0, 0, 0]),
+    sceneWordAt: (p: number[]) => word(motion.edge(Math.min(Math.max(p[0], 0), SIDE - 1))),
     vectors: { load: (p: number[]) => [vectors[Math.min(Math.max(p[0], 0), SIDE - 1)], 0, 0, 0] },
     sceneColorAt: (p: number[]) => [...NOW(Math.min(Math.max(p[0], 0), SIDE - 1))],
     analysisAt: () => [1, 0, 0, 0],

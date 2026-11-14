@@ -13,6 +13,7 @@ import {
   quantizationErrorsOf,
   sceneColorWgsl,
   SCENE_COLOR_WORDS,
+  SCENE_TEXEL_WORDS,
 } from './colorSpaceWgsl.ts'
 import { LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
 import { LUMA_601_WGSL } from './luma601Wgsl.ts'
@@ -125,10 +126,10 @@ const lumaStoreText = (form: StorageForm) =>
   atomicOr(&lumaOut[at>>2u],(pack4x8unorm(vec4f(luma/(0.5+luma),0.0,0.0,0.0))&0xffu)<<shift);`
 
 /** The scene colour the history update reads, held below the largest scene colour and the largest
- *  small float, rounded stochastically to the history's colour format `colorFormat`; and, where the
- *  level runs the spatial anti-aliaser (view.quality.y), its LDR luma, which the anti-aliaser
- *  browses: a texel of an 8-bit texture, or a byte of a word others share — an atomic clears it,
- *  another sets it. */
+ *  small float, rounded stochastically to the history's colour format `colorFormat`, and the
+ *  texel's reprojection word `word` beside it (`SCENE_TEXEL_WORDS`); and, where the level runs the
+ *  spatial anti-aliaser (view.quality.y), its LDR luma, which the anti-aliaser browses: a texel of
+ *  an 8-bit texture, or a byte of a word others share — an atomic clears it, another sets it. */
 const scenePackText = (
   colorFormat: GPUTextureFormat,
   lumaForm: StorageForm,
@@ -137,7 +138,8 @@ const scenePackText = (
  let at=u32(p.y)*u32(view.analysisGrid.x)+u32(p.x);
  let dithered=ditherFloat(scene,frameRandom(p,u32(view.jitter.w)).x,${quantizationErrorsOf(colorFormat)});
  let packed=packSceneColor(vec4f(dithered,image.a));
- for(var k=0u;k<${SCENE_COLOR_WORDS}u;k++){sceneColorOut[at*${SCENE_COLOR_WORDS}u+k]=packed[k];}
+ for(var k=0u;k<${SCENE_COLOR_WORDS}u;k++){sceneColorOut[at*${SCENE_TEXEL_WORDS}u+k]=packed[k];}
+ sceneColorOut[at*${SCENE_TEXEL_WORDS}u+${SCENE_COLOR_WORDS}u]=word;
  if(view.quality.y>0.0){
   let luma=luma601(scene);
 ${lumaStoreText(lumaForm)}
@@ -193,7 +195,8 @@ const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageFor
   let uv=ndcToPixel(prevScreen,view.prevRender.xy)*view.analysisGrid.zw;
   coverage=measureByte(textureLoad(prevThin,clampToExtent(vec2i(floor(uv*view.analysisGrid.xy)),vec2i(view.analysisGrid.xy)),0).r);
  }
- textureStore(reprojectedOut,p,vec4u(bits|(u32(round(edge*255.0))<<8u)|((coverage&0xffu)<<16u),0u,0u,0u));
+ let word=bits|(u32(round(edge*255.0))<<8u)|((coverage&0xffu)<<16u);
+ textureStore(reprojectedOut,p,vec4u(word,0u,0u,0u));
  let vector=select(v,screenVelocity(parallax.velocity),filled);
  textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(vector),0u,0u,0u));
  // A hole-filled texel has no jacobian: the occluder's velocity is all it knows; nor has one that
@@ -231,7 +234,8 @@ ${scenePackText(colorFormat, lumaForm)}
  *   from (`resurrectionPoint`) lies off that frame's screen, a bit of the word.
  * - the image's colour, written for the passes after the shading analysis (`scenePackText`): the scene
  *   colour into a buffer of its words in the history's colour format `colorFormat`
- *   (`sceneColorWgsl`), which the history update reads, and, where the level runs the spatial
+ *   (`sceneColorWgsl`), the texel's word beside them (`SCENE_TEXEL_WORDS`), which the history update
+ *   reads, and, where the level runs the spatial
  *   anti-aliaser, its LDR luma, which the anti-aliaser browses: a texel of an `r8unorm` texture
  *   (`lumaForm`), else a byte a texel of a buffer (`LDR_LUMA.words`) — four texels of a row share a
  *   word, and the texels of one word may be two workgroups': each texel clears its byte and sets it,

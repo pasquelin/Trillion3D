@@ -95,7 +95,7 @@ function runImage(program: string, shown: number, past: Frame, next: Frame, view
     historyOut: next.color,
     validityOut: next.validity,
     viewOut: view,
-    reprojected: texture([0, 0, 0, 0]),
+    sceneWordAt: () => 0,
     vectors: { load: () => [vector, 0, 0, 0] },
     sceneColorAt: () => [...COLOUR],
     analysisAt: () => [...WORDS],
@@ -177,7 +177,7 @@ test("the beauty's program is the viewed one but the view's own lines, token for
 })
 
 /** What the update's group names of the analysis: none of the kit's, not checked. */
-const ANALYSIS_VIEWS = ['sceneColor', 'vectors', 'rejection', 'reprojected', 'antiAliasing']
+const ANALYSIS_VIEWS = ['sceneColor', 'vectors', 'rejection', 'antiAliasing']
 
 test("the beauty's group is the one it was; a shown view's binds the view's target, which the composition reads, counted in the frames' bytes and given back with them", async () => {
   const gpu = fakeDevice()
