@@ -57,7 +57,7 @@ import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 import { askedUnder } from '../../geometry/dag/asking.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
-import { forgetLandingAsk, joiningOf } from './classMoves.ts'
+import { forgetLandingAsk, joiningOf, sourcePrimitive } from './classMoves.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -151,13 +151,12 @@ export async function addWebgpuPlacements(
   source: DrawSource,
   primitive: Primitive,
 ): Promise<string | undefined> {
-  const { gpu, setup, context } = rt
+  const { gpu, context } = rt
   if (shut(rt) || !gpu.device) return CLOSED
   if (!source.rows) return NO_ROWS
   // The primitive the session holds under the source's ranks is the one the source draws: the
   // manifest's entry shares its pages. One it does not hold joins the manifest.
-  const ranks = { meshes: source.mesh, primitives: source.primitives }
-  const held = setup.collector.primitiveOf(ranks)
+  const held = sourcePrimitive(rt, source)
   if (held && held.pages !== primitive.pages)
     return 'a primitive of the same ranks drawn from other pages'
   const blend = pagesBlend(primitive, sourceSurface(source)) && blendRefusal(rt)

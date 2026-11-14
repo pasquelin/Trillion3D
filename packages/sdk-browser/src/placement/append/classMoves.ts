@@ -48,13 +48,15 @@ export function classMovesOf(rt: WebgpuPagesRuntime) {
 /** The moves `rt` has in flight, none for a session no material moved. */
 export const pendingClassMoves = (rt: WebgpuPagesRuntime) => moves.get(rt)
 
+/** The primitive the session holds under `source`'s ranks in its manifest — the one its pages are
+ *  collected from —, none where it holds none yet. */
+export const sourcePrimitive = (rt: WebgpuPagesRuntime, source: DrawSource) =>
+  rt.setup.collector.primitiveOf({ meshes: source.mesh, primitives: source.primitives })
+
 /** The class `source` asks now: blended where its primitive or the surface it wears draws so
  *  (`pagesBlend`); none for a source whose primitive the session does not hold. */
 export function wantOf(rt: WebgpuPagesRuntime, source: DrawSource): ClassWant | undefined {
-  const primitive = rt.setup.collector.primitiveOf({
-    meshes: source.mesh,
-    primitives: source.primitives,
-  })
+  const primitive = sourcePrimitive(rt, source)
   if (!primitive) return undefined
   const surface = sourceSurface(source)
   return { blend: pagesBlend(primitive, surface), surface }
