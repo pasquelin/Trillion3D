@@ -99,7 +99,7 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
 }
 
 /** The records of `roots`, let go for good, let go of their pages' bytes, as a released source's
- *  do, and leave the catalogue (`leaveCatalogue`): each packed page of theirs is named to the
+ *  do, and of the surface their roots wore, and leave the catalogue (`leaveCatalogue`): each packed page of theirs is named to the
  *  cluster residency, which lets their cluster records go and the classes they wore with them
  *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
  *  wore, once each — the pages themselves stay where another source reads them
@@ -109,6 +109,9 @@ function letGoForGood(rt: WebgpuPagesRuntime, roots: readonly Ranked[]) {
     records: PageRec[] = []
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
+    // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), as
+    // its records' do — its rank stays, the tables a rank names only grow.
+    root.worn = undefined
     for (let offset = 0; offset < root.pages.length; offset++) {
       const rec = root.pages[offset]
       rec.array = undefined
