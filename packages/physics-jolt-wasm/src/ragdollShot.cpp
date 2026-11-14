@@ -116,20 +116,6 @@ float spinOf(const Rig &rig, Vec3 point, Vec3 impulse, Vec3 up) {
   return inertia > 1e-6f ? (point - r.own).Cross(impulse).Dot(up) / inertia : 0.0f;
 }
 
-/// Makes simulated at once the parts of `rig` its drive lets go of — every one limp, those the
-/// animation does not move active —, as the next step would (`applyDrive`): the bullet moves them
-/// though the drive came in the same commands. Each is woken; with `all`, every part is — the
-/// shot's reactions drive the whole body from this step on.
-void freeParts(Rig &rig, bool all) {
-  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
-  EActivation wake = all ? EActivation::DontActivate : EActivation::Activate;
-  for (size_t i = 0; i < rig.parts.size(); ++i)
-    if ((rig.mode == RAGDOLL_LIMP || !rig.parts[i].kinematic) && rig.parts[i].motion != EMotionType::Dynamic)
-      bodies.SetMotionType(ids[i], rig.parts[i].motion = EMotionType::Dynamic, wake);
-  if (all) bodies.ActivateBodies(ids.data(), int(ids.size()));
-}
-
 /// Whether the RAGDOLL_SHOT at `w` asks the body a reaction: a strength over 0, or arms that go to
 /// the wound, brace or circle.
 bool asksReaction(const uint32_t *w) {
@@ -432,8 +418,8 @@ void takeShot(Rig &rig, const uint32_t *w) {
   int struck = int(std::min(w[2], uint32_t(rig.parts.size() - 1)));
   Vec3 point = vec3(w + 3), impulse = vec3(w + 6), up = upward();
   // Shot where the animation moves it, or asleep — let go of by the level of detail —, it takes
-  // nothing: the page lets go of it first. What its drive asks decides, though its bodies take
-  // their motion at the next step.
+  // nothing: the page lets go of it first. What its drive asks decides — its parts it lets go of
+  // simulated from its command on (`freeParts`).
   bool simulated = rig.mode == RAGDOLL_LIMP || (rig.mode == RAGDOLL_ACTIVE && !rig.parts[struck].kinematic);
   if (impulse.IsNearZero(1e-12f) || !simulated) return;
   // A part torn off is the body's no more (`ragdollTear.cpp`): a bullet in it pushes it alone.
