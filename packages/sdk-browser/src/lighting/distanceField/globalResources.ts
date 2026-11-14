@@ -13,7 +13,7 @@ import {
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
-import { ARGS_WORDS, CLIP_BLOCK_BYTES, CONTROL } from './clipmapBlock.ts'
+import { ARGS_WORDS, CLIP_BLOCK_BYTES, CONTROL, LISTED } from './clipmapBlock.ts'
 import { clipmapSizes } from './clipmapUniforms.ts'
 import { OBJECT_COUNTS } from './cullWgsl.ts'
 import { MIP_BLOCK_BYTES } from './mipWgsl.ts'
@@ -179,7 +179,14 @@ function updateListsOf(
         GPUBufferUsage.INDIRECT,
       ),
     ),
-    tiles: keep(storage(device, 'Trillion3D global distance field tiles', MAX * sizes.tiles * 4)),
+    // The lists' counts (`LISTED`), then the lists every clipmap of a pass shares.
+    tiles: keep(
+      storage(
+        device,
+        'Trillion3D global distance field tiles',
+        (LISTED.words + MAX * sizes.tiles) * 4,
+      ),
+    ),
     cull: keep(
       storage(device, 'Trillion3D global distance field culling grids', MAX * sizes.cull * 4),
     ),

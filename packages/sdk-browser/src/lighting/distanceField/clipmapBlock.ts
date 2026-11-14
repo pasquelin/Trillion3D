@@ -89,6 +89,13 @@ export const CONTROL = {
   words: 6 + MAX,
 } as const
 
+/** The words at the head of the tiles buffer, before the lists: the count of each list a pass's
+ *  clipmaps share, which the arguments' setup copies from the control words. An indirect dispatch of
+ *  more workgroups than a row holds (65,535) runs whole rows, past its list's end, where the words
+ *  are an earlier pass's tiles: each stage that reads a list stops at its count
+ *  (`clipmapCommonWgsl.ts`, `gdfListedGroup`). */
+export const LISTED = { pages: 0, cells: 1, composed: 2, words: 4 } as const
+
 /** Where a pass's dispatch arguments lie in the argument buffer, three words each, every clipmap of
  *  the pass in one dispatch: the page tiles, the culling cells, the composition (a group an eighth
  *  of a page), the return of the free pages, and the coverage and object grid of the pages composed

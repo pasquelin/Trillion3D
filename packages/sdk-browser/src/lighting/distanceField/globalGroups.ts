@@ -120,7 +120,8 @@ function cacheGroups(
 }
 
 /** The groups of the list passes: each binds, as its arguments, a buffer that none of its dispatches
- *  is made by — the arguments of the updates, those of the return, a buffer unused. */
+ *  is made by — the arguments of the updates, those of the return, a buffer unused —, and the tiles,
+ *  whose lists' counts the arguments' setup writes at their head. */
 function listGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalResources) {
   const clip = { buffer: res.blocks, size: CLIP_BLOCKS_BYTES }
   const make = (args: GPUBuffer, label: string) =>
@@ -132,6 +133,7 @@ function listGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalRe
         { binding: 1, resource: wholeBuffer(res.control) },
         { binding: 2, resource: wholeBuffer(res.lists) },
         { binding: 3, resource: wholeBuffer(args) },
+        { binding: 4, resource: wholeBuffer(res.tiles) },
       ],
     })
   return {

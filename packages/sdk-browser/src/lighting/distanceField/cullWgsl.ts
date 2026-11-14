@@ -1,5 +1,6 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
@@ -98,6 +99,19 @@ fn loadPackedClipmap(rank:u32)->PackedClipmap{
   [meshFieldWgsl(0), squaredDistanceBetweenBoxes, FLAT_INDEX_WGSL],
 )
 
+/** The cell of the culling grid and the rank of its clipmap that workgroup `group` of the tiles'
+ *  dispatch takes: the grids of the pass's clipmaps, `cells` a side, one above the other along the
+ *  third axis. */
+export const CELL_OF_GROUP_WGSL = wgslBlock(
+  'CELL_OF_GROUP_WGSL',
+  [],
+  `
+fn gdfCellOfGroup(group:vec3u,cells:u32)->vec4u{
+ let rank=group.z/cells;
+ return vec4u(group.xy,group.z-rank*cells,rank);
+}`,
+)
+
 /** `buildGridTiles`, in group 0. */
 export const GRID_TILES_SHADER = wgslProgram(
   `${CONSTANTS}
@@ -121,10 +135,10 @@ fn boundExtent(b:u32)->vec3f{return updateBounds[(clip.boundsBase+b)*2u+1u].xyz;
 fn boundRadiusSq(b:u32)->f32{return select(0.0,clip.influenceRadiusSq,boundBox(b).w>0.0);}
 @compute @workgroup_size(4,4,4) fn ${CULL_ENTRIES.tiles}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
  // The pass's clipmaps one above the other: the cell's clipmap, then the cell and the page in it.
- let cells=clips[0].cullGrid.z;
- let rank=group.z/cells;
+ let taken=gdfCellOfGroup(group,clips[0].cullGrid.z);
+ let rank=taken.w;
  clip=clips[rank];
- let cell=vec3u(group.xy,group.z-rank*cells);
+ let cell=taken.xyz;
  let page=cell*CULL_FACTOR+local;
  let thread=local.x+(local.y+local.z*4u)*4u;
  if(thread==0u){
@@ -166,7 +180,7 @@ fn boundRadiusSq(b:u32)->f32{return select(0.0,clip.influenceRadiusSq,boundBox(b
   tiles[clip.tiles.x+at]=packRankTile(page,rank);
  }
 }`,
-  [clipmapCommonWgsl(0, 0), squaredDistanceBetweenBoxes],
+  [clipmapCommonWgsl(0, 0), squaredDistanceBetweenBoxes, CELL_OF_GROUP_WGSL],
 )
 
 /** `cullObjectsToGrid`: the scene in group 0, the pass's own bindings in group 1. */
@@ -178,6 +192,7 @@ export const CULL_GRID_SHADER = wgslProgram(
 @group(1) @binding(4) var<storage,read_write> cullGrid:array<u32>;
 var<workgroup> cellCount:atomic<u32>;
 var<workgroup> cellStart:u32;
+var<workgroup> listedCells:u32;
 fn objectInCell(object:u32,cellCentre:vec3f)->bool{
  let bounds=loadDfObjectBounds(object);
  let centre=dfToTranslated(bounds.center,DfVec3(clip.translationHigh,clip.translationLow));
@@ -185,6 +200,8 @@ fn objectInCell(object:u32,cellCentre:vec3f)->bool{
 }
 @compute @workgroup_size(256) fn ${CULL_ENTRIES.grid}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=local.x;
+ if(thread==0u){listedCells=tiles[GDF_LISTED_CELLS];}
+ if(!gdfListedGroup(group,n,1u,workgroupUniformLoad(&listedCells))){return;}
  let cell=takeTile(tiles[clips[0].tiles.z+group.x+group.y*n.x]);
  let linear=(cell.z*clip.cullGrid.y+cell.y)*clip.cullGrid.x+cell.x;
  if(thread==0u){atomicStore(&cellCount,0u);}

@@ -102,7 +102,9 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
   range, a byte over twice the range; under a movable page, the nearer of it and the static page).
   Each stage is one dispatch for every clipmap the pass updates: the pass binds their blocks as one
   array, their tiles share one list, each naming its clipmap (`clipmapCommonWgsl.ts`, `takeTile`),
-  and a mip step stacks every clipmap's box along its third axis (`mipRows`).
+  and a mip step stacks every clipmap's box along its third axis (`mipRows`). A list's dispatch
+  runs in whole rows of 65,535 workgroups, so a stage that reads it stops at its count, written at
+  the head of the tiles (`LISTED`, `gdfListedGroup`): past it lie words an earlier pass left.
   - A clipmap follows the camera at its turn (`updateFrequency`: the slab its step uncovered); the
     regions placements named are composited at once in every clipmap they reach, where it stands,
     whatever its turn (`planHeld`), so a ray leaving a moving placement never meets the place it

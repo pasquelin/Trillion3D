@@ -72,6 +72,7 @@ export const ALLOCATE_SHADER = wgslProgram(
 @group(1) @binding(6) var<storage,read_write> lists:array<u32>;
 @group(1) @binding(7) var<storage,read> cullGrid:array<u32>;
 var<workgroup> minDistances:array<f32,64>;
+var<workgroup> listedTiles:u32;
 fn nearestSurface(grid:vec3u,thread:u32)->f32{
  let translation=DfVec3(clip.translationHigh,clip.translationLow);
  let centre=vec3f(grid)*clip.pageToPageScale+clip.pageToPageBias;
@@ -99,6 +100,8 @@ fn takeFreePage()->u32{
 }
 @compute @workgroup_size(${LANES}) fn ${ALLOCATE_ENTRIES.allocate}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=local.x;
+ if(thread==0u){listedTiles=tiles[GDF_LISTED_PAGES];}
+ if(!gdfListedGroup(group,n,1u,workgroupUniformLoad(&listedTiles))){return;}
  let grid=takeTile(tiles[clips[0].tiles.x+group.x+group.y*n.x]);
  minDistances[thread]=nearestSurface(grid,thread);
  workgroupBarrier();
@@ -140,6 +143,7 @@ export const LISTS_SHADER = wgslProgram(
 @group(0) @binding(1) var<storage,read_write> control:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read_write> lists:array<u32>;
 @group(0) @binding(3) var<storage,read_write> args:array<u32>;
+@group(0) @binding(4) var<storage,read_write> tiles:array<u32>;
 fn writeArgs(at:u32,groups:u32){
  let grid=groupGrid(groups);
  writeIndirectArgs(at,grid.x,grid.y,1u);
@@ -151,11 +155,16 @@ fn writeArgs(at:u32,groups:u32){
  if(index==0u){atomicStore(&control[GDF_FREE_ALLOCATOR],pages);}
 }
 @compute @workgroup_size(1) fn ${ALLOCATE_ENTRIES.updateArgs}(){
- writeArgs(ARGS_PAGES,atomicLoad(&control[GDF_PAGE_TILES]));
- writeArgs(ARGS_CELLS,atomicLoad(&control[GDF_CELL_TILES]));
+ let pages=atomicLoad(&control[GDF_PAGE_TILES]);
+ let cells=atomicLoad(&control[GDF_CELL_TILES]);
+ tiles[GDF_LISTED_PAGES]=pages;
+ tiles[GDF_LISTED_CELLS]=cells;
+ writeArgs(ARGS_PAGES,pages);
+ writeArgs(ARGS_CELLS,cells);
 }
 @compute @workgroup_size(1) fn ${ALLOCATE_ENTRIES.composeArgs}(){
  let composed=atomicLoad(&control[GDF_COMPOSED_TILES]);
+ tiles[GDF_LISTED_COMPOSED]=composed;
  writeArgs(ARGS_COMPOSE,composed*GDF_PAGE_GROUPS);
  writeArgs(ARGS_PER_PAGE,composed);
 }
