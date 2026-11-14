@@ -19,13 +19,14 @@ const FRONT_LIT: GPUTextureFormat[] = [
 const STAGES = `@vertex fn vs()->@builtin(position) vec4f{return vec4f(0.0);}
 @fragment fn fs(){}`
 
-/** A render pipeline of `code` on `device`, its fragment stage writing `formats`, `extra` beside. */
-function render(
-  device: GPUDevice,
-  formats: GPUTextureFormat[],
-  extra: Partial<GPURenderPipelineDescriptor> = {},
-  code = STAGES,
-) {
+/** What a test sets of a render pipeline: any member, and any part of its vertex stage. */
+type Extra = Partial<Omit<GPURenderPipelineDescriptor, 'vertex'>> & {
+  vertex?: Partial<GPUVertexState>
+}
+
+/** A render pipeline of `code` on `device`, its fragment stage writing `formats`, `extra` beside —
+ *  its vertex stage the module's `vs` under what `extra` sets of it. */
+function render(device: GPUDevice, formats: GPUTextureFormat[], extra: Extra = {}, code = STAGES) {
   const module = device.createShaderModule({ code })
   const { vertex, ...rest } = extra
   return device.createRenderPipeline({
@@ -105,7 +106,7 @@ test('a pipeline reads eight vertex buffers, sixteen attributes, strides of 2048
           arrayStride,
           attributes: k === 0 ? Array.from({ length: attributes }, (_, a) => attribute(a)) : [],
         })),
-      } as GPUVertexState,
+      },
     })
   assertRefused(() => buffers(9), /the vertex buffers \(9\) exceeds the maximum \(8/)
   buffers(8)
