@@ -1,7 +1,8 @@
 /**
  * THE PUBLICATION AT A COMPACTION OF THE SESSION'S RANKS (`../../../placement/ranks/rankMap.ts`),
  * between two images, while the old ranks and bases still stand. Every view's differences first let
- * the pages of the roots let go leave, as any page leaves a cut: the asked ones through the closure,
+ * the pages of the roots let go leave — the main view's, a persistent one's, a capture's under way —,
+ * as any page leaves a cut: the asked ones through the closure,
  * the sets and the pending pages (`publishCut`), the drawn ones through the sets — no count is left
  * on a page of none. Then the closure, the pending pages, the differences — the lists they write
  * their records and packed ranks into, every view's `desired` and a persistent view's `shown`, with
@@ -37,7 +38,9 @@ function leaveLetGo(p: Publication, cut: ViewCut, r: Renumbering) {
 /** The publication follows `map` (see the module's note). */
 export function renumberPublication(p: Publication, map: RankMap) {
   const { views } = p.rt
-  const cuts = [views.main, ...views.persistent].flatMap(({ cut }) => (cut ? [cut] : []))
+  // The drawn view's too: a capture's, which is neither the main one nor a persistent one.
+  const drawn = new Set([views.main, ...views.persistent, views.active]),
+    cuts = [...drawn].flatMap(({ cut }) => (cut ? [cut] : []))
   for (const cut of cuts) leaveLetGo(p, cut, map.packed)
   p.closure.renumber(map)
   p.cutPending.renumber(map.packed)
