@@ -24,21 +24,22 @@ const near = (ms: number | null, expected: number) => Math.abs(ms! - expected) <
 
 /** A control of the page's `option` on the 2880×1800 buffer, the controller governing or not;
  *  its refresh measured on a second of light images at 120 Hz. Then the device's frames: `ms` of
- *  GPU at the default fraction, times `sway(frame)`, the square of the scale's ratio to it, beside
- *  `beside` ms of work outside the images, which the control is told five times. */
+ *  GPU at the default fraction, times `sway(frame)`, the scale's ratio to it to the `power` — 2,
+ *  its area, unless said —, beside `beside` ms of work outside the images, which the control is
+ *  told five times. */
 function page(option?: RenderScale, governs = true) {
   const control = createScaleControl(option, undefined, governs),
-    scene = { ms: 2, beside: 0, sway: (_: number) => 1 },
+    scene = { ms: 2, beside: 0, sway: (_: number) => 1, power: 2 },
     clock = { now: 0, frame: 0 }
   control.fit(WIDTH, HEIGHT)
   const device = {
-    gpu: (s: number, f: number) => scene.ms * scene.sway(f) * (s / MAX) ** 2,
+    gpu: (s: number, f: number) => scene.ms * scene.sway(f) * (s / MAX) ** scene.power,
     other: () => scene.beside,
   }
   simulate(control, 120, device, clock)
   /** `frames` frames: each frame's scale and refreshes, and when it began, ms after the first. */
-  const play = (frames: number, ms: number, beside: number, sway = (_: number) => 1) => {
-    Object.assign(scene, { ms, beside, sway })
+  const play = (frames: number, ms: number, beside: number, sway = (_: number) => 1, power = 2) => {
+    Object.assign(scene, { ms, beside, sway, power })
     for (let k = 0; k < 5; k++) control.between(beside)
     const from = clock.now,
       run = simulate(control, frames, device, clock)
@@ -82,6 +83,25 @@ test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; one step of three
   assert.equal(control.wanted(), rungOf(3))
   assert.equal(control.guarding, true)
   assert.ok(near(control.budgetMs, 4 * HZ120), `the budget four refreshes: ${control.budgetMs}`)
+})
+
+test('a cost that falls as the scale, not its area, steps twice — the second on the times since the first and the power they read — and holds there, never at the floor', () => {
+  const { control, play } = page()
+  // 28 ms at the default fraction beside 6.9, falling as the scale: the area's power takes two
+  // sixteenths down, read 21.4 ms, drawn 24.5 — past the 23.6-ms target. Five times since that step
+  // and the last before it read the power 1: one sixteenth more draws 22.75, and holds. Read over
+  // the whole ring, the light scene's 2 ms at the fraction in it, the power read 0 — every rung the
+  // same cost — and the guard stepped to its floor.
+  const run = play(400, 28, 6.9, () => 1, 1),
+    steps = stepsOf(run.scales)
+  assert.deepEqual(
+    steps.map((i) => run.scales[i]),
+    [rungOf(2), rungOf(3)],
+    `steps at ${steps}: ${steps.map((i) => run.scales[i] / MAX)}`,
+  )
+  assert.ok(steps[1] - steps[0] >= 5, `the second ${steps[1] - steps[0]} images after the first`)
+  assert.equal(control.wanted(), rungOf(3))
+  assert.deepEqual(new Set(run.shown.slice(steps[0])), new Set([4]), '30 a second from the first')
 })
 
 test('a scene grown lighter gets the default fraction back in one step, four seconds after it left room', () => {
