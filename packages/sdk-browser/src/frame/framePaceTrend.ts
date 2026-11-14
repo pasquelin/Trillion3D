@@ -6,9 +6,9 @@ import { CAPACITY, gpuOf, SURE, timeOf, type Reading, type Ring } from './frameP
  *  read a fall instead; and the longest time between two costs filed, ms. */
 export type Trend = { slope: number; falls: boolean; every: number }
 
-/** What a row of `sums` holds of the costs from one to the newest, the costliest left out: their
- *  count, their times and their GPU times (as `trendOf` reads them), the squares of each and their
- *  products. */
+/** What a row of `sums` holds of the costs from one to the newest, the costliest and the cheapest
+ *  left out: their count, their times and their GPU times (as `trendOf` reads them), the squares of
+ *  each and their products. */
 const COUNT = 0,
   T = 1,
   Y = 2,
@@ -26,7 +26,8 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
 
 /**
  * The rise of the ring's GPU times, into `trend`, where four costs are filed at least, the
- * costliest left out (one spike reads no rise), read from where it began. Three fits are weighed:
+ * costliest and the cheapest left out (one spike reads no rise, nor one dip the costs that follow
+ * it), read from where it began; two costs left read none. Three fits are weighed:
  * the least-squares line through them all; costs that held then rose — their mean before a cost
  * and a line from it on, the cost from the fourth oldest to the fourth newest —; and costs that
  * held then held at another level — their mean before a cost and their mean from it on, to the
@@ -45,15 +46,19 @@ export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
   if (n < 4) return
   let top = 0,
+    bottom = 0,
     every = 0
   for (let j = 1; j < n; j++) {
     if (gpuOf(costs, j) > gpuOf(costs, top)) top = j
+    if (gpuOf(costs, j) < gpuOf(costs, bottom)) bottom = j
     every = Math.max(every, timeOf(costs, j) - timeOf(costs, j - 1))
   }
-  // GPU times from the lower of the newest two (one of them is no spike): costs equal but the
-  // costliest, left out, sum to none — read as they are, their sums would cancel to a rounding
-  // whose residual, clamped at 0, leaves a slope of that rounding with no error to pass.
-  fill(costs, top, Math.min(gpuOf(costs, n - 1), gpuOf(costs, n - 2)))
+  // GPU times from the newest cost left in: costs equal but the two left out sum to none — read as
+  // they are, their sums would cancel to a rounding whose residual, clamped at 0, leaves a slope of
+  // that rounding with no error to pass.
+  let base = n - 1
+  while (base === top || base === bottom) base--
+  fill(costs, top, bottom, gpuOf(costs, base))
   const m = sums[COUNT],
     { slope, spread, residual } = line(0)
   let from = 0,
@@ -68,8 +73,9 @@ export function trendOf(costs: Ring, trend: Trend) {
       from = k
     }
   }
+  // Two costs left: no spread about their line to weigh its slope by, none read.
   let rise = slope,
-    error = Math.sqrt(residual / (m - 2) / spread)
+    error = m > 2 ? Math.sqrt(residual / (m - 2) / spread) : Infinity
   if (from > 0 && Math.min(residual, step) - least > SURE * SURE * (least / (m - 4))) {
     const after = line(from)
     rise = after.slope
@@ -81,15 +87,15 @@ export function trendOf(costs: Ring, trend: Trend) {
 }
 
 /** `sums` of the ring's costs, in one pass from the newest: their times from the newest, their GPU
- *  times from `base`, the `top`-th left out. */
-function fill(costs: Ring, top: number, base: number) {
+ *  times from `base`, the `top`-th and the `bottom`-th left out. */
+function fill(costs: Ring, top: number, bottom: number, base: number) {
   const n = costs.count,
     newest = timeOf(costs, n - 1)
   sums.fill(0, n * MOMENTS, (n + 1) * MOMENTS)
   for (let j = n - 1; j >= 0; j--) {
     const s = j * MOMENTS,
       next = s + MOMENTS
-    if (j === top) {
+    if (j === top || j === bottom) {
       sums.copyWithin(s, next, next + MOMENTS)
       continue
     }

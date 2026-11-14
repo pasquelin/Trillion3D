@@ -1,8 +1,8 @@
 // The rise the pace reads of its costs (`framePaceTrend.ts` `trendOf`): none on costs that hold,
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
-// no rise —, none on a slope a spread hides, the slope of costs that rise, the slope of a rise
-// that begins after costs that held, read from where it began, no such slope at a step, and a
-// fall where they fall.
+// no rise —, none about one costlier or one cheaper among them, none on a slope a spread hides,
+// the slope of costs that rise, the slope of a rise that begins after costs that held, read from
+// where it began, no such slope at a step, and a fall where they fall.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRing, push, slide } from './framePaceWindow.ts'
@@ -35,6 +35,22 @@ test('costs that hold read no rise nor fall, one costlier among them left out wh
             rises.push(`${cost} ms, ${count} every ${every.toFixed(2)}: ${slope}, falls ${falls}`)
         }
   assert.deepEqual(rises, [], `${rises.length} rises read:\n${rises.slice(0, 8).join('\n')}`)
+})
+
+test('costs that hold read no rise nor fall about one cheaper among them, wherever it is: a dip of 3.8 ms, the costs after it as before', () => {
+  // One frame cheaper than the others, as one spike is costlier: the costs that follow it, back
+  // at their level, read as a rise from it where it is kept (60 Hz, 43 ms, one of 40).
+  const read: string[] = []
+  for (const cost of COSTS)
+    for (const every of EVERY)
+      for (let count = 4; count <= 60; count++)
+        for (const dip of [0, count >> 1, count - 1]) {
+          const gpu = (j: number) => (j === dip ? cost - 3.8 : cost),
+            { slope, falls } = trendFrom(count, every, 6541.7 - count * every, gpu)
+          if (slope !== 0 || falls)
+            read.push(`${cost} ms, ${count} every ${every.toFixed(2)}: ${slope}, falls ${falls}`)
+        }
+  assert.deepEqual(read, [], `${read.length} trends read:\n${read.slice(0, 8).join('\n')}`)
 })
 
 test('a slope a spread hides reads no rise, and costs that rise read their slope', () => {
