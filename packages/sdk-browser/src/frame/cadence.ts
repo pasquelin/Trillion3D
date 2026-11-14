@@ -1,4 +1,4 @@
-import { createFramePace, resetPace } from './framePace.ts'
+import { createFramePace, refreshPace } from './framePace.ts'
 import { GRID_TOLERANCE } from './refreshClock.ts'
 import { SECOND_MS } from './scale/scaleTargets.ts'
 
@@ -41,10 +41,11 @@ const capFloor = (maxFrameRate: number, period: number) =>
     ? Math.max(1, Math.ceil(SECOND_MS / maxFrameRate / period - GRID_TOLERANCE))
     : 1
 
-/** The cap read again on a refresh of `period` ms, the pace measured anew. */
-export function resetFrameCap(c: FrameCap, period: number) {
+/** The cap read again on a refresh of `period` ms, the pace judged anew on it where it is
+ *  `measured` (`refreshPace`): on one not measured yet, from every refresh, no frame slotted on it. */
+export function resetFrameCap(c: FrameCap, period: number, measured = true) {
   c.floor = capFloor(c.maxFrameRate, period)
-  resetPace(c.pace)
+  refreshPace(c.pace, measured ? period : Number.NaN)
 }
 
 /** The fewest refreshes a drawn frame spans: the cap's, or the pace's where it is slower. */
