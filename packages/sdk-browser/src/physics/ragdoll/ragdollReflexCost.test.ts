@@ -15,8 +15,10 @@ import {
  *  the second let go limp —, every reflex at 0: their controller never runs (`jolt_reflex_visits`),
  *  the drive is the plain active ragdoll's. Equal on Jolt v5.6.0 to develop's module before the
  *  reflexes (d9ad1546c9, e16e71b3); recorded again on Jolt 6a985659, whose contacts' friction
- *  moved every step. */
-const PLAIN_ACTIVE = 'ea1c6066'
+ *  moved every step; and again on the modules built at a65f3143cc, whose parts cast along their
+ *  motion (59d697adcf) — it read 'e72b2104' on those of c2ac1abd04, after the physics built since
+ *  its recording at c8aab756d4. That the drive is the plain one is the visits' count, unmoved. */
+const PLAIN_ACTIVE = '1d199edb'
 
 test('every reflex at 0 drives a ragdoll bit for bit as the plain active ragdoll did', async () => {
   const world = await ragdollWorld()
