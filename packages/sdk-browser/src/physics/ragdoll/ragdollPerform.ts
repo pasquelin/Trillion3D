@@ -62,6 +62,7 @@ import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { RagdollHandle } from './ragdoll.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { finiteXyz, nearestPart, shotReactions, type Strike } from './ragdollStrikes.ts'
 import type {
   Ragdoll,
@@ -238,12 +239,12 @@ export const partCentre = (ragdoll: RagdollHandle, k: number) =>
     .add(ragdoll.parts[k].position)
 
 /** The body's mass, kilograms, and its centre of mass now, in the world at its root's scale: its
- *  parts' capsules' centres (`partCentre`) weighed by `masses` — by default their own, as the
- *  module runs them (`partMasses`): the centre the simulation carries — but those torn off, which
- *  weigh nothing of the body's. */
+ *  parts' capsules' centres (`partCentre`) weighed by `masses` — by default as the module runs
+ *  them (`partMasses`): the centre the simulation carries — but those torn off, which weigh
+ *  nothing of the body's. */
 export function massOf(
   ragdoll: RagdollHandle,
-  masses: readonly number[] = ragdoll.asset.parts.map((part) => part.mass),
+  masses: readonly number[] = partMasses(ragdoll.asset),
 ) {
   const centre = new Vector3()
   let mass = 0
@@ -285,7 +286,7 @@ const ALONE: ShownIn = {
  *  velocity over √(g / h), h that centre's height over its soles' lowest point, g `gravity`
  *  (m/s²) — `past` legs beyond its soles' front (its feet, else its shins' ends; a part torn off
  *  the body's no more), N·s in the world: its parts as they stand, at its root's scale, weighed by
- *  their own masses, as the module runs them (`massOf`, `partMasses`) — the centre the simulation
+ *  their masses as the module runs them (`massOf`, `partMasses`) — the centre the simulation
  *  carries —, the body framed by `frame`; a leg `measures.leg`. A `RangeError` for a body with no
  *  sole under its centre — no foot nor calf left, or lying with them above it —: no capture
  *  point, and no push that is not a number reaches the simulation. */

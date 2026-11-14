@@ -57,7 +57,7 @@ struct RagdollPartState {
   /// muscle's strength is a multiple of (`ragdollDrive.cpp`).
   float load = 0;
   /// What the reflexes read of it (`ragdollReflexes.cpp`), fixed at the make: its role
-  /// (`RagdollRole`) and side (-1 left, 1 right), its mass (its asset's) and radius; in its own frame
+  /// (`RagdollRole`) and side (-1 left, 1 right), its mass (as made) and radius; in its own frame
   /// its centre of mass, the joint to its parent, its far end — the next part's joint along its
   /// limb, else its capsule's end —, its joint's plane axis (what it bends about) and its capsule's
   /// two ends; in its parent's frame, its joint.

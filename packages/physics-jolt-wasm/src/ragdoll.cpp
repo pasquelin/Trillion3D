@@ -1,6 +1,7 @@
 // The world's ragdolls (`ragdoll.h`): made by the page's RAGDOLL over its body slots with Jolt's own
-// ragdoll — each part its asset's mass, a parent's inertia raised to its children's (`stiffen`), its
-// joints solved as often as `muscle.velocitySteps` and `positionSteps` ask (`solverOn`), a part kept
+// ragdoll — each part the mass its RAGDOLL gives, its asset's held within a ratio of its parent's
+// (`partMasses`), a parent's inertia raised to its children's (`stiffen`), its joints solved as
+// often as `muscle.velocitySteps` and `positionSteps` ask (`solverOn`), a part kept
 // off its parent and off the parts it overlaps at rest (`DisableParentChildCollisions`) —, driven by
 // RAGDOLL_DRIVE and RAGDOLL_POSE (`ragdollDrive.cpp`), written back after each step. Made again
 // from one the same commands let go of (`setAsset`), it goes on as that body (`moveOn`, `goOn`).
@@ -145,13 +146,13 @@ bool readLimits(RagdollPartState &state, const uint32_t *l, const uint32_t *soft
   return state.softMargin > 0;
 }
 
-/// Each part of `settings` given its own mass — its asset's, never evened along its chains — and
-/// the inertia its capsule has at that mass, a parent's then raised to the sum of its children's
-/// about each of its axes, never past twice its own: the second half of Jolt's
-/// `RagdollSettings::Stabilize` (Strunk, "Stop my Constraints from Blowing Up!", slide 34), which
-/// changes no mass. A light hand on a heavy forearm is held by its joints' solve
-/// (`muscle.velocitySteps`, `solverOn`), not by a mass it has not. Its parts in order, each after
-/// its parent; false for an inertia with no principal axes.
+/// Each part of `settings` given the mass its RAGDOLL gives — its asset's, held by the page within
+/// a ratio of its parent's along its chain (`partMasses`, `MASS_RATIO`), where Jolt's own evening
+/// holds every part within 0.8 and 1.2 of its parent's — and the inertia its capsule has at that
+/// mass, a parent's then raised to the sum of its children's about each of its axes, never past
+/// twice its own: the second half of `RagdollSettings::Stabilize` (Strunk, "Stop my Constraints
+/// from Blowing Up!", slide 34), which changes no mass. Its parts in order, each after its parent;
+/// false for an inertia with no principal axes.
 bool stiffen(RagdollSettings &settings) {
   size_t count = settings.mParts.size();
   std::vector<Mat44> axes(count);
@@ -205,7 +206,7 @@ bool settle(Rig &rig, const uint32_t *w) {
     rest[i] = frameAt(p + RAGDOLL_AT_REST);
     RagdollPartState &state = rig.parts[i];
     state.parent = parent;
-    // Its asset's mass over its capsule's volume: what its bone's thickness is read by
+    // Its mass over its capsule's volume: what its bone's thickness is read by
     // (`ragdollFracture.cpp`).
     state.density = part.mMassPropertiesOverride.mMass / part.GetShape()->GetVolume();
     // Its targets where the animation holds it, its body where it stands: apart for a ragdoll made
@@ -242,8 +243,8 @@ void frictionOn(Rig &rig) {
 /// Sets how often each step the solver works `rig`'s joints and its parts' contacts: its speeds
 /// `muscle.velocitySteps` times, its places `muscle.positionSteps` times — 0 the world's own —, on
 /// each joint and each part's body, a part torn off too. The steps an island takes are the most
-/// of its bodies' and its joints' (`CalculateSolverSteps`): what a body of real masses — a hand of
-/// 0.4 kg at the end of an arm hung on a chest of 12 — is held together by (`stiffen`).
+/// of its bodies' and its joints' (`CalculateSolverSteps`): what holds its joints together beside
+/// the evening of its masses (`partMasses`, `stiffen`).
 void solverOn(Rig &rig) {
   uint32_t speeds = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_VELOCITY_STEPS]));
   uint32_t places = uint32_t(std::lround(rig.tuned[TUNE_MUSCLE_POSITION_STEPS]));

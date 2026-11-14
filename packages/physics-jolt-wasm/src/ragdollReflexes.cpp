@@ -56,7 +56,7 @@ int findAny(const Rig &rig, std::initializer_list<uint32_t> roles, int fallback)
   return fallback;
 }
 
-/// Part `i`'s fixed numbers from its RAGDOLL words `p` and Jolt's part (its asset's mass).
+/// Part `i`'s fixed numbers from its RAGDOLL words `p` and Jolt's part (its mass as made).
 void readPart(RagdollPartState &part, const uint32_t *p, const RagdollSettings::Part &settings) {
   part.role = std::min(p[RAGDOLL_AT_ROLE], uint32_t(ROLE_OTHER));
   part.side = f32(p + RAGDOLL_AT_SIDE);

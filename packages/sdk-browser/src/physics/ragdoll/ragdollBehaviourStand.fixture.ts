@@ -1,6 +1,6 @@
 /**
  * The standing body as its module reads it (`ragdollReflexes.h` law 1): its centre of mass from
- * its parts' own masses, as Jolt runs them (`partMasses`), its velocity and its capture point from
+ * its parts' masses as Jolt runs them (`partMasses`), its velocity and its capture point from
  * it, and its soles' steps: when one leaves the ground and when it comes back down; and the
  * humanoid staged in the scene a row of the catalogue is shown in by the engine's own staging
  * (`staged`, `stageBehaviour`), and that showing frame by frame (`seen`).
