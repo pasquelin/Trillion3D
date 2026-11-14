@@ -172,7 +172,9 @@ export const BILATERAL_HIT_NOISY_LIT = wgslFn(
  * one at no image, falling as its history fills, none once it holds the images the accumulation's law holds for the roughness its lobe
  * is traced with (`reflectionHistoryLaw`), a quiet pixel's only while its neighbours outweigh its own mean's noise
  * (`reflectionYoungShare`); its spread, the
- * standard deviation of its luminance the history's second moment gives (`historyMoment`). It filters where the spread passes half its
+ * standard deviation of its luminance the history's second moment gives (`historyMoment`), as a history of the setting's images carries
+ * it — one settled past them at rest (`temporalRestImages`) over √(images / setting) less: its mean, not its samples, is shown. It filters
+ * where that spread passes half its
  * luminance (at least 0.1) — a converged pixel whose rays still meet the sky one image and a building the next — or while young, over
  * a radius of a pixel or more (`bilateralRadius`): the footprint on the screen of the lobe it traces, the hit's distance times the
  * tangent of the lobe's half angle over the size of a pixel where the reflection seems to lie (`bilateralFootprint`), or, while young,
@@ -259,7 +261,9 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  let mine=reflectionDenoised(texelRadiance(held.xy));
  let lum=luminance(mine);
  let deviation=sqrt(max(historyMoment(held)-lum*lum,0.0));
- let noisy=deviation/max(lum,0.1)>0.5;
+ // Noisy: its samples' spread past half its light, as a history of the setting's images carries it; one settled past them at rest
+ // (\`temporalPixel\`) carries it over √(images / setting) less — its mean, not its samples, is what is shown.
+ let noisy=deviation*sqrt(min(1.0,reflectionView.denoise.x/max(frames,1.0)))/max(lum,0.1)>0.5;
  // How young the history is against the images the accumulation lets it hold: one at none, nothing once it holds them.
  let share=reflectionYoungShare(frames,reflectionHistoryLaw(own.top,all(reflectionBlock()==vec2u(1u))),noisy);
  let young=share>0.0;
