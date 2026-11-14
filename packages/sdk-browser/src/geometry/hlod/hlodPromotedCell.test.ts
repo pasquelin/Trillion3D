@@ -4,8 +4,8 @@
 // cell and its HLOD 3 parent. Whatever the view and wherever it moves, every point of the tile is
 // drawn by one actor exactly: the cells' engine (`hlodCells.ts`) telling the cut's own follower
 // (`../dag/worlds/worldFollow.ts`) as a frame does, the actors' root pages resident while their cells
-// hold them. Seen from 3 km up, the ground of three such tiles went missing — the sky through it —
-// while their trees stood drawn.
+// hold them — at once, or frames after the hold landed. Seen from 3 km up, the ground of three
+// such tiles went missing — the sky through it — while their trees stood drawn.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -19,7 +19,10 @@ import { worldRootPages } from './worldRootPages.ts'
 import { packBundles, worldPage } from './worldRootsPages.fixture.ts'
 import { inCullingOrder } from './worldCulling.fixture.ts'
 import { createCellHolds } from '../partition/cellHolds.ts'
-import { createStreamingSource } from '../partition/source.ts'
+import { createStreamingSource, type StreamingSource } from '../partition/source.ts'
+import { createLoadSlots } from '../partition/loadSlots.ts'
+import type { LoadingCell } from '../partition/loadOrder.ts'
+import type { Ranker } from '../partition/plan.ts'
 import { packDagSelection } from '../dag/pack/pack.ts'
 import { createLinkFollower } from '../dag/worlds/worldFollow.ts'
 import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
@@ -124,23 +127,50 @@ function worldOf(chain: ReturnType<typeof chainOf>) {
   return { packed, follower, world: packed.world! }
 }
 
+/** How the pages reach the cut: each actor's root page resident `lag` frames after its cell's hold
+ *  landed, and gone with the hold — the pool's cover kept no longer —; and the cells loading at once
+ *  (`maxLoadingCells`), none held back when left out. */
+type Reach = { lag?: number; loadingCells?: number }
+/** A grid as the load order ranks a cell of it. */
+type Graded = Parameters<StreamingSource['ranked']>[4]
+
 /** The cells followed from eye to eye as a frame does (`../partition/cells.ts`): the cells told,
- *  their turns to load taken at once, the cut's follower switching them; each actor's root page
- *  resident while its cell's hold has landed. */
-function followed() {
+ *  their turns to load taken in the load order — every one at once unless `reach` bounds them —,
+ *  the cut's follower switching them; each actor's root page resident as `reach` says. */
+function followed(reach: Reach = {}) {
+  const { lag = 0, loadingCells } = reach
   const chain = chainOf()
   const { packed, follower, world } = worldOf(chain)
   const table = { table: { chain } as never, hold: async () => {}, release() {} }
-  const streaming = resolveWorldStreaming()
+  const streaming = resolveWorldStreaming(
+    loadingCells === undefined ? {} : { worldStreamingMaxLoadingCells: loadingCells },
+  )
   const source = createStreamingSource(streaming, { scheme: 'hashSet', hlod: { grids: GRIDS } })
-  const slots = { loads: () => true, priorityOf: () => 0 }
+  const slots =
+    loadingCells === undefined
+      ? { loads: () => true, priorityOf: () => 0, admit: (_: LoadingCell[], __: boolean) => {} }
+      : createLoadSlots(streaming, 'hashSet')
   const cells = createHlodCells(table, createCellHolds(table), GRIDS, source, slots)
+  /** The load order's records, as the plan ranks a cell (`../partition/plan.ts`, `createRanker`). */
+  const ranker = {
+    restart() {},
+    ranked(key: number, bounds: ArrayLike<number>, at: number, grid: Graded, level: number) {
+      const extent = (bounds[at + 3] - bounds[at]) / 2
+      const cell = { key, extent, level, priority: 0, distance: 0, raw: 0 }
+      return source.ranked(bounds, at, grid.range, cell, grid)
+    },
+  } as unknown as Ranker
   const base = follower.pageBase(0)
+  /** Per cell whose hold landed, the frame its actor's root page is resident from. */
+  const residentFrom = new Map<number, number>()
+  let now = 0
   const residency = {
     length: packed.pageCount,
     flag: (page: number) => {
       const rank = page - base
-      return rank >= 0 && rank < world.hlod.length && cells.landed(world.hlod[rank]) ? 1 : 0
+      if (rank < 0 || rank >= world.hlod.length) return 0
+      const from = residentFrom.get(world.hlod[rank])
+      return from !== undefined && now >= from ? 1 : 0
     },
   }
   /** One frame from `eye`, looking at the tile; the holds asked then land before the next. */
@@ -153,10 +183,17 @@ function followed() {
     )
     cells.lend(follower)
     cells.follow(new Map(), eye, 0)
+    const waiting: LoadingCell[] = []
+    cells.waiting(waiting, ranker)
+    slots.admit(waiting, false)
     cells.start()
     cells.lend(undefined)
+    for (let cell = 0; cell < CELLS.length; cell++)
+      if (!cells.landed(cell)) residentFrom.delete(cell)
+      else if (!residentFrom.has(cell)) residentFrom.set(cell, now + lag)
     follower.residency(residency)
     follower.sync()
+    now++
     await new Promise((resolve) => setImmediate(resolve))
   }
   /** Per point of the tile, how many drawn actors carry its ground, and how many its trees. */
@@ -235,4 +272,39 @@ test('a tile promoted up its grid seen first from afar is drawn by the actor of 
   for (let k = 0; k < SETTLE; k++) await frame(HINTERLAND)
   assert.deepEqual(miscovered(covers()), [])
   assert.deepEqual([...new Set(covers().flatMap(({ shown }) => shown))], ['HLOD 2 actor'])
+})
+
+/** Frames enough for every hold to land, its pages to arrive `lag` frames later and every switch
+ *  to settle. */
+const settled = (lag: number) => SETTLE + 4 * lag
+
+/** The moves the view makes once the city is drawn: each leg's name and its eye at frame `k`. */
+const LEGS: readonly [string, (k: number) => readonly number[]][] = [
+  ['from the hinterland view', () => HINTERLAND],
+  ['back above the city', () => ABOVE],
+  // Every swap turned back before its pages arrive.
+  ['to and fro at every frame', (k) => (k % 2 ? ABOVE : HINTERLAND)],
+  ['from the hinterland view again', () => HINTERLAND],
+]
+
+// Behaviour: the actors' root pages arriving frames after their holds land — and gone with them —,
+// the cells loading one, four or all at a time, every point of the tile is drawn by one actor
+// carrying its ground and one carrying its trees at every frame of a move away from the city, back,
+// to and fro at every frame and away again: the actor that stands for a cell takes over from what
+// the cell drew only once its pages are resident, a swap, never a hole while they are on their way.
+test('a promoted tile keeps its ground drawn once while the pages of the actor taking over are on their way', async () => {
+  for (const lag of [1, 4])
+    for (const loadingCells of [undefined, 1, 4]) {
+      const { frame, covers, follower } = followed({ lag, loadingCells })
+      const what = `pages ${lag} frames late, ${loadingCells ?? 'all'} loading at once`
+      for (let k = 0; k < settled(lag); k++) await frame(ABOVE)
+      assert.deepEqual(miscovered(covers()), [], `${what}: above the city`)
+      follower.firstImageShown()
+      for (const [name, eye] of LEGS)
+        for (let k = 0; k < settled(lag); k++) {
+          await frame(eye(k))
+          assert.deepEqual(miscovered(covers()), [], `${what}: ${name}, frame ${k}`)
+        }
+      assert.deepEqual([...new Set(covers().flatMap(({ shown }) => shown))], ['HLOD 2 actor'], what)
+    }
 })
