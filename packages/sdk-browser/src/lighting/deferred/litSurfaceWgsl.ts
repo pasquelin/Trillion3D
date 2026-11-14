@@ -310,7 +310,7 @@ export const LIT_CHANNELS_WGSL = wgslBlock(
  * `base` (the colour and the metalness), `normal` (the normal and the roughness), `emissive` (the
  * emission and the material's occlusion), its depth `z`, point `P`, the direction `V` to the eye
  * and the unit normal `N`; the surface state the light terms read; the thin transmission where the
- * class holds thin pixels, the lobes where it holds some; the view of the lit image asked for
+ * class holds thin pixels, the lobes where it holds some, on the surface the view lights; the view of the lit image asked for
  * (`lightView`, `LIT_VIEWS`) and the `albedo`, the surface's, or the grey the view of the lighting
  * alone lights every surface as, its metalness and specular none (`litViewSurface`, `litViewSpecular`: the rules the
  * translucent layers' programs apply too); where the class holds the shading models a graph picks per pixel (`models`), the pixel's model, set
@@ -358,15 +358,16 @@ ${
   }
  }`
     : ''
-}${
-  lobes
-    ? `
- clearCoatBottom=(modelBits&${MODEL_SWITCH.clearCoatNormal}u)!=0u;
- ${readLobesStatement(PHYSICAL_SURFACE_FLAG)}`
-    : ''
 }
  let lightView=u32(view.views.x);
- // The lighting view overrides the surface's colours (diffuse brightness, no specular: neither a dielectric's nor a metal's) and the metalness that would spend the diffuse.
+ // The lighting view overrides the surface's colours (diffuse brightness, no specular: neither a dielectric's nor a metal's) and the metalness that would spend the diffuse,
+ // before the lobes take the surface for their base: a coat over a metal of none tints nothing.
  let viewedSurface=litViewSurface(lightView,base.rgb,base.a);
  base.a=viewedSurface.w;surfaceSpecular=litViewSpecular(lightView,surfaceSpecular);
- let albedo=viewedSurface.rgb;`
+ let albedo=viewedSurface.rgb;${
+   lobes
+     ? `
+ clearCoatBottom=(modelBits&${MODEL_SWITCH.clearCoatNormal}u)!=0u;
+ ${readLobesStatement(PHYSICAL_SURFACE_FLAG)}`
+     : ''
+ }`
