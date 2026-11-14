@@ -2,8 +2,10 @@
 // handed over, its old batch leaves the table and the session (`PlacementGrowth.releasePlacements`),
 // though the resource stays, worn by the new one (`contents.ts`, `letGoEmptied`): the session lets
 // its records and the classes they wore go, and leaves the pages to the source that shares them.
-// Where only the last batch of a resource left: every edit of a material kept the old batch's
-// source in the session, its records counted, its graph's classes and their pipelines never let go.
+// The entry no batch wears any more goes with it (`keepWornEntries`). Where only the last batch of a
+// resource left: every edit of a material kept the old batch's source in the session, its records
+// counted, its graph's classes and their pipelines never let go, and the world kept its entry till
+// the next opening.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -35,6 +37,13 @@ test('a mesh given another material lets its old batch of the same resource go, 
     assert.ok(world.released.has(old), 'its old batch left the session')
     assert.ok(!world.released.has(worn), 'the new one draws on')
     assert.ok(pages.holds(old.cut.runtime.urls), 'the resource they share held')
+    assert.notEqual(worn.entry, old.entry)
+    assert.equal(
+      old.entry.surfaces.length,
+      0,
+      'the entry no batch wears let go, its surfaces with it',
+    )
+    assert.ok(worn.entry.surfaces.length > 0, 'the one worn kept')
     world.contents.cuts.dispose()
   } finally {
     pages.stop()
