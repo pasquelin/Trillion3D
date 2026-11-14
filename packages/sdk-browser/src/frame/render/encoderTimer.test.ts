@@ -148,6 +148,7 @@ test('abandoning the frame encoder after a roots part reached the queue closes t
     Object.assign(rt.gpu, { targetSize: [1, 1] })
     Object.assign(rt.run, { gate: { cam: { eye: [0, 0, 0] } } })
     Object.assign(rt.views.active, { scale: { drawn: 1, steered: true } })
+    Object.assign(rt.views.main, { scale: { paced: false } })
     openFrameEncoder(rt, device)
     if (rootsPart) submitPart(rt, device, createImagePart(rt, device))
     abandonFrameEncoder(rt)
