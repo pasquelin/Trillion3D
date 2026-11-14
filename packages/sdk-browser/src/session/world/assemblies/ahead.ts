@@ -46,8 +46,9 @@ function boxOf(cell: Cell) {
   return box
 }
 
-/** The view of `camera` the cells of a world merge ahead of. */
-export function createAssemblyView(camera: Camera) {
+/** The view of the camera `cameraNow` answers the cells of a world merge ahead of: the one the
+ *  world draws from at each frame. */
+export function createAssemblyView(cameraNow: () => Camera) {
   const streaming = resolveWorldStreaming()
   // A cell of an assembly stands on no grid of a partition: the main one of a loose grid, its range
   // the view's own radius, wished in 3D.
@@ -61,6 +62,7 @@ export function createAssemblyView(camera: Camera) {
   return {
     /** The camera as it stands now: its frustum, its eye and the way it looks. */
     set() {
+      const camera = cameraNow()
       const world = resolveCameraWorld(camera).matrixWorld.elements
       multiplyMatrix4(clip, camera.projectionMatrix.elements, camera.matrixWorldInverse.elements)
       frustumPlanesFromMatrix(planes, clip)

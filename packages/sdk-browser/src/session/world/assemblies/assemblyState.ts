@@ -25,7 +25,8 @@ import { createAssemblyView, type AssemblyView } from './ahead.ts'
 export type AssemblyHooks = {
   wake?: (seat: boolean) => void
   named?: () => readonly Object3D[]
-  camera?: Camera
+  /** The camera the world draws from now: a world's camera may be another at each frame. */
+  camera?: () => Camera
 }
 
 /** What the assemblies read of the world: its batches, whether a mesh is shown, the rows they
