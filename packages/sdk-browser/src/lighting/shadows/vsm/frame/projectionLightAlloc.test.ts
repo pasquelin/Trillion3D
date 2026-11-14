@@ -2,7 +2,8 @@
 // project, are written into records the frame keeps, one a rank, with nothing allocated: every
 // kind's fields in one shape, a spot's cone written into held angles — where each frame made a
 // record a light, a local light's twice over (its fields, then spread with its kind), a spot's cone
-// pair, and a light with no direction its own. Measured as the optimiser compiles it, escape
+// pair, a light with no direction its own, and a rectangle the pair of its sides its source's radius
+// was read from (`sourceRadiusOf`). Measured as the optimiser compiles it, escape
 // analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an object made
 // a frame weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
@@ -35,6 +36,15 @@ test('a frame’s projected lights are written into the records it keeps, with n
       outerConeAngle: 0.7,
       shadowSharpen: 0.5,
     },
+    {
+      ...base,
+      id: 'rect',
+      kind: 'rect',
+      position: [2, 3, -1],
+      direction: [0, 0, -1],
+      range: 8,
+      size: [1.5, 0.5],
+    },
   ]
   const records = lights.map(() => createProjectionLight())
   const write = () => {
@@ -42,7 +52,7 @@ test('a frame’s projected lights are written into the records it keeps, with n
       writeProjectionLight(lights[k]!, 8192 + 6 * k, k === 0 ? 4 : undefined, records[k]!)
   }
   write()
-  const [sun, point, spot] = records
+  const [sun, point, spot, rect] = records
   assert.deepEqual(
     [sun!.type, sun!.mapId, sun!.firstPersonMapId, sun!.direction, sun!.shadowBias, sun!.radius],
     ['directional', 8192, 4, lights[0]!.direction, 0.7, 0],
@@ -57,12 +67,13 @@ test('a frame’s projected lights are written into the records it keeps, with n
     [spot!.type, spot!.coneAngle, spot!.shadowSharpen],
     ['spot', spotConesOf(lights[2]!)[1], 0.5],
   )
+  assert.deepEqual([rect!.type, rect!.sourceRadius, rect!.coneAngle], ['rect', 0.75, 0])
   const cone = spot!.coneAngle,
     reach = point!.radius
   let other = 0
   const bytes = grown(() => {
     write()
-    if (spot!.coneAngle !== cone || point!.radius !== reach || sun!.mapId !== 8192) other++
+    if (spot!.coneAngle !== cone || point!.radius !== reach || rect!.sourceRadius !== 0.75) other++
   }, [writeProjectionLight])
   assert.equal(other, 0, 'the same records at every frame')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
