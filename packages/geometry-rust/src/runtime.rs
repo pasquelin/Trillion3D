@@ -72,7 +72,7 @@ pub fn cut(drawn: &Drawn) -> Result<Cut> {
 
 /// The settings every run-time hierarchy is built under: the compiler's, the frames kept as the
 /// page made them (`InputRules::as_made`).
-fn level_settings() -> DagSettings {
+fn level_settings() -> DagSettings<'static> {
     DagSettings {
         input: InputRules::as_made(),
         ..DagSettings::from(DagStrategy::QemEndpoints)

@@ -5,17 +5,13 @@
 use super::super::builds::world_dag;
 use super::*;
 use std::collections::BTreeMap;
-use trillion3d_geometry::testing::{on_line, tile};
+use trillion3d_geometry::testing::{on_line, sphere, tile};
 
-// Behaviour: under the simple form, the actors of two HLOD 0 cells side by side, one tile each,
-// use at every level of their DAGs, the roots too, every vertex of the row the tiles meet along,
-// at its position bit for bit — the heights equal on both sides —, and no position off it: no
-// crack opens between the cells, whatever level each actor draws. Their triangles per level are
-// printed (`--nocapture`). Mutant: the actor's DAG leaving the border a cut made free
-// (`cut_border: false` in `builds.rs`) thins the row on each side alone from the actor's first
-// level, and this fails.
-#[test]
-fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
+/// Under the simple form, the actors of two HLOD 0 cells side by side, one tile each, the west
+/// cell holding `beside` too, merged with its tile: each actor's DAG uses at every level, the roots
+/// too, every vertex of the row the tiles meet along, at its position bit for bit, and no position
+/// off it; its triangles per level printed (`--nocapture`).
+fn tiles_meet_along_one_row(beside: Option<&SourceCover>) {
     let (n, size) = (16, 12.0);
     let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
     let row = on_line(&west.0, &west.1, size);
@@ -25,19 +21,21 @@ fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
         "the tiles meet along one row"
     );
     let covers = [merged_cover(west), merged_cover(east)];
-    let instances: Vec<Instance> = (covers.iter().enumerate())
-        .map(|(cell, cover)| Instance {
-            hlod: cell,
-            material: Some(0),
-            matrix: translation([0.0, 0.0, 0.0]),
-            cover,
-            instanced: false,
-            node: cell,
-            mesh: 0,
-            track: None,
-            fallback: None,
-        })
+    let placed = |hlod: usize, cover, at: [f64; 3], mesh: u64| Instance {
+        hlod,
+        material: Some(0),
+        matrix: translation(at),
+        cover,
+        instanced: false,
+        node: hlod + 2 * mesh as usize,
+        mesh,
+        track: None,
+        fallback: None,
+    };
+    let mut instances: Vec<Instance> = (covers.iter().enumerate())
+        .map(|(cell, cover)| placed(cell, cover, [0.0; 3], 0))
         .collect();
+    instances.extend(beside.map(|cover| placed(0, cover, [12.6, 2.0, 6.0], 1)));
     let chain = tree(2);
     let hlod = crate::Hlod::read(Some(&json!({"levels": 4}))).expect("the simple form reads");
     let (world, _, _, failures, _) = built_with(&instances, hlod, |builder| {
@@ -72,4 +70,26 @@ fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
             "cell {cell}: a level the actor's DAG made: {counts:?}"
         );
     }
+}
+
+// Behaviour: the actors of two HLOD 0 cells side by side, one tile each, meet along one row at
+// every level of their DAGs, the roots too, the heights equal on both sides: no crack opens between
+// the cells, whatever level each actor draws. Mutant: the actor's DAG leaving the border a cut made
+// free (`DagSettings::cut_border` false in `builds.rs`) thins the row on each side alone from the
+// actor's first level, and this fails.
+#[test]
+fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
+    tiles_meet_along_one_row(None);
+}
+
+// Behaviour: the west cell holding a stone beside its tile that reaches 1.6 m past the row, merged
+// into its actor, the two actors still meet along that row at every level: the border a cut made
+// is read on each source's own box. It was read on the merged mesh's box, which the stone carried
+// past the row: the west actor thinned it alone, the crack back between the cells. Mutant: the
+// merged mesh one piece (`Flat::pieces`, `merge::sections`' pieces left empty) thins the west
+// actor's row from its first level, and this fails.
+#[test]
+fn a_tile_merged_beside_an_object_reaching_past_its_edge_still_meets_its_neighbour() {
+    let stone = merged_cover(sphere(8, 1.0));
+    tiles_meet_along_one_row(Some(&stone));
 }

@@ -72,11 +72,17 @@ impl Welds {
             cut: WordSet::default(),
         }
     }
-    /// The welds, the border a cut made of the triangles `indices` over `positions` kept at every
-    /// level when `kept` (`border::cut_border`, `DagSettings::cut_border`).
-    pub fn cutting(mut self, positions: &[f32], indices: &[u32], kept: bool) -> Self {
+    /// The welds, the border a cut made of the triangles `indices` over `positions`, each read on
+    /// its piece's box (`pieces`, none: one piece), kept at every level when `kept`
+    /// (`border::cut_border`, `DagSettings::cut_border`).
+    pub fn cutting(
+        mut self,
+        positions: &[f32],
+        (indices, pieces): (&[u32], &[u32]),
+        kept: bool,
+    ) -> Self {
         if kept {
-            self.cut = cut_border(positions, indices);
+            self.cut = cut_border(positions, indices, pieces);
         }
         self
     }

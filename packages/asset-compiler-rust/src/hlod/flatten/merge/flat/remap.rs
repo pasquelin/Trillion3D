@@ -71,19 +71,16 @@ impl Laid {
 /// The merged mesh of `parts`, each part's texture coordinates in its entry's cell: on a quad its
 /// own first set, on its mesh the coordinates generated for it (`laid`), its vertices split where
 /// two of its corners take two; each moved by its cell, `uv · scale + offset`, a cell of no scale
-/// leaving them as they are, as does no cell at all, where the entries share the atlas.
+/// leaving them as they are, as does no cell at all, where the entries share the atlas; each part
+/// one piece (`Flat::pieces`).
 pub(super) fn remapped(
     parts: &[&Part],
     (grounds, entry_of): (&[Ground], &[usize]),
     (laid, cells): (&Laid, Option<&[Cell]>),
 ) -> Flat {
     let mut flat = Flat {
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        tangents: Vec::new(),
-        colours: Vec::new(),
-        indices: Vec::new(),
+        pieces: Vec::with_capacity(parts.len()),
+        ..Flat::default()
     };
     for ((part, &ground), &entry) in parts.iter().zip(grounds).zip(entry_of) {
         let cell = cells.map(|cells| cells[entry]);
@@ -126,6 +123,8 @@ pub(super) fn remapped(
                 flat.indices.extend(ranks.iter().map(|&r| r + base));
             }
         }
+        // Each source a piece: its own box is where the border a cut made of it lies.
+        flat.pieces.push((flat.indices.len() / 3) as u32);
     }
     flat
 }

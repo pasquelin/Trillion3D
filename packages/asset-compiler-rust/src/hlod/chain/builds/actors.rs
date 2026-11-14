@@ -243,15 +243,15 @@ pub(super) fn merged_actors(
         let cell_of = ((instances, members), (seen, cell));
         return flat_merge(parts, cell_of, (hlod, builder, spent));
     }
-    let sections = merge::sections(parts, merging.keep_colours);
+    let (sections, pieces) = merge::sections(parts, merging.keep_colours);
     // The field and the cards of the cell's sections together, on the first actor.
     let (mut field, mut cards) =
         fields::sections_fields((cell, hlod), &sections, (builder, &mut spent))?;
     let mut made = Vec::with_capacity(sections.len());
-    for (material, geometry) in sections {
+    for ((material, geometry), pieces) in sections.into_iter().zip(pieces) {
         let triangles = geometry.2.len() / 3;
         let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
-        let built = timed(&mut spent.ms[DAG], || build(geometry, shaping))?;
+        let built = timed(&mut spent.ms[DAG], || build((geometry, &pieces), shaping))?;
         made.push(Actor {
             cell,
             built,

@@ -124,7 +124,7 @@ fn an_open_sheet_keeping_its_border_climbs_to_its_roots() {
 #[test]
 fn a_sphere_has_no_border_a_cut_made() {
     let (positions, indices) = sphere(12, 0.08);
-    let cut = cut_border(&positions, &indices);
+    let cut = cut_border(&positions, &indices, &[]);
     assert!(cut.is_empty(), "{} positions", cut.len());
 }
 
@@ -156,7 +156,7 @@ fn a_fold_laid_on_the_cut_keeps_its_border_and_a_pane_apart_stays_free() {
     let indices = [
         r1, r2, r0, r0, r2, q, r0, q, s0, q, r2, s2, q, s2, s0, 6, 7, 8, 6, 8, 9,
     ];
-    let cut = cut_border(&positions, &indices);
+    let cut = cut_border(&positions, &indices, &[]);
     let key = |v: u32| position_key(&positions, v);
     for v in [r0, r1, r2] {
         assert!(cut.contains(&key(v)), "the row's vertex {v}");

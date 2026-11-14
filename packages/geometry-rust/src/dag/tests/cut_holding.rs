@@ -57,7 +57,7 @@ fn framed_sheet() -> (Vec<f32>, Vec<u32>) {
 #[test]
 fn a_cut_too_long_for_one_group_is_held_at_every_level() {
     let (positions, indices) = framed_sheet();
-    let cut = cut_border(&positions, &indices);
+    let cut = cut_border(&positions, &indices, &[]);
     assert_eq!(cut.len(), 4 * SEGMENTS, "the frame's outer rim");
     let strategy = DagStrategy::QemEndpoints;
     let attributes = DagAttributes::default();

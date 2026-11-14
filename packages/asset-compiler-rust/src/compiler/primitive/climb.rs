@@ -27,7 +27,7 @@ impl Assembly<'_> {
         &self,
         o: &Options,
         arrays: (&[f32], DagAttributes, &[u32]),
-        settings: DagSettings,
+        settings: DagSettings<'_>,
     ) -> Result<Climbed> {
         if self.instances.is_empty() {
             let (positions, attributes, indices) = arrays;

@@ -149,7 +149,7 @@ pub(super) fn check_roots(built: &Built, label: &str) {
         .collect();
     let roots: Vec<&DagCluster> = built.dag.iter().filter(|c| c.is_root()).collect();
     let cluster = crate::dag::DAG_CLUSTER_TRIANGLES;
-    let border = crate::dag::cut_border(&built.positions, &built.indices).len();
+    let border = crate::dag::cut_border(&built.positions, &built.indices, &[]).len();
     let holding = border.div_ceil(cluster - 2);
     let triangles: usize = roots.iter().map(|c| c.indices.len() / 3).sum();
     let one = match roots[..] {
