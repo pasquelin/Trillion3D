@@ -1658,16 +1658,22 @@ function encodeShading(c: EncodeContext) {
   }
 }
 
+/** One set of the denoisers' history; the two take turns with the guides. */
+type HistorySet = ReturnType<typeof historySet>
+
 /** The resolved light blended with the history of the image before, then filtered over the neighbours. */
 function encodeDenoise(c: EncodeContext) {
-  const { pass, inputs, g, r, current, colours, words, vectors } = c
+  const turnOf = c.r.guides.indexOf(c.current)
+  const written = c.r.histories[turnOf]!
+  encodeTemporal(c, c.r.histories[turnOf ^ 1]!, written)
+  encodeSpatial(c, written)
+}
+
+/** The resolved light blended with the history `read` of the image before, into `written`. */
+function encodeTemporal(c: EncodeContext, read: HistorySet, written: HistorySet) {
+  const { pass, inputs, g, r, colours, words, vectors } = c
   const { temporalStage, historySampler } = c.stages
-  const { groups } = c
-  // The resolved light blended with the history of the image before (the sets take turns with the guides).
-  const turnOf = r.guides.indexOf(current)
-  const written = r.histories[turnOf]!
-  const read = r.histories[turnOf ^ 1]!
-  const temporalGroup = groups.temporal.get(
+  const temporalGroup = c.groups.temporal.get(
     [
       colours,
       words,
@@ -1688,6 +1694,7 @@ function encodeDenoise(c: EncodeContext) {
     ],
     () => [
       { binding: D.colours, resource: colours },
+      { binding: D.words, resource: words },
       { binding: B.params, resource: { buffer: r.params } },
       { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
       { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
@@ -1706,7 +1713,11 @@ function encodeDenoise(c: EncodeContext) {
   pass.setBindGroup(0, temporalGroup)
   pass.setBindGroup(1, inputs.reflection)
   pass.dispatchWorkgroups(ceilDiv(g.view[0], SAMPLED_GROUP), ceilDiv(g.view[1], SAMPLED_GROUP))
-  // The filtered light filtered over the neighbours, its detail put back: the light to add to the lit image.
+}
+
+/** The light `written` by the temporal pass filtered over the neighbours, its detail put back: the light to add to the lit image. */
+function encodeSpatial(c: EncodeContext, written: HistorySet) {
+  const { pass, inputs, g, r, groups } = c
   const debugPixels = inputs.debugPixels
   const spatialGroup = (debugPixels ? groups.spatialDebug : groups.spatial).get(
     [
