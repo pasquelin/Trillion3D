@@ -143,7 +143,7 @@ function readPeriod(
   gaps: Float64Array,
   count: number,
   at: { resolution: number; floor: number; seen: boolean },
-  clock: { display: number; cadence: number; settled: boolean },
+  clock: { display: number; cadence: number; settled: boolean; vsync: number },
 ) {
   at.floor = at.seen ? (1 - GRID_TOLERANCE) * clock.display : 0
   const divisor = gridPeriod(gaps, count, at, clock)
@@ -151,6 +151,8 @@ function readPeriod(
   if (!clock.settled || clock.cadence <= (1 + GRID_TOLERANCE) * clock.display) {
     clock.display = clock.cadence
     at.seen ||= divisor === 1
+    // Ticks at the display's own refresh again: the page's refresh is the display's.
+    if (!(clock.display > (1 + GRID_TOLERANCE) * clock.vsync)) clock.vsync = Number.NaN
   }
   clock.settled = true
 }
@@ -235,6 +237,12 @@ export function createRefreshClock(fallback: number) {
     display: fallback,
     /** The period the last second's intervals hold, ms: NaN until one is found. */
     cadence: Number.NaN,
+    /** The display's own refresh where the browser gives the page a longer cadence (`given`), ms:
+     *  the shortest refresh it was seen to hold, the display refreshing at it still for all the page
+     *  knows — an image put on the canvas at a tick is shown at its first refresh after it, not at
+     *  the next tick. NaN while the page's refresh is the display's. A display that fell to that
+     *  cadence reads the same: its images are judged a refresh of it later, never two apart. */
+    vsync: Number.NaN,
     /** The interval from the frame before the last `tick` to it, ms: NaN after the first. */
     gap: Number.NaN,
     /** Whether a period was found since the clock began or was reset. */
@@ -244,7 +252,7 @@ export function createRefreshClock(fallback: number) {
       at.last = browser.last = Number.NaN
       at.seen = false
       count = browser.count = 0
-      clock.cadence = Number.NaN
+      clock.cadence = clock.vsync = Number.NaN
       clock.settled = false
     },
     /** A display frame the browser gave the page at `now`, ms, drawn or not, the last frame's
@@ -252,7 +260,11 @@ export function createRefreshClock(fallback: number) {
      *  from theirs —, and a run held `GIVEN_MS` is the refresh, the frames' window restarted. */
     given(now: number, cpu: number) {
       if (!givenRunHeld(browser, clock, now, cpu)) return
-      clock.display = browser.sum / browser.count
+      const given = browser.sum / browser.count
+      // Longer than the refresh: the display's own kept beside it, the shortest seen.
+      clock.vsync =
+        given > clock.display ? Math.min(clock.display, clock.vsync || Infinity) : Number.NaN
+      clock.display = given
       clock.cadence = Number.NaN
       at.seen = false
       count = browser.count = 0

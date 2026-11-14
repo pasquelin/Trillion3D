@@ -106,6 +106,10 @@ export function createFramePace() {
     interval: 1,
     /** Whether the images go on the canvas a refresh later (`framePaceLaw.ts` `delayOf`). */
     late: false,
+    /** The display's own refresh where the browser gives the page fewer ticks, ms
+     *  (`refreshClock.ts` `vsync`, as the scale's tick reads it); NaN where its ticks are the
+     *  display's (`vsyncOf`). */
+    vsync: Number.NaN,
     /** The window's drawn frames, 1 a late one; the window's frame costs. */
     frames: createRing(),
     costs: createRing(),
@@ -144,6 +148,10 @@ export type FramePace = ReturnType<typeof createFramePace>
  *  image drawn so is one of its paced frames: its cost, read a few frames on, is the pace's
  *  (`paceCost`). */
 export const paced = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+
+/** The display's own refresh as the law reads it on a refresh of `period` ms (`framePaceLaw.ts`
+ *  `shownBy`): the pace's `vsync` where shorter, else the refresh itself. */
+const vsyncOf = (p: FramePace, period: number) => (p.vsync < period ? p.vsync : period)
 
 /** Whether the pace wants its frames' cost: it paces, a frame of its window came late, or the loop
  *  drew at every refresh for the sample time — its images may end on either side of a refresh,
@@ -193,7 +201,17 @@ export function refreshPace(p: FramePace, period: number) {
   if (p.reading.work <= period) return
   const most = slowest(period),
     held = p.slotted && p.alone
-  take(p, choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, held, most, p.fit), most, period)
+  const fit = choose(
+    p.reading,
+    period,
+    FRAME_MARGIN_MS,
+    p.slotted,
+    held,
+    most,
+    p.fit,
+    vsyncOf(p, period),
+  )
+  take(p, fit, most, period)
   p.interval = nextInterval(p)
 }
 
@@ -275,7 +293,7 @@ export function paceFrame(
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0
   repace(p, now, period, gap)
-  if (!paced(p)) straddles(p, period)
+  if (!paced(p)) straddles(p, period, vsyncOf(p, period))
   p.interval = nextInterval(p)
 }
 
@@ -286,7 +304,8 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   if (!costs.count || !spansSample(frames)) return
   const late = frames.sums[WORK],
     most = Math.max(p.spacing, slowest(period)),
-    held = p.slotted && p.alone
+    held = p.slotted && p.alone,
+    vsync = vsyncOf(p, period)
   trendOf(costs, p.trend)
   // A step down holds at its new level: it stirs no wait for costs that hold (`turned`).
   if (p.trend.slope > 0 || (p.trend.falls && !p.trend.stepped)) p.stirred = now
@@ -295,7 +314,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     measure(costs, firstSince(costs, firstLate(frames)), reading)
     // Slower, the frames are judged anew: those late at the faster pace would slow it again.
     clearRing(frames)
-    choose(comingOf(p, period), period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
+    choose(comingOf(p, period), period, FRAME_MARGIN_MS, p.slotted, held, most, fit, vsync)
     if (fit.spacing > p.spacing) take(p, fit, most, period)
     else wholeAt(p, Math.min(Math.floor(p.spacing) + 1, most), period)
     return
@@ -308,7 +327,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   if (p.spacing === 1 && !p.late && (late === 0 || reading.work <= period)) return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
-  if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
+  if (!holds(p, reading, period, p.slotted, held, vsync) && sinceRise(costs, reading.gpu))
     measure(costs, 0, reading)
   const noise = SURE * errorOf(costs),
     coming = comingOf(p, period),
@@ -325,7 +344,8 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   if (waits) p.ahead = Math.max(p.ahead, by + 1 - p.spacing)
   // The schedule taken, with no margin, against the reading raised by the margin and its noise: a
   // rise filed one image in twelve would take that room before it is read (`timesEvery`).
-  p.dense = !holds(p, shift(reading, FRAME_MARGIN_MS + noise, p.moved), period, p.slotted, held)
+  const raised = shift(reading, FRAME_MARGIN_MS + noise, p.moved)
+  p.dense = !holds(p, raised, period, p.slotted, held, vsync)
 }
 
 /** The reading carried by the rise the costs read to the last frame begun before the next cost is
@@ -371,7 +391,8 @@ function turned(
   if (upward(p, delay, noise, period, held, most)) return delayOf(fit)
   if (late > 0 || p.trend.slope > 0) return delay
   raise(reading, noise, false, moved)
-  const to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit))
+  const vsync = vsyncOf(p, period),
+    to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit, vsync))
   if (!(to < delay) || (!still && !better(fit, p))) return delay
   return upward(p, to, noise, period, held, most) ? delay : to
 }
@@ -399,15 +420,16 @@ function upward(
   held: boolean,
   most: number,
 ) {
-  const { reading, moved, fit, same, slotted } = p
+  const { reading, moved, fit, same, slotted } = p,
+    vsync = vsyncOf(p, period)
   if (p.trend.falls || p.trend.stepped) return false
   shift(reading, p.trend.slope > 0 ? 0 : -noise, moved)
   const shown =
-    delay === delayOf(p) && holds(p, moved, period, slotted, held)
+    delay === delayOf(p) && holds(p, moved, period, slotted, held, vsync)
       ? p
-      : stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
+      : stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same, vsync)
   if (shown.spacing < delay) return false
-  choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
+  choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit, vsync)
   return fit.spacing <= most && delayOf(fit) > delay && better(fit, shown)
 }
 
@@ -442,13 +464,14 @@ function within(
   late: number,
 ) {
   const { same, fit, slotted, reading } = p,
+    vsync = vsyncOf(p, period),
     raised = raise(coming, noise, p.trend.slope > 0, p.moved),
-    kept = delay === delayOf(p) && holds(p, raised, period, slotted, held)
-  stay(delay, raised, period, FRAME_MARGIN_MS, slotted, held, same)
+    kept = delay === delayOf(p) && holds(p, raised, period, slotted, held, vsync)
+  stay(delay, raised, period, FRAME_MARGIN_MS, slotted, held, same, vsync)
   const spared =
       late === 0 &&
       !fractional(same.spacing) &&
-      fractional(stay(delay, coming, period, FRAME_MARGIN_MS, slotted, held, fit).spacing),
+      fractional(stay(delay, coming, period, FRAME_MARGIN_MS, slotted, held, fit, vsync).spacing),
     least = spared ? fit : same
   if (kept) {
     if (late === 0 && better(least, p)) take(p, least, most, period)
@@ -457,9 +480,9 @@ function within(
   if (spared) return take(p, fit, most, period)
   if (
     !(same.spacing <= most) &&
-    !(stay(delay, reading, period, FRAME_MARGIN_MS, slotted, held, same).spacing <= most)
+    !(stay(delay, reading, period, FRAME_MARGIN_MS, slotted, held, same, vsync).spacing <= most)
   )
-    choose(reading, period, FRAME_MARGIN_MS, slotted, held, most, same)
+    choose(reading, period, FRAME_MARGIN_MS, slotted, held, most, same, vsync)
   take(p, same, most, period)
 }
 
@@ -471,11 +494,12 @@ function take(p: FramePace, fit: Schedule, most: number, period: number) {
 }
 
 /** The whole spacing `w`, its images a refresh later — at the next frame's tick — where a frame
- *  begun on an idle device ends past its `w` refreshes and the margin. */
+ *  begun on an idle device ends past the margin and the display's refresh its image is shown at,
+ *  put on the canvas `w − 1` refreshes on (`framePaceLaw.ts` `shownBy`). */
 function wholeAt(p: FramePace, w: number, period: number) {
   const { cpu, gpu } = p.reading
   p.spacing = w
-  p.late = p.slotted && cpu + gpu + FRAME_MARGIN_MS > w * period
+  p.late = p.slotted && cpu + gpu + FRAME_MARGIN_MS > (w - 1) * period + vsyncOf(p, period)
 }
 
 /** The main images the flight keeps the due of: past the two the loop admits, the held one and an

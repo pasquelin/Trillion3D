@@ -110,3 +110,16 @@ test('a drift drawn at random whose costs sway 3 % from image to image turns the
     assert.ok(turns <= crossings, `seed ${seed}: ${turns} turns, ${crossings} crossings`)
   }
 })
+
+test('where the display refreshes between the ticks the page is given, each image goes on the canvas once its work ended: 40 ms at every other refresh of 60 Hz is held 4/3 at delay 3, not 1.25 at delay 2', () => {
+  // Put on before its work ends, an image is shown at the display's first refresh after that end:
+  // a delay apart from one done by its tick (`framePaceLaw.ts` `shownBy`).
+  const r = { work: 40, gpuMean: 40, gpu: 40, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 },
+    given = 2000 / 60,
+    out = { spacing: 1, late: false }
+  choose(r, given, FRAME_MARGIN_MS, true, true, MOST, out)
+  assert.deepEqual([delayOf(out), out.spacing], [2, 1.25], 'the ticks the display’s')
+  choose(r, given, FRAME_MARGIN_MS, true, true, MOST, out, 1000 / 60)
+  assert.equal(delayOf(out), 3, 'a refresh given later')
+  assert.ok(Math.abs(out.spacing - 4 / 3) < 1e-9, `${out.spacing}`)
+})

@@ -106,20 +106,29 @@ function leastIn(
   period: number,
   margin: number,
   slotted: boolean,
+  vsync: number,
 ) {
   const least = Math.max(1, (r.work + margin - ROUNDING_MS) / period)
-  if (held) return heldIn(delay, least, r, period, margin, slotted)
-  const n = delay - 1
+  if (held) return heldIn(delay, least, r, period, margin, slotted, vsync)
+  const n = delay - 1,
+    by = slotted ? shownBy(delay, period, vsync) : delay * period
   if (slotted && fits(r, n, period)) {
-    const room = delay * period - lateBy(r, n, period) - r.cpu - r.gpu,
+    const room = by - lateBy(r, n, period) - r.cpu - r.gpu,
       s = windowsFrom(Math.max(least, n), r, room, period, margin)
     if (s < delay) return s
   }
   // The whole spacing `delay`, every interval its length.
   if (!fits(r, delay, period)) return Infinity
-  const room = delay * period - lateBy(r, delay, period) - r.cpu - r.gpu
+  const room = by - lateBy(r, delay, period) - r.cpu - r.gpu
   return windowsFrom(Math.max(least, delay), r, room, period, margin) <= delay ? delay : Infinity
 }
+
+/** When an image put on the canvas at its slot, `delay − 1` ticks of `period` after its frame
+ *  began, is shown, ms after that begin: at the display's first refresh after it, `vsync` on — the
+ *  tick's own where the display refreshes at the ticks, sooner where the browser gives the page
+ *  fewer (`refreshClock.ts` `vsync`). An image whose work ends after that refresh is shown at a
+ *  later one of the display's: one delay only for images done by it. */
+const shownBy = (delay: number, period: number, vsync: number) => (delay - 1) * period + vsync
 
 /** Whether the script's mean holds an interval of `k` refreshes. */
 const fits = (r: Reading, k: number, period: number) =>
@@ -137,13 +146,15 @@ function heldIn(
   period: number,
   margin: number,
   slotted: boolean,
+  vsync: number,
 ) {
   const n = delay - 2
   if (!slotted || !fits(r, n, period)) return Infinity
   const start = Math.max(period, lateBy(r, n, period) + r.cpu)
   if (lacks(2 * period - start, margin)) return Infinity
-  const long = delay * period - lateBy(r, n + 1, period) - r.cpu - r.gpu,
-    short = delay * period - start - r.gpu,
+  const by = shownBy(delay, period, vsync),
+    long = by - lateBy(r, n + 1, period) - r.cpu - r.gpu,
+    short = by - start - r.gpu,
     after = windowsFrom(Math.max(least, n), r, long, period, margin),
     s = heldFrom(after, r, short, n, period, margin)
   return s < n + 1 ? s : Infinity
@@ -158,16 +169,19 @@ function leastAt(
   margin: number,
   slotted: boolean,
   held: boolean,
+  vsync: number,
 ) {
-  const whole = leastIn(delay, false, r, period, margin, slotted),
-    s = held ? leastIn(delay, true, r, period, margin, slotted) : Infinity
+  const whole = leastIn(delay, false, r, period, margin, slotted, vsync),
+    s = held ? leastIn(delay, true, r, period, margin, slotted, vsync) : Infinity
   return s > delay - 2 ? Math.min(whole, s) : whole
 }
 
 /**
  * The schedule the pace's `reading` is shown on time at with `margin` to spare, into `out`: the
  * least spacing, a later delay taken only where it shows `LATER_GAIN` more images, as `better`
- * judges a change; none (Infinity) within `most`. `held`: a frame may hold its submit.
+ * judges a change; none (Infinity) within `most`. `held`: a frame may hold its submit. `vsync`:
+ * the display's own refresh, an image put on the canvas at a tick shown a refresh of it on
+ * (`shownBy`): the tick's by default.
  */
 export function choose(
   r: Reading,
@@ -177,12 +191,13 @@ export function choose(
   held: boolean,
   most: number,
   out: Schedule,
+  vsync = period,
 ) {
   out.spacing = Infinity
   out.late = false
   let chosen = 0
   for (let delay = 1; delay <= Math.ceil(most) + 1; delay++) {
-    const s = leastAt(delay, r, period, margin, slotted, held)
+    const s = leastAt(delay, r, period, margin, slotted, held, vsync)
     if (s <= most && (!chosen || s * LATER_GAIN <= out.spacing)) {
       out.spacing = s
       out.late = Math.ceil(s) < delay
@@ -196,15 +211,23 @@ export function choose(
 
 /** Whether `now`, the schedule in force, still holds the `reading` with no margin but its images'
  *  presents: the band that keeps it while a cost sways within its margin. A held fraction holds
- *  where the least of its band reaches the whole refreshes under it — a cost that fell. */
-export function holds(now: Schedule, r: Reading, period: number, slotted: boolean, held: boolean) {
+ *  where the least of its band reaches the whole refreshes under it — a cost that fell. `vsync`, as
+ *  `choose` reads it. */
+export function holds(
+  now: Schedule,
+  r: Reading,
+  period: number,
+  slotted: boolean,
+  held: boolean,
+  vsync = period,
+) {
   const inHeld = now.late && !Number.isInteger(now.spacing)
   if (inHeld && !held) return false
-  return leastIn(delayOf(now), inHeld, r, period, 0, slotted) <= now.spacing + 1e-9
+  return leastIn(delayOf(now), inHeld, r, period, 0, slotted, vsync) <= now.spacing + 1e-9
 }
 
 /** The least schedule at `delay` that holds the `reading` with `margin` to spare, into `out`:
- *  Infinity where none. */
+ *  Infinity where none. `vsync`, as `choose` reads it. */
 export function stay(
   delay: number,
   r: Reading,
@@ -213,8 +236,9 @@ export function stay(
   slotted: boolean,
   held: boolean,
   out: Schedule,
+  vsync = period,
 ) {
-  out.spacing = leastAt(delay, r, period, margin, slotted, held)
+  out.spacing = leastAt(delay, r, period, margin, slotted, held, vsync)
   out.late = Math.ceil(out.spacing) < delay
   return out
 }
