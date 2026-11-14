@@ -41,7 +41,7 @@ export async function startModule(
   const full = { ...DEFAULT_PHYSICS_BUDGET, bodies: 64, memoryBytes: 64 << 20, ...budget }
   const opened = await openJolt(bytes, full.memoryBytes, pool)
   const jolt = startJolt(opened, full, pool?.count ?? 1, step, restitutionThreshold)
-  /** A diagnostic count the module keeps since it started. */
+  /** A diagnostic the module answers: a count it keeps since it started, or its heap's bytes. */
   const count = (name: string) => () => (opened.exports[name] as () => number)()
   /** The joints visited by the gear linking, the step's breaking, and the bodies placed against
    *  the view (`jolt_*_visits`). */
@@ -53,8 +53,10 @@ export async function startModule(
   /** The height fields a write had made again, past what they held in place
    *  (`jolt_field_remakes`). */
   const remakes = count('jolt_field_remakes')
+  /** The bytes the module's heap holds now (`jolt_heap_bytes`). */
+  const heap = count('jolt_heap_bytes')
   /** The module's own exports and memory, for a test that writes its buffers itself. */
-  return { ...jolt, visits, remakes, raw: opened }
+  return { ...jolt, visits, remakes, heap, raw: opened }
 }
 
 /** One of the threaded module's threads run in a Node worker. */
