@@ -77,7 +77,7 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
  * refresh later (`../framePace.ts` `late`). A tick the loop leaves out (`skips`) puts the image
  * owed on the canvas once due (`presentDue`), the frame held behind it then sent; a tick it draws
  * dates its own (`presentFrom`) where the images go at their `slot`, not under a view placed over
- * the canvas.
+ * the canvas. Whether it put an image on the canvas.
  */
 export function presentAtSlot(
   rt: WebgpuPagesRuntime,
@@ -88,19 +88,25 @@ export function presentAtSlot(
 ) {
   const { run, gpu } = rt,
     { owed } = run
-  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) release(rt, owed)
+  let put = false
+  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) {
+    release(rt, owed)
+    put = true
+  }
   if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
     if (!skips && run.presentDue > at && slot && alone) {
       const owing = owedOf(run)
       owing.due = run.presentDue
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
-    } else if (gpu.device && !run.lost) presentHeld(rt, gpu.device, frameTargetsAwaited(rt))
+    } else if (gpu.device && !run.lost)
+      put = presentHeld(rt, gpu.device, frameTargetsAwaited(rt)) || put
     run.presentDue = NaN
   }
   if (!skips) run.presentFrom = slot ? at : NaN
   rt.views.main.scale.flight.begun = skips ? NaN : at
   if (owed) followAside(rt, owed)
+  return put
 }
 
 /** The first main image waiting for its slot put on the canvas as a capture takes the slot, no tick
@@ -109,7 +115,10 @@ export function presentAtSlot(
  *  One image: a second put on in the same task would leave the first never seen. */
 export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
-  if (!owed || !Number.isFinite(owed.due)) return presentAtSlot(rt, Infinity, true, false, false)
+  if (!owed || !Number.isFinite(owed.due)) {
+    presentAtSlot(rt, Infinity, true, false, false)
+    return
+  }
   release(rt, owed)
   rt.views.main.scale.flight.begun = NaN
 }
