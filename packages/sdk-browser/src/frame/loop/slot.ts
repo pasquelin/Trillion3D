@@ -24,6 +24,8 @@ export type OwedImage = {
   display: GPUTexture | undefined
   aside: SizedTexture | undefined
   drawnAside: boolean
+  /** The ticks since the image drawn aside last went on the canvas, no door drawing into it. */
+  idle: number
   /** The held image: its last part, the selection riding in it, the size it was drawn at, and what
    *  follows its submit (`afterImage`). None while no frame holds its submit; its image waits for
    *  its own slot (`presented`). */
@@ -54,6 +56,7 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
     display: undefined,
     aside: undefined,
     drawnAside: false,
+    idle: 0,
     part: undefined,
     selection: undefined,
     width: 0,
