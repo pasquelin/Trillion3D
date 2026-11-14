@@ -10,7 +10,6 @@
 // Each canvas texture taken puts on the image the engine's slot names as it takes it (`named`).
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { READER_EVERY } from '../diagnostic/time/gpu/cadence.ts'
 import { createGpuPresenter } from '../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { settledRt } from './loop/hold.fixture.ts'
@@ -27,6 +26,7 @@ import {
   put,
   RECENT,
   run,
+  sampled,
   shotOf,
   showAll,
   type Display,
@@ -252,7 +252,7 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   const shot = shotOf(k, ts, s.load.gpu(i, ts), s.load.lead(i, ts), 0, null)
   shot.after = pacer.presentsAfter
   shot.refresh = pacer.refreshMs
-  shot.sampled = sampled(s, i)
+  shot.sampled = sampled(clock, i, pacer.pacing, pacer.timesEvery)
   shot.paced = pacer.paced
   s.shots.push(shot)
   // Its composition, for the display colour as the frame's own compose writes it: the display's
@@ -277,16 +277,4 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.held = holdsImage(rt)
   pacer.drew(1, false)
   pacer.noteCpu(shot.lead)
-}
-
-/** Whether image `i` is sampled: while the pace wants costs, `READER_EVERY` images after the last
- *  sampled, or the one right after it (`diagnostic/time/gpu/admission.ts`) — every one while the
- *  pace asks it (`timesEvery`, `prepare/timing.ts`). */
-function sampled(s: Sim, i: number) {
-  if (!s.pacer.pacing) return false
-  if (s.pacer.timesEvery || i - s.clock.sampled >= READER_EVERY) {
-    s.clock.sampled = i
-    return true
-  }
-  return i === s.clock.sampled + 1
 }

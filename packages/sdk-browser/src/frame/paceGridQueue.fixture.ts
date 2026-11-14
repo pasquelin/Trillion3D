@@ -10,6 +10,8 @@
 // - A canvas texture taken in a refresh's task is handed over as that task ends, and shown at the
 //   first refresh after the task once the work that wrote it has ended (`showAll`). Of two images
 //   ready by one refresh the later is shown and the earlier is never seen.
+// - The GPU timer samples an image as the engine's does (`sampled`).
+import { READER_EVERY } from '../diagnostic/time/gpu/cadence.ts'
 
 /** A present's own GPU time, ms: the display colour composed onto the canvas, a full-screen pass
  *  that the image's own timed work leaves out. */
@@ -120,6 +122,19 @@ export const shotOf = (
   order: 0,
   shown: NaN,
 })
+
+/** Whether image `i` is sampled, the last one sampled `clock.sampled`: while its costs are `wanted`,
+ *  `READER_EVERY` images after the last, or the one right after it
+ *  (`../diagnostic/time/gpu/admission.ts`) — `every` one where they are asked so
+ *  (`prepare/timing.ts`). */
+export function sampled(clock: { sampled: number }, i: number, wanted: boolean, every: boolean) {
+  if (!wanted) return false
+  if (every || i - clock.sampled >= READER_EVERY) {
+    clock.sampled = i
+    return true
+  }
+  return i === clock.sampled + 1
+}
 
 /** The images whose work may still run on the device, scanned back from the last drawn. */
 export const RECENT = 16
