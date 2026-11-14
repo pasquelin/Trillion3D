@@ -7,7 +7,6 @@
 //! (`SolveRules`), and every vertex the simplifier rewrote is placed (`placed.rs`).
 use super::attributes::group_weighted;
 use super::border::Border;
-use super::clusters::position_key;
 use super::grown::Placed;
 use super::placed::{Local, RegionWeld};
 use super::*;
@@ -47,10 +46,8 @@ pub(super) fn attempt(
     (child_error, identity): (f64, u64),
 ) -> Result<Solved> {
     let weighted = group_weighted(input.weighted, corners, input.rules);
-    // The border a cut made of the mesh is held as the group's own (`border::cut_border`).
-    let cut =
-        |v: u32| !input.cut.is_empty() && input.cut.contains(&position_key(input.positions, v));
-    let is_locked = |v: u32| border.locks(input.weld[v as usize]) || cut(v);
+    // The border a cut made of the mesh is held as the group's own (`Border::of`).
+    let is_locked = |v: u32| border.locks(input.weld[v as usize]);
     let region = Region::of(
         input.positions,
         &weighted,
