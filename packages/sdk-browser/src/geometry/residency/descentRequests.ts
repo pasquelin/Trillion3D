@@ -133,6 +133,22 @@ function peakRiseOf(own: Landed | undefined) {
   return rise
 }
 
+/** Each mark of `own`'s copies that asked anything since the last call, once, in the order they landed. */
+function takeAskedOf(own: Landed | undefined, visit: (mark: number) => void) {
+  if (!own) return
+  const { asked } = own
+  for (let at = 0; at < asked.length; at++) visit(asked[at]!)
+  asked.length = 0
+}
+
+/** `own`'s cut and the copies on their way let go, taken before a compaction of the session's ranks: they name the packed
+ *  ranks before (`../../placement/ranks/rankMap.ts`), and the owner asks for nothing until its next copy lands. */
+function forgetLanded(own: Landed | undefined) {
+  if (!own) return
+  own.cut = undefined
+  own.ranks++
+}
+
 /** The cut `own` asks for at image `frame`: with `holdImages`, its last that asked anything, that many images at most. */
 const landedOf = (own: Landed | undefined, frame: number, holdImages: number) =>
   own?.cut && (!holdImages || frame - own.at <= holdImages) ? own.cut : undefined
@@ -182,14 +198,9 @@ export function descentRequests(label: string, holdImages = 0) {
       heldCopy(own, staging, copy)
       encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)
     },
-    /** Each mark of the owner's copies that asked anything since the last call, once, in the order they landed. */
-    takeAsked(owner: object, visit: (mark: number) => void) {
-      const own = rings.peek(owner)
-      if (!own) return
-      const { asked } = own
-      for (let at = 0; at < asked.length; at++) visit(asked[at]!)
-      asked.length = 0
-    },
+    /** Each mark of the owner's copies that asked anything since the last call (`takeAskedOf`). */
+    takeAsked: (owner: object, visit: (mark: number) => void) =>
+      takeAskedOf(rings.peek(owner), visit),
     /** After the frame's submit: the copy maps. */
     submitted: rings.submitted,
     /** The image's encoder is never submitted: what it was to copy is read never. */
@@ -202,14 +213,8 @@ export function descentRequests(label: string, holdImages = 0) {
     /** That mark where it rose since the last call, and the mark before: the owner's one record, written at each rise and
      *  read by the caller at once (`followPeak`). */
     peakRise: (owner: object) => peakRiseOf(rings.peek(owner)),
-    /** The owner's cut and the copies on their way let go, taken before a compaction of the session's ranks: they name the
-     *  packed ranks before (`../../placement/ranks/rankMap.ts`), and the owner asks for nothing until its next copy lands. */
-    forget(owner: object) {
-      const own = rings.peek(owner)
-      if (!own) return
-      own.cut = undefined
-      own.ranks++
-    },
+    /** The owner's cut and the copies on their way let go (`forgetLanded`). */
+    forget: (owner: object) => forgetLanded(rings.peek(owner)),
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
     landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame, holdImages),
     /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the

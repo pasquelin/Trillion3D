@@ -12,6 +12,35 @@ const CASTER = 1,
   STAND_IN = 2,
   VIEWED = 4
 
+/** Sets or clears `bit` of root `rank`'s `facts`; idempotent. Returns whether they changed. */
+function toggleFact(facts: Map<number, number>, rank: number, bit: number, on: boolean) {
+  const was = facts.get(rank) ?? 0,
+    now = on ? was | bit : was & ~bit
+  if (now === was) return false
+  if (now) facts.set(rank, now)
+  else facts.delete(rank)
+  return true
+}
+
+/** The `facts` of the roots from rank `count` on are forgotten: the session holds fewer roots than
+ *  it did. Returns whether any was. */
+function trimFacts(facts: Map<number, number>, count: number) {
+  let any = false
+  for (const rank of facts.keys())
+    if (rank >= count) {
+      facts.delete(rank)
+      any = true
+    }
+  return any
+}
+
+/** The ranks of `facts` with `bit`, ascending. */
+const ranksWith = (facts: Map<number, number>, bit: number) =>
+  [...facts]
+    .filter(([, held]) => (held & bit) !== 0)
+    .map(([rank]) => rank)
+    .sort((a, b) => a - b)
+
 /**
  * THE ROOTS THE VIEWS MAY NOT DRAW, kept sparse, a word of facts a rank (`hiddenFromViews` reads them): the roots that are hidden and cast while hidden
  * (`CASTER`), the stand-ins of first-person objects (`STAND_IN`, the mark `WORLD_SPACE_ROOT`) and the roots whose object hides from
@@ -34,31 +63,14 @@ export function createViewHidden() {
     lists = new WeakMap()
     ranks = standInRanks = undefined
   }
-  /** Sets or clears `bit` of root `rank`'s facts; idempotent. */
   const toggle = (rank: number, bit: number, on: boolean) => {
-    const was = facts.get(rank) ?? 0,
-      now = on ? was | bit : was & ~bit
-    if (now === was) return
-    if (now) facts.set(rank, now)
-    else facts.delete(rank)
-    changed()
+    if (toggleFact(facts, rank, bit, on)) changed()
   }
-  /** The roots from rank `count` on are forgotten: the session holds fewer roots than it did. */
+  /** The roots from rank `count` on are forgotten (`trimFacts`). */
   const trim = (count: number) => {
-    let any = false
-    for (const rank of facts.keys())
-      if (rank >= count) {
-        facts.delete(rank)
-        any = true
-      }
-    if (any) changed()
+    if (trimFacts(facts, count)) changed()
   }
   const has = (rank: number, bit: number) => ((facts.get(rank) ?? 0) & bit) !== 0
-  const ranksWith = (bit: number) =>
-    [...facts]
-      .filter(([, held]) => (held & bit) !== 0)
-      .map(([rank]) => rank)
-      .sort((a, b) => a - b)
   return joined({
     /** Root `rank` is hidden and casts while hidden, and it stands for a first-person object, or not. */
     note(rank: number, root: ViewRoot) {
@@ -95,7 +107,7 @@ export function createViewHidden() {
     },
     /** The ranks of the stand-ins of first-person objects, ascending. */
     get standInRanks() {
-      return (standInRanks ??= ranksWith(STAND_IN))
+      return (standInRanks ??= ranksWith(facts, STAND_IN))
     },
   })
 }
