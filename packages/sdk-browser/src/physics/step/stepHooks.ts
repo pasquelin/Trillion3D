@@ -7,8 +7,8 @@ export type StepHooks = Listeners<[step: number, dt: number]>
 
 export const createStepHooks = (): StepHooks => createListeners<[step: number, dt: number]>()
 
-/** The handle's per-step hooks (`world.physics.onStep`), a frame asked by `invalidate` as one comes,
- *  and the delay of what they read (`stepDelay`). */
+/** The handle's per-step hooks (`world.physics.onStep`), a frame asked by `invalidate` as one
+ *  comes, and the delay of what they read (`stepDelay`). */
 export const stepHookControls = (hooks: StepHooks, invalidate: () => void) => ({
   /**
    * Runs `hook` on the page at each fixed step, in order, told the step — counted from the

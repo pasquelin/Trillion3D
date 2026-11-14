@@ -84,6 +84,16 @@ function stepEach(c: SessionParts, pushed: number) {
   }
 }
 
+/** The frame's writes and the steps it owes sent: one by one while the page's hooks are held
+ *  (`stepEach`); else the writes, the forces over the time these steps simulate, then the steps
+ *  they reach while the world is awake — the clock standing still, what was sent runs in place. */
+function sendFrame(c: SessionParts, hooked: boolean, pushed: number) {
+  const { s, clock } = c
+  if (hooked && s.ready && s.owed > 0) return stepEach(c, pushed)
+  sendWrites(c, pushed)
+  if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) c.link.advance(s.owed)
+}
+
 /** Writes into `out` the eyes of what the player views from — Unreal's view target's
  *  (`GetActorEyesViewPoint`): the pawn in hand's —; `false` when the camera is the view target. */
 export type ViewTargetEyes = (out: Float64Array) => boolean
@@ -134,15 +144,7 @@ export function createSessionFrame(c: SessionParts) {
       // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
-      // While the page's hooks are held, the steps go one by one, each after them.
-      if (hooked && s.ready && s.owed > 0) stepEach(c, pushed)
-      else {
-        // The forces act over the time these steps simulate.
-        sendWrites(c, pushed)
-        // After the frame's commands and keys: the steps they reach while the world is awake; the
-        // clock standing still, what was sent runs in place.
-        if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) link.advance(s.owed)
-      }
+      sendFrame(c, hooked, pushed)
       pushed = s.owed = 0
       // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its
       // work is done: a handler may change the scene, read at the next frame, or end the session.
