@@ -5,7 +5,36 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
-import { qualityAsked, qualityGroups, qualityLevels, qualityOptions } from './benchQuality.ts'
+import {
+  DrawnSizes,
+  qualityAsked,
+  qualityGroups,
+  qualityLevels,
+  qualityOptions,
+  resolvedRun,
+} from './benchQuality.ts'
+
+test('a segment says the quality, the scale and the internal sizes the page resolved, the most drawn size first', () => {
+  const sizes = new DrawnSizes()
+  for (const width of [1136, 1420, null, 1420])
+    sizes.add({ renderWidth: width, renderHeight: 1010 })
+  const world = { quality: { preset: 'auto', get: () => 'fine' }, renderScale: 'auto' }
+  const run = resolvedRun(world, { width: 2840, height: 2020 }, sizes)
+  assert.deepEqual(
+    [run.preset, run.renderScale, run.canvas, run.drawn],
+    ['auto', 'auto', '2840x2020', { '1420x1010': 2, '1136x1010': 1 }],
+  )
+  assert.equal(Object.keys(run.drawn)[0], '1420x1010')
+  assert.ok(Object.values(run.levels!).every((level) => level === 'fine'))
+  sizes.clear()
+  assert.deepEqual(resolvedRun({}, null, sizes), {
+    preset: null,
+    levels: null,
+    renderScale: null,
+    canvas: null,
+    drawn: {},
+  })
+})
 
 test('the world is made at the preset asked, each group asked over it beside the page’s own', () => {
   const page = { controls: 'orbit', quality: { preset: 'smooth', groups: { foliage: 'fine' } } }

@@ -28,6 +28,7 @@ import { censusOf, nodesOf, refusalsOf } from '../ghost/census.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
+import { DrawnSizes, resolvedRun } from './benchQuality.ts'
 
 /** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
 export async function playScenario(options: BenchOptions, stem: string) {
@@ -38,10 +39,13 @@ export async function playScenario(options: BenchOptions, stem: string) {
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
+  // The internal sizes the segment's images were drawn at: what the page's own scale resolved to.
+  const drawnSizes = new DrawnSizes()
   world.onFrame(({ metrics }) => {
     engine = metrics as unknown as Record<string, unknown>
     const read = (engine.reflections as { censusReads?: number } | null | undefined) ?? null
     if (read?.censusReads) census = read
+    drawnSizes.add(metrics)
   })
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
@@ -87,6 +91,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     player.begin(segment)
     instrument?.segment(label, segment.name)
     census = null
+    drawnSizes.clear()
     const { track } = segment
     // The frames captured along the segment — a path's shots, a ghost plan's frames, the plan's
     // too where views are asked —, or none but its last; a reference play draws none of a still
@@ -204,6 +209,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
       census: censusOf(engine, nodesOf(posesDigest(world)), refusalsOf(world).count),
       refusals: refusalsOf(world).first,
       taaFormats: { ...gpu.held.formats },
+      /** What the segment ran at as the page resolved it: quality, render scale, internal sizes. */
+      resolved: resolvedRun(world, canvasNow(), drawnSizes),
     })
     for (let i = 0; i < 3; i++) unit.push(await calibration.time())
   }
