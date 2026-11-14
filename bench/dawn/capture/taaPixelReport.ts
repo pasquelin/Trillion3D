@@ -99,6 +99,7 @@ export function rejectionOf(words: Uint32Array) {
     astray: b(R.astray),
     layered: b(R.layered),
     layerKnown: f(R.layerKnown),
+    layersStand: u(R.layersStandRead) ? b(R.layersStand) : null,
     layerMotion: [f(R.layerMotion), f(R.layerMotion + 1)],
     astrayShare: f(R.astrayShare),
     nearMoves: b(R.nearMoves),
@@ -140,7 +141,9 @@ export function stillWhy(read: RejectionRead, stillSlide: number) {
   if (a >= 1 && r <= 0 && g <= 0 && b <= 0) return 'stands: no layer over it'
   if (read.view.layers[2] === 0) return 'stands: a still image'
   if (read.view.layers[0] === 0) return 'moves: a layer over it, its motion not drawn this image'
-  return read.layerKnown !== 0 ? 'stands: its layer drew a known motion' : 'moves: a layer over it of no known motion'
+  // The engine's own verdict on the layers over the quad where it tells one (`layersStandOver`), else its closest texel's.
+  const stands = read.layersStand ?? read.layerKnown !== 0
+  return stands ? 'stands: its layer drew a known motion' : 'moves: a layer over it of no known motion'
 }
 
 /** The rejection's lines. */
