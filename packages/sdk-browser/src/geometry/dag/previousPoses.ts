@@ -8,6 +8,7 @@ import {
   type TextureMaker,
 } from '../../gpu/core/recordTexture.ts'
 import { WORLD_TABLE } from './worlds/worldTable.ts'
+import { runsWithin, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** The previous poses' table: the worlds' layout, read by the same accessors (`worldTableWgsl`),
  *  under a name of its own. */
@@ -23,17 +24,19 @@ const POSE_WORDS =
   4
 
 /** The poses of placements `[first, first + n)` copied, in `encoder`, from the worlds' table to
- *  `table`: the two tables lay a record alike, so a piece lies at one place in both. */
+ *  `table`, to placements from `at`: the two tables lay a record alike, so a piece lies at one place
+ *  in both where it keeps its placement. */
 function copyPoses(
   encoder: GPUCommandEncoder,
   worlds: RecordTexture,
   table: RecordTexture,
   first: number,
   n: number,
+  at = first,
 ) {
   for (const field of POSE_FIELDS) {
     const texels = WORLD_TABLE.fields[field]
-    worlds.copyTexels(encoder, table, field, first * texels, first * texels, n * texels)
+    worlds.copyTexels(encoder, table, field, first * texels, at * texels, n * texels)
   }
 }
 
@@ -64,18 +67,29 @@ function copyMoved(
 
 /** The poses `older` — the kept poses of the cut this one replaces — holds of the placements both
  *  hold, taken at once as `table`'s: the poses the last drawn frame drew, never those the tables
- *  were packed at. Copied by rank: a cut replaces another only as its growth
+ *  were packed at. Copied by rank where the cut replaces the other as its growth
  *  (`../../frame/prepare/cut.ts`, `adoptCut`), which keeps each placement at its rank and appends
- *  the new ones after them. */
+ *  the new ones after them; run by run where it was packed over the placements a compaction keeps
+ *  (`ranks`, `../../placement/ranks/rankMap.ts`), each at its new rank: no velocity jumps for it. */
 function adoptPoses(
   device: GPUDevice,
   table: RecordTexture,
   count: number,
   older: { table: RecordTexture; count: number },
+  ranks?: Renumbering,
 ) {
   const n = Math.min(older.count, count)
   if (n <= 0) return
-  submitCopies(device, (encoder) => copyPoses(encoder, older.table, table, 0, n))
+  if (!ranks) return submitCopies(device, (encoder) => copyPoses(encoder, older.table, table, 0, n))
+  const { runs, runCount } = runsWithin(ranks, older.count)
+  submitCopies(device, (encoder) => {
+    for (let k = 0; k < runCount; k++) {
+      const from = runs[k * 3],
+        to = runs[k * 3 + 1]
+      const length = Math.min(runs[k * 3 + 2], count - to)
+      if (length > 0) copyPoses(encoder, older.table, table, from, length, to)
+    }
+  })
 }
 
 /**
@@ -99,7 +113,8 @@ function adoptPoses(
  * other view does: the scene keeps one previous pose a placement, whichever view drew it last.
  * A placement made — the whole table, or those a growth appends (`born`) — takes its pose at once,
  * behind the writes that sent it: it was drawn at no other; a cut made anew over the placements of
- * the one it replaces takes that one's kept poses of them (`adopt`).
+ * the one it replaces takes that one's kept poses of them (`adopt`), each at the rank a compaction
+ * gave it.
  */
 export function createPreviousPoses(
   device: GPUDevice,
@@ -132,10 +147,11 @@ export function createPreviousPoses(
     table,
     /** The placements it holds a pose of. */
     count,
-    /** The poses `older` holds of the placements both hold, taken at once (`adoptPoses`); every pose
-     *  is copied again at the next keep, whichever moved since. */
-    adopt(older: { table: RecordTexture; count: number }) {
-      adoptPoses(device, table, count, older)
+    /** The poses `older` holds of the placements both hold, taken at once (`adoptPoses`), at the
+     *  ranks a compaction gave them (`ranks`); every pose is copied again at the next keep,
+     *  whichever moved since. */
+    adopt(older: { table: RecordTexture; count: number }, ranks?: Renumbering) {
+      adoptPoses(device, table, count, older, ranks)
       moved.whole = true
     },
     /** Placement `w`, whose pose a send or a composition moved. */
