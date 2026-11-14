@@ -227,7 +227,12 @@ pub(crate) fn partition(
     // where its cell row does (`Candidate::follow`).
     let follows = (placed_ids.iter())
         .filter(|&&k| !candidates[k].still && assigned[k].layer.is_some())
-        .map(|&k| Ok((candidates[k].node, candidates[k].follow(table, &parent, &rank)?)))
+        .map(|&k| {
+            Ok((
+                candidates[k].node,
+                candidates[k].follow(table, &parent, &rank)?,
+            ))
+        })
         .collect::<Result<BTreeMap<_, _>>>()?;
     if !hlod.layers.is_empty() && !placed.is_empty() && placed.iter().all(|p| p.layer.is_none()) {
         return Err(crate::compiler::validate::OPTIONS.bad(format!(
