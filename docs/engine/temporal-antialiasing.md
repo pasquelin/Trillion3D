@@ -45,6 +45,13 @@ rounding of a conversion to a narrower float, and of a 16-bit add, to the device
 handed a value it holds as it is and every device keeps the same colour. The depth of field's
 history does the same.
 
+The colour's rounding and the shading history's draw by the pixel and the image's draw index
+(`view.draws.x`, `guideDrawOf`): the noise clock's, or one more an image where a session freezes its
+temporal sequences. A history moves a step of its format toward the image only where a draw passes
+one less the image's share of that step; a pixel meeting the same eight draws every eight images
+stopped short of a still image — at the image's whole weight, 1/16, six pixels in ten a step or more
+— and stayed there (`historyDraws.test.ts`).
+
 The frames follow a sequence (`frameSequenceOf`):
 
 - without resurrection, two textures taking turns;
