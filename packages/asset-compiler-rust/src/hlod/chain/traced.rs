@@ -58,11 +58,16 @@ pub(super) fn ray_tracing(
             world.voxels[slot].is_none().then(|| WorldGate {
                 actor,
                 cell,
-                level: tree[cell].actor_level,
                 flags: flags[actor],
             })
         })
         .collect();
     let carried: Vec<&Attribute> = world.carried.iter().collect();
-    world_trees((&world.decoded, &carried), &world.clusters, &gates)
+    let level_of = |cell: usize| tree[cell].actor_level;
+    world_trees(
+        (&world.decoded, &carried),
+        &world.clusters,
+        &gates,
+        level_of,
+    )
 }
