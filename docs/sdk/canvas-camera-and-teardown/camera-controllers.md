@@ -12,6 +12,11 @@ world.controls.target.set(0, 1, 0) // orbit pivot
 Controllers follow `world.camera` when replaced; setting `kind` releases the current one and builds
 the next. `firstPerson` is the character's head without a body.
 
+A press on the canvas under `'firstPerson'`, `'character'` or `'pawn'` asks the pointer lock. It is
+the canvas's, not the controller's: `possess`, `unpossess` and `kind` keep it, with no
+`pointerlockchange`; only `enabled = false`, `dispose()`, the page's `document.exitPointerLock()` or
+the viewer's Escape end it.
+
 | `world.controls.kind` | Motion                                         | Gestures                                                            |
 | --------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
 | `'orbit'`             | around `pivot` (else `target`), up kept        | drag turns, secondary drag or two fingers pan, wheel/pinch zoom     |

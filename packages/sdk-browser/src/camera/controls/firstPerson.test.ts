@@ -23,7 +23,7 @@ test('first person locks the pointer on the gesture and walks on the yaw alone',
   assert.equal(round(camera.position.y), 3)
 })
 
-test('first person turns the head with the pointer and lets the lock go on dispose', () => {
+test('first person turns the head with the pointer, and its dispose leaves the lock to the surface', () => {
   const { camera, surface, controls } = steered(createFirstPersonCameraControls)
   controls.lookSpeed = Math.PI / 400
   controls.update(0)
@@ -34,8 +34,10 @@ test('first person turns the head with the pointer and lets the lock go on dispo
     [...facing(camera)].map((v) => round(v)),
     [1, 0, 0],
   )
+  controls.pause(true)
   controls.dispose()
-  assert.equal(controls.locked(), false)
+  // The lock is the surface's, which `world.controls` lets go of: the head made next reads it.
+  assert.equal(controls.locked(), true)
   assert.equal(surface.listeners(), 0)
 })
 

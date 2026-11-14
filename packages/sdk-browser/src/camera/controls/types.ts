@@ -54,9 +54,10 @@ export interface CameraControlBase {
   /** Removes every listener installed on the surface, once; calling it twice is a no-op. */
   dispose(): void
   /**
-   * `true` stops listening to the pointer, the wheel and the keys, and lets go of the keys held,
-   * the pointers captured and the pointer lock; `false` listens again. Nothing else is touched:
-   * the controller keeps its pose and its motion, and resumes from them.
+   * `true` stops listening to the pointer, the wheel and the keys, and lets go of the keys held
+   * and the pointers captured; `false` listens again. Nothing else is touched: the controller keeps
+   * its pose and its motion, and resumes from them; the pointer lock is the surface's, which
+   * `world.controls` lets go of when disabled or disposed (`look.ts`).
    */
   pause(paused: boolean): void
 }

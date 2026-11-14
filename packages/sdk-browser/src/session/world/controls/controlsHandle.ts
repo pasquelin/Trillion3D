@@ -14,6 +14,7 @@ import { pawnKind } from '../../../camera/pawn/pawnUse.ts'
 import { controllerSlot, controlState, type ControlState, type HandsDeps } from './controlsSlot.ts'
 import { createControlsLoop, type ControlsLoop } from './controlsLoop.ts'
 import { possession, type Possession } from './possession.ts'
+import { freeLock } from '../../../camera/controls/look.ts'
 
 /** `possess`, `unpossess` and a `kind` written over `state` (`possession.ts`): the one check of a
  *  kind asked with a pawn in hand (`refused`: `NO_VEHICLE`, `NO_PAWN`), a kind taken asking its
@@ -37,12 +38,14 @@ function handsOf(
   return possession(state, switchTo, refused, (pawn) => state.hands?.release(pawn), report)
 }
 
-/** The handle's own members: the controller's kind, whether it listens, its target. */
+/** The handle's own members: the controller's kind, whether it listens, its target. The pointer
+ *  lock on `surface` is the handle's, not its controller's: a kind or a pawn changed keeps it. */
 function steering(
   state: ControlState,
   standingTarget: Vector3,
   invalidate: () => void,
   hands: Possession,
+  surface: HTMLElement,
 ) {
   return {
     /** Which controller steers the camera; set another name to switch. Set, it lets go of what
@@ -57,7 +60,8 @@ function steering(
     /**
      * Whether the controller listens to the mouse and keyboard and moves the camera. `false`
      * pauses it — no input, no `update` — without remaking it: velocity, footing, stride,
-     * orientation and turn are kept, and `true` resumes exactly where it stopped.
+     * orientation and turn are kept, and `true` resumes exactly where it stopped. `false` lets go
+     * of the pointer lock on the canvas, which a `kind` written or a `possess` keeps.
      */
     get enabled() {
       return state.enabled
@@ -67,6 +71,7 @@ function steering(
       state.enabled = on
       state.current?.pause(!on)
       if (on) invalidate()
+      else freeLock(surface)
     },
     /** The point a pivot controller turns around. */
     get target(): Vector3 {
@@ -76,13 +81,14 @@ function steering(
 }
 
 /** The handle's step and lifetime: whether the world steps it, its `update`, a new camera followed,
- *  its end. */
+ *  its end, the pointer lock on `surface` let go with it. */
 function lifetime(
   state: ControlState,
   loop: ControlsLoop,
   rebuild: () => void,
   camera: () => Camera,
   end: () => void,
+  surface: HTMLElement,
 ) {
   return {
     /** Whether the world's loop calls `update` ahead of each frame, before `world.beforeFrame`
@@ -106,11 +112,13 @@ function lifetime(
     follow() {
       if (!state.hands?.follow(camera())) rebuild()
     },
-    /** Stops the controller and removes its listeners from the canvas, the pawn in hand let go and
-     *  told — what its callback throws reported, never stopping it; a family on its way makes none
-     *  once it comes, nothing is taken in hand or made after, and the loop holds nothing of it. */
+    /** Stops the controller and removes its listeners from the canvas, the pointer lock let go,
+     *  the pawn in hand let go and told — what its callback throws reported, never stopping it; a
+     *  family on its way makes none once it comes, nothing is taken in hand or made after, and the
+     *  loop holds nothing of it. */
     dispose() {
       state.waiting = false
+      freeLock(surface)
       end()
       state.hands?.end()
       state.current?.dispose()
@@ -236,8 +244,8 @@ export function worldControlsHandle(
   const hands = handsOf(state, rebuild, invalidate, hasVehicle, report)
   rebuild()
   const handle = joined(
-    steering(state, standingTarget, invalidate, hands),
-    lifetime(state, loop, rebuild, camera, hands.end),
+    steering(state, standingTarget, invalidate, hands, surface),
+    lifetime(state, loop, rebuild, camera, hands.end, surface),
   )
   // The settings are accessors of their own module; they join the handle as accessors, live.
   type Kept = ControlSettings & CharacterSettings & typeof targets.accessors
