@@ -1,6 +1,7 @@
 import {
   LIGHT_KIND_SPAN,
   LIGHT_SETTINGS,
+  LIGHT_UNDRAWN_SHIFT,
   type SceneLight,
   type SceneLightingView,
 } from './contracts.ts'
@@ -92,6 +93,9 @@ function layoutReaders(table: LightTable) {
     },
     /** A light's kind (`LIGHT_KIND`), read from the buffer as its slice is. */
     kindOf: (slot: number) => table.words[baseOf(slot) + LIGHT_FIELD.kind] % LIGHT_KIND_SPAN,
+    /** Whether the view last drawn draws the light of `slot`: the bit of its kind word it leaves a light out by clear (`assignDrawn`). */
+    drawnOf: (slot: number) =>
+      ((table.words[baseOf(slot) + LIGHT_FIELD.kind] >>> LIGHT_UNDRAWN_SHIFT) & 1) === 0,
     /** Each slot's light name. */
     ids: table.ids,
     /** How many lights. */

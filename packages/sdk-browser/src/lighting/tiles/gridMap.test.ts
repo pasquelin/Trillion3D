@@ -52,3 +52,13 @@ test('the last slice starts at the reach, the first holds what is before it', ()
     last = slice
   }
 })
+
+test('a light the view leaves out stretches the grid no farther, and stretches it again once drawn', () => {
+  // The near light's slot 0, the far one's slot 1: past its draw distance, the view leaves the far one out (`drawLights`).
+  const store = lights({ z: 10, range: 5 }, { z: 400, range: 9 })
+  assert.equal(far(store), 409, 'both drawn: the far one')
+  store.assignDrawn(1, false)
+  assert.equal(far(store), 15, 'the far one left out: the near one alone')
+  store.assignDrawn(1, true)
+  assert.equal(far(store), 409, 'drawn again')
+})
