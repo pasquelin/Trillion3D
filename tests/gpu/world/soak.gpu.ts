@@ -4,7 +4,8 @@
 // device's live buffers, textures and query sets, an empty retire list, a heap within its noise;
 // and the play's last turn draws no slower than its first. Each phase is read after a warm-up of
 // its own (the play's two turns of the loop, one resize, one hide), so what grows once to its
-// steady size is in its start.
+// steady size is in its start. The JIT is held still while it reads (`STILL_JIT`): what grows then
+// is what the program keeps.
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/soak.gpu.ts
 //
@@ -22,6 +23,20 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import type { Phase, Reading, Soak } from './soakPage.ts'
+import { setFlagsFromString } from 'node:v8'
+
+/** The JIT held still, set before the page loads: a function's feedback made at its first call —
+ *  not once it ran long enough, which a function run once a cycle reaches a cycle or ten later,
+ *  each growing the heap by its feedback —, no tier compiling optimised code mid-phase, no bytecode
+ *  flushed and compiled again. The heap the phases read is then what the program keeps; the code
+ *  runs at the baseline tier, the play's two turns alike. */
+const STILL_JIT = [
+  '--no-lazy-feedback-allocation',
+  '--no-turbofan',
+  '--no-maglev',
+  '--no-flush-bytecode',
+]
+for (const flag of STILL_JIT) setFlagsFromString(flag)
 
 /** The heap's objects a phase may grow by, compiled code left out (`heapBytes`: the JIT tiering a
  *  function up grows the heap with no object kept): four times the spread of the objects read back
