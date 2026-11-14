@@ -229,8 +229,12 @@ fn dnStore(p:vec2i,layer:i32,v:vec4f){${array ? `textureStore(dnDst,p,layer,${st
 }
 
 /** The suns' array's bindings and its texels, read and written as they are (`scalarTexels`): the suns' filter's and their
- *  penumbra's (`penumbraWgsl.ts`). */
-export const SUN_TEXELS_WGSL = /* @__PURE__ */ scalarTexels(true, DENOISE_FORMAT.sun, 'r', false)
+ *  penumbra's (`penumbraWgsl.ts`), which lists them; the texels of a tile no pass wrote read from the list's flags. */
+export const SUN_TEXELS_WGSL = /* @__PURE__ */ wgslBlock(
+  'SUN_TEXELS_WGSL',
+  [DENOISE_LIST_WGSL],
+  scalarTexels(true, DENOISE_FORMAT.sun, 'r', false),
+)
 
 /** A scalar mask's kernel: the suns' array or a per-light layer (`rooted`, `scalarTexels`). The value is `valueOf`, the
  *  channel the lighting reads. */

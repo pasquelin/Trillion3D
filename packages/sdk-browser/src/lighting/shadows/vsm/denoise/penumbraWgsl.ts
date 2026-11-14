@@ -38,7 +38,7 @@ const PN_TAPS = 16
 /** The most pixels the penumbra reaches from a pixel: a tile, the marks' reach (`dn.phase.w`, one tile). */
 export const PN_REACH = DENOISE_GROUP
 
-const PENUMBRA_WGSL = /* wgsl */ `${SUN_TEXELS_WGSL}
+const PENUMBRA_WGSL = /* wgsl */ `
 const PN_SEARCH:u32=${PN_SEARCH}u;
 const PN_TAPS:u32=${PN_TAPS}u;
 const PN_SUNS:i32=${PENUMBRA_SUNS};
@@ -133,4 +133,4 @@ fn vsmDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid
 
 /** The program of the suns' penumbra (`PENUMBRA_WGSL`), on the denoise's bindings of a suns' array (`denoisePass.ts`). */
 export const vsmPenumbraWgsl = () =>
-  wgslProgram(PENUMBRA_WGSL, [DENOISE_GEOMETRY_WGSL, DENOISE_LIST_WGSL])
+  wgslProgram(PENUMBRA_WGSL, [DENOISE_GEOMETRY_WGSL, DENOISE_LIST_WGSL, SUN_TEXELS_WGSL])
