@@ -61,13 +61,16 @@ const CELLS = [
 /** The cells whose actor is built: every one but the top's, as the simple form of five levels
  *  builds none at its last. */
 const BUILT = CELLS.map((_, cell) => cell < CELLS.length - 1)
+/** Every cell's actor built, the top's too: an actor always loaded, drawn wherever its cell is
+ *  not shown. */
+const ALL_BUILT = CELLS.map(() => true)
 /** What each cell's actor — the next layer's — carries: the tile's actors its ground alone, the
  *  trees' theirs alone, the coarser ones both. */
-const GROUND = [true, false, false, true, false, true, true, false]
-const TREES = [false, true, true, false, true, true, true, false]
+const GROUND = [true, false, false, true, false, true, true, true]
+const TREES = [false, true, true, false, true, true, true, true]
 
-/** The chain as the table reads it (`WorldRoots.chain`). */
-function chainOf() {
+/** The chain as the table reads it (`WorldRoots.chain`), the actors `built` built. */
+function chainOf(built: readonly boolean[]) {
   const bounds = Float64Array.from(CELLS.flatMap((cell) => cell.box))
   return {
     parent: Int32Array.from(CELLS, (cell) => cell.parent),
@@ -75,7 +78,7 @@ function chainOf() {
     actorLevel: Uint16Array.from(CELLS, (cell) => cell.level + 1),
     grid: Uint16Array.from(CELLS, (cell) => cell.level + 1),
     rung: Uint8Array.from(CELLS, (cell) => cell.rung),
-    actor: Uint8Array.from(BUILT, (built) => (built ? CHAIN_ACTOR.built : 0)),
+    actor: Uint8Array.from(built, (made) => (made ? CHAIN_ACTOR.built : 0)),
     bounds,
     content: bounds.slice(),
   }
@@ -84,8 +87,8 @@ function chainOf() {
 /** The world DAG of the chain: each built actor one root cluster over its cell's box, its page alone
  *  in its own bundle, the root page its cell holds — the tile's actors three clusters in their one
  *  bundle in the cook, one here alike —, packed in the one cut and followed by its own follower. */
-function worldOf(chain: ReturnType<typeof chainOf>) {
-  const actors = BUILT.flatMap((built, cell) => (built ? [cell] : []))
+function worldOf(chain: ReturnType<typeof chainOf>, built: readonly boolean[]) {
+  const actors = built.flatMap((made, cell) => (made ? [cell] : []))
   const pages = actors.map((_, at) => [worldPage(at).bytes])
   const { bundles } = packBundles(pages, () => '0')
   const clusters: WorldRootsCluster[] = actors.map((cell, at) => {
@@ -110,7 +113,7 @@ function worldOf(chain: ReturnType<typeof chainOf>) {
     }
   })
   const dag = inCullingOrder({ clusters, groups: [] })
-  const hlod = CELLS.map((_, cell) => (BUILT[cell] ? [actors.indexOf(cell)] : []))
+  const hlod = CELLS.map((_, cell) => (built[cell] ? [actors.indexOf(cell)] : []))
   const root = worldRootDag(
     {
       ...dag,
@@ -129,9 +132,15 @@ function worldOf(chain: ReturnType<typeof chainOf>) {
 
 /** How the pages reach the cut: each actor's root page resident `lag` frames after its cell's hold
  *  landed, and gone with the hold — the pool's cover kept no longer —; the cells loading at once
- *  (`maxLoadingCells`), none held back when left out; and the cells whose hold fails for good, its
- *  bundle unreadable (`fails`). */
-type Reach = { lag?: number; loadingCells?: number; fails?: readonly number[] }
+ *  (`maxLoadingCells`), none held back when left out; the cells whose hold fails for good, its
+ *  bundle unreadable (`fails`); and the actors built (`built`), every one but the top's when left
+ *  out. */
+type Reach = {
+  lag?: number
+  loadingCells?: number
+  fails?: readonly number[]
+  built?: readonly boolean[]
+}
 /** A grid as the load order ranks a cell of it. */
 type Graded = Parameters<StreamingSource['ranked']>[4]
 
@@ -139,9 +148,9 @@ type Graded = Parameters<StreamingSource['ranked']>[4]
  *  their turns to load taken in the load order — every one at once unless `reach` bounds them —,
  *  the cut's follower switching them; each actor's root page resident as `reach` says. */
 function followed(reach: Reach = {}) {
-  const { lag = 0, loadingCells, fails = [] } = reach
-  const chain = chainOf()
-  const { packed, follower, world } = worldOf(chain)
+  const { lag = 0, loadingCells, fails = [], built = BUILT } = reach
+  const chain = chainOf(built)
+  const { packed, follower, world } = worldOf(chain, built)
   const hold = async (cell: number) => {
     if (fails.includes(cell)) throw new Error(`cell ${cell}'s bundle is unreadable`)
   }
@@ -221,7 +230,7 @@ function followed(reach: Reach = {}) {
         CELLS.forEach((cell, at) => {
           if (!inside(at, x, z)) return
           // A cell of no actor built stands for nothing, whatever its word.
-          if (BUILT[at] && draws(at)) {
+          if (built[at] && draws(at)) {
             ground += Number(GROUND[at])
             trees += Number(TREES[at])
             seen.push(`${cell.name} actor`)
@@ -338,5 +347,31 @@ test('a promoted tile whose own actor cannot be read stays drawn by the coarser 
         assert.deepEqual(miscovered(covers()), [], `${what}: ${name}, frame ${k}`)
       }
     assert.deepEqual([...new Set(covers().flatMap(({ shown }) => shown))], ['HLOD 2 actor'], what)
+  }
+})
+
+/** The HLOD 4 cell, the chain's top: its actor always loaded. */
+const TOP = CELLS.length - 1
+/** A view 25 km from the city, past the top's 12 km: no cell wished. */
+const FAR = [20000, 3000, 20000]
+
+// Behaviour: the hold of the top's actor — always loaded, drawn wherever its cell is not shown —
+// failing for good, the view leaving past every cell's range keeps the top shown: its children's
+// actors draw on, every point of the tile drawn by one actor carrying its ground and one its trees
+// at every frame, the pages on time or late, in the end by HLOD 3's actor alone. It used to hide
+// as if the failed actor stood for nothing, the top's actor, never resident, drawn over the whole
+// world: the sky through it.
+test('a top whose own actor cannot be read stays shown as the view leaves it', async () => {
+  for (const lag of [0, 4]) {
+    const { frame, covers, follower } = followed({ lag, fails: [TOP], built: ALL_BUILT })
+    const what = `pages ${lag} frames late`
+    for (let k = 0; k < settled(lag); k++) await frame(ABOVE)
+    assert.deepEqual(miscovered(covers()), [], `${what}: above the city`)
+    follower.firstImageShown()
+    for (let k = 0; k < settled(lag); k++) {
+      await frame(FAR)
+      assert.deepEqual(miscovered(covers()), [], `${what}: far away, frame ${k}`)
+    }
+    assert.deepEqual([...new Set(covers().flatMap(({ shown }) => shown))], ['HLOD 3 actor'], what)
   }
 })
