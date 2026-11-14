@@ -166,6 +166,7 @@ export const BILATERAL_HIT_NOISY_LIT = wgslFn(
  * the rest of each lobe with the screen probes' (`resolvedIndirect`, `REFLECTION_PROBES_LEFT`);
  * the front's, which the forward fragments read as it is, the environment through its base lobe for the rest of both lobes.
  *
+ * A pixel no ray answers reflects as one with no history, whatever history it hands on at rest (`temporalHeld`).
  * A pixel with a history (`bilateralIn`, this image's accumulation, a texel a pixel) reads its own, and
  * where it is young or still noisy, the spatial filter, on the young history's law (`REFLECTION_YOUNG_FILTER_WGSL`): its share young,
  * one at no image, falling as its history fills, none once it holds the images the accumulation's law holds for the roughness its lobe
@@ -328,6 +329,8 @@ fn bilateralSeen(coord:vec2i,own:ReflectingPixel,layer:u32)->BilateralSeen{
  let held=textureLoad(bilateralIn,coord,0);
  if(!historyValid(held)){return bilateralField(own,layer);}
  let share=bilateralShares(own);
+ // A pixel no ray answers this image, whose history was handed on at rest for the next image that traces (\`temporalHeld\`), reflects as one with none.
+ if(!(share.x>0.0||share.y>0.0)){return bilateralField(own,layer);}
  // The environment is read only where something reads it: the share of a lobe the ray leaves to it, for the forward fragments (the opaque resolve samples its own);
  // a bare pixel a ray answers whole needs none.
  var field=vec3f(0.0);

@@ -21,6 +21,7 @@ import {
   SURFACE_PAST_WGSL,
 } from '../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_VECTORS_WGSL } from './past.ts'
+import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
  *  neighbourhood's reach (a 5 × 5 window's half), and the side of what it stages. */
@@ -31,7 +32,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  * THE TEMPORAL ACCUMULATION of a surface (`temporalSurface`), a thread a pixel of a resolve tile:
  * each pixel blends its resolved radiance (`temporalIn`, `resolveWgsl.ts`) with its history
  * (`historyIn`, the last image's) and writes the history the next image blends with and the last pass
- * reads (`historyOut`, `bilateralWgsl.ts`). A pixel whose resolve gave nothing writes no history. One
+ * reads (`historyOut`, `bilateralWgsl.ts`). A pixel whose resolve gave nothing writes no history, but at rest, where it hands on the
+ * one its texel holds to the next image (`temporalHeld`: a pixel the jitter puts on a rough frame one image, on the glass the next). One
  * rule for every pixel, on every image: a pixel's history is its own, kept or refused by its own
  * surface alone — a change elsewhere in the scene neither shortens nor restarts it. The lobe it reads is the one traced: its roughness
  * biased toward a mirror (`surfaceTopAt`, `reflectionSmoothed`), as the rays are drawn from it (`reflectionCastRay`), the resolve weighs it
@@ -124,6 +126,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     makeFinite3,
     weightedTonemap,
     weightedUntonemap,
+    surfaceReflects,
   ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
 @group(0) @binding(${B.historyIn}) var historyIn:texture_2d<u32>;
@@ -459,10 +462,27 @@ fn temporalBlend(kept:vec3f,now:vec3f,share:f32,rough:f32)->vec3f{
  let b=weightedTonemap(reflectionLinear(now),scale);
  return reflectionDenoised(weightedUntonemap(mix(a,b,share),scale));
 }
+/** The history a pixel that resolves nothing this image writes (\`temporalPixel\`), on the surface \`layer\`: a reflecting pixel whose lobe
+ *  traces no ray this image — the jitter put it on a rough frame beside the glass it showed the image before — keeps, at rest, the history
+ *  its texel holds as the last image left it, for the next image that resolves one there to read whole: its own point drawn at that
+ *  texel's centre in the last image, within \`REFLECTION_STILL_READ\`, the change of jitter taken out, its surface moved by nothing of its
+ *  own (the front surface has no vector to tell it: only on an image where nothing moves by itself). None elsewhere, nor where no history
+ *  is read. Such a pixel lost the glass's history at every image the jitter moved it onto the frame, and read it back young. */
+fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
+ let none=vec4u(0u);
+ if(reflectionView.traced.x==0u||!reflectionDone(REFLECTION_TEMPORAL)||!surfaceReflects(surfaceFlagsAt(coord))){return none;}
+ if(layer==0u){if(hasOwnMotion(temporalVectorsAt(coord).r)){return none;}}
+ else if(!reflectionNoMovers()){return none;}
+ let camera=reflectionView.radianceViewProj*vec4f(surfacePointAt(layer,coord),1.0);
+ if(!(camera.w>0.0)){return none;}
+ let at=ndcToPixel(stillPast(camera),reflectionView.radiance.xy)-vec2f(0.5);
+ if(any(abs(at-vec2f(coord))>=vec2f(REFLECTION_STILL_READ))){return none;}
+ return textureLoad(historyIn,coord,0);
+}
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${BORDER}));
- if(mine.w<0.5){return vec4u(0u);}
+ if(mine.w<0.5){return temporalHeld(coord,layer);}
  var lighting=fromYcocg(mine.xyz);
  // The fresh second moment: the resolved luminance squared, in the denoiser's space.
  var moment=luminance(lighting)*luminance(lighting);
