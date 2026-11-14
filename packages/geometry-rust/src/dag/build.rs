@@ -124,11 +124,8 @@ pub(super) fn build_levels(
             true => Vec::new(),
             false => triangle_source.iter().map(piece).collect(),
         };
-        welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices).cutting(
-            drawn,
-            (&indices, &pieces),
-            settings.cut_border,
-        )
+        welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices)
+            .cutting(drawn, (&indices, &pieces))
     };
     let mut dag: Vec<DagCluster> = Vec::with_capacity(level0.len());
     let mut identities = Vec::with_capacity(level0.len());
