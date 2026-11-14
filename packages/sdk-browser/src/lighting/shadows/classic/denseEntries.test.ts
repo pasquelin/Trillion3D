@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
 import { cascadeSphere } from './cascadeSplits.ts'
-import { DENSE_ENTRY_WORDS, writeDenseEntries } from './denseEntries.ts'
+import { DENSE_ENTRY_WORDS, createDenseTiles, writeDenseEntries } from './denseEntries.ts'
 import { localMip, sunLevelIndex } from './denseLevels.ts'
 
 test("a cascade's sphere reaches its farthest corner, at least a centimetre, its centre held between its planes", () => {
@@ -69,7 +69,7 @@ function writeTiles(
   locals: Parameters<typeof writeDenseEntries>[3],
 ) {
   const data = new ArrayBuffer(16 * DENSE_ENTRY_WORDS * 4)
-  const tiles = new Map()
+  const tiles = createDenseTiles()
   const camera = { perspective: true, forward: [0, 0, -1], tanX: 1, tanY: 1 }
   const view = { distanceScale: 1, maxCascades: 10, transitionScale: 1, near: 10 }
   writeDenseEntries(
@@ -82,7 +82,10 @@ function writeTiles(
     VSM_DEFAULT_SHADOWS,
     tiles,
   )
-  return tiles
+  // Each map's tile by its id, read as the tests read them.
+  const byId = new Map()
+  for (const tile of tiles.maps.slice(0, tiles.count)) byId.set(tile.mapId, tile)
+  return byId
 }
 
 test('every map an entry asks gets a tile: a local face its mip, a cascade the sphere in its level and a page more', () => {

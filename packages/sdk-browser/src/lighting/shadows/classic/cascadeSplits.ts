@@ -161,14 +161,17 @@ export function cascadeSphere(
   return into
 }
 
-/** The bounding sphere of cascade `index` of `sun` seen by `view` (`tanX`, `tanY` the tangents of the view's half fields): its centre's depth along the view axis and its radius. */
+/** The bounding sphere of cascade `index` of `sun` seen by `view` (`tanX`, `tanY` the tangents of the view's half fields): its centre's depth along the view axis and its radius,
+ *  written into `into`, the cascade's range into `range`. */
 export function cascadeSphereOf(
   sun: SunCascadeSettings,
   view: ViewCascadeSettings,
   index: number,
   tanX: number,
   tanY: number,
+  into = { depth: 0, radius: 0 },
+  range = createCascadeRange(),
 ) {
-  const range = cascadeRange(sun, view, index)
-  return cascadeSphere(range.near, range.far, tanX, tanY)
+  cascadeRange(sun, view, index, range)
+  return cascadeSphere(range.near, range.far, tanX, tanY, into)
 }
