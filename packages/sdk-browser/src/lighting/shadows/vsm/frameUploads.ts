@@ -47,8 +47,12 @@ export function uploadProjectionData(state: VsmFrameState, ids: VsmMapIds) {
     )
 }
 
-/** The ids whose next-map records a frame may change, increasing (`uploadNextMaps`). */
+/** The ids whose next-map records a frame may change, increasing (`uploadNextMaps`), and their
+ *  views from the first to each count, made once per count: a still view's count stays, and a view
+ *  made at each frame is an object made at each frame. */
 let touchedIds = new Int32Array(64)
+let touchedViews: Int32Array[] = []
+const touchedTo = (count: number) => (touchedViews[count] ??= touchedIds.subarray(0, count))
 
 /** The page address update: the next-map data by previous id. The image drops the last frame's
  *  records and takes this frame's: below the count, the words a whole write would send; those that
@@ -59,7 +63,10 @@ export function uploadNextMaps(state: VsmFrameState, ids: VsmMapIds) {
     held = state.nextMapsHeld,
     dropped = state.nextMapsHeldCount,
     taken = ids.nextMapIdCount
-  if (touchedIds.length < dropped + taken) touchedIds = new Int32Array(2 * (dropped + taken))
+  if (touchedIds.length < dropped + taken) {
+    touchedIds = new Int32Array(2 * (dropped + taken))
+    touchedViews = []
+  }
   for (let j = 0; j < dropped; j++) {
     u.fill(0, held[j] * 4, held[j] * 4 + 4)
     touchedIds[j] = held[j]
@@ -75,7 +82,7 @@ export function uploadNextMaps(state: VsmFrameState, ids: VsmMapIds) {
     touchedIds[dropped + j] = id
   }
   state.nextMapsHeldCount = taken
-  const touched = touchedIds.subarray(0, dropped + taken)
+  const touched = touchedTo(dropped + taken)
   const distinct = uniqueSortedInPlace(touched)
   writeChangedRecords(
     state.device,
