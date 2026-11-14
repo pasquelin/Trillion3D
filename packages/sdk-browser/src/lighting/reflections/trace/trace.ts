@@ -460,20 +460,7 @@ export const reflectionTraceShader = (
       LOBES_DECODE_WGSL,
       REFLECTION_LAYER_WGSL,
       reflectionLightViewWgsl(REFLECTION_GROUP),
-      reflectionStagesWgsl(
-        REFLECTION_GROUP,
-        hardware
-          ? reflectionSceneTraceHardwareWgsl(
-              light,
-              programs,
-              lit === 'finish' ? REFLECTION_INDIRECT_BINDINGS : REFLECTION_HIT_BINDINGS,
-              lit !== 'none',
-            )
-          : reflectionSceneTraceWgsl(light, filterableMip),
-        hardware,
-        lanes,
-        statistics,
-      ),
+      traceStagesWgsl(statistics, hardware, lanes, light, programs, lit, filterableMip),
       REFLECTION_LOBE_RAYS_WGSL,
       REFLECTION_SURFACES_WGSL,
       REFLECTION_STORED_RAY_WGSL,
@@ -488,26 +475,41 @@ export const reflectionTraceShader = (
       ...(hardware && lit !== 'none' ? [BILATERAL_HIT_NOISY_LIT] : []),
       REFLECTION_CLASSIFY_WGSL,
       ...(statistics ? [reflectionCensusWgsl(B.census)] : []),
-      listWgsl({
-        name: 'pendingOut',
-        group: 0,
-        binding: B.pendingOut,
-        entry: 'vec2u',
-        append: true,
-      }),
-      listWgsl({
-        name: 'refinedOut',
-        group: 0,
-        binding: B.refinedOut,
-        entry: 'vec2u',
-        append: true,
-      }),
-      listWgsl({
-        name: 'pendingIn',
-        group: 0,
-        binding: B.pendingIn,
-        entry: 'vec2u',
-        append: false,
-      }),
+      ...traceListsWgsl(),
     ],
   )
+
+/** The trace's stages (`reflectionStagesWgsl`) over the scene's answer to the rays the screen
+ *  left: through the scene's triangles where `hardware` — the hit read back where `lit` finishes
+ *  the hit lighting, kept for it where it lights the hits —, else through the field. */
+const traceStagesWgsl = (
+  statistics: boolean,
+  hardware: boolean,
+  lanes: MarchLanes,
+  light: LightAtlasFormat,
+  programs: SceneMaskPrograms,
+  lit: HitLitMode,
+  filterableMip: boolean,
+) =>
+  reflectionStagesWgsl(
+    REFLECTION_GROUP,
+    hardware
+      ? reflectionSceneTraceHardwareWgsl(
+          light,
+          programs,
+          lit === 'finish' ? REFLECTION_INDIRECT_BINDINGS : REFLECTION_HIT_BINDINGS,
+          lit !== 'none',
+        )
+      : reflectionSceneTraceWgsl(light, filterableMip),
+    hardware,
+    lanes,
+    statistics,
+  )
+
+/** The lists the trace appends its rays to and reads them back from: the rays still pending, those
+ *  refined, and the pending ones read. */
+const traceListsWgsl = () => [
+  listWgsl({ name: 'pendingOut', group: 0, binding: B.pendingOut, entry: 'vec2u', append: true }),
+  listWgsl({ name: 'refinedOut', group: 0, binding: B.refinedOut, entry: 'vec2u', append: true }),
+  listWgsl({ name: 'pendingIn', group: 0, binding: B.pendingIn, entry: 'vec2u', append: false }),
+]
