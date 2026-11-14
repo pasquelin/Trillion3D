@@ -59,7 +59,8 @@ test('the draw is the one the interpolation always made: by the blue noise over 
   ])
   assert.deepEqual(one.weights, [1, 0, 0, 0])
   // The four's spread is read before the draw (measured again where a probe behind a step is left out, `screenProbeStep.test.ts`).
-  assert.match(code, /var spread=spProbesSpread\(picked,s\.N\);\n[\s\S]*?\n if\(spFlag\(SP_FLAG_STOCHASTIC\)&&!spReadsFour\(picked,spread\)\)\{picked=spPickOne\(picked,pixel\);\}/)
+  assert.match(code, /return SpPick\(picked,spProbesSpread\(picked,s\.N\)\);/)
+  assert.match(code, /let spread=read\.spread;\n if\(spFlag\(SP_FLAG_STOCHASTIC\)&&!spReadsFour\(picked,spread\)\)\{picked=spPickOne\(picked,pixel\);\}/)
 })
 
 test('the four probes’ spread is the noise of what the pixel reads, left beside its light for the temporal pass: none where one probe weighs', () => {
@@ -67,5 +68,5 @@ test('the four probes’ spread is the noise of what the pixel reads, left besid
   const border = pick([0.5, 0.5, 0, 0], [0.2, 1, 0, 0], [0, 0, 0, 0]).spread
   assert.ok(Math.abs(border[0]! - 0.6) < 1e-9 && Math.abs(border[1]! - 0.16) < 1e-9, `${border}`)
   assert.deepEqual(pick([1, 0, 0, 0], [0.7, 0.2, 0, 0], [0, 0, 0, 0]).spread, [0.7, 0], 'one probe: no spread')
-  assert.match(code, /0u,0u,select\(sqrt\(spread\.y\)\/max\(spread\.x,1e-6\),-1\.0,picked\.estimated\)\);/)
+  assert.match(code, /0u,0u,select\(sqrt\(spread\.y\)\/max\(spread\.x,1e-6\),-1\.0,picked\.estimated\),false\);/)
 })

@@ -397,11 +397,17 @@ history, the young history's filter's words laid over it where the temporal pass
     sum, and the pixel is not foliage). Behind a step it is no reading of the pixel: the pixel is
     estimated from the probes round it, that one left out. If no other probe on a lit surface is
     round it, the pixel reads as before. Its way is always read: such pixels are few.
-  - Probes that disagree (`spLeaveBehind` in the integration; luminance spread past an eighth of
+  - Probes that disagree (`spBehindCorners`, `spLeaveBehind`; luminance spread past an eighth of
     the mean, the gate of `spReadsFour`; not foliage, not an estimate). Each one behind a step is
     left out, and the others are normalised again. Only probes holding more than a 256th of the
     weights are tested, while the others hold more than that without them. Beside a probe on the
     face, the wheel's probe darkened the face by its share and speckled it where one probe is drawn.
+    The walk runs in a pass of its own (`integrateBehind`). Inside the integration, its code cost
+    every tile about half a millisecond an image, even where it ran for few pixels. The integration
+    reads the gates alone and lists each cell a probe of which may lie behind a step: a word marks
+    32 cells, and the cell that marks a word first lists it (`INTEGRATE_BEHIND`). A small pass turns
+    the count into the walk's workgroups (`behindFinish`). The walk's pass integrates a listed cell
+    again where the walk leaves a probe out; elsewhere the integration's texel stands, bit for bit.
   - The adaptive placement (`spCoversSample`, `spCovered` in `placeWgsl.ts`; not foliage). A probe
     behind a step covers no sample, so a face only such a probe covered gets an adaptive probe of
     its own.
@@ -413,8 +419,8 @@ history, the young history's filter's words laid over it where the temporal pass
   the probe must also lie off the image's own plane (`spDepthNormal`: the depth's tangents toward
   the neighbours on the pixel's surface; `spWayCanFailSeen`). A relief map's normal, or that of a
   surface seen at a slant, put the probes of the pixel's own surface off its shading plane. They
-  were walked at every disagreeing pixel, nearly all the integration's cost of the test, and on a
-  road seen far off the shading normal's slant failed the walk. That made the road's probes look
+  were walked at every disagreeing pixel, and on a road seen far off the shading normal's slant
+  failed the walk. That made the road's probes look
   like probes behind a step and its samples took adaptive probes up to the atlas's room. Where the
   shading normal is the image's own, the answer is the walk's, as before. Cost: one walk per such probe of a
   disagreeing pixel or of a covered sample, and per lone pixel; a point of the walk on the texel of
