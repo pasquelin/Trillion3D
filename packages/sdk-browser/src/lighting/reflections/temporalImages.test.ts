@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
-import { counted, near } from './temporalImages.fixture.ts'
+import { counted, near, stored } from './temporalImages.fixture.ts'
 
 test('a near mirror’s hit’s history read at rest holds the setting’s images; in motion, from its surface, and a true mirror’s in motion, the short law', () => {
   // Roughness 0.02 and 0.01, the hit's history at the neighbourhood's centre, a still view's one texel: the setting's twelve, its
