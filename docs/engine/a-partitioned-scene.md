@@ -36,7 +36,9 @@ per level; it ranks after every reached cell, starts only while room is left, ta
 (`geometry/hlod/hlodTops.ts`). A starting cell's reads ask the session queue in a lane ahead of cut
 pages (`geometry/streaming/priority.ts`, `geometry/partition/loadOrder.ts`, `geometry/partition/loadSlots.ts`). Unstarted cells are
 re-ranked every frame. Initial load holds none back; the first image waits for it: every cell wished
-visible, content placed, roots resident (`frame/loop/firstImage.ts`).
+visible, content placed, roots resident (`frame/loop/firstImage.ts`). Nor does the frame the camera
+is put elsewhere, its eye past 100 m from the last frame's (`sourceVelocity.ts` `jumped`, the
+distance that cuts the view): every cell it wishes starts at once, no image held.
 
 A cell is visible once wished and loaded (`geometry/dag/worlds/worldFollow.ts`); an HLOD actor draws
 while its cell is visible and the cell it stands for is not.
