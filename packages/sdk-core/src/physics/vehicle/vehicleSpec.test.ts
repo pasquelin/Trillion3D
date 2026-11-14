@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VEHICLE_SPECS } from './vehicleSpec.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
 
 const specs = Object.entries(VEHICLE_SPECS)
 
@@ -62,4 +63,46 @@ test('every machine is a road vehicle’s: torque per kilogram, final drive, lea
   }
   const lean = VEHICLE_SPECS.motorcycle.maxLean
   assert.ok(lean > Math.PI / 6 && lean < Math.PI / 3, `${lean} rad`)
+})
+
+test("the rest is the physics module's own, the wheels cast as each kind's were", () => {
+  for (const [kind, spec] of specs) {
+    // The module's `WheelSettingsWV`, `VehicleEngineSettings`, differentials, tracks and lean.
+    assert.deepEqual(spec.longitudinalGrip, [
+      [0, 0],
+      [0.06, 1.2],
+      [0.2, 1],
+    ])
+    assert.deepEqual(
+      spec.lateralGrip.map(([angle, friction]) => [Math.round(angle / DEG2RAD), friction]),
+      [
+        [0, 0],
+        [3, 1.2],
+        [20, 1],
+      ],
+    )
+    const own = [spec.wheelInertia, spec.wheelDamping, spec.engineDamping, spec.limitedSlip]
+    assert.deepEqual(own, [0.9, 0.2, 0.2, 1.4], kind)
+    assert.deepEqual([spec.trackDamping, spec.leanIntegralDecay, spec.leanSmoothing], [0.5, 4, 0.8])
+    assert.deepEqual([spec.maxPitchRollAngle, spec.wheelTestInterval, spec.grip], [Math.PI, 1, 1])
+    assert.deepEqual(
+      [spec.suspensionDirection, spec.steeringAxis],
+      [
+        [0, -1, 0],
+        [0, 1, 0],
+      ],
+    )
+    assert.deepEqual(spec.wheelSpecs, [])
+  }
+  const { car, motorcycle, tracked } = VEHICLE_SPECS
+  assert.deepEqual(
+    [car, motorcycle, tracked].map((s) => [s.wheelCast, s.wheelCastRounding]),
+    [
+      ['cylinder', 0.1],
+      ['cylinder', 1],
+      ['ray', 0.1],
+    ],
+  )
+  // A track grips 1 along and 0.5 across (TRACKS), its tyre-less wheels' own.
+  assert.deepEqual([tracked.trackGrip, tracked.trackSlide], [1, 0.5])
 })

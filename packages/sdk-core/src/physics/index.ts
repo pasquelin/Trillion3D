@@ -139,10 +139,19 @@ export {
   type RagdollTuningUnit,
   type RagdollTuningValues,
 } from './ragdoll/ragdollTuning.ts'
-export {
-  VEHICLE_SPECS,
-  VEHICLE_UNREAD_OPTIONS,
-  type VehicleSpec,
-  type VehicleSpecs,
-  type VehicleUnreadOptions,
-} from './vehicle/vehicleSpec.ts'
+export { VEHICLE_SPECS, type VehicleSpec, type VehicleSpecs } from './vehicle/vehicleSpec.ts'
+export { VEHICLE_UNREAD_OPTIONS, type VehicleUnreadOptions } from './vehicle/vehicleUnread.ts'
+export type {
+  VehicleAntiRollBar,
+  VehicleChassisSpec,
+  VehicleDifferential,
+  VehicleDrivelineSpec,
+  VehicleLeanSpec,
+  VehicleTrackSpec,
+} from './vehicle/vehicleSpecParts.ts'
+export type {
+  VehicleCurve,
+  VehicleVector,
+  VehicleWheelsSpec,
+  WheelSpec,
+} from './vehicle/vehicleWheelSpec.ts'

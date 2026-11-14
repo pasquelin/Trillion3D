@@ -3,35 +3,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, type Object3D } from '../../world/object/object3d.ts'
-import { CommandWriter } from '../commands.ts'
 import { vehicle, type VehicleOptions } from './vehicle.ts'
-import { writeVehicle } from './vehicleCommands.ts'
-import { VEHICLE_WORDS, WHEEL_WORDS } from './vehicleLayout.ts'
+import { VEHICLE_AT, WHEEL_AT } from './vehicleLayout.ts'
+import { FOUR, rig, vehicleWords } from './vehicle.fixture.ts'
 
-/** The absolute peak torque's word: the last but the three shift times. */
-const MAX_TORQUE_WORD = VEHICLE_WORDS - 4
-import { FOUR, rig } from './vehicle.fixture.ts'
+/** The absolute peak torque's word. */
+const MAX_TORQUE_WORD = VEHICLE_AT.maxTorque
 
-/** The VEHICLE words of a car on the fixture's four wheels made with `options`, as floats. */
+/** The VEHICLE command of a car on the fixture's four wheels made with `options`, read. */
 function carWords(
   options: Partial<VehicleOptions> = {},
   wheels: { body: Object3D; wheels: readonly Object3D[] } = rig(FOUR),
 ) {
-  const writer = new CommandWriter()
-  writeVehicle(writer, 9, 3, vehicle.car(wheels.body, { wheels: wheels.wheels, ...options }))
-  const words = writer.take()
-  return new Float32Array(words.buffer, words.byteOffset, words.length)
+  return vehicleWords(vehicle.car(wheels.body, { wheels: wheels.wheels, ...options }))
 }
 /** The radius and width of each wheel the words carry. */
-const sizes = (words: Float32Array) =>
-  Array.from({ length: (words.length - VEHICLE_WORDS) / WHEEL_WORDS }, (_, i) => {
-    const at = VEHICLE_WORDS + i * WHEEL_WORDS
-    return [words[at + 3], words[at + 4]].map((n) => Math.round(n * 1e6) / 1e6)
-  })
+const sizes = ({ wheels }: ReturnType<typeof carWords>) =>
+  wheels.map((wheel) =>
+    [wheel[WHEEL_AT.radius], wheel[WHEEL_AT.width]].map((n) => Math.round(n * 1e6) / 1e6),
+  )
 
-test('maxTorque is the spec’s last word, before the wheels; left out, 0 and the module weighs it', () => {
-  assert.equal(carWords({ maxTorque: 475 })[MAX_TORQUE_WORD], 475)
-  assert.equal(carWords()[MAX_TORQUE_WORD], 0)
+test('maxTorque has its own word; left out, 0 and the module weighs it', () => {
+  assert.equal(carWords({ maxTorque: 475 }).floats[MAX_TORQUE_WORD], 475)
+  assert.equal(carWords().floats[MAX_TORQUE_WORD], 0)
 })
 
 test('wheelRadius and wheelWidth size every wheel in place of its bounds', () => {
@@ -72,10 +66,10 @@ test('a size not above 0, and an absolute torque beside a torque per kilogram, a
 })
 
 test('maxTorque 0 is no drive: the very words of torquePerKg 0', () => {
-  const none = carWords({ maxTorque: 0 })
-  assert.deepEqual(none, carWords({ torquePerKg: 0 }))
+  const none = carWords({ maxTorque: 0 }).floats
+  assert.deepEqual(none, carWords({ torquePerKg: 0 }).floats)
   assert.equal(none[MAX_TORQUE_WORD], 0)
-  assert.notDeepEqual(none, carWords(), 'the car drives otherwise')
+  assert.notDeepEqual(none, carWords().floats, 'the car drives otherwise')
   assert.throws(
     () => carWords({ maxTorque: 0, torquePerKg: 0.3 }),
     /torquePerKg or maxTorque, not both/,

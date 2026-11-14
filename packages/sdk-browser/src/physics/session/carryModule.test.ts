@@ -18,7 +18,7 @@ import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayo
 import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import {
   VEHICLE_STATE_WORDS,
-  WHEEL_STATE_WORDS,
+  WHEEL_POSE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -53,7 +53,7 @@ function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
   const words = rig.jolt.vehicles()
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   return Array.from({ length: words[1] }, (_, i) => {
-    const at = VEHICLE_STATE_WORDS + i * WHEEL_STATE_WORDS + 3
+    const at = VEHICLE_STATE_WORDS + i * WHEEL_POSE_WORDS + 3
     return Array.from(floats.subarray(at, at + 4))
   })
 }

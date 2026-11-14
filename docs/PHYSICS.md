@@ -270,19 +270,39 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   (`vehicleSizes.test.ts`). The steered wheels' lock is read from `turnRadius` and the wheelbase,
   or is `maxSteerAngle` in radians, in (0, π/2), as ADS and Unreal give it (not both)
   (`vehicleWheels.test.ts`).
-- **Gearbox.** Jolt's `VehicleTransmissionSettings`: `gears` (1 to 6 ratios), `reverse` (positive,
-  the module negates it), `finalDrive` (the differentials' ratio; Jolt's gearbox has none),
-  `shiftUpRPM` / `shiftDownRPM`, `clutch`, and `switchTime` (0.5 s), `clutchReleaseTime` (0.3 s),
-  `switchLatency` (0.5 s), Jolt's own defaults. The car's default stays the Corvette's six
-  gears (the module's five, plus 0.50); pass `gears` for five. The gearbox is automatic: Jolt's
-  manual mode needs a shift input the vehicle does not have. A tracked vehicle takes the shift times too
+- **Gearbox.** Jolt's `VehicleTransmissionSettings`: `gears` (1 to 16 ratios), `reverse` (positive,
+  the module negates it) or `reverseGears` (1 to 16), `finalDrive` (the differentials' ratio; Jolt's
+  gearbox has none), `shiftUpRPM` / `shiftDownRPM`, `clutch`, and `switchTime` (0.5 s),
+  `clutchReleaseTime` (0.3 s), `switchLatency` (0.5 s), Jolt's own defaults. The car's default stays
+  the Corvette's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
+  'automatic'` (default) or `'manual'`: a manual one stays in `drive({ gear, clutch })`'s gear (held
+  to the gearbox's, kept when left out). A tracked vehicle takes the shift times too
   (`vehicle.test.ts`, `vehicleCommands.test.ts`; each time timed on the module, `vehicleShifts.test.ts`).
-- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
+- **Every setting.** Each wheel's spring (by frequency, or `suspensionStiffness` +
+  `suspensionDampingRate`), `suspensionPreload`, `suspensionDirection`, `steeringAxis`, `camber`,
+  `toe`, `suspensionForcePoint`, brakes (`brakeTorque`, `handbrakeTorque`), `wheelInertia`,
+  `wheelDamping`, grip curves (`longitudinalGrip`, `lateralGrip` in radians), the live scale `grip`
+  (default 1) and a track's `trackGrip` / `trackSlide`, every one overridden per wheel by
+  `wheelSpecs[i]` (`vehicleWheelSpec.ts`); the chassis (`maxPitchRollAngle`, `enabled`,
+  `solverPriority`, `velocitySteps`, `positionSteps`, `wheelTestInterval`, `wheelCast` ray / sphere /
+  cylinder with `wheelCastRounding` or `maxWheelSlope`, `gravity`), the driveline (`engineInertia`,
+  `engineDamping`, `differentials`, `limitedSlip`, `centreLimitedSlip`, `antiRollBars`), a
+  motorcycle's lean controller (`leanFrequency` + `leanDamping` or `leanStiffness` +
+  `leanDampingRate`, `leanIntegral`, `leanIntegralDecay`, `leanSmoothing`, `leanControl`,
+  `leanSteerLimit`) and a tracked vehicle's tracks (`sprockets`, `trackInertia`, `trackDamping`,
+  `trackBrakeTorque`) (`vehicleSpecParts.ts`). Defaults are the module's own, the machines' where
+  `VEHICLE_SPECS` says (`vehicleSpec.test.ts`). Words: `vehicleLayout.ts` (`VEHICLE_AT`, `WHEEL_AT`,
+  counted lists; VEHICLE_TUNE carries the same words).
+- **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
-  kind never reads, named with why (car: `trackTurn`, `maxLean`; motorcycle: `drive`, `trackTurn`, `antiRoll`; tracked:
-  `clutch`, `drive`, `turnRadius`, `maxSteerAngle`, `antiRoll`, `maxLean`; published, frozen, as
-  `VEHICLE_UNREAD_OPTIONS` beside `VEHICLE_SPECS`, what a form leaves out of a kind), `suspensionTravel` not longer than sag
-  `9.81 / (2π suspensionFrequency)²`.
+  kind never reads, named with why, in the vehicle's options or a wheel's own (car: lean, tracks;
+  motorcycle: `drive`, bars, tracks; tracked: `clutch`, `drive`, steering, bars, differentials,
+  tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form
+  leaves out of a kind), a cast's option beside another cast, two ways to give one value
+  (`reverse` / `reverseGears`, `antiRoll` / `antiRollBars`, `differentials` / `drive`,
+  `limitedSlip`, `finalDrive`, a spring's or a lean's frequency / stiffness), each value past the
+  module's own bounds, a wheel's named by its index (`vehicleRefusals.test.ts`), `suspensionTravel`
+  not longer than sag `9.81 / (2π suspensionFrequency)²` less `suspensionPreload`.
 
 ## Ragdolls
 

@@ -154,6 +154,17 @@ test('the options each kind never reads are published, frozen, and each refused 
   const taken: Partial<VehicleSpec> = {
     ...{ trackTurn: 0.5, maxLean: 0.5, drive: 'all', antiRoll: 1 },
     ...{ clutch: 10, turnRadius: 5, maxSteerAngle: 0.5 },
+    ...{ leanFrequency: 2, leanDamping: 1, leanStiffness: 4000, leanDampingRate: 900 },
+    ...{ leanIntegral: 1, leanIntegralDecay: 2, leanSmoothing: 0.5 },
+    ...{ leanControl: false, leanSteerLimit: false },
+    ...{ trackGrip: 2, trackSlide: 1, trackInertia: 50, trackDamping: 0.3 },
+    ...{ trackBrakeTorque: 9000, limitedSlip: 2, centreLimitedSlip: 2 },
+    ...{ brakeTorque: 1000, handbrakeTorque: 2000, wheelInertia: 1, wheelDamping: 0.1 },
+    sprockets: [4, 5],
+    antiRollBars: [{ left: 0, right: 1, stiffness: 1000 }],
+    differentials: [{ left: 0, right: 1, ratio: 3, split: 0.5, limitedSlip: 2, torqueShare: 1 }],
+    longitudinalGrip: [[0, 1]],
+    lateralGrip: [[0, 1]],
   }
   assert.deepEqual(Object.keys(VEHICLE_UNREAD_OPTIONS), Object.keys(VEHICLE_SPECS))
   assert.ok(Object.isFrozen(VEHICLE_UNREAD_OPTIONS))
@@ -181,12 +192,14 @@ test('the options go over the kind’s machine; the input is clamped and handed 
   assert.ok(Object.isFrozen(car.spec))
   let heard = 0
   car._host = { drive: () => heard++ }
+  const geared = { gear: 1, clutch: 1 }
   car.drive({ throttle: 2, brake: -1, steer: -3, handbrake: 1 as unknown as boolean })
-  assert.deepEqual(car.input, { throttle: 1, brake: 0, steer: -1, handbrake: true })
+  assert.deepEqual(car.input, { throttle: 1, brake: 0, steer: -1, handbrake: true, ...geared })
   car.drive({ throttle: Number.NaN, brake: 0.5, steer: 3, handbrake: false })
-  assert.deepEqual(car.input, { throttle: 0, brake: 0.5, steer: 1, handbrake: false })
-  car.drive({ throttle: 0.25, brake: 1, steer: 0.75, handbrake: false })
-  assert.deepEqual(car.input, { throttle: 0.25, brake: 1, steer: 0.75, handbrake: false })
+  assert.deepEqual(car.input, { throttle: 0, brake: 0.5, steer: 1, handbrake: false, ...geared })
+  const last = { throttle: 0.25, brake: 1, steer: 0.75, handbrake: false }
+  car.drive(last)
+  assert.deepEqual(car.input, { ...last, ...geared })
   assert.equal(heard, 3)
 })
 
@@ -194,9 +207,28 @@ test('a vehicle starts at rest, outside a simulation, and reads what the last st
   const bike = rig(BIKE)
   const made = vehicle.motorcycle(bike.body, bike)
   assert.equal(made._id, -1)
-  assert.deepEqual(made.input, { throttle: 0, brake: 0, steer: 0, handbrake: false })
+  assert.deepEqual(made.input, {
+    ...{ throttle: 0, brake: 0, steer: 0, handbrake: false },
+    ...{ gear: 1, clutch: 1 },
+  })
   assert.deepEqual([made.speed, made.rpm, made.gear], [0, 0, 0])
   made.drive({ throttle: 1, brake: 0, steer: 0, handbrake: false })
   made._state(-4, 2500, -1)
   assert.deepEqual([made.speed, made.rpm, made.gear], [-4, 2500, -1])
+})
+
+test('a manual gear is held to the gearbox, a whole one; the clutch to [0, 1]; left out, kept', () => {
+  const { body, wheels } = rig(FOUR)
+  const car = vehicle.car(body, { wheels, gearbox: 'manual', reverseGears: [3, 2] })
+  const released = { throttle: 0, brake: 0, steer: 0, handbrake: false }
+  const asked = (gear: number, clutch?: number) => {
+    car.drive({ ...released, gear, clutch })
+    return [car.input.gear, car.input.clutch]
+  }
+  assert.deepEqual(asked(3.7, 0.4), [3, 0.4])
+  assert.deepEqual(asked(9, 2), [6, 1], 'its six gears, the clutch released')
+  assert.deepEqual(asked(-5, -1), [-2, 0], 'its two reverse gears')
+  assert.deepEqual(asked(Number.NaN), [0, 0], 'neutral, the clutch kept')
+  car.drive(released)
+  assert.deepEqual([car.input.gear, car.input.clutch], [0, 0], 'kept when left out')
 })

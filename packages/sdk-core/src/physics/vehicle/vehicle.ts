@@ -1,9 +1,7 @@
 import type { Object3D } from '../../world/object/object3d.ts'
-import { GRAVITY_PRESETS } from '../options.ts'
-import { MAX_GEARS, TORQUE_POINTS } from './vehicleLayout.ts'
-import { VEHICLE_SPECS, VEHICLE_UNREAD_OPTIONS, type VehicleSpec } from './vehicleSpec.ts'
+import { refuse } from './vehicleRefusals.ts'
+import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
 
 /**
  * What a driver asks of a vehicle: the pedals and the wheel, as the keys of `world.controls`
@@ -19,6 +17,13 @@ export interface VehicleInput {
   steer: number
   /** Whether the handbrake is pulled. */
   handbrake: boolean
+  /** The gear a manual gearbox is put in (`gearbox: 'manual'`): 1 and up forward, −1 and down in
+   *  reverse, 0 neutral, held to the gearbox's; an automatic one shifts by itself. Left out, the
+   *  last one asked stays. @defaultValue 1 */
+  gear?: number
+  /** How much a manual gearbox's clutch grips, 0 (pressed, open) to 1 (released); an automatic
+   *  one works its own. Left out, the last one asked stays. @defaultValue 1 */
+  clutch?: number
 }
 
 /** Anything `world.controls.vehicle` can drive: it hears the input each time it changes. */
@@ -41,86 +46,6 @@ export interface VehicleOptions extends Partial<VehicleSpec> {
   wheels: readonly Object3D[]
 }
 
-/** The sizes a vehicle may be given (`VehicleSpec`): `null`, or a finite number above 0. */
-const SIZES = ['wheelRadius', 'wheelWidth'] as const
-
-/** Throws through `fail` on a size not above 0, on a `maxTorque` below 0 (0 is no drive), on
- *  `maxTorque` given beside `torquePerKg` (two engines), on a `maxSteerAngle` out of (0, π/2) or
- *  given beside `turnRadius` (two locks), and on a wheel without bounds where a size must be read from them. */
-function refuseSizes(
-  { wheels, spec }: Vehicle,
-  options: Partial<VehicleSpec>,
-  fail: (why: string) => void,
-) {
-  for (const name of SIZES) {
-    const value = spec[name]
-    if (value !== null && !(value > 0 && value < Infinity)) fail(`a ${name} above 0, or null`)
-  }
-  const { maxTorque, maxSteerAngle } = spec
-  if (maxTorque !== null && !(maxTorque >= 0 && maxTorque < Infinity))
-    fail('a maxTorque of 0 or above, or null')
-  if (maxSteerAngle !== null && !(maxSteerAngle > 0 && maxSteerAngle < HALF_PI))
-    fail('a maxSteerAngle in (0, π/2) radians, or null')
-  if (maxSteerAngle !== null && options.turnRadius !== undefined)
-    fail('turnRadius or maxSteerAngle, not both')
-  if (maxTorque !== null && options.torquePerKg !== undefined)
-    fail('torquePerKg or maxTorque, not both')
-  const unread = spec.wheelRadius === null || spec.wheelWidth === null
-  if (unread && wheels.some((wheel) => wheel.localBounds()?.isEmpty() ?? true))
-    fail('a wheel has no bounds: give wheelRadius and wheelWidth, or a wheel with a geometry')
-}
-
-/** Throws through `fail` on an engine and gearbox the module cannot run, past the physics
- *  module's own bounds
- *  (`WheeledVehicleController`'s constructor): a ratio not above 0 (the reverse's is given
- *  positive, the module negates it), a redline not above 0, an idle below 0 or past the redline, a
- *  shift down not above 0 nor below the shift up, a shift up not below the redline, a shift time
- *  below 0, a clutch not above 0. */
-function refuseGearbox(spec: VehicleSpec, fail: (why: string) => void) {
-  const positive = (value: number) => value > 0 && value < Infinity
-  if (!spec.gears.every(positive)) fail('gears above 0 and finite')
-  if (!positive(spec.reverse)) fail("a reverse above 0 and finite (its sign is the module's)")
-  if (!positive(spec.finalDrive)) fail('a finalDrive above 0 and finite')
-  if (!positive(spec.clutch)) fail('a clutch above 0 and finite')
-  if (!positive(spec.maxRPM)) fail('a maxRPM above 0 and finite')
-  if (!(spec.idleRPM >= 0 && spec.idleRPM <= spec.maxRPM))
-    fail('an idleRPM of 0 or above, up to maxRPM')
-  if (!(spec.shiftDownRPM > 0 && spec.shiftDownRPM < spec.shiftUpRPM))
-    fail('a shiftDownRPM above 0, below shiftUpRPM')
-  if (!(spec.shiftUpRPM < spec.maxRPM)) fail('a shiftUpRPM below maxRPM')
-  for (const name of ['switchTime', 'clutchReleaseTime', 'switchLatency'] as const)
-    if (!(spec[name] >= 0 && spec[name] < Infinity)) fail(`a ${name} of 0 or above`)
-}
-
-/** Throws `RangeError` on what no vehicle of its kind can be made of, or an option it would
- *  ignore (`options`, as given; `VEHICLE_UNREAD_OPTIONS`). */
-function refuse(vehicle: Vehicle, options: Partial<VehicleSpec>) {
-  const { kind, body, wheels, spec } = vehicle
-  const fail = (why: string) => {
-    throw new RangeError(`A ${kind}: ${why}.`)
-  }
-  if (wheels.some((wheel) => wheel.parent !== body)) fail('its wheels are children of its body')
-  refuseSizes(vehicle, options, fail)
-  const side = (left: boolean) => wheels.filter((wheel) => wheel.position.x < 0 === left).length
-  if (kind === 'tracked' && (side(true) < 2 || side(false) < 2))
-    fail('two wheels or more on each side')
-  if (kind === 'car' && wheels.length < 3) fail('three wheels or more')
-  if (kind === 'motorcycle' && wheels.length !== 2) fail('two wheels')
-  if (spec.gears.length < 1 || spec.gears.length > MAX_GEARS) fail(`1 to ${MAX_GEARS} gears`)
-  refuseGearbox(spec, fail)
-  const points = spec.torqueCurve.length
-  if (points < 1 || points > TORQUE_POINTS) fail(`1 to ${TORQUE_POINTS} torque curve points`)
-  for (const [option, why] of Object.entries(VEHICLE_UNREAD_OPTIONS[kind]))
-    if (options[option as keyof VehicleSpec] !== undefined) fail(`no ${option}: ${why}`)
-  // A spring sags `g / (2π f)²` under its share of the weight (the static deflection of a ride
-  // frequency, on Earth); past its travel the body would rest on its bump stops.
-  const sag = GRAVITY_PRESETS.earth / (TAU * spec.suspensionFrequency) ** 2
-  if (!(sag < spec.suspensionTravel))
-    fail(
-      `a suspensionTravel longer than its sag, g / (2π suspensionFrequency)² = ${sag.toFixed(3)} m`,
-    )
-}
-
 /** `value` held to `[min, max]`, a non-finite one read as 0. */
 const clampFinite = (value: number, min: number, max: number) =>
   clamp(Number.isFinite(value) ? value : 0, min, max)
@@ -131,7 +56,10 @@ const clampFinite = (value: number, min: number, max: number) =>
  * by `world.physics.add`. It is a `VehicleDriver`: `world.controls.vehicle = car` drives it.
  */
 export class Vehicle implements VehicleDriver {
-  private readonly _input: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: false }
+  private readonly _input: Required<VehicleInput> = {
+    ...{ throttle: 0, brake: 0, steer: 0, handbrake: false },
+    ...{ gear: 1, clutch: 1 },
+  }
   /** The world simulating this vehicle, set while it does: told when the input changes. */
   _host: { drive(vehicle: Vehicle): void } | null = null
   /** The vehicle's id in the simulation (slot and generation), -1 outside one. */ _id = -1
@@ -153,8 +81,8 @@ export class Vehicle implements VehicleDriver {
     this.spec = Object.freeze({ ...VEHICLE_SPECS[kind], ...spec })
     refuse(this, spec)
   }
-  /** The pedals and the wheel it hears now. */
-  get input(): Readonly<VehicleInput> {
+  /** The pedals, the wheel and the gear it hears now. */
+  get input(): Readonly<Required<VehicleInput>> {
     return this._input
   }
   /** Metres per second forward after the last step, negative backward. */
@@ -175,6 +103,10 @@ export class Vehicle implements VehicleDriver {
     next.brake = clampFinite(input.brake, 0, 1)
     next.steer = clampFinite(input.steer, -1, 1)
     next.handbrake = !!input.handbrake
+    const { gears, reverseGears } = this.spec
+    if (input.gear !== undefined)
+      next.gear = Math.trunc(clampFinite(input.gear, -(reverseGears?.length ?? 1), gears.length))
+    if (input.clutch !== undefined) next.clutch = clampFinite(input.clutch, 0, 1)
     this._host?.drive(this)
   }
   /** The simulation's state after a step. */

@@ -50,7 +50,7 @@ test('world.physics.add makes the vehicle with its body; driving it, its state a
     sent = worker.words.at(-1)!
     const drive = sent.indexOf(OP.drive)
     const floats = new Float32Array(sent.buffer, sent.byteOffset, sent.length)
-    assert.deepEqual([...floats.subarray(drive + 2, drive + DRIVE_WORDS)], [1, 0, -1, 0])
+    assert.deepEqual([...floats.subarray(drive + 2, drive + DRIVE_WORDS)], [1, 0, -1, 0, 1, 1])
     // A tick's state: 12 m/s in third at 4,000 rpm, the first wheel down 5 cm and steered.
     const state = new Uint32Array(VEHICLE_STATE_WORDS + 4 * WHEEL_STATE_WORDS)
     const f = new Float32Array(state.buffer)

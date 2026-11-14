@@ -51,7 +51,7 @@ test('REMOVE takes out the vehicle on the body and leaves every pair it was in, 
     writeVehicle(writer, n, 1 + n, car())
   }
   // Handbrakes on: the cars stay awake, so both write their state every step.
-  const hold = () => [0, 1].forEach((n) => writer.put([OP.drive, n], [0, 0, 0, 1]))
+  const hold = () => [0, 1].forEach((n) => writer.put([OP.drive, n], [0, 0, 0, 1, 1, 1]))
   const open = new Set<string>()
   const step = () => {
     hold()

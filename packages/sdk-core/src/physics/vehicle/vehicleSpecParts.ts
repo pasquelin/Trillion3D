@@ -1,0 +1,197 @@
+/*
+ * THE PARTS OF A VEHICLE BEYOND ITS WHEELS (`VehicleSpec`): how the module holds and solves it,
+ * how its wheels find their ground, its engine's inertia and its gearbox's kind, its
+ * differentials and anti-roll bars as a game gives them, a motorcycle's lean controller and a
+ * tracked vehicle's tracks. Every default is the physics module's own, but where a machine of
+ * `VEHICLE_SPECS` says otherwise (`vehicleSpec.ts`); every one is set live by `vehicle.set` but the
+ * sprockets, which make the vehicle again.
+ */
+import { DEG2RAD } from '../../../../math/src/constants.ts'
+import type { VehicleVector } from './vehicleWheelSpec.ts'
+
+/** A differential: the wheels it drives, its ratio, its split and its share of the engine. */
+export interface VehicleDifferential {
+  /** Its left wheel, an index of `wheels`; −1 for none (a motorcycle's rear wheel alone). */
+  readonly left: number
+  /** Its right wheel, an index of `wheels`; −1 for none, not both. */
+  readonly right: number
+  /** The ratio of its wheels' turns to the gearbox's, above 0. */ readonly ratio: number
+  /** Its torque's share to the right wheel: 0 all left, 0.5 even, 1 all right. */
+  readonly split: number
+  /** Past this ratio of its faster wheel's speed over the slower's, all its torque goes to the
+   *  slower; above 1, `Infinity` an open differential. */
+  readonly limitedSlip: number
+  /** Its share of the engine's torque, 0 and up, the shares of a vehicle's summing to 1. */
+  readonly torqueShare: number
+}
+
+/** An anti-roll bar between two wheels of an axle. */
+export interface VehicleAntiRollBar {
+  /** Its left wheel, an index of `wheels`. */ readonly left: number
+  /** Its right wheel, another index of `wheels`. */ readonly right: number
+  /** What it pushes per metre of their springs' difference, N/m, 0 and up. */
+  readonly stiffness: number
+}
+
+/** How the module holds and solves a vehicle, and how its wheels find their ground. */
+export interface VehicleChassisSpec {
+  /** The most the body's up may lean from the world's, radians, in (0, π]: past it the vehicle
+   *  holds it there, never on its roof; π holds it nowhere. @defaultValue π @unit radians */
+  maxPitchRollAngle: number
+  /** Whether the vehicle acts: `false` leaves its body a plain body, wheels and engine idle.
+   *  @defaultValue true */
+  enabled: boolean
+  /** Its rank among the constraints the solver takes in turn, a whole number 0 and up: the higher
+   *  is taken later, so more surely held. @defaultValue 0 */
+  solverPriority: number
+  /** The solver's velocity iterations on it, 0 to 255; 0 takes the world's. @defaultValue 0 */
+  velocitySteps: number
+  /** The solver's position iterations on it, 0 to 255; 0 takes the world's. @defaultValue 0 */
+  positionSteps: number
+  /** Steps between two casts of a wheel to its ground while the vehicle moves, 0 to 255: 1 casts
+   *  every step, more foresees the contact from the last cast between them (cheaper, coarser), 0
+   *  never casts again. @defaultValue 1 */
+  wheelTestInterval: number
+  /** What finds each wheel's ground: a ray down its spring (the cheapest; it drops into a gap a
+   *  tyre spans), a sphere of the wheel's radius, or a cylinder of its radius and width.
+   *  @defaultValue 'cylinder' ('ray' on a tracked vehicle) */
+  wheelCast: 'ray' | 'sphere' | 'cylinder'
+  /** A cylinder cast's rounding across the tyre, a share of the lesser of its half width and its
+   *  radius, 0 to 1; refused beside another cast. @defaultValue 0.1 (1 on a motorcycle) */
+  wheelCastRounding: number
+  /** The steepest ground a ray or sphere cast stands a wheel on, radians, in (0, π/2]: steeper is
+   *  a wall. Refused beside a cylinder cast. @defaultValue 80° @unit radians */
+  maxWheelSlope: number
+  /** The vehicle's own gravity, m/s² along the world's axes, in place of the world's; `null` takes
+   *  the world's. @defaultValue null @unit metresPerSecondSquared */
+  gravity: VehicleVector | null
+}
+
+/** A vehicle's engine inertia, gearbox kind and reverse gears, its differentials and bars. */
+export interface VehicleDrivelineSpec {
+  /** The engine's moment of inertia about its shaft, SI, above 0; `null` scales it by the
+   *  engine's peak torque (ENGINE). @defaultValue null */
+  engineInertia: number | null
+  /** The share of its spin the engine loses each second to its own friction, 0 and up.
+   *  @defaultValue 0.2 */
+  engineDamping: number
+  /** An automatic gearbox shifts at `shiftUpRPM` and `shiftDownRPM`; a manual one stays in the
+   *  gear the driver puts it in (`drive({ gear, clutch })`). @defaultValue 'automatic' */
+  gearbox: 'automatic' | 'manual'
+  /** The reverse gears' ratios, positive, the first the driver's −1, in place of `reverse`, which
+   *  may not be given beside them; `null` is the one of `reverse`. @defaultValue null */
+  reverseGears: readonly number[] | null
+  /** The differentials, up to 8, in place of the ones made from the driven wheels (one an axle,
+   *  each an even share), which `drive`, `limitedSlip` and `finalDrive` make and so may not be
+   *  given beside them; a car's or a motorcycle's. @defaultValue null */
+  differentials: readonly VehicleDifferential[] | null
+  /** The limited slip of the differentials made from the driven wheels: above 1, `Infinity` an
+   *  open one. A car's or a motorcycle's. @defaultValue 1.4 */
+  limitedSlip: number
+  /** Between the differentials, past this ratio of their speeds the slower takes all the torque:
+   *  above 1, `Infinity` open. A car's or a motorcycle's. @defaultValue 1.4 */
+  centreLimitedSlip: number
+  /** Anti-roll bars, up to 8, in place of those `antiRoll` makes, which may not be given beside
+   *  them; a car's only. @defaultValue null */
+  antiRollBars: readonly VehicleAntiRollBar[] | null
+}
+
+/** A motorcycle's lean controller, which keeps it up and leans it into its turns. */
+export interface VehicleLeanSpec {
+  /** The lean controller's natural frequency, Hz, whatever the body's roll inertia; refused beside
+   *  `leanStiffness`. @defaultValue 12.5 / 2π @unit hertz */
+  leanFrequency: number
+  /** Its damping ratio, 0 and up. @defaultValue 1.25 */
+  leanDamping: number
+  /** The lean spring, N·m/rad, in place of the frequency and damping ratio, which may not be
+   *  given beside it, and given with `leanDampingRate`; `null` keeps them. @defaultValue null */
+  leanStiffness: number | null
+  /** The lean damper, N·m·s/rad, given with `leanStiffness`. @defaultValue null */
+  leanDampingRate: number | null
+  /** An extra push by the lean's error summed over time, 0 and up: none by default. */
+  leanIntegral: number
+  /** How fast that sum fades while the wheels are off the ground, 0 and up: it keeps
+   *  `e^(−decay t)` of itself. @defaultValue 4 */
+  leanIntegralDecay: number
+  /** How much of the last step's aim the lean keeps, 0 (none) up to 1, not reached.
+   *  @defaultValue 0.8 */
+  leanSmoothing: number
+  /** Whether the lean controller holds the motorcycle up: `false` lets it fall.
+   *  @defaultValue true */
+  leanControl: boolean
+  /** Whether the steering is held to what the speed allows without throwing it over.
+   *  @defaultValue true */
+  leanSteerLimit: boolean
+}
+
+/** A tracked vehicle's tracks. */
+export interface VehicleTrackSpec {
+  /** The wheels that drive the left track and the right one, indices of `wheels`, each on its
+   *  side; `null` takes each side's rearmost. Changed, the vehicle is made again.
+   *  @defaultValue null */
+  sprockets: readonly [number, number] | null
+  /** Each track's moment of inertia with its wheels at its sprocket, SI, above 0; `null` is TRACK
+   *  MASS's. @defaultValue null */
+  trackInertia: number | null
+  /** The share of its speed each track loses each second to its rollers, 0 and up.
+   *  @defaultValue 0.5 */
+  trackDamping: number
+  /** Each track's brake at its sprocket at full pedal, N·m; `null` locks it at `brakeGrip` under
+   *  its side's weight. @defaultValue null @unit newtonMetres */
+  trackBrakeTorque: number | null
+}
+
+/** The physics module's own: what no machine of `VEHICLE_SPECS` sets otherwise (THE REST). */
+export const VEHICLE_MODULE_OWN = {
+  maxPitchRollAngle: Math.PI,
+  enabled: true,
+  solverPriority: 0,
+  velocitySteps: 0,
+  positionSteps: 0,
+  wheelTestInterval: 1,
+  wheelCast: 'cylinder',
+  wheelCastRounding: 0.1,
+  maxWheelSlope: 80 * DEG2RAD,
+  gravity: null,
+  engineInertia: null,
+  engineDamping: 0.2,
+  gearbox: 'automatic',
+  reverseGears: null,
+  differentials: null,
+  limitedSlip: 1.4,
+  centreLimitedSlip: 1.4,
+  antiRollBars: null,
+  suspensionStiffness: null,
+  suspensionDampingRate: null,
+  suspensionPreload: 0,
+  suspensionDirection: [0, -1, 0],
+  suspensionForcePoint: null,
+  steeringAxis: [0, 1, 0],
+  camber: 0,
+  toe: 0,
+  brakeTorque: null,
+  handbrakeTorque: null,
+  wheelInertia: 0.9,
+  wheelDamping: 0.2,
+  longitudinalGrip: [
+    [0, 0],
+    [0.06, 1.2],
+    [0.2, 1],
+  ],
+  lateralGrip: [
+    [0, 0],
+    [3 * DEG2RAD, 1.2],
+    [20 * DEG2RAD, 1],
+  ],
+  grip: 1,
+  leanIntegral: 0,
+  leanIntegralDecay: 4,
+  leanSmoothing: 0.8,
+  leanControl: true,
+  leanSteerLimit: true,
+  sprockets: null,
+  trackInertia: null,
+  trackDamping: 0.5,
+  trackBrakeTorque: null,
+  wheelSpecs: [],
+} as const

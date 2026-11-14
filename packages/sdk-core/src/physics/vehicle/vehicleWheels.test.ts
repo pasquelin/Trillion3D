@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vehicle } from './vehicle.ts'
-import { WHEEL_ROLE } from './vehicleLayout.ts'
+import { WHEEL_AT, WHEEL_ROLE } from './vehicleLayout.ts'
 import { VEHICLE_SPECS } from './vehicleSpec.ts'
 import { wheelsOf } from './vehicleWheels.ts'
 import { BIKE, FOUR, HULL, rig, roles } from './vehicle.fixture.ts'
@@ -24,7 +24,7 @@ test('a car’s forward wheels steer, its `drive` wheels drive, the handbrake ho
   assert.deepEqual(roles(front.words), [steers | driven, steers | driven, handbrake, handbrake])
   // Centre, radius and width in the body's frame, its scale applied.
   body.scale.set(2, 2, 2)
-  const first = wheelsOf(vehicle.car(body, { wheels })).words.slice(0, 5)
+  const first = wheelsOf(vehicle.car(body, { wheels })).words[0].slice(0, 5)
   assert.deepEqual(
     first.map((n) => +n.toFixed(6)),
     [-1.6, -0.6, -2.5, 0.6, 0.4],
@@ -121,4 +121,22 @@ test('a motorcycle drives its rear wheel; a tracked vehicle its rearmost wheel o
   const both = wheelsOf(vehicle.motorcycle(stacked.body, stacked))
   assert.deepEqual(roles(both.words), [handbrake | driven, handbrake | driven])
   assert.equal(both.maxSteer, 0)
+})
+
+test("a wheel's own fields are its own; the vehicle's lock steers its steered wheels alone", () => {
+  const { body, wheels } = rig(FOUR)
+  const made = vehicle.car(body, {
+    ...{ wheels, maxSteerAngle: 0.5, toe: 0.01, wheelInertia: 1.5 },
+    wheelSpecs: [{ toe: -0.02 }, {}, { maxSteerAngle: -0.15 }, { wheelInertia: 2 }],
+  })
+  const { words } = wheelsOf(made)
+  const read = (at: number) => words.map((wheel) => +wheel[at].toFixed(6))
+  assert.deepEqual(read(WHEEL_AT.maxSteerAngle), [0.5, 0.5, -0.15, 0], 'a rear counter-steers')
+  assert.deepEqual(read(WHEEL_AT.toe), [-0.02, 0.01, 0.01, 0.01])
+  assert.deepEqual(read(WHEEL_AT.wheelInertia), [1.5, 1.5, 1.5, 2])
+  // A tracked vehicle steers by its tracks: no wheel has a lock.
+  const hull = rig(HULL)
+  const tracked = wheelsOf(vehicle.tracked(hull.body, hull))
+  assert.equal(tracked.maxSteer, 0)
+  assert.ok(tracked.words.every((wheel) => wheel[WHEEL_AT.maxSteerAngle] === 0))
 })

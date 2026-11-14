@@ -2,7 +2,17 @@
 import { box, cylinder } from '../../world/geometry/basic.ts'
 import { Material } from '../../world/material/material.ts'
 import { Mesh } from '../../world/object/mesh.ts'
-import { WHEEL_WORDS } from './vehicleLayout.ts'
+import { CommandWriter } from '../commands.ts'
+import type { Vehicle } from './vehicle.ts'
+import { writeVehicle } from './vehicleCommands.ts'
+import {
+  ANTI_ROLL_BAR_WORDS,
+  DIFFERENTIAL_WORDS,
+  VEHICLE_AT,
+  VEHICLE_WORDS,
+  WHEEL_AT,
+  WHEEL_WORDS,
+} from './vehicleLayout.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 
 const stuff = () => new Material('meshStandard')
@@ -26,5 +36,40 @@ export const BIKE = [
   [0, 0.7],
 ]
 export const HULL = [-1, 0, 1].flatMap((z) => [-1, 1].map((x) => [x, z]))
-/** Each wheel's role, from the VEHICLE words. */
-export const roles = (words: readonly number[]) => words.filter((_, i) => i % WHEEL_WORDS === 5)
+/** Each wheel's role, from its words (`wheelsOf`). */
+export const roles = (wheels: readonly (readonly number[])[]) =>
+  wheels.map((words) => words[WHEEL_AT.role])
+
+/** A VEHICLE's words as floats, its lists and its wheels found: each list's items after its
+ *  count (`null` for the module's own), each wheel's words with its grip points. */
+export function readVehicle(words: Uint32Array) {
+  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
+  let at = VEHICLE_WORDS
+  const list = (size: number) => {
+    const count = floats[at++]
+    if (count < 0) return null
+    const items = Array.from({ length: count }, (_, i) => [
+      ...floats.subarray(at + i * size, at + (i + 1) * size),
+    ])
+    at += count * size
+    return items
+  }
+  const [torqueCurve, gears, reverseGears] = [list(2), list(1), list(1)]
+  const [differentials, antiRollBars] = [list(DIFFERENTIAL_WORDS), list(ANTI_ROLL_BAR_WORDS)]
+  const wheels = Array.from({ length: words[VEHICLE_AT.wheels] }, () => {
+    const points = floats[at + WHEEL_AT.longitudinalGrip] + floats[at + WHEEL_AT.lateralGrip]
+    const wheel = [...floats.subarray(at, at + WHEEL_WORDS + 2 * points)]
+    at += wheel.length
+    return wheel
+  })
+  const lists = { torqueCurve, gears, reverseGears, differentials, antiRollBars }
+  return { floats, lists, wheels, end: at }
+}
+
+/** The VEHICLE command of `made`, under id 9 on the body of engine id 3, read (`readVehicle`). */
+export function vehicleWords(made: Vehicle) {
+  const writer = new CommandWriter()
+  writeVehicle(writer, 9, 3, made)
+  const words = writer.take()
+  return { words, ...readVehicle(words) }
+}
