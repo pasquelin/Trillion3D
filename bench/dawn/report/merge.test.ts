@@ -50,6 +50,7 @@ const movePlay = (gpuMs: number, bookedMs: number, left: string) =>
         doubts: [],
         passTotals: { frameMs: gpuMs, bookedMs },
         dropped: [{ label: left, reason: 'no-work', frames: 1 }],
+        resolved: { preset: left, drawn: {} },
         numbers: { gpuMs: { median: gpuMs }, counterMax: {}, hitchFrames: [], hitches: [] },
       },
     ],
@@ -68,7 +69,7 @@ test("the merged report keeps each play's frames not read whole, by why", () => 
   assert.deepEqual(segment.notWhole, counted, 'the engine-timed and the half-written, per play')
 })
 
-test('a segment’s booked sum spreads every play’s, its passes left out are the middle play’s', () => {
+test('a segment’s booked sum spreads every play’s, its passes left out and what it ran at are the middle play’s', () => {
   const [move] = mergePlays([
     movePlay(12, 11.5, 'first'),
     movePlay(10, 9.5, 'second'),
@@ -83,4 +84,5 @@ test('a segment’s booked sum spreads every play’s, its passes left out are t
     move.dropped.map(({ label }) => label),
     ['middle'],
   )
+  assert.equal(move.resolved.preset, 'middle', 'the quality and scale the middle play resolved')
 })
