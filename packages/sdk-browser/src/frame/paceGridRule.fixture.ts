@@ -117,29 +117,29 @@ export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(
 export const shows = (j: Judged) =>
   `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
 
-/** The images a drift may show a refresh late before its rise can be read, rule (e)'s and
+/** The images a drift may show a refresh late before its rise is read, rule (e)'s and
  *  framePaceDwell's drift test's alike: those begun before the trend holds the `LINE_COSTS` costs it
  *  reads a line through (`framePaceTrend.ts`), the first of them the drift's own. */
 export const UNREAD_RISE_IMAGES = LINE_COSTS - 1
 
-/** The time from a drift's begin within which its rise cannot be read yet, ms: the `LINE_COSTS`
- *  frames whose costs read it, `spacing` refreshes of `period` ms apart, and the refresh each cost
- *  is filed after its work (`paceGrid.fixture.ts` `deliver`). */
-export const riseReadMs = (spacing: number, period: number) => (LINE_COSTS * spacing + 1) * period
+/** Whether `shot` is shown a refresh past its schedule's delay, or later. */
+export const shownLate = (shot: Shot) =>
+  Number.isFinite(shot.shown) && shot.shown - shot.k > shot.after + 1
 
-/** The images a drift begun at `begin` ms shows a refresh past their schedule's delay before its
- *  rise can be read (`riseReadMs` at its `spacing` on `hz`), which rule (e) excuses: none where more
- *  than `UNREAD_RISE_IMAGES` are — every other late image counts. */
-export function unreadRise(shots: readonly Shot[], begin: number, spacing: number, hz: number) {
-  const until = begin + riseReadMs(spacing, 1000 / hz),
-    late = shots.filter(
-      (shot) =>
-        shot.at >= begin &&
-        shot.at < until &&
-        Number.isFinite(shot.shown) &&
-        shot.shown - shot.k > shot.after + 1,
-    )
-  return new Set(late.length <= UNREAD_RISE_IMAGES ? late : [])
+/** The images of a drift begun at `begin` ms that are `late` before the pace read its rise, which
+ *  rule (e) excuses: those begun from `begin` to the first frame whose pace read its costs rising
+ *  (`rising`), that one among them — each begun at an interval set before the rise was read —;
+ *  none where more than `UNREAD_RISE_IMAGES` are, or where the pace never read it. Every other late
+ *  image counts. Rule (e)'s and framePaceDwell's drift test's alike. */
+export function unreadRise<T extends { at: number; rising: boolean }>(
+  images: readonly T[],
+  begin: number,
+  late: (image: T) => boolean,
+) {
+  const read = images.find((image) => image.at >= begin && image.rising)
+  if (!read) return new Set<T>()
+  const early = images.filter((image) => image.at >= begin && image.at <= read.at && late(image))
+  return new Set(early.length <= UNREAD_RISE_IMAGES ? early : [])
 }
 
 /** What window `j` breaks of rules (b) and (d) — its cost `gpu` ms on a page given `hz` ticks a

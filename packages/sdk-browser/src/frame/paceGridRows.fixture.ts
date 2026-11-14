@@ -18,6 +18,7 @@ import {
   keysOf,
   MARGIN_MS,
   ratioOf,
+  shownLate,
   shows,
   tally,
   underC,
@@ -219,8 +220,8 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
   }
   if (ratioOf(worst.ratio) === 'broken') breaks.push('d')
   if (all.turns > crossings) breaks.push('e pace turns past the crossings')
-  // The images begun before the drift's rise can be read excused, those alone (`unreadRise`).
-  const excused = unreadRise(shots, SETTLE_MS, all.spacing, hz),
+  // The images begun before the pace read the drift's rise excused, those alone (`unreadRise`).
+  const excused = unreadRise(shots, SETTLE_MS, shownLate),
     changes = judge(
       shots.filter((shot) => !excused.has(shot)),
       vsyncs,

@@ -54,7 +54,8 @@ type Page = {
  * image's tick, right after its copy (`loop/slot.ts`) — but beside a view, where the image owed
  * goes on the canvas first; a copy put on at its tick costs the device `present` ms. Returns when
  * each image was begun — the world's time it draws — and shown, and the pace's `presentsAfter` as
- * each frame was drawn (`afters`).
+ * each frame was drawn (`afters`) and whether it read its costs rising (`risings`,
+ * `ScaleControl.rising`).
  */
 export function run(
   control: Control,
@@ -68,6 +69,7 @@ export function run(
   const shown: number[] = [],
     begun: number[] = [],
     afters: number[] = [],
+    risings: boolean[] = [],
     sends: { sent: number; end: number; late: number }[] = [],
     late: [number, number, number, boolean][] = [],
     owed: { image: number; due: number }[] = [],
@@ -124,6 +126,7 @@ export function run(
     sends.push({ sent, end: at.free, late: after > 0 ? t + (after + 1.5) * refresh : Number.NaN })
     begun.push(t)
     afters.push(after)
+    risings.push(control.rising)
     // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
     if (slotted && control.presentsAfter > 0)
       owed.push({ image: shown.length, due: k + control.presentsAfter })
@@ -140,7 +143,7 @@ export function run(
   // The images still owed go on the canvas at their tick, no work after them.
   while (owed.length) put(owed[0].due, false)
   at.refresh = end
-  return { shown, begun, at, saturated, afters }
+  return { shown, begun, at, saturated, afters, risings }
 }
 
 /** The turns of the pace's delay over a run: its `presentsAfter` changing from frame to frame. */
