@@ -197,18 +197,9 @@ export function encodeFieldShadowSuns(
   const kit = kitOf(device)
   // A held mask needs the cascade only for the water, whose need is known now (it does not depend on a view the cascade already made).
   if (maskHeld && !waterWantsField(rt)) return
-  const objects = rt.distanceFields?.scene?.meshes
   const hiz = rt.vis.gpuHiz?.depth()
   const lightView = reflectionLightView(rt)
-  const wanted =
-    !shadows.shadowVirtualEnable &&
-    shadows.distanceFieldShadowing &&
-    shadows.distanceFieldShadowQuality > 0 &&
-    cam.perspective !== 0 &&
-    !!objects &&
-    objects.generation > 0 &&
-    objects.count > 0
-  const count = wanted ? cascadeRun(frame, shadows, suns, objects) : 0
+  const count = cascadeSuns(frame, shadows, suns)
   // An image without a cascade keeps the view's lists: `idleFieldShadow` lets them go after its delay.
   if (!count || !hiz || !lightView || !rt.gpu.reflection) return
   const mine = fieldViewOf(rt.gpu, device)
@@ -236,6 +227,21 @@ export function encodeFieldShadowSuns(
     LISTS_LABEL,
   )
   if (!maskHeld) encodeSunRuns(kit, mine, encoder, prepared, sunMask)
+}
+
+/** How many of the frame's first `suns` suns the cascade runs for (`cascadeRun`): none where the shadows are virtual, the field's
+ *  shadowing is off, the view is orthographic or the scene has no mesh with a field. */
+function cascadeSuns(frame: VsmFrame, shadows: ShadowValues, suns: number) {
+  const objects = frame.rt.distanceFields?.scene?.meshes
+  const wanted =
+    !shadows.shadowVirtualEnable &&
+    shadows.distanceFieldShadowing &&
+    shadows.distanceFieldShadowQuality > 0 &&
+    frame.cam.perspective !== 0 &&
+    !!objects &&
+    objects.generation > 0 &&
+    objects.count > 0
+  return wanted ? cascadeRun(frame, shadows, suns, objects) : 0
 }
 
 /** Each sun of the run `prepared` traced and upsampled into its layer of `sunMask`, on `encoder`. */
