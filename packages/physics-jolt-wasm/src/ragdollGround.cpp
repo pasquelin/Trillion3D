@@ -222,9 +222,11 @@ void rideGround(Rig &rig, Vec3 up, float dt) {
     r.swingFrom += moved;
     r.swingTo += moved;
   }
-  // Its acceleration, felt a reaction behind; a floor stepped onto is its frame from then on.
-  Vec3 change = rode ? flat(r.floorVelocity - was, up) / dt : Vec3::sZero();
-  r.floorFelt += (change - r.floorFelt) * reactionShare(rig, dt);
+  // Its acceleration step to step, felt at once through the soles it stands on: what leans the
+  // balance into it (a/ω²) comes as the floor sets off — felt a reaction behind, on a deck setting
+  // off at 1.08 m/s² it stood 0.12 m/s behind its deck 0.2 s on and stepped back on it, again and
+  // again till it fell —; a floor stepped onto is its frame from then on.
+  r.floorFelt = rode ? flat(r.floorVelocity - was, up) / dt : Vec3::sZero();
 }
 
 Vec3 gripGround(Rig &rig, Vec3 accel, Vec3 pressure, const Pendulum &at, float dt) {
