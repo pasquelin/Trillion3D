@@ -120,7 +120,10 @@ test('a calf torn off, it has nothing to stand on: it falls and is passive, ever
 const BULLET = 4
 const KNEES = { snap: 0, spin: 0, guts: 0, knees: 1, look: 0, arms: 'none' } as const
 
-test('shot to its knees on flesh far weaker than a person’s, it kneels, nothing torn: a knee landed on presses its bones together and tears no flesh', async () => {
+/** A leg's parts, what its knees landed on press together. */
+const LEG = new Set(['thigh', 'calf', 'foot'])
+
+test('shot to its knees on flesh far weaker than a person’s, it kneels, its legs whole: a knee landed on presses its bones together and tears no flesh', async () => {
   const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
   ragdoll.tuning = { tear: { strength: FLESH } }
   ragdoll.reflexes = { balance: 1 }
@@ -131,8 +134,12 @@ test('shot to its knees on flesh far weaker than a person’s, it kneels, nothin
     'it knelt',
   )
   world.run(frames(AFTER))
-  const torn = ragdoll.parts.filter((part) => part.torn).map((p) => `${p.role} ${p.side}`)
-  assert.deepEqual(torn, [], 'nothing torn by its own landing')
+  // Its arms, held out, swing down at 5 m/s as it drops and are stopped at its shoulders the step
+  // its knees land: a pull, which flesh this weak lets go of — not its knees' press.
+  const torn = ragdoll.parts
+    .filter((part) => part.torn && LEG.has(part.role))
+    .map((p) => `${p.role} ${p.side}`)
+  assert.deepEqual(torn, [], 'no leg torn by its own landing')
 })
 
 test('shot to its knees, a calf torn off under it: it kneels no more and falls on, every part where a body can be', async () => {
