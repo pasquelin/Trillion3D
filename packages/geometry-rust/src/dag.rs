@@ -1,11 +1,12 @@
 //! Virtualized-geometry cluster DAG.
 //!
 //! Level 0 is a partition of the source triangles' graph into small clusters. Every level after
-//! that groups 8 to 32 neighbouring clusters, simplifies the merged group with its border locked,
-//! and re-splits the result into clusters of the same size. Each cluster therefore carries two
-//! monotone quantities: `lod_error`, the error of the group that produced it, and `parent_error`,
-//! the error of the group that replaces it. A flat runtime cut `parent_error > t >= lod_error`
-//! then covers the surface exactly once.
+//! that groups 8 to 32 neighbouring clusters, simplifies the merged group with its border locked —
+//! and the border a cut made of the whole mesh, where its neighbour meets it
+//! (`border::cut_border`) —, and re-splits the result into clusters of the same size. Each cluster
+//! therefore carries two monotone quantities: `lod_error`, the error of the group that produced
+//! it, and `parent_error`, the error of the group that replaces it. A flat runtime cut
+//! `parent_error > t >= lod_error` then covers the surface exactly once.
 //!
 //! Indices point at the source vertices, then at the vertices a reduction placed (`grown.rs`).
 //! Before anything, the source is read as a mesh build reads it: each vertex built, a triangle
@@ -71,14 +72,17 @@ impl DagStrategy {
 /// groups keeps (`SolveRules`), and whether a triangle two of whose corners lie within
 /// `simplify::NEAR_POINTS` of each other is dropped before anything (`drop_near_collapsed`, the
 /// default `DEFAULT_DROP_NEAR_COLLAPSED`), or only one two of whose corners are one point, and how
-/// the source is read — its frames rebuilt, its skinned weld (`input`, `InputRules`); the defaults
-/// for a strategy alone.
+/// the source is read — its frames rebuilt, its skinned weld (`input`, `InputRules`), and whether
+/// the border a cut made of the mesh stays where it is at every level (`cut_border`,
+/// `border::cut_border`: on by default — off, it is as free as the reference leaves it); the
+/// defaults for a strategy alone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DagSettings {
     pub strategy: DagStrategy,
     pub rules: SolveRules,
     pub drop_near_collapsed: bool,
     pub input: InputRules,
+    pub cut_border: bool,
 }
 impl From<DagStrategy> for DagSettings {
     fn from(strategy: DagStrategy) -> Self {
@@ -87,6 +91,7 @@ impl From<DagStrategy> for DagSettings {
             rules: SolveRules::default(),
             drop_near_collapsed: crate::DEFAULT_DROP_NEAR_COLLAPSED,
             input: InputRules::default(),
+            cut_border: true,
         }
     }
 }
@@ -212,6 +217,7 @@ mod trim;
 mod welds;
 
 pub use attributes::DagAttributes;
+pub use border::cut_border;
 pub use build::laid_source;
 pub use build::{build_dag, DagBuild};
 use clusters::*;

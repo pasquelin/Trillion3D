@@ -1,11 +1,14 @@
 //! What every reduction of a primitive reads beside its group's border: the welds by position, by
 //! position and texture coordinates and by everything the build carries — computed once over the
-//! arrays as the build reads them (`input.rs`), grown with every vertex a solved reduction places.
+//! arrays as the build reads them (`input.rs`), grown with every vertex a solved reduction places;
+//! and the border a cut made of the mesh (`border::cut_border`), which every group keeps.
 use super::attributes::{weld_exact, weld_refined};
+use super::border::cut_border;
 use super::clusters::{first_uses, position_key, weld_by};
 use super::DagAttributes;
 use crate::simplify;
 use trillion3d_page_codec::encode::Attribute;
+use trillion3d_page_codec::hash::WordSet;
 
 /// What one group's reduction reads of its level (`Welds::input`).
 pub(super) struct GroupReductionInput<'a> {
@@ -23,6 +26,9 @@ pub(super) struct GroupReductionInput<'a> {
     pub weld_seam: &'a [u32],
     /// What every solve keeps beside its target (`SolveRules`).
     pub rules: simplify::SolveRules,
+    /// The positions of the border a cut made of the mesh, locked in every group
+    /// (`border::cut_border`); none when the build frees it.
+    pub cut: &'a WordSet<[u32; 3]>,
 }
 
 /// One entry per vertex of the level for each question the welds answer; the source's first,
@@ -41,6 +47,8 @@ pub(super) struct Columns {
 /// Grown with every vertex a solved reduction places (`grown::Placed`).
 pub(super) struct Welds {
     columns: Columns,
+    /// The positions of the border a cut made of the mesh (`cutting`); none until asked.
+    cut: WordSet<[u32; 3]>,
 }
 impl Welds {
     /// The welds of the vertices `indices` name over `positions` and `attributes`, the arrays as
@@ -61,7 +69,16 @@ impl Welds {
                 weld,
                 weld_seam,
             },
+            cut: WordSet::default(),
         }
+    }
+    /// The welds, the border a cut made of the triangles `indices` over `positions` kept at every
+    /// level when `kept` (`border::cut_border`, `DagSettings::cut_border`).
+    pub fn cutting(mut self, positions: &[f32], indices: &[u32], kept: bool) -> Self {
+        if kept {
+            self.cut = cut_border(positions, indices);
+        }
+        self
     }
     /// Canonical vertex by position, per vertex of the level.
     pub fn weld(&self) -> &[u32] {
@@ -85,6 +102,7 @@ impl Welds {
             exact: &c.exact,
             weld_seam: &c.weld_seam,
             rules,
+            cut: &self.cut,
         }
     }
     /// Appends what the level's welds say of the vertices a solved reduction placed, `shift`

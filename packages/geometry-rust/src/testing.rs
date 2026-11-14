@@ -39,6 +39,30 @@ pub fn grid(n: usize) -> (Vec<f32>, Vec<u32>) {
     (positions, indices)
 }
 
+/// A tile of one bumped surface, `n` quads a side and `size` metres wide from `x0` along x, its
+/// heights read where its vertices lie: two tiles side by side meet along one row of vertices, bit
+/// for bit, as the far field's terrain tiles do.
+pub fn tile(n: usize, size: f32, x0: f32) -> (Vec<f32>, Vec<u32>) {
+    let w = n + 1;
+    let mut positions = Vec::with_capacity(w * w * 3);
+    for y in 0..w {
+        for x in 0..w {
+            let (u, v) = (x0 + x as f32 * size / n as f32, y as f32 * size / n as f32);
+            positions.extend([u, (u * 1.3).sin() * (v * 0.7).cos() * size * 0.05, v]);
+        }
+    }
+    let indices = grid_indices(n, n, |x, y| (y * w + x) as u32);
+    (positions, indices)
+}
+
+/// The positions, as bits, of the corners of `indices` over `positions` that lie on the line `x`.
+pub fn on_line(positions: &[f32], indices: &[u32], x: f32) -> std::collections::BTreeSet<[u32; 3]> {
+    (indices.iter())
+        .map(|&v| [0, 1, 2].map(|k| positions[v as usize * 3 + k].to_bits()))
+        .filter(|bits| f32::from_bits(bits[0]) == x)
+        .collect()
+}
+
 /// A grid rolled onto a cylinder of radius 8: a smooth curved surface.
 pub fn cylinder(n: usize) -> (Vec<f32>, Vec<u32>) {
     let (mut positions, indices) = grid(n);

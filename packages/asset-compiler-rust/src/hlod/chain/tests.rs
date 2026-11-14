@@ -22,6 +22,8 @@ pub(crate) mod lowered;
 #[cfg(test)]
 mod monotone;
 #[cfg(test)]
+mod seams;
+#[cfg(test)]
 pub(crate) mod tables;
 #[cfg(test)]
 pub(crate) mod traced;
@@ -56,16 +58,15 @@ pub(super) fn merged_levels(layer: impl Fn(usize) -> Value) -> crate::Hlod {
 
 /// A plate of `n` × `n` quads, `size` metres across, bumped, standing when `upright`.
 pub(super) fn plate(n: usize, size: f32, upright: bool) -> (Vec<f32>, Vec<u32>) {
-    let w = n + 1;
-    let mut positions = Vec::with_capacity(w * w * 3);
-    for y in 0..w {
-        for x in 0..w {
-            let (u, v) = (x as f32 * size / n as f32, y as f32 * size / n as f32);
-            let bump = (u * 1.3).sin() * (v * 0.7).cos() * size * 0.05;
-            positions.extend(if upright { [u, v, bump] } else { [u, bump, v] });
-        }
+    // Lying, the tile of the geometry's tests from the origin; standing, its heights along z.
+    let (mut positions, indices) = trillion3d_geometry::testing::tile(n, size, 0.0);
+    if upright {
+        positions
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .for_each(|p| p.swap(1, 2));
     }
-    let indices = crate::tests::fixtures::grid_indices(n, n, |x, y| (y * w + x) as u32);
     (positions, indices)
 }
 
