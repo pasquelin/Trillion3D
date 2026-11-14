@@ -116,7 +116,7 @@ test('a level leaves out what it does not run', () => {
   const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9)
   // Without the flicker measure, nor its luma measured before the translucency.
   // The shading rejection's rows a grid texel each, four render texels.
-  near(medium, max - P.reject.flicker / 4 - P.measure.luma - P.velocity.field)
+  near(medium, max - P.reject.flicker / 4 - P.measure.luma)
   near(
     countTaaFetches(1, { level: 'low' }).analysis,
     medium - P.antiAlias.perTexel - P.guide.perTexel - P.reject.resurrection / 4,
