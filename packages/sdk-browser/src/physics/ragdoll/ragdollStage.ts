@@ -572,10 +572,11 @@ export class RowStaging implements RagdollStaged {
     }
     if (others.about) this.about = this.others[0].part(others.about, others.side)
   }
-  /** Riding: asked to sit in its car (`act('ride')`) until seated, then the car driven. */
+  /** Riding: asked to sit in its car (`act('ride')`) until seated, then the car driven. Read from
+   *  its row's needs: its steps are laid before its scene is built, its car with it. */
   #ridingSteps(): Step[] {
     const { ragdoll, scenery: s } = this
-    if (!s.car) return []
+    if (!this.row.needs.some((need) => need.kind === 'vehicle')) return []
     const sit = () => ragdoll.act('ride', { object: s.object })
     return [
       {
