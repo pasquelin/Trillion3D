@@ -38,7 +38,8 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * them before it, reads it some ten times low and under its noise; a step's first costs, their
  * newest left out, never read as a line from the cost before it, which the costs to come would
  * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
- * none, else 0 — a cost that falls, sways about its mean or holds reads none —; a fall where it
+ * none, else 0 — a cost that falls, sways about its mean or holds reads none, nor one that steps up
+ * (`levelDrop`), held at its new level —; a fall where it
  * stands as far under none; a step down (`stepped`) where costs that held, then held at a lower
  * level from the step that fits them best, leave less than that line by `SURE`² times their
  * variance, whether the line reads a fall or not — from the new level's first costs to the last of
@@ -76,24 +77,7 @@ export function trendOf(costs: Ring, trend: Trend) {
   fill(costs, top, bottom, gpuOf(costs, base))
   const m = sums[COUNT],
     { slope, spread, residual } = line(0)
-  let from = 0,
-    least = Infinity,
-    step = Infinity,
-    stepAt = 0
-  for (let k = 3; k <= n - 2; k++) {
-    const before = flat(k),
-      levels = before + level(k)
-    // As `Math.min` takes it: a level of no cost (both left out) reads no step from then on.
-    if (Number.isNaN(levels) || levels < step) {
-      step = levels
-      stepAt = k
-    }
-    const split = k <= n - 4 ? before + line(k).residual : Infinity
-    if (split < least) {
-      least = split
-      from = k
-    }
-  }
+  const { from, least, step, stepAt } = cutsOf(n)
   // Two costs left: no spread about their line to weigh its slope by, none read.
   let rise = slope,
     error = m > 2 ? Math.sqrt(residual / (m - 2) / spread) : Infinity,
@@ -103,11 +87,37 @@ export function trendOf(costs: Ring, trend: Trend) {
     rise = after.slope
     error = Math.sqrt(least / (m - 4) / after.spread)
   } else held = residual - step > SURE * SURE * (step / (m - 3))
-  trend.slope = rise > SURE * error ? rise : 0
+  // Costs that held at one level, then at another: a step, no drift — they hold at the new level,
+  // the reading taken from the rise on (`framePace.ts` `sinceRise`), never carried past it.
+  const apart = held ? levelDrop(stepAt, step, m) : 0
+  trend.slope = rise > SURE * error && !(apart < -SURE) ? rise : 0
   trend.falls = rise < -SURE * error
-  // Costs that held at one level, then at a lower one: they hold at the new one.
-  trend.stepped = held && lower(stepAt, step, m)
+  trend.stepped = apart > SURE
   trend.every = every
+}
+
+/** The best cuts of the `n` costs `sums` holds, filled in place: where costs that held, then held at
+ *  another level, fit best (`stepAt`, `step` their spread about the two levels), and where costs
+ *  that held, then a line, fit best (`from`, `least`). */
+const cuts = { from: 0, least: Infinity, step: Infinity, stepAt: 0 }
+function cutsOf(n: number) {
+  cuts.from = cuts.stepAt = 0
+  cuts.least = cuts.step = Infinity
+  for (let k = 3; k <= n - 2; k++) {
+    const before = flat(k),
+      levels = before + level(k)
+    // As `Math.min` takes it: a level of no cost (both left out) reads no step from then on.
+    if (Number.isNaN(levels) || levels < cuts.step) {
+      cuts.step = levels
+      cuts.stepAt = k
+    }
+    const split = k <= n - 4 ? before + line(k).residual : Infinity
+    if (split < cuts.least) {
+      cuts.least = split
+      cuts.from = k
+    }
+  }
+  return cuts
 }
 
 /** `sums` of the ring's costs, in one pass from the newest: their times from the newest, their GPU
@@ -163,15 +173,15 @@ function level(k: number) {
   return about(sums[s + COUNT], sums[s + Y], sums[s + YY])
 }
 
-/** Whether the costs from the `k`-th oldest on hold a lower mean than those before it, by `SURE`
- *  standard errors of the drop, their spread about the two levels `step` over `m` costs: the best of
- *  the steps a sway could be cut at reads none. */
-function lower(k: number, step: number, m: number) {
+/** The drop from the mean of the costs before the `k`-th oldest to the mean of those from it on, in
+ *  standard errors of it — their spread about the two levels `step` over `m` costs —: past `SURE` a
+ *  step down, under `−SURE` a step up; the best of the steps a sway could be cut at reads neither. */
+function levelDrop(k: number, step: number, m: number) {
   const s = k * MOMENTS,
     after = sums[s + COUNT],
     before = sums[COUNT] - after,
     drop = (sums[Y] - sums[s + Y]) / before - sums[s + Y] / after
-  return drop > SURE * Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
+  return drop / Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
 }
 
 /** What the mean of `n` GPU times leaves of their spread, their sum `y` and their squares' `yy`. */
