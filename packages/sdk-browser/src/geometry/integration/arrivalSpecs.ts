@@ -18,15 +18,23 @@ type ArrivalRec = SpecRec & { array?: Uint32Array; indexBytes: number }
  * Spec of a request: three integers per record, taken from the catalogue alone.
  *
  * It depends on no arrival — offset in the bundle, triangles and page rank are set by the
- * compiler and by the page table — so it is built once per address and re-read afterwards. That
- * is all the off-thread worker receives: the page's bytes stay with their owner.
+ * compiler and by the page table — so it is built once per address and re-read afterwards, until
+ * the lists are made again (`revision`, `compactCatalogue`): the page ranks a compaction renumbered,
+ * every spec is built anew. That is all the off-thread worker receives: the page's bytes stay with
+ * their owner.
  */
 export function createArrivalSpecs<T extends SpecRec>(
   byUrl: ReadonlyMap<string, T[]>,
   pageIndexOf: (rec: T) => number | undefined,
+  revision: () => number = () => 0,
 ) {
   const cache = new Map<string, Int32Array>()
+  let made = revision()
   return (url: string) => {
+    if (made !== revision()) {
+      made = revision()
+      cache.clear()
+    }
     const known = cache.get(url),
       recs = byUrl.get(url)
     if (!recs) return undefined

@@ -1,0 +1,53 @@
+/**
+ * THE CATALOGUE AT A COMPACTION (`compactSession.ts`). Until then a record let go for good
+ * (`PageRec.left`) stays listed — under its request (`setup.byUrl`), among the catalogue's records
+ * (`setup.allPages`), maybe as its address's row of the cover's list (`setup.bootstrap`) —, as any
+ * other; the cut packed without its root, it leaves them all:
+ * - a request none of whose records stays is dropped as any drop drops one (`dropPage`), its guards,
+ *   its epoch and its gate with it, while its list still stands — unless a record that stays, of
+ *   whatever request, reads its address (`pageAddress`: a geometry page holds clusters of several
+ *   requests): those bytes are its. One whose drop waits (`deferredDrops`) keeps its list until the
+ *   pin step drops it;
+ * - the lists are made again over the records that stay, by the open's own rule
+ *   (`indexPagesByUrl`), and what was made of them is made again: the arrival specs, which name the
+ *   page ranks the compaction renumbered (`requestsRevision`), and the cards the integration's
+ *   runners keep of them (`forgetPageIntegrationCards`);
+ * - the cover's list names an address by a record that stays where one does.
+ * O(records + requests), once a compaction.
+ */
+import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
+import { indexPagesByUrl } from '../../geometry/selection/requests.ts'
+import { dropPage } from '../../frame/io/pageApi.ts'
+import { forgetPageIntegrationCards } from '../../geometry/integration/host.ts'
+
+/** The catalogue `rt` holds leaves the records let go for good (see the module's note). */
+export function compactCatalogue(rt: WebgpuPagesCore) {
+  const { setup } = rt
+  const stay: PageRec[] = [],
+    byAddress = new Map<string, PageRec>()
+  for (const rec of setup.allPages)
+    if (!rec.left) {
+      stay.push(rec)
+      if (!byAddress.has(pageAddress(rec))) byAddress.set(pageAddress(rec), rec)
+    }
+  // The requests none of whose records stays, dropped while their lists stand.
+  const waiting = new Map<string, PageRec[]>()
+  for (const [url, recs] of setup.byUrl) {
+    if (recs.some((rec) => !rec.left)) continue
+    if (!recs.some((rec) => byAddress.has(pageAddress(rec)))) dropPage(rt, url)
+    if (rt.run.deferredDrops.has(url)) waiting.set(url, recs)
+  }
+  setup.byUrl.clear()
+  indexPagesByUrl(stay, setup.byUrl)
+  for (const [url, recs] of waiting) setup.byUrl.set(url, recs)
+  // The catalogue's records: those that stay, in their order, the same list.
+  setup.allPages.length = 0
+  for (const rec of stay) setup.allPages.push(rec)
+  const { bootstrap } = setup
+  for (let k = 0; k < bootstrap.length; k++)
+    if (bootstrap[k].left) bootstrap[k] = byAddress.get(pageAddress(bootstrap[k])) ?? bootstrap[k]
+  setup.requestsRevision++
+  forgetPageIntegrationCards()
+}
