@@ -307,9 +307,12 @@ function planFrame(
   const waits = slow.weigh(planning.stood, planning.activated(planned.activated), !!io.initialLoad)
   tellBlocking(s, waits)
   // The cells wished and not loaded take their turn: so many load at once at most, none held
-  // back during the initial load nor while a load blocks.
+  // back during the initial load, while a load blocks, nor at the frame the camera was put
+  // elsewhere (`jumped`): the cells of the view it was put in all start at once, as at an opening,
+  // where four at a time left its far ones — what moves, which no HLOD actor stands for — out of
+  // its first images, a turn of loads at a time. No image is held for them.
   if (hlodOn) hlod.waiting(planned.waiting, planned.ranker)
-  slots.admit(planned.waiting, !!io.initialLoad || waits.size > 0)
+  slots.admit(planned.waiting, !!io.initialLoad || waits.size > 0 || local.jumped)
   if (hlodOn) hlod.start()
   s.planned = planned
   s.waits = waits
