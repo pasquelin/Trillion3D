@@ -157,6 +157,15 @@ export function keptRanks(ranks: ArrayLike<number>, count: number, r: Renumberin
   return kept.length < count ? kept : undefined
 }
 
+/** How many of the ranks below `n` stay: the count, after `r`, of a table that held the first `n`. */
+export function keptBefore(r: Renumbering, n: number) {
+  const { runs, runCount } = r
+  let kept = 0
+  for (let k = 0; k < runCount && runs[k * 3] < n; k++)
+    kept += Math.min(runs[k * 3 + 2], n - runs[k * 3])
+  return kept
+}
+
 /** `map`, keyed by rank, its keys renumbered by `r`, those let go dropped. */
 export function renumberKeys<V>(map: Map<number, V>, r: Renumbering) {
   const entries = [...map]
@@ -198,14 +207,16 @@ export function renumberMarks(
   }
 }
 
-/** The runs of `r` copied from GPU table `from` into `to`, `strideBytes` a rank: `to`'s rank `n`
- *  holds what `from`'s rank renumbered to `n` held. */
+/** The runs of `r` copied from GPU table `from` into `to`, `strideBytes` a rank, the table at byte
+ *  `at` of both — a section of a buffer of several —: `to`'s rank `n` holds what `from`'s rank
+ *  renumbered to `n` held. */
 export function copyRuns(
   encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
   from: GPUBuffer,
   to: GPUBuffer,
   r: Renumbering,
   strideBytes: number,
+  at = 0,
 ) {
   const { runs, runCount } = r
   for (let k = 0; k < runCount; k++) {
@@ -213,9 +224,9 @@ export function copyRuns(
     if (bytes)
       encoder.copyBufferToBuffer(
         from,
-        runs[k * 3] * strideBytes,
+        at + runs[k * 3] * strideBytes,
         to,
-        runs[k * 3 + 1] * strideBytes,
+        at + runs[k * 3 + 1] * strideBytes,
         bytes,
       )
   }
