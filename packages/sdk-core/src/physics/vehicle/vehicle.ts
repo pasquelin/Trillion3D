@@ -4,6 +4,8 @@ import { refuse } from './vehicleRefusals.ts'
 import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
 import { wheelSpecOf, type VehicleWheelsSpec } from './vehicleWheelSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
 
 /**
  * What a driver asks of a vehicle: the pedals and the wheel, as the keys of `world.controls`
@@ -73,6 +75,30 @@ const restingWheel = (): WheelState => ({
   ...{ contactPoint: new Vector3(), contactBody: null },
 })
 
+/** Each of `tyres` read from its words of a step (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel;
+ *  `floats` the same words): the body a wheel touches the mesh `meshOf` names. */
+function readTyres(
+  tyres: WheelState[],
+  words: Uint32Array,
+  floats: Float32Array,
+  meshOf: (id: number) => Object3D | null,
+) {
+  for (let i = 0; i < tyres.length; i++) {
+    const tyre = tyres[i],
+      t = i * WHEEL_TYRE_WORDS
+    tyre.onGround = floats[t + WHEEL_TYRE_AT.onGround] === 1
+    tyre.compression = floats[t + WHEEL_TYRE_AT.compression]
+    tyre.longitudinalSlip = floats[t + WHEEL_TYRE_AT.longitudinalSlip]
+    tyre.lateralSlip = floats[t + WHEEL_TYRE_AT.lateralSlip]
+    tyre.angularVelocity = floats[t + WHEEL_TYRE_AT.angularVelocity]
+    const p = t + WHEEL_TYRE_AT.contactPoint
+    tyre.contactPoint.set(floats[p], floats[p + 1], floats[p + 2])
+    // An engine id is a whole word, never read as a float.
+    const body = words[t + WHEEL_TYRE_AT.contactBody]
+    tyre.contactBody = body === NO_INDEX ? null : meshOf(body)
+  }
+}
+
 /** The wheel fields whose change makes the vehicle again (`VehicleSpec`): its wheels' sizes, travel
  *  and axis of travel, which shape its body's running gear. */
 const REBUILT = ['suspensionTravel', 'suspensionDirection', 'wheelRadius', 'wheelWidth'] as const
@@ -103,9 +129,13 @@ export class Vehicle implements VehicleDriver {
     ...{ gear: 1, clutch: 1 },
   }
   /** The world simulating this vehicle, set while it does: told when the input changes, and when
-   *  the spec does — `rebuild` when it makes the vehicle again (`vehicle.set`). */
-  _host: { drive(vehicle: Vehicle): void; tune(vehicle: Vehicle, rebuild: boolean): void } | null =
-    null
+   *  the spec does — `rebuild` when it makes the vehicle again (`vehicle.set`); `meshOf` names the
+   *  mesh of an engine id's body. */
+  _host: {
+    drive(vehicle: Vehicle): void
+    tune(vehicle: Vehicle, rebuild: boolean): void
+    meshOf(id: number): Object3D | null
+  } | null = null
   /** The vehicle's id in the simulation (slot and generation), -1 outside one. */ _id = -1
   private _speed = 0
   private _rpm = 0
@@ -116,7 +146,12 @@ export class Vehicle implements VehicleDriver {
   /** The wheels, children of the body. */ readonly wheels: readonly Object3D[]
   private _spec: Readonly<VehicleSpec>
   /** Each wheel's state after the last step, in the order of `wheels`. */
-  readonly _tyres: WheelState[]
+  private readonly _tyres: WheelState[]
+  /** The last step's tyre words (`_noteTyres`), read into `_tyres` once `wheelStates` is read
+   *  after them: a page that never reads a wheel's state pays one copy a step, never its reading. */
+  private readonly _tyreWords: Uint32Array
+  private readonly _tyreFloats: Float32Array
+  private _tyresOwed = false
 
   constructor(kind: VehicleKind, body: Object3D, options: VehicleOptions) {
     const { wheels, ...spec } = options
@@ -126,6 +161,8 @@ export class Vehicle implements VehicleDriver {
     this._spec = Object.freeze({ ...VEHICLE_SPECS[kind], ...spec })
     refuse(this, spec)
     this._tyres = this.wheels.map(restingWheel)
+    this._tyreWords = new Uint32Array(this.wheels.length * WHEEL_TYRE_WORDS)
+    this._tyreFloats = new Float32Array(this._tyreWords.buffer)
   }
   /** The machine: the kind's own (`VEHICLE_SPECS`), with the options over it, and every `set`
    *  since. */
@@ -157,6 +194,10 @@ export class Vehicle implements VehicleDriver {
   /** Each wheel's state after the last step, in the order of `wheels`: at rest outside a
    *  simulation. */
   get wheelStates(): readonly VehicleWheelState[] {
+    if (this._tyresOwed && this._host) {
+      readTyres(this._tyres, this._tyreWords, this._tyreFloats, this._host.meshOf)
+      this._tyresOwed = false
+    }
     return this._tyres
   }
   /** The pedals, the wheel and the gear it hears now. */
@@ -193,9 +234,16 @@ export class Vehicle implements VehicleDriver {
     this._rpm = rpm
     this._gear = gear
   }
+  /** The simulation's tyres after a step: each wheel's words from word `first` of `words`
+   *  (`WHEEL_TYRE_AT`), read when `wheelStates` is. */
+  _noteTyres(words: Uint32Array, first: number) {
+    this._tyreWords.set(words.subarray(first, first + this._tyreWords.length))
+    this._tyresOwed = true
+  }
   /** Out of the simulation: still, every wheel off the ground. */
   _rest() {
     this._state(0, 0, 0)
+    this._tyresOwed = false
     for (const tyre of this._tyres) {
       tyre.onGround = false
       tyre.compression = tyre.longitudinalSlip = tyre.lateralSlip = tyre.angularVelocity = 0

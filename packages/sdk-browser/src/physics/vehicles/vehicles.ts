@@ -100,34 +100,6 @@ function madeOf(vehicle: Vehicle, body: number): Made {
   return { vehicle, body, rest, from, to, arcs: new Float64Array(count * 3) }
 }
 
-/** Each wheel of `vehicle` as its record tells it after the last step: its tyre's words follow
- *  its poses' from word `items` of `words` (`floats` the same words, `WHEEL_TYRE_AT`), the body it
- *  touches the page's mesh `meshOf` names. */
-function readTyres(
-  vehicle: Vehicle,
-  words: Uint32Array,
-  floats: Float32Array,
-  items: number,
-  meshOf: (id: number) => Object3D | null,
-) {
-  const count = vehicle._tyres.length,
-    first = items + count * WHEEL_POSE_WORDS
-  for (let i = 0; i < count; i++) {
-    const tyre = vehicle._tyres[i],
-      t = first + i * WHEEL_TYRE_WORDS
-    tyre.onGround = floats[t + WHEEL_TYRE_AT.onGround] === 1
-    tyre.compression = floats[t + WHEEL_TYRE_AT.compression]
-    tyre.longitudinalSlip = floats[t + WHEEL_TYRE_AT.longitudinalSlip]
-    tyre.lateralSlip = floats[t + WHEEL_TYRE_AT.lateralSlip]
-    tyre.angularVelocity = floats[t + WHEEL_TYRE_AT.angularVelocity]
-    const p = t + WHEEL_TYRE_AT.contactPoint
-    tyre.contactPoint.set(floats[p], floats[p + 1], floats[p + 2])
-    // An engine id is a whole word, never read as a float.
-    const body = words[t + WHEEL_TYRE_AT.contactBody]
-    tyre.contactBody = body === NO_INDEX ? null : meshOf(body)
-  }
-}
-
 /** The `length` words of vehicle records `words` (`floats` the same words) read into what the page
  *  reads of each (`speed`, `rpm`, `gear`, `wheelStates`), one gone or made again since skipped:
  *  as a tick comes, or held for the per-step hooks' delay (`../step/stepReads.ts`). Nothing is
@@ -138,12 +110,13 @@ function noteStates(
   floats: Float32Array,
   length: number,
 ) {
-  for (let at = 0; at < length; ) {
+  for (let at = 0; at < length;) {
     const vehicle = live.ids.of(words[at]),
       items = at + VEHICLE_STATE_WORDS
     if (vehicle && live.made.has(vehicle)) {
       vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
-      readTyres(vehicle, words, floats, items, live.meshOf)
+      // Its tyres follow its wheels' poses: read when the page reads them.
+      vehicle._noteTyres(words, items + words[at + 1] * WHEEL_POSE_WORDS)
     }
     at = items + words[at + 1] * WHEEL_STATE_WORDS
   }
@@ -249,6 +222,7 @@ export function createPhysicsVehicles(
       tuned.set(vehicle, rebuild || (tuned.get(vehicle) ?? false))
       invalidate()
     },
+    meshOf: bodies.meshOf,
   }
   const drop = (vehicle: Vehicle) => dropVehicle(live, writer, vehicle)
   const connect = (vehicle: Vehicle) => connectVehicle(live, writer, bodies, host, vehicle)
