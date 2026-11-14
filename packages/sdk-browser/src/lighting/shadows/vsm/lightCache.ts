@@ -275,13 +275,14 @@ export class VsmLightCache {
   private recordChangedAt = 0
   private recordBias = Number.NaN
   private recordFlags = -1
-  /** The plan of stamp `frameStamp` writes its maps' records with the resolution bias `levelBias`
-   *  (a moving light's falls frame after frame) and the flags `flags`: where either differs from the
-   *  last plan's, the record changed then. */
-  noteRecord(levelBias: number, flags: number, frameStamp: number) {
-    if (levelBias === this.recordBias && flags === this.recordFlags) return
-    this.recordBias = levelBias
-    this.recordFlags = flags
+  /** The plan of stamp `frameStamp` writes its maps' records with the resolution bias
+   *  `record.levelBias` (a moving light's falls frame after frame) and the flags `record.flags`:
+   *  where either differs from the last plan's, the record changed then. Handed the record, the bias
+   *  read here: a double handed to a call the optimiser leaves in place is boxed. */
+  noteRecord(record: { readonly levelBias: number; readonly flags: number }, frameStamp: number) {
+    if (record.levelBias === this.recordBias && record.flags === this.recordFlags) return
+    this.recordBias = record.levelBias
+    this.recordFlags = record.flags
     this.recordChangedAt = frameStamp
   }
   /** Whether it was drawn since the world last changed, at the plan stamp `worldChangedAt`
