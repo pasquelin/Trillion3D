@@ -62,6 +62,7 @@ export function runtimeOf(
     camera: () => new Camera('perspective'),
     viewport: () => undefined,
     options: () => ({ manifestUrl: '' }),
+    drawing: () => true,
     opened: () => {},
     frame: () => {},
     drawn: () => false,
