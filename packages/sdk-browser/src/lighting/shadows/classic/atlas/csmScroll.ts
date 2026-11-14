@@ -82,13 +82,14 @@ function writeOverlap(current: CascadeBounds, cached: CascadeBounds, border: num
   shared.maxY = some ? maxY : 0
 }
 
-/** The share `overlapRatio` holds, written by `writeOverlapAreaRatio`. */
-const overlapRatio = { value: 0 }
+/** The share `writeOverlapAreaRatio` writes, in its one slot: a typed array's, not a record's `{ value }`, whose shape a control's
+ *  `{ value: state }` shares, its `value` then held as any value and the share written into it boxed. */
+const overlapRatio = new Float64Array(1)
 
-/** The share of the cached map's area that the current map still covers, 0 to 1, into `overlapRatio.value`. */
+/** The share of the cached map's area that the current map still covers, 0 to 1, into `overlapRatio[0]`. */
 function writeOverlapAreaRatio(current: CascadeBounds, cached: CascadeBounds) {
   writeOverlap(current, cached, 1)
-  overlapRatio.value =
+  overlapRatio[0] =
     ((shared.maxX - shared.minX) * (shared.maxY - shared.minY)) /
     (cached.radius * cached.radius * 4)
 }
@@ -96,7 +97,7 @@ function writeOverlapAreaRatio(current: CascadeBounds, cached: CascadeBounds) {
 /** @internal The share of the cached map's area that the current map still covers, 0 to 1 (`writeOverlapAreaRatio`; read by csmScroll.test.ts). */
 export function overlapAreaRatio(current: CascadeBounds, cached: CascadeBounds) {
   writeOverlapAreaRatio(current, cached)
-  return overlapRatio.value
+  return overlapRatio[0]!
 }
 
 /** What a cached state of a cascade holds of the frame before: whether its map is valid, drawn at the size now asked, and how many static casters it left out. */
@@ -127,7 +128,7 @@ export function cascadeCacheMode(
   if (!state.valid || state.extraStaticSubjects > settings.maxExtraStaticSubjects) return 'refresh'
   if (state.sameCentre) return 'movable'
   writeOverlapAreaRatio(current, cached)
-  return overlapRatio.value > settings.overlapAreaThrottle ? 'scrolling' : 'refresh'
+  return overlapRatio[0]! > settings.overlapAreaThrottle ? 'scrolling' : 'refresh'
 }
 
 /** The four numbers of a rectangle as fractions of a map: (u0, v0, u1, v1), v down. */
