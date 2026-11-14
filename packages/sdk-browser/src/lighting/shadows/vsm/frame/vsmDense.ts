@@ -23,7 +23,7 @@ import {
   type DenseTiles,
 } from '../../classic/denseEntries.ts'
 import {
-  atlasBudget,
+  atlasBudgetOf,
   cascadeResolutionIn,
   createAtlasPlan,
   planAtlasIn,
@@ -125,8 +125,6 @@ const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, h
 const camera: Written<DenseCamera> = { perspective: false, forward, tanX: 0, tanY: 0 }
 const viewCascades = createViewCascades()
 const budget: Written<AtlasLimits> = { side: 0, pages: 0 }
-/** What `budget` was made from (`atlasBudget`), made again only once one moves: the device's side, the memory and whether the static depths are kept. */
-const budgetAsked = { side: -1, megabytes: -1, cached: false }
 
 /** The suns and the local lights of the plan's lanes, into `suns` and `locals`: a sun by the cascades its light names, a local light by the resolution its view asks. Their
  *  records are held (`sunRecords`, `localRecords`). */
@@ -286,16 +284,7 @@ export function denseOf(
   collectDenseLanes(store, cam, plan, shadows, width, height)
   const held = denseHeldOf(rt)
   capLocals(held, rt.run.frame, shadows)
-  if (
-    budgetAsked.side !== maxTextureSide ||
-    budgetAsked.megabytes !== shadows.shadowWholeSceneCacheMb ||
-    budgetAsked.cached !== shadows.shadowCacheWholeScene
-  ) {
-    budgetAsked.side = maxTextureSide
-    budgetAsked.megabytes = shadows.shadowWholeSceneCacheMb
-    budgetAsked.cached = shadows.shadowCacheWholeScene
-    atlasBudget(maxTextureSide, budgetAsked.megabytes, budgetAsked.cached, budget)
-  }
+  atlasBudgetOf(maxTextureSide, shadows, budget)
   // The camera looks down its world matrix's −Z.
   forward[0] = -cam.world[8]!
   forward[1] = -cam.world[9]!
