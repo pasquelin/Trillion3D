@@ -52,6 +52,14 @@ export interface ViewCascadeSettings {
   readonly near: number
 }
 
+/** View settings to write a view's into (`viewCascadesOf`, `viewCascadesAt`). */
+export const createViewCascades = (): Written<ViewCascadeSettings> => ({
+  distanceScale: 0,
+  maxCascades: 0,
+  transitionScale: 0,
+  near: 0,
+})
+
 /**
  * WHERE A SUN'S CLASSIC SHADOW FADES OUT (`shadowDistanceFadeoutFraction`), the reference's fade of the whole scene's dynamic shadow to its
  * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of

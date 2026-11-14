@@ -9,8 +9,7 @@ import {
   cascadeCount,
   cascadeSphereAt,
   createCascadeRange,
-  type ViewCascadeSettings,
-  type Written,
+  createViewCascades,
 } from '../../classic/cascadeSplits.ts'
 import { viewCascadesAt } from '../../classic/classicView.ts'
 import { sunLevelIndexOf } from '../../classic/denseLevels.ts'
@@ -65,12 +64,7 @@ const makeRoots = (rt: WebgpuPagesRuntime): CascadeRoots => {
 /** What `applyCascades` works a frame with, written at each frame: the cache settings, the view's cascades, its tangents and axis, a sun's
  *  cascade settings, a cascade's sphere and range, and the light's frame. */
 const cacheSettings = { enabled: true, overlapAreaThrottle: 0, maxExtraStaticSubjects: 0 }
-const view: Written<ViewCascadeSettings> = {
-  distanceScale: 0,
-  maxCascades: 0,
-  transitionScale: 0,
-  near: 0,
-}
+const view = createViewCascades()
 const tan = { tanX: 0, tanY: 0 }
 const forward = new Float64Array(3)
 const sunCascades = createSunCascades()

@@ -24,7 +24,7 @@ import { meshShadowLayoutEntries } from '../../../surfaceCache/lighting/meshShad
 import { createSunCascades, sunCascadesOf } from '../../vsm/frame/vsmDense.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import { viewCascadesAt, writeFieldReach } from '../classicView.ts'
-import { shadowFadeoutOf, type ViewCascadeSettings, type Written } from '../cascadeSplits.ts'
+import { createViewCascades, shadowFadeoutOf, type Written } from '../cascadeSplits.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import {
   createFieldCascade,
@@ -366,12 +366,7 @@ export const createCascadeSuns = (): CascadeSun[] =>
   Array.from({ length: DFSH_MAX_LIGHTS }, createCascadeSun)
 
 /** What `cascadeSuns` works with, written in place: the view's cascade settings, a sun's, the cascade's input, the fade and a direction. */
-const viewCascades: Written<ViewCascadeSettings> = {
-  distanceScale: 0,
-  maxCascades: 0,
-  transitionScale: 0,
-  near: 0,
-}
+const viewCascades = createViewCascades()
 const sunCascades = createSunCascades()
 const cascadeInput: Written<FieldCascadeInput> = frameRecord({
   sun: sunCascades,
