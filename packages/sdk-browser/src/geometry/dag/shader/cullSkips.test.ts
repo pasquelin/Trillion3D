@@ -62,8 +62,9 @@ test('testing that plane keeps every box verdict of the five others, in any prim
 
 /** The descent's steps — a placement's root, a node of its hierarchy, a cell or group of the tree
  *  — as the shipped kernel runs them over stubs: each test it makes is named in `calls` when it
- *  runs, and culls when it is the one `culled` names; what a step keeps is named in `kept`. */
-function descent(culled?: string) {
+ *  runs, and culls when it is the one `culled` names; what a step keeps is named in `kept`; `stubs`
+ *  replace the scope's own. */
+function descent(culled?: string, stubs: object = {}) {
   const calls: string[] = [],
     kept: string[] = []
   const culls = (name: string) => () => (calls.push(name), name === culled)
@@ -95,6 +96,7 @@ function descent(culled?: string) {
     ...{ outsideGroupClipPlane: culls('plane'), outsideView: culls('frustum') },
     ...{ boxSight: () => 1, queueAppend: () => kept.push('queued') },
     ...{ cutView: { cellBase: 100 }, hasTree: () => true },
+    ...stubs,
   })
   return { run, calls, kept }
 }
@@ -138,6 +140,23 @@ test('a node below a root is tested by its plane, then its frustum', () => {
   run.testNode(0, 5, 0)
   assert.deepEqual(calls, ['plane', 'frustum'])
   assert.deepEqual(kept, ['accepted'])
+})
+
+// A node's record and the world's gate are read side by side (`testNode`, `levelWgsl.ts`): the record
+// first, whatever the gate answers, so it never waits behind the gate's reads. Mutant, red here: the
+// gate asked first, the record behind it (`if(worldNodeHides(c,w))` before `let node=nodeAt(c)`).
+test('a node’s record is asked before the world’s gate, whatever the gate answers, and the gate still culls', () => {
+  const record = { minimum: [0, 0, 0], maximum: [1, 1, 1], childCount: 0 }
+  for (const hides of [true, false]) {
+    const asked: string[] = []
+    const { run, kept } = descent(undefined, {
+      nodeAt: () => (asked.push('record'), record),
+      worldNodeHides: () => (asked.push('gate'), hides),
+    })
+    assert.equal(run.testNode(0, 5, 0), false)
+    assert.deepEqual(asked, ['record', 'gate'], `the gate ${hides ? 'hides' : 'shows'}`)
+    assert.deepEqual(kept, hides ? [] : ['accepted'])
+  }
 })
 
 test('the post pass tests no filter, distance, parent group nor plane again: what it holds passed them in the main pass', () => {
