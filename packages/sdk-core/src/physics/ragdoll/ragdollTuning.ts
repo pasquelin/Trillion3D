@@ -1174,8 +1174,9 @@ export const RAGDOLL_TUNING = {
      *  of 3.5 m. Past it, it meets the ground with its arms and legs, rolls with the impact and
      *  stays down. */
     up: legSpeed(9, 0, 30),
-    /** How long before its chest's impact its legs come down under it to land, its arms circling
-     *  on rather than reaching for the ground. */
+    /** How long before it meets the ground — its soles' touch, or its chest's impact were it sooner
+     *  — its legs come down under it to land, its arms circling on rather than reaching for the
+     *  ground. */
     ready: seconds(0.3, 0.05, 1),
     /** How far its trunk turns about its length as it rolls, the shoulder of its side forward:
      *  the roll goes over that shoulder and across its back, never over its head. */
