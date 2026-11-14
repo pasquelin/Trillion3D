@@ -62,6 +62,7 @@ import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { RagdollHandle } from './ragdoll.ts'
+import { evenedMasses } from './ragdollMeasures.ts'
 import { finiteXyz, nearestPart, shotReactions, type Strike } from './ragdollStrikes.ts'
 import type {
   Ragdoll,
@@ -238,15 +239,19 @@ export const partCentre = (ragdoll: RagdollHandle, k: number) =>
     .add(ragdoll.parts[k].position)
 
 /** The body's mass, kilograms, and its centre of mass now, in the world at its root's scale: its
- *  parts' capsules' centres (`partCentre`) weighed by their masses — but those torn off, which
- *  weigh nothing of the body's. */
-export function massOf(ragdoll: RagdollHandle) {
+ *  parts' capsules' centres (`partCentre`) weighed by `masses` — by default their own; as the
+ *  module evens them (`evenedMasses`), the centre the simulation carries — but those torn off,
+ *  which weigh nothing of the body's. */
+export function massOf(
+  ragdoll: RagdollHandle,
+  masses: readonly number[] = ragdoll.asset.parts.map((part) => part.mass),
+) {
   const centre = new Vector3()
   let mass = 0
-  ragdoll.asset.parts.forEach((part, k) => {
+  masses.forEach((m, k) => {
     if (ragdoll.parts[k].torn) return
-    centre.addScaledVector(partCentre(ragdoll, k), part.mass)
-    mass += part.mass
+    centre.addScaledVector(partCentre(ragdoll, k), m)
+    mass += m
   })
   return { centre: centre.multiplyScalar(1 / mass), mass }
 }
@@ -281,8 +286,10 @@ const ALONE: ShownIn = {
  *  velocity over √(g / h), h that centre's height over its soles' lowest point, g `gravity`
  *  (m/s²) — `past` legs beyond its soles' front (its feet, else its shins' ends; a part torn off
  *  the body's no more), N·s in the world: its parts as they stand, at its root's scale, weighed by
- *  their masses (`massOf`), the body framed by `frame`; a leg `measures.leg`. A `RangeError` for a
- *  body with no sole left to tip past. */
+ *  their masses as the module evens them (`massOf`, `evenedMasses`) — the centre the simulation
+ *  carries —, the body framed by `frame`; a leg `measures.leg`. A `RangeError` for a body with no
+ *  sole under its centre — no foot nor calf left, or lying with them above it —: no capture
+ *  point, and no push that is not a number reaches the simulation. */
 function tipOf(
   ragdoll: RagdollHandle,
   frame: BodyFrame,
@@ -294,7 +301,7 @@ function tipOf(
     scale = ragdoll._scale
   const kept = (role: string) => ragdoll.parts.some((part) => part.role === role && !part.torn)
   const sole = kept('foot') ? 'foot' : 'calf'
-  const { centre, mass } = massOf(ragdoll)
+  const { centre, mass } = massOf(ragdoll, evenedMasses(ragdoll.asset))
   let [front, low] = [-Infinity, Infinity]
   ragdoll.asset.parts.forEach((part, k) => {
     const { quaternion, torn } = ragdoll.parts[k]
@@ -308,9 +315,10 @@ function tipOf(
       low = Math.min(low, end.y - part.radius * scale)
     }
   })
-  if (front === -Infinity)
-    throw new RangeError(`A ragdoll's 'tip' carries it past its soles: it has none left.`)
-  const omega = Math.sqrt(gravity / (centre.y - low))
+  const height = centre.y - low
+  if (!(height > 0))
+    throw new RangeError('A ragdoll tipped stands on no foot or calf under its centre of mass.')
+  const omega = Math.sqrt(gravity / height)
   const ahead = front - centre.dot(way) + past * measures.leg
   return way.multiplyScalar(mass * omega * ahead)
 }
