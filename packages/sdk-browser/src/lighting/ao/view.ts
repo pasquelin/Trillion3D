@@ -29,6 +29,14 @@ export interface AoViewSpec {
   readonly paramBytes: number
 }
 
+/** The texture of `spec` named `name`, none where it has none: a loop, asked at each image with nothing made, where a search by a
+ *  closure made one. */
+export function aoTextureNamed(spec: AoViewSpec, name: string) {
+  const { textures } = spec
+  for (let i = 0; i < textures.length; i++) if (textures[i]!.name === name) return textures[i]
+  return undefined
+}
+
 /**
  * A VIEW'S OCCLUSION, made for a spec (`ensureAoView`): its textures, the uniform of each pass, and the passes' bind
  * groups — one set for each of the resources the image reads that it has met (`identity`, the engine's one bind-group
