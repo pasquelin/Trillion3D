@@ -138,11 +138,17 @@ const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
 })
 type MeshGridPrograms = ReturnType<typeof meshGridPrograms>
 
-/** Asks the pipelines the trace draws with, off the frame, and says whether all are compiled: the frames wait for them. */
-function meshGridProgramsReady(programs: MeshGridPrograms) {
-  return [programs.cull, programs.startOffsets, programs.compact, programs.scatter]
-    .map((pipeline) => pipeline.ask())
-    .every((pipeline) => pipeline.ready)
+/** @internal Asks the pipelines the trace draws with, off the frame, and says whether all are compiled: the frames wait for them. Each
+ *  asked, whatever the one before answers — they compile together —, and asked at each image with nothing made, where a list of them,
+ *  its map and two closures were. */
+export function meshGridProgramsReady(
+  programs: Pick<MeshGridPrograms, 'cull' | 'startOffsets' | 'compact' | 'scatter'>,
+) {
+  const cull = programs.cull.ask().ready
+  const offsets = programs.startOffsets.ask().ready
+  const compact = programs.compact.ask().ready
+  const scatter = programs.scatter.ask().ready
+  return cull && offsets && compact && scatter
 }
 
 /** What decides the size of a view's resources: the cells and entries of the largest grid its buffers are made at, and the
