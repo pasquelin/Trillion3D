@@ -75,8 +75,8 @@ fn tiles_meet_along_one_row(beside: Option<&SourceCover>) {
 // Behaviour: the actors of two HLOD 0 cells side by side, one tile each, meet along one row at
 // every level of their DAGs, the roots too, the heights equal on both sides: no crack opens between
 // the cells, whatever level each actor draws. Mutant: the actor's DAG leaving the border a cut made
-// free (`DagSettings::cut_border` false in `builds.rs`) thins the row on each side alone from the
-// actor's first level, and this fails.
+// free (`dag::cut_border` finding none for its pieces, `builds.rs`) thins the row on each side alone
+// from the actor's first level, and this fails.
 #[test]
 fn the_actors_of_two_tiles_side_by_side_meet_along_one_row_at_every_level() {
     tiles_meet_along_one_row(None);

@@ -27,7 +27,7 @@ pub(super) struct GroupReductionInput<'a> {
     /// What every solve keeps beside its target (`SolveRules`).
     pub rules: simplify::SolveRules,
     /// The positions of the border a cut made of the mesh, locked in every group
-    /// (`border::cut_border`); none when the build frees it.
+    /// (`border::cut_border`).
     pub cut: &'a WordSet<[u32; 3]>,
 }
 
@@ -73,25 +73,16 @@ impl Welds {
         }
     }
     /// The welds, the border a cut made of the triangles `indices` over `positions`, each read on
-    /// its piece's box (`pieces`, none: one piece), kept at every level when `kept`
-    /// (`border::cut_border`, `DagSettings::cut_border`).
-    pub fn cutting(
-        mut self,
-        positions: &[f32],
-        (indices, pieces): (&[u32], &[u32]),
-        kept: bool,
-    ) -> Self {
-        if kept {
-            self.cut = cut_border(positions, indices, pieces);
-        }
+    /// its piece's box (`pieces`, none: one piece), kept at every level (`border::cut_border`).
+    pub fn cutting(mut self, positions: &[f32], (indices, pieces): (&[u32], &[u32])) -> Self {
+        self.cut = cut_border(positions, indices, pieces);
         self
     }
     /// Canonical vertex by position, per vertex of the level.
     pub fn weld(&self) -> &[u32] {
         &self.columns.weld
     }
-    /// The positions of the border a cut made of the mesh (`cutting`), none when the build frees
-    /// it.
+    /// The positions of the border a cut made of the mesh (`cutting`).
     pub fn cut(&self) -> &WordSet<[u32; 3]> {
         &self.cut
     }
