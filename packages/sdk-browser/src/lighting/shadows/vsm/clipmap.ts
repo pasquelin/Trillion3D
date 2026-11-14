@@ -13,7 +13,6 @@
  */
 import { LIGHT_KIND } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
-  LIGHT_SHADOW_FIELDS,
   resolveLightShadow,
   type LightShadow,
 } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
@@ -56,6 +55,7 @@ import { viewOrigin } from './viewOrigin.ts'
 import { classicSunMoved } from '../classic/stillCascades.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import { createLevelAsk, type VsmLightCache } from './lightCache.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** Level radii a level's footprint spans: its corner offset is half of it. */
 const LEVEL_SPAN_RADII = 4
@@ -208,7 +208,11 @@ function vsmClipmapLevelRadiusCm(absoluteLevel: number) {
 const DEFAULT_LIGHT_SHADOW = /* @__PURE__ */ resolveLightShadow({})
 // The frame's scratch: what a clipmap computes before its cache entry is known, or reads once.
 const direction: [number, number, number] = [0, 0, 0],
-  cacheKey = { lightDirection: direction, firstLevel: 0, shadow: [] as number[] },
+  cacheKey = frameRecord({
+    lightDirection: direction,
+    firstLevel: 0,
+    shadow: DEFAULT_LIGHT_SHADOW,
+  }),
   worldToLightRotation = new Float64Array(16),
   worldToLightView = new Float64Array(16),
   viewToWorldRotation = new Float64Array(16),
@@ -295,9 +299,7 @@ function updateEntry(
   useCover: boolean,
 ) {
   cacheKey.firstLevel = firstLevel
-  const own = light.shadow ?? DEFAULT_LIGHT_SHADOW
-  for (let k = 0; k < LIGHT_SHADOW_FIELDS.length; k++)
-    cacheKey.shadow[k] = Number(own[LIGHT_SHADOW_FIELDS[k]!])
+  cacheKey.shadow = light.shadow ?? DEFAULT_LIGHT_SHADOW
   cacheEntry.updateClipmap(cacheKey, moved, keepsNothing, useCover)
 }
 
