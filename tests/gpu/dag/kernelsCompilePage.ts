@@ -3,7 +3,6 @@
 // engine builds, never a hand copy.
 import { createDagStages } from '../../../packages/sdk-browser/src/geometry/dag/stages.ts'
 import { dagArmLayout } from '../../../packages/sdk-browser/src/geometry/dag/arm.ts'
-import { dagWorkLayout } from '../../../packages/sdk-browser/src/geometry/dag/shader/floorWgsl.ts'
 import { dagBindEntries } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
 import { createCutOcclusion } from '../../../packages/sdk-browser/src/geometry/dag/occlusion.ts'
 import { shaderErrors } from '../../../packages/sdk-browser/src/gpu/core/shaderModule.ts'
@@ -31,10 +30,7 @@ export async function compileKernels(texts: KernelText[]) {
     const compiled = (await shaderErrors(module)).map((message) => `module: ${message.message}`)
     // A stage compiled off the thread is refused by its promise, not in the scope.
     const { error } = await validationScope(device, () =>
-      createDagStages(device, layout, occlusion.layout, module, {
-        layout: dagArmLayout(device),
-        words: dagWorkLayout(1),
-      }),
+      createDagStages(device, layout, occlusion.layout, module, dagArmLayout(device)),
     ).catch((refused: Error) => ({ error: refused }))
     const errors = error ? [...compiled, `stages: ${error.message}`] : compiled
     verdicts.push({ name, errors })

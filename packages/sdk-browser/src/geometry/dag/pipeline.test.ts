@@ -11,10 +11,12 @@ test("the cut's pipeline is built with every creation under a scope, its groups 
   const { device } = fakeDevice({ strictScopes: true })
   // What the cut holds before its pipeline is asked, made under a scope of its own.
   const { value: held } = await validationScope(device, () => {
-    const buffer = () => device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE })
+    const buffer = (size: number) => device.createBuffer({ size, usage: GPUBufferUsage.STORAGE })
+    // The work a cut of one block holds: the arm reads it from its counters' base.
+    const work = dagWorkLayout(1)
     return {
       occlusion: createCutOcclusion(device),
-      arm: { work: buffer(), args: buffer(), words: dagWorkLayout(1) },
+      arm: { work: buffer(work.words * 4), args: buffer(16), base: work.base },
     }
   })
   // The cut's group is made by the frames, over the layout the pipeline made: a real bind group.

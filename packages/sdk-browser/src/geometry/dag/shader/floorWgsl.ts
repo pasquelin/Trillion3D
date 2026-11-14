@@ -1,7 +1,7 @@
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { wgslBlock, wgslConst } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 /**
  * TOP-DOWN PRUNING: a leaf's error floor, under the one cut rule.
@@ -57,6 +57,18 @@ export const COUNTER = {
 /** Words of the frame counters. */
 export const FRAME_COUNTERS = 29
 
+/** Words the first frame counter of a camera cut's `work` is aligned to: 256 bytes, the most a
+ *  device may ask of a storage binding's offset (`minStorageBufferOffsetAlignment`), so the arming
+ *  kernel binds `work` from its counters on any device (`../arm.ts`, `dagArmGroup`) and reads them
+ *  at the same words whatever the masks before them hold: one pipeline for every cut. */
+export const COUNTER_ALIGN_WORDS = 64
+/** `COUNTER_ALIGN_WORDS` as the kernels name it. */
+export const COUNTER_ALIGN_WORDS_WGSL = wgslConst(
+  'COUNTER_ALIGN_WORDS',
+  [],
+  wgslConsts({ COUNTER_ALIGN_WORDS }),
+)
+
 /** The most rows the camera's cut asks for and never draws at once (`../asking.ts`,
  *  `askingWgsl.ts`); one past it waits its turn, drawn meanwhile from the row it leaves. Declared,
  *  not derived: the meshes a burst of code-made ones hands over together, a few dozen, each walked
@@ -76,16 +88,17 @@ export const ASK_WORDS = 2 * ASK_ROWS
  * The buffer opens with the two masks of the blended clusters the cut draws, a bit a page: the
  * frame's, then the post pass's alone, `BLOCK_MASK_WORDS` per block of `WORKGROUP_THREADS` pages
  * each (`blendMaskWgsl.ts`), under half a byte a page for both: a binding holds those of a quarter
- * billion. Behind them the frame counters (`COUNTER`); each list read indirectly
- * keeps its dispatch argument's x then y among them (`openSlice`), which the arming kernel copies
- * to the argument (`armWgsl.ts`). Behind them the rows waiting on their hand-over the camera asks
+ * billion. Behind them, from the next word aligned to `COUNTER_ALIGN_WORDS` (`base`), the frame
+ * counters (`COUNTER`); each list read indirectly keeps its dispatch argument's x then y among them
+ * (`openSlice`), which the arming kernel copies to the argument (`armWgsl.ts`), its group binding
+ * `work` from `base`. Behind them the rows waiting on their hand-over the camera asks
  * for (`ASK_WORDS`, `askingWgsl.ts`), then the filter's bits, one a placement of the
  * `worldCount` the cut holds (`viewFilterWgsl.ts`), then as many for the shadows' casters: none
  * for a layout made without placements, a bench's.
  */
 export function dagWorkLayout(blockCount: number, worldCount = 0) {
   const mask = blockCount * BLOCK_MASK_WORDS,
-    base = 2 * mask
+    base = alignUp(2 * mask, COUNTER_ALIGN_WORDS)
   return {
     base,
     /** The frame's mask of blended clusters drawn, behind which the post pass's alone lies:
