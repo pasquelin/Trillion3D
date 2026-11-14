@@ -454,14 +454,23 @@ the last image drew the point, bilinearly, four loads more at those pixels alone
 its history at every image the jitter moved it across. Any other point reads its four, bilinearly.
 A reflecting pixel that traces nothing this image hands on, at rest (its point drawn at its texel's
 centre in the last image, moved by nothing of its own; the front surface, which has no vector, only
-where nothing in the image moves), the history its texel holds, whole, where it wrote none
+where no see-through surface moves by itself, `reflectionFrontStill`), the history its texel holds, whole, where it wrote none
 (`temporalHeld`): a grazing facade's pixel, a rough frame under one image's jitter and the glass under
 the next's, lost the glass's history at every image the frame came round; the last pass reflects it
 as a pixel with none (no filter run). +1 depth, vector and history load at those pixels alone.
+The front surface stands where no see-through surface moves by itself (`layerMovers`, the view's
+third bit of `ReflectionView.temporal.w`): no transparent item's pose moved this image (the walk of
+the poses stamps the image, `posesMovedAt`, sky surfaces aside, as does a whole write of the
+records), and none is deformed or offset (`unposed`) while a deformation or an offset that reads a
+clock moves — whatever else moves. A car driving below a glass tower leaves the tower's panes
+standing: their hits are read as the opaque surface's, their histories hand on and settle, where
+they kept the short law and never settled while anything in the image moved (#1598). A pane that
+moves keeps them so, as before.
 History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
 to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
 (0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, or one where
-nothing moves by itself (`imageMovers`), no vector read, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone, or its
+nothing moves by itself (`imageMovers`), no vector read, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone
+— on the front surface, which has no vector, where no see-through surface moves by itself (`reflectionFrontStill`) —, or its
 ray met nothing — or followed — the screen shows it moving: where it stood is its pixel's past by `screenPast`,
 taken back to the world through the last view's inverse, mirrored across the mirror's plane, its
 history read where its image stood) holds the setting's images read at rest alone (`temporalMostImages`):
@@ -503,7 +512,7 @@ gone out, halved or raised past that noise is held, its count cut, at once. The 
 with the light the clamp left the history at, its spread round its own luminance kept: a light that
 went down from 1 to 0.5 left a deviation of 0.72 where the noise was 0.1, which the last filter read as
 a noisy pixel to blur for a dozen images. A history SETTLED — read at rest, its hit not followed moving,
-its surface's stillness told (the front surface's only where nothing in the image moves), the clamp
+its surface's stillness told (the front surface's where no see-through surface moves by itself), the clamp
 leaving it where it was — gains an image up to the setting's for each turn of the view's noise, a
 mirror's (`temporalRestImages`, `REFLECTION_NOISE_TURNS` = 8: 96 images of 12 for a true mirror, 54 for
 a lobe of 0.025 — long-district's glass of 0.05 traced at the bias —, the setting's from 0.05 on, whose

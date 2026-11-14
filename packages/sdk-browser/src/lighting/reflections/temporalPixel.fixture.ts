@@ -15,11 +15,11 @@ export interface Stored {
   mover: boolean
 }
 
-/** What the pixel (20, 10) of the opaque surface stores, its resolved light (0.5, 0.25, 0.125), its point the origin with the
- *  eye along +z, the lobe it traces of roughness `rough` as the material gives it (biased by the view's `lobe.w` as it is traced);
- *  `scope` names the rest the test asks for (the view's words, whether the accumulation runs, the histories). The colour space is the
- *  identity, luminance the red, the denoiser's space linear light (no tone scale). */
-export const temporalPixelOf = (rough: number, scope: object) =>
+/** What the pixel (20, 10) of the surface `layer` (the opaque one by default) stores, its resolved light (0.5, 0.25, 0.125), its
+ *  point the origin with the eye along +z, the lobe it traces of roughness `rough` as the material gives it (biased by the view's
+ *  `lobe.w` as it is traced); `scope` names the rest the test asks for (the view's words, whether the accumulation runs, the
+ *  histories). The colour space is the identity, luminance the red, the denoiser's space linear light (no tone scale). */
+export const temporalPixelOf = (rough: number, scope: object, layer = 0) =>
   shaderRun<{ temporalPixel: (coord: Vec2, local: Vec2, layer: number) => Stored }>(
     wgslModule(REFLECTION_TEMPORAL_WGSL),
     ['temporalPixel'],
@@ -45,4 +45,4 @@ export const temporalPixelOf = (rough: number, scope: object) =>
       }),
       ...scope,
     },
-  ).temporalPixel([20, 10], [0, 0], 0)
+  ).temporalPixel([20, 10], [0, 0], layer)

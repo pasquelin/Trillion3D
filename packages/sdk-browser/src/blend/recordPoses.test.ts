@@ -183,3 +183,40 @@ test('records of 28 words — programs whose graphs read no copy — carry no co
   refreshBlendScene(rt, device, 'proxies')
   assert.deepEqual(writes.spans(), [], 'a copy moved: no word of its own to write')
 })
+
+// A see-through surface moved by itself stamps the image (`posesMovedAt`, `unposed`), which the
+// velocity stage tells the reflections' front surface by (`layerMovers`, #1598). Mutants, each red
+// here: the stamp of a moved pose dropped, or given a sky surface; the whole write's stamp dropped;
+// the records' deformation word not read (`unposedOf` returning false), or not kept (`unposed`).
+test('an item whose pose moved stamps the image, as records written whole do; no pose moved, a sky surface’s, none; a deformed item is told apart', () => {
+  const { matrices, items, blendState, device, rt } = scene()
+  const run = rt.run as unknown as { frame: number }
+  // The first item's placement is deformed: its record names a deformation (`ITEM.deform`).
+  const deformation = {
+    wordOfWorld: (world: object) => (world === matrices[0] ? 5 : 0),
+    rankOfWorld: (_: object, none: number) => none,
+  }
+  Object.assign(rt.vis, { deformation })
+  run.frame = 7
+  refreshBlendScene(rt, device)
+  assert.equal(blendState.posesMovedAt, 7, 'records written whole')
+  assert.equal(blendState.unposed, true, 'a deformed item')
+  run.frame = 8
+  refreshBlendScene(rt, device, 'proxies')
+  assert.equal(blendState.posesMovedAt, 7, 'no pose moved')
+  run.frame = 9
+  matrices[1].makeTranslation(5, 1, 0)
+  refreshBlendScene(rt, device, 'proxies')
+  assert.equal(blendState.posesMovedAt, 9, 'a pose moved')
+  // A sky surface is a layer of none: its pose moves no see-through surface.
+  run.frame = 10
+  items[3].surface.sky = true
+  matrices[3].makeTranslation(0, 9, 0)
+  refreshBlendScene(rt, device, 'proxies')
+  assert.equal(blendState.posesMovedAt, 9, 'a sky surface')
+  // No item deformed: none told apart.
+  Object.assign(rt.vis, { deformation: undefined })
+  items[3].surface.sky = false
+  refreshBlendScene(rt, device)
+  assert.equal(blendState.unposed, false)
+})

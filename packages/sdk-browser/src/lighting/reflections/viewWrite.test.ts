@@ -169,6 +169,22 @@ test('the view says whether the image is still and whether anything in it moves 
   assert.equal(unsaid.sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
 })
 
+test('the view says whether a see-through surface moves by itself, a bit of its own: none, though something else moves, its third (#1598)', () => {
+  const { sent, write, held, frame } = stillView({})
+  frame.movers = true
+  frame.layerMovers = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'a car drives, no pane moves')
+  frame.layerMovers = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'a pane moves')
+  frame.layerMovers = false
+  write(frame, held)
+  frame.layerMovers = undefined
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'unsaid: one may')
+})
+
 test('the view carries the inverse of the lit image’s view-projection, whose third column is the last eye as a homogeneous point', () => {
   // The last image seen from (1.5, 3.5, 10), looking down −z.
   const projection = perspectiveProjection(new Float64Array(16), 60, 2, 0.1, 1)
