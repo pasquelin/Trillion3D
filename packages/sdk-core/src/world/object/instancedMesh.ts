@@ -19,7 +19,8 @@ import {
  * The world draws them all as one object: one material, one shadow and visibility for all, each
  * placement culled and its detail chosen on its own. Write a placement with `setMatrixAt`, a run of
  * them with `setMatrices`, or `instanceMatrix.array` itself then `instanceMatrix.needsUpdate =
- * true` — the runs named by `addUpdateRange`, every placement when none is.
+ * true` — the runs named by `addUpdateRange`, every placement when none is. `setVisibleAt` hides
+ * one placement of the `count` drawn, or shows it again: a write of it alone.
  */
 export class InstancedMesh<M extends object = Material>
   extends Mesh<M>
@@ -48,16 +49,29 @@ export class InstancedMesh<M extends object = Material>
   /** Sets the matrices of placements `start` onward from `matrices`, sixteen numbers each, column
    *  after column: a run written at once. */
   declare setMatrices: (matrices: ArrayLike<number>, start?: number) => void
+  /** Whether placement `index` is shown: `true` until `setVisibleAt` hides it. */
+  getVisibleAt(index: number) {
+    return this._placements.visibleAt(index)
+  }
+  /**
+   * Hides placement `index` (`false`) or shows it again (`true`), its matrix kept: hidden, it is
+   * culled as one past `count` is — drawn in no view, casting no shadow —, a write of it alone,
+   * the rest untouched. A placement past `count` is drawn either way by none.
+   */
+  setVisibleAt(index: number, visible: boolean) {
+    this._placements.setVisibleAt(index, visible)
+  }
   protected override blank(): this {
     return new InstancedMesh(this.geometry, this.material, this.instanceMatrix.count) as this
   }
-  /** The copy: the placements' matrices and their count come along. */
+  /** The copy: the placements' matrices, which are shown, and their count come along. */
   override copy(source: Object3D, recursive = true) {
     super.copy(source, recursive)
     if (!(source instanceof InstancedMesh)) return this
     const instanced = source as InstancedMesh<M>
     const from = instanced.instanceMatrix.array
     this.instanceMatrix.array.set(from.subarray(0, this.instanceMatrix.array.length))
+    this._placements.visibleAs(instanced._placements)
     this.instanceMatrix.needsUpdate = true
     this.count = drawnCount({ count: instanced.count, instanceMatrix: this.instanceMatrix })
     return this
@@ -71,3 +85,10 @@ export class InstancedMesh<M extends object = Material>
 }
 
 defineInstancePlacements(InstancedMesh.prototype)
+
+/** The placements `mesh` draws, in order: among its first `count`, those shown (`getVisibleAt`). */
+export function shownPlacements(mesh: InstancedMesh<object>) {
+  const shown: number[] = []
+  for (let at = 0; at < mesh.count; at++) if (mesh.getVisibleAt(at)) shown.push(at)
+  return shown
+}

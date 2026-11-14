@@ -6,7 +6,7 @@ import type { SceneDecal } from '../../../../sdk-core/src/scene/decal/contracts.
 import { decalBlendOf } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
 import { isDecalNode, isInstancedNode } from '../../scene/host/graph/kinds.ts'
-import { placements, shown } from './volumes.ts'
+import { drawnPlacements, NONE, shown } from './volumes.ts'
 
 /** The decal calls of a session (`api/decalApi.ts`) the world writes its decal meshes through. */
 type DecalApi = {
@@ -32,8 +32,9 @@ export function decalFields(worn: Material) {
 }
 
 /** The decals a mesh with a decal material is, one for the mesh and one for each placement of an
- *  instanced one, or none while its geometry holds no vertex. */
-function recordsOf(mesh: Mesh, ids: string[]) {
+ *  instanced one it draws (`drawn`, `drawnPlacements`), or none while its geometry holds no
+ *  vertex. */
+function recordsOf(mesh: Mesh, ids: string[], drawn: readonly number[]) {
   const geometry = mesh.geometry
   const box = geometry.boundingBox ?? geometry.computeBoundingBox()
   if (box.min.x > box.max.x) return []
@@ -42,7 +43,7 @@ function recordsOf(mesh: Mesh, ids: string[]) {
   const instanced = isInstancedNode(mesh)
   return ids.map((id, at) => ({
     id,
-    matrix: [...(instanced ? instanceWorld(composed, mesh, at) : mesh.matrixWorld.elements)],
+    matrix: [...(instanced ? instanceWorld(composed, mesh, drawn[at]) : mesh.matrixWorld.elements)],
     boundsMin: [box.min.x, box.min.y, box.min.z] as const,
     boundsMax: [box.max.x, box.max.y, box.max.z] as const,
     sortOrder: mesh.renderOrder,
@@ -69,15 +70,16 @@ export function createWorldDecals(
   const said = new WeakSet<Mesh>()
   let next = 1
   /** `mesh`'s decals written, the placements it draws no more removed; its identifiers kept. */
-  const write = (api: DecalApi, mesh: Mesh, wanted: number) => {
-    const held = ids.get(mesh) ?? []
+  const write = (api: DecalApi, mesh: Mesh, drawn: readonly number[]) => {
+    const held = ids.get(mesh) ?? [],
+      wanted = drawn.length
     // The identifiers the store holds: those held before, then those added in order.
     let stored = held.length
     const fresh = stored
     while (held.length < wanted) held.push(`world-decal-${next++}`)
     let kept = wanted
     try {
-      const records = recordsOf(mesh, held.slice(0, wanted))
+      const records = recordsOf(mesh, held.slice(0, wanted), drawn)
       records.forEach((record, at) => {
         if (at < fresh) api.setDecal(record.id, record)
         else {
@@ -105,8 +107,8 @@ export function createWorldDecals(
     /** Writes the shown meshes into the store, removes those it holds no more. */
     sync(api: DecalApi) {
       for (const mesh of meshes)
-        write(api, mesh, isDecalNode(mesh) && shown(mesh) ? placements(mesh) : 0)
-      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) write(api, mesh, 0)
+        write(api, mesh, isDecalNode(mesh) && shown(mesh) ? drawnPlacements(mesh) : NONE)
+      for (const mesh of [...ids.keys()]) if (!meshes.has(mesh)) write(api, mesh, NONE)
     },
   }
 }

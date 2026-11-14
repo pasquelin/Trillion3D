@@ -218,17 +218,17 @@ export function meshOf(context: ExportContext, mesh: Mesh) {
   return { rank, skinned }
 }
 
-/** The `EXT_mesh_gpu_instancing` of `mesh`'s drawn placements, one at least: each matrix as its
- *  translation, rotation and scale. */
-export function instancesOf(context: ExportContext, mesh: InstancedMesh) {
-  const count = mesh.count
+/** The `EXT_mesh_gpu_instancing` of `mesh`'s drawn placements (`shown`, `shownPlacements`), one at
+ *  least: each matrix as its translation, rotation and scale. */
+export function instancesOf(context: ExportContext, mesh: InstancedMesh, shown: number[]) {
+  const count = shown.length
   const matrices = mesh.instanceMatrix.array
   const t = new Float32Array(count * 3),
     r = new Float32Array(count * 4),
     s = new Float32Array(count * 3)
   for (let i = 0; i < count; i++)
     decomposeMatrix4(
-      matrices.subarray(i * 16, i * 16 + 16),
+      matrices.subarray(shown[i] * 16, shown[i] * 16 + 16),
       t.subarray(i * 3, i * 3 + 3),
       r.subarray(i * 4, i * 4 + 4),
       s.subarray(i * 3, i * 3 + 3),

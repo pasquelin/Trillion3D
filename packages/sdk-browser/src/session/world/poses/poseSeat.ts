@@ -48,8 +48,9 @@ export function instanceWorld(out: Float64Array, mesh: PageInstancedMesh, at: nu
 
 /**
  * Writes placements `from` to `to` of a seated instanced mesh into their rows: each at its world
- * (`instanceWorld`), shown while the mesh is and the placement is among the `count` drawn, casting
- * and drawn within a distance as the mesh says. The rows written are named once, as one run.
+ * (`instanceWorld`), shown while the mesh is and the placement is among the `count` drawn and not
+ * hidden (`getVisibleAt`) — a row parked otherwise, culled with the rest —, casting and drawn
+ * within a distance as the mesh says. The rows written are named once, as one run.
  */
 export function writeInstances(
   state: PoseState,
@@ -72,7 +73,7 @@ export function writeInstances(
       rows,
       seat.row + at,
       instanceWorld(placed, mesh, at),
-      shown && at < count,
+      shown && at < count && mesh.getVisibleAt(at),
       casting,
     )
     seatMaxDrawDistance(rows, seat.row + at, max, true)

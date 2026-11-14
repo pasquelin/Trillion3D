@@ -14,7 +14,10 @@
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
+import {
+  shownPlacements,
+  type InstancedMesh,
+} from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
 import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
@@ -75,17 +78,20 @@ function poseOf(
 /** `mesh` on `node`: its glTF mesh, its morph weights where they differ from the glTF mesh's, its
  *  skin when every bone is exported, its placements. */
 function writeMesh(context: ExportContext, mesh: Mesh, node: GltfNode) {
-  const instanced = (mesh as InstancedMesh).isInstancedMesh
-  // An instanced mesh drawing no placement draws nothing: its node stays, bare.
-  if (instanced && !(mesh as InstancedMesh).count) return
+  const shown = (mesh as InstancedMesh).isInstancedMesh
+    ? shownPlacements(mesh as InstancedMesh)
+    : null
+  // An instanced mesh drawing no placement — none counted, or every one hidden — draws nothing: its
+  // node stays, bare.
+  if (shown && !shown.length) return
   const written = meshOf(context, mesh)
   if (!written) return
   node.mesh = written.rank
   const weights = nodeWeights(context, mesh, written.rank)
   if (weights) node.weights = weights
   if (written.skinned) context.skins.push([node, mesh.skeleton!])
-  if (instanced)
-    node.extensions = { ...node.extensions, ...instancesOf(context, mesh as InstancedMesh) }
+  if (shown)
+    node.extensions = { ...node.extensions, ...instancesOf(context, mesh as InstancedMesh, shown) }
 }
 
 /** What `o` carries besides its pose, on `node`. */
