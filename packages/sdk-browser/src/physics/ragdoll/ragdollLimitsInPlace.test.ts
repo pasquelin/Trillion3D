@@ -235,7 +235,7 @@ test('a knee broken under a body on its feet, its balance is lost at once; whole
   assert.ok(!ragdoll.is('standing'), 'off its feet')
 })
 
-test("struck across its forearm as its row says, its elbow breaks alone and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
+test("struck on its hand as its row says, its elbow breaks alone and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
   const { world, ragdoll } = await staged(ragdollBehaviour('fracture'))
   const hand = ragdoll.part('hand', 1),
     up = hand.position.y

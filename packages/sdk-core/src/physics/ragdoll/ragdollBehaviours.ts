@@ -1796,8 +1796,11 @@ export const RAGDOLL_BEHAVIOURS = [
     'Forced past its limits harder than its bone stands, a joint breaks: it turns loose beyond them and all that hangs below it hangs limp, its body standing on if it can — a leg or its back broken, it falls —, until it is made whole again.',
     {
       params: retuned('fracture', { strength: 0.25, density: 1000 }),
-      // A blow across its forearm, as a bat parried: its elbow takes it, its wrist none.
-      stimulus: { kind: 'hit', role: 'lowerArm', side: 1, toward: 'back', speed: 0.45 },
+      // A blow on its outstretched hand from before it: the hand's lever drives the forearm back past
+      // the straight elbow, which takes it, the wrist none. Across the forearm the arm swings back
+      // free at the shoulder, the elbow bending its way, and the light hand lags until its wrist
+      // takes it.
+      stimulus: { kind: 'hit', role: 'hand', side: 1, toward: 'back', speed: 0.45 },
       ends: 'broken',
       within: 1,
     },
