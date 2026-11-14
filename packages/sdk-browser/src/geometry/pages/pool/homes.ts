@@ -11,11 +11,9 @@ export type PageUnit = {
  *  `units`): live, a source added to the session joining it in place. */
 export type PageUnitsOf = (address: string) => PageUnit | undefined
 
-/** A streaming page's own place in a pool that holds the whole catalogue: its rank, first byte
- *  and width. */
+/** A streaming page's own place in a pool that holds the whole catalogue: its first byte and
+ *  width. */
 export type PageHome = {
-  /** Its rank in the catalogue's order. */
-  rank: number
   /** Its first byte in the pool. */
   offset: number
   /** Its width, in bytes. */
@@ -51,10 +49,10 @@ export function pageHomes(widths: ReadonlyMap<string, number>): PageHomes | unde
 }
 
 /** `homes`, a home added for each streaming page of `widths` it does not name: in the first hole
- *  that holds it, else behind the others; the pages it holds keep their rank, their offset and their
- *  width, and the pool that holds the catalogue grows by the bytes no hole took. `homes` is the
- *  owner's, written in place; none is made of an empty catalogue (`pageHomes`) but by it. A
- *  streaming page named already, wider here, is refused: a page that grew keeps no place. */
+ *  that holds it, else behind the others; the pages it holds keep their offset and their width,
+ *  and the pool that holds the catalogue grows by the bytes no hole took. `homes` is the owner's,
+ *  written in place; none is made of an empty catalogue (`pageHomes`) but by it. A streaming page
+ *  named already, wider here, is refused: a page that grew keeps no place. */
 export function extendHomes(homes: PageHomes, widths: ReadonlyMap<string, number>) {
   const held = homes.homes as Map<string, PageHome>
   for (const [key, width] of widths) {
@@ -64,7 +62,7 @@ export function extendHomes(homes: PageHomes, widths: ReadonlyMap<string, number
       if (width > home.bytes) throw new Error('PAGE_HOME_OUTGROWN')
       continue
     }
-    held.set(key, { rank: held.size, offset: homeAt(homes, width), bytes: width })
+    held.set(key, { offset: homeAt(homes, width), bytes: width })
   }
 }
 
