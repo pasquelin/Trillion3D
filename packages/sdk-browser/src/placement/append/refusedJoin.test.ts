@@ -11,6 +11,7 @@ import { createPlacementRows } from '../rows/rows.ts'
 import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { primitive, session } from './appendSession.fixture.ts'
+import { surfaceOf } from '../../geometry/pages/surface.ts'
 
 test('a join refused once the catalogue took its records lets them go, their surface out of the census', async () => {
   const world = await session(1)
@@ -36,8 +37,12 @@ test('a join refused once the catalogue took its records lets them go, their sur
       'let go for good',
     )
     assert.ok(
-      ![...rt.vis.shadeCensus!.surfaces].includes(records[0].material),
+      ![...rt.vis.shadeCensus!.surfaces].includes(surface),
       'their surface out of the census',
+    )
+    assert.ok(
+      records.every((rec) => rec.material === surfaceOf([])),
+      'each wears no material, its own let go',
     )
   } finally {
     world.dispose()
