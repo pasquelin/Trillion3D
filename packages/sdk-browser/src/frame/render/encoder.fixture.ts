@@ -77,4 +77,6 @@ export function listedTimer(
   Object.assign(rt.gpu, { targetSize: [1, 1] })
   Object.assign(rt.run, { gate: { cam: { eye: [0, 0, 0] } } })
   Object.assign(rt.views.active, { scale: { drawn: 1, steered: true } })
+  // The pace is the main loop's (`encoder.ts` `scalePaced`).
+  Object.assign(rt.views.main, { scale: { paced: false } })
 }
