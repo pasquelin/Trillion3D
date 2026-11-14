@@ -23,6 +23,7 @@ import { appendAll } from '../../../math/src/sequence/lists.ts'
 const runtimeOf = (blendState: WebgpuBlendState) =>
   ({
     blendState,
+    run: { frame: 0 },
     vis: { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() },
   }) as unknown as WebgpuPagesRuntime
 
