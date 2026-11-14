@@ -2,7 +2,7 @@
 // slot (`hold.ts`, `slot.ts`) —: composed onto the canvas from what it kept, or its display colour
 // copied.
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { freshDisplay, placedOver } from '../io/displayRead.ts'
+import { freshDisplay, placedOver, recomposeGraded } from '../io/displayRead.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 
 /** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
@@ -73,13 +73,12 @@ export function presentTexture(
   return presented
 }
 
-/** The image `kept` composed onto the whole canvas, the tone table baked again first in the grade
- *  its view drew it in (`WebgpuView.toneDrawn`, as `freshDisplay` does): the canvas holds it. */
+/** The image `kept` composed onto the whole canvas in the grade its view drew it in
+ *  (`recomposeGraded`, as `freshDisplay` does): the canvas holds it. */
 function composeKept(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, kept: KeptComposition) {
   const { gpu } = rt,
     [width, height] = gpu.displaySize,
-    grade = rt.views.active.toneDrawn
-  if (grade) gpu.deferred!.toneLut.encode(encoder, grade.values, grade.rank)
-  gpu.deferred!.recompose(encoder, gpu.displayView!, kept, gpu.presenter!.targetView(width, height))
+    canvas = gpu.presenter!.targetView(width, height)
+  recomposeGraded(gpu.deferred!, encoder, gpu.displayView!, kept, rt.views.active.toneDrawn, canvas)
   gpu.presenter!.composed(gpu.displayTexture!, width, height)
 }
