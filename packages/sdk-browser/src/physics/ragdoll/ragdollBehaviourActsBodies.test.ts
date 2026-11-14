@@ -19,11 +19,9 @@ import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdol
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   block,
-  centreOf,
   FRONT,
   made,
   STEP,
-  tipOf,
   turnAbout,
   until,
   UP,
@@ -34,30 +32,32 @@ import {
 import { centresOf, otherSeen, othersOf, standActive } from './ragdollBehaviourBodies.fixture.ts'
 import { frames, n, rankOf, yawOf } from './ragdollBehaviourBody.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
-import { BODIES_PROOFS } from './ragdollBehaviourProofsBodies.fixture.ts'
+import { BODIES_PROOFS, GATHER } from './ragdollBehaviourProofsBodies.fixture.ts'
 import { flatGap, seen, staged } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 prove(BODIES_PROOFS)
 
+/** How far a carried awake body's hips and knees may end from the gather its act asks, rad on the
+ *  mean: its legs lying on what bears it, their own weight on them. */
+const GATHERED = 0.35
+
 /** The humanoid of row `carried`, borne on its platform for the row's time as awake as `awake` —
- *  its row's own showing at its default, 1 —: how far its ankles end from its pelvis on the mean,
- *  m, and whether it is carried and fallen. */
+ *  its row's own showing at its default, 1 —: how far its hips and knees end from the gather its
+ *  act asks, rad on the mean (`GATHER`), and whether it is carried and fallen. */
 async function borne(awake: number) {
-  const { ragdoll } = await seen('carried', awake === 1 ? {} : { awake })
-  const pelvis = centreOf(ragdoll, 0)
-  const [left, right] = ([-1, 1] as const).map((side) =>
-    tipOf(ragdoll, rankOf(ragdoll, 'calf', side)).distanceTo(pelvis),
-  )
-  return { reach: (left + right) / 2, carried: ragdoll.is('carried'), fallen: ragdoll.is('fallen') }
+  const s = await seen('carried', awake === 1 ? {} : { awake })
+  return { off: -GATHER.of(s), carried: s.ragdoll.is('carried'), fallen: s.ragdoll.is('fallen') }
 }
 
-test('carried, an awake body gathers its legs where a limp one lets them hang, neither fallen while borne', async () => {
+// Its lying start leaves its knees crumpled under it as it fell: a limp body keeps them so, and its
+// legs are read against the gather its act asks, not against the limp one's.
+test('carried, an awake body gathers its legs as its act asks — its hips and knees folded so —, a limp one lies as it fell; neither fallen while borne', async () => {
   const [awake, limp] = [await borne(1), await borne(0)]
-  const told = `awake: its ankles ${n(awake.reach)} m from its pelvis; limp: ${n(limp.reach)} m`
+  const told = `awake: its hips and knees ${n(awake.off)} rad off the gather; limp: ${n(limp.off)} rad`
   assert.ok(awake.carried && limp.carried, `both carried: ${told}`)
   assert.ok(!awake.fallen && !limp.fallen, `neither fallen while borne: ${told}`)
-  assert.ok(awake.reach <= limp.reach - 0.1, `its legs gathered: ${told}`)
+  assert.ok(awake.off <= GATHERED, `its legs gathered: ${told}`)
 })
 
 /** How high the humanoid hangs from a strap on its chest, its soles that far over the ground, m. */
