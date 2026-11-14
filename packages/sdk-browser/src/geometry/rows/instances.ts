@@ -76,6 +76,16 @@ export function createPackedInstances(roots: readonly Root[], placement: Placeme
       return ix.copiesMax
     },
     add: () => addRoots(ix, roots),
+    /** Every root indexed again, from the first: their ranks renumbered by a compaction
+     *  (`../../placement/ranks/compactSession.ts`), the roots let go out of the list. */
+    rebuild() {
+      byAddress.clear()
+      ix.placementsOf.clear()
+      ix.counts.clear()
+      ix.indexed = ix.entries = 0
+      ix.copiesMax = 1
+      addRoots(ix, roots)
+    },
     /** Hands `visit` every packed rank at `address`; false when the address holds none. */
     each(address: string, visit: (packed: number) => void) {
       const list = byAddress.get(address)
