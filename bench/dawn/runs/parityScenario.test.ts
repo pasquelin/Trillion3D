@@ -20,6 +20,7 @@ const row = (i: number) => [i, i / 60, 0, 1.7, 12 - i, 0, 1.7, -88 - i, i / 60]
 const made: string[] = []
 afterEach(() => {
   delete process.env.PARITY_PATHS
+  delete process.env.PARITY_SHOTS
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -105,6 +106,32 @@ test('a path is played after its warm-up, held on the first pose, at the file’
     'no warm-up to play',
   )
   assert.throws(() => parityScenario('nowhere'), /no path nowhere; one of walk, hold/)
+})
+
+test('a group plays its paths in the file’s order, a list in the order it names them; an unknown one is refused by name', () => {
+  writeFile((json) => (json.groups = { pair: ['hold', 'walk'] }))
+  const names = (name: string) => parityScenario(name).segments.map((segment) => segment.name)
+  assert.deepEqual(names('@pair'), ['hold warm', 'hold', 'walk warm', 'walk'])
+  assert.deepEqual(names('walk,hold'), ['walk warm', 'walk', 'hold warm', 'hold'])
+  assert.equal(parityScenario('@pair').name, 'parity:@pair')
+  assert.throws(() => parityScenario('@none'), /no group none; one of pair/)
+  assert.throws(() => parityScenario('walk,nowhere'), /no path nowhere/)
+  writeFile((json) => (json.groups = { pair: ['hold', 'nowhere'] }))
+  assert.throws(() => readParityFile(), /group pair: not a list of the file's paths/)
+})
+
+test('`PARITY_SHOTS` names the list each path is captured at; a path without that list is refused', () => {
+  writeFile((json) => {
+    json.paths.walk.viewShots = [1, 2]
+    json.paths.hold.viewShots = [0]
+  })
+  process.env.PARITY_SHOTS = 'viewShots'
+  assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [1, 2])
+  delete process.env.PARITY_SHOTS
+  assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [0, 4])
+  writeFile((json) => (json.paths.walk.viewShots = [1]))
+  process.env.PARITY_SHOTS = 'viewShots'
+  assert.throws(() => readParityFile(), /path hold has no list viewShots/)
 })
 
 test('`--scenario parity:<path>` names the scenario; its page is `PARITY_PAGE`, none when that is not set', () => {
