@@ -135,14 +135,34 @@ const initialCapabilities = (): EngineCapabilities => ({
   ],
 })
 
-export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRuntime {
+/** The session's diagnostics, traced where a hearer asks more than the summary. */
+function diagnosticsOf(context: EngineContext, signal: AbortSignal) {
   const traceEnabled = !!context.onDiagnostic && context.diagnosticDetail !== 'summary'
-  const closer = new AbortController()
-  const signal = signalWith(closer.signal, context.signal)
-  const diag = {
+  return {
     ...createWebgpuDiagnostics(context.onDiagnostic, traceEnabled, signal),
     traceEnabled,
   }
+}
+
+/** The world's record of the frame's time, the session's own without a world: every CPU bound
+ *  window reads its rows. */
+const timingOf = (context: EngineContext, layout: WebgpuPagesLayout) =>
+  createWebgpuTimingState(
+    explorerSwitch(context, 'stageProfile') ? WEBGPU_STAGES : undefined,
+    () => layout.selectionRoots.length,
+    (context.time ??= createTimeRecord()),
+  )
+
+/** The render scale's control. A world on its own clock — a fixed time step, a reference: the
+ *  bench's deterministic mode — draws every image at the scale it asks: the default fraction's
+ *  guard never acts there. */
+const scaleOf = (context: EngineContext) =>
+  createScaleControl(context.renderScale, context.maxFrameRate, context.worldImageClock !== true)
+
+export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRuntime {
+  const closer = new AbortController()
+  const signal = signalWith(closer.signal, context.signal)
+  const diag = diagnosticsOf(context, signal)
   const setup = createWebgpuPagesSetup(context, diag)
   const gpu = createWebgpuGpuState(setup.viewport)
   // A page's slot is read on the cache, the truth, never mirrored (`../../geometry/clusters/pageState.ts`).
@@ -154,20 +174,8 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   const blendState = createWebgpuBlendState(context)
   const lights = createWebgpuLightState(context.sceneLights)
   const capabilities = initialCapabilities()
-  // The world's record of the frame's time, the session's own without a world: every CPU bound
-  // window reads its rows.
-  const timing = createWebgpuTimingState(
-      explorerSwitch(context, 'stageProfile') ? WEBGPU_STAGES : undefined,
-      () => layout.selectionRoots.length,
-      (context.time ??= createTimeRecord()),
-    ),
-    // A world on its own clock — a fixed time step, a reference: the bench's deterministic mode —
-    // draws every image at the scale it asks: the default fraction's guard never acts there.
-    scale = createScaleControl(
-      context.renderScale,
-      context.maxFrameRate,
-      context.worldImageClock !== true,
-    )
+  const timing = timingOf(context, layout),
+    scale = scaleOf(context)
   // The last forced draw let go (`WebgpuTimingState.forced`), the noise's final image is drawn
   // once more, at its canonical phase (`beginNoiseImage`): the view is held on the image a session
   // never measured holds, never on the last forced one.
