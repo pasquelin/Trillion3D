@@ -37,6 +37,7 @@ import type { RagdollHandle } from './ragdoll.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 import { moveModel } from './ragdollGetUp.ts'
 import { frameOnAnimation } from './ragdollMake.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { frameOf, massOf, partCentre, pointOf, showBehaviour } from './ragdollPerform.ts'
 import {
   buildAbout,
@@ -443,10 +444,11 @@ export class RowStaging implements RagdollStaged {
   }
   /**
    * A drop's run and spin, given the body as it is let go: each part not torn off pushed at its
-   * centre of mass — its capsule's (`partCentre`) — by its mass times the speed the body's run
-   * along its way and its turn about its centre of mass, about up across that way, give it there:
-   * the whole body's momentum, its turn shared by its parts' masses, their joints carrying it
-   * through. A push of its own motion (`_strike` of no point, the engine's plain impulse), no blow:
+   * centre of mass — its capsule's (`partCentre`) — by its mass — the one it is simulated at
+   * (`partMasses`), held near its parent's: its flesh's own sent a 1.6 kg hand off at a quarter of
+   * the run and the trunk past it — times the speed the body's run along its way and its turn
+   * about its centre of mass, about up across that way, give it there: the whole body's momentum,
+   * its turn shared by its parts' masses, their joints carrying it through. A push of its own motion (`_strike` of no point, the engine's plain impulse), no blow:
    * nothing its reflexes answer — no part yields, no guard comes up.
    */
   #launch(drop: Drop) {
@@ -457,12 +459,13 @@ export class RowStaging implements RagdollStaged {
         .cross(way)
         .multiplyScalar(drop.spin ?? 0),
       run = (drop.run ?? 0) * s.body.leg,
-      { centre } = massOf(ragdoll)
-    ragdoll.asset.parts.forEach((part, k) => {
+      masses = partMasses(ragdoll.asset),
+      { centre } = massOf(ragdoll, masses)
+    masses.forEach((mass, k) => {
       if (ragdoll.parts[k].torn) return
       const lever = partCentre(ragdoll, k).sub(centre)
       const push = spin.clone().cross(lever).addScaledVector(way, run)
-      ragdoll._strike(k, null, push.multiplyScalar(part.mass).toArray(), null)
+      ragdoll._strike(k, null, push.multiplyScalar(mass).toArray(), null)
     })
   }
 

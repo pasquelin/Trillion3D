@@ -15,6 +15,7 @@ import { ragdollWorld } from './ragdoll.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import { centreOf, made, withPerson } from './ragdollBehaviour.fixture.ts'
 import { n, reader } from './ragdollBehaviourBody.fixture.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { staged, stageWorld, stagingOf } from './ragdollBehaviourStand.fixture.ts'
 import { stageBehaviour } from './ragdollStage.ts'
 
@@ -40,6 +41,32 @@ test("a drop's run and spin are pushes of no point — the parts' own momentum a
     points.length > 0 && none,
     `${points.length} pushes, ${points.filter(Boolean).length} hits`,
   )
+})
+
+test("a drop's run sends every part off at its speed: each pushed by the mass it is simulated at, held near its parent's, not its flesh's", async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = made(world, [0, 0, 0], { asset: withPerson })
+  const handle = ragdoll as RagdollHandle,
+    strike = handle._strike.bind(handle),
+    pushes = new Map<number, readonly number[]>()
+  handle._strike = (part, point, impulse, shot) => {
+    pushes.set(part, impulse)
+    return strike(part, point, impulse, shot)
+  }
+  const row = {
+    ...ragdollBehaviour('landRoll'),
+    needs: [{ kind: 'drop', height: 1, run: 1 }],
+  } as const
+  const staging = stageBehaviour(handle, row, stageWorld(world))
+  while (!staging.over) world.run(1)
+  assert.ok(!staging.error, String(staging.error))
+  const masses = partMasses(ragdoll.asset),
+    run = ragdoll.measures.leg
+  assert.equal(pushes.size, masses.length, 'every part pushed')
+  for (const [k, push] of pushes) {
+    const speed = Math.hypot(...push) / masses[k]
+    assert.ok(Math.abs(speed - run) < 1e-3 * run, `part ${k}: ${n(speed)} m/s, the run ${n(run)}`)
+  }
 })
 
 /** How far over where its model was put on its scene a staged body's pelvis may rise, m: what its
