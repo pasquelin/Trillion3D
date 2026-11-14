@@ -453,7 +453,12 @@ nil (the short law); a car door of 2 m at 70°, 8 m off, a facade 30 m on, walki
 law 3.3 at r 0.03; the flat-image read without the curved one held it to 1.3); a chrome ball of 0.3 m
 at 60°: 13, unbound. One image where the image may cross the last eye's plane between the two ends. A
 still image (`reflectionImageStill`, the velocity stage's `imageStill` in `ReflectionView.temporal.w`)
-reads no neighbour: +0 bytes at rest. The box a history is held in is the window's mean ± its extent
+reads no neighbour, nor a mirror whose point and flat image the last eye saw along one line of sight
+(`temporalAligned`, within 1/256 of a pixel: an eye that stood still or turned, though cars drive
+elsewhere in the image): the image of any power lies on that line, its place known. Measured there, a
+grazing pane (cos θ = 0.1) whose neighbours' normals turn by a tenth of a degree read a power of −0.7,
+−7 at its tangential end, past the last eye's plane: one image, its raw rays every image. +0 bytes at
+rest, and the neighbours' eight loads spared there. The box a history is held in is the window's mean ± its extent
 for a rough lobe, the least and most of the 3 × 3 resolved round a mirror (its own included: a still
 highlight keeps its light, a ghost leaves the range), mixed by r / 0.05. A history read at rest is held
 no nearer the window's mean than `reflectionNeighborhoodClampScale` deviations of its own noise — the

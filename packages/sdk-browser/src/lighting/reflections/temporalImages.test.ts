@@ -235,6 +235,24 @@ test('a still image reads no neighbour of a mirror: its curvature and its plane 
   assert.equal(reads.length, 0)
 })
 
+test('a grazing mirror whose point and image the last eye saw along one line — a still eye, cars driving elsewhere — reads no neighbour and keeps its law, where its neighbours’ normals turning by a tenth of a degree held it to one image', () => {
+  // The lobe at a cosine of 0.1 with the eye, its neighbours' turning a tenth of a degree a pixel, concave: a power of −0.7 along y,
+  // −7 at its tangential end, past −1, where the image's w turns — its place anywhere had the eye moved.
+  const grazing = { facing: 0.1, turn: -0.1 }
+  for (const still of [false, true]) {
+    // The last view looked along −z as this one: the mirror's point and its image at one place, texel (20, 10), whatever the power.
+    const reads: number[][] = []
+    assert.equal(counted(0.02, 0.5, 0.5, { ...grazing, straight: true, still, reads }), 12)
+    assert.equal(reads.length, 0, `${still}: ${reads}`)
+  }
+  // The camera turned since the last image, the image four pixels off its mirror's point: the power measured, its place anywhere, one
+  // image, at rest as in motion, as before.
+  const reads: number[][] = []
+  assert.equal(counted(0.02, 0.5, 0.5, { ...grazing, reads }), 1)
+  assert.equal(reads.length, 8)
+  assert.equal(counted(0.02, 0.5, 0.5, { ...grazing, moved: true }), 1)
+})
+
 test('a curved mirror seen aslant holds, whichever history it carries, no more images than its hit’s read can hold; seen square on, the short law', () => {
   // Its lobe 60° off the eye, its neighbours' turning 2° a pixel; the image moved four pixels against it (the camera turned).
   const aslant = { moved: true, facing: 0.5, turn: 2 }
