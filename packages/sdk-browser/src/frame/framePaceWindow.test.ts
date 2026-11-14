@@ -3,7 +3,7 @@
 // no rise —, none about one costlier or one cheaper among them, a step where they step down,
 // none on a slope a spread hides, the slope of costs that rise, the slope of a rise that begins
 // after costs that held, read from where it began, no such slope at a step, and a fall where they
-// fall; the noise of costs that drift read about their line (`noiseOf`).
+// fall, a sway no step at all; the noise of costs that drift read about their line (`noiseOf`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRing, errorOf, push, slide } from './framePaceWindow.ts'
@@ -175,4 +175,23 @@ test('the noise of costs that drift is their spread about the line their trend r
   trendOf(swaying, sways)
   assert.equal(sways.slope, 0)
   assert.equal(noiseOf(swaying, sways), errorOf(swaying))
+})
+
+test('a sway reads no step, its crest a rise and its fall a fall, where a step jumps from one cost to the next: 24 ms swaying 0.3 over 5 s, a cost filed every 25 ms', () => {
+  // Over two seconds the halves' means stand 0.16 ms apart, many standard errors of two levels,
+  // while each cost moves 0.008 ms from the last; a step's costs jump the whole drop at it.
+  const read = (from: number) => {
+    const ring = createRing(),
+      trend = { slope: 0, falls: false, stepped: false, noise: 0 }
+    for (let at = from; at <= from + 2000; at += 25) {
+      const cost = 24 + 0.3 * Math.sin((2 * Math.PI * at) / 5000)
+      push(ring, at, cost, cost, 0)
+    }
+    trendOf(ring, trend)
+    return trend
+  }
+  const crest = read(5017),
+    fall = read(7575)
+  assert.ok(crest.slope > 0 && !crest.stepped, `crest ${crest.slope}, stepped ${crest.stepped}`)
+  assert.ok(fall.falls && !fall.stepped, `fall ${fall.falls}, stepped ${fall.stepped}`)
 })
