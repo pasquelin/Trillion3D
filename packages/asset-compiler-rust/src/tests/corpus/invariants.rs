@@ -138,7 +138,9 @@ pub(super) fn check_structure(case: &Case, indices: &[u32], built: &Built, label
 /// One root cluster per primitive, and no stalled group: every layout of the corpus, every seam
 /// included (`simplify/region/collapse.rs`, its wedges), climbs to the top. A root over the encoder's vertex
 /// cap is halved once every level is built (`dag::constrain_wide`): its two halves share its group,
-/// level and error, and draw together at most one cluster's triangles.
+/// level and error, and draw together at most one cluster's triangles. A primitive whose border a
+/// cut made (`dag::cut_border`) fills more than a cluster of a solve ends on the clusters of one
+/// level that hold it, no more triangles than so many clusters hold (`dag::levels`).
 pub(super) fn check_roots(built: &Built, label: &str) {
     let causes: Vec<(usize, &str)> = built
         .stalls
@@ -146,13 +148,22 @@ pub(super) fn check_roots(built: &Built, label: &str) {
         .map(|s| (s.level, s.outcome.cause.name()))
         .collect();
     let roots: Vec<&DagCluster> = built.dag.iter().filter(|c| c.is_root()).collect();
+    let cluster = crate::dag::DAG_CLUSTER_TRIANGLES;
+    let border = crate::dag::cut_border(&built.positions, &built.indices).len();
+    let holding = border.div_ceil(cluster - 2);
+    let triangles: usize = roots.iter().map(|c| c.indices.len() / 3).sum();
     let one = match roots[..] {
         [_] => true,
-        [a, b] => {
+        [a, b] if holding <= 1 => {
             (a.source, a.level, a.lod_error) == (b.source, b.level, b.lod_error)
-                && a.indices.len() + b.indices.len() <= 3 * crate::dag::DAG_CLUSTER_TRIANGLES
+                && triangles <= 3 * cluster
         }
-        _ => false,
+        [first, ..] => {
+            holding > 1
+                && roots.iter().all(|c| c.level == first.level)
+                && triangles <= holding * cluster
+        }
+        [] => false,
     };
     assert!(
         one,

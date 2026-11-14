@@ -48,9 +48,11 @@ Locked edges carry from level to level (`dag/clusters.rs`, `dag/border.rs`):
   merged layer takes of it (`lodSelection: "lowest"`): each open edge on a face of the mesh's box
   (within a millionth of its largest side) whose triangle leaves that face. Two tiles of one
   terrain, or a cell's merged actor and its neighbour's, so meet along one row of vertices at
-  every level, with no crack between them. Two locked positions merge only once a group can hold
-  its border no more — below about as many triangles as the border has vertices. Every other open
-  border — a card, a leaf, a pane — stays free.
+  every level, with no crack between them. A level's only group makes clusters enough to hold that
+  border, about one triangle a vertex of it, and a level whose border fills as many clusters as it
+  holds ends the DAG, its clusters the roots: a tile of 2048 triangles and 128 border edges ends on
+  252 triangles in two clusters, not 126 in one. Every other open border — a card, a leaf, a pane —
+  stays free.
 - A cluster whose strips lay more than 256 vertices is halved (both halves use the whole box).
 
 A group no target size re-splits (practically never) keeps its children and error and makes no

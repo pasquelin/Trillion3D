@@ -29,6 +29,9 @@ pub(super) struct GroupReductionInput<'a> {
     /// The positions of the border a cut made of the mesh, locked in every group
     /// (`border::cut_border`); none when the build frees it.
     pub cut: &'a WordSet<[u32; 3]>,
+    /// Whether the group is its level's only one: it makes clusters enough to hold that border
+    /// (`reduce::reduce_group`).
+    pub alone: bool,
 }
 
 /// One entry per vertex of the level for each question the welds answer; the source's first,
@@ -84,6 +87,11 @@ impl Welds {
     pub fn weld(&self) -> &[u32] {
         &self.columns.weld
     }
+    /// The positions of the border a cut made of the mesh (`cutting`), none when the build frees
+    /// it.
+    pub fn cut(&self) -> &WordSet<[u32; 3]> {
+        &self.cut
+    }
     /// The input of one reduction over the level's vertex arrays, its carried attributes and those
     /// the simplifier weighs of them, under `rules`.
     pub fn input<'b>(
@@ -103,6 +111,7 @@ impl Welds {
             weld_seam: &c.weld_seam,
             rules,
             cut: &self.cut,
+            alone: false,
         }
     }
     /// Appends what the level's welds say of the vertices a solved reduction placed, `shift`
