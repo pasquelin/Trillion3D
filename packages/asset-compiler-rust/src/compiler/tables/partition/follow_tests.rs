@@ -37,8 +37,14 @@ fn a_moving_object_s_row_hangs_where_its_cell_row_does() {
             .expect("its row")
     };
     let posed = follow(1, Row::Posed);
-    assert_eq!((posed.parent, posed.source, posed.track), (Some(0), false, None));
-    assert_eq!(posed.local[13], 2.0, "its declared pose under its core parent");
+    assert_eq!(
+        (posed.parent, posed.source, posed.track),
+        (Some(0), false, None)
+    );
+    assert_eq!(
+        posed.local[13], 2.0,
+        "its declared pose under its core parent"
+    );
     let at = |parent, source, track| Follow {
         parent,
         local: IDENTITY,
