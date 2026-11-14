@@ -25,6 +25,7 @@ import { phaseOf } from '../capture/phase.ts'
 import { drawView, fixedStepAsked } from '../capture/views.ts'
 import { openViewLog } from '../capture/viewLog.ts'
 import { armInstrument } from '../capture/vanPose.ts'
+import { armTaaPixel } from '../capture/taaPixelCapture.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. `stem` names the
@@ -73,6 +74,8 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   const opened = performance.now()
   // An instrument watches the engine from before its page makes it (`--instrument`).
   if (options.instrument) await armInstrument(options.engine.root)
+  // The TAA pixel's programs are watched as the engine makes them (`taaPixelCapture.ts`).
+  if (options.instrument?.kind === 'taa-pixel') armTaaPixel()
   const ran = await runPage(options.file, options.engine.root, page.scripts)
   const [world] = ran.worlds
   if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
