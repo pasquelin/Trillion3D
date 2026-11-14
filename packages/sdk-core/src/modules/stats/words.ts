@@ -122,7 +122,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'summary.world': word('world', 'A world of the page other than the main view.'),
   'summary.budget': word(
     'budget',
-    'The time one display refresh allows a frame; the dashed line of the graph.',
+    "The frame time the engine aims each image at: one display refresh, the page's frame cap, or the whole refreshes a dynamic resolution aims at where its lowest scale cannot hold one, 30 images a second at least; the dashed line of the graph.",
   ),
   'panel.label': word('Statistics', 'The profiler overlay.'),
   'panel.hint': word('Click: compact · drag: move · key ` / ²', 'The header line gestures.'),

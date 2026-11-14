@@ -227,6 +227,11 @@ export interface TimeWindow {
   readonly cpuClockMs: number
   /** The display's refresh, ms, at the last frame; `null` before it is known. */
   readonly refreshMs: number | null
+  /** The frame time the loop aimed its images at, ms, at the last frame: the page's frame cap
+   *  interval or the render scale's aim — the best whole divisor of the refresh its floor holds, 30
+   *  images a second at least —, the slower, the refresh where neither spans more; `null` before
+   *  the refresh is known. */
+  readonly budgetMs: number | null
   /** The frame's interval over the window, with its refresh count and what bounds it. */
   readonly frame: FrameWindow
   /** Each frame's main image, the last 512 of the window, oldest first: the frame last filed

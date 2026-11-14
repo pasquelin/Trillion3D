@@ -131,6 +131,7 @@ export function fileFrameTimeOf(rt: WebgpuPagesRuntime, cpuMs: number) {
   rows[at + FRAME_WORD.profiled] = files === FILE_ROWS.profiled ? 1 : 0
   rows[at + FRAME_WORD.intervalMs] = scale.frameIntervalMs ?? Number.NaN
   rows[at + FRAME_WORD.refreshMs] = scale.refreshMs ?? Number.NaN
+  rows[at + FRAME_WORD.budgetMs] = scale.budgetMs ?? Number.NaN
   rows[at + FRAME_WORD.cpuMs] = cpuMs
   rows[at + FRAME_WORD.sampledFrames] = tally?.sampledFrames ?? Number.NaN
   rows[at + FRAME_WORD.droppedSamples] = tally?.droppedSamples ?? Number.NaN

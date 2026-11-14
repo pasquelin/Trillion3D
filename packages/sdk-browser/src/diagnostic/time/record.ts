@@ -53,7 +53,9 @@ export const CADENCE_WORDS = [
  * (`ImageClock`), its round (`WebgpuTimingState.round`: the session's frame counter, which
  * every GPU sample of the frame carries and joins it by), its main view's verdict (`VERDICT`),
  * whether its bound row was filed for a profile (1) or for a reader alone (0: `FILE_ROWS`), the
- * interval from the frame before (`rafIntervalMs`), the display's refresh, its main-thread time
+ * interval from the frame before (`rafIntervalMs`), the display's refresh, the frame time the loop
+ * aimed its image at (`ScaleControl.budgetMs`: the frame cap's interval or the render scale's
+ * aim, the refresh where neither spans more), its main-thread time
  * (`cpuFrameMs`), the instrument's own main-thread time since the frame before and the clock
  * differences it sums, the image timer's tallies of sampled and dropped images, then what its
  * samples bring when they land: its image's GPU time, its work outside the images' and the
@@ -78,6 +80,7 @@ export const FRAME_WORD = ranksOf([
   'profiled',
   'intervalMs',
   'refreshMs',
+  'budgetMs',
   'cpuMs',
   'instrumentMs',
   'instrumentSteps',
