@@ -5,11 +5,19 @@ import { LIGHT_SETTINGS } from './contracts.ts'
  *  its shadow map is cut: the inner one held between 0 and the widest cone; the outer one at least
  *  a gap past the inner one and at most the widest cone plus that gap. */
 export function spotAnglesOf(innerRad: number, outerRad: number): [number, number] {
-  return [clamp(innerRad, 0, LIGHT_SETTINGS.spotConeLimit), spotOuterAngleOf(innerRad, outerRad)]
+  const angles: [number, number] = [0, 0]
+  writeSpotAngles(innerRad, outerRad, angles)
+  return angles
 }
 
-/** The outer half-angle of `spotAnglesOf` alone, made of nothing. */
-export function spotOuterAngleOf(innerRad: number, outerRad: number) {
+/** `spotAnglesOf` written into `out`, the inner half-angle then the outer. */
+export function writeSpotAngles(
+  innerRad: number,
+  outerRad: number,
+  out: { [index: number]: number },
+) {
   const { spotConeLimit: limit, spotConeGap: gap } = LIGHT_SETTINGS
-  return clamp(outerRad, clamp(innerRad, 0, limit) + gap, limit + gap)
+  const inner = clamp(innerRad, 0, limit)
+  out[0] = inner
+  out[1] = clamp(outerRad, inner + gap, limit + gap)
 }

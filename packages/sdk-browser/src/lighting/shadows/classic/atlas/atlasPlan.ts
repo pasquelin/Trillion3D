@@ -1,6 +1,7 @@
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { VSM_LEVEL0_TEXELS, VSM_MIPS, VSM_PAGE_TEXELS } from '../../vsm/constants.ts'
+import type { Written } from '../cascadeSplits.ts'
 
 /**
  * THE TILES OF THE CLASSIC DEPTH ATLAS (`shadowVirtualEnable` off): each map a frame draws takes one square tile of the atlas, placed by shelves (rows of equal-height tiles, the
@@ -69,8 +70,10 @@ export interface HeldAtlasPlan {
   pages: number
   width: number
   height: number
-  /** What it was planned from: the map count, the side and the atlases, then each tile's id, mip, side, flag and bias (`ASKED_TILE` words a tile, `askedAgain`). */
-  readonly asked: number[]
+  /** What it was planned from, its first `askedLength` words: the map count, the side and the atlases, then each tile's id, mip, side, flag and bias (`ASKED_TILE`
+   *  words a tile, `askedAgain`). */
+  asked: Float64Array
+  askedLength: number
   /** The tiles in the order they are placed in, the tallest first. */
   readonly order: AtlasMap[]
 }
@@ -84,47 +87,66 @@ export const createAtlasPlan = (): HeldAtlasPlan => ({
   pages: 0,
   width: 0,
   height: 0,
-  asked: [],
+  asked: new Float64Array(0),
+  askedLength: -1,
   order: [],
 })
+
+/** The size the atlases are held to (`atlasBudget`): the most texels a side and the most atlases. */
+export interface AtlasLimits {
+  readonly side: number
+  readonly pages: number
+}
 
 /** The words `asked` holds before the tiles (map count, side, atlases), then a tile's (id, mip, side, flag, whether it is biased, its three bias words). */
 const ASKED_HEAD = 3
 const ASKED_TILE = 8
 
-/** Writes `value` at `at` of `asked` and says whether `same` holds still: it was there already. */
-function keep(asked: number[], at: number, value: number, same: boolean) {
-  if (asked[at] === value) return same
-  asked[at] = value
-  return false
-}
+/** What a plan is asked, worked before it is compared with what it was planned from (`askedAgain`). */
+let asking = new Float64Array(0)
 
-/** Writes what a plan of the first `count` of `maps` is asked into `asked`, and says whether it was asked so already. */
+/**
+ * Writes what a plan of the first `count` of `maps` under `limits` is asked into `into.asked`, and says whether it was asked so already. Every word is written into a
+ * scratch of doubles here, then compared in one loop: none is handed to a call, where a double the optimiser does not inline the call for is boxed.
+ */
 function askedAgain(
-  asked: number[],
+  into: HeldAtlasPlan,
   maps: readonly AtlasMap[],
   count: number,
   mapCount: number,
-  limit: number,
-  maxPages: number,
+  limits: AtlasLimits,
 ) {
   const length = ASKED_HEAD + count * ASKED_TILE
-  let same = asked.length === length
-  same = keep(asked, 0, mapCount, same)
-  same = keep(asked, 1, limit, same)
-  same = keep(asked, 2, maxPages, same)
+  if (asking.length < length) asking = new Float64Array(Math.max(length, 2 * asking.length))
+  const now = asking
+  now[0] = mapCount
+  now[1] = limits.side
+  now[2] = limits.pages
   for (let i = 0, at = ASKED_HEAD; i < count; i++, at += ASKED_TILE) {
     const map = maps[i]!
-    same = keep(asked, at, map.mapId, same)
-    same = keep(asked, at + 1, map.mip, same)
-    same = keep(asked, at + 2, map.side, same)
-    same = keep(asked, at + 3, map.noDynamic ? 1 : 0, same)
-    same = keep(asked, at + 4, map.bias ? 1 : 0, same)
-    same = keep(asked, at + 5, map.bias?.constant ?? 0, same)
-    same = keep(asked, at + 6, map.bias?.slope ?? 0, same)
-    same = keep(asked, at + 7, map.bias?.maxSlope ?? 0, same)
+    const bias = map.bias
+    now[at] = map.mapId
+    now[at + 1] = map.mip
+    now[at + 2] = map.side
+    now[at + 3] = map.noDynamic ? 1 : 0
+    now[at + 4] = bias ? 1 : 0
+    now[at + 5] = bias ? bias.constant : 0
+    now[at + 6] = bias ? bias.slope : 0
+    now[at + 7] = bias ? bias.maxSlope : 0
   }
-  if (asked.length !== length) asked.length = length
+  // A plan whose words were grown was asked nothing it could be compared with.
+  let same = into.askedLength === length
+  if (into.asked.length < length) {
+    into.asked = new Float64Array(now.length)
+    same = false
+  }
+  const asked = into.asked
+  for (let i = 0; i < length; i++)
+    if (asked[i] !== now[i]) {
+      asked[i] = now[i]!
+      same = false
+    }
+  into.askedLength = length
   return same
 }
 
@@ -143,12 +165,10 @@ function placingOrder(order: AtlasMap[], maps: readonly AtlasMap[], count: numbe
   if (order.length !== count) order.length = count
 }
 
-/**
- * Places the first `count` of `maps` in at most `maxPages` atlases of at most `limit` texels a side: the tallest first, along rows, a row as high as its first tile, an atlas filled
- * before the next is opened, as the reference opens a new atlas when a shadow finds no room in the last. The buffer has `mapCount` rows of `ATLAS_MAP_WORDS` (a map's id its row, the
- * page rect zero and the tile all zero where it has none). Every atlas is drawn in the extent of the widest and the highest, so the tiles carry one size. Written into `into`, which
- * is left as it stands while it was planned from the same tiles and limits.
- */
+/** The limits `planAtlas` hands `planAtlasIn`, written at each call. */
+const limitsAsked = { side: 0, pages: 0 }
+
+/** `planAtlasIn` of the first `count` of `maps` in at most `maxPages` atlases of at most `limit` texels a side. */
 export function planAtlas(
   maps: readonly AtlasMap[],
   mapCount: number,
@@ -157,7 +177,28 @@ export function planAtlas(
   count = maps.length,
   into: HeldAtlasPlan = createAtlasPlan(),
 ): AtlasPlan {
-  if (askedAgain(into.asked, maps, count, mapCount, limit, maxPages)) return into
+  limitsAsked.side = limit
+  limitsAsked.pages = maxPages
+  return planAtlasIn(maps, count, mapCount, limitsAsked, into)
+}
+
+/**
+ * Places the first `count` of `maps` in at most `limits.pages` atlases of at most `limits.side` texels a side: the tallest first, along rows, a row as high as its first tile,
+ * an atlas filled before the next is opened, as the reference opens a new atlas when a shadow finds no room in the last. The buffer has `mapCount` rows of `ATLAS_MAP_WORDS` (a
+ * map's id its row, the page rect zero and the tile all zero where it has none). Every atlas is drawn in the extent of the widest and the highest, so the tiles carry one size.
+ * Written into `into`, which is left as it stands while it was planned from the same tiles and limits. The limits are handed as their record: a number of atlases without a
+ * bound is no small integer, which a call boxes.
+ */
+export function planAtlasIn(
+  maps: readonly AtlasMap[],
+  count: number,
+  mapCount: number,
+  limits: AtlasLimits,
+  into: HeldAtlasPlan,
+): AtlasPlan {
+  if (askedAgain(into, maps, count, mapCount, limits)) return into
+  const limit = limits.side
+  const maxPages = limits.pages
   const size = mapCount * ATLAS_MAP_WORDS
   if (into.words.length === size) into.words.fill(0)
   else {
@@ -267,8 +308,8 @@ export function atlasBudget(
   maxTextureSide: number,
   megabytes: number,
   cached: boolean,
-  into = { side: 0, pages: 0 },
-) {
+  into: Written<AtlasLimits> = { side: 0, pages: 0 },
+): AtlasLimits {
   const layers = atlasLayers(cached)
   const bytes = megabytes * 1048576
   const fits = cached ? Math.floor(Math.sqrt(bytes / (4 * layers))) : maxTextureSide

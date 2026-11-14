@@ -28,7 +28,7 @@ import { DEFAULT_LIGHT_UNITS, lampCandelas, lightUnitsFactor } from './lightUnit
 import { contactShadowOfLight } from './lightContactShadow.ts'
 import { writeContactShadow, type ContactShadowView } from './contactShadowView.ts'
 import { shadowedBitsOf, type LightShadowView } from './shadowedBits.ts'
-import { spotAnglesOf, spotOuterAngleOf } from './spotAngles.ts'
+import { spotAnglesOf, writeSpotAngles } from './spotAngles.ts'
 import { profiledIntensityOf } from './lightProfile.ts'
 import { barnDoorCosineOf, barnDoorLengthOf } from './lightBarnDoor.ts'
 import {
@@ -232,9 +232,10 @@ export const innerConeAngleOf = (light: Pick<SceneLight, 'innerConeAngle'>) =>
 export const spotConesOf = (light: SceneLight) =>
   spotAnglesOf(innerConeAngleOf(light), light.outerConeAngle!)
 
-/** A spot's outer cone half-angle as it is lit (`spotConesOf`), alone. */
-export const spotOuterConeOf = (light: SceneLight) =>
-  spotOuterAngleOf(innerConeAngleOf(light), light.outerConeAngle!)
+/** A spot's cone half-angles as it is lit (`spotConesOf`) written into `out`, the inner then the outer: the light handed, no angle,
+ *  so that a frame that reads them boxes none at the call. */
+export const spotConesInto = (light: SceneLight, out: Float64Array) =>
+  writeSpotAngles(innerConeAngleOf(light), light.outerConeAngle!, out)
 
 /** A directional light's intensity when it names none: 10 lux. */
 const DEFAULT_SUN_INTENSITY = 10
