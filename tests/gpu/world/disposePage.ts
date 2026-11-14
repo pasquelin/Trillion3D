@@ -28,9 +28,9 @@ import { settle } from './proofWorld.ts'
 import { countLive } from '../../kit/device/liveResources.ts'
 import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
-import { getHeapStatistics } from 'node:v8'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { collectedHeapBytes, heapBytes } from '../../kit/device/objectHeap.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
 type Open = { bytes(): number; dispose(): Promise<void> | void }
@@ -131,7 +131,8 @@ const SNAPSHOTS = process.env.TRILLION3D_DISPOSE_SNAPSHOTS ?? null
 
 /** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
  *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches,
- *  the destroyed resources it reaches, by label, the heap's bytes in use, the process's resident
+ *  the destroyed resources it reaches, by label, the heap's bytes in use — its objects,
+ *  compiled code left out, and in all (`heapBytes`) —, the process's resident
  *  ones and the GPU's memory in use, machine-wide (`gpuMemoryInUse`, `null` where none says). */
 export type Round = {
   kind: string
@@ -139,18 +140,13 @@ export type Round = {
   bytes: number
   runtimes: number
   reached: Record<string, number>
+  objects: number
   heap: number
   rss: number
   gpu: number | null
 }
 /** The rounds, and the spread of the heap read back to back at the end of `SETTLED_CYCLE`. */
 export type Disposals = { kinds: readonly string[]; rounds: Round[]; noise: number }
-
-/** The heap in use once the collector ran, four turns of the event loop apart. */
-async function collectedHeap() {
-  await collectUntil(() => false, 4, 30)
-  return getHeapStatistics().used_heap_size
-}
 
 /** The heap snapshot after cycle `cycle`, in `SNAPSHOTS` where it names a folder. */
 function snapshot(cycle: number) {
@@ -164,8 +160,8 @@ function snapshot(cycle: number) {
  *  a snapshot written; after the last, a snapshot. */
 async function cycleEnd(cycle: number, result: Partial<Disposals>) {
   if (cycle === SETTLED_CYCLE) {
-    const heaps = [result.rounds!.at(-1)!.heap]
-    while (heaps.length < NOISE_READS) heaps.push(await collectedHeap())
+    const heaps = [result.rounds!.at(-1)!.objects]
+    while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).objects)
     result.noise = maxOf(heaps) - minOf(heaps)
   }
   if (cycle === SETTLED_CYCLE || cycle === CYCLES) snapshot(cycle)
@@ -191,7 +187,8 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
       await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
       rounds.push({
         ...{ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() },
-        ...{ heap: getHeapStatistics().used_heap_size, rss: process.memoryUsage().rss },
+        ...heapBytes(),
+        rss: process.memoryUsage().rss,
         gpu: gpuMemoryInUse(),
       })
       if ((i + 1) % OPENERS.length === 0) await cycleEnd((i + 1) / OPENERS.length, result)
