@@ -124,7 +124,8 @@ export interface VsmFrame {
    *  render-scale controller gave it (`askVsmThrottleStrength`). */
   throttle?: VsmThrottleState
   strength: number
-  /** The classic shadow maps' atlas of the frame (`shadowVirtualEnable` off), set once the marking has placed the tiles. */
+  /** The classic shadow maps' atlas of the frame (`shadowVirtualEnable` off), set once the plan placed the tiles, its buffer once the
+   *  dense marking wrote it. */
   atlas?: AtlasFrame
 }
 

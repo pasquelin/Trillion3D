@@ -757,9 +757,9 @@ function beginRaster(encoder: GPUCommandEncoder, work: VsmRasterWork) {
   const { ctx, scene, atlas } = work
   work.drawn = vsmRenderTiersDrawn(scene.tiers)
   const { tables } = work.groups
-  const biasBuffer = atlas ? atlas.buffer : ctx.noBias
-  work.poolBias = atlas ? classicRaster1(ctx, work.res, tables, biasBuffer) : tables.raster1
-  scene.tessellation?.bias(biasBuffer)
+  const bias = atlas?.buffer
+  work.poolBias = bias ? classicRaster1(ctx, work.res, tables, bias) : tables.raster1
+  scene.tessellation?.bias(bias ?? ctx.noBias)
   work.atlasPasses =
     atlas && beginAtlas(encoder, ctx.atlas!, work.res, atlas, ctx.buffers, atlasTiers(work.drawn))
 }
