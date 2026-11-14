@@ -795,7 +795,7 @@ JPH::Vec3 bodySpin(Rig &rig);
 bool reflexesAtRest(const Rig &rig);
 /// The reflexes' controller (`RagdollController`).
 void reflexControl(Rig &rig, float dt);
-/// Reads the body the reflexes drive from the RAGDOLL at `w` (`settle`'s rig, its asset's masses).
+/// Reads the body the reflexes drive from the RAGDOLL at `w` (`settle`'s rig, its masses as made).
 void mapReflexBody(Rig &rig, const uint32_t *w);
 /// Takes the strengths of RAGDOLL_DRIVE `w` for a ragdoll whose mode was `was`, its phase started
 /// again when the animation took it or lets it go, and sets its controller; asleep, it is paused,

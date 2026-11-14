@@ -283,7 +283,7 @@ const PART_FIELDS: Record<string, JsonSchemaProperty> = {
   ),
   mass: bounded(
     'mass',
-    'Its mass, kilograms: simulated as it is, its joints held by the solver (`muscle.velocitySteps`).',
+    'Its mass, kilograms; simulated within a ratio of its parent’s, their sum kept, for stable joints.',
   ),
   joint: {
     type: 'object',

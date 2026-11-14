@@ -26,6 +26,7 @@ import {
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { Frame } from './ragdollFrames.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import type { RagdollSkeleton } from './ragdollSkeleton.ts'
 
 /** Scratch of the joint frames: a vector, two turns, the axes at the middle of the swing cone, its
@@ -107,9 +108,9 @@ function jointOnParent(
   f.set(moved, at + 6)
 }
 
-/** Part `k`'s RAGDOLL words into `words` (`f` its float view): its body slot `engine`, its capsule
- *  and joint at `scale` from its frame at rest (`frames`, by part), its frame `now` and where the
- *  animation holds it (`targets`), its role and side (what the reflexes find it by), its joint's
+/** Part `k`'s RAGDOLL words into `words` (`f` its float view): its body slot `engine`, its `mass`
+ *  as the module runs it (`partMasses`), its capsule and joint at `scale` from its frame at rest
+ *  (`frames`, by part), its frame `now` and where the animation holds it (`targets`), its role and side (what the reflexes find it by), its joint's
  *  limits and soft limit (`limitsInto`), and the engine id of the body it goes on from (`was`). */
 function writePart(
   words: Uint32Array,
@@ -117,6 +118,7 @@ function writePart(
   k: number,
   from: {
     part: AssetPart
+    mass: number
     engine: number
     was: number
     frames: readonly Frame[]
@@ -125,14 +127,14 @@ function writePart(
     targets: Float32Array
   },
 ) {
-  const { part, engine, was, frames, scale, now, targets } = from
+  const { part, mass, engine, was, frames, scale, now, targets } = from
   const o = k * RAGDOLL_PART_WORDS,
     A = RAGDOLL_PART_AT,
     { joint } = part,
     self = frames[k]
   words[o + A.engine] = engine
   words[o + A.parent] = part.parent < 0 ? NO_INDEX : part.parent
-  f[o + A.mass] = part.mass
+  f[o + A.mass] = mass
   f.set([part.radius * scale, part.halfHeight * scale], o + A.capsule)
   f.set([...part.center.map((v) => v * scale), ...part.rotation], o + A.capsule + 2)
   jointOnParent(f, o + A.jointOnParent, part, self, frames[part.parent] ?? self, scale)
@@ -170,6 +172,7 @@ export function createRagdollRig(
   } = skeleton.chain(asset.parts.map(({ bone }) => bone))
   const partOf = new Int32Array(nodes.length).fill(-1)
   partAt.forEach((c, part) => (partOf[c] = part))
+  const masses = partMasses(asset)
   // The frame the rests are in: the first bone's parent (`RagdollSkeleton.chain`), else the root.
   const top = nodes[0].parent ?? root,
     turn = worldPoseOf(top).quaternion
@@ -202,7 +205,7 @@ export function createRagdollRig(
       const out = new Uint32Array(asset.parts.length * RAGDOLL_PART_WORDS),
         f = new Float32Array(out.buffer)
       asset.parts.forEach((part, k) => {
-        const from = { part, engine: engines[k], was: was?.[k] ?? NO_INDEX }
+        const from = { part, mass: masses[k], engine: engines[k], was: was?.[k] ?? NO_INDEX }
         writePart(out, f, k, { ...from, frames, scale, now, targets })
       })
       return out

@@ -145,8 +145,9 @@ async function crateHeld(
 }
 
 /** The frames it holds the crate once its stand is taken away, then lets go; how far the crate may
- *  sink meanwhile, m: the hand's own hold — a 3 Hz spring on its 0.4 kg — bearing half the crate's
- *  49 N alone would sink it 17 cm; its arm's holds, 4.1 kg in all, share it: some 1.7 cm. (The
+ *  sink meanwhile, m: the hand's own hold — a 3 Hz spring on its 0.8 kg as the page makes it
+ *  (`partMasses`) — bearing half the crate's 49 N alone would sink it 8 cm; its arm's holds,
+ *  6.9 kg in all, share it: some 1 cm. (The
  *  balance stands where its feet are: its model carried away, it does not walk after it.) */
 const HELD = 90
 const SINKS = 0.05

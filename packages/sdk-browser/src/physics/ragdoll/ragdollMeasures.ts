@@ -13,6 +13,7 @@
  */
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
 import {
   crossVector3,
   distanceVector3,
@@ -248,7 +249,27 @@ export function measureBody(body: Body): RagdollBodyMeasures {
   }
 }
 
-/** Each part's mass as the module runs `asset`'s, kg: its own, never evened along its chains
- *  (`ragdoll.cpp` stiffen) — what a body's centre of mass is weighed by, as the simulation weighs
- *  it. */
-export const partMasses = (asset: RagdollAsset) => asset.parts.map((part) => part.mass)
+/** The parts' masses of `asset`, kg, each held within `least` and `most` times its parent's along
+ *  its chain from the root — its ratio to the root's the product of each part-to-parent ratio so
+ *  held —, their total kept: at 0.8 and 1.2, Jolt's own evening (`RagdollSettings::Stabilize`). */
+export function chainMasses(asset: RagdollAsset, least: number, most: number) {
+  const { parts } = asset
+  const ratios = parts.map(() => 1)
+  parts.forEach((part, k) => {
+    if (part.parent < 0) return
+    ratios[k] = ratios[part.parent] * clamp(part.mass / parts[part.parent].mass, least, most)
+  })
+  const unit = sum(parts.map((part) => part.mass)) / sum(ratios)
+  return ratios.map((ratio) => ratio * unit)
+}
+
+/** How many times lighter or heavier than its parent a part is simulated at most: a person's hand
+ *  of 0.4 kg on its forearm of 1.5, its arm of 4.1 on a chest of 12, pull the solver's joints apart
+ *  by centimetres, hung by its wrists or struck (`ragdollStability.test.ts`), where a chain whose
+ *  every part weighs at least this share of its parent's holds — the least evening that does. */
+export const MASS_RATIO = 3
+
+/** Each part's mass as the module runs `asset`'s, kg — the page writes it so (`ragdollRig.ts`) —:
+ *  its own, held within `MASS_RATIO` of its parent's along its chain, the total kept
+ *  (`chainMasses`). What its bodies move by and a body's centre of mass is weighed by. */
+export const partMasses = (asset: RagdollAsset) => chainMasses(asset, 1 / MASS_RATIO, MASS_RATIO)

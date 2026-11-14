@@ -24,7 +24,7 @@ test('a tip shown on a body standing on its calves strikes its trunk, every push
     assert.ok([...impulse, ...point].every(Number.isFinite), `${impulse} at ${point}`)
 })
 
-test("a tip's push is sized by the centre of mass the module runs, its parts' own masses (no module)", () => {
+test("a tip's push is sized by the centre of mass the module runs, its masses as the page makes them (no module)", () => {
   const { ragdoll } = placed({ unmade: true })
   ragdoll.show('teeter')
   const push = strikesOf(ragdoll)
