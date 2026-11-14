@@ -9,7 +9,7 @@ import { REPROJECTED_FORMAT, FLICKER_FORMAT } from './reprojectWgsl.ts'
 import { THIN_GEOMETRY_FORMAT } from './thinGeometryWgsl.ts'
 import { REJECTION_FORMAT } from './rejectionWgsl.ts'
 import { LDR_LUMA, type StorageForm, type StorageResource } from './storageForms.ts'
-import { SCENE_COLOR_WORDS } from './colorSpaceWgsl.ts'
+import { SCENE_TEXEL_WORDS } from './colorSpaceWgsl.ts'
 import { MEASURE_LAYER_COUNT, MEASURE_LAYERS } from './flickerLumaWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { slotsOf, type FrameSequence } from './historyFrames.ts'
@@ -36,9 +36,9 @@ const TRANSIENT_FORMATS = {
 const fieldLayersOf = (field: boolean) => (field ? 2 : 1)
 /** The flicker histories: two taking turns, one read while the other is written (`flickerSlots`). */
 const FLICKER_SLOTS = 2
-/** The scene colour the reprojection writes as a buffer in the history's colour format
- *  (`SCENE_COLOR_WORDS`), which the history update reads. */
-const SCENE_COLOR_BYTES = 4 * SCENE_COLOR_WORDS
+/** The scene colour the reprojection writes as a buffer in the history's colour format, its word
+ *  beside it (`SCENE_TEXEL_WORDS`), which the history update reads. */
+const SCENE_COLOR_BYTES = 4 * SCENE_TEXEL_WORDS
 /** What the reprojection field adds beside its layers: its boundary. */
 const BOUNDARY_FORMAT = FIELD_FORMAT
 
@@ -283,7 +283,7 @@ function makeViews(
     ),
     sceneColor: pool.buffer(
       'Trillion3D TAA scene colour',
-      pool.size.width * pool.size.height * SCENE_COLOR_WORDS,
+      pool.size.width * pool.size.height * SCENE_TEXEL_WORDS,
     ),
     luma: storageTarget(pool, LDR_LUMA, shape.formats.luma, shape.antiAlias),
     thin: pool.target('Trillion3D TAA thin geometry', THIN_GEOMETRY_FORMAT),

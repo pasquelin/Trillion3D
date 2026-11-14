@@ -128,13 +128,16 @@ export const TAA_PASS_FETCHES = {
   antiAlias: { perTexel: 2, sites: 2 },
   // Per history pixel: the vector, the rejection (by the step of its grid: the texel's, or a bilinear
   // tap of the grid, the bits of the grid texel and a gather of the four the tap blends, whether some
-  // are resurrected and some not, 0ce5a59743), the reprojection's word, the anti-aliaser's
-  // offset (the kernel's five colours are words of the scene colour's buffer, `sceneColorAt`: no
-  // fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the validity; on the
-  // field's levels the boundary and the jacobian. Its text also holds the rejection of the texel the
-  // field sends the pixel to and, on the 2×2, the word of the pixel's own texel, both read only where
-  // that texel is another — on the boundary's texels alone, none on a flat surface.
-  update: { perPixel: { 1: 4, 2: 6 }, history: 5 * 2, field: 1 + 1, sites: 13 },
+  // are resurrected and some not, 0ce5a59743), the anti-aliaser's offset (the kernel's five colours
+  // and the reprojection's words are words of the scene colour's buffer, `sceneColorAt`,
+  // `sceneWordAt`: no fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the
+  // validity; on the field's levels the boundary and the jacobian. Its text also holds the rejection
+  // of the texel the field sends the pixel to, read only where that texel is another — on the
+  // boundary's texels alone, none on a flat surface —, the vector of a far texel of the kernel's
+  // (`otherSurface`, 65d23f2834), read on an image where surfaces may move apart, none on a still
+  // one, the history's centre tap a colour of negative lobes falls back to, and the bits of a grid
+  // texel alone (`analysisBitsAt`), which the anti-aliaser reads.
+  update: { perPixel: { 1: 3, 2: 5 }, history: 5 * 2, field: 1 + 1, sites: 13 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },

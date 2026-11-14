@@ -104,7 +104,8 @@ test('each history is a colour and its validity, stored together and counted', a
   // the core's formats), the half-size image, the resolved image (its colour), then the analysis at
   // 8 × 4: three
   // words of targets, the four measures, the scene colour (two words of half floats without the
-  // packed formats) and the LDR luma's byte, the anti-aliaser's four bytes, the field's two layers,
+  // packed formats, then the reprojection's word beside them) and the LDR luma's byte, the
+  // anti-aliaser's four bytes, the field's two layers,
   // the thin geometry history, the field's boundary and a perspective's occluder word; and on its
   // grid at 4 × 2, the rejection, the two flicker histories and a shading history of four half
   // floats for each of the four frames.
@@ -113,7 +114,7 @@ test('each history is a colour and its validity, stored together and counted', a
     4 * 16 * 8 * (8 + 4) +
       4 * 2 * 8 +
       8 * 4 * 8 +
-      8 * 4 * (3 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 4 + 4 + 4 + 4) +
+      8 * 4 * (3 * 4 + 4 * 4 + 12 + 1 + 4 + 2 * 4 + 4 + 4 + 4) +
       4 * 2 * (4 + 2 * 4 + 4 * 8),
   )
   temporal.dispose()

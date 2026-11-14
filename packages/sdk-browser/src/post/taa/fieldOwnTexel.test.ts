@@ -85,7 +85,7 @@ function image(program: string) {
     historySampler: {},
     historyOut: next.color,
     validityOut: next.validity,
-    reprojected: gridTexture(() => [255 << 8, 0, 0, 0]),
+    sceneWordAt: () => 255 << 8,
     vectors: gridTexture((x) => [vector(x), 0, 0, 0]),
     boundary: gridTexture((x) => [boundaryOf(x), 0, 0, 0]),
     jacobian: gridTexture(() => [jacobian, 0, 0, 0]),

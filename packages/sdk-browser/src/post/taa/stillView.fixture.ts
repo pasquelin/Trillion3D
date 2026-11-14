@@ -161,7 +161,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       historyOut: next.color,
       validityOut: next.validity,
       viewOut,
-      reprojected: { load: () => [word, 0, 0, 0] },
+      sceneWordAt: () => word,
       vectors: { load: () => [vectorWord, 0, 0, 0] },
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],
