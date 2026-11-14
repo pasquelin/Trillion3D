@@ -223,14 +223,17 @@ test('a part on overlap with a static body passes into it: that body hears its e
 
 /** A standing active humanoid struck on the head by a 4 kg ball at 9 m/s, a page listening for its
  *  blows (`on('struck')`) or not: the blows the module wrote (`EVENT.struck`), and those told —
- *  the part, and whether the ball struck it. */
+ *  the part, and whether the ball struck it. The ball comes at its head's capsule's centre: its
+ *  part's place is its joint at the neck, where the chest's capsule, the wider, tops out level with
+ *  the head's bottom — a ball aimed there, a few centimetres lower for its fall, meets the chest
+ *  first. */
 async function struckOnTheHead(listens: boolean) {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
   world.run(2)
   ragdoll.mode = 'active'
   world.run(30)
-  const at = ragdoll.part('head').position.clone()
+  const at = centreOf(ragdoll, ragdoll.part('head').index)
   const ball = new Mesh(sphere(0.115), new Material('meshStandard'))
   ball.position.set(at.x, at.y, at.z + 1)
   ball.physics = { type: 'dynamic', mass: 4, ccd: true }
