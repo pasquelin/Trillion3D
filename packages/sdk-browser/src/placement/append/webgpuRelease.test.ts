@@ -26,7 +26,8 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
     assert.equal(page.url, 'fresh')
     assert.ok(setup.coverUrls.has('fresh') && holders(page) === 1, 'covered by its join')
     assert.ok(setup.sourceBytes.has('fresh') && page.array, 'its bytes at hand')
-    releaseWebgpuPlacements(rt, page.drawSource!)
+    const source = page.drawSource!
+    releaseWebgpuPlacements(rt, source)
     assert.ok(!setup.coverUrls.has('fresh') && !setup.rootUrls.has('fresh'), 'out of the cover')
     assert.equal(holders(page), 0, 'its holder gone')
     assert.deepEqual(forgotten, ['fresh'], 'out of the catalogue')
@@ -35,7 +36,7 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
     assert.ok(setup.coverUrls.has(kept.url) && holders(kept) === 1)
     assert.ok(setup.sourceBytes.has(kept.url) && kept.array)
     // Let go again, nothing moves: no holder taken twice.
-    releaseWebgpuPlacements(rt, page.drawSource!)
+    releaseWebgpuPlacements(rt, source)
     assert.equal(holders(page), 0)
     assert.equal(holders(kept), 1)
   } finally {
