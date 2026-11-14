@@ -215,6 +215,17 @@ test('a page that joins the root cover stops being a request, and is one again o
   assert.ok(dropped > 0, 'the pages the cover took left the requests')
 })
 
+// A record let go for good (`PageRec.left`) is drawn by no view: a readback cut before it left
+// names it a few frames more, and its page, out of the streamer's catalogue, was started for nothing
+// — its read refused, a live page unloaded in its stead, the unit refused for good.
+test('a page whose record was let go for good is no request', () => {
+  const world = requestWorld(),
+    kept = createPageRequests(world.options())
+  for (const rec of world.packed) rec.left = true
+  for (const frame of requestFrames(world, 20)) kept.take(frame.cuts)
+  assert.deepEqual(requestedOf(kept), [])
+})
+
 test('a streaming page a source numbers after the table holds its arrays is requested as the first ones are', () => {
   const rec = (url: string) => ({ url, level: 0 }) as unknown as PageRec
   const first = [rec('a'), rec('b')],
