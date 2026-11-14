@@ -160,15 +160,18 @@ fn spKeptGi(h:SpHistory)->vec3f{
 }`,
 )
 
-/** The share a pixel's new sample takes of a history of `frames` (`spShareOf`, the engine's accumulation share, `accumulationShare`, of a history
- *  `longest` frames long at most): where the new sample is not `trusted` the history leans on four times its count and length. */
+/** The share a pixel's new sample of `weight` samples takes of a history of `frames` (`spShareOf`, the engine's accumulation share,
+ *  `accumulationShare`, of a history `longest` frames long at most): where the new sample is not `trusted` the history leans on four times
+ *  its count and length. The frames the history counts after it (`spCountOf`): as many more as the sample weighs past one (a pre-blur that
+ *  starts it, `spPreWeight`), at most the longest; one of one weighs none more. */
 const SP_SHARE = wgslBlock(
   'SP_SHARE',
   [ACCUMULATION_WGSL],
-  `fn spShareOf(frames:f32,longest:f32,trusted:bool)->f32{
+  `fn spShareOf(frames:f32,weight:f32,longest:f32,trusted:bool)->f32{
  let leans=!trusted&&frames>=1.0;
- return accumulationShare(select(frames,4.0*frames,leans),1.0,select(longest,4.0*longest,leans)+1.0);
-}`,
+ return accumulationShare(select(frames,4.0*frames,leans),weight,select(longest,4.0*longest,leans)+1.0);
+}
+fn spCountOf(frames:f32,weight:f32,longest:f32)->f32{return min(frames+(weight-1.0),longest);}`,
 )
 
 /** The words a pixel sets aside (`spAsideOf`): its frames word `code` with the bit `SP_ASIDE` up where its history is young, light's or
@@ -330,14 +333,15 @@ const spTemporalTaken = (bentNormal: boolean, gi: boolean) =>
  // one, past its bell (0.43 where the neighbourhood held 0.18 ± 0.12) — a speckle its neighbours did not share —, and a settled history
  // kept a fifth of one draw's deviation (its eleventh's share). The pre-blur takes the mean as the pixel's own.
  if(hooded&&clamps){occlusion=hood[0];}
+ // The pre-blurs weigh their neighbours on the pixel's side of an occluder's edge: their occlusion against the mean and the deviation of the
+ // pixel's 3 × 3 (a thirty-second at least), where it was taken.
+ let stop=select(vec2f(0.0),vec2f(hood[0].w,max(hood[1].w,SP_PRE_OCCLUSION_FLOOR)),hooded);
  if(kept.held>0.0){
-  // THE BOX'S PRE-BLUR near what moves (\`spPreBlur\`): a quarter of a probe tile, its neighbours weighed on the pixel's side of an
-  // occluder's edge too — their occlusion against the mean and the deviation of the pixel's 3 × 3 (a thirty-second at least), so that the
-  // box of a road pixel a wheel's darkness just left is the road's, not half the live darkness eight pixels away. Where it holds, the
-  // fast update's cut gives way to its box, and the fresh light is its mean: the history accumulates it.
-  let stop=select(vec2f(0.0),vec2f(hood[0].w,max(hood[1].w,SP_PRE_OCCLUSION_FLOOR)),hooded);
+  // THE BOX'S PRE-BLUR near what moves (\`spPreBlur\`): a quarter of a probe tile, its neighbours on the pixel's side of an occluder's
+  // edge, so that the box of a road pixel a wheel's darkness just left is the road's, not half the live darkness eight pixels away. Where
+  // it holds, the fast update's cut gives way to its box, and the fresh light is its mean: the history accumulates it.
   let ownOcclusion=occlusion;
-  var pre=SpPreBlurred(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec4f(0.0),vec4f(0.0),0.0);
+  var pre=SpPreBlurred(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec4f(0.0),vec4f(0.0),0.0,0.0);
   if(near){pre=spPreBlur(at,s,integrated,ownOcclusion,occluded,stop,0.25*f32(sp.size.z),SP_PRE_TAPS,dither);}
   let blurred=pre.support>=SP_PRE_SUPPORT;
   if(blurred){
@@ -419,7 +423,10 @@ const spTemporalShown = (bentNormal: boolean, gi: boolean) =>
   // pre-blur instead — sixteen neighbours over a probe tile over the root of the images it keeps plus one (the tile at none, seven tenths
   // of it at one), the same weights and stop —, which brings one image's few rays to a settled pixel's noise; the box stays the narrow one,
   // which keeps no lobe of the live wheel. Over the quarter tile alone, the dark band under a moving body showed its grain at its edges.
+  // It enters the history at the samples it holds (\`spPreWeight\`), which the history counts: the local cut restarts from it.
   let cut=min(frames,select(frames,occlusionFrames,clamps));
+  var weight=1.0;
+  var occlusionWeight=1.0;
   if(blurred&&cut<SP_WIDE_BELOW){
    let wide=spPreBlur(at,s,integrated,ownOcclusion,occluded,stop,f32(sp.size.z)/sqrt(cut+1.0),SP_WIDE_TAPS,fract(dither+0.5));
    if(wide.support>=SP_PRE_SUPPORT){
@@ -427,16 +434,41 @@ const spTemporalShown = (bentNormal: boolean, gi: boolean) =>
      light=wide.light;
      rough=wide.rough;
      back=wide.back;
+     weight=select(1.0,spPreWeight(wide),measured);
     }
-    if(clamps&&occlusionFrames<SP_WIDE_BELOW){occlusion=wide.occlusion;}
+    if(clamps&&occlusionFrames<SP_WIDE_BELOW){
+     occlusion=wide.occlusion;
+     occlusionWeight=select(1.0,spPreWeight(wide),trusted);
+    }
    }
   }
-  let share=spShareOf(frames,longest,measured);
+  let share=spShareOf(frames,weight,longest,measured);
   light=mix(history,light,share);
   rough=mix(historyRough,rough,share);
   back=mix(historyBack,back,share);
-  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,longest,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
-${gi ? '  gathered=mix(spKeptGi(h),gathered,share);\n' : ''} }else if(!reading){
+  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,occlusionWeight,longest,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
+${gi ? '  gathered=mix(spKeptGi(h),gathered,spShareOf(frames,1.0,longest,measured));\n' : ''}  frames=spCountOf(frames,weight,longest);
+  // An occlusion that counts as the light counts what it does.
+  occlusionFrames=spCountOf(occlusionFrames,select(weight,occlusionWeight,clamps),longest);
+ }else if(measured&&spFlag(SP_FLAG_TEMPORAL)){
+  // THE LOCAL CUT: a pixel that holds no history — a surface a car or the view uncovers — starts it from the wide pre-blur over its
+  // surface (a probe tile, its side of an occluder's edge), counted as the samples it holds (\`spPreWeight\`): its first image shows a
+  // settled pixel's noise and it settles in a few. Started from its one draw, the road behind every car showed one image's probes and
+  // jitter at a pixel, half of it at the next, a third at the one after, young for eight images. Where no neighbour on its surface weighs,
+  // its own sample, counting none.
+  let seed=spPreBlur(at,s,integrated,occlusion,occluded,stop,f32(sp.size.z),SP_WIDE_TAPS,fract(dither+0.5));
+  if(seed.support>=SP_PRE_SUPPORT){
+   light=seed.light;
+   rough=seed.rough;
+   back=seed.back;
+   frames=spCountOf(0.0,spPreWeight(seed),longest);
+   // The occlusion's own count where the seed gave it its value; else it counts as the light.
+   if(clamps&&hooded){
+    occlusion=seed.occlusion;
+    occlusionFrames=frames;
+   }else if(!clamps){occlusionFrames=frames;}
+  }
+ }else if(!reading){
   light=vec3f(0.0);
 ${gi ? '  gathered=vec3f(0.0);\n' : ''}
   rough=vec3f(0.0);
@@ -499,7 +531,10 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) =>
  * sixteenth of the light at least), its images cut by how far it lay outside, in place of the fast update's cut and of the hold: kept at a
  * half, the history showed the wheels' earlier places under a moving body; given way wholly, the raw short history showed blotches a
  * probe tile wide behind it. Where that leaves the history under two images, the value shown is a wide pre-blur (sixteen neighbours over a
- * probe tile over the root of its images plus one), the box still the narrow one. The fast update's cut and the hold are the floor where the pre-blur finds no neighbour on the pixel's
+ * probe tile over the root of its images plus one), the box still the narrow one. THE LOCAL CUT: that wide pre-blur enters the history at
+ * the samples it holds, which the history counts (`spPreWeight`, `spCountOf`: at most half the young history's settled count), and a pixel
+ * that reads a measure but holds no history (a surface a car or the view uncovers) starts it from the wide pre-blur over a probe tile the
+ * same way: its first image shows a settled pixel's noise and it settles in a few. The fast update's cut and the hold are the floor where the pre-blur finds no neighbour on the pixel's
  * surface. A pixel no moving light reached and no change past its noise is written bit for bit as before. The history's occlusion, its amount and the direction of the open sky, is held within the mean of the
  * occlusion's three-by-three neighbourhood this image, plus or minus its deviation times `screenProbeOcclusionClampScale`, each of
  * the four numbers apart (no clamp where it is not above zero, or where the occlusion is not temporal): an occlusion that moved is

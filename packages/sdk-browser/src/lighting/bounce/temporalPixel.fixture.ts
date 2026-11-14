@@ -21,8 +21,8 @@ export const LONGEST = 10
  *  luminance the last image read and its noise; unless named, its own light's luminance with a noise of 1) —, none for a pixel with no
  *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `pre` the box's pre-blur near what
  *  moves (its light, its deviation, its occlusion — the pixel's own with a deviation of one unless named, a box that holds anything —, the
- *  weight it holds: none unless named, so that the fast update's law holds), `wide` the value's where the history is cut (`pre` unless
- *  named); `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  weight it holds: none unless named, so that the fast update's law holds), `wide` the value's where the history is cut, and the one a
+ *  pixel with no history starts from (`pre` unless named); `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
   noise?: number
@@ -35,13 +35,15 @@ export type TemporalPixel = {
   clamp?: number
 }
 
-/** A pre-blur the pass reads: its light, its deviation, its occlusion and the occlusion's deviation, the weight it holds. */
+/** A pre-blur the pass reads: its light, its deviation, its occlusion and the occlusion's deviation, the weight it holds and the
+ *  effective count of its samples (the weight it holds unless named: neighbours of a weight of one each). */
 type PreBlur = {
   light: number[]
   deviation?: number[]
   occlusion?: number[]
   occlusionDeviation?: number[]
   support?: number
+  count?: number
 }
 
 /** The luminance of a light, the shaders' weights. */
@@ -167,6 +169,7 @@ export function temporalPixel(
         preBlurred = true
         asked.push({ own: ownOcclusion, stop, radius, taps })
         const pre = taps > 8 ? (pixel.wide ?? pixel.pre) : pixel.pre
+        const support = pre ? (pre.support ?? 9) : 0
         return {
           light: pre?.light ?? [0, 0, 0],
           rough: [0, 0, 0],
@@ -175,7 +178,8 @@ export function temporalPixel(
           roughDeviation: [0, 0, 0],
           occlusion: pre?.occlusion ?? pixel.occlusion,
           occlusionDeviation: pre?.occlusionDeviation ?? [1, 1, 1, 1],
-          support: pre ? (pre.support ?? 9) : 0,
+          support,
+          count: pre?.count ?? support,
         }
       },
       textureLoad: () => [0, 0, 0, 0],
@@ -204,7 +208,7 @@ export function temporalPixel(
     /** The fast update's amount it holds for the next image, and the images its light is still held for after it. */
     fastHeld: words.spFastHeld(shading[1]),
     hold: shading[1]! >>> SP_HOLD_SHIFT,
-    /** Whether the pass pre-blurred the pixel's fresh light (near what moves). */
+    /** Whether the pass pre-blurred the pixel's fresh light (near what moves, or where it holds no history). */
     preBlurred,
     /** What it asked of each pre-blur: the stop of its neighbours' occlusion, the radius, the taps. */
     asked,

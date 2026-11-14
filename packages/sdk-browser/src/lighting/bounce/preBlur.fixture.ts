@@ -33,6 +33,7 @@ export const preBlur = (
       occlusion: number[]
       occlusionDeviation: number[]
       support: number
+      count: number
     }
   }>(temporalShader(1, [4, 2], true, 1), ['spPreBlur'], {
     sp: { size: [64, 64, 16, 0] },
