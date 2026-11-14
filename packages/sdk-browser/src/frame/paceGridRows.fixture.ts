@@ -5,13 +5,14 @@
 // rules (`paceGridTable.fixture.ts`).
 import { createStage, play, type Load } from './paceGrid.fixture.ts'
 import { holdingSchedules, unpaced, type Holding } from './paceGridOracle.fixture.ts'
-import { display, PRESENT_MS, type Shot } from './paceGridQueue.fixture.ts'
+import { display, PRESENT_MS } from './paceGridQueue.fixture.ts'
 import {
   ALL,
   allowed,
   BETTER_LATER,
   BETTER_SAME,
   broken,
+  crossingsOf,
   fixed,
   floors,
   judge,
@@ -178,25 +179,6 @@ async function stepRow(hz: number, cost: number, lead: Lead) {
   return row(headOf(hz, cost, lead, 'step'), body, breaks, underC(after, hz, STEP * cost))
 }
 
-/** The refresh bounds a drifting cost crosses, image to image: its GPU time and margin, and its
- *  lead, GPU time, margin and present, each passing a whole number of refreshes. */
-function crossingsOf(shots: readonly Shot[], hz: number, from: number, to: number) {
-  const period = 1000 / hz,
-    bounds = (shot: Shot) => [
-      Math.ceil((shot.gpu + MARGIN_MS) / period),
-      Math.ceil((shot.lead + shot.gpu + MARGIN_MS + PRESENT_MS) / period),
-    ]
-  let crossings = 0,
-    last: number[] | undefined
-  for (const shot of shots) {
-    if (shot.at < from || shot.at >= to) continue
-    const now = bounds(shot)
-    if (last) crossings += Number(now[0] !== last[0]) + Number(now[1] !== last[1])
-    last = now
-  }
-  return crossings
-}
-
 /** A drift of ±20 %: one change of delay per crossing at most (rule (e)), the pace's and the
  *  images', none skipped, twice or out of order, and every two-second window from `FOLLOW_MS` in
  *  at (c) of the costliest frame begun in it or in the `FALL_MS` before it — a rise followed within
@@ -210,7 +192,10 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
     loadOf('drift', cost, lead),
   )
   const all = judge(shots, vsyncs, SETTLE_MS, end),
-    crossings = crossingsOf(shots, hz, SETTLE_MS, end),
+    crossings = crossingsOf(
+      shots.filter((shot) => shot.at >= SETTLE_MS && shot.at < end),
+      1000 / hz,
+    ),
     breaks = said(failures),
     worst = { ratio: Infinity, from: NaN }
   for (let from = SETTLE_MS + FOLLOW_MS; from + 2000 <= end; from += 1000) {
