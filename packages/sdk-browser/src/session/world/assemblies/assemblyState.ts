@@ -95,7 +95,8 @@ function undo(state: AssemblyState, cell: Cell) {
   merged.cut.users.clear()
   parts.release(merged.cut)
   if (!merged.cut.held) return
-  // Held by the session still: let go at its next opening, or with the world.
+  // Held by the session still: let go with its batch, which the session lets go of now its mesh
+  // left it (`../contents.ts`, `letGoEmptied`), or with the world.
   for (const cut of state.orphans) if (!cut.held) state.orphans.delete(cut)
   state.orphans.add(merged.cut)
 }

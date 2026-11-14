@@ -91,8 +91,9 @@ export type BatchState = {
   short: Set<Batch>
   /** The batches handed to the session, their join not settled yet. */
   joining: Set<Batch>
-  /** The batches the session holds that a hand-over left with no wearer: their content cut anew,
-   *  no mesh draws them again (`takeEmptied`). */
+  /** The batches the session holds that their last wearer left — handed over to a content cut
+   *  anew or another material, gone from the world, a merged cell undone —: no mesh draws them
+   *  again (`takeEmptied`). */
   emptied: Set<Batch>
 }
 
@@ -140,29 +141,30 @@ export function dropBatch(state: BatchState, batch: Batch) {
 
 /** `mesh` wears `batch` no more. A batch no session holds goes with its last wearer: its resource
  *  may be let go, and a content cut anew under the same key makes its own; one the session holds
- *  that a hand-over empties (`handedOff`) is let go with its resource (`takeEmptied`). */
-function unwear(state: BatchState, mesh: Mesh, batch: Batch, handedOff = false) {
+ *  is let go with its resource once its join settled (`takeEmptied`), however its last wearer left
+ *  it. */
+function unwear(state: BatchState, mesh: Mesh, batch: Batch) {
   batch.wearers.delete(mesh)
   if (batch.wearers.size) return
   if (!batch.rows) dropBatch(state, batch)
-  else if (handedOff) state.emptied.add(batch)
+  else state.emptied.add(batch)
 }
 
 /** `mesh` lets go of `seats`, rows it moved to: it wears their batches no more, their rows parked,
  *  each taken told (`BatchState.released`). */
-function letGo(state: BatchState, mesh: Mesh, seats: readonly Seat[], handedOff = false) {
+function letGo(state: BatchState, mesh: Mesh, seats: readonly Seat[]) {
   for (const seat of seats) {
-    unwear(state, mesh, seat.batch, handedOff)
+    unwear(state, mesh, seat.batch)
     park(state, mesh, seat)
     if (seat.row >= 0) state.released(seat)
   }
 }
 
 /** Takes `mesh` off the seat it is drawn from, its rows left as they are; returns that seat. */
-function leave(state: BatchState, mesh: Mesh, handedOff = false) {
+function leave(state: BatchState, mesh: Mesh) {
   const seat = state.seats.get(mesh)
   if (!seat || !state.seats.delete(mesh)) return seat
-  unwear(state, mesh, seat.batch, handedOff)
+  unwear(state, mesh, seat.batch)
   return seat
 }
 
@@ -176,12 +178,11 @@ export const movesOf = (state: BatchState, mesh: Mesh) => state.next.get(mesh) ?
 export const seatIn = (state: BatchState, mesh: Mesh, batch: Batch) =>
   movesOf(state, mesh).find((seat) => seat.batch === batch) ?? state.seats.get(mesh)!
 
-/** Lets go of the seats `mesh` moved to, from its `from`th on: their rows, never shown, parked;
- *  `handedOff` when the mesh went back to a batch it wears, whose content those were cut from. */
-function dropMoves(state: BatchState, mesh: Mesh, from = 0, handedOff = false) {
+/** Lets go of the seats `mesh` moved to, from its `from`th on: their rows, never shown, parked. */
+function dropMoves(state: BatchState, mesh: Mesh, from = 0) {
   const moves = state.next.get(mesh)
   if (!moves) return
-  letGo(state, mesh, moves.splice(from), handedOff)
+  letGo(state, mesh, moves.splice(from))
   if (!moves.length) state.next.delete(mesh)
 }
 
@@ -192,8 +193,8 @@ function moveTo(state: BatchState, mesh: Mesh, at: number) {
   const passed = moves.splice(0, at + 1)
   if (!moves.length) state.next.delete(mesh)
   const seat = passed.pop()!
-  letGo(state, mesh, passed, true)
-  const left = leave(state, mesh, true)
+  letGo(state, mesh, passed)
+  const left = leave(state, mesh)
   state.seats.set(mesh, seat)
   if (left) park(state, mesh, left)
 }
@@ -210,7 +211,7 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   const moves = movesOf(state, mesh)
   if ((moves[moves.length - 1] ?? drawn)?.batch === batch) return false
   const back = moves.findIndex((seat) => seat.batch === batch)
-  if (back >= 0 || drawn?.batch === batch) return (dropMoves(state, mesh, back + 1, true), false)
+  if (back >= 0 || drawn?.batch === batch) return (dropMoves(state, mesh, back + 1), false)
   batch.wearers.add(mesh)
   const seat: Next = { batch, row: takeRows(batch, mesh), waited: 0 }
   if (seat.row < 0) state.short.add(batch)
@@ -317,10 +318,11 @@ export function handAllOver(state: BatchState) {
 }
 
 /**
- * The batches a hand-over emptied leave the table once their join settled — one worn again
- * meanwhile stays —, each handed to `released` with whether it was the last of its resource the
- * table held: a mesh handed over draws its new row, its old one parked in the same write, so the
- * session lets them go with nothing drawn from them.
+ * The batches the session holds that their last wearer left (`unwear`) leave the table once their
+ * join settled — one worn again meanwhile stays —, each handed to `released` with whether it was
+ * the last of its resource the table held: a mesh handed over draws its new row, its old one parked
+ * in the same write, and one that left the world or a merged cell undone parked its rows as it
+ * left, so the session lets them go with nothing drawn from them.
  */
 export function takeEmptied(state: BatchState, released: (batch: Batch, last: boolean) => void) {
   for (const batch of state.emptied) {

@@ -515,7 +515,7 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with the
  * pages the camera asks of it resident (`handMovesOver`), the meshes that left with others entering go once those draw
- * (`letLeaversGo`), and the batches the hand-overs emptied leave it (`letGoEmptied`). What joined
+ * (`letLeaversGo`), and the batches their last wearer left leave it (`letGoEmptied`). What joined
  * the session since its last image joins its cut first, as that image's entry would join it
  * (`PlacementGrowth.joinLanded`): a row is handed over in the image that follows its join. True
  * while a mesh waits on a frame.
@@ -679,10 +679,11 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
 }
 
 /**
- * The batches a hand-over emptied (`batches.emptied`), their join settled, leave the table
- * (`seats.ts`, `takeEmptied`) and `session` (`PlacementGrowth.releasePlacements`) — a mesh given
- * another material leaves its old batch of the same resource, whose records, classes and surface
- * the session holds no more —; the last of each resource leaves it with its pages, and the
+ * The batches the session holds that their last wearer left (`batches.emptied`) — handed over, gone
+ * from the world, a merged cell undone —, their join settled, leave the table (`seats.ts`,
+ * `takeEmptied`) and `session` (`PlacementGrowth.releasePlacements`) — a mesh given another
+ * material leaves its old batch of the same resource, whose records, classes and surface the
+ * session holds no more —; the last of each resource leaves it with its pages, and the
  * resource, which no session reads any more, is let go as a mesh leaving it lets it go (`cuts.ts`,
  * `release`): its pages' bytes and its triangles.
  */
