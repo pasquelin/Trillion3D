@@ -409,7 +409,14 @@ history, the young history's filter's words laid over it where the temporal pass
     behind a step of its surface gives none (see "Spatial filter").
 
   In the last three, a way is read only for a probe off the pixel's plane by more than one step's
-  limit (`spWayCanFail`): a probe on the plane cannot fail. Cost: one walk per such probe of a
+  limit (`spWayCanFail`): a probe on the plane cannot fail. In the integration and the placement,
+  the probe must also lie off the image's own plane (`spDepthNormal`: the depth's tangents toward
+  the neighbours on the pixel's surface; `spWayCanFailSeen`). A relief map's normal, or that of a
+  surface seen at a slant, put the probes of the pixel's own surface off its shading plane. They
+  were walked at every disagreeing pixel, nearly all the integration's cost of the test, and on a
+  road seen far off the shading normal's slant failed the walk. That made the road's probes look
+  like probes behind a step and its samples took adaptive probes up to the atlas's room. Where the
+  shading normal is the image's own, the answer is the walk's, as before. Cost: one walk per such probe of a
   disagreeing pixel or of a covered sample, and per lone pixel; a point of the walk on the texel of
   the one before it is not read again.
 

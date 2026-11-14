@@ -16,8 +16,11 @@ import { PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.t
  * pixel's footprints a pixel of the way (a surface turned under some 63° from the pixel's plane) and the way crosses no sky. A probe
  * behind a step — a car's wheel under its bumper for a pixel of its rear face, a recess, an object behind — is not on it, however near
  * its plane. Only a probe off the pixel's plane by more than one step's most can be behind one (`spWayCanFail`): where many probes are
- * tested (`spLeaveBehind`, `spCoversSample`), the way is read past that test alone. Reads the depth (`hizOpaqueDepth`) and the points
- * (`worldAt`) the kernel binds.
+ * tested (`spLeaveBehind`, `spCoversSample`), the way is read past that test alone — and past the same test on the image's own
+ * plane (`spDepthNormal`, the depth's normal): the shading normal of a surface with a relief map, or of one seen at a slant, puts a probe
+ * on that very surface off its plane, and a slant of a few degrees past the walk's own on a road seen far off failed it — the probes
+ * of the road taken for ones behind a step, its samples given adaptive probes up to the atlas's room. Reads the depth
+ * (`hizOpaqueDepth`) and the points (`worldAt`) the kernel binds.
  */
 export const spWay = wgslBlock(
   'spWay',
@@ -35,6 +38,30 @@ fn spWayTo(pixel:vec2u,P:vec3f,z:f32,to:vec2u)->SpWay{
 /** Whether the probe at \`Q\` could lie behind a step on the way \`way\` from the pixel at \`P\` (normal \`N\`): off its plane by more than one step's most. */
 fn spWayCanFail(way:SpWay,P:vec3f,N:vec3f,Q:vec3f)->bool{
  return way.pixels>=1.0&&!(abs(dot(Q-P,N))<=way.most);
+}
+/** The normal of the image's surface at the pixel \`pixel\` (point \`P\`, device depth \`z\`): the cross of its two tangents, each toward the
+ *  neighbour along its axis whose depth lies nearer the pixel's (the one on its surface), turned to the side of the shading normal \`N\`;
+ *  \`N\` itself where the depth gives none (the image's edge, the sky on both sides). */
+fn spDepthNormal(pixel:vec2u,P:vec3f,z:f32,N:vec3f)->vec3f{
+ let p=vec2i(pixel);
+ let right=hizOpaqueDepth(p+vec2i(1,0));
+ let left=hizOpaqueDepth(p-vec2i(1,0));
+ let down=hizOpaqueDepth(p+vec2i(0,1));
+ let up=hizOpaqueDepth(p-vec2i(0,1));
+ let x=select(-1.0,1.0,abs(right-z)<=abs(left-z));
+ let y=select(-1.0,1.0,abs(down-z)<=abs(up-z));
+ let alongX=(worldAt(vec2f(pixel)+vec2f(0.5+x,0.5),select(left,right,x>0.0))-P)*x;
+ let alongY=(worldAt(vec2f(pixel)+vec2f(0.5,0.5+y),select(up,down,y>0.0))-P)*y;
+ let n=cross(alongX,alongY);
+ let squared=dot(n,n);
+ if(!(squared>0.0)||!(squared<3.0e38)){return N;}
+ let g=n*inverseSqrt(squared);
+ return select(g,-g,dot(g,N)<0.0);
+}
+/** Whether the probe at \`Q\` could lie behind a step on the way \`way\` from the pixel \`pixel\` at \`P\` (shading normal \`N\`, device depth \`z\`): off
+ *  the shading plane by more than one step's most (\`spWayCanFail\`), and off the image's own plane as well (\`spDepthNormal\`, read only past the first). */
+fn spWayCanFailSeen(way:SpWay,pixel:vec2u,P:vec3f,N:vec3f,z:f32,Q:vec3f)->bool{
+ return spWayCanFail(way,P,N,Q)&&spWayCanFail(way,P,spDepthNormal(pixel,P,z,N),Q);
 }
 /** Whether the probe at the pixel \`to\` and the point \`Q\` stands on the surface of the pixel \`pixel\` (point \`P\`, normal \`N\`, device depth \`z\`) as the image shows it. */
 fn spOnSurfaceOnScreen(pixel:vec2u,P:vec3f,N:vec3f,z:f32,to:vec2u,Q:vec3f)->bool{
