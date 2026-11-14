@@ -236,8 +236,9 @@ function runtimeHandle(
     get settingsRead() {
       return state.settingsRead
     },
-    /** Settles once `session` has closed: what waited on it carries on with the next one. */
-    ended: track.ended,
+    /** Settles once `waited` has or `session` closed: what waited on it carries on with the next
+     *  one (`untilEnded`). */
+    untilEnded: track.untilEnded,
     /** Exposure or curve changed: written with the lights before the next frame. */
     displayChanged: relight,
     get explorer() {
