@@ -113,3 +113,33 @@ test('a class no world wears is let go two censuses on: its pipelines held no mo
   assert.equal(pipelinesKept(shared).held, held, 'held again')
   forgetGraphClassWearer(wearer)
 })
+
+// A set not pruned yet — the path tracer's shade before its prune — may ask a pipeline of a class
+// after it was let go, the class its owner: the device lingered what it held before, not this one.
+// Once another class takes its key, the class is gone and what it held goes with it; where nothing
+// let it go, the device kept it for its life.
+test('a pipeline asked for a class after it was let go goes once another class takes its key', async () => {
+  const { device } = fakeDevice()
+  const { device: handle } = sessionHandle(device, '@t3d:classes')
+  const shared = sharedGpuDevice(handle)
+  const key = graphClassKey(program('a class asked after its let-go'), 16)!
+  const made = graphClassOf(key)!
+  const wearer = {}
+  censuses(wearer, [], 3)
+  assert.ok(classLetGo(key), 'worn by none: let go')
+  const { held } = pipelinesKept(shared)
+  const code = '@compute @workgroup_size(1) fn late() {}'
+  const module = handle.createShaderModule({ code })
+  await buildComputePipeline(
+    handle,
+    { layout: 'auto', compute: { module, entryPoint: 'late' } },
+    made,
+  )
+  assert.equal(pipelinesKept(shared).held, held + 1, 'held by the class')
+  // Classes made until one takes its key: the oldest let go first.
+  for (let k = 0; k < 64 && graphClassOf(key) === made; k++)
+    graphClassKey(program(`a class that takes a key ${k}`), 16)
+  assert.notEqual(graphClassOf(key), made, 'its key taken')
+  assert.equal(pipelinesKept(shared).held, held, 'held by none')
+  forgetGraphClassWearer(wearer)
+})
