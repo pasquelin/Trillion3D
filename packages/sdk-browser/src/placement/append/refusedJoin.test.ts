@@ -31,7 +31,10 @@ test('a join refused once the catalogue took its records lets them go, their sur
     assert.equal(refused, 'the host gave no bytes for the pages of its cover')
     const records = rt.setup.allPages.filter((rec) => rec.drawSource === source)
     assert.ok(records.length > 0, 'taken by the catalogue')
-    assert.ok(records.every((rec) => rec.left), 'let go for good')
+    assert.ok(
+      records.every((rec) => rec.left),
+      'let go for good',
+    )
     assert.ok(
       ![...rt.vis.shadeCensus!.surfaces].includes(records[0].material),
       'their surface out of the census',
