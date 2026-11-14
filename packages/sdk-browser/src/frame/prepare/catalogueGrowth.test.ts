@@ -105,7 +105,10 @@ test('a page the catalogue cannot hold is refused by name', () => {
   const { rt } = session(2)
   const [wide] = primitive(9)
   ;(wide.geometryPage as { indexCount: number }).indexCount = 4000
-  assert.match(catalogueRefusal(rt, [wide])!, /wider than the draw/)
+  assert.match(
+    catalogueRefusal(rt, [wide])!,
+    /^a page wider than a visibility identifier addresses \(g9\/0: 4000 corners, 768 at most\)$/,
+  )
   assert.equal(catalogueRefusal(rt, [primitive(10)[0]]), undefined)
 })
 
