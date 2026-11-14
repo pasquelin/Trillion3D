@@ -159,8 +159,54 @@ async function joinSteps(
   }
 }
 
+/** What of `model` the session did not take — `what`, for `reason` — said by name and left out:
+ *  whether the join goes on with the rest. Not once the session closed (`refusalOf`), nor once one
+ *  opened meanwhile holds the model by its open: nothing said, that session takes it whole. */
+function leftOut(
+  ctx: JoinContext,
+  [model, entry]: readonly [LoadedModel, Held],
+  session: ModelSession,
+  what: string,
+  reason: string,
+) {
+  const why = refusalOf(session, reason)
+  if (!why || ctx.held.get(model) !== entry) return false
+  ctx.refused(`${what} of ${model.record.manifestUrl}`, why)
+  return true
+}
+
+type Drawn = ReturnType<WorldModels['drawsOf']>
+
+/** `joining`'s sources `draws` handed to `session` one after the other, each by its primitive
+ *  (`find`): whether its join goes on. None taken, the model is refused whole (`refuse`); else each
+ *  one refused is said by name and left out (`leftOut`). A session closed meanwhile takes nothing
+ *  more: the next opening takes the model whole. */
+async function joinSources(
+  ctx: JoinContext,
+  joining: readonly [LoadedModel, Held],
+  session: ModelSession,
+  [draws, find]: readonly [Drawn['draws'], ReturnType<typeof primitiveFinder>],
+  refuse: (reason: string) => void,
+) {
+  const refusals: [what: string, reason: string][] = []
+  for (const source of draws) {
+    const mesh = `${source.mesh}/${source.primitives ?? 0}`
+    const primitive = find({ meshes: source.mesh, primitives: source.primitives })
+    const reason = primitive
+      ? await session.addPlacements!(source, primitive)
+      : `no primitive for mesh ${mesh}`
+    if (!reason) continue
+    if (!refusalOf(session, reason)) return false
+    refusals.push([`the mesh ${mesh}`, reason])
+  }
+  if (refusals.length && refusals.length === draws.length) return (refuse(refusals[0][1]), false)
+  return refusals.every(([what, reason]) => leftOut(ctx, joining, session, what, reason))
+}
+
 /** The content of a record the session does not hold yet, handed through `model`: true once
- *  the session holds its sources. */
+ *  the session holds it — a source or its world DAG it refused said by name and left out, the
+ *  rest joined and its cells followed all the same, as an open draws a model whose part it
+ *  cannot read; refused whole when it takes none of its sources. */
 async function content(
   ctx: JoinContext,
   model: LoadedModel,
@@ -170,8 +216,9 @@ async function content(
   partitions: ReturnType<typeof modelPartitions>,
   refuse: (reason: string) => void,
 ) {
-  const { models, refused, write, settle } = ctx
-  const opening = ctx.openings
+  const { models, write, settle } = ctx
+  const opening = ctx.openings,
+    joining = [model, entry] as const
   try {
     const why = unfit(model, session)
     if (why) return (refuse(why), false)
@@ -186,18 +233,12 @@ async function content(
       // Primed for this session alone: one opened meanwhile holds the model by its own open.
       if (ctx.openings === opening) ctx.primed.add(model.record)
     }
-    for (const source of draws) {
-      const primitive = find({ meshes: source.mesh, primitives: source.primitives })
-      const reason = !primitive
-        ? `no primitive for mesh ${source.mesh}/${source.primitives ?? 0}`
-        : await session.addPlacements!(source, primitive)
-      if (reason) return (refuse(reason), false)
-    }
+    if (!(await joinSources(ctx, joining, session, [draws, find], refuse))) return false
     // Its world DAG, once its sources wear its pages: the session draws it by the cut made over
     // every root. Refused, the cells are drawn by their objects alone, and it is said.
     for (const hold of roots) {
-      const reason = refusalOf(session, await session.addWorldRoots?.(hold))
-      if (reason) refused(`the world DAG of ${model.record.manifestUrl}`, reason)
+      const reason = await session.addWorldRoots?.(hold)
+      if (reason && !leftOut(ctx, joining, session, 'the world DAG', reason)) return false
     }
   } catch (error) {
     return (refuse(String(error)), false)
