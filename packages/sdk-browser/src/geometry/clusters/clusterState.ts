@@ -14,6 +14,15 @@ export type ClusterState = ReturnType<typeof createClusterState>
  *  otherwise its object's (`castsIntoMaps`, `../../materials/surface/transparentShadow.ts`). */
 export const shadowCasterCount = (clusters: ClusterState) => clusters.casterCount
 
+/** Each of `packedPages`' residency flag and its address's pool slot, of `slotWords`
+ *  (`./pageState.ts`). */
+const pageFlagsOf = (packedPages: PageList, slotWords: (address: string) => number) =>
+  createClusterPageState(
+    createPageCatalogue(packedPages).recordOf,
+    () => packedPages.length,
+    slotWords,
+  )
+
 /**
  * The residency of the clusters the cut draws: which packed page is in its pool slot and has its
  * cluster record written (`./clusterResidency.ts`), the log of the pages named since the last
@@ -30,11 +39,7 @@ export function createClusterState(
   slotWords: (address: string) => number,
 ) {
   const journal = createClusterJournal()
-  const flags = createClusterPageState(
-    createPageCatalogue(packedPages).recordOf,
-    () => packedPages.length,
-    slotWords,
-  )
+  const flags = pageFlagsOf(packedPages, slotWords)
   // Each member by name, never a spread: a spread reads an accessor once and keeps that value.
   const state = {
     /** Pages named by the cache and those whose residency flag just flipped (`./journal.ts`). */

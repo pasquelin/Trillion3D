@@ -133,6 +133,10 @@ ${cameraCut(shape, 'entry keep: if(index==w&&tests&&w==0x7fffffffu){atomicOr(&ou
 
 /** The tests of a placement's root and of a node, and the children held for the post pass. */
 const levelTestWgsl = (shape: DescentShape) =>
+  levelRootWgsl(shape) + levelOpenWgsl(shape) + levelNodeWgsl(shape)
+
+/** A placement's root tested as its instance (`testRoot`). */
+const levelRootWgsl = (shape: DescentShape) =>
   `/** Placement \`w\`'s root, tested as its instance: the view's filter (\`filteredOut\`), its draw
  *  distance (\`outsideDrawDistance\`), the group above its root (\`outsideRootParent\`), the view's
  *  clip plane (\`outsideClipPlane\`), its box in the frustum, then under the pyramid. Kept, it is accepted (\`acceptNode\`): no error of its
@@ -149,7 +153,12 @@ ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&o
  if(sight==BOX_SEEN){acceptNode(dst,root,node,w);}
  if(sight==BOX_OCCLUDED${shape.asking ? '&&!askingRow' : ''}){postNode(root,w,1u);}
 }
-/** The children of node \`index\` of placement \`w\`, accepted at the level before, each tested; those
+`
+
+/** The children of a node tested, those the previous pyramid alone hides held for the post pass
+ *  (`openNode`). */
+const levelOpenWgsl = (shape: DescentShape) =>
+  `/** The children of node \`index\` of placement \`w\`, accepted at the level before, each tested; those
  *  the previous pyramid alone hides held for the post pass by their parent, one entry and the mask of
  *  them, within the post pass's node budget (\`nodeBudget\`) — a run of thirty-two children an entry,
  *  a mask word's bits. A node of at most \`LEVEL_LANE_CHILDREN\` children — one run — is shared by its
@@ -183,7 +192,12 @@ ${cameraCut(shape, 'open keep: if(node.childCount==0xffffffffu&&w==index){atomic
   }
  }
 }
-/** Node \`c\` of placement \`w\`: not a world actor's its cell does not draw (\`worldNodeHides\`), not
+`
+
+/** A node tested, and held for the post pass where the previous pyramid alone hides it
+ *  (`testNode`). */
+const levelNodeWgsl = (shape: DescentShape) =>
+  `/** Node \`c\` of placement \`w\`: not a world actor's its cell does not draw (\`worldNodeHides\`), not
  *  behind the view's clip plane (\`outsideClipPlane\`), in the frustum, its subtree needed — the
  *  error it replaces seen at the threshold (\`subtreeNeeded\`) —, a leaf not too coarse — its floor within the threshold, unless it is open
  *  (\`floorPrunes\`) —, then under the pyramid: seen, it is accepted. Whether the previous pyramid
