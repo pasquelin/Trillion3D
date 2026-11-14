@@ -8,7 +8,6 @@ import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { viewDistanceFactor } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { families } from '../../session/host/families.ts'
 import { rowCopyCentre } from '../../placement/rows/rows.ts'
-import { flushCoplanarLayers } from '../../placement/coplanar/sessionCoplanar.ts'
 
 /**
  * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
@@ -52,8 +51,6 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   const { vis, run } = rt,
     host = rt.layout.clusters.placementInfo
   if (!run.gpuSelection) return false
-  // The layers the placed, moved or ordered objects changed are records to write too.
-  flushCoplanarLayers(rt, device)
   const placements = rt.layout.selectionRoots.length
   host.ensure(placements)
   const wantBytes = Math.max(PLACEMENT_INFO_BYTES, host.capacity * PLACEMENT_INFO_BYTES),
