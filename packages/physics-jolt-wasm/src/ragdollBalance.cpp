@@ -551,7 +551,11 @@ bool balance(Rig &rig, float dt) {
   // its reaction is to what it can answer —, unless an edge holds it back and its weight is not yet
   // over it.
   bool past = r.swing < 0 && out > slack && out > brought(rig, taking, at.omega, weight) + slack;
-  r.reacting = past ? r.reacting + dt : 0;
+  // An asked hop's flight (`FeetAsk::keep`, no sole down) is no reaction's: it comes down where its
+  // flight takes it, both feet together. Counted through it, its 0.25 s flight answered its first
+  // sole down with a step at once, the other leg swung up as it landed and the body sank on one.
+  bool flies = feet && !touching && (r.acts.feet.keep[0] || r.acts.feet.keep[1]);
+  r.reacting = past && !flies ? r.reacting + dt : 0;
   bool steps = past && touching && (r.steps > 0 || r.reacting > reactionOf(rig));
   bool answered = !past || !touching || (steps ? startStep(rig, xi, at) : canStep(rig, xi, at));
   if (!answered && !teeterHolds(rig, out)) return false;
