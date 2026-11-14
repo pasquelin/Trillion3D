@@ -90,6 +90,35 @@ function rebindWorlds(
   rekeyRebound(byWorld, rebound, (rank, world) => frame.rebind(rankEntry[rank], world))
 }
 
+/** A session's deformation holding no root yet: its frame of records, its banks' tracks. */
+function createHeld(): Held {
+  const frame = createDeformationFrame()
+  return {
+    ...{ capacities: new Map(), frame, tracks: createBankTracks(frame) },
+    ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
+  }
+}
+
+/** What the rows of the root at `rank` carry (`rowWord`), the block lying from float `base` of the
+ *  pool: one plus the first float of the record they read, the track's or the root's own. */
+function wordOfRank({ frame, tracks, rankEntry }: Held, base: number, rank: number) {
+  const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
+  return at ? base + at : 0
+}
+
+/** Where the vertices of the root at `rank` lie (`frame.posedBox`), into `out` at `o`: none for a
+ *  root whose rows read a bank's track or nothing, nor for one the session holds no record of. */
+function posedBoxOfRank(
+  { frame, tracks, rankEntry }: Held,
+  rank: number,
+  out: Float32Array,
+  o: number,
+) {
+  const entry = rankEntry[rank] ?? -1,
+    named = tracks.named(rank)
+  return entry >= 0 && (named === undefined || named === entry) && frame.posedBox(entry, out, o)
+}
+
 /** The root at `rank` parked for good by a class move, or drawn again (`ClusterRoot.retired`):
  *  its own record written by no frame meanwhile, and cold the frame it is drawn again
  *  (`frame.rest`); a root that can play a bank's track played by no frame meanwhile, and its
@@ -114,19 +143,12 @@ function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boo
  */
 export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] = []) {
   let base = 0
-  const frame = createDeformationFrame()
-  const held: Held = {
-    ...{ capacities: new Map(), frame, tracks: createBankTracks(frame) },
-    ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
-  }
-  const { tracks, rankEntry, byWorld } = held
+  const held = createHeld()
+  const { frame, tracks, rankEntry, byWorld } = held
   const append = (added: readonly ClusterRoot<PageRec>[]) => appendRoots(held, added)
   append(roots)
   /** What the rows of root `rank` carry (`rowWord`). */
-  const wordOf = (rank: number) => {
-    const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
-    return at ? base + at : 0
-  }
+  const wordOf = (rank: number) => wordOfRank(held, base, rank)
   return {
     frame,
     tracks,
@@ -143,11 +165,7 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     /** Where the vertices of the root at `rank` lie this frame and the last, in its palette's
      *  space (`frame.posedBox`), into `out` at `o`: none for a root whose rows read a bank's track
      *  or nothing, the track's palette the GPU's, nor for one the session holds no record of. */
-    posedBoxOf(rank: number, out: Float32Array, o = 0) {
-      const entry = rankEntry[rank] ?? -1,
-        named = tracks.named(rank)
-      return entry >= 0 && (named === undefined || named === entry) && frame.posedBox(entry, out, o)
-    },
+    posedBoxOf: (rank: number, out: Float32Array, o = 0) => posedBoxOfRank(held, rank, out, o),
     /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
     retire: (rank: number, retired: boolean) => restRank(held, rank, retired),
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record

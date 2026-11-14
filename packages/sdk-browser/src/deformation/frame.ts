@@ -221,6 +221,24 @@ function forgetKnown(r: Records) {
   r.knownFor = -1
 }
 
+/** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
+function rebindPlacement(r: Records, i: number, world: MatrixElements) {
+  const entry = r.placed[i]
+  if (entry) entry.world = world
+}
+
+/** Where placement `i`'s vertices lie this frame and the last (`DeformationFrame.posedBox`), into
+ *  `out` at `o`: a record its skin alone moves, this frame and the last, holds one; false, `out`
+ *  untouched, for any other. */
+function posedBoxOf(r: Records, i: number, out: Float32Array, o: number) {
+  const entry = r.placed[i],
+    at = (r.bases[i] ?? 0) - 1
+  if (!entry || entry.track || entry.mesh.bank || at < 0) return false
+  const skin = r.words[at + RECORD_WORD.kinds] === KIND_SKIN
+  if (!skin || r.words[at + RECORD_WORD.previousKinds] !== KIND_SKIN) return false
+  return r.skins.boxOf(i, out, o)
+}
+
 /**
  * The deformation records of a session's placements, one block (`layout.ts`): `bases[i]` is
  * placement `i`'s record's first float plus one, zero when it does not deform. Each frame
@@ -239,10 +257,7 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
      *  others', the block grown by `resized` when it is full. Returns the first one's rank. */
     append: (entries: readonly (Deformed | null)[]) => appendRecords(r, entries),
     /** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
-    rebind(i: number, world: MatrixElements) {
-      const entry = r.placed[i]
-      if (entry) entry.world = world
-    },
+    rebind: (i: number, world: MatrixElements) => rebindPlacement(r, i, world),
     /** Placement `i`'s record walked by no frame while `resting`, written cold once walked again
      *  (`restRecord`). */
     rest: (i: number, resting: boolean) => restRecord(r, i, resting),
@@ -282,14 +297,7 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
      *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
      *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
      *  for any other. */
-    posedBox(i: number, out: Float32Array, o = 0) {
-      const entry = r.placed[i],
-        at = (r.bases[i] ?? 0) - 1
-      if (!entry || entry.track || entry.mesh.bank || at < 0) return false
-      const skin = r.words[at + RECORD_WORD.kinds] === KIND_SKIN
-      if (!skin || r.words[at + RECORD_WORD.previousKinds] !== KIND_SKIN) return false
-      return r.skins.boxOf(i, out, o)
-    },
+    posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
     wavesAlone: (i: number) => wavesAloneOf(r, i),
     /** How many waves placement `i`'s record draws: its count when the session opened. */
     drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
