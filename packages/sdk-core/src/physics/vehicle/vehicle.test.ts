@@ -191,7 +191,7 @@ test('the options go over the kind’s machine; the input is clamped and handed 
   assert.deepEqual(car.spec, { ...VEHICLE_SPECS.car, drive: 'all', turnRadius: 7 })
   assert.ok(Object.isFrozen(car.spec))
   let heard = 0
-  car._host = { drive: () => heard++ }
+  car._host = { drive: () => heard++, tune: () => {} }
   const geared = { gear: 1, clutch: 1 }
   car.drive({ throttle: 2, brake: -1, steer: -3, handbrake: 1 as unknown as boolean })
   assert.deepEqual(car.input, { throttle: 1, brake: 0, steer: -1, handbrake: true, ...geared })
