@@ -45,6 +45,10 @@ bool jointedApart(const JPH::Body &a, const JPH::Body &b);
 /// Whether a joint the page made holds the body in `slot` (an index of `World::slots`), to another
 /// body or to the world.
 bool jointHolds(uint32_t slot);
+/// Whether a joint the page made holds the body in `slot` at a point (`jointHolds.cpp` atAPoint) to
+/// what the solve never moves: the world, or a static or kinematic body — a ragdoll's part so held
+/// is where its joints are closed from after the step (`ragdollHeld.cpp`).
+bool heldStill(uint32_t slot);
 /// Holds off each joint the page made on the body in `slot` while a ragdoll the level of detail
 /// paused is at either end — enabled, Jolt would wake that end through it, and the ragdoll would
 /// fall with nothing to drive it —, a body it hangs from such a part paused with it; takes the

@@ -324,6 +324,9 @@ bool ragdollHolds(uint32_t part, JPH::BodyID other);
 extern bool ragdollsHold;
 /// Drives each ragdoll's parts for a step of `dt` seconds, before the bodies move.
 void driveRagdolls(float dt);
+/// Closes, once the bodies have stepped, the joints of each ragdoll held to what the solve never
+/// moves, outward from its holds (`ragdollHeld.cpp`).
+void closeHeldRagdolls();
 /// Writes the ragdolls' state once the bodies have stepped.
 void writeRagdolls();
 
