@@ -17,8 +17,9 @@ import { createUnshown } from './worldUnshown.ts'
 import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo.ts'
 
 /** What the partition tells of a cell (`show`), bit by bit: wished, every cell file of an HLOD 0
- *  cell placed, its actor's hold failed for good — it never comes: the cell it lies in stays on its
- *  own coarser actor (`worldReady.ts`) —, a file of it refused
+ *  cell placed, its actor's hold failed for good — it never comes: the cell it lies in shows only
+ *  along with it, wished and loaded, drawing its area itself, or stays on its own coarser actor
+ *  (`worldReady.ts`) —, a file of it refused
  *  for good — never placed whole: nothing waits for its content (`shown`) —, its rows placed, and
  *  only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it switches
  *  as ever, and nothing in it is drawn, neither its content nor its children's actors. */
@@ -238,10 +239,13 @@ function settle(s: Follow, at: number) {
   const was = s.visible[at]
   s.visible[at] = nextVisible(s, at, wished)
   writeState(s, at)
+  const up = s.world.parent[cell]
+  const pending = parentPending(s, base, cell)
+  // A cell whose actor failed shows along with its parent: its load moves its parent's.
+  if (pending && s.ready.failedOut(base, cell)) s.marks.mark(base + up)
   // A cell whose content is lost, held back by a child's actor that failed, or under a parent
   // wished that waits for nothing, waits for nothing; its children follow what it waits for.
-  const up = s.world.parent[cell]
-  const above = up < 0 || !parentPending(s, base, cell) || s.unshown.has(base + up)
+  const above = !pending || s.unshown.has(base + up)
   const waits = (s.told[at] & CELL_TOLD.lost) === 0 && !s.ready.waitsOnFailed(base, cell) && above
   if (s.unshown.set(at, wished && !s.visible[at] && waits))
     for (const child of s.below[cell]) s.marks.mark(base + child)
