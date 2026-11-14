@@ -1,8 +1,8 @@
 // What reads or follows a paced image (`slot.ts`): a frame holding its submit for the last image's
-// slot is sent before its display colour or its image is read, the canvas never shown an image
-// older than one it showed; a frame drawn into the display colour keeps its slot; an explicit
-// render between two ticks is the newest image, the one still waiting dropped, nothing put on
-// after it.
+// slot is sent before its display colour or its image is read, the image owed drawn aside to go on
+// the canvas at its slot (`owedAside.ts`), the canvas never shown an image older than one it
+// showed; a frame drawn into the display colour keeps its slot; an explicit render between two
+// ticks is the newest image, the one still waiting dropped, nothing put on after it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderWebgpuPages } from '../render/render.ts'
@@ -41,16 +41,45 @@ async function holding() {
     if (what.join('')) received.push(what.filter(Boolean).join(' '))
     submit(list)
   }
-  return { ...quad, received }
+  return { ...quad, received, asides: asidesOf(quad.rt) }
 }
 
-test('a read of the display colour while a frame holds its submit sends it first, the image owed on the canvas before its work: the canvas never goes back', async () => {
-  const { rt, tick, received } = await holding()
+/** The textures the owed image is drawn aside into on `rt`'s device from now on (`owedAside.ts`),
+ *  each with whether it was destroyed. */
+function asidesOf(rt: Awaited<ReturnType<typeof slottedQuad>>['rt']) {
+  const device = rt.gpu.device!,
+    create = device.createTexture.bind(device),
+    made: { destroyed: boolean }[] = []
+  device.createTexture = (descriptor: GPUTextureDescriptor) => {
+    const texture = create(descriptor)
+    if (descriptor.label !== 'Trillion3D owed image') return texture
+    const seen = { destroyed: false },
+      destroy = texture.destroy.bind(texture)
+    texture.destroy = () => ((seen.destroyed = true), destroy())
+    made.push(seen)
+    return texture
+  }
+  return made
+}
+
+test('a read of the display colour while a frame holds its submit sends it first, the image owed drawn aside before its work and put on the canvas at its slot: the canvas never goes back', async () => {
+  const { rt, tick, received, asides } = await holding()
   assert.equal(freshDisplay(rt), true)
   assert.ok(!holdsImage(rt), 'sent before the read')
-  assert.deepEqual(received, ['canvas', 'held'], 'the owed image on the canvas, then its work')
-  assert.deepEqual(tick(2, true), [], 'nothing owed at refresh 2 any more')
+  assert.deepEqual(received, ['held'], 'its work, the owed image on no canvas before its slot')
+  assert.deepEqual(asides, [{ destroyed: false }], 'the owed image drawn aside')
+  assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at its slot, refresh 2')
+  assert.deepEqual(asides, [{ destroyed: true }], 'its texture let go once shown')
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
+})
+
+test('a page render drawn while a frame holds its submit shows its own image at once: the image owed, drawn aside, is left unshown, its texture let go, nothing put on after it', async () => {
+  const { rt, tick, takes, asides } = await holding()
+  renderWebgpuPages(rt, awayCamera())
+  assert.equal(takes.length, 1, 'the page’s image on the canvas at once')
+  assert.ok(!awaitsSlot(rt), 'nothing waits for its slot behind it')
+  assert.deepEqual(asides, [{ destroyed: true }], 'the owed image drawn aside, then let go')
+  for (let k = 2; k <= 3; k++) assert.deepEqual(tick(k, true), [], `nothing at refresh ${k}`)
 })
 
 test('a capture of the image while a frame holds its submit reads that frame’s image, never the last one read', async () => {
