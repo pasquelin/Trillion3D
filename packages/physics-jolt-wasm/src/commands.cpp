@@ -105,6 +105,7 @@ bool add(const uint32_t *w) {
   slot.engine = engine;
   slot.flags = flags;
   slot.used = true;
+  slot.gravityScale = settings.mGravityFactor;
   // A height field keeps its samples a side and its scale: its writes are read in them.
   if (w[4] == HEIGHT_FIELD) slot.fieldSamples = w[ADD_WORDS], slot.fieldScale = Float3(f32(w + 13), f32(w + 14), f32(w + 15));
   world.engineOf[body->GetID().GetIndex()] = engine;
@@ -169,7 +170,8 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       bodies.ActivateBody(slot.id);
       break;
     case GRAVITY_SCALE:
-      bodies.SetGravityFactor(slot.id, f32(w + 2));
+      slot.gravityScale = f32(w + 2);
+      bodies.SetGravityFactor(slot.id, slot.gravityScale);
       if (slot.soft) holdSoft(slot);
       break;
     case FLAGS: {
@@ -277,7 +279,7 @@ bool runCommands(const uint32_t *w, uint32_t count) {
       w += jointCommand(w);
       continue;
     }
-    if (op == VEHICLE || op == UNVEHICLE || op == DRIVE) {
+    if (op == VEHICLE || op == UNVEHICLE || op == DRIVE || op == VEHICLE_TUNE) {
       w += vehicleCommand(w);
       continue;
     }
