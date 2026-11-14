@@ -342,6 +342,10 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
     "The torque a muscle of strength 1 gives at most, in multiples of what its limb's weight makes about its joint held out straight: at 3 it holds its limb out against three times its weight.",
   'muscle.friction':
     "The friction a joint with no motor turns against, a share of that same load: a plain ragdoll's limbs come to rest rather than swinging on.",
+  'muscle.velocitySteps':
+    "How many times each step the solver works its joints' and its parts' contacts' speeds — 0 the world's own, 10 —: more holds a light part on a heavy one together under a hard blow or a hang, and costs each step.",
+  'muscle.positionSteps':
+    "How many times each step the solver puts its joints' and contacts' places right — 0 the world's own, 2 —: what keeps a part on its joint under a load its own mass is small for.",
   step: '`reflexes.balance`: the step that catches it.',
   'step.reach': "The longest step from the hip at a `balance` of 1, in the leg's lengths.",
   'step.time':
