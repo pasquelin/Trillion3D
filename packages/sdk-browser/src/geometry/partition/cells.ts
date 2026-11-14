@@ -323,8 +323,8 @@ function planFrame(
  * frame the camera was put elsewhere (`jumped`) till the place it was put in has started every
  * cell it wishes — the index's pages within its reach read, which name those cells a frame or more
  * after the jump, and none left waiting for a slot —, as at an opening: four at a time left its far
- * cells — what moves, which no HLOD actor stands for — out of its first images, a turn of loads at
- * a time. No image is held for them.
+ * cells out of its first images, a turn of loads at a time, their HLOD actors standing for them
+ * meanwhile. No image is held for them.
  */
 function admitCells(
   s: CellsState,
