@@ -5,35 +5,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startInteractiveExplorer } from './interactive.ts'
 import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
-
-const listeners = { addEventListener() {}, removeEventListener() {} }
+import { queued, runtimeOn } from './interactive.fixture.ts'
 
 /** The loop on a queue of display frames, its engine and its hooks noting each call in `log`; the
  *  loop held — a family on its way — while `waits.now`. */
 function loop(log: string[], waits = { now: false }) {
   const frames = frameQueue()
-  const view = {
-    requestAnimationFrame: frames.request,
-    cancelAnimationFrame: frames.cancel,
-    ...listeners,
-    matchMedia: () => listeners,
-    devicePixelRatio: 1,
-  }
-  const canvas = { clientWidth: 4, clientHeight: 4, ownerDocument: { defaultView: view } }
-  const runtime = {
-    canvas,
-    options: { width: 4, height: 4, pixelRatio: 1 },
-    ownedControls: [],
-    state: { disposed: false },
-    pendingFrame: async () => false,
-    frameWaits: () => (waits.now ? Promise.resolve() : undefined),
-    engine: {
-      holdsFrame: () => false,
-      skipsFrame: () => false,
-      drawsAfterUpdate: () => (log.push('tick'), true),
-      beginsAfterUpdate: () => void log.push('dated'),
+  const runtime = runtimeOn(
+    queued(frames),
+    {},
+    {
+      frameWaits: () => (waits.now ? Promise.resolve() : undefined),
+      engine: {
+        holdsFrame: () => false,
+        skipsFrame: () => false,
+        drawsAfterUpdate: () => (log.push('tick'), true),
+        beginsAfterUpdate: () => void log.push('dated'),
+      },
     },
-  }
+  )
   const explorer = { render: () => (log.push('render'), {}), resize() {} },
     config = {
       pixelRatio: 1,

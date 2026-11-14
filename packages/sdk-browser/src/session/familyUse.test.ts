@@ -6,6 +6,7 @@ import { effect } from '../../../sdk-core/src/world/effect/index.ts'
 import { createGuideSet } from '../guides/guideSet.ts'
 import { families } from './host/families.ts'
 import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
+import { queued, runtimeOn } from './interactive.fixture.ts'
 import { frameWaits, sessionFamilies } from './familyUse.ts'
 import { frameFamilies } from './frameFamilies.ts'
 import { startInteractiveExplorer } from './interactive.ts'
@@ -41,29 +42,20 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
   const held = { particles: [new ParticleEmitter({ capacity: 4 }).pool] }
   const frames = frameQueue(),
     done: string[] = []
-  const listeners = { addEventListener() {}, removeEventListener() {} }
-  const view = {
-    ...listeners,
-    requestAnimationFrame: frames.request,
-    cancelAnimationFrame: frames.cancel,
-    matchMedia: () => listeners,
-    devicePixelRatio: 1,
-  }
-  const canvas = { clientWidth: 4, clientHeight: 4, ownerDocument: { defaultView: view } }
-  const runtime = {
-    canvas,
-    options: { width: 4, height: 4, pixelRatio: 1 },
-    ownedControls: [],
-    state: { disposed: false },
-    frameWaits: () => frameWaits(held),
-    engine: {
-      holdsFrame: () => false,
-      skipsFrame: () => false,
-      drawsAfterUpdate: () => false,
+  const runtime = runtimeOn(
+    queued(frames),
+    {},
+    {
+      frameWaits: () => frameWaits(held),
+      engine: {
+        holdsFrame: () => false,
+        skipsFrame: () => false,
+        drawsAfterUpdate: () => false,
+      },
+      // As the host runtime answers (`sessionRuntime.ts`): the frame that waited draws on arrival.
+      pendingFrame: async () => !!(await frameWaits(held)?.then(() => true)),
     },
-    // As the host runtime answers (`sessionRuntime.ts`): the frame that waited draws on arrival.
-    pendingFrame: async () => !!(await frameWaits(held)?.then(() => true)),
-  }
+  )
   const explorer = { render: () => (done.push('draw'), {}), resize() {} }
   const config = {
     manifestUrl: '',
