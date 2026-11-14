@@ -12,6 +12,7 @@ import { placeMainView } from '../backend/state/persistentView.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { captureImage } from '../io/hostApi.ts'
 import { awaitsSlot, holdsImage } from './slot.ts'
+import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { slottedQuad } from './slot.fixture.ts'
 
 /** The quad paced two ticks a slot, its image owed at refresh 2 and the frame drawn at refresh 1
@@ -51,7 +52,8 @@ const regime = (rt: Awaited<ReturnType<typeof slottedQuad>>['rt'], holds: boolea
   Object.defineProperty(rt.views.main.scale, 'holdsSubmits', { configurable: true, value: holds })
 
 /** The textures the owed image is drawn aside into on `rt`'s device from now on (`owedAside.ts`),
- *  each with whether it was destroyed. */
+ *  each with whether it was destroyed: one let go is retired, destroyed once what was retired is
+ *  (`settled`). */
 function asidesOf(rt: Awaited<ReturnType<typeof slottedQuad>>['rt']) {
   const device = rt.gpu.device!,
     create = device.createTexture.bind(device),
@@ -68,6 +70,13 @@ function asidesOf(rt: Awaited<ReturnType<typeof slottedQuad>>['rt']) {
   return made
 }
 
+/** `asides` once every texture retired on `rt`'s device is destroyed (`destroyAllRetired`): one let
+ *  go reads destroyed, one kept not. */
+const settled = (
+  rt: Awaited<ReturnType<typeof slottedQuad>>['rt'],
+  asides: { destroyed: boolean }[],
+) => (destroyAllRetired(rt.gpu.device!), asides)
+
 test('a read of the display colour while a frame holds its submit sends it first, the image owed drawn aside before its work and put on the canvas at its slot: the canvas never goes back', async () => {
   const { rt, tick, received, asides } = await holding()
   assert.equal(freshDisplay(rt), true)
@@ -75,10 +84,14 @@ test('a read of the display colour while a frame holds its submit sends it first
   assert.deepEqual(received, ['held'], 'its work, the owed image on no canvas before its slot')
   assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at its slot, refresh 2')
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
-  assert.deepEqual(asides, [{ destroyed: false }], 'drawn aside, kept while frames hold submits')
+  assert.deepEqual(
+    settled(rt, asides),
+    [{ destroyed: false }],
+    'drawn aside, kept while frames hold submits',
+  )
   regime(rt, false)
   assert.deepEqual(tick(4, true), [])
-  assert.deepEqual(asides, [{ destroyed: true }], 'let go once they hold them no more')
+  assert.deepEqual(settled(rt, asides), [{ destroyed: true }], 'let go once they hold them no more')
 })
 
 test('every door of a holding regime draws its owed image into one texture, let go once frames hold their submits no more', async () => {
@@ -91,11 +104,15 @@ test('every door of a holding regime draws its owed image into one texture, let 
   assert.ok(holdsImage(rt), 'the frame drawn at refresh 2 holds its submit')
   freshDisplay(rt)
   assert.ok(!holdsImage(rt), 'sent before the read')
-  assert.deepEqual(asides, [{ destroyed: false }], 'both doors drew into one texture')
+  assert.deepEqual(settled(rt, asides), [{ destroyed: false }], 'both doors drew into one texture')
   assert.equal(tick(3, true).length, 1, 'the owed image on the canvas at its slot, refresh 3')
   regime(rt, false)
   assert.equal(tick(4, true).length, 1, 'its own image at its slot, refresh 4')
-  assert.deepEqual(asides, [{ destroyed: true }], 'let go once frames hold their submits no more')
+  assert.deepEqual(
+    settled(rt, asides),
+    [{ destroyed: true }],
+    'let go once frames hold their submits no more',
+  )
 })
 
 test('a page render drawn while a frame holds its submit shows its own image at once: the image owed, drawn aside, is left unshown, nothing put on after it', async () => {
@@ -104,10 +121,18 @@ test('a page render drawn while a frame holds its submit shows its own image at 
   assert.equal(takes.length, 1, 'the page’s image on the canvas at once')
   assert.ok(!awaitsSlot(rt), 'nothing waits for its slot behind it')
   for (let k = 2; k <= 3; k++) assert.deepEqual(tick(k, true), [], `nothing at refresh ${k}`)
-  assert.deepEqual(asides, [{ destroyed: false }], 'the owed image drawn aside, left unshown')
+  assert.deepEqual(
+    settled(rt, asides),
+    [{ destroyed: false }],
+    'the owed image drawn aside, left unshown',
+  )
   regime(rt, false)
   assert.deepEqual(tick(4, true), [])
-  assert.deepEqual(asides, [{ destroyed: true }], 'let go once frames hold their submits no more')
+  assert.deepEqual(
+    settled(rt, asides),
+    [{ destroyed: true }],
+    'let go once frames hold their submits no more',
+  )
 })
 
 test('a capture of the image while a frame holds its submit reads that frame’s image, never the last one read', async () => {
