@@ -107,8 +107,8 @@ test('shoved back against a wall, it slides down it to sit: its back on the wall
 })
 
 /** A kick across its right shin, N·s, and the flesh it is asked to stand, MPa: its knee tears
- *  (`ragdollBehaviourActsMediaTear.test.ts`). */
-const KICK = 45
+ *  (`ragdollBehaviourActsMediaTear.test.ts`, which measured it). */
+const KICK = 90
 const FLESH = 0.05
 
 test('sat against the wall, a calf torn off, it sits on by the leg it has, every part where a body can be', async () => {
