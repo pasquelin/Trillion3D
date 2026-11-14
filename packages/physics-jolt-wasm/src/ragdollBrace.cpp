@@ -161,21 +161,27 @@ uint32_t handsDown(const Rig &rig, Vec3 up) {
 
 /// The legs of `rig` that bear it, a bit a leg: those whose sole stands on the ground (`standsOn`),
 /// none when across up its centre of mass lies past the hull of their ends by more than they are
-/// thick — still there, what bears it is not its feet.
+/// thick — still there, what bears it is not its feet. Past the hull of every sole's ends, it is
+/// past that of those standing: toppled or lying, no cast asks which stand.
 uint32_t feetBearing(const Rig &rig, Vec3 up) {
-  Polygon soles;
+  auto past = [&](uint32_t legs) {
+    Polygon soles;
+    for (int s = 0; s < 2; ++s) {
+      const Leg &leg = rig.reflexes.legs[s];
+      if (leg.calf < 0 || !(legs & (1u << s))) continue;
+      const RagdollPartState &sole = rig.parts[soleOf(leg)];
+      for (Vec3 end : {sole.endA, sole.endB}) soles.at[soles.n++] = flat(nowAt(sole, end), up);
+      soles.pad = std::max(soles.pad, sole.radius);
+    }
+    hullOf(soles, up);
+    Vec3 nearest;
+    return outside(soles, flat(rig.reflexes.own, up), up, nearest) > soles.pad;
+  };
+  if (past(3u)) return 0;
   uint32_t standing = 0;
-  for (int s = 0; s < 2; ++s) {
-    const Leg &leg = rig.reflexes.legs[s];
-    if (leg.calf < 0 || !standsOn(rig, leg, up)) continue;
-    standing |= 1u << s;
-    const RagdollPartState &sole = rig.parts[soleOf(leg)];
-    for (Vec3 end : {sole.endA, sole.endB}) soles.at[soles.n++] = flat(nowAt(sole, end), up);
-    soles.pad = std::max(soles.pad, sole.radius);
-  }
-  hullOf(soles, up);
-  Vec3 nearest;
-  return outside(soles, flat(rig.reflexes.own, up), up, nearest) > soles.pad ? 0 : standing;
+  for (int s = 0; s < 2; ++s)
+    if (rig.reflexes.legs[s].calf >= 0 && standsOn(rig, rig.reflexes.legs[s], up)) standing |= 1u << s;
+  return past(standing) ? 0 : standing;
 }
 
 /// The falling arms, the chest's impact predicted at this step: out for it, about the head when it
