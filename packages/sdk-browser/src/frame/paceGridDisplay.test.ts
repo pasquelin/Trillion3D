@@ -73,7 +73,8 @@ async function changeRow(change: Change, cost: number, lead: number) {
     gpu: () => cost,
     lead: () => lead,
   })
-  const j = judge(shots, vsyncs, from, end),
+  // A browser that gives every other refresh: the page's refresh is two of the display's.
+  const j = judge(shots, vsyncs, from, end, change.events.cap?.every),
     breaks = broken(j, change.rate, cost)
   if (j.turns > 0) breaks.push('f cycles')
   if (judge(shots, vsyncs, 0, end).unmeasured > 0) breaks.push('f unmeasured before')
