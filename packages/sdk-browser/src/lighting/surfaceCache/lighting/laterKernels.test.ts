@@ -10,6 +10,7 @@ import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import { createSurfaceLighting, encodeLighting } from './surfaceLighting.ts'
+import { fixedKernels, stochasticKernels } from './kernels.ts'
 import { lightingSettings } from './params.fixture.ts'
 
 const LIMITS = {
@@ -79,4 +80,18 @@ test('a lighting whose memory the budget refused asks no later program: it runs 
   const { outcome, asked } = firstImage(lightingSettings, { refused: true })
   assert.equal(outcome, 'none')
   assert.equal(asked('shadow through the global field'), false)
+})
+
+test('an image finds its programs made as one record: asked at each image, it allocates nothing', () => {
+  const device = fakeDevice({ limits: LIMITS }).device as unknown as GPUDevice
+  const fixed = fixedKernels(device, 'grey', WORD_LIGHT_FORMAT)
+  assert.equal(fixedKernels(device, 'grey', WORD_LIGHT_FORMAT), fixed)
+  assert.notEqual(
+    fixedKernels(device, 'colour', WORD_LIGHT_FORMAT),
+    fixed,
+    'one a format of the masks',
+  )
+  const stochastic = stochasticKernels(device, 'grey', WORD_LIGHT_FORMAT)
+  assert.equal(stochasticKernels(device, 'grey', WORD_LIGHT_FORMAT), stochastic)
+  assert.ok(stochastic.generate, 'the samples’ generation among them')
 })
