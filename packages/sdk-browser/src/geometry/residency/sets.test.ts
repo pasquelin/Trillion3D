@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { check, frame, keysOf, queueOf, scene } from './sets.fixture.ts'
+import { check, frame, keysOf, queueOf, rec, scene, world } from './sets.fixture.ts'
+import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 test('the incremental sets answer what the whole-set version answered, image after image', () => {
@@ -128,5 +129,28 @@ test('a take refused leaves the wanted records and their packed pages as they we
       [2, 6],
       [2, 6],
     ],
+  )
+})
+
+test('a compaction of the ranks has the wanted list name each page at its new packed rank, one let go dropped', () => {
+  const held = world(['a', 'b', 'c', 'd'].map((url) => rec(url, 0)))
+  const { sets, tracking, packed } = held
+  frame(held, [0, 1, 2, 3])
+  const words = () => Array.from(sets.wantedPacked.ints.view.subarray(0, sets.wantedPacked.count))
+  assert.deepEqual(
+    words(),
+    tracking.wantedPages.map((page) => packed.indexOf(page)),
+  )
+  // The second page's root let go: the pages after it take the ranks before theirs.
+  sets.renumber(renumberingOf(4, (old) => old !== 1))
+  const stays = [packed[0], packed[2], packed[3]]
+  assert.deepEqual(
+    words(),
+    tracking.wantedPages.map((page) => stays.indexOf(page)),
+  )
+  assert.deepEqual(
+    keysOf(tracking.wanted),
+    new Set(stays.map(tracking.keyOf)),
+    'the one let go dropped',
   )
 })
