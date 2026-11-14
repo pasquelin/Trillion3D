@@ -49,14 +49,7 @@ export function createVertexPool(
   grown?: (capacity: number) => void,
   secondUv = false,
 ) {
-  const size = Math.max(1, capacity)
-  const floats = poolFloats(size, tailFloats, coloured, secondUv)
-  if (!poolFits(floats, device.limits)) throw new Error('GEOMETRY_POOL_DEVICE_LIMIT')
-  const stores = createPoolStores(device, floats)
-  const p: Pool = {
-    ...{ device, coloured, secondUv, tailFloats, grown, blocks },
-    ...{ spans: createSpanAllocator(), size, floats, stores },
-  }
+  const p = openPool(device, capacity, coloured, blocks, tailFloats, grown, secondUv)
   return joined({
     /** The positions, then the deformation block. */
     get concatPos() {
@@ -102,6 +95,28 @@ export function createVertexPool(
      *  (`releaseBlock`). */
     release: (attributes: Geometry['attributes']) => releaseBlock(p, attributes),
   })
+}
+
+/** What the pool keeps on `device`: room for `capacity` vertices, one at least, laid out by the
+ *  open's rule (`poolFloats`), and its stores made; an error past the device's limits
+ *  (`poolFits`). */
+function openPool(
+  device: GPUDevice,
+  capacity: number,
+  coloured: boolean,
+  blocks: GeometryBlocks,
+  tailFloats: number,
+  grown: ((capacity: number) => void) | undefined,
+  secondUv: boolean,
+): Pool {
+  const size = Math.max(1, capacity)
+  const floats = poolFloats(size, tailFloats, coloured, secondUv)
+  if (!poolFits(floats, device.limits)) throw new Error('GEOMETRY_POOL_DEVICE_LIMIT')
+  const stores = createPoolStores(device, floats)
+  return {
+    ...{ device, coloured, secondUv, tailFloats, grown, blocks },
+    ...{ spans: createSpanAllocator(), size, floats, stores },
+  }
 }
 
 /** Places each geometry of `sourced`, dynamic or not, and uploads the buffers whole. */

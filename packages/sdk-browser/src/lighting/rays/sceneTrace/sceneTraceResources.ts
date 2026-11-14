@@ -409,6 +409,24 @@ function placementRecords(
   return worldRanks
 }
 
+/** The records of `roots` (`placementRecords`) written into `table` from `record` at `at.placementWord`, and the ranks of the
+ *  world DAG's placements at `at.worldWord`. Returns how many those are. */
+function writePlacementRecords(
+  device: GPUDevice,
+  file: RayTracing,
+  table: GPUBuffer,
+  shape: TableShape,
+  at: { readonly placementWord: number; readonly worldWord: number },
+  roots: readonly TracedRoot[],
+  record: Uint32Array<ArrayBuffer>,
+) {
+  const worldRanks = placementRecords(file, shape, roots, record)
+  device.queue.writeBuffer(table, at.placementWord * 4, record)
+  if (worldRanks.length > 0)
+    device.queue.writeBuffer(table, at.worldWord * 4, new Uint32Array(worldRanks))
+  return worldRanks.length
+}
+
 /** What the any-hit test and the path tracer read beside each placement, written into `table` from the words `at` names: the
  *  material words of the placements and of the HLOD actors (`file.actorRanks`), and the placements' copy words where the table
  *  holds them; with the revision of what they wrote, a number no other table has had, taken again when a word of them changes or
@@ -501,10 +519,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       synced = roots.length
       if (scratch.length < synced) scratch = new Uint32Array(synced)
       const record = scratch.subarray(0, synced).fill(NO_INDEX)
-      const worldRanks = placementRecords(file, shape, roots, record)
-      device.queue.writeBuffer(table, placementWord * 4, record)
-      worlds = worldRanks.length
-      if (worlds > 0) device.queue.writeBuffer(table, worldWord * 4, new Uint32Array(worldRanks))
+      worlds = writePlacementRecords(device, file, table, shape, words, roots, record)
     },
   }
 }

@@ -8,6 +8,7 @@ import { writeSoftSource, type SoftSource } from './softSource.ts'
 import {
   appendRecords,
   deformationRecords,
+  rebindRecord,
   renumberRecords,
   restRecord,
   type Records,
@@ -246,10 +247,7 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
      *  others', the block grown by `resized` when it is full. Returns the first one's rank. */
     append: (entries: readonly (Deformed | null)[]) => appendRecords(r, entries),
     /** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
-    rebind(i: number, world: MatrixElements) {
-      const entry = r.placed[i]
-      if (entry) entry.world = world
-    },
+    rebind: (i: number, world: MatrixElements) => rebindRecord(r, i, world),
     /** Placement `i`'s record walked by no frame while `resting`, written cold once walked again
      *  (`restRecord`). */
     rest: (i: number, resting: boolean) => restRecord(r, i, resting),
