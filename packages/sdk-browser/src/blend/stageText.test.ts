@@ -42,16 +42,19 @@ function water() {
 /** Develop's digests of the same texts, printed there; the front stage's, the object shadow's and the
  *  radiance mark's retaken when the vertex stage they share came to carry the item's rank in its fourth
  *  flat word (`ITEM_WORD`, 13951859de), the layers' motion stage reading its item's motion at it. Every
- *  one but the graphs' blocks to retake (#1598) when the view gained the view of the lit image
- *  (`BlendView.lightView`) and every lit layer — the blend's, the transmissive stages', the water's —
- *  came to show that view's term in place of its light (`litViewWgsl.ts`). */
+ *  one but the graphs' blocks retaken (#1598) at the digests the head that merged develop printed —
+ *  develop's own changes (55fc919389) beside the branch's: the layers' motion a vertex stage of its own
+ *  (`vsMoved`, 076b5b2617), and the view gained the view of the lit image (`BlendView.lightView`) and every
+ *  lit layer — the blend's, the transmissive stages', the water's — came to show that view's term in place of
+ *  its light (`litViewWgsl.ts`, dda6d53e9f). The water's to retake once more: its reflectance written as the
+ *  bytes of an integer target (`waterSpecularBytes`). */
 const DEVELOP = {
-  module: '8cf5f814f6d9b3616c0a3792596694e4a488f7e20c51d5e4cfca4deeb0467380',
-  front: '42831236c1c4fb026b2465fa124e12dba39efbd7edb17b0855928770010d2ac7',
-  objectShadow: '39afbaa3ba785af0075d41c62833611079cc065d8b517c7f50f5da7660396756',
-  radianceMark: '1fa514805c5859942d14392f6b9572e6b777f0e8bf3340f08eebc82d6074cf17',
-  transmission: 'cbcbac7cfc7638ea80f3c073db50e362d16a321f49c466294946f4a8ef6c6d30',
-  water: 'ce6f430e6f060e15c18596ff13adea6c22745a8325f5f8767ff7d8adf8b08270',
+  module: '3d8addf82875c29c1edad7f5bbb485b913dce4833d6f809a0daaf3ebc461c8b4',
+  front: 'eb950533575e64eee1fb919b0ee6a3458b1cb8a841dae839d5caa36efa589f70',
+  objectShadow: 'b2d4197aa28747c09e0747e87d0e3a9d3ee95365f306966baa373fabf1a9d4e7',
+  radianceMark: 'c4cf88b28dec1945a4f14c62648d88a8d9b081ac0398f37ab5c8a95d9901fe4e',
+  transmission: 'e48c4a0b2c717db0efd2ca3dbd5e7d6a0f1c9274c75e2c25c016aec5461af2b8',
+  water: '36623543ac3c50a0df0a0458a7211c5066a5cc874545030dffed622f2a18d6fb',
   graphBlocks: '9abf3a06a815279b3c0d93dfa70089148b984621494d9d174267a560e1a77b1c',
 }
 
