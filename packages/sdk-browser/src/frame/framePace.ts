@@ -22,6 +22,7 @@ import {
   better,
   choose,
   delayOf,
+  EARLIER_GAIN,
   FRAME_MARGIN_MS,
   holds,
   stay,
@@ -376,7 +377,7 @@ function comingOf(p: FramePace, now: number, period: number) {
  *   now and then (`framePaceLaw.ts` `chained`): the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
  *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own. Where
- *   it is no better (`better`: under `EARLIER_GAIN` more images), a refresh of latency its
+ *   it shows under `EARLIER_GAIN` more images, a refresh of latency its
  *   only gain, once the costs read neither a rise nor a fall for the sample time (`still`): a cost
  *   that drifts through such an edge and back would turn twice for no image — 25 ms behind 2 ms of
  *   script at 60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough,
@@ -400,7 +401,7 @@ function turned(
   raise(reading, noise, false, moved)
   const vsync = vsyncOf(p, period),
     to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit, vsync))
-  if (!(to < delay) || (!still && !better(fit, p))) return delay
+  if (!(to < delay) || (!still && !(fit.spacing * EARLIER_GAIN <= p.spacing))) return delay
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 
