@@ -5,7 +5,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
  * from the difference of its stored depth and the receiver's taken before the transition scale (a cascade's is about a million, at which a product of each depth
  * would round to a quarter), the 5 by 5 window's filter over the 36
  * visibilities a kernel fetched (row by row), the blur's correction, a cascade's weight, the transition scale of a receiver, a sun's fade-out to the light unshadowed
- * from the depth `fadeout.x` over `1 / fadeout.y` (`shadowFadeout`, none at 0); the sharpening a light asks
+ * from the depth `fadeout.x` over `1 / fadeout.y` (`shadowFadeoutOf`, none at 0); the sharpening a light asks
  * of its filtered visibility (`SceneLight.shadowSharpen`): its distance from one half stretched by `1 + 7 · sharpen`, the penumbra eight times narrower at 1,
  * the visibility left as it is at 0; and the two in the reference's order (`classicShaped`): sharpened, then squared by the blur's correction
  * (`ShadowProjectionPixelShader.usf`: the sharpen, then `ApplyPCFOverBlurCorrection`), before a cascade's blend and the fade-out.
