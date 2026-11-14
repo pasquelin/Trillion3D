@@ -86,6 +86,9 @@ function compactionApi(
         grownByCopy(device, outgrownBuffers)
       } else writeRows(device, table, state, false)
     },
+    /** Every row written again from the table's into the buffers held: a compaction of the
+     *  session's ranks moved them (`TransparentTable.renumber`). */
+    rewrite: () => writeRows(device, table, state, true),
     /** Uploads the spans the last residency change rewrote, and nothing else. */
     uploadSpans(first: number, count: number) {
       device.queue.writeBuffer(

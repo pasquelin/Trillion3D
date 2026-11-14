@@ -9,6 +9,7 @@ import { applyHashed } from './hashedDifference.ts'
 import { applyMerged, isIncreasing } from './mergedDifference.ts'
 import type { RankList } from './copyRanks.ts'
 import { heapInts, type Ints } from '../../../wasm/arenaInts.ts'
+import { renumberRanks, type Renumbering } from '../../../placement/ranks/rankMap.ts'
 
 /**
  * Published difference, and what can be asked of it.
@@ -56,6 +57,14 @@ export type CutDelta = JoinedObject & {
   /** The held list and its spare given back — an arena's room —: a view's difference, when the
    *  view goes. */
   release(): void
+  /**
+   * The difference follows a compaction of the packed ranks (`../../../placement/ranks/rankMap.ts`),
+   * between two images: the held ids and their records, the marks, the raw sequence and the last
+   * entries and exits at their new ranks, in place, those `r` lets go dropped — renumbered, never
+   * reset: the next cut naming the same pages at their new ranks is held, nothing leaves or enters.
+   * The ids it drops leave no reader told: a holder lets them leave first (`publicationRanks.ts`).
+   */
+  renumber(r: Renumbering): void
 }
 
 /** What a reader of a difference walks: the ids that entered and left, and membership. */
@@ -145,6 +154,7 @@ export function createCutDelta(
       delta.held.release()
       delta.spare.release()
     },
+    renumber: (r: Renumbering) => renumberDelta(delta, r),
   })
   return delta
 }
@@ -184,6 +194,21 @@ function growFor(delta: HeldDelta, count: number) {
   delta.spare.fit(count)
   if (delta.entered.length < count) delta.entered = resized(delta.entered, count)
   if (delta.exited.length < delta.count) delta.exited = resized(delta.exited, delta.count)
+}
+
+/** `delta` at the packed ranks `r` gives (`CutDelta.renumber`): the order kept, an increasing list
+ *  stays one; every held id keeps its mark, the epoch. Its layout stays the one its records were
+ *  read from: the next difference, on the layout the compaction posts, is hashed. */
+function renumberDelta(delta: HeldDelta, r: Renumbering) {
+  const ids = delta.ids
+  delta.count = renumberRanks(ids, r, delta.count, delta.pages)
+  delta.mark.clear()
+  for (let k = 0; k < delta.count; k++) delta.mark.set(ids[k], delta.epoch)
+  if (delta.publishedCount > 0)
+    delta.publishedCount = renumberRanks(delta.published, r, delta.publishedCount)
+  delta.enteredCount = renumberRanks(delta.entered, r, delta.enteredCount)
+  delta.exitedCount = renumberRanks(delta.exited, r, delta.exitedCount)
+  if (delta.ranks) delta.ranks.count = delta.count
 }
 
 /** Held shown list: no difference is published, and the list is already the one it describes. */

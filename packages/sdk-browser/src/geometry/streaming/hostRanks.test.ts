@@ -109,3 +109,14 @@ test('a moved frame makes no typed array: its lists grown to the longest pass, t
   }
   kernel.release()
 })
+
+test('a compaction of the packed pages lays the tables by page out whole: each names its page’s rank', () => {
+  const records = [{ requestIndex: 0 }, { requestIndex: 1 }, { requestIndex: 2 }]
+  const ranks = kernelRanks(URLS.length, records, [], URLS)
+  assert.deepEqual(ranks.frame({ shown: [], cut: [1] }).held, [1])
+  // The first page let go: the others take the first packed ranks.
+  records.splice(0, 1)
+  ranks.delta.layOut(true)
+  assert.deepEqual(ranks.frame({ shown: [], cut: [0] }).held, [1], 'the page first now is rank 1’s')
+  ranks.release()
+})
