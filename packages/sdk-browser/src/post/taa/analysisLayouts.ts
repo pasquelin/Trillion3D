@@ -142,9 +142,11 @@ const measureLayouts = (layoutOf: LayoutOf, measure: GPUTextureFormat) => ({
  *  image's shading history and the resurrected frame's, which it brings to this image through the
  *  bilinear sampler, with the flicker history and the flicker luma the flicker measure reads, and
  *  the nearest sampler its grid's gathers read through (`analysisGridWgsl.ts`), the layers' motion
- *  and the distortion's offsets its histories follow as the reprojection does (`followedVector`); the
- *  shading history, the flicker history, the rejection and the reprojection field's layers it
- *  writes — four storage textures. */
+ *  and the distortion's offsets its histories follow as the reprojection does (`followedVector`), the
+ *  last image's colour history it loads where a still quad's texels sampled (`phaseColorAt`) —
+ *  fifteen sampled textures, of the sixteen WebGPU guarantees a stage —; the shading history, the
+ *  flicker history, the rejection and the reprojection field's layers it writes — four storage
+ *  textures. */
 const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(REJECT_SHADING_BINDINGS.view),
   computeTextureEntry(REJECT_SHADING_BINDINGS.current, 'unfilterable-float'),
@@ -167,6 +169,7 @@ const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.flickerOut, FLICKER_FORMAT),
   computeTextureEntry(REJECT_SHADING_BINDINGS.layerMotion, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.distortion, 'float'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.colorHistory, 'unfilterable-float'),
 ]
 
 /** The layout of the spatial anti-aliaser's dispatch: the LDR luma in its form `luma`, the

@@ -111,8 +111,9 @@ cubic gives. Three things follow:
 At half the display's side the jitter's 37 phases reach a display pixel with about a quarter of a
 sample an image, ten a cycle: a history of sixteen spans under two cycles, so a still pixel's colour
 follows the cycle, each well aligned image moving it by up to a sixteenth of the contrast it meets —
-a wire's against the sky, a mullion's against the glass. That is the shimmer of thin edges at a
-still view: the history update's, not the lighting's.
+a wire's against the sky, a mullion's against the glass. That is one shimmer of thin edges at a
+still view, the history update's, not the lighting's; the other, the shading rejection's cut of
+detail under a render texel, is under "A still quad's history".
 
 On an image where something moves (`TaaView.layers.z`; a still image's view is held once its history
 is whole, `taaConverged`), a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
@@ -275,7 +276,8 @@ In order:
    reprojection of the resurrected pixels: each render texel of a resurrected quad, at its own
    depth.
 
-It binds four storage textures. The spatial anti-aliaser browses a render texel whose history is
+It binds four storage textures and fifteen sampled ones, of the sixteen WebGPU guarantees a stage.
+The spatial anti-aliaser browses a render texel whose history is
 rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas
 (`aaAskedWgsl`), on the render texels whatever the grid's step.
 
@@ -305,6 +307,45 @@ does not change, the history is never rejected, and it fills:
   its store rounds is never rejected in either precision, and a change is rejected alike, but where
   it stands right at the clamp's edge (`rejectionPrecision.test.ts` runs both at their own
   precisions).
+
+### A still quad's history
+
+The shading history is, at a still view, the image's mean over the jitter's cycle on the grid. Where
+the scene holds detail under a render texel — a façade's mullions at half the display's side, a
+wire —, a phase's samples meet it or miss it, and the image differs from that mean however still the
+view. Where that moves a texel's whole 3×3 alike, a regular pattern's moiré, the input's box cannot
+hold the mean: the history is rejected, and the history update clamps the pixels it gathered at the
+display's resolution to that phase's five samples, takes the image at least at the rejection's share
+and through the coarse kernel. The detail is cut and grown back image after image, with the jitter's
+period: a still view's shimmer the native resolution does not show.
+
+So where a quad stands still (`standsStill`) the rejection compares the image as composed against the
+colour history at the points its texels sampled this image (`phaseColorAt`): each sample's point, its
+texel's centre less the jitter as the history update places it, falls in a pixel of the last image's
+history, loaded as it is and pooled as the image's colour is. A phase meets there what the earlier
+samples of those places left, so only detail under a history pixel differs, as at the native
+resolution. The rest of the rejection is the same; the shading history is kept as before
+(`keptGuide`), and a quad that does not stand still is measured against it as before, bit for bit
+where no texel of its neighbourhood stands still.
+
+- A quad stands still where the history describes something (`view.params.x`), its texels restart
+  nothing and hold no pixel animation, the vector its history follows slides it under `STILL_SLIDE`
+  history pixels an image with no layer's motion apart from it, and the layers over it, where some
+  cover it, stand with it: every motion is none on a still image (`TaaView.layers.z`); on another,
+  only where their own motion was drawn (`view.layers.x`) and is known (`layerMotionAt`). A layer
+  whose motion is not known, a particle, may move over a still scene: its quads keep the shading
+  history.
+- The image is compared as composed, its layers sharp, since the colour history gathered it so:
+  glass and the reflections it carries are compared like with like.
+- The colour history's own rounding (`HistoryFormats.color`: stochastic, unbiased, five or six bits
+  of mantissa in the 11-11-10 floats) is not widened for: the pooling, the 3×3 blur and the median
+  average it under the display's step the clamp is widened by.
+- It costs one load a render texel of a still quad, from the frame the history update reads.
+
+`stillPhase.test.ts`: the read is the image's own pooled colour wherever the history holds the scene,
+at every phase, both steps, past the odd edge; a façade's mullions half a render texel wide are
+rejected against the shading history at every phase of the cycle and against the colour history at
+none.
 
 ## Resurrection
 
