@@ -125,17 +125,18 @@ function coarsestMipNeeded(
   return vsmLocalMipLevel(shadowFootprint, levelBias, pressureBias, 0, mipMode)
 }
 
-/** The finest mip level any of `views` needs of the light, conservatively. */
+/** The finest mip level any of `views` needs of the light being set up, conservatively: its range
+ *  the one its shape words hold (`writeLocalShape`), its projection's scale the scratch's, its bias
+ *  its maps' (`mapFields`) — no double handed in, as a call the optimiser leaves in place boxes it. */
 function finestMipNeeded(
   views: readonly VsmLocalViewData[],
   origin: ArrayLike<number>,
-  radius: number,
-  projectionScale: number,
-  levelBias: number,
   cache: VsmCacheManager,
   mipMode: number,
 ) {
-  const footprintPerDistance = Math.fround(Math.fround(projectionScale) * VSM_LEVEL0_TEXELS)
+  const radius = shape[LOCAL_SHAPE_AT.range],
+    levelBias = mapFields.levelBias
+  const footprintPerDistance = Math.fround(Math.fround(viewToClip[0]) * VSM_LEVEL0_TEXELS)
   let finestMip = VSM_MIPS
   for (let k = 0; k < views.length; k++) {
     const needed = coarsestMipNeeded(
@@ -254,7 +255,6 @@ export function addVsmLocalLightShadow(
   views: readonly VsmLocalViewData[],
   maps: VsmMapSettings = VSM_DEFAULT_MAPS,
 ): VsmLocalLightSetup {
-  const radius = light.range
   const origin = light.position
   for (let k = 0; k < 3; k++) preShadow[k] = -origin[k]
   localProjection(light)
@@ -272,16 +272,8 @@ export function addVsmLocalLightShadow(
   const mobility = light.movable
     ? vsmMobilityAt(move, frame, shadows.shadowLightActiveFrameCount)
     : 0
-  const localLevelBias = vsmLocalBias(shadows, mobility, VSM_LIGHT_SHADOW.levelBias)
-  const needed = finestMipNeeded(
-    views,
-    origin,
-    radius,
-    viewToClip[0],
-    localLevelBias,
-    cache,
-    shadows.shadowMarkPixelPagesMipModeLocal,
-  )
+  mapFields.levelBias = vsmLocalBias(shadows, mobility, VSM_LIGHT_SHADOW.levelBias)
+  const needed = finestMipNeeded(views, origin, cache, shadows.shadowMarkPixelPagesMipModeLocal)
   const distant = vsmDistantOf(shadows.shadowDistantLightMode, needed)
   const finestMip = distant ? VSM_MIPS - 1 : needed
   // Drawn uncached each frame: with the cache off, or as `shadowForceInvalidateLocal` names the light
@@ -294,11 +286,9 @@ export function addVsmLocalLightShadow(
     uncached,
     shadows.shadowUseReceiverMaskLocal,
   )
-  const flags = localFlags(cacheEntry, shadows.shadowMarkCoarsePagesLocal, distant)
-  cacheEntry.noteRecord(localLevelBias, flags, cache.frameStamp)
-  mapFields.radius = radius
-  mapFields.levelBias = localLevelBias
-  mapFields.flags = flags
+  mapFields.flags = localFlags(cacheEntry, shadows.shadowMarkCoarsePagesLocal, distant)
+  cacheEntry.noteRecord(mapFields, cache.frameStamp)
+  mapFields.radius = light.range
   mapFields.finestMip = finestMip
   writeMapRecords(cacheEntry, light, mapFields)
 
