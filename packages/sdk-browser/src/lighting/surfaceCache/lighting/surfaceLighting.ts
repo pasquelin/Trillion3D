@@ -269,44 +269,6 @@ export function settleImages(settings: SurfaceCacheSettings) {
   return ceilDiv(cycle * blend, settings.surfaceCacheLightingUpdateSpeed)
 }
 
-/** The lighting's kernels for `shape` and `format`, made — compiling from then on —: those of the
- *  shape made again where it moved (`state.shaped`), and the fixed ones, which it returns. */
-function kernelsFor(
-  state: SurfaceLightingState,
-  device: GPUDevice,
-  shape: LightingShape,
-  format: AtlasFormat,
-) {
-  const { shaped } = state
-  if (
-    !shaped ||
-    shaped.maxLights !== shape.maxLights ||
-    shaped.compressed !== shape.compressed ||
-    shaped.light !== shape.light
-  )
-    state.shaped = shapedKernels(device, shape.maxLights, shape.compressed, shape.light)
-  return fixedKernels(device, format, shape.light)
-}
-
-/**
- * The lighting's kernels for the cache's `atlases`, asked as the atlases are made (`../frame.ts`,
- * `ensureGpu`), beside the capture's: they compile while the capture's do, and the first pages
- * captured are lit at the image that captured them — where the lighting's first image asked them,
- * once the capture's had landed, a whole compile more before the cards had any light. Once an
- * atlas: a shape that moves after is followed by the lighting's own image (`prepared`).
- */
-export function askLightingKernels(
-  owner: { lighting?: SurfaceLightingState },
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  settings: SurfaceCacheSettings,
-  atlases: SurfaceAtlases,
-) {
-  const state = (owner.lighting ??= createSurfaceLighting())
-  const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light)
-  kernelsFor(state, device, shape, lightFunctionFormatOf(rt))
-}
-
 /** What the lighting is made of for this image, or why it is not: the resources and the kernels, compiled. */
 function prepared(
   state: SurfaceLightingState,
@@ -319,7 +281,15 @@ function prepared(
   if (made.resources !== state.resources) state.historyLost = true
   state.resources = made.resources
   if (!state.resources) return undefined
-  const fixed = kernelsFor(state, device, shape, format)
+  const { shaped } = state
+  if (
+    !shaped ||
+    shaped.maxLights !== shape.maxLights ||
+    shaped.compressed !== shape.compressed ||
+    shaped.light !== shape.light
+  )
+    state.shaped = shapedKernels(device, shape.maxLights, shape.compressed, shape.light)
+  const fixed = fixedKernels(device, format, shape.light)
   const ready = state.shaped!.cull.ready && state.shaped!.combine.ready
   return ready && Object.values(fixed).every((kernel) => kernel.ready)
     ? {
