@@ -206,7 +206,8 @@ void measureParts(Rig &rig) {
   float mass = r.mass, weight = rig.carried.empty() ? 0.0f : world().system->GetGravity().Length() * world().fixedStep;
   Vec3 up = rig.carried.empty() ? Vec3::sZero() : upward();
   for (size_t k = 0; k < rig.carried.size(); ++k) {
-    const Carried &carried = rig.carried[k];
+    Carried &carried = rig.carried[k];
+    carried.load = 0;
     bool again = false;
     for (size_t j = 0; j < k; ++j) again = again || rig.carried[j].body == carried.body;
     // On a part torn off, what it holds went with it (`ragdollTear.cpp`).
@@ -215,10 +216,11 @@ void measureParts(Rig &rig) {
     if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) continue;
     const Rig *other = carried.rig != NO_RIG ? rigAt(carried.rig) : nullptr;
     float whole = other ? other->reflexes.mass : 1 / lock.GetBody().GetMotionPropertiesUnchecked()->GetInverseMass();
-    float load = carriedLoad(rig, carried.body, whole, up, weight);
-    sum += Vec3(lock.GetBody().GetCenterOfMassPosition()) * load;
-    momentum += lock.GetBody().GetLinearVelocity() * load;
-    mass += load;
+    carried.load = carriedLoad(rig, carried.body, whole, up, weight);
+    carried.at = Vec3(lock.GetBody().GetCenterOfMassPosition());
+    sum += carried.at * carried.load;
+    momentum += lock.GetBody().GetLinearVelocity() * carried.load;
+    mass += carried.load;
   }
   r.loaded = mass;
   if (mass > r.mass) {
@@ -438,6 +440,8 @@ void reflexControl(Rig &rig, float dt) {
   // Its aims let go of, a part the animation moves goes back onto its target, then stops there.
   if (r.aimedLast && !rig.aimed) rig.moving = std::max(rig.moving, 2u);
   if (acting) actsEnd(rig, dt);
+  // On its feet, what it carries weighs on its trunk as on its arms (`bearOnTrunk`).
+  if (r.phase == Phase::Standing && !r.acts.floats && !rig.carried.empty()) bearOnTrunk(rig, upward());
   yieldHits(rig, dt);
 }
 
