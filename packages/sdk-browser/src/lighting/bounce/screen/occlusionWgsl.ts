@@ -172,9 +172,9 @@ fn spOccludedSectors(at:vec2f,P:vec3f,V:vec3f,thickness:f32,direction:f32,angle:
 )
 
 /**
- * THE STOCHASTIC HEMISPHERE (\`spStochasticAo\`), the occlusion without a horizon search: \`SP_RAYS\` rays from the pixel's point, cosine distributed over its hemisphere by the pixel's blue noise
- * (the polar map of the unit square, `sampleCosineHemisphere`), each cast over the furthest depth in four steps from the pyramid's first level (\`ssCast\`, a rough surface of 0.2, stopping at the first sample behind a
- * surface, the step offset the noise of the ray less 0.9) for at most two tiles of pixels of the image's width at the pixel's depth; a ray that meets a surface is blocked. The amount is the share of
+ * THE STOCHASTIC HEMISPHERE (\`spStochasticAo\`), the occlusion without a horizon search: \`SP_RAYS\` rays from the pixel's point, cosine distributed over its hemisphere by the texel's blue noise
+ * (\`cell\`'s, as the horizon search's; the polar map of the unit square, `sampleCosineHemisphere`), each cast over the furthest depth in four steps from the pyramid's first level (\`ssCast\`, a rough surface of 0.2, stopping at the first sample behind a
+ * surface, the step offset the texel's noise of the ray less 0.9) for at most two tiles of pixels of the image's width at the pixel's depth; a ray that meets a surface is blocked. The amount is the share of
  * the rays left open, the direction of the open sky their mean, as long as the amount (\`xyz\`, the amount in \`w\`).
  */
 const SP_STOCHASTIC_AO = (shape: OcclusionShape) =>
@@ -189,15 +189,15 @@ const SP_STOCHASTIC_AO = (shape: OcclusionShape) =>
       screenTraceDepthThresholdScale,
     ],
     `const SP_RAYS:u32=${shape.rays}u;
-fn spStochasticAo(pixel:vec2u,s:SpSurface)->vec4f{
+fn spStochasticAo(pixel:vec2u,cell:vec2u,s:SpSurface)->vec4f{
  let frame=frameAround(s.N);
  let slope=${wgslF32(shape.slope)}*screenTraceDepthThresholdScale(textureLoad(sceneFlags,vec2i(pixel),0).r,sp.trace.x)*4.0*sp.projection.x;
  let reach=spFixedWide(s.P,2.0*f32(sp.size.z));
  var open=0.0;
  var bent=vec3f(0.0);
  for(var n=0u;n<SP_RAYS;n++){
-  let d=outOfFrame(sampleCosineHemisphere(blueNoiseVec2(pixel,sp.frames.x*SP_RAYS+n)),frame);
-  let traced=ssCast(spFixedRay(s.P,d,reach,slope),0.2,4u,interleavedGradientNoise(vec2f(pixel*vec2u(SP_RAYS,1u)+vec2u(n,0u))+vec2f(0.5),0.0)-0.9,0.0);
+  let d=outOfFrame(sampleCosineHemisphere(blueNoiseVec2(cell,sp.frames.x*SP_RAYS+n)),frame);
+  let traced=ssCast(spFixedRay(s.P,d,reach,slope),0.2,4u,interleavedGradientNoise(vec2f(cell*vec2u(SP_RAYS,1u)+vec2u(n,0u))+vec2f(0.5),0.0)-0.9,0.0);
   if(!(traced.found&&!traced.uncertain)){
    open+=1.0;
    bent+=d;
@@ -356,7 +356,7 @@ ${
  if(s.lit){
 ${
   shape.rays > 0
-    ? '  let found=spStochasticAo(pixel,s);\n  visibility=found.w;\n  bent=found.xyz;'
+    ? '  let found=spStochasticAo(pixel,id.xy,s);\n  visibility=found.w;\n  bent=found.xyz;'
     : `  let centre=vec2f(pixel)+vec2f(0.5);
   let depth=spDepthOf(s.P);
   let V=viewToEye(s.P);
@@ -364,7 +364,8 @@ ${
   let up=normalize(worldAt(centre-vec2f(0.0,1.0),s.z)-s.P);
   let across=normalize(cross(right,up));
   let back=select(across,-across,dot(across,V)<0.0);
-  let noise=blueNoiseVec2(pixel,sp.frames.x);
+  // The texel's own noise, not the pixel's it stands for: that pixel moves among its cell's four from image to image.
+  let noise=blueNoiseVec2(id.xy,sp.frames.x);
   var arcs=vec2f(0.0);
   for(var slice=0u;slice<u32(sp.occlusion.x);slice++){
    let found=spSliceArcs((f32(slice)+noise.x)/sp.occlusion.x*PI,centre,s,V,right,up,back,depth,noise);
@@ -385,9 +386,14 @@ ${
 /**
  * THE SHORT-RANGE OCCLUSION: the contact shadow the probes, a probe a tile of pixels, cannot hold. A search of the depth round
  * each pixel for the horizon the nearby surfaces make, along slices of the pixel's view: `sp.occlusion.x` of them, each a plane
- * through the eye and the pixel at an angle the noise turns (the pixel's blue noise, `blueNoiseVec2`), and in each plane, from the pixel along both
+ * through the eye and the pixel at an angle the noise turns, and in each plane, from the pixel along both
  * ways, `sp.occlusion.y` samples of the depth, at a distance that grows as the square of their rank up to two tiles of pixels
- * (`2 · tile`, a pixel further than the self-occlusion of a texel). A slice's visibility is the analytic integral of the cosine
+ * (`2 · tile`, a pixel further than the self-occlusion of a texel), offset by the noise. THE NOISE is the texel's blue noise
+ * (`blueNoiseVec2` at the texel, not at the pixel it stands for): one texel's slices and steps are one draw of a few samples, which the
+ * temporal pass averages over the texel's neighbours and its images, and the mask spreads its draws over both only where it is read
+ * at the texel. Where the occlusion is downsampled, read at the pixel each texel stands for, it was taken two pixels apart and at
+ * another of the cell's four pixels every image (`spOcclusionJitter`): neither blue across the texels nor in time, the slices and
+ * steps of a texel's three-by-three neighbourhood, and of its own images, fell as they might. A slice's visibility is the analytic integral of the cosine
  * between its two horizons (`spSliceArcs`), its projected normal's weight; the pixel's, the slices' sum over what the
  * normal's projections could have given, never under a thirtieth. The planes are the world's: the camera's right and up read as
  * the world's displacement of one pixel at the pixel's own depth, the depth along the view the linear depth. With the bent normal
