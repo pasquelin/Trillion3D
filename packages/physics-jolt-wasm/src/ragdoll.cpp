@@ -651,6 +651,11 @@ bool ragdollPaused(uint32_t index) {
   return rig && rig->mode == RAGDOLL_ASLEEP;
 }
 
+float ragdollFleshDensity(uint32_t index) {
+  const Rig *rig = rigOfSlot(index);
+  return rig ? rig->parts[size_t(rankOfSlot(*rig, index))].density : 0.0f;
+}
+
 std::vector<Rig> &allRigs() { return rigs; }
 
 namespace {
