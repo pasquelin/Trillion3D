@@ -16,7 +16,10 @@ DAG, taken as the pages carry it:
    order they were opened (the walk measures the span of every child it meets and goes to the
    nearest), and their boxes are quantised in the node's own frame, on a byte a coordinate. A tree
    whose walk would keep more than 64 nodes on its stack is split in halves instead of at the
-   cheapest cuts; one that needs more even so stops the compile (`RAY_TRACING_TREE_TOO_DEEP`).
+   cheapest cuts, and the halves are opened level by level where they need more still: every
+   internal child lies three levels under its node, so the walk keeps at most seven nodes for every
+   three levels — 42 for 2.3 million triangles, within 64 up to 3 · 2^30. One that needs more even
+   so stops the compile (`RAY_TRACING_TREE_TOO_DEEP`).
 3. **The world's trees.** The HLOD actors are meshes of their own in the world's one DAG, each cut
    at the error of its own finest clusters, not at one for the world, and written as a record of its
    own naming the HLOD cell that shows it. The directory is a tree over the actors' boxes, one entry
