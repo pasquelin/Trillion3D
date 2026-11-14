@@ -198,7 +198,7 @@ function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, ba
     }
 }
 
-/** The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
+/** @internal The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
 export function flatFaces(points: ArrayLike<number>, index: ArrayLike<number> | null): FlatFaces {
   const triangles = Math.floor((index ? index.length : points.length / 3) / 3)
   const groups = gather(points, index, triangles)

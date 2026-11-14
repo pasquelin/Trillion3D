@@ -247,7 +247,7 @@ const spSpatial = (extraAo: boolean) =>
     [spatialDeclarations(extraAo), spatialNeighbour(extraAo), spatialKernel(extraAo)].join('\n'),
   )
 
-/** The most probes of the atlas along an axis the eight texels of a workgroup's side lie in, for probes of `gather` texels a side: one
+/** @internal The most probes of the atlas along an axis the eight texels of a workgroup's side lie in, for probes of `gather` texels a side: one
  *  where the side or the gather holds the other a whole number of times, past it where a side straddles two probes (the pairs a workgroup
  *  makes, `spFillPairs`). */
 export function groupSpan(gather: number) {

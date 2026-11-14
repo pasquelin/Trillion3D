@@ -26,7 +26,7 @@ const f32Down = (value: number) => -f32Up(-value)
 const joined = new Float64Array(7)
 
 /**
- * The box of joints `0..joints` of the palette at `at` of `palette` over their rest balls `reach`,
+ * @internal The box of joints `0..joints` of the palette at `at` of `palette` over their rest balls `reach`,
  * written as `lo.xyz, hi.xyz` at `out[o..o+6]`. The balls stop at the highest joint that weighs a
  * vertex (`joint_balls`): a joint past them moves none, as `paletteReach` reads them. Returns false,
  * `out` untouched, where it bounds nothing: no ball, a palette or a ball that is not finite.

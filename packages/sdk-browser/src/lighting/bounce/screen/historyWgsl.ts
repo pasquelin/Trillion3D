@@ -24,10 +24,10 @@ fn spBentUnpack(word:u32)->vec4f{
 }`,
 )
 
-/** The bit of a pixel's frames word that sets its words aside (`spAside`), above its counts and its deviation. */
+/** @internal The bit of a pixel's frames word that sets its words aside (`spAside`), above its counts and its deviation. */
 export const SP_ASIDE = 1 << 20
 
-/** The first of the three bits of a pixel's frames word that count the images its light is still held for after the fast update last ran
+/** @internal The first of the three bits of a pixel's frames word that count the images its light is still held for after the fast update last ran
  *  (`SP_TEMPORAL`), above the mean of its occlusion's neighbourhood. */
 export const SP_HOLD_SHIFT = 29
 

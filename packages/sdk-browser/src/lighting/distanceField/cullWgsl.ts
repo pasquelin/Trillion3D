@@ -99,7 +99,7 @@ fn loadPackedClipmap(rank:u32)->PackedClipmap{
   [meshFieldWgsl(0), squaredDistanceBetweenBoxes, FLAT_INDEX_WGSL],
 )
 
-/** The cell of the culling grid and the rank of its clipmap that workgroup `group` of the tiles'
+/** @internal The cell of the culling grid and the rank of its clipmap that workgroup `group` of the tiles'
  *  dispatch takes: the grids of the pass's clipmaps, `cells` a side, one above the other along the
  *  third axis. */
 export const CELL_OF_GROUP_WGSL = wgslBlock(

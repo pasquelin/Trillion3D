@@ -321,7 +321,7 @@ const updateWeightsText = ({ p }: UpdateText) => {
  // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(reach)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The WGSL of the history's colour `c`, a `vec3f`, rounded by the draw `e` into `historyFormat`
+/** @internal The WGSL of the history's colour `c`, a `vec3f`, rounded by the draw `e` into `historyFormat`
  *  and held within the largest small float, in the precision `p`'s type: rounded and cut in 32 bits
  *  (`ditherIntoFloat`), so the store — and a 16-bit program's conversion before it — takes a value
  *  it holds as it is, and no rounding is left to the device. */
