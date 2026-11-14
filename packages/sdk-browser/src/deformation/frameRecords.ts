@@ -5,8 +5,8 @@
  */
 import { resized } from '../../../math/src/sequence/resized.ts'
 import {
+  compactHeld,
   compactList,
-  compactRuns,
   renumberRanks,
   type Renumbering,
 } from '../placement/ranks/rankMap.ts'
@@ -129,10 +129,7 @@ export function renumberRecords(r: Records, entries: Renumbering) {
   r.block.fill(0, floats, r.floats)
   r.floats = floats
   r.bases.fill(0, entries.kept, held)
-  for (const table of [r.reach, r.moving, r.dirty, r.known]) {
-    compactRuns(table, entries)
-    table.fill(0, entries.kept, held)
-  }
+  for (const table of [r.reach, r.moving, r.dirty, r.known]) compactHeld(table, entries, held)
   compactList(r.placed, entries)
   compactList(r.layouts, entries)
   compactList(r.waveHeld, entries)

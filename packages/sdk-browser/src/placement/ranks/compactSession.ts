@@ -18,8 +18,9 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { postPackedBases } from '../../geometry/selection/placements.ts'
-import { blendedPagesOf } from '../../frame/prepare/layout.ts'
+import { blendedPageCountOf } from '../../frame/prepare/layout.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
+import { partitionBy } from '../../../../math/src/select.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { forgetRowRoots } from '../update.ts'
 import { compactCatalogue } from './compactCatalogue.ts'
@@ -76,13 +77,11 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   layout.clusters.renumberPages(map.packed)
   // The lists by rank, in place, and what is derived of them.
   compactList(roots, map.roots)
-  let kept = 0
-  for (const root of setup.roots) if (!root.left) setup.roots[kept++] = root
-  setup.roots.length = kept
+  setup.roots.length = partitionBy(setup.roots, setup.roots.length, (root) => !root.left)
   forgetRowRoots(roots)
   postPackedBases(roots, layout.placement)
   layout.clusters.instances.rebuild()
-  layout.blendedPageCount = roots.reduce((total, root) => total + blendedPagesOf(root), 0)
+  layout.blendedPageCount = blendedPageCountOf(roots)
   compactCatalogue(rt)
   setup.hostRanks.layOut(true)
   followItemRanks(rt, map.items)
