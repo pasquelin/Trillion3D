@@ -200,19 +200,24 @@ test('the frame’s later build lists only the pages drawn since its first, each
     const info = [W, W, W, W | C.VSM_META_VIEW_UNCACHED, W, W | C.VSM_META_STATIC_DRAWN].map(
       (flags) => ({ flags }),
     )
-    const listed: number[] = []
+    const listed: number[] = [],
+      init = [16, 0, 1, 0, 0, 1, 1, 0],
+      args = [...init]
     const kernel = shaderRun<{ vsmSelectPyramidPages(id: number[]): void }>(
       vsmSelectPyramidWgsl(LAYOUT),
       ['vsmSelectPyramidPages'],
       {
         vsm: { poolPages: pages, hzbStaticLayer },
         ...{ vsmRasterMarks: marks, vsmPoolPageInfo: info, pyramidPages: listed },
-        ...{ pyramidArgs: [16, 0, 1, 0, 0, 1, 1, 0], pyramidParams: { fullUpdate } },
+        ...{ pyramidArgs: args, pyramidParams: { fullUpdate } },
       },
     )
     const build = (drawn: typeof first) => {
       for (const p of drawn.static) marks[pages + p] = 1
       for (const p of drawn.dynamic) marks[p] = 1
+      // Each build lists from the arguments' first words, which the engine copies in before it
+      // (`prepareVsmPyramid`): its list starts at its first entry.
+      init.forEach((word, at) => (args[at] = word))
       listed.length = 0
       for (let p = 0; p < pages; p++) kernel.vsmSelectPyramidPages([p, 0, 0])
       return [...listed]
