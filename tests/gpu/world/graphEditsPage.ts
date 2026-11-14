@@ -35,7 +35,7 @@ type Graph = ReturnType<typeof material.graph>
 
 /** A transparent surface graph of a shape of its own: a red tint times a noise of `seed`'s scale,
  *  half opaque. */
-function shaped(seed: number) {
+export function shaped(seed: number) {
   const g = material.graph('surface')
   g.output('baseColor', g.multiply(g.constant(0.9, 0.2, 0.2), g.noise({ scale: 1 + seed })))
   g.output('opacity', g.constant(0.5))
@@ -91,7 +91,7 @@ function countCompiles(device: GPUDevice) {
 }
 
 /** `world` drawn until the compiles its device was asked landed and its image settled. */
-async function settled(world: World, device: GPUDevice, image: string) {
+export async function settled(world: World, device: GPUDevice, image: string) {
   image = await changed(world, image, LOOK)
   for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
     await landing

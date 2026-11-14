@@ -21,6 +21,8 @@ import {
   settleMoving,
 } from './mobilityMoves.ts'
 import { writeRootWords } from './mobilityWrite.ts'
+import { renumberPlacements } from './mobilityRanks.ts'
+import type { Renumbering } from '../../../placement/ranks/rankMap.ts'
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
@@ -108,6 +110,8 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
     rearrive: () => rearriveAll(s),
     /** Every word is written again at the next `writeRoots`: the buffer they go to was made anew. */
     rewrite: () => void (s.wholeWords = true),
+    /** The placements take the ranks a compaction gives the roots (`renumberPlacements`). */
+    renumber: (r: Renumbering) => renumberPlacements(s, r),
     writeRoots: writeRootWords.bind(null, s),
   }
 }
@@ -130,8 +134,8 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
  * it; `cachedDynamic(rank)`, whether it is cached as dynamic: it has moved, or a deformation moves
  * its vertices (the sign of the boxes the CPU declares); `sized(rank)`, whether the poses are sized for it: none past the placements the state is sized for;
  * `count`, the placements it is sized for; `words`, one word a placement, room past them; `arrivals`, the placements that arrived and that no submitted run of the diff's state told yet, a bit each, with `hasArrivals`, `markArrivals`, `sendArrivals`, `carryArrivals` and `clearArrivals` (`mobilityArrivals.ts`); `holds`, `ensure`, `move`, `invalidate`, `follow`,
- * `moveLead`, `settle`, `touch`, `park`, `rearrive` and `writeRoots`, those of
- * `mobilityState.ts`, `mobilityMoves.ts` and `mobilityWrite.ts`.
+ * `moveLead`, `settle`, `touch`, `park`, `rearrive`, `writeRoots` and `renumber`, those of
+ * `mobilityState.ts`, `mobilityMoves.ts`, `mobilityWrite.ts` and `mobilityRanks.ts`.
  */
 export function createShadowMobility() {
   const s = createMobilityState()

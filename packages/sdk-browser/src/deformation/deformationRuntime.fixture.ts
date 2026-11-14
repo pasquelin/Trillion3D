@@ -49,6 +49,7 @@ export function deformationRuntime(
       selectionRoots,
       clusters: { placementInfo: { mark: (rank: number) => marked.push(rank) } },
       rootIndex: { revision: 0 },
+      ranksEpoch: 0,
       // What the views of a root's owner see of it (`followOffsets` writes it): the session's own list.
       viewHidden: createViewHidden(),
     },

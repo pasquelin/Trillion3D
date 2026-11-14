@@ -196,7 +196,7 @@ test('the primed pyramid stands in only while the view has none of the image bef
   const { rt } = await primed({ hizPrime: 'whenMissing', hizPrimeFarFieldOnly: false })
   assert.equal(builtOfLastImage(rt), undefined, 'a pyramid stands: nothing is primed')
   // A view without one — its first image, a resize — primes.
-  pyramidSources.delete(rt.views.active)
+  pyramidSources.release(rt.gpu)
   renderWebgpuPages(rt, camera())
   await flushWebgpuPages(rt)
   assert.ok(builtOfLastImage(rt), 'no pyramid of the image before: primed')

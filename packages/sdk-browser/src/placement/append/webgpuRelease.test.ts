@@ -29,11 +29,16 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
     const source = page.drawSource!
     releaseWebgpuPlacements(rt, source)
     assert.ok(!setup.coverUrls.has('fresh') && !setup.rootUrls.has('fresh'), 'out of the cover')
+    assert.ok(
+      !setup.bootstrap.some((rec) => rec.url === 'fresh'),
+      "out of the cover's list, which the host retains",
+    )
     assert.equal(holders(page), 0, 'its holder gone')
     assert.deepEqual(forgotten, ['fresh'], 'out of the catalogue')
     assert.ok(!setup.sourceBytes.has('fresh') && !page.array, 'its bytes let go')
     // The source the session opened with draws as before.
     assert.ok(setup.coverUrls.has(kept.url) && holders(kept) === 1)
+    assert.ok(setup.bootstrap.includes(kept), "still in the cover's list")
     assert.ok(setup.sourceBytes.has(kept.url) && kept.array)
     // Let go again, nothing moves: no holder taken twice.
     releaseWebgpuPlacements(rt, source)
@@ -126,6 +131,10 @@ test('a source whose primitive another draws lets its records go and leaves the 
     assert.ok(setup.coverUrls.has(page.url) && setup.sourceBytes.has(page.url), 'still pooled')
     assert.deepEqual(forgotten, [], 'nothing out of the catalogue')
     assert.ok(page.left && !shared.left, 'the old records alone leave')
+    assert.ok(
+      root.left && !rt.layout.selectionRoots.at(-1)!.left,
+      'its root let go for good, the one drawn not',
+    )
     const surfaces = [...census.surfaces]
     assert.ok(!surfaces.includes(worn) && surfaces.includes(shared.material))
     assert.ok(

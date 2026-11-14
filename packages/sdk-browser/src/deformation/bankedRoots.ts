@@ -6,6 +6,7 @@
  * play, at the time its track's clock stands at then.
  */
 import type { ClusterRoot, DeformationOutput, PageRec } from '../geometry/selection/types.ts'
+import type { Renumbering } from '../placement/ranks/rankMap.ts'
 import type { DeformedMesh, DeformationFrame } from './frame.ts'
 
 /** What a banked root reads (`BankedRoot.reads`) when it is no track's rank: its own record and
@@ -20,13 +21,13 @@ const WOKEN = -3
 /** A root that can play a bank's track, and what it reads this frame. */
 export type BankedRoot = {
   /** Its rank in the cut. */
-  readonly rank: number
+  rank: number
   readonly root: ClusterRoot<PageRec>
   /** What it plays by (`placementDeformation`): its track now is `mesh.bank`. */
   readonly mesh: DeformedMesh
   /** Its own record's rank in the frame — none there for a root with no record —, its own
    *  results, and which of `OWN` and `REST` it reads while it plays no track. */
-  readonly entry: number
+  entry: number
   readonly own: (DeformationOutput | undefined)[] | undefined
   readonly idle: number
   /** The track's rank it reads, `OWN` or `REST`. */
@@ -38,6 +39,32 @@ export type BankedRoot = {
   moved: boolean
   /** Parked for good by a class move: no frame plays it (`playing`). */
   resting: boolean
+}
+
+/** The banked roots `roots`, in the order they joined, and by rank (`byRank`), at the ranks `ranks`
+ *  keeps, each one's own record at its place `entries` keeps (`../placement/ranks/rankMap.ts`), in
+ *  their order; returns those let go. */
+function renumberBanked(
+  roots: BankedRoot[],
+  byRank: (BankedRoot | undefined)[],
+  ranks: Renumbering,
+  entries: Renumbering,
+) {
+  const gone: BankedRoot[] = []
+  let kept = 0
+  byRank.length = 0
+  for (const banked of roots) {
+    const rank = ranks.of(banked.rank)
+    if (rank < 0) {
+      gone.push(banked)
+      continue
+    }
+    banked.rank = rank
+    banked.entry = entries.of(banked.entry)
+    roots[kept++] = byRank[rank] = banked
+  }
+  roots.length = kept
+  return gone
 }
 
 /** The banked roots, in the order they joined, and by rank: how one is added, whether it plays
@@ -82,6 +109,13 @@ export function createBankedRoots(
     },
     /** Whether root `rank` can play a track. */
     plays: (rank: number) => byRank[rank] !== undefined,
+    /** The banked roots at the ranks `ranks` keeps (`renumberBanked`), listed again; returns those
+     *  let go. */
+    renumber(ranks: Renumbering, entries: Renumbering) {
+      const gone = renumberBanked(roots, byRank, ranks, entries)
+      listed = false
+      return gone
+    },
     /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
      *  `undefined` for any other root, whose rows name its own. */
     named(rank: number) {

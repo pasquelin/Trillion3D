@@ -193,12 +193,15 @@ function openDoor(handle: Record<string, unknown>) {
   return door
 }
 
-/** Each label the engine writes, tagged `tag`: made once a label. */
+/** Each label the engine writes, tagged `tag`: made once a label. One read back off a resource the
+ *  session made — another made as it was (`bufferLike`) — names the session already: kept. */
 function labelTagger(tag: string) {
-  const named = new Map<string, string>()
+  const named = new Map<string, string>(),
+    suffix = ` ${tag}`
   return (label: string) => {
     let name = named.get(label)
-    if (name === undefined) named.set(label, (name = `${label} ${tag}`))
+    if (name === undefined)
+      named.set(label, (name = label.endsWith(suffix) ? label : `${label}${suffix}`))
     return name
   }
 }

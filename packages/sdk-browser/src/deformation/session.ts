@@ -1,4 +1,4 @@
-import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
+import type { ClusterRoot, DeformationOutput, PageRec } from '../geometry/selection/types.ts'
 
 import { createDeformationFrame, type DeformedMesh } from './frame.ts'
 import { placementDeformation } from './placementSource.ts'
@@ -8,6 +8,13 @@ import { rekeyRebound } from '../placement/growth/growth.ts'
 import { createRowsAnimate, rootHasOutputs, unsourced } from './outputs.ts'
 import { createBankTracks } from './bankTracks.ts'
 import { createRootTracks } from './rootTracks.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
+import {
+  compactList,
+  renumberingOf,
+  renumberRanks,
+  type Renumbering,
+} from '../placement/ranks/rankMap.ts'
 
 type Capacities = Parameters<typeof placementDeformation>[2]
 
@@ -100,6 +107,47 @@ function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boo
   tracks.rest(rank, retired)
 }
 
+/** What the rows of root `rank` carry (`rowWord`), the block lying from pool float `base`. */
+function wordOfRank({ frame, tracks, rankEntry }: Held, base: number, rank: number) {
+  const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
+  return at ? base + at : 0
+}
+
+/**
+ * The session's records at the ranks `ranks` keeps (`../placement/ranks/rankMap.ts`), `roots` the
+ * roots at the ranks before, between two images: the records the roots let go held — their own,
+ * with one or none — leave the frame, those that stay and the tracks' moved down the block in their
+ * order (`DeformationFrame.renumber`), the tracks' rows and the banked roots following
+ * (`bankTracks.ts`, `renumberTracks`); each root's record, the walk and the worlds a transparent item knows a
+ * root by at the new ranks — a world placing several roots naming the last that stays, as at their
+ * join. Returns the result blocks the roots let go held alone: their own, a banked root's those it
+ * owns (`BankedRoot.own`), the blocks of a page list no banked root that stays plays.
+ */
+function renumberSession(held: Held, roots: readonly ClusterRoot<PageRec>[], ranks: Renumbering) {
+  const { frame, tracks, rankEntry, recordRanks, byWorld } = held
+  if (rankEntry.length !== ranks.before) throw new Error('DEFORMATION_RANKS')
+  const letGo = new Uint8Array(frame.count),
+    blocks: (DeformationOutput | undefined)[] = []
+  for (let rank = 0; rank < rankEntry.length; rank++) {
+    if (ranks.of(rank) >= 0) continue
+    letGo[rankEntry[rank]] = 1
+    if (!tracks.plays(rank)) appendAll(blocks, roots[rank].deformationOutputs ?? [])
+  }
+  const entries = renumberingOf(frame.count, (entry) => !letGo[entry])
+  frame.renumber(entries)
+  appendAll(blocks, tracks.renumber(ranks, entries))
+  // The record of a root that stays is its own, never let go: each renumbered, none dropped.
+  compactList(rankEntry, ranks)
+  renumberRanks(rankEntry, entries)
+  recordRanks.length = renumberRanks(recordRanks, ranks)
+  byWorld.clear()
+  roots.forEach((root, rank) => {
+    const now = ranks.of(rank)
+    if (now >= 0) byWorld.set(root.world, now)
+  })
+  return blocks
+}
+
 /**
  * A session's GPU deformation: one record per deformed root of its cut (`frame.ts`) and one per
  * track of the animation banks its roots name (`bankTracks.ts`), the block of records placed in
@@ -121,11 +169,7 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
   const { tracks, rankEntry, byWorld } = held
   const append = (added: readonly ClusterRoot<PageRec>[]) => appendRoots(held, added)
   append(roots)
-  /** What the rows of root `rank` carry (`rowWord`). */
-  const wordOf = (rank: number) => {
-    const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
-    return at ? base + at : 0
-  }
+  const wordOf = (rank: number) => wordOfRank(held, base, rank)
   return {
     frame,
     tracks,
@@ -141,6 +185,10 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
     /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
     retire: (rank: number, retired: boolean) => restRank(held, rank, retired),
+    /** The records at the ranks a compaction keeps of `roots`, the roots before it
+     *  (`renumberSession`): the result blocks let go. */
+    renumber: (roots: readonly ClusterRoot<PageRec>[], ranks: Renumbering) =>
+      renumberSession(held, roots, ranks),
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record
      *  moved. */
     update: (tick: number) => frame.update(tick),

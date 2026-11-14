@@ -7,27 +7,34 @@ import { createPackedPages, createPageCatalogue } from '../../geometry/selection
 import { createPackedInstances } from '../../geometry/rows/instances.ts'
 import type { NodeIndex } from '../render/movedNode.ts'
 import { createViewHidden } from '../render/viewHidden.ts'
+import { holdRanks } from '../../placement/ranks/rankMap.ts'
 
 export type WebgpuPagesLayout = ReturnType<typeof createWebgpuPagesLayout>
 
+/** A root as the transparent pass counts its pages. */
+type BlendedRoot = { pages: readonly { transparent?: boolean }[] }
+
 /** The pages of `root` the transparent pass draws: those whose page is blended (`PageRec.transparent`),
  *  wherever its root is filed. */
-export const blendedPagesOf = (root: { pages: readonly { transparent?: boolean }[] }) =>
+const blendedPagesOf = (root: BlendedRoot) =>
   root.pages.reduce((total, page) => total + (page.transparent ? 1 : 0), 0)
+
+/** The pages of `roots` the transparent pass draws (`blendedPagesOf`). */
+export const blendedPageCountOf = (roots: readonly BlendedRoot[]) =>
+  roots.reduce((total, root) => total + blendedPagesOf(root), 0)
 
 /** The roots of the cut in order, the packed pages they make, and the one catalogue over them. */
 function packedCatalogue(setup: WebgpuPagesSetup) {
   const { roots, bootstrap } = setup
   // The world DAG is one more opaque root, wherever it sits (`worldRoot.ts`), its blended pages, if
   // any, the transparent pass's (`ClusterRoot.mixed`).
-  const opaqueRoots = roots.filter((root) => !rootBlended(root)),
-    transparentRoots = roots.filter(rootBlended)
+  const opaqueRoots = roots.filter((root) => !rootBlended(root))
   // One cluster catalogue for one cut: the opaque primitives first, then the transparent ones. The
   // GPU selection, the residency and the page budget read all of it; only the drawing path splits,
   // because a transparent cluster is blended in source order instead of entering the visibility
   // buffer. Placements grown in place append their opaque pages after the transparent ones: a
   // page's kind is read from the page, never from its rank.
-  const selectionRoots = [...opaqueRoots, ...transparentRoots]
+  const selectionRoots = [...opaqueRoots, ...roots.filter(rootBlended)]
   // One record serves every placement of its primitive (#1235): the packed order is the INSTANCES
   // — a (placement, page) pair —, and the per-placement tables say which root each packed rank
   // belongs to. Every reader finds a page's world and winding through `placement`, never on the
@@ -38,7 +45,7 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
   const placement = postPackedBases(selectionRoots)
   const packedPages = createPackedPages(selectionRoots, placement)
   // Counted by their pages' own kind: the world DAG, an opaque root, holds blended pages too.
-  const blendedPageCount = selectionRoots.reduce((total, root) => total + blendedPagesOf(root), 0)
+  const blendedPageCount = blendedPageCountOf(selectionRoots)
   const worldUpdates = new Float32Array(Math.max(1, selectionRoots.length) * 16)
   const gpuWanted: PageRec[] = bootstrap
   const instances = createPackedInstances(selectionRoots, placement)
@@ -46,7 +53,6 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
   // ranks the cut publishes, and the cluster state indexes it once (`./catalogue.ts`).
   const catalogue = createPageCatalogue(packedPages)
   return {
-    transparentRoots,
     selectionRoots,
     placement,
     packedPages,
@@ -68,7 +74,6 @@ export function createWebgpuPagesLayout(
   slotWords: (address: string) => number,
 ) {
   const {
-    transparentRoots,
     selectionRoots,
     placement,
     packedPages,
@@ -79,11 +84,18 @@ export function createWebgpuPagesLayout(
     catalogue,
   } = packedCatalogue(setup)
   const clusters = createClusterState(packedPages, instances, slotWords)
-  return {
-    transparentRoots,
+  const layout = {
     selectionRoots,
     /** The roots' index by node, its slots made at its first read (`../render/movedNode.ts`). */
     rootIndex: { revision: 0 } as NodeIndex,
+    /** The compactions of the roots' ranks so far (`../../placement/ranks/compactSession.ts`): what
+     *  a reader that keeps what it read of the roots by their list and its length reads them again
+     *  at — the ranks name other roots then. A row re-seated moves `rootIndex` alone: its rank
+     *  names the same root. */
+    ranksEpoch: 0,
+    /** The roots let go for good (`ClusterRoot.left`) that still hold their ranks: a compaction lets
+     *  them go (`../../placement/growth/grownCutStart.ts`, `compactionDue`). */
+    rootsLeft: 0,
     /** The roots the views may not draw, kept where a root is shown, hidden or marked (`hiddenFromViews`). */
     viewHidden: createViewHidden(),
     packedPages,
@@ -111,4 +123,13 @@ export function createWebgpuPagesLayout(
      *  waits for (`growthQueue.ts`). */
     growing: undefined as Promise<unknown> | undefined,
   }
+  holdLayoutRanks(layout, clusters)
+  return layout
+}
+
+/** The placements' records of `clusters` and the roots the views of `layout` may not draw follow
+ *  every compaction of the roots' ranks. */
+function holdLayoutRanks(layout: WebgpuPagesLayout, clusters: WebgpuPagesLayout['clusters']) {
+  holdRanks(layout, 'placementInfo', ({ roots }) => clusters.placementInfo.renumber(roots))
+  holdRanks(layout, 'viewHidden', ({ roots }) => layout.viewHidden.renumber(roots))
 }

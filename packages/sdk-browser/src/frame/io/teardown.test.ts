@@ -82,7 +82,6 @@ const SWEPT_BY_DESIGN = new Set([
   'Trillion3D graph frame',
   'Trillion3D scene downsample empty',
   'Trillion3D blue noise',
-  'Trillion3D cut pyramid levels',
   'Trillion3D no sky light',
   'Trillion3D no sky light harmonics',
   'Trillion3D no cloud shade',

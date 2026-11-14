@@ -8,6 +8,7 @@ import { openCapacity, type DagCapacity } from '../../geometry/dag/pack/packCapa
 import { growing } from '../../placement/growth/growthOf.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
+import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import { rootsOnGpu } from '../../placement/roots/rootPasses.ts'
 import { deriveEveryRoot } from '../../placement/roots/rootMoves.ts'
 import { admitCutTables } from './targetFunding.ts'
@@ -120,8 +121,9 @@ function reportCutSteps(
 }
 
 /**
- * `cut` becomes the session's, at open or for a growth: the one place a cut takes over what
- * followed the one it replaces. Each placement lies in the HLOD 0 cell its row lies in now
+ * `cut` becomes the session's, at open, for a growth or for a compaction of the ranks (`ranks`, the
+ * placements it was packed over at their new ranks): the one place a cut takes over what followed
+ * the one it replaces. Each placement lies in the HLOD 0 cell its row lies in now
  * (`linkWorldCells`, `worldRoot.ts`): a row moved while the cut was being made included. The old
  * cut is let go.
  */
@@ -129,13 +131,14 @@ export function adoptCut(
   rt: Pick<WebgpuPagesRuntime, 'context' | 'layout' | 'run' | 'gpu' | 'rootWorlds'> &
     Partial<Pick<WebgpuPagesRuntime, 'services'>>,
   cut: GpuSelection,
+  ranks?: Renumbering,
 ) {
   const { run, layout } = rt,
     old = run.gpuSelection
   linkWorldCells(cut, layout.selectionRoots)
   // The poses the last drawn frame drew, which the velocity and the occlusion measure from, cross
-  // the swap: the new tables were packed at older ones.
-  if (old) cut.keepPosesOf(old)
+  // the swap — each at its new rank after a compaction: the new tables were packed at older ones.
+  if (old) cut.keepPosesOf(old, ranks)
   old?.dispose()
   run.gpuSelection = cut
   // Its frame words were packed from the CPU's stretches: the GPU's are written into them again.

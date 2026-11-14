@@ -37,6 +37,10 @@ export interface MeshFieldFrame {
   readonly moving: (rank: number) => boolean
   /** A number that changes when the scene changed shape. */
   readonly epoch: number
+  /** The compactions of the roots' ranks so far (the layout's `ranksEpoch`): it moves when a rank
+   *  names another root, and the stand-ins are joined to the roots again (`HlodObjects.join`); the
+   *  placements see it through their roots (`objectTracker.ts`). */
+  readonly ranksEpoch?: number
   /** A number that changes whenever a root may read otherwise (`rootsRevision`); none polls each frame. */
   readonly revision?: number
   /** The rank each move of that number named (`writtenRank`); none polls every placement when it moves. */
@@ -90,7 +94,7 @@ function updateScene(
   const { atlas, tracker, objects, streaming } = scene
   const maxRadius = settings.meshDistanceFieldMaxObjectRadius
   // The cut's roots, and after them the stand-ins of the world DAG's HLOD cells.
-  const roots = (scene.roots = scene.hlod.join(frame.roots, frame.world))
+  const roots = (scene.roots = scene.hlod.join(frame.roots, frame.world, frame.ranksEpoch))
   tracker.sync(
     roots,
     scene.hlod.movingOf(frame.roots, roots, frame.moving),

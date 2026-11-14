@@ -36,6 +36,7 @@ export function createPageIntegrationRunner() {
 
   const run = (request: PageIntegrationRequest): PageIntegrationAnswer => {
     const started = cpuNow()
+    if (request.forget) specsByUrl.clear()
     const kept = request.specs ? new Int32Array(request.specs) : specsByUrl.get(request.url)
     const specs = kept && askedLast(specsByUrl, request.url, kept, PAGE_SPECS_KEPT)
     if (!specs)

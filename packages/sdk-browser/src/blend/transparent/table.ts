@@ -10,6 +10,7 @@ import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { rootBlends } from '../../geometry/selection/collectBlend.ts'
+import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import {
   CULL_CHILD_COUNT,
   CULL_FIRST_CHILD,
@@ -168,8 +169,66 @@ function transparentTable(recordOf: (packed: number) => PageRec | undefined) {
     ): void {
       appendItems(table, recordOf, entryPlus, roots, base, items)
     },
+    /** The items `items` keeps (`../../placement/ranks/rankMap.ts`), their pages at the packed
+     *  ranks `packed` gives them: the table an open of them makes, made in place
+     *  (`renumberTable`). */
+    renumber(items: Renumbering, packed: Renumbering) {
+      renumberTable(table, entryPlus, items, packed)
+    },
   }
   return table
+}
+
+/** Entries `[from, to)` of `table` named no cluster: never selected, never drawn. */
+function clearEntries(table: TransparentTable, from: number, to: number) {
+  table.entries.fill(NO_INDEX, from, to)
+  table.pageOfEntry.fill(-1, from, to)
+  table.spans.fill(0, from * 4, to * 4)
+}
+
+/**
+ * `table` at a compaction of the session's ranks, between two images (`renumber`): each item `items`
+ * keeps takes the first ranks in its order, its entries moved down to the end of those before it in
+ * their draw order, its range aligned as an open aligns it (`appendItems`), each entry naming its
+ * page at its new packed rank — one `packed` lets go names none —, its span with it: the page it
+ * draws stays where the pool holds it. The entries past them name none again, the readers of the
+ * translucency lighting volume are counted again (`volumeReaders`). O(entries), once a compaction.
+ */
+function renumberTable(
+  table: TransparentTable,
+  entryPlus: ReturnType<typeof createSparseInts>,
+  items: Renumbering,
+  packed: Renumbering,
+) {
+  const { pagedItems, itemRanges, entries, pageOfEntry, spans } = table,
+    length = table.length
+  let at = 0,
+    kept = 0
+  entryPlus.clear()
+  table.volumeReaders = 0
+  for (let old = 0; old < pagedItems.length; old++) {
+    if (items.of(old) < 0) continue
+    const from = itemRanges[old * 2],
+      count = itemRanges[old * 2 + 1],
+      item = pagedItems[old]
+    pageOfEntry.copyWithin(at, from, from + count)
+    spans.copyWithin(at * 4, from * 4, (from + count) * 4)
+    for (let entry = at; entry < at + count; entry++) {
+      const page = packed.of(pageOfEntry[entry])
+      if (page < 0) clearEntries(table, entry, entry + 1)
+      else entryPlus.set((entries[entry] = pageOfEntry[entry] = page), entry + 1)
+    }
+    clearEntries(table, at + count, at + alignUp(count, TRANSPARENT_GROUP))
+    itemRanges[kept * 2] = at
+    itemRanges[kept * 2 + 1] = count
+    item.pagedIndex = kept
+    pagedItems[kept++] = item
+    if (readsVolume(item) && !item.retired) table.volumeReaders++
+    at += alignUp(count, TRANSPARENT_GROUP)
+  }
+  clearEntries(table, at, length)
+  pagedItems.length = kept
+  table.length = at
 }
 
 /** `items` written into `table` behind those it holds (`append`), their pages ranked from packed

@@ -140,21 +140,24 @@ test('the leaves the shadow views ask for reach the streaming beside the viewsâ€
   words[priorityWord(ranks)] = 7
   words[countWord(ranks)] = 3
   fake.device.queue.submit([])
-  const session = {}
+  // The frame's path notes the set on the runtime it reads, a spread of the one the streaming was
+  // made with (`createWebgpuPagesRuntime`): the two share their groups, not their identity.
+  const streaming = { run: {} },
+    session = { ...streaming, services: {} }
   noteVsmRequestSet(session, res)
   const handed = { cuts: [], first: null }
-  assert.equal(vsmShadowRequestCuts(session, handed), handed, 'nothing landed yet')
+  assert.equal(vsmShadowRequestCuts(streaming, handed), handed, 'nothing landed yet')
   // The copy is recorded after the words were set: encode the next frame's to take them.
   encodeVsmRender(raster.encoder, res, { device: fake.device, lights }, raster.scene)
   vsmDescentRequestsSubmitted(res)
   await new Promise((done) => setTimeout(done, 0))
-  const merged = vsmShadowRequestCuts(session, handed)
-  assert.equal(merged.cuts.length, 1)
+  const merged = vsmShadowRequestCuts(streaming, handed)
+  assert.equal(merged.cuts.length, 1, 'read by the streaming')
   assert.deepEqual(countedRequests(merged.cuts[0]!.result.requests), [[42], [3], [7]])
   // A cut the streaming may read whole: its uniforms are a block, not a hole.
   assert.ok(merged.cuts[0]!.uniforms.planes instanceof Float32Array)
   assert.deepEqual(
-    vsmShadowRequestCuts(session, handed).cuts,
+    vsmShadowRequestCuts(streaming, handed).cuts,
     merged.cuts,
     'the same cuts while nothing changes',
   )

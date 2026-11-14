@@ -24,7 +24,9 @@ test('a wait over leaves the session it waited on; its close ends one still wait
     for (let at = 0; at < count; at++) await reopens.untilEnded(session, Promise.resolve())
   }
   const gc = gcOf()
-  await waits(1000)
+  // A whole round first: the code the waits run is compiled and optimised in it, which the heap
+  // counts, so the measured round holds what the waits leave alone.
+  await waits(20_000)
   gc()
   const before = getHeapStatistics().used_heap_size
   await waits(20_000)

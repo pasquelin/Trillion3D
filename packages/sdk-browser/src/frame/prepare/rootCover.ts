@@ -12,6 +12,7 @@ import type { WebgpuPageTracking } from '../../geometry/rows/page/pageTracking.t
 import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import { DEFAULT_INITIAL_ROOT_PAGES } from '../../session/engine/common.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
+import { partitionBy } from '../../../../math/src/select.ts'
 
 /** The pages `roots` hold whatever the view: each root page (`rootPages`), a page a cell holds
  *  (`PageRec.holder`) joining it with its cell. Records without a page take no slot. */
@@ -51,20 +52,26 @@ export function rootCoverOf(roots: readonly ClusterRoot<PageRec>[], tracking: We
   return { bootstrap, coverUrls, bootstrapKey, rootUrls }
 }
 
-/** The open's cover `pages` the bootstrap could not read or load leave it (`../loop/bootstrap.ts`):
- *  the holder their open gave them let go (`holdCover`) — no longer pinned, kept nor awaited, as a
- *  released source's (`../../placement/append/webgpuRelease.ts`) —, and out of the cover's list
- *  (`bootstrap`), what the host retains and the cover is counted by. */
+/** The cover `pages` leave it — the open's the bootstrap could not read or load
+ *  (`../loop/bootstrap.ts`), a released source's or a refused join's
+ *  (`../../placement/append/webgpuRelease.ts`) —: the holder their open or join gave them let go
+ *  where they took one (`held`; a join refused before its cover was held took none) — no longer
+ *  pinned, kept nor awaited —, and out of the cover's list (`bootstrap`), what the host retains and
+ *  the cover is counted by. By address: the list names an address by the record that covered it
+ *  first, maybe another source's of the same primitive. */
 export function leaveRootCover(
   setup: { bootstrap: PageRec[]; hostRanks: { layOut(): void } },
   sets: { holdCover(pages: readonly PageRec[], held: boolean): void },
   pages: readonly PageRec[],
+  held = true,
 ) {
-  sets.holdCover(pages, false)
-  const gone = new Set(pages)
-  let kept = 0
-  for (const page of setup.bootstrap) if (!gone.has(page)) setup.bootstrap[kept++] = page
-  setup.bootstrap.length = kept
+  if (held) sets.holdCover(pages, false)
+  const gone = new Set(pages.map(pageAddress))
+  setup.bootstrap.length = partitionBy(
+    setup.bootstrap,
+    setup.bootstrap.length,
+    (page) => !gone.has(pageAddress(page)),
+  )
   setup.hostRanks.layOut()
 }
 
