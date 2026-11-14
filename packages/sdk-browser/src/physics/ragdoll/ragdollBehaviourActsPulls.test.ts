@@ -64,13 +64,15 @@ test('dragged toward a free crate, its rope is tied to the crate: the crate feel
   assert.ok(came >= 0.2, `the crate came ${n(came)} m toward the body`)
 })
 
-/** A slow drag's speed, m/s: a frame's reel of it, a rope tied anew each frame, pulls far under
- *  `pull.force`. */
+/** A slow drag's speed, legs a second: a frame's reel of it, a rope tied anew each frame, pulls far
+ *  under `pull.force`. How long it is drawn, s: its rope first straightens the arm it lies with —
+ *  some 0.37 m of the hand's way before the body follows, 4 s at that speed —, then draws the body. */
 const SLOW = 0.1
+const DRAWN = 8
 
 /** The humanoid of row `dragged` drawn at `SLOW` toward a node no body carries `AHEAD` before it —
  *  `jiggled`, moved a millimetre across its line each frame, so the page writes the drag again —:
- *  how far its pelvis came toward it over 4 s, m. */
+ *  how far its pelvis came toward it over `DRAWN` s, m. */
 async function drawnIn(jiggled: boolean) {
   const { world, ragdoll } = await staged(ragdollBehaviour('dragged'))
   const node = new Object3D()
@@ -78,7 +80,7 @@ async function drawnIn(jiggled: boolean) {
   world.scene.add(node)
   const from = centreOf(ragdoll, 0).z
   ragdoll.act('drag', { object: node, part: ragdoll.part('hand', 1), value: SLOW })
-  for (let f = 0; f < frames(4); f++) {
+  for (let f = 0; f < frames(DRAWN); f++) {
     if (jiggled) node.position.x = f % 2 ? 0.001 : -0.001
     world.run(1)
   }
