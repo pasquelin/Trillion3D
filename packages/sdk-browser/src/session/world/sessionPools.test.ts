@@ -153,6 +153,10 @@ test('a held grant is never under a floor risen since, nor a pool past its share
   const floors = { geometryMinimum: 300 * MiB, textureMinimum: 300 * MiB }
   const risen = admitGpuMemory(holding(1000 * MiB, floors))
   assert.deepEqual(risen, { geometryPoolBytes: 24 * MiB, texturePoolBytes: 300 * MiB })
+  // A geometry floor of 200 MiB beside a share of 174 MiB that holds the grant: the grant held,
+  // never raised to the floor, which lies beside it.
+  const beside = admitGpuMemory(holding(900 * MiB, { geometryMinimum: 200 * MiB }))
+  assert.deepEqual(beside, { geometryPoolBytes: 160 * MiB, texturePoolBytes: 224 * MiB })
 })
 
 test("a session opens on its own holdings, not the last session's", () => {
