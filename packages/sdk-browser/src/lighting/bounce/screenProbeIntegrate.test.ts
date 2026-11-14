@@ -98,7 +98,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
   assert.match(integrate.code, /if\(listed\)\{tile=tileList\[mode\*spTileCount\(\)\+index\];\}/)
   assert.match(
     integrate.code,
-    /spFillProbeTile\(first\*SP_INTEGRATE_DOWNSAMPLE,local\.y\*8u\+local\.x\);\n workgroupBarrier\(\);\n if\(!listed\)\{return;\}\n spIntegrateCell\(first\+local,mode\);/,
+    /spFillCoefficientTile\(first\*SP_INTEGRATE_DOWNSAMPLE,local\.y\*8u\+local\.x\);\n workgroupBarrier\(\);\n if\(!listed\)\{return;\}\n spIntegrateCell\(first\+local,mode\);/,
   )
   assert.equal(INTEGRATE_TILE_SIDE, 8)
   assert.equal(INTEGRATE_TILE_ARGS_WORDS, 12, 'three modes, three words each, then their counts')
