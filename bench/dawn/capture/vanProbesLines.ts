@@ -42,7 +42,7 @@ const marchWord = (m: Block['marches'][number]) => {
 }
 
 /** A probe's point from the face's, centimetres. */
-export const offFace = (face: Face, b: Pick<Block, 'P'>) =>
+export const offFace = (face: Face, b: { P: readonly number[] }) =>
   b.P.map((v, k) => (v - face.point[k]) * 100)
 /** The weight the integration's plane test gives the probe `b` for the face pixel, at the scale `scale` (`sp.weights.x`). */
 export const planeWeight = (face: Face, b: Pick<Block, 'P' | 'depth'>, scale: number) =>
