@@ -72,11 +72,21 @@ const renderProjection = new Float64Array(16)
 
 /** What a set's frames rebuild in place (`frameScratch`, kept on `EngineVsm.frameScratch`): the
  *  per-page entries and their bins, the suns' ids and the projection's context and sources. */
+/** An image's projection held for after the depth pyramid: its frame and the views of its G-buffer. */
+interface VsmHeldProjection {
+  frame: VsmFrame
+  views: GPUTextureView[]
+}
+
 export interface VsmFrameScratch {
   perPage: VsmPerPageFrame
   suns: Uint32Array<ArrayBuffer>
-  /** The image's projection, held until the depth pyramid holds its transparents (`encodeHeldVsmProjection`). */
-  held?: { frame: VsmFrame; views: GPUTextureView[] }
+  /** The image's projection, held until the depth pyramid holds its transparents (`encodeHeldVsmProjection`): `holding`, written
+   *  again at each image that holds one, or none. */
+  held?: VsmHeldProjection
+  readonly holding: VsmHeldProjection
+  /** The frame's context, written again at each image that draws (`vsmFrameOf`). */
+  readonly frame: VsmFrame
   /** The frame's projection context (`projectionContext`, `vsmProject.ts`), which the opaque
    *  projection reads; this frame's while `projecting`. */
   context: VsmProjectionFrame & { lights: VsmProjectionLight[] }
@@ -154,6 +164,12 @@ const frameScratch = (vsm: EngineVsm) =>
     frontSeen: newFrontSeen(),
     raster: [],
     atlas: { plan: undefined as never, buffer: undefined, mapCount: 0, cached: false },
+    holding: { frame: undefined as never, views: undefined as never },
+    frame: {
+      ...{ rt: undefined as never, device: undefined as never, encoder: undefined as never },
+      ...{ cam: undefined as never, projection: renderProjection, vsm, plan: undefined as never },
+      ...{ throttle: undefined, strength: 0, atlas: undefined },
+    },
   })
 
 /** The frame's statistics set from its plan, then the invalidation on the previous frame's maps,
@@ -196,35 +212,34 @@ function encodeVsmChanges(
   vsm.pendingCastMaps = null
 }
 
-/** The frame's context for a plan that draws: the stats cleared, the throttle where the settings ask it, the projection of the render. */
-function vsmFrameOf(
+/** @internal The frame's context for a plan that draws, written into `frame` (the scratch's own, `VsmFrameScratch.frame`): the stats cleared, the
+ *  throttle where the settings ask it, the projection of the render, no atlas until the marking places one. */
+export function vsmFrameOf(
+  frame: VsmFrame,
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  vsm: EngineVsm,
   plan: NonNullable<EngineVsm['plan']>,
   strength: number,
 ): VsmFrame {
-  const { res } = vsm
+  const { res } = frame.vsm
   // What the passes of the run read cleared before it: the overflow flags, cleared whatever the counters
   // say (they are read back every frame).
   encoder.clearBuffer(res.stats)
   // The overdraw view's slice, cleared whole each image: it counts the draws of this image alone.
   if (res.layout.overdraw) encoder.clearBuffer(res.pagePool[VSM_POOL_SLICES]!)
+  frame.rt = rt
+  frame.device = device
+  frame.encoder = encoder
+  frame.cam = cam
+  frame.projection = taaRenderProjection(rt, cam, renderProjection)
+  frame.plan = plan
   // The compute throttle where the settings ask it: its buffers are cleared, and its kernels run, inside the marking.
-  const throttle = plan.throttleReady ? vsmThrottleState(device, res) : undefined
-  return {
-    rt,
-    device,
-    encoder,
-    cam,
-    projection: taaRenderProjection(rt, cam, renderProjection),
-    vsm,
-    plan,
-    throttle,
-    strength,
-  }
+  frame.throttle = plan.throttleReady ? vsmThrottleState(device, res) : undefined
+  frame.strength = strength
+  frame.atlas = undefined
+  return frame
 }
 
 /** The raster of the lights `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
@@ -275,7 +290,9 @@ export function encodeVsmFrame(
     rt,
     state.maps.shadows.shadowDynamicResolutionTimeBudgetMs,
   )
-  const frame = drawing ? vsmFrameOf(rt, device, encoder, cam, vsm, plan, strength) : undefined
+  const frame = drawing
+    ? vsmFrameOf(scratch.frame, rt, device, encoder, cam, plan, strength)
+    : undefined
   const steps = frontRun.begin(encoder)
   encodeVsmChanges(rt, device, steps, vsm, plan, encoder)
   const views = frame && encodeVsmMarking(steps, frame, scratch, perPage, pmFrame)
@@ -298,7 +315,10 @@ export function encodeVsmFrame(
   if (pyramid) encodeVsmPyramid(tail, res, pyramid)
   encodeVsmAfterRaster(tail, res, pmFrame)
   tail.end()
-  scratch.held = { frame, views }
+  const { holding } = scratch
+  holding.frame = frame
+  holding.views = views
+  scratch.held = holding
 }
 
 /** @internal The classic shadow maps' atlas of the frame: the tiles the plan placed, in the buffer the dense marking wrote — none while its pipeline
