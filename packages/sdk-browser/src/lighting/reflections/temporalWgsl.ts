@@ -68,7 +68,9 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   follows the surface, is never kept; the hit's only where this image's hit was followed too — where the mover's reflection left the
  *   pixel neither is, so no trail of it is left (a wheel's on a road). On an image where nothing moves by itself
  *   (`reflectionNoMovers`) no hit's motion is read: every one moved by the camera alone. A still image (`reflectionImageStill`, the
- *   engine's own stillness of the image) reads no neighbour: its hit's image lies where its mirror's point does, whatever the curvature.
+ *   engine's own stillness of the image) reads no neighbour, nor a mirror whose point and flat image the last eye saw along one line of
+ *   sight (`temporalAligned`: an eye that stood still, though cars drive elsewhere in the image): its hit's image lies where its mirror's
+ *   point does, whatever the curvature.
  *   No history either where there is none to read (`reflectionView.traced`): an image whose screen is not traced, or whose history the
  *   settings turn off.
  * - CLAMP: each history, in YCoCg, held within the box of the neighbourhood: the centre ± the window's extent for a rough lobe, the
@@ -349,8 +351,19 @@ fn temporalCurvedPast(camera:vec4f,image:vec4f,g:f32)->vec3f{
  let clip=camera*g+image;
  return vec3f(stillPast(clip),clip.w);
 }
+/** Whether the last eye saw the mirror's point and its flat image along one line of sight: their clip positions through the last
+ *  view-projection (\`camera\`, \`image\`, both before it) at one place of its raster, within \`REFLECTION_STILL_READ\` of a pixel — an eye
+ *  that stood still, turned, or moved along the pixel's line of sight. The image a mirror of any power shows lies on that line (its clip
+ *  position g · \`camera\` + \`image\`, whatever the sign of its \`w\`), so its place is that one whatever the mirror's curvature and the
+ *  incidence: there is nothing to measure nor to bound (\`temporalCurvedRead\`). */
+fn temporalAligned(camera:vec4f,image:vec4f)->bool{
+ if(!(camera.w>0.0&&image.w>0.0)){return false;}
+ let gap=abs(camera.xy/camera.w-image.xy/image.w)*0.5*reflectionView.radiance.xy;
+ return all(gap<vec2f(REFLECTION_STILL_READ));
+}
 /** Where a mirror's hit's history is read in the last image's raster (\`past\`), whether it is seen there (\`valid\`: the flat image
- *  before the last eye, neither axis's image on its plane), and the most images that place can hold (\`images\`): astigmatic, a curved
+ *  before the last eye, neither axis's image on its plane), and the most images that place can hold (\`images\`; a mirror the last eye
+ *  saw along one line with its image is read flat, \`temporalAligned\`, its place known whatever its power): astigmatic, a curved
  *  mirror's image lies at one distance along each axis of the screen, so each axis is read where the image of its own power \`bend\` stood
  *  (\`temporalCurvedPast\`) — one point, two shares —; the powers its neighbours measure are a normal incidence's, the true one along an
  *  axis lies between g · cos θ and g / cos θ (Coddington's sagittal and tangential; \`facing\` the cosine), so the place is known to within
@@ -493,14 +506,18 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    known=motion.known;
    moverHit=motion.moves;
    image-=motion.shift;
+   let imaged=reflectionView.radianceViewProj*vec4f(image,1.0);
    // A mirror's lobe in motion reads its neighbours: its curvature and the plane of its geometry, against which its texels are held
-   // to the threshold itself. A still image reads none, its mirror flat, its plane through its point, which its own texel holds; a rougher
-   // lobe neither: its plane faces the eye through its point — the surface's depth, as its own history is read, the threshold widened as
-   // the surface's —, never the lobe's normal, which a normal map may turn edge-on and put the plane anywhere a texel away.
-   let measured=!reflectionImageStill()&&top.w<REFLECTION_MIRROR_ROUGHNESS;
+   // to the threshold itself. A still image reads none, nor a mirror whose point and image the last eye saw along one line (a still
+   // eye's, though something else in the image moves: \`temporalAligned\`) — the image of any power stands at that place, and a bound
+   // measured there held a grazing pane whose neighbours' normals turn by a tenth of a degree to one image —, its mirror flat, its plane
+   // through its point, which its own texel holds; a rougher lobe neither: its plane faces the eye through its point — the surface's
+   // depth, as its own history is read, the threshold widened as the surface's —, never the lobe's normal, which a normal map may turn
+   // edge-on and put the plane anywhere a texel away.
+   let measured=!(reflectionImageStill()||temporalAligned(camera,imaged))&&top.w<REFLECTION_MIRROR_ROUGHNESS;
    var mirror=TemporalMirror(vec2f(0.0),V);
    if(measured){mirror=temporalMirrorOf(coord,P,top.xyz,V,hit);}
-   let read=temporalCurvedRead(camera,reflectionView.radianceViewProj*vec4f(image,1.0),mirror.bend,dot(V,top.xyz));
+   let read=temporalCurvedRead(camera,imaged,mirror.bend,dot(V,top.xyz));
    held=read.images;
    // Its texels kept where they hold this mirror: the depth the last eye saw its plane at there, moved by the mirror's own step.
    if(read.valid){
