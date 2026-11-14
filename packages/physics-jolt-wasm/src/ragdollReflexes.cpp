@@ -314,8 +314,14 @@ void resetReflexes(Rig &rig) {
   r.impactTime = r.headTime = -1;
   r.circling = r.circled = false;
   r.twistWay = r.twistTime = 0;
-  r.wallTime = r.shot.time = r.shot.kneel = r.shot.held = -1;
-  r.shot.limp = false;
+  r.wallTime = -1;
+  // No shot goes on, nor turns its stance from the animation's heading (`Shot::turned`): its
+  // wounds alone heal on, on their own clock (`yieldHits`).
+  Shot shot = r.shot;
+  r.shot = Shot{};
+  r.shot.wounded = shot.wounded;
+  r.shot.worn = shot.worn;
+  r.shot.woundTime = shot.woundTime;
   // What its head and arms swept toward is where they stood then: asked again, they start anew.
   r.targets.aiming[0] = r.targets.aiming[1] = false;
   r.targets.lookYaw = r.targets.lookPitch = 0;
