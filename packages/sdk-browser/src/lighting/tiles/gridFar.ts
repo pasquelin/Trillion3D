@@ -2,9 +2,10 @@ import { LIGHT_KIND, LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light
 import { LIGHT_FIELD, baseOf } from '../../../../sdk-core/src/scene/light/fields.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 
-/** The farthest depth, in metres along the view axis `forward` from `eye`, a local light reaches:
- *  the depth of its centre plus its range, never under `gridFarFloor` or twice the near plane,
- *  never over `gridFarMax`; a directional light reaches no depth. */
+/** The farthest depth, in metres along the view axis `forward` from `eye`, a local light the view
+ *  draws reaches: the depth of its centre plus its range, never under `gridFarFloor` or twice the
+ *  near plane, never over `gridFarMax`; a directional light reaches no depth, nor a light the view
+ *  leaves out (`drawnOf`: past its draw distance, too small on the screen), which no list holds. */
 export function lightGridFar(
   store: SceneLightStore,
   eye: ArrayLike<number>,
@@ -15,7 +16,7 @@ export function lightGridFar(
   let far = Math.max(LIGHT_SETTINGS.gridFarFloor, 2 * near)
   for (let slot = 0; slot < count; slot++) {
     const base = baseOf(slot)
-    if (store.kindOf(slot) === LIGHT_KIND.directional) continue
+    if (store.kindOf(slot) === LIGHT_KIND.directional || !store.drawnOf(slot)) continue
     const at = base + LIGHT_FIELD.position
     const depth =
       forward[0] * (packed[at] - eye[0]) +
