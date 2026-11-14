@@ -58,12 +58,28 @@ test('active admission uses real pool floors and does not charge inactive fixed 
   assert.equal(split.shadowPool, 0)
   assert.equal(split.effectTargets, 0)
   assert.equal(split.frameTargets, active.frameTargets)
-  assert.ok(split.geometryPool >= geometryMinimum)
+  assert.ok(split.geometryPool >= 1)
   assert.ok(split.texturePool >= textureMinimum)
-  assert.ok(
-    split.geometryPool + split.texturePool + active.frameTargets + active.bounceProbes <=
-      DEFAULT_GPU_BUDGET,
-  )
+  // The geometry pool's floor lies beside its budget, counted once.
+  const pools = geometryMinimum + split.geometryPool + split.texturePool
+  assert.ok(pools + active.frameTargets + active.bounceProbes <= DEFAULT_GPU_BUDGET)
+})
+
+// A root region past the geometry pool's default — the root grains of a city page's 2 190 signal
+// meshes, merged cell by cell —: the budget keeps its default's streaming slots, the root region
+// beside them, and the total counts both once. Where the budget was raised to the floor, the pool
+// held the root region twice: 700 MiB of streaming slots beside 700 MiB of root grains.
+test('a root region past the default: the geometry budget keeps its streaming slots, the region counted once', () => {
+  const rooted = { budgetBytes: 1, pageBytes: 64 * 1024, uniquePages: 1_000_000, rootPages: 11_200 }
+  const floor = geometryPoolFor(rooted).allocatedBytes
+  assert.equal(floor, 700 * 2 ** 20, 'the root region alone')
+  const active = { ...full, geometryMinimum: floor }
+  const total = defaultGpuBudget(undefined, active)
+  const split = splitMemoryBudget(total, DEFAULT_CACHED_BYTES, undefined, active)
+  assert.equal(split.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
+  const pool = geometryPoolFor({ ...rooted, budgetBytes: split.geometryPool })
+  assert.equal(pool.allocatedBytes, floor + DEFAULT_GEOMETRY_POOL_BUDGET)
+  assert.equal(total - defaultGpuBudget(undefined, { ...active, geometryMinimum: 0 }), floor)
 })
 
 test('the asymmetric real tail floor is admitted exactly or refused, never silently raised', () => {
@@ -72,7 +88,7 @@ test('the asymmetric real tail floor is admitted exactly or refused, never silen
   const active = { ...full, shadowPool: 0, effectTargets: 0, bounceProbes: 0 }
   const exact = active.frameTargets + geometryMinimum + textureMinimum
   const split = splitMemoryBudget(exact, DEFAULT_CACHED_BYTES, undefined, active)
-  assert.equal(split.geometryPool, geometryMinimum)
+  assert.equal(split.geometryPool, 1, 'a byte: the pool at its floor, which lies beside its budget')
   assert.equal(split.texturePool, textureMinimum)
   assert.throws(
     () => splitMemoryBudget(exact - 1, DEFAULT_CACHED_BYTES, undefined, active),
@@ -126,7 +142,7 @@ test("shadows still to be made take the pools' room, never under their floors", 
   // More than the room: the pools at their floors, the frame never refused for it.
   const short = { ...active, shadowReserve: 2 ** 30 }
   const floors = splitMemoryBudget(total, DEFAULT_CACHED_BYTES, undefined, short)
-  assert.deepEqual([floors.geometryPool, floors.texturePool], [geometryMinimum, textureMinimum])
+  assert.deepEqual([floors.geometryPool, floors.texturePool], [1, textureMinimum])
 })
 
 test('invalid reservations cannot create artificial space in the global budget', () => {
@@ -168,8 +184,6 @@ test('the open-world fixture keeps the bundles a held HLOD 0 cell holds beside 4
   })
   assert.equal(roots, 4, 'both bundles cell 0 holds: its root and the level 0 pages')
   assert.ok(pool.slots >= roots)
-  assert.ok(
-    split.geometryPool + split.texturePool + active.frameTargets + active.bounceProbes <=
-      DEFAULT_GPU_BUDGET,
-  )
+  const pools = active.geometryMinimum + split.geometryPool + split.texturePool
+  assert.ok(pools + active.frameTargets + active.bounceProbes <= DEFAULT_GPU_BUDGET)
 })
