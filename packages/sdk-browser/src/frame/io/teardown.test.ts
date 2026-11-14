@@ -20,7 +20,11 @@ import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
+import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
+import { families } from '../../session/host/families.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 installGpuGlobals()
 
@@ -42,11 +46,16 @@ async function drawnSession(
     ...context,
   })
   await prepareWebgpuBackend(rt, device)
+  await drawFrames(rt, frames)
+  return { rt, scene }
+}
+
+/** `frames` images of `rt` drawn, each flushed. */
+async function drawFrames(rt: WebgpuPagesRuntime, frames: number) {
   for (let k = 0; k < frames; k++) {
     renderWebgpuPages(rt, camera())
     await flushWebgpuPages(rt, { image: false })
   }
-  return { rt, scene }
 }
 
 test('a teardown step that throws leaves no encoder of the session open, nor anything it retired', async () => {
@@ -108,14 +117,22 @@ test('a session drawn then torn down leaves nothing its teardown forgot', async 
 // Behaviour: a session whose image goes through a bloom (`EffectChain`) leaves nothing its teardown
 // forgot either: the bloom's composite gives its look back with the bloom (`createComposite`'s
 // `release`), where the uniform it blends the glow by stayed for the handle's sweep at every close.
+// The image shows its chain once lit and finished — a lamp in the scene (`effectsShown`) — and the
+// chain's code arrived, which a frame that draws it waits for; its kinds are asked at prepare.
 test('a session drawn through a bloom then torn down leaves nothing its teardown forgot', async () => {
+  await families.effects.load()
   const gpu = fakeDevice({ limits: SHADOW_LIMITS })
   const ledger = installGpuDeviceLedger(gpu.device)
   const tenure = holdDeviceTenure(gpu.device)
-  const effects = new EffectChain()
-  effects.add(new Bloom())
-  const { rt, scene } = await drawnSession(gpu.device, 8, { effects })
-  assert.ok('Trillion3D bloom' in ledger.snapshot().byLabel, 'the bloom drew')
+  const sceneLights = createSceneLightStore()
+  sceneLights.add(SUN)
+  const effects = new EffectChain().add(new Bloom())
+  const { rt, scene } = await drawnSession(gpu.device, 1, { effects, sceneLights })
+  const drew = () => 'Trillion3D bloom' in ledger.snapshot().byLabel
+  await rt.gpu.effects?.settled()
+  // Its kind landed, the next images draw it: a few, at most, while what they bind lands.
+  for (let k = 0; k < 16 && !drew(); k++) await drawFrames(rt, 1)
+  assert.ok(drew(), 'the bloom drew')
   await disposeWebgpuPages(rt)
   tenure()
   assert.deepEqual(
