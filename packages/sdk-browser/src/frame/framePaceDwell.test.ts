@@ -194,6 +194,19 @@ test('a cost that falls never turns the delay later: 24 ms falling to 16 over 8 
   assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
 })
 
+test('a cost that steps down never turns the delay later and back: 24 ms stepping to 16 at 120 Hz', () => {
+  // Read as it leaves the window, the step mixes both levels: its reading passes through the band
+  // where a later delay shows 3 % more (from 23.8 ms), a fall all the same (`upward`).
+  const { ran } = played(
+      () => 24,
+      6,
+      () => 16,
+      0,
+    ),
+    later = ran.afters.slice(1).filter((after, i) => after > ran.afters[i]).length
+  assert.equal(later, 0, `${later} turns later of ${turnsOf(ran.afters)}`)
+})
+
 test('a drift of ±20 % over 20 s timed one image in twelve and the next, every image where the schedule has less room than the margin, shows its images late only at a turn of the delay but for the one to three begun before its rise can be read: 37 ms at 120 Hz', () => {
   // 4.56 refreshes at delay 5 leave the frame after a short interval 0.25 ms to spare: the drift
   // takes it 0.11 s in, and its rise is read from its third or fourth cost, about 0.2 s in, the

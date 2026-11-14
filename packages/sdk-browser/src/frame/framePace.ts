@@ -116,7 +116,7 @@ export function createFramePace() {
     /** The costs as `measure` last read them, ms; the rise they read (`trendOf`); the reading
      *  carried by it to the last frame begun before the next cost is known (`carry`). */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
-    trend: { slope: 0, falls: false, every: 0 } as Trend,
+    trend: { slope: 0, falls: false, stepped: false, every: 0 } as Trend,
     /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
      *  waits for them to read neither for the sample time (`turned`). */
     stirred: -Infinity,
@@ -203,7 +203,7 @@ function restart(p: FramePace) {
   p.ahead = 0
   p.late = false
   p.trend.slope = p.trend.every = 0
-  p.trend.falls = false
+  p.trend.falls = p.trend.stepped = false
   p.stirred = -Infinity
   p.dense = false
   clearRing(p.frames)
@@ -290,7 +290,8 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     most = Math.max(p.spacing, slowest(period)),
     held = p.slotted && p.alone
   trendOf(costs, p.trend)
-  if (p.trend.slope > 0 || p.trend.falls) p.stirred = now
+  // A step down holds at its new level: it stirs no wait for costs that hold (`turned`).
+  if (p.trend.slope > 0 || (p.trend.falls && !p.trend.stepped)) p.stirred = now
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
     measure(costs, firstSince(costs, firstLate(frames)), reading)

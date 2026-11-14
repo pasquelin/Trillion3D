@@ -4,7 +4,7 @@ import { CAPACITY, gpuOf, SURE, timeOf, type Reading, type Ring } from './frameP
 
 /** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none; whether they
  *  read a fall instead; and the longest time between two costs filed, ms. */
-export type Trend = { slope: number; falls: boolean; every: number }
+export type Trend = { slope: number; falls: boolean; stepped: boolean; every: number }
 
 /** What a row of `sums` holds of the costs from one to the newest, the costliest and the cheapest
  *  left out: their count, their times and their GPU times (as `trendOf` reads them), the squares of
@@ -39,9 +39,11 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * newest left out, never read as a line from the cost before it, which the costs to come would
  * carry on. Else the line through them all. The slope where it stands `SURE` standard errors over
  * none, else 0 — a cost that falls, sways about its mean or holds reads none —; a fall where it
- * stands as far under none, but where costs that held then held at a lower level leave less than
- * that line by `SURE`² times their variance — a cost that steps down holds at its new level, no
- * drift (`framePace.ts` `turned`) —; and the longest time between two costs filed, as long as the
+ * stands as far under none, a step down (`stepped`) where costs that held then held at a lower level
+ * leave less than that line by `SURE`² times their variance — the cost holds at its new level, no
+ * drift, whose turn to an earlier delay need not wait (`framePace.ts` `turned`), though the reading
+ * mixes both levels while the step is in the window, no turn to a later delay taken on it
+ * (`upward`) —; and the longest time between two costs filed, as long as the
  * next may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the rise
  * before.
  */
@@ -95,8 +97,9 @@ export function trendOf(costs: Ring, trend: Trend) {
     error = Math.sqrt(least / (m - 4) / after.spread)
   } else held = residual - step > SURE * SURE * (step / (m - 3))
   trend.slope = rise > SURE * error ? rise : 0
-  // Costs that held at one level, then at another, read no fall: they hold at the new one.
-  trend.falls = rise < -SURE * error && !held
+  trend.falls = rise < -SURE * error
+  // Costs that held at one level, then at a lower one: they hold at the new one.
+  trend.stepped = trend.falls && held
   trend.every = every
 }
 
