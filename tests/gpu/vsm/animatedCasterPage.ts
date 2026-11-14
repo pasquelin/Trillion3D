@@ -35,7 +35,7 @@ import {
   type Way,
 } from './animatedCasterReading.ts'
 import { residueOf, type SceneCut } from './animatedCasterResidue.ts'
-import { apartOnLamp, atReadOf, maskOf, masksApart, readWorld } from './animatedCasterWorld.ts'
+import { apartOnLamp, atReadOf, masksApart, readWorld, stateOf } from './animatedCasterWorld.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
@@ -143,10 +143,10 @@ async function settle(world: World, canvas: HTMLCanvasElement) {
 }
 
 /** The motion over, the image read once the view holds, what the hold drew for (`tailOf`) and the world as it held —
- *  `hero`'s pose and matrices, the local lights' shadow mask the frame left (`readWorld`), none of no size under a cut
- *  of the room spot's shadow (`cut.roomShadow`, no lamp then draws a local shadow); with `late`, the world drawn on
- *  for `LATE_IMAGES` images past its hold (a reader that draws a still view, `drawStill`: every history the image reads
- *  runs on as in a view that moves), and its image and local lights' shadow mask read once it holds again. */
+ *  `hero`'s pose and matrices, the shadow mask and roots the frame left (`readWorld`), no mask under a cut of the room
+ *  spot's shadow (`cut.roomShadow`) —; with `late`, the world drawn on for `LATE_IMAGES` images past its hold (a reader
+ *  that draws a still view, `drawStill`: every history the image reads runs on as in a view that moves), and its image,
+ *  shadow mask and roots read once it holds again. */
 async function settleCase(
   world: World,
   canvas: HTMLCanvasElement,
@@ -157,8 +157,8 @@ async function settleCase(
   try {
     const { image, calls } = await settle(world, canvas)
     const tail = tailOf(why.read())
-    const masks = await maskOf(sessionOf(world).gpuDevice!, cut.roomShadow !== false)
-    const read = readWorld(image.pixels, image.width, hero, world.camera, calls, masks)
+    const held = () => stateOf(sessionOf(world).gpuDevice!, cut.roomShadow !== false)
+    const read = readWorld(image.pixels, image.width, hero, world.camera, calls, await held())
     if (!late) return { image, tail, read }
     const drawing = await world.diagnostic.time.open({ drawStill: true })
     try {
@@ -167,8 +167,8 @@ async function settleCase(
       drawing.close()
     }
     const again = (await settle(world, canvas)).image
-    const lateMasks = await maskOf(sessionOf(world).gpuDevice!, cut.roomShadow !== false)
-    return { image, tail, read, late: again, lateMasks }
+    const { masks: lateMasks, roots: lateRoots } = await held()
+    return { image, tail, read, late: again, lateMasks, lateRoots }
   } finally {
     why.close()
   }
