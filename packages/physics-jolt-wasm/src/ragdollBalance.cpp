@@ -271,16 +271,32 @@ float lifted(const Rig &rig, const Leg &leg, Vec3 up) {
 /// off the ground — past `balance.letGo`, or a sole up past `balance.liftOff`: a jump, a throw —
 /// its feet are let go of: they leave from where they stand, carried with the body, and stand anew
 /// where they come down, a leg let go of coming to hang under it over `balance.hang`, `feet`
-/// whether an act asks anything of them. Whether a sole touches.
-bool feetDown(Rig &rig, Vec3 up, Polygon &support, bool feet, float dt) {
+/// whether an act asks anything of them. A planted sole rising off its ground faster than a fall
+/// from `balance.liftOff` under `pull` lands — thrown, never by a step nor an act's ask — is let go
+/// of at once, its ground's own motion aside: it would be past that height before it was read
+/// again, its holds damping the throw meanwhile; every sole so let go of, it touches none from
+/// this step. Whether a sole touches.
+bool feetDown(Rig &rig, Vec3 up, Polygon &support, bool feet, float pull, float dt) {
   Reflexes &r = rig.reflexes;
   bool touching = plantFeet(rig, up, support, feet);
   r.unsupported = touching ? 0 : r.unsupported + dt;
   float hang = rig.tuned[TUNE_BALANCE_HANG], letGoAfter = rig.tuned[TUNE_BALANCE_LET_GO], liftOff = rig.tuned[TUNE_BALANCE_LIFT_OFF];
+  float leaving = std::sqrt(2 * pull * liftOff);
+  Vec3 floor = (r.afoot & AFOOT_RIDES) ? r.floorVelocity : Vec3::sZero();
+  bool thrown = false;
   for (Leg &leg : r.legs) {
-    if (!leg.planted) leg.hang = std::min(1.0f, leg.hang + dt / hang);
-    else if (!touching && (r.unsupported > letGoAfter || lifted(rig, leg, up) > liftOff))
-      letGo(leg, ankleNow(rig, leg), r.own);
+    if (!leg.planted) {
+      leg.hang = std::min(1.0f, leg.hang + dt / hang);
+      continue;
+    }
+    bool leaves = !feet && (rig.parts[size_t(soleOf(leg))].speed - floor).Dot(up) > leaving;
+    if (!leaves && !(!touching && (r.unsupported > letGoAfter || lifted(rig, leg, up) > liftOff))) continue;
+    letGo(leg, ankleNow(rig, leg), r.own);
+    thrown = thrown || leaves;
+  }
+  if (thrown && touching && !r.legs[0].planted && !r.legs[1].planted) {
+    touching = false;
+    r.unsupported = dt;
   }
   return touching;
 }
@@ -468,9 +484,9 @@ bool balance(Rig &rig, float dt) {
   // (`ragdollGround.cpp`) — on still ground that holds them, nothing to ask.
   if (r.afoot & AFOOT_RIDES) rideGround(rig, at.up, dt);
   // No sole down, a step on its way or not, counts toward the fall: a step leaves from a foot.
-  bool touching = feetDown(rig, at.up, support, feet, dt);
-  if (trunkTilt(rig) < rig.tuned[TUNE_BALANCE_UPRIGHT]) return false;
   float pull = pullOn(rig);
+  bool touching = feetDown(rig, at.up, support, feet, pull, dt);
+  if (trunkTilt(rig) < rig.tuned[TUNE_BALANCE_UPRIGHT]) return false;
   // Off the ground it still lands on its feet from a drop its legs take (`fall.land`): lost once
   // no foot has been down for longer than a fall from that height lasts, never sooner than
   // `balance.aloft` — a hop past, at once when a lift or its own grip holds it up, it waits for no
