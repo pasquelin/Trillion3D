@@ -1,4 +1,4 @@
-// The screen probes' pre-blur near what moves (`temporalWgsl.ts`, `spPreBlur`) run alone in JavaScript (`shaderRun`) on a field the
+// The screen probes' pre-blur near what moves (`preBlurWgsl.ts`, `spPreBlur`) run alone in JavaScript (`shaderRun`) on a field the
 // tests write (`screenProbePreBlur.test.ts`, `screenProbeNearMovers.test.ts`).
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
