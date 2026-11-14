@@ -486,8 +486,17 @@ export class RowStaging implements RagdollStaged {
         ragdoll.reflexes = { getUp: 0 }
         ragdoll.fall()
       }
+      // At rest, its muscles its own again where it lies, its get-up off: what its row asks of it
+      // on the ground — a rise, a crawl — its muscles do; left limp, they could do none of it.
+      const settled = () => ragdoll.is('settled')
       return [
-        { start: lie, until: () => ragdoll.is('settled'), seconds: wait.lie, fails: 'lie at rest' },
+        { start: lie, until: settled, seconds: wait.lie, fails: 'lie at rest' },
+        {
+          start: () => (ragdoll.mode = 'active'),
+          until: settled,
+          seconds: wait.lie,
+          fails: 'lie at rest',
+        },
       ]
     }
     if (row.from === 'gripping') {
