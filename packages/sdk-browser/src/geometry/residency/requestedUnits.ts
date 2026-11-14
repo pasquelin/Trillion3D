@@ -96,22 +96,28 @@ function followClosure(k: Kept) {
   }
 }
 
-/** Every page the request lists `lists` and the prefetches `asking` name, sorted, into `k.list`,
- *  and how many: a request names its page and the ones its count takes from there. Sorted in
- *  place by the readbacks' own sort (`sortCounted`, a radix sort past a few thousand pages), never
- *  the native sort of a view of the list: one integer order, whichever sort gives it. */
+/** Whether packed page `page` is drawn by a view still: one whose record was let go for good is
+ *  named by the readbacks cut before it left, a few frames more, its page out of the streamer's
+ *  catalogue — asked, it would be started for nothing and its read refused. */
+const drawn = (k: Kept, page: number) => !k.recordOf(page)?.left
+
+/** Every page the request lists `lists` and the prefetches `asking` name, but those let go for
+ *  good (`drawn`), sorted, into `k.list`, and how many: a request names its page and the ones its
+ *  count takes from there. Sorted in place by the readbacks' own sort (`sortCounted`, a radix sort
+ *  past a few thousand pages), never the native sort of a view of the list: one integer order,
+ *  whichever sort gives it. */
 function listAsked(k: Kept, lists: readonly RequestList[], asking: readonly (readonly number[])[]) {
   let n = 0
   for (const { pages, counts, count } of lists) {
     for (let i = 0; i < count; i++) {
       const named = Math.max(1, counts[i] | 0)
       if (k.list.length < n + named) k.list = resized(k.list, n + named)
-      for (let p = 0; p < named; p++) k.list[n++] = pages[i] + p
+      for (let p = 0; p < named; p++) if (drawn(k, pages[i] + p)) k.list[n++] = pages[i] + p
     }
   }
   for (const pages of asking) {
     if (k.list.length < n + pages.length) k.list = resized(k.list, n + pages.length)
-    for (const page of pages) k.list[n++] = page
+    for (const page of pages) if (drawn(k, page)) k.list[n++] = page
   }
   sortCounted(k.list, n)
   return n
