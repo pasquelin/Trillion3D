@@ -13,7 +13,7 @@ test('forwardPerspectiveProjection: near → 1, far → 0, and depth reads back 
   for (let i = 1; i <= HALTON_SWEEP; i++) {
     const near = haltonSpan(i, 2, 0.01, 50),
       far = near + haltonSpan(i, 3, 0.01, 1e4)
-    forwardPerspectiveProjection(p, 2, near, far)
+    forwardPerspectiveProjection(p, { scale: 2, near, far })
     assert.ok(Math.abs(depthOf(p, near) - 1) <= 1e-12, `near ${i}`)
     assert.ok(Math.abs(depthOf(p, far)) <= 1e-12, `far ${i}`)
     // A depth d is (p10·z + p14) / z, so z = p14 / (d − p10).
@@ -22,7 +22,7 @@ test('forwardPerspectiveProjection: near → 1, far → 0, and depth reads back 
     assert.ok(Math.abs(back - z) <= 1e-9 * z, `round trip ${i}: ${back} vs ${z}`)
   }
   assert.deepEqual([p[0], p[5], p[11], p[15]], [2, 2, 1, 0])
-  forwardPerspectiveProjection(p, 1, 3, 3)
+  forwardPerspectiveProjection(p, { scale: 1, near: 3, far: 3 })
   assert.deepEqual([p[10], p[14]], [0, 3])
   assert.equal(depthOf(p, 3), 1)
 })
@@ -41,7 +41,7 @@ test('forwardPerspectiveProjection is the spot and cube-face builders, bit for b
     old[10] = -minZ / (maxZ - minZ)
     old[11] = 1
     old[14] = (maxZ * minZ) / (maxZ - minZ)
-    forwardPerspectiveProjection(p, 1, minZ, maxZ)
+    forwardPerspectiveProjection(p, { scale: 1, near: minZ, far: maxZ })
     for (let k = 0; k < 16; k++) assert.ok(Object.is(p[k], old[k]), `spot ${i}.${k}`)
     // A face of a point light: the cotangent of its half field.
     old.fill(0)
@@ -50,7 +50,7 @@ test('forwardPerspectiveProjection is the spot and cube-face builders, bit for b
     old[10] = minZ / (minZ - maxZ)
     old[11] = 1
     old[14] = (-maxZ * minZ) / (minZ - maxZ)
-    forwardPerspectiveProjection(p, focalScale(halfFov), minZ, maxZ)
+    forwardPerspectiveProjection(p, { scale: focalScale(halfFov), near: minZ, far: maxZ })
     for (let k = 0; k < 16; k++) assert.ok(Object.is(p[k], old[k]), `face ${i}.${k}`)
   }
 })
@@ -62,7 +62,7 @@ test('forwardOrthographicProjection: the box edges to ±1, its depth span from 1
       hh = haltonSpan(i, 3, 0.5, 500),
       depthScale = 1 / haltonSpan(i, 5, 1, 1e4),
       depthOffset = haltonSpan(i, 7, -100, 100)
-    forwardOrthographicProjection(p, hw, hh, depthScale, depthOffset)
+    forwardOrthographicProjection(p, { halfWidth: hw, halfHeight: hh, depthScale, depthOffset })
     assert.ok(Math.abs(p[0] * hw - 1) <= 2 ** -52 && Math.abs(p[5] * hh - 1) <= 2 ** -52, `${i}`)
     assert.ok(Math.abs(depthOf(p, -depthOffset) - 1) <= 1e-12, `near ${i}`)
     const far = 1 / depthScale - depthOffset
@@ -79,6 +79,6 @@ test('forwardOrthographicProjection: the box edges to ±1, its depth span from 1
     old[15] = 1
     for (let k = 0; k < 16; k++) assert.ok(Object.is(p[k], old[k]), `old ${i}.${k}`)
   }
-  forwardOrthographicProjection(p, 0, 0, 1, 0)
+  forwardOrthographicProjection(p, { halfWidth: 0, halfHeight: 0, depthScale: 1, depthOffset: 0 })
   assert.deepEqual([p[0], p[5]], [1, 1])
 })

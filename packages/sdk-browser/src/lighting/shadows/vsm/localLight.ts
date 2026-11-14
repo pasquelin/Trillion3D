@@ -170,9 +170,8 @@ const worldToLight = pose.subarray(0, 16),
  *  outer cone, the cube of a point light or a rectangle. */
 function localProjection(light: VsmLocalLightInput) {
   localWorldToLight(worldToLight, direction, light)
-  if (light.kind !== 'spot') cubeFaceProjection(viewToClip, light.range)
-  else
-    spotMapProjection(spotView, viewToClip, worldToLight, direction, light.range, light.outerCone)
+  if (light.kind !== 'spot') cubeFaceProjection(viewToClip, light)
+  else spotMapProjection(spotView, viewToClip, worldToLight, direction, light)
 }
 
 /** The flags of a local light's maps: uncached, covered, its last mip's page marked unless the view

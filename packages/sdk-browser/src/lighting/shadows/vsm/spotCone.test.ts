@@ -96,7 +96,7 @@ test("a spot's projection is the shared forward perspective, bit for bit, for a 
   for (let i = 0; i < near.length; i++) {
     if (near[i] === far[i]) continue
     const old = oldSpotProjection(scale, near[i], far[i])
-    forwardPerspectiveProjection(now, scale, near[i], far[i])
+    forwardPerspectiveProjection(now, { scale, near: near[i], far: far[i] })
     for (let k = 0; k < 16; k++)
       assert.ok(Object.is(old[k], now[k]), `near ${near[i]} far ${far[i]} entry ${k}`)
   }
