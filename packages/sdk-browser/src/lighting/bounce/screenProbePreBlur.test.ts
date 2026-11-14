@@ -1,4 +1,4 @@
-// The pre-blur near what moves alone (`temporalWgsl.ts`, `spPreBlur`): the pixel and its neighbours on its surface, the mean of their
+// The pre-blur near what moves alone (`preBlurWgsl.ts`, `spPreBlur`): the pixel and its neighbours on its surface, the mean of their
 // light and of their occlusion and the deviation of each mean, and the stop that keeps a neighbour on the pixel's side of an occluder's
 // edge (what the temporal pass asks of it: `screenProbeNearMovers.test.ts`).
 import test from 'node:test'

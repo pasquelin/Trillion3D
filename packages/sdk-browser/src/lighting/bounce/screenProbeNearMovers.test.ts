@@ -1,4 +1,4 @@
-// Near what moves (`temporalWgsl.ts`, `spPreBlur`): the fresh light and occlusion pre-blurred over the pixel's surface on its side of an
+// Near what moves (`preBlurWgsl.ts`, `spPreBlur`): the fresh light and occlusion pre-blurred over the pixel's surface on its side of an
 // occluder's edge (a quarter of a probe tile), the history accumulating them and held to their box, in place of the fast update's cut to
 // an image, of the hold and of the occlusion's 3 × 3 clamp, and a wide pre-blur shown where that cuts the history — no earlier wheel kept
 // at a half under the body, no raw short history in blotches behind it, no speckle at the wheel's contact nor grain at the edges of the

@@ -1,4 +1,4 @@
-// The light held after what moved (`temporalWgsl.ts`, `spLightHeld`): for the seven images after the fast update last ran, counted down
+// The light held after what moved (`preBlurWgsl.ts` and `temporalWgsl.ts`, `spLightHeld`): for the seven images after the fast update last ran, counted down
 // whatever the hold does, the history is held to the fresh light round the pixel (a probe's spacing round it) and its count cut by how far
 // that moved it, so the darkness a passing car left on the road goes as the fresh light leaves it, never one image's probe noise; while the
 // fast update runs its own law holds the history, and a pixel it did not reach for that long is never held.
