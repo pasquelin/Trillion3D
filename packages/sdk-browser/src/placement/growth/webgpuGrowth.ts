@@ -77,6 +77,9 @@ export type GrowthInFlight = {
   /** The cut a session opened on no root made over none, its room kept for the first roots that
    *  join (`../../frame/prepare/cut.ts`, `prepareGpuCut`): none in flight while it waits. */
   spare?: GpuSelection
+  /** The roots let go for good the session held when the device refused the last cut made beside
+   *  (`makeCut`): none is asked again to let them go until more are (`compactionDue`). */
+  refusedLeft?: number
 }
 /** Whether the session grows the rows in place, asked before any is (`growth.ts`): while it takes
  *  content (`shut`), its first cut on its way included. */

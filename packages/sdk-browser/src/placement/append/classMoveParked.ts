@@ -137,8 +137,10 @@ function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'ro
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
     // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), as
-    // its records' do — its rank stays until the next cut made beside packs the roots without it.
+    // its records' do — its rank stays until the next cut made beside packs the roots without it,
+    // counted till then (`rootsLeft`).
     root.worn = undefined
+    if (!root.left) rt.layout.rootsLeft++
     root.left = true
     for (let offset = 0; offset < root.pages.length; offset++) {
       const rec = root.pages[offset]
