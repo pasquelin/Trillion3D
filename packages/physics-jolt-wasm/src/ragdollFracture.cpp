@@ -36,6 +36,17 @@ float beamOf(const Rig &rig, const RagdollPartState &part) {
 /// Whether the body stands on `part`: a leg's, or its trunk's below the neck.
 bool bears(const RagdollPartState &part) { return part.leg >= 0 || ofTrunk(part); }
 
+/// What the joint of `part` pulled it by over the last step, N·s: its constraint's impulse on the
+/// part (`jointPull`'s) less what pressed the part onto its parent's end — the push along the
+/// parent's bone, from its centre through the joint —, which bone bears on bone: a knee landed on,
+/// an arm pushed against its hold, tears no flesh.
+float pullOn(const RagdollPartState &part) {
+  const SwingTwistConstraint &joint = *part.constraint;
+  Vec3 impulse = joint.GetTotalLambdaPosition();
+  Vec3 bone = (joint.GetBody1()->GetRotation() * joint.GetConstraintToBody1Matrix().GetTranslation()).NormalizedOr(Vec3::sZero());
+  return (impulse - std::max(impulse.Dot(bone), 0.0f) * bone).Length();
+}
+
 }  // namespace
 
 void setLimits(RagdollPartState &part, float give) {
@@ -64,7 +75,7 @@ void strainJoints(Rig &rig, float dt) {
     // Torn past the pull a section π r² stands at `tear.strength` megapascals: the joint most past
     // it, after the walk.
     if (flesh > 0) {
-      part.tension += (jointPull(part.constraint, SWING_TWIST) / dt - part.tension) * share;
+      part.tension += (pullOn(part) / dt - part.tension) * share;
       if (float past = part.tension / (flesh * JPH_PI * r * r); past > over) most = i, over = past;
     }
     if (bone <= 0) continue;

@@ -3,13 +3,13 @@
 // very part —, a body of its own that falls away to the ground while the rest goes on with a hand
 // less; asked to grab with that hand, it grips nothing, where its other hand still grips; given
 // back to the animation and taken from it again, the hand stays torn; a calf torn off — weak flesh,
-// a lighter kick —, it has nothing to stand on: it falls, passive, every part where a body can be,
-// and one kneeling from a shot falls on; a bullet in the torn hand pushes that hand alone; a head
-// torn off takes its look with it; torn off a weightless body, a hand weighs as made and falls while
-// the body floats on; tearing turned off forgets the pull its flesh held; a bullet that tears a
-// hand off is clutched at the stump; a hand torn off meets
-// the forearm it was jointed to. The row's proof first
-// (`MEDIA_TEAR_PROOFS`). Lengths in metres, a frame one fixed step; its front -z.
+// a lighter kick —, it has nothing to stand on: it falls, passive, every part where a body can be;
+// one dropped to its knees tears nothing by its landing, and one kneeling from a shot falls on; a
+// bullet in the torn hand pushes that hand alone; a head torn off takes its look with it; torn off
+// a weightless body, a hand weighs as made and falls while the body floats on; tearing turned off
+// forgets the pull its flesh held; a bullet that tears a hand off is clutched at the stump; a hand
+// torn off meets the forearm it was jointed to. The row's proof first (`MEDIA_TEAR_PROOFS`).
+// Lengths in metres, a frame one fixed step; its front -z.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
@@ -114,6 +114,21 @@ test('a calf torn off, it has nothing to stand on: it falls and is passive, ever
 /** A bullet's push, N·s, and what its shot asks: its knees to give. */
 const BULLET = 4
 const KNEES = { snap: 0, spin: 0, guts: 0, knees: 1, look: 0, arms: 'none' } as const
+
+test('shot to its knees on flesh far weaker than a person’s, it kneels, nothing torn: a knee landed on presses its bones together and tears no flesh', async () => {
+  const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
+  ragdoll.tuning = { tear: { strength: FLESH } }
+  ragdoll.reflexes = { balance: 1 }
+  const pelvis = ragdoll.part('pelvis')
+  ragdoll.shot(centreOf(ragdoll, pelvis.index), { x: 0, y: 0, z: BULLET }, KNEES, pelvis)
+  assert.ok(
+    until(world, () => ragdoll.is('kneeling'), 3),
+    'it knelt',
+  )
+  world.run(frames(AFTER))
+  const torn = ragdoll.parts.filter((part) => part.torn).map((p) => `${p.role} ${p.side}`)
+  assert.deepEqual(torn, [], 'nothing torn by its own landing')
+})
 
 test('shot to its knees, a calf torn off under it: it kneels no more and falls on, every part where a body can be', async () => {
   const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
