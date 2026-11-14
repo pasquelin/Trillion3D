@@ -23,6 +23,9 @@ export type ToPhysics =
       step: number
       /** The acceleration below which a contact does not bounce, m/s² (`jolt_init`). */
       restitutionThreshold: number
+      /** How far bodies sink into each other before their contacts push them apart, m
+       *  (`jolt_penetration_slop`, written once the module started). */
+      penetrationSlop: number
       /** Two result buffers, exchanged back and forth. */
       buffers: ArrayBuffer[]
     }
@@ -40,6 +43,9 @@ export type ToPhysics =
   /** The acceleration below which a contact does not bounce, m/s², from the next step on
    *  (`jolt_restitution`): the world's `restitutionThreshold` written live. */
   | { type: 'restitution'; threshold: number }
+  /** How far bodies sink into each other before their contacts push them apart, m, from the next
+   *  step on (`jolt_penetration_slop`): the world's `penetrationSlop` written live. */
+  | { type: 'penetrationSlop'; slop: number }
   /** The fixed step, s, from the next step on (`jolt_fixed_step`): the world's `fixedStep` written
    *  live, the steps of the advances sent before it taken at the last one. `at` is the page's
    *  step the worker stands at when it reads this, the water's waves re-reckoned there so that

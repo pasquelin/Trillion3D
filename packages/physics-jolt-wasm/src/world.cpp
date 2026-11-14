@@ -265,6 +265,18 @@ uint32_t jolt_restitution(float restitutionThreshold) {
   return 0;
 }
 
+/// Sets how far bodies sink into each other before their contacts push them apart, m
+/// (`PhysicsSettings::mPenetrationSlop`, 0.02 as the module is made), from the next step on (the
+/// world's `penetrationSlop` written live): no body is made again. Returns 0, or 1 before `jolt_init` or for a slop that is not
+/// a number from 0 to 0.1, nothing changed.
+uint32_t jolt_penetration_slop(float slop) {
+  if (!world().system || !(slop >= 0 && slop <= 0.1f)) return 1;
+  PhysicsSettings settings = world().system->GetPhysicsSettings();
+  settings.mPenetrationSlop = slop;
+  world().system->SetPhysicsSettings(settings);
+  return 0;
+}
+
 /// Sets the fixed step, s, from the next step on (the world's `fixedStep` written live), as Unreal
 /// sets its solver's (`FPhysicsSolverBase::SetAsyncDeltaTime`): no body is made again. What reads
 /// the step as it goes reads the new one; what was made with it — the restitution speed, the soft

@@ -152,6 +152,7 @@ function handle(message: ToPhysics) {
   else if (message.type === 'ignore') jolt!.ignoreSet(message.set, message.ids)
   else if (message.type === 'water') water.set(message.water, message.at)
   else if (message.type === 'restitution') jolt!.restitution(message.threshold)
+  else if (message.type === 'penetrationSlop') jolt!.penetrationSlop(message.slop)
   else if (message.type === 'carryOut') carryOut(message)
   else if (message.type === 'carry') {
     jolt!.carryIn(message.words, message.bodies, message.vehicles)

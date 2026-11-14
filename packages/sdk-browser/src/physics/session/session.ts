@@ -22,6 +22,7 @@ import { createStepHooks, type StepHooks } from '../step/stepHooks.ts'
 import { createStepReads } from '../step/stepReads.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { Carry } from './sessionCarry.ts'
+import type { PhysicsTiming } from '../worldPhysicsOptions.ts'
 
 /**
  * One running simulation: the worker, the bodies, the drawn poses. It exists only once physics is
@@ -40,8 +41,9 @@ export function createPhysicsSession(
   wanted: WantedPhysics,
   /** The world's gravity, live (`world.physics.gravity`): the character falls under it. */
   gravity: { readonly y: number },
-  /** The fixed step and the restitution threshold (`WorldPhysicsOptions`), as it starts. */
-  timing: { readonly step: number; readonly restitutionThreshold: number },
+  /** The fixed step, the restitution threshold and the penetration slop (`WorldPhysicsOptions`),
+   *  as it starts. */
+  timing: Readonly<PhysicsTiming>,
   /** The bodies taken out, the world's: every session keeps them out (`createPhysicsBodies`). */
   retired: WeakSet<ObjectPhysics> = new WeakSet(),
   /** The world of the session this one is opened in place of (`carryOut` there), taken in

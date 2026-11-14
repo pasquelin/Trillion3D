@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import {
+  DEFAULT_PENETRATION_SLOP,
   DEFAULT_PHYSICS_BUDGET,
   DEFAULT_RESTITUTION_THRESHOLD,
   PHYSICS_STEP,
@@ -133,6 +134,7 @@ export async function launchedWorker(
     threads,
     step,
     restitutionThreshold: DEFAULT_RESTITUTION_THRESHOLD,
+    penetrationSlop: DEFAULT_PENETRATION_SLOP,
     buffers,
   })
   return { sent, receive, budget, ready }

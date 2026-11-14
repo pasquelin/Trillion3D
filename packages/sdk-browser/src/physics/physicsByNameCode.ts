@@ -11,6 +11,7 @@ const KINDS = {
   simulationRange: 'number',
   fixedStep: 'number',
   restitutionThreshold: 'number',
+  penetrationSlop: 'number',
   budget: 'object',
 } as const satisfies Record<keyof PhysicsFields, 'boolean' | 'number' | 'object'>
 const FIELDS = Object.keys(KINDS) as (keyof PhysicsFields)[]

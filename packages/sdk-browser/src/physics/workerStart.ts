@@ -37,6 +37,7 @@ export async function startPhysics(
     message.threads,
     message.step,
     message.restitutionThreshold,
+    message.penetrationSlop,
   )
   await pool?.ready()
   return {

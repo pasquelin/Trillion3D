@@ -132,6 +132,11 @@ function createClockControls(c: SessionParts) {
     setRestitutionThreshold(threshold: number) {
       worker.postMessage({ type: 'restitution', threshold })
     },
+    /** The penetration slop, m, from the worker's next step on: posted in order, after the steps
+     *  sent before it. */
+    setPenetrationSlop(slop: number) {
+      worker.postMessage({ type: 'penetrationSlop', slop })
+    },
     /** The fixed step, s, from the worker's next step on, posted in order after the steps sent
      *  before it (`jolt_fixed_step`), nothing made again: the clock owes the next steps in it, and
      *  the water's waves, re-reckoned at the step the worker stands at, run on unbroken. */

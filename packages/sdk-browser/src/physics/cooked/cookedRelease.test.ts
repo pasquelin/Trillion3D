@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  DEFAULT_PENETRATION_SLOP,
   DEFAULT_PHYSICS_BUDGET,
   DEFAULT_RESTITUTION_THRESHOLD,
   GRAVITY_PRESETS,
@@ -98,7 +99,11 @@ test('a cooked soft body and a tile the worker refuses give their slots and budg
       () => {},
       wanted,
       { y: -GRAVITY_PRESETS.earth },
-      { step: PHYSICS_STEP, restitutionThreshold: DEFAULT_RESTITUTION_THRESHOLD },
+      {
+        step: PHYSICS_STEP,
+        restitutionThreshold: DEFAULT_RESTITUTION_THRESHOLD,
+        penetrationSlop: DEFAULT_PENETRATION_SLOP,
+      },
     )
     const [worker] = workers
     worker.onmessage({ data: { type: 'ready' } })

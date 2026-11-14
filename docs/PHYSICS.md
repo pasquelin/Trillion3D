@@ -19,7 +19,7 @@ Physics off: nothing fetched. First enable loads module and worker; earlier bodi
 
 ## World
 
-`createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold } })`;
+`createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold, penetrationSlop } })`;
 each is also a live `world.physics` property, `step` as `fixedStep`.
 
 | `world.physics.`       | Type                                                                                                                                                               | Default                      | Refusal                                             |
@@ -32,6 +32,7 @@ each is also a live `world.physics` property, `step` as `fixedStep`.
 | `simulationRange`      | metres around camera where bodies simulate                                                                                                                         | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError`              |
 | `fixedStep`            | seconds of one fixed step (the option `step`); the next step takes it, in place (below)                                                                            | 1/60                         | not finite > 0: `RangeError`                        |
 | `restitutionThreshold` | m/s²: a landing slower than it × the step does not bounce; the next step reads it (`jolt_restitution`, Jolt's `mMinVelocityForRestitution`), no body made again    | 10                           | negative/infinite: `RangeError`                     |
+| `penetrationSlop`      | metres bodies sink into each other before their contacts push them apart: a body at rest pressed on the floor stands this deep in it; the next step reads it (`jolt_penetration_slop`)  | 0.02, the module's own | not 0 to 0.1: `RangeError` |
 | `budget`               | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the current ones, one session opened                         | `DEFAULT_PHYSICS_BUDGET`     | not an object: `TypeError`; key, value: see Budgets |
 | `water`                | `{ level, waves, density, linearDrag, angularDrag, current }` or `null`                                                                                            | `null`                       | wave out of range: `RangeError`                     |
 | `stats`, `error`       | read only                                                                                                                                                          | —                            | —                                                   |
@@ -40,8 +41,9 @@ each is also a live `world.physics` property, `step` as `fixedStep`.
 
 **Options a session starts with, live.** As Unreal's solver takes a new step and restitution
 threshold live (`FPhysicsSolverBase::SetAsyncDeltaTime`, `SetRestitutionThreshold`), never making
-its scene again, a running world takes `fixedStep` and `restitutionThreshold` at the next step, in
-order, the session kept (`jolt_fixed_step`, `jolt_restitution`): what was made with the step — the
+its scene again, a running world takes `fixedStep`, `restitutionThreshold` and `penetrationSlop` at
+the next step, in order, the session kept (`jolt_fixed_step`, `jolt_restitution`,
+`jolt_penetration_slop`): what was made with the step — the
 restitution speed, the soft bodies' bend floors and held pressure, the vehicles' anti-roll bars —
 is set again for it in place, every body, wheel, engine and gear moving on as it moved; the page's
 clock owes its next steps in it and the water's waves run on unbroken (`liveOptions.test.ts`,
@@ -101,7 +103,7 @@ written) counts from 0 (`stepHooks.test.ts`, `stepHooksLive.test.ts`, `stepReads
 `apartTicks.test.ts`).
 
 **By name.** `enabled`, `paused`, `timeScale`, `simulationRange`, `fixedStep`,
-`restitutionThreshold` and `budget` (whole; read back a copy) are read and written by name
+`restitutionThreshold`, `penetrationSlop` and `budget` (whole; read back a copy) are read and written by name
 too, as a form names them, once the fields are loaded (`const byName = await fields()`):
 `byName.physics.get(world, field)`, `byName.physics.set(world, field, value)`, at the call, through
 the member itself (its `RangeError`, its frame asked); another name or a value of another kind is a
