@@ -37,16 +37,23 @@ export interface VsmGateView {
 }
 
 /**
- * The fade of a shadow of resolution `resolution` texels: 0 at and below `least`, 1 above `whole`,
- * between them the exponent `exponent` of its place in the range, rescaled so that its first step
- * is 0. A `least` at or past `whole` leaves no range between: 0 or 1.
+ * Whether a shadow of the resolution `measured` holds, in texels, fades in past 1/256 (`MIN_FADE`):
+ * its fade 0 at and below `shadowMinResolution`, 1 above `shadowFadeResolution`, between them the exponent
+ * `shadowFadeExponent` of its place in the range, rescaled so that its first step is 0. A least at
+ * or past the whole leaves no range between: 0 or 1. Handed the resolution in its record, the fade
+ * worked and judged here: a double a call passes or returns is boxed where the optimiser leaves the
+ * call in place, and the gate asks it of each local light at each frame.
  */
-function vsmShadowFade(resolution: number, whole: number, least: number, exponent: number) {
-  if (resolution > whole) return 1
-  if (!(resolution > least)) return 0
+function fadesIn(measured: { readonly resolution: number }, shadows: ShadowValues) {
+  const resolution = measured.resolution
+  const whole = shadows.shadowFadeResolution
+  const least = shadows.shadowMinResolution
+  const exponent = shadows.shadowFadeExponent
+  if (resolution > whole) return true
+  if (!(resolution > least)) return false
   const inverse = 1 / (whole - least)
   const first = inverse ** exponent
-  return (((resolution - least) * inverse) ** exponent - first) / (1 - first)
+  return (((resolution - least) * inverse) ** exponent - first) / (1 - first) > MIN_FADE
 }
 
 /**
@@ -60,30 +67,20 @@ export function vsmLocalShadowGate(light: SceneLight, view: VsmGateView, shadows
   const scale = shadowResolutionScaleOf(light)
   if (shadows.shadowResolutionScaleZeroDisables && scale <= 0) return false
   if (cube && !shadows.shadowPointLightCubemaps) return false
-  const fade = vsmShadowFade(
-    vsmLocalShadowResolution(light, view, shadows),
-    shadows.shadowFadeResolution,
-    shadows.shadowMinResolution,
-    shadows.shadowFadeExponent,
-  )
-  return fade > MIN_FADE
-}
-
-/** A spot's cone half-angles (`spotConesInto`), and what `vsmLocalShadowResolution` hands back, written at each call. */
-const cones = new Float64Array(2)
-const measured = { resolution: 0 }
-
-/**
- * The resolution, in texels a side, a local light's shadow has when seen from `view` (`writeLocalShadowResolution`), as the gate reads it.
- */
-export function vsmLocalShadowResolution(
-  light: SceneLight,
-  view: VsmGateView,
-  shadows: ShadowValues,
-) {
   writeLocalShadowResolution(light, view, shadows, measured)
-  return measured.resolution
+  return fadesIn(measured, shadows)
 }
+
+/** The resolution the gate measures (`writeLocalShadowResolution`), an instance of its own shape: an object written
+ *  `{ resolution: 0 }` shares the shape of every object whose first field is `resolution` — a volume entry's holds a list there —,
+ *  its `resolution` then held as any value, and each number written into it boxed. */
+class MeasuredResolution {
+  resolution = 0
+}
+
+/** A spot's cone half-angles (`spotConesInto`), and the resolution the gate measures, written at each call. */
+const cones = new Float64Array(2)
+const measured = new MeasuredResolution()
 
 /**
  * The resolution, in texels a side, a local light's shadow has when seen from `view`, written into `into.resolution`: the radius in pixels of its bounds — its radius, a
