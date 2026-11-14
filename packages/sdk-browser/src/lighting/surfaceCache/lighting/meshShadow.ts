@@ -208,15 +208,24 @@ export function meshShadowWanted(rt: WebgpuPagesRuntime) {
 
 const settings = {} as DfshSettings
 
-/** The settings of the lists, `quality` to `snapTexels` (`SUN_SHADOW_RULES`), into `into`, on a device whose textures go to `limit` texels across. */
-function dfshSettingsOf(rt: WebgpuPagesRuntime, limit: number, into: DfshSettings) {
+/** What `settings.snapTexels` was worked from (`dfshSettingsOf`): it is worked again only once either moves. */
+const snapFrom = { resolution: -1, limit: -1 }
+
+/** The settings of the lists, `quality` to `snapTexels` (`SUN_SHADOW_RULES`), into `settings`, on a device whose textures go to `limit`
+ *  texels across. The snap texels are a whole number of 32 bits (their rule bounds them) held as one, worked only once the resolution or
+ *  the device moves: a clamp's value handed back each image was boxed. */
+function dfshSettingsOf(rt: WebgpuPagesRuntime, limit: number) {
   const { shadows } = vsmMapSettings(rt)
-  into.quality = shadows.distanceFieldShadowQuality
-  into.tileSize = shadows.distanceFieldShadowTileSize
-  into.twoSidedBias = shadows.distanceFieldShadowTwoSidedBias
-  into.perTile = shadows.distanceFieldShadowObjectsPerTile
-  into.compactTiles = shadows.distanceFieldShadowCompactTiles
-  into.snapTexels = snapTexelsOf(shadows.distanceFieldShadowSnapResolution, limit)
+  settings.quality = shadows.distanceFieldShadowQuality
+  settings.tileSize = shadows.distanceFieldShadowTileSize
+  settings.twoSidedBias = shadows.distanceFieldShadowTwoSidedBias
+  settings.perTile = shadows.distanceFieldShadowObjectsPerTile
+  settings.compactTiles = shadows.distanceFieldShadowCompactTiles
+  const resolution = shadows.distanceFieldShadowSnapResolution
+  if (resolution === snapFrom.resolution && limit === snapFrom.limit) return
+  snapFrom.resolution = resolution
+  snapFrom.limit = limit
+  settings.snapTexels = snapTexelsOf(resolution, limit) | 0
 }
 
 const floats = new Float32Array((DFSH_MAX_LIGHTS * DFSH_PARAMS_STRIDE) / 4)
@@ -450,7 +459,7 @@ export function encodeMeshShadow(
     ? Math.min(volume.count ?? volume.suns.length, DFSH_MAX_LIGHTS)
     : listSuns(rt, volume.reach, state.suns)
   if (count === 0) return undefined
-  dfshSettingsOf(rt, device.limits.maxTextureDimension2D, settings)
+  dfshSettingsOf(rt, device.limits.maxTextureDimension2D)
   const programs = dfshPrograms(device)
   if (!dfshProgramsReady(programs, settings)) return undefined
   const entries = askShape(state, objects, suns, count)

@@ -115,5 +115,6 @@ export const DFSH_BINDING = {
  *  read here: a radius is no small integer, which a call boxes where the optimiser leaves it in place. */
 export function shadowTileSide(sphere: { readonly radius: number }, tileSize: number) {
   const tiles = Math.trunc(Math.min(sphere.radius / tileSize + 1, DFSH_MAX_TILES))
-  return ceilDiv(tiles, DFSH_TILE_ALIGN) * DFSH_TILE_ALIGN
+  // A whole number of 32 bits, handed back as one: a double returned is boxed where the call is left in place.
+  return (ceilDiv(tiles, DFSH_TILE_ALIGN) * DFSH_TILE_ALIGN) | 0
 }

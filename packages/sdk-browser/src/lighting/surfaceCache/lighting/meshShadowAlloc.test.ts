@@ -9,10 +9,13 @@
 // its direction made unit, where the reads see a sun's direction alone (`castingSun`, `towardSun`):
 // the shared vector helpers' reads are any caller's, each double boxed; and the cones' radius and a
 // volume's tiles are worked where they are written, handed no radius (`writeConeRadius`,
-// `shadowTileSide`), where a radius and the rows' lengths crossed calls, 64 bytes an image with two
-// suns. Measured as the optimiser compiles it, escape analysis off, on a process of its own
-// (`heapGrowth.fixture.ts`, imported first): the image's writes and commands dropped, an object made
-// an image weighs sixteen bytes at least.
+// `shadowTileSide`), where a radius and the rows' lengths crossed calls; every word of a sun's
+// parameters is written where it is worked out or read, the calls handed records and word indices
+// alone, a tile side handed back as a 32-bit integer, and the snap texels worked as one only once
+// their resolution or the device moves — a number handed to or back from a call left in place is
+// boxed, a whole one too: 64 bytes an image with two suns. Measured as the optimiser compiles it,
+// escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): the
+// image's writes and commands dropped, an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
