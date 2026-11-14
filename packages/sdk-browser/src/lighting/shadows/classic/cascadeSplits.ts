@@ -13,6 +13,9 @@ import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
  * transition of a tenth of a cascade, a shadow distance of 400 metres.
  */
 
+/** A record written in place by the reader that asks it at each image, which then makes nothing. */
+export type Written<T> = { -readonly [K in keyof T]: T[K] }
+
 /** What a sun says of its cascades. */
 export interface SunCascadeSettings {
   /** The number of cascades the sun asks (`shadowCascades`). */
@@ -60,6 +63,7 @@ export function shadowFadeout(
   sun: SunCascadeSettings,
   view: ViewCascadeSettings,
   fieldReach: number,
+  into: [near: number, far: number] = [0, 0],
 ): [near: number, far: number] {
   const far = Math.max(cascadeCount(sun, view) > 0 ? cascadeDistance(sun, view) : 0, fieldReach)
   const fraction = clamp(
@@ -67,7 +71,9 @@ export function shadowFadeout(
     0,
     1,
   )
-  return [far * (1 - fraction), far]
+  into[0] = far * (1 - fraction)
+  into[1] = far
+  return into
 }
 
 /** The distance the cascades reach: the sun's, scaled by the view's (0 to 2); 0 where the view allows no cascade. */
@@ -99,11 +105,21 @@ export interface CascadeRange {
   readonly nearFadeLength: number
 }
 
-/** The range of cascade `index` (0 to `cascadeCount` − 1). */
+/** A range to write a cascade's into (`cascadeRange`). */
+export const createCascadeRange = (): Written<CascadeRange> => ({
+  near: 0,
+  far: 0,
+  fadePlane: 0,
+  fadeLength: 0,
+  nearFadeLength: 0,
+})
+
+/** The range of cascade `index` (0 to `cascadeCount` − 1), written into `into`. */
 export function cascadeRange(
   sun: SunCascadeSettings,
   view: ViewCascadeSettings,
   index: number,
+  into: Written<CascadeRange> = createCascadeRange(),
 ): CascadeRange {
   const count = cascadeCount(sun, view)
   const transition = sun.transitionFraction * clamp(view.transitionScale, 0, 2)
@@ -118,18 +134,31 @@ export function cascadeRange(
     index >= 1
       ? (splitDistance(sun, view, index) - splitDistance(sun, view, index - 1)) * transition
       : 0
-  return { near, far, fadePlane, fadeLength: far - fadePlane, nearFadeLength: before }
+  into.near = near
+  into.far = far
+  into.fadePlane = fadePlane
+  into.fadeLength = far - fadePlane
+  into.nearFadeLength = before
+  return into
 }
 
 /** The sphere that bounds the slice of the view's frustum between depths `near` and `far` (`tanX`, `tanY` the tangents of its half fields), as its centre's depth along the view axis
  *  and its radius: the centre that makes the far and near corners equally far, held between the planes; the radius reaches the farthest corner, at least 1. */
-export function cascadeSphere(near: number, far: number, tanX: number, tanY: number) {
+export function cascadeSphere(
+  near: number,
+  far: number,
+  tanX: number,
+  tanY: number,
+  into = { depth: 0, radius: 0 },
+) {
   const length = far - near
   const farDiagonal = (tanX * far) ** 2 + (tanY * far) ** 2
   const nearDiagonal = (tanX * near) ** 2 + (tanY * near) ** 2
   const depth = clamp(far - ((nearDiagonal - farDiagonal) / (2 * length) + length * 0.5), near, far)
   const reach = Math.max(farDiagonal + (far - depth) ** 2, nearDiagonal + (depth - near) ** 2)
-  return { depth, radius: Math.max(Math.sqrt(reach), 1) }
+  into.depth = depth
+  into.radius = Math.max(Math.sqrt(reach), 1)
+  return into
 }
 
 /** The bounding sphere of cascade `index` of `sun` seen by `view` (`tanX`, `tanY` the tangents of the view's half fields): its centre's depth along the view axis and its radius. */

@@ -4,8 +4,10 @@ import {
   cascadeDistance,
   cascadeRange,
   cascadeSphere,
+  createCascadeRange,
   type SunCascadeSettings,
   type ViewCascadeSettings,
+  type Written,
 } from '../cascadeSplits.ts'
 
 /**
@@ -39,14 +41,26 @@ export interface FieldCascadeInput {
   readonly tan: readonly [number, number]
 }
 
-/** The cascade of the sun, or none where its reach does not pass the end of the shadow-mapped cascades (or there are none and the reach is 0). */
-export function fieldCascade({
-  sun,
-  view,
-  reach,
-  farTransitionScale,
-  tan,
-}: FieldCascadeInput): FieldCascade | undefined {
+/** A cascade to write a sun's into (`fieldCascade`). */
+export const createFieldCascade = (): Written<FieldCascade> => ({
+  near: 0,
+  far: 0,
+  fadePlane: 0,
+  fadeLength: 0,
+  nearFadeLength: 0,
+  centre: 0,
+  radius: 0,
+})
+
+/** The last shadow-mapped cascade's range and the slice's sphere, worked in place. */
+const last = createCascadeRange()
+const sphere = { depth: 0, radius: 0 }
+
+/** The cascade of the sun, written into `into`, or none where its reach does not pass the end of the shadow-mapped cascades (or there are none and the reach is 0). */
+export function fieldCascade(
+  { sun, view, reach, farTransitionScale, tan }: FieldCascadeInput,
+  into: Written<FieldCascade> = createFieldCascade(),
+): FieldCascade | undefined {
   const count = cascadeCount(sun, view)
   const near = count > 0 ? cascadeDistance(sun, view) : view.near
   if (!(count > 0 ? reach > near : reach > 0)) return undefined
@@ -54,17 +68,16 @@ export function fieldCascade({
   const fadeLength = (reach - near) * transition * clamp(farTransitionScale, 0, 1)
   let nearFadeLength = 0
   if (count > 0) {
-    const last = cascadeRange(sun, view, count - 1)
+    cascadeRange(sun, view, count - 1, last)
     nearFadeLength = (last.far - last.near) * transition
   }
-  const sphere = cascadeSphere(near, reach, tan[0], tan[1])
-  return {
-    near,
-    far: reach,
-    fadePlane: reach - fadeLength,
-    fadeLength,
-    nearFadeLength,
-    centre: sphere.depth,
-    radius: sphere.radius,
-  }
+  cascadeSphere(near, reach, tan[0], tan[1], sphere)
+  into.near = near
+  into.far = reach
+  into.fadePlane = reach - fadeLength
+  into.fadeLength = fadeLength
+  into.nearFadeLength = nearFadeLength
+  into.centre = sphere.depth
+  into.radius = sphere.radius
+  return into
 }
