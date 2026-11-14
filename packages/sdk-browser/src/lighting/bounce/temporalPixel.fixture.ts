@@ -125,6 +125,8 @@ export function temporalPixel(
       spOcclusionWord: () => 0,
       hizOpaqueDepth: () => 0.5,
       workgroupBarrier: () => {},
+      // Whether a pixel of the workgroup marked its tile: cleared by its first thread, the pixel's.
+      spTileMarked: 1,
       spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
       spOcclusionTexel: () => pixel.occlusion,
       spOcclusionHood: () => pixel.hood,

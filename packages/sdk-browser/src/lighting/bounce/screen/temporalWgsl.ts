@@ -342,7 +342,9 @@ const SP_SHARE = wgslBlock(
  *  occlusion's (`spYoungSettled`), or, while the view of the history's frames is drawn (`SP_FLAG_HISTORY_VIEW`), whatever it holds — and
  *  only where the young history's words are held (`SP_FLAG_YOUNG_HISTORY`: else no pixel is set aside: the probes are drawn without the young history's filter, the occlusion's own count kept). The
  *  young tiles the temporal pass lists (`spMarkYoung`): the tile of a pixel whose word holds the bit is marked, and appended to the list by
- *  the first of its pixels to mark it (`spYoungTiles`). */
+ *  the first of its pixels to mark it (`spYoungTiles`). A workgroup is a tile (`SP_GROUP` is `PIXEL_TILE_SIDE`): its first pixel to set its
+ *  words aside alone marks the tile (`spTileMarked`, the workgroup's, cleared by its first thread before the pass's barrier), where each of
+ *  its 64 pixels made an atomic of the device's memory on the one word of the tile. */
 const SP_MARK_YOUNG = wgslBlock(
   'SP_MARK_YOUNG',
   [
@@ -353,8 +355,10 @@ const SP_MARK_YOUNG = wgslBlock(
  let young=min(spFramesHeld(code),spOcclusionFramesHeld(code))<spYoungSettled();
  return code|select(0u,SP_ASIDE,spFlag(SP_FLAG_YOUNG_HISTORY)&&(young||spFlag(SP_FLAG_HISTORY_VIEW)));
 }
+var<workgroup> spTileMarked:atomic<u32>;
 fn spMarkYoung(pixel:vec2u,code:u32){
  if(!spAside(code)){return;}
+ if(atomicOr(&spTileMarked,1u)!=0u){return;}
  let tile=spPixelTile(pixel);
  if(atomicOr(&youngMarks[spYoungMark(tile)],1u)!=0u){return;}
  let slot=youngTilesAppend(1u,1u);
@@ -381,6 +385,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // THE WORKGROUP'S OCCLUSION CELLS (\`spFillCells\`), read once for its pixels where a pick weighs them (a downsampled occlusion) or a
  // neighbourhood is taken (the clamp, the young history's words), every thread its share — those past the image's edge too — before any reads.
  if(occluded&&(SP_OCCLUSION_DOWNSAMPLE>1u||clamps||spFlag(SP_FLAG_YOUNG_HISTORY))){spFillCells(id.xy,lane);}
+ if(lane==0u){atomicStore(&spTileMarked,0u);}
  workgroupBarrier();
  if(any(id.xy>=sp.size.xy)){return;}
  let at=vec2i(id.xy);
