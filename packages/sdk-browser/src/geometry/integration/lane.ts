@@ -48,6 +48,9 @@ export function createPageIntegrationLane() {
     get alive() {
       return pool.alive
     },
+    get owed() {
+      return pool.owed
+    },
     /** True once the worker has answered the startup probe; false and the lane closed otherwise. */
     start() {
       ready ??= submit('', 0, new Int32Array(0).buffer as ArrayBuffer).then((answer) => {
