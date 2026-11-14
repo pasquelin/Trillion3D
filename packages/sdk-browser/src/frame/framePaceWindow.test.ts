@@ -13,7 +13,7 @@ import { noiseOf, trendOf } from './framePaceTrend.ts'
  *  it reads. */
 function trendFrom(count: number, every: number, from: number, gpu: (j: number) => number) {
   const ring = createRing(),
-    trend = { slope: NaN, falls: false, stepped: false, every: 0, noise: 0 }
+    trend = { slope: NaN, falls: false, stepped: false, noise: 0 }
   for (let j = 0; j < count; j++) push(ring, from + j * every, gpu(j), gpu(j), 0)
   trendOf(ring, trend)
   return trend
@@ -59,7 +59,7 @@ test('costs that step down read a step, never a drift, while it is in the window
   // one, no drift, whose turn to an earlier delay the pace would hold back (`framePace.ts` `turned`);
   // a fall all the same, the reading mixing both levels (`upward`).
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
+    trend = { slope: 0, falls: false, stepped: false, noise: 0 },
     read: string[] = []
   let steps = 0
   for (let at = 0; at <= 5000; at += 25) {
@@ -79,7 +79,7 @@ test('costs that step up read no slope while the step is in the window, held at 
   // A step of +30 %: read as a slope and carried to the frames to come (`carry`), the reading ran
   // past the new level — 18.2 ms at 60 Hz spaced two refreshes where 1.2 holds it.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
+    trend = { slope: 0, falls: false, stepped: false, noise: 0 },
     read: string[] = []
   for (let at = 0; at <= 5000; at += 25) {
     const cost = at < 2010 ? 14 : 18.2
@@ -105,7 +105,7 @@ test('costs that fall after costs that held read a fall from its sixth cost on, 
   // The fall of framePaceDwell's 'a cost that falls never turns the delay later', begun between two
   // costs after two seconds that held: no turn to a later delay is taken while it is read.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
+    trend = { slope: 0, falls: false, stepped: false, noise: 0 },
     misread: string[] = []
   for (let at = 0; at <= 4000; at += 25) {
     const cost = 24 - Math.max(0, at - 2010) / 1000
@@ -123,7 +123,7 @@ test('a drift that begins at its steepest after costs that held reads its slope 
   // The pace grid's drift at 120 Hz, begun between two costs after two seconds of costs that held:
   // the line through the window, most of it before the rise, reads its slope some ten times low.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
+    trend = { slope: 0, falls: false, stepped: false, noise: 0 },
     begins = 2010,
     turn = (at: number) => (2 * Math.PI * Math.max(0, at - begins)) / 20000,
     misread: string[] = []
@@ -143,9 +143,9 @@ test('a drift that begins at its steepest after costs that held reads its slope 
 test('a step after costs that held reads no rise steeper than the step over half the window: 22 ms to 26, a pair of costs filed every 240 ms', () => {
   // One image in twelve and the next timed at 120 Hz. The newest of the step's first two costs is
   // left out as the costliest: a line from the costs before the step through the other would read
-  // it a rise of 16 ms a second, which the costs to come would carry the 240 ms to the next pair.
+  // it a rise of 16 ms a second, which the costs to come would carry to each frame that follows.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 },
+    trend = { slope: 0, falls: false, stepped: false, noise: 0 },
     steep: string[] = []
   for (let pair = 0; pair * 240 <= 3000; pair++)
     for (const at of [pair * 240, pair * 240 + 20]) {
@@ -162,7 +162,7 @@ test('the noise of costs that drift is their spread about the line their trend r
   // 80 costs over two seconds spread 1.1 ms about their mean, the rise itself: a standard error of
   // 0.13 ms, which the pace would raise its reading by three times over; about their line, none.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, stepped: false, every: 0, noise: 0 }
+    trend = { slope: 0, falls: false, stepped: false, noise: 0 }
   for (let j = 0; j < 80; j++) push(ring, 4000 + 25 * j, 20 + 0.05 * j, 20 + 0.05 * j, 0)
   trendOf(ring, trend)
   assert.ok(trend.slope > 0, 'a rise read')

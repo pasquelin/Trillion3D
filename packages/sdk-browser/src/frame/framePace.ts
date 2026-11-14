@@ -65,8 +65,8 @@ const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / p
  * (`schedule/frameScheduler.ts`) —, read as one cost cannot move them (`measure`), and each frame
  * begun half a refresh or more past the interval in force, a late frame. The costs come a few
  * images apart and a few images late: where their GPU times rise, the slope they read carries them
- * to the last frame begun before the next is known (`comingOf`), the costs to come. Once the window
- * spans the sample time, at spacing `s`:
+ * to the next image's due (`comingOf`), the costs to come. Once the window spans the sample time,
+ * at spacing `s`:
  *
  * - slower: more than `LATE_SHARE` of its frames late, to the schedule the frames since the first
  *   late one hold where it is slower, else the next whole number of refreshes — what made them late
@@ -117,9 +117,9 @@ export function createFramePace() {
     steady: createRing(),
     even: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
     /** The costs as `measure` last read them, ms; the rise they read (`trendOf`); the reading
-     *  carried by it to the last frame begun before the next cost is known (`carry`). */
+     *  carried by it to the next image's due (`comingOf`). */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
-    trend: { slope: 0, falls: false, stepped: false, every: 0, noise: 0 } as Trend,
+    trend: { slope: 0, falls: false, stepped: false, noise: 0 } as Trend,
     /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
      *  waits for them to read neither for the sample time (`turned`). */
     stirred: -Infinity,
@@ -219,7 +219,7 @@ function restart(p: FramePace) {
   p.spacing = p.interval = 1
   p.ahead = 0
   p.late = false
-  p.trend.slope = p.trend.every = 0
+  p.trend.slope = 0
   p.trend.falls = p.trend.stepped = false
   p.stirred = -Infinity
   p.dense = false
@@ -313,7 +313,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     measure(costs, firstSince(costs, firstLate(frames)), reading)
     // Slower, the frames are judged anew: those late at the faster pace would slow it again.
     clearRing(frames)
-    choose(comingOf(p, period), period, FRAME_MARGIN_MS, p.slotted, held, most, fit, vsync)
+    choose(comingOf(p, now, period), period, FRAME_MARGIN_MS, p.slotted, held, most, fit, vsync)
     if (fit.spacing > p.spacing) take(p, fit, most, period)
     else wholeAt(p, Math.min(Math.floor(p.spacing) + 1, most), period)
     return
@@ -329,7 +329,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   if (!holds(p, reading, period, p.slotted, held, vsync) && sinceRise(costs, reading.gpu))
     measure(costs, 0, reading)
   const noise = SURE * noiseOf(costs, p.trend),
-    coming = comingOf(p, period),
+    coming = comingOf(p, now, period),
     to = turned(p, noise, period, held, most, late, now - p.stirred >= SAMPLE_MS),
     by = delayOf(p) - to,
     waits = by > 0 && p.spacing < 2 && gap < (by + 0.5) * period
@@ -347,10 +347,14 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   p.dense = !holds(p, raised, period, p.slotted, held, vsync)
 }
 
-/** The reading carried by the rise the costs read to the last frame begun before the next cost is
- *  known, the time a frame's cost is filed after its begin its delay at the soonest (`carry`). */
-function comingOf(p: FramePace, period: number) {
-  return carry(p.costs, p.reading, p.trend, delayOf(p) * period, p.coming)
+/** The reading carried by the rise the costs read to the due of the next image, at a frame judged
+ *  at `now` (`carry`): the frame begun next, within the spacing's whole refreshes, and its delay,
+ *  the time a frame's cost is filed after its begin at the soonest. The pace is judged again at
+ *  each frame, the costs carried on as time passes — never ahead to when the next cost is filed,
+ *  which one image timed in twelve puts a dozen frames on: 60 ms drifting at 60 Hz, its costs to
+ *  come carried 0.78 s past the newest, read 2.8 ms over the frame begun next. */
+function comingOf(p: FramePace, now: number, period: number) {
+  return carry(p.reading, p.trend, now + (Math.ceil(p.spacing) + delayOf(p)) * period, p.coming)
 }
 
 /**

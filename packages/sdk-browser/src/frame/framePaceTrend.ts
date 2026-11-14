@@ -11,15 +11,9 @@ import {
 } from './framePaceWindow.ts'
 
 /** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none; whether they
- *  read a fall instead; the longest time between two costs filed, ms; and the standard error of
- *  their level about the fit the slope is read on, ms (`noiseOf`). */
-export type Trend = {
-  slope: number
-  falls: boolean
-  stepped: boolean
-  every: number
-  noise: number
-}
+ *  read a fall instead; and the standard error of their level about the fit the slope is read on,
+ *  ms (`noiseOf`). */
+export type Trend = { slope: number; falls: boolean; stepped: boolean; noise: number }
 
 /** @internal The costs a line is read through at least, the window's or the one after a cut: a rise
  *  is read from its fourth cost on, the images begun before it shown as the costs before it read
@@ -65,17 +59,15 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * variance, whether the line reads a fall or not — from the new level's first costs to the last of
  * the old leaving the window: the cost holds at its new level, no drift, whose turn to an earlier
  * delay need not wait (`framePace.ts` `turned`), but the reading mixes both levels, no turn to a
- * later delay taken on it (`upward`) —; the longest time between two costs filed, as long as the
- * next may take to be known; and the standard error of their level about the fit the slope is read
- * on, its residuals over their count (`noise`). Fewer costs keep `trend`: a ring a rise has just
- * cut reads the rise before.
+ * later delay taken on it (`upward`) —; and the standard error of their level about the fit the
+ * slope is read on, its residuals over their count (`noise`). Fewer costs keep `trend`: a ring a
+ * rise has just cut reads the rise before.
  */
 export function trendOf(costs: Ring, trend: Trend) {
   const n = costs.count
   if (n < LINE_COSTS) return
   let top = 0,
     bottom = 0,
-    every = 0,
     high = gpuOf(costs, 0),
     low = high
   for (let j = 1; j < n; j++) {
@@ -88,7 +80,6 @@ export function trendOf(costs: Ring, trend: Trend) {
       bottom = j
       low = gpu
     }
-    every = Math.max(every, timeOf(costs, j) - timeOf(costs, j - 1))
   }
   // GPU times from the newest cost left in: costs equal but the two left out sum to none — read as
   // they are, their sums would cancel to a rounding whose residual, clamped at 0, leaves a slope of
@@ -116,7 +107,6 @@ export function trendOf(costs: Ring, trend: Trend) {
   trend.slope = rise > SURE * error && !(apart < -SURE) ? rise : 0
   trend.falls = rise < -SURE * error
   trend.stepped = apart > SURE
-  trend.every = every
   trend.noise = Math.sqrt(variance / m)
 }
 
@@ -223,16 +213,14 @@ function levelDrop(k: number, step: number, m: number) {
 const about = (n: number, y: number, yy: number) => Math.max(0, yy - (y * y) / n)
 
 /**
- * `reading` carried by the rise `trend` to the last frame begun before the next cost is known —
- * the newest filed, the longest time between two and `lag` ms, from a frame's begin to its cost
- * filed —, into `out`: the GPU time's high raised by the slope from when it was filed, its mean from
- * when they were, as far as the high, the work that mean at least. The costs filed half a second
- * apart while a drift adds a millisecond in that time, the schedule kept on the reading as it is
- * would show the frames begun before the next its images late. No rise reads it as it is.
+ * `reading` carried by the rise `trend` to `to` ms (`framePace.ts` `comingOf`), into `out`: the GPU
+ * time's high raised by the slope from when it was filed, its mean from when they were, as far as
+ * the high, the work that mean at least. A cost filed after its frame began, the schedule kept on
+ * the reading as it is would show the frames begun since its images late. No rise reads it as it
+ * is.
  */
-export function carry(costs: Ring, reading: Reading, trend: Trend, lag: number, out: Reading) {
-  const to = timeOf(costs, costs.count - 1) + trend.every + lag,
-    { slope } = trend
+export function carry(reading: Reading, trend: Trend, to: number, out: Reading) {
+  const { slope } = trend
   out.gpu = reading.gpu + slope * (to - reading.gpuHighAt)
   out.gpuMean = Math.min(reading.gpuMean + slope * (to - reading.gpuAt), out.gpu)
   out.work = Math.max(reading.work, out.gpuMean)
