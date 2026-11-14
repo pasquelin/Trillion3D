@@ -35,7 +35,8 @@ test('the screen probes flags say what each image can read: the screen, the hist
       F.fullResDepth |
       F.skipFoliageHits |
       F.backfaceDiffuse |
-      F.materialAo,
+      F.materialAo |
+      F.movingHistory,
   )
   const high = screenProbeSettings({ screenProbes: 'high' })
   assert.equal(
@@ -67,9 +68,9 @@ test('the screen probes flags leave out what an image has not: no history, no ve
   }
   assert.equal(
     screenProbeFlags(ultra, first) &
-      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity),
+      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity | F.movingHistory),
     0,
-    'no history, so neither its vectors',
+    'no history, so neither its vectors nor the moving probes’ own',
   )
   assert.equal(
     screenProbeFlags(screenProbeSettings({ screenProbeTemporal: false }), IMAGE_READS) & F.temporal,

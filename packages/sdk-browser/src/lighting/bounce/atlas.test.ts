@@ -226,6 +226,8 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
       'integrate',
       'occlusion',
       'place',
+      // The temporal filter of the probes reads the probes' samples a tile, as the composite does.
+      'probeFilter',
       'rays',
       'screenData',
       'spatial',

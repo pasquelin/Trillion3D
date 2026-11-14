@@ -387,7 +387,7 @@ function assemble(
     made[name] = kernel
   }
   const { occlusion, temporal, young, youngCopy, ...rest } = made
-  const { extraAo, filterProbes, gatherMips, integrate, heightFog, shortRangeGi, light } =
+  const { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light } =
     asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
   const mips: Kernel<string>[] = [],
@@ -398,7 +398,7 @@ function assemble(
     else cast[name] = kernel
   }
   const set = {
-    features: { extraAo, filterProbes, gatherMips, integrate, heightFog, shortRangeGi, light },
+    features: { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light },
     occlusion,
     temporal,
     young,
