@@ -26,6 +26,21 @@ test('a component is assigned in place, a value held by two names is two values'
   assert.deepEqual(s, { x: 9 })
 })
 
+test('a structure’s member spelled as a swizzle of several letters is assigned as its member', () => {
+  const { f } = shaderRun<{ f: (s: Record<string, number[]>) => unknown }>(
+    `fn f(s:S)->vec3f{
+ var t=s;t.rgb=vec3f(0.5);t.xy=vec2f(1.0,2.0);
+ return t.rgb+vec3f(t.xy,0.0);
+}`,
+    ['f'],
+    {},
+  )
+  const s = { rgb: [0, 0, 0], xy: [0, 0] }
+  assert.deepEqual(f(s), [1.5, 2.5, 0.5])
+  // The copy is written, not the structure it was copied from.
+  assert.deepEqual(s, { rgb: [0, 0, 0], xy: [0, 0] })
+})
+
 test('a program run again is compiled once, called with its new scope', () => {
   const text = 'fn scaled(x:f32)->f32{return x*k;}'
   let made = 0
