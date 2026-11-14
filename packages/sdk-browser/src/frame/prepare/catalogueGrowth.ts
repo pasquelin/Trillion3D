@@ -106,17 +106,65 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   const cover = growCover(setup, roots)
   // The retained ranks' tables, by rank and by page: the cover's rows its new pages included.
   setup.hostRanks.grow(urls.length, allPages)
-  // The root region the catalogue now asks: never fewer grains than it holds.
-  const asked = rootRegionOf(census, setup.coverUrls, setup.rootUrls)
+  followShape(rt, widths, added)
+  return { grown: { pageBytes: setup.pageBytes, widths } satisfies GrownPages, cover }
+}
+
+/** No streaming page joining. */
+const NO_WIDTHS: ReadonlyMap<string, number> = new Map()
+
+/**
+ * The catalogue's shape the pool's rule reads (`setup.geometryShape`), followed: the widest streaming
+ * page, how many streaming pages there are, the bytes their homes span with those `widths` names
+ * joined — the pool's own count, the streaming pages let go freed first (`joinedHomeBytes`), else
+ * `added` more — and the root region the catalogue asks (`rootRegionOf`): never fewer grains than it
+ * holds while its root pages need them, never more than those it has, the least it opens at at
+ * least, each grain the widest root page's.
+ */
+function followShape(rt: WebgpuPagesRuntime, widths: ReadonlyMap<string, number>, added = 0) {
+  const { setup } = rt,
+    shape = setup.geometryShape,
+    cache = rt.gpu.cache
+  const asked = rootRegionOf(setup.census, setup.coverUrls, setup.rootUrls)
   const region = Object.assign(setup.rootRegion, asked)
-  Object.assign(setup.geometryShape, {
+  Object.assign(shape, {
     pageBytes: setup.pageBytes,
-    uniquePages: census.unitWidths.size,
-    homeBytes: (setup.geometryShape.homeBytes ?? 0) + added,
-    rootPages: Math.max(setup.geometryShape.rootPages, region.least),
+    uniquePages: setup.census.unitWidths.size,
+    homeBytes: cache ? cache.joinedHomeBytes(widths) : (shape.homeBytes ?? 0) + added,
+    rootPages: Math.max(region.least, Math.min(shape.rootPages, region.most)),
     rootBytes: region.bytes,
   })
-  return { grown: { pageBytes: setup.pageBytes, widths } satisfies GrownPages, cover }
+}
+
+/**
+ * The streaming pages of `records`, which the session let go for good with their source
+ * (`../../placement/append/webgpuRelease.ts`, `letPagesGo`) — their pages unloaded —, leave the
+ * census: their addresses, and each streaming page none of whose addresses stays, its width. The
+ * pool frees their homes at its next layout (`GpuPageCache.letGo`), holes the pages joining after
+ * them take, and the shape the pool's rule reads follows (`followShape`): a cell of an assembly
+ * merged again and again holds the pool at one cell's bytes, where every merge grew it for good.
+ */
+export function forgetCatalogueUnits(rt: WebgpuPagesRuntime, records: Iterable<PageRec>) {
+  const { census } = rt.setup
+  const gone: string[] = []
+  for (const rec of records) {
+    const address = pageAddress(rec),
+      placed = census.units.get(address)
+    if (!placed) continue
+    census.units.delete(address)
+    census.homes.delete(address)
+    census.geometryUrls.delete(address)
+    const left = (census.unitCounts.get(placed.unit) ?? 1) - 1
+    if (left > 0) census.unitCounts.set(placed.unit, left)
+    else {
+      census.unitCounts.delete(placed.unit)
+      census.unitWidths.delete(placed.unit)
+      gone.push(placed.unit)
+    }
+  }
+  if (!gone.length) return
+  rt.gpu.cache?.letGo(gone)
+  followShape(rt, NO_WIDTHS)
 }
 
 /** `pages`, which the catalogue took (`growCatalogue`), leave the session for good

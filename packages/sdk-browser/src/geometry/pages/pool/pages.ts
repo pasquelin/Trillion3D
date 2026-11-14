@@ -4,7 +4,13 @@ import type { EngineDiagnostic } from '../../../diagnostic/events/types.ts'
 import { createGpuPageReader } from './reader.ts'
 import { createGpuPageLoader } from './load.ts'
 import { createGpuPagePins } from './gpuPagePins.ts'
-import { createPageBuffer, pageBufferBytes, resizedBytes, type GrownPages } from './resize.ts'
+import {
+  createPageBuffer,
+  joinedHomeBytes,
+  pageBufferBytes,
+  resizedBytes,
+  type GrownPages,
+} from './resize.ts'
 import { disposePageCache, pageCacheStats, resizeBehind, unloadPage } from './cacheOps.ts'
 import type { PageHomes, PageUnitsOf } from './homes.ts'
 import { createEviction } from './eviction.ts'
@@ -76,6 +82,15 @@ export function createGpuPageCache(
      *  pool stands now: its own buffer's where the layout fits it. */
     resizedBytes: (slots: number, grown?: GrownPages, roots?: RootSlots, most?: number) =>
       resizedBytes(context, slots, grown, roots ?? context.roots, most),
+    /** The streaming pages `units` names, which the catalogue let go — their pages unloaded —,
+     *  leave the homes at the next layout: holes the pages joining after them take
+     *  (`resize.ts`, `joinedHomes`). */
+    letGo(units: Iterable<string>) {
+      for (const unit of units) context.released.add(unit)
+    },
+    /** The bytes the homes would span with the streaming pages `widths` names joined, those let go
+     *  freed first (`joinedHomeBytes`). */
+    joinedHomeBytes: (widths: ReadonlyMap<string, number>) => joinedHomeBytes(context, widths),
     get(key: string) {
       return resident.get(key)
     },
@@ -166,6 +181,7 @@ function pageContext(device: GPUDevice, source: PageSource, options: GpuPageCach
     slots,
     roots,
     homes,
+    released: new Set<string>(),
     units,
     buffer,
     install: lazyInstaller(device, () => context.buffer),
