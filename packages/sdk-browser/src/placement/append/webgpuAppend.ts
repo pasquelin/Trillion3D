@@ -42,6 +42,7 @@ import {
   catalogueRefusal,
   growCatalogue,
   holdCatalogueCover,
+  leaveCatalogue,
   loadCatalogueCover,
 } from '../../frame/prepare/catalogueGrowth.ts'
 import { growWebgpuPagePool } from '../../frame/io/memory.ts'
@@ -85,6 +86,14 @@ type JoinWatch = {
   collected(into: Collected, copies: readonly BlendCopy[]): void
 }
 
+/** `refusal`, said of a join whose records the catalogue took (`growCatalogue`): they leave it for
+ *  good (`leaveCatalogue`), the census counting out what they wore — counted in, they would hold
+ *  their classes for the session's life. */
+function leftRefused(rt: WebgpuPagesRuntime, into: Collected, refusal: string) {
+  leaveCatalogue(rt, into.allPages)
+  return refusal
+}
+
 /**
  * The end of every join, once nothing refused what `into` collected: the catalogue ranks its pages
  * (`growCatalogue`), the pool is laid out for them, the cover holds what an open's would and loads
@@ -111,7 +120,8 @@ export async function joinCatalogued(
   // The last wait before the catalogue takes its pages: from here on, it lands.
   if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
-  if (!(await growWebgpuPagePool(rt, grown))) return 'the device refused the size of the page pool'
+  if (!(await growWebgpuPagePool(rt, grown)))
+    return leftRefused(rt, into, 'the device refused the size of the page pool')
   if (closed(rt)) return CLOSED
   // The cover's pages served from memory — a geometry cut at run time — are read from the host
   // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
@@ -119,7 +129,8 @@ export async function joinCatalogued(
   const unread = () => cover.filter((page) => !rt.services.hasBytes(page))
   const read = await fetchHostPages(rt, unread()).catch(() => undefined)
   if (closed(rt)) return CLOSED
-  if (read !== 0 || unread().length) return 'the host gave no bytes for the pages of its cover'
+  if (read !== 0 || unread().length)
+    return leftRefused(rt, into, 'the host gave no bytes for the pages of its cover')
   holdCatalogueCover(rt, cover)
   // In the pool before its roots join, as a new resource's root pages are uploaded with its add:
   // the image they join draws it.
