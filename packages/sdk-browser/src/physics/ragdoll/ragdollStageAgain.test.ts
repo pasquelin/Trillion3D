@@ -1,9 +1,11 @@
 // A row staged by the engine (`ragdollStage.ts`) about the test humanoid, what it leaves and what
 // it gives the body: a drop's run and spin the parts' own momentum, pushed at their centres of mass
-// — no blow its reflexes answer —; a weapon jointed in the right hand as the body stands, never
-// where it fell first; a staging disposed lets go of the acts it asked about its scene and puts its
-// model back on its ground, and one staged again on the same body — fallen since — reads its place
-// and heading from its animation, as the first did. Lengths in metres, a frame one fixed step.
+// — no blow its reflexes answer —; put on raised ground, let go 'active' standing there, never at
+// the speed its bodies were moved up at; a weapon jointed in the right hand as the body stands,
+// never where it fell first; a staging disposed lets go of the acts it asked about its scene and
+// puts its model back on its ground, and one staged again on the same body — fallen since — reads
+// its place and heading from its animation, as the first did. Lengths in metres, a frame one fixed
+// step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
@@ -38,6 +40,25 @@ test("a drop's run and spin are pushes of no point — the parts' own momentum a
     points.length > 0 && none,
     `${points.length} pushes, ${points.filter(Boolean).length} hits`,
   )
+})
+
+/** How far over where its model was put on its scene a staged body's pelvis may rise, m: what its
+ *  stance and its ground's springs give — a car's settling on its wheels —, never a launch. */
+const ROSE = 0.1
+
+test("put on raised ground — its car's floor, under a teleport's height —, it goes 'active' standing there, never at the speed its bodies were moved up at", async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = made(world, [0, 0, 0], { asset: withPerson })
+  const stood = centreOf(ragdoll, 0).y
+  const row = ragdollBehaviour('ejected')
+  const staging = stageBehaviour(ragdoll as RagdollHandle, row, stageWorld(world))
+  let highest = stood
+  for (let f = 0; f < 60; f++) {
+    world.run(1)
+    highest = Math.max(highest, centreOf(ragdoll, 0).y)
+  }
+  const put = stood + staging.scenery.stand
+  assert.ok(highest <= put + ROSE, `its pelvis rose to ${n(highest)} m, put at ${n(put)} m`)
 })
 
 test("a weapon row's weapon is jointed in the right hand as the body stands, never where it fell first", async () => {
