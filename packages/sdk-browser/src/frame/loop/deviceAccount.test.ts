@@ -18,8 +18,9 @@ const P = 1000 / 120
 /** The round of an image the GPU timer never reads. */
 const UNTIMED = Number.NaN
 /** The pace's costs: 1.7 ms of script read high, 16.1 ms of GPU on average and 16.3 high — an image
- *  ends 18 ms after its frame's tick on an idle device. */
-const COSTS = { cpu: 1.7, gpu: 16.3, gpuMean: 16.1 }
+ *  ends 18 ms after its frame's tick on an idle device —, nothing read of the device's own time
+ *  between two images. */
+const COSTS = { cpu: 1.7, gpu: 16.3, gpuMean: 16.1, untimed: Number.NaN }
 
 /** An image begun at tick `k` on an idle device, its answer come by tick `k + answered`: the
  *  account read at each tick from `k + 1` on, the images it says the device runs at each. */
@@ -90,6 +91,25 @@ test('an image taken while the one before is awaited begins once the device ran 
   assert.ok(Math.abs(a.lateness - 7) < 1e-9, `the answers' lateness ${a.lateness}`)
 })
 
+test('an image queued behind the one before begins once the device ran that one by its mean and its own time between two images: a run of queued images is not placed early, each one more', () => {
+  const a = sevenLate(),
+    costs = { ...COSTS, untimed: 1.9 },
+    // An image's end, ms past tick 20.
+    end = (k: number) => a.ends[k % a.ends.length] - 20 * P
+  // A at tick 20 on an idle device, ends 18 ms on; B taken a refresh later while A is awaited, C a
+  // refresh after B: B begins 1.9 ms past A's mean, at 19.7, and ends at 36; C begins at 37.7 and
+  // ends at 54 — where the account began them at 17.8 and 33.9, 1.9 and 3.8 ms early.
+  deviceTook(a, 20 * P, UNTIMED, false, false)
+  readDevice(a, 1, 21 * P, P, true, costs)
+  deviceTook(a, 21 * P, UNTIMED, true, false)
+  readDevice(a, 2, 22 * P, P, true, costs)
+  deviceTook(a, 22 * P, UNTIMED, true, false)
+  readDevice(a, 3, 23 * P, P, true, costs)
+  assert.ok(Math.abs(end(a.took - 3) - 18) < 1e-9, `A ends ${end(a.took - 3)} ms on`)
+  assert.ok(Math.abs(end(a.took - 2) - 36) < 1e-9, `B ends ${end(a.took - 2)} ms on`)
+  assert.ok(Math.abs(end(a.took - 1) - 54) < 1e-9, `C ends ${end(a.took - 1)} ms on`)
+})
+
 test('an answer seen awaited at a tick the browser gave a refresh late files no lateness from it: the main thread held that tick, and the answers with it', () => {
   const a = createDeviceAccount()
   for (let i = 0; i < 4; i++) {
@@ -142,7 +162,7 @@ test('an image the GPU timer read running past its end moves it and the images b
 test('an image queued behind a run the account does not know begins at its own ready, unfiled: answers on the ticks behind unspaced first images leave one image on the device at 60 Hz, not two', () => {
   const a = createDeviceAccount(),
     period = 1000 / 60,
-    costs = { cpu: 1.7, gpu: 16.1, gpuMean: 16.1 },
+    costs = { ...COSTS, gpu: 16.1 },
     running: number[] = []
   for (let t = 0; t < 16; t++) {
     // Image k ends 17.8 ms on, answered half a millisecond past the tick after: awaited at k + 2.
@@ -159,7 +179,7 @@ test('an image queued behind a run the account does not know begins at its own r
 test('a part held for its slot and sent at a later tick is on the device from that tick, its script long run; a frame’s own submit after its script read high', () => {
   const a = sevenLate(),
     // A frame of 7.2 ms of script read high, 4 ms of GPU.
-    costs = { cpu: 7.2, gpu: 4, gpuMean: 4 }
+    costs = { ...COSTS, cpu: 7.2, gpu: 4, gpuMean: 4 }
   // Sent at its slot's tick 20: ends 4 ms on, run out by tick 21, its answer on its way.
   deviceTook(a, 20 * P, UNTIMED, false, true)
   readDevice(a, 1, 21 * P, P, true, costs)

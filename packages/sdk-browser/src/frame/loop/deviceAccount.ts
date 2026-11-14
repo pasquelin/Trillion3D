@@ -1,7 +1,8 @@
 // THE LOOP'S OWN ACCOUNT OF THE DEVICE (`interactiveFrame.ts`), beside the device's answers
 // (`../render/encoder.ts` `countInFlight`, `gpuFramesInFlight`): when each main image the device
 // took ends — from its frame's tick, the script the pace reads high, then the GPU time it reads
-// high, begun once the device ran the image before it by its mean —, and how long past that end the
+// high, begun once the device ran the image before it by its mean and its own time between two
+// images (`../framePaceLaw.ts` `readBeside`) —, and how long past that end the
 // answers are seen still to come. The device answers an image some time after its work ends,
 // through the browser's process and the page's main thread: 4.7 ms at the median on the wall page,
 // 20 ms past its 95th percentile (`TimeWindow.cadence.answerLateMs`). An image the account has
@@ -18,6 +19,7 @@
 // answers alone bound it. State in fields and typed arrays: a tick makes no object.
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { cpuClockResolutionMs } from '../../diagnostic/time/stopwatch.ts'
+import { readBeside } from '../framePaceLaw.ts'
 import type { Reading } from '../framePaceWindow.ts'
 
 /** The main images the account keeps, in the order the device took them: the loop's two on the
@@ -54,8 +56,10 @@ export function createDeviceAccount() {
     took: 0,
     placed: 0,
     answered: 0,
-    /** When the device has run the images placed, by their mean GPU time, ms. */
+    /** When the device has run the images placed, by their mean GPU time and its own time between
+     *  two images, ms; that time, as the pace reads it (`readBeside`), written by `place`. */
     free: -Infinity,
+    beside: 0,
     /** How long past its end the answer of each of the last `ANSWERS` images begun on an idle
      *  device was last seen still to come, ms, and the tick it was filed at, the `filed`-th next;
      *  and the answers' lateness, the `RANK`-th longest of those filed within `LAG_MS`, −Infinity
@@ -101,14 +105,18 @@ export function deviceTook(
 }
 
 /** What the account reads of the pace's reading (`../framePace.ts` `reading`): the script and the
- *  GPU time read high, the GPU time's mean. */
-type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean'>
+ *  GPU time read high, the GPU time's mean, and what the device runs between two images beside
+ *  their timed work — the chained gaps' `untimed`, the work outside the images, `between`. */
+type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean' | 'untimed' | 'between'>
 
 /** The images taken since the last read placed, in turn: each begins once its script read high has
  *  run from its tick — a part sent at its slot's tick, at that tick — and, where the device still
- *  ran an image before it, once the device ran that
- *  one by its mean; it ends its GPU time read high on. Where the pace spaces no image on its
- *  reading (`spaced`), none is known: Infinity. An image queued behind a run the account does not
+ *  ran an image before it, once the device ran that one by its mean and its own time between two
+ *  images (`readBeside`: the presents, copies and work outside the images a queued image's first
+ *  timed pass waits for, 1.9 ms on the boss's page), which a run of queued images otherwise begins
+ *  early by, each one more, and their answers read later than they come; it ends its GPU time read
+ *  high on. Where the pace spaces no image on its reading (`spaced`), none is known: Infinity. An
+ *  image queued behind a run the account does not
  *  know — placed unspaced, before any GPU time was read, or past those kept — begins at its own
  *  ready, the account's run of the device begun again from it: its end may come early, its answer
  *  then past the answers' lateness, the device behind (`readDevice`); no lag of it is filed, its
@@ -116,6 +124,7 @@ type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean'>
  *  never begun again would leave every later end unknown. */
 function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
   const known = spaced && costs.gpuMean > 0
+  readBeside(costs, a)
   if (a.took - a.placed > KEPT) {
     a.placed = a.took - KEPT
     a.free = Infinity
@@ -128,7 +137,7 @@ function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
     a.idle[slot] = after <= ready ? 1 : 0
     a.starts[slot] = begins
     a.ends[slot] = known ? begins + costs.gpu : Infinity
-    a.free = known ? begins + costs.gpuMean : Infinity
+    a.free = known ? begins + costs.gpuMean + a.beside : Infinity
   }
 }
 
