@@ -164,6 +164,8 @@ test('a drawn mesh whose material is written in place into a class to compile is
   ] as const) {
     const { world, mesh, compiles } = await drawnMesh(t, shape())
     const worn = mesh.material as ReturnType<typeof material.meshStandard>
+    // The look of the image shown at rest, which a still frame keeps on the display.
+    const atRest = world.inImage(mesh) ? 'after' : 'none'
     // The compiles each frame waits on, read once it ran: what a held frame names.
     const waited: string[][] = []
     const looks = () => {
@@ -179,7 +181,7 @@ test('a drawn mesh whose material is written in place into a class to compile is
       `${what}: its class compiled meanwhile`,
     )
     assert.equal(led.at(-1)?.compiling, 0, `${what}: every compile landed`)
-    const held = heldThroughout(led, 0, what)
+    const held = heldThroughout(led, 0, what, atRest)
     assert.deepEqual(
       held.map((at) => [at, waited[at]]),
       [],
