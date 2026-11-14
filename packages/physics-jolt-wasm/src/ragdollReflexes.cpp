@@ -440,9 +440,10 @@ void reflexControl(Rig &rig, float dt) {
   // Its aims let go of, a part the animation moves goes back onto its target, then stops there.
   if (r.aimedLast && !rig.aimed) rig.moving = std::max(rig.moving, 2u);
   if (acting) actsEnd(rig, dt);
-  // On its feet, what it carries weighs on its trunk as on its arms (`bearOnTrunk`).
-  if (r.phase == Phase::Standing && !r.acts.floats && !rig.carried.empty()) bearOnTrunk(rig, upward());
   yieldHits(rig, dt);
+  // On its feet, what it carries weighs on its trunk as on its arms, by the muscle its hits leave it
+  // (`bearOnTrunk`).
+  if (r.phase == Phase::Standing && !r.acts.floats && !rig.carried.empty()) bearOnTrunk(rig);
 }
 
 }  // namespace trillion

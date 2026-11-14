@@ -46,6 +46,9 @@ struct RagdollPartState {
   JPH::Quat local = JPH::Quat::sIdentity();
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
+  /// The torque, N·m, its muscle gives its joint ahead of its motor at this step — the moment of
+  /// what it carries (`bearOnTrunk`) —: what its motor's limit leaves the spring (`driveJoint`).
+  float borne = 0;
   /// The motion type its body was last given (`applyDrive`, `freeParts`): dynamic as made;
   /// whether its joint's motors were last switched on (`driveJoint`): off as Jolt makes them.
   JPH::EMotionType motion = JPH::EMotionType::Dynamic;
