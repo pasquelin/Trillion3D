@@ -1,7 +1,7 @@
 // A session that does not draw (`MeasuredWorldOptions.drawing`) lives the frames its page asks
-// (`MeasuredWorld.live`): each steps, a mesh added meanwhile is seated, and no image is cut nor any
-// pass of one encoded — once its pages are in, nothing is submitted at all —; the frame after it
-// draws again draws. The record of why each image was drawn (`world.diagnostic.why`) holds none of
+// (`MeasuredWorld.live`): each steps, asks the pages its engine lacks and the programs its next
+// image binds, a mesh added meanwhile is seated, and no image is cut nor any pass of one encoded —
+// once its pages are in, nothing is submitted at all —; the frame after it draws again draws. The record of why each image was drawn (`world.diagnostic.why`) holds none of
 // the frames lived, and reaches the settled image once the session draws again. On the engine's own
 // session over the mock device (`engineWorld`).
 import test, { type TestContext } from 'node:test'
@@ -47,6 +47,8 @@ test('a session that does not draw lives the frames its page asks: each stepped,
   const { gpu, runtime } = world
   const session = runtime.explorer!
   assert.equal(session.drawing, false, 'it opened not drawing')
+  const pages = t.mock.method(session.engine, 'pendingUrls'),
+    programs = t.mock.method(session.engine, 'foreseeImage')
   const images = gpu.images.length,
     commands = gpu.commands.length
   let asked = 0,
@@ -65,6 +67,12 @@ test('a session that does not draw lives the frames its page asks: each stepped,
   for (let at = 0; at < 30 && !world.seatOf(added); at++) await lived()
   assert.ok(world.seatOf(added), 'a mesh added meanwhile is seated in the session')
   assert.equal(stepped, asked, 'every frame stepped')
+  assert.equal(pages.mock.callCount(), asked, 'the pages its engine lacks asked at every frame')
+  assert.equal(
+    programs.mock.callCount(),
+    asked,
+    'the programs of its next image asked at every frame',
+  )
   assert.equal(gpu.images.length, images, 'no image cut')
   const passes = gpu.commands.slice(commands).filter((command) => command.startsWith('render'))
   assert.deepEqual(passes, [], 'no pass of an image encoded')
