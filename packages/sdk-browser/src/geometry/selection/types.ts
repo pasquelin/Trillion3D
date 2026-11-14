@@ -91,7 +91,8 @@ export type PageRec = {
    *  (`../../placement/append/classMoveParked.ts`), or its join was refused once the catalogue took
    *  it (`../../frame/prepare/catalogueGrowth.ts`, `leaveCatalogue`) —: no cluster record of it is
    *  written or counted any more (`../clusters/clusterResidency.ts`), nor its surface by the census
-   *  (`../../visibility/passes/shadeCensus.ts`). Its rank stays, as its root's does. */
+   *  (`../../visibility/passes/shadeCensus.ts`). Its rank stays, as its root's does, until the next
+   *  cut made beside packs the roots without it (`../../placement/ranks/compactSession.ts`). */
   left?: true
   sourceOrder?: number
   renderOrder: number
