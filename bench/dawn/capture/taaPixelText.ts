@@ -71,6 +71,7 @@ export const R = {
   layered: 13, layerKnown: 14, astrayShare: 15, nearMoves: 16, layerMotion: 17, cellError: 19, flickerCount: 20,
   flickerMeasured: 21, input: 22, history: 23, guide: 24, blend: 26, clampBlend: 27, plain: 28, raw: 29,
   flickerOn: 30, resurrect: 31, historyEdge: 32, guideEdge: 33, cell: 34, ran: 35, view: 36,
+  layersStand: 50, layersStandRead: 51,
 } as const
 const REJECT = UPDATE_WORDS
 const r = (slot: number) => `${REJECT + slot}u`
@@ -153,7 +154,12 @@ export function rewriteRejection(code: string): Rewritten {
   const mine = (n: string) => ` for(var r=0;r<${rows};r++){if(all(pixel[r]==taaCell())&&inner[r]){${n}}}`
   // The view's words once, by the tile's first lane.
   const tail = ` if(lane==0u){${viewNote(REJECT + R.view)}}`
-  const noted = noteCuts(lines, REJECT_NOTES, { name: 'edge', tail }, mine)
+  // The engine's verdict on the layers over the quad, where it tells it (\`layersStandOver\`).
+  const stand = code.includes('fn layersStandOver(')
+    ? `taaB(${r(R.layersStand)},layersStandOver(pixel[r]));taaU(${r(R.layersStandRead)},1u);`
+    : ''
+  const notes = { ...REJECT_NOTES, load: REJECT_NOTES.load + stand }
+  const noted = noteCuts(lines, notes, { name: 'edge', tail }, mine)
   const cell = `fn taaCell()->vec2i{return taaRenderTexel()/STEP;}`
   return {
     code: `${noted.lines.join('\n')}\n${ASK_WGSL}\n${cell}`,

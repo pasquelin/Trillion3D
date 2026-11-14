@@ -127,4 +127,9 @@ test('why a grid texel stands still or not, from its inputs in the order the eng
   assert.match(stillWhy(read({ ...covered, view: view([0, 0, 1, 2]) }), 1 / 1024), /its motion not drawn/)
   assert.match(stillWhy(read({ ...covered, view: moving, layerKnown: 1 }), 1 / 1024), /known motion/)
   assert.match(stillWhy(read({ ...covered, view: moving, layerKnown: 0 }), 1 / 1024), /no known motion/)
+  // The engine's verdict over the quad, where it tells one, before the closest texel's.
+  const over = (layersStand: boolean) => stillWhy(read({ ...covered, view: moving, layerKnown: 0, layersStand }), 1 / 1024)
+  assert.match(over(true), /known motion/)
+  assert.match(over(false), /no known motion/)
+  assert.match(rewriteRejection(REJECTION).code, /taaB\(114u,layersStandOver\(pixel\[r\]\)\);taaU\(115u,1u\);/)
 })
