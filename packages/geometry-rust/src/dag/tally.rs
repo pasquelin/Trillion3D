@@ -24,7 +24,8 @@ impl StallCause {
 
 /// A stalled group: its cause and the three counts that explain it, over its live triangles.
 /// `seam` counts the positions the group uses under several (position, texture coordinate)
-/// copies, `locked` those another group of the level also uses, `islands` the connected
+/// copies, `locked` those its border locks — another group of the level also uses them, or the
+/// border a cut made of the mesh holds them (`border::cut_border`) —, `islands` the connected
 /// components of its triangles once copies sharing position and texture coordinates are one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GroupOutcome {

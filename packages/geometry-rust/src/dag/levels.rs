@@ -100,7 +100,8 @@ pub(super) fn coarsen_from(
         // DAG, its clusters the roots: a coarser one would merge positions of that border, each
         // mesh cut apart its own way, a crack between them (`border::cut_clusters`).
         let corners = lists.iter().flat_map(|list| list.iter().copied());
-        if one_group && cut_clusters(welds.cut(), level_positions, corners) >= current.len() {
+        if one_group && cut_clusters(welds.cut(), level_positions, corners, |_| ()) >= current.len()
+        {
             break;
         }
         let adjacency_by_slot = match one_group {
