@@ -1,10 +1,11 @@
 // A limb torn off (`RAGDOLL_TUNING`'s `tear`): a joint pulled harder than its flesh stands gives
 // for good. The pull its joint held over the last step — `jointPull`, what a page's joint breaks by
-// (`breakForce`) — is evened over `fracture.time`, as a bone's strain is, and set against
-// `tear.strength` megapascals over the section of the thinner of the two parts it joins, π r² — r
-// as the fracture reads a bone's: its capsule's, narrowed where the capsule holds its mass more
-// thinly than `fracture.density` —: the same strength tears the same joint of a thin body and of a
-// thick one (read in the fracture's walk, `strainJoints`). Of the joints past their strength, the
+// (`breakForce`), less what pressed the part onto its parent's end, bone on bone (`pullOn`) — is
+// evened over `fracture.time`, as a bone's strain is, and set against `tear.strength` megapascals
+// over the section of the thinner of the two parts it joins, π r² — r as the fracture reads a
+// bone's: its capsule's, narrowed where the capsule holds its mass more thinly than
+// `fracture.density` —: the same strength tears the same joint of a thin body and of a thick one
+// (read in the fracture's walk, `strainJoints`). Of the joints past their strength, the
 // one most past it gives — the load it carried goes with it —, one a step. Torn, its joint is gone
 // for as long as the ragdoll lives (its constraint off, whatever makes the body whole again), and
 // the part, with all that hangs from it, is a free body of its own mass and inertia: loose — no
