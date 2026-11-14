@@ -1,0 +1,273 @@
+// The page of the soak proof (`soak.gpu.ts`): one world a page opens with `createWorld` on the
+// proof's device — a floor, an opaque box, a clear glass and a metal mirror under a sun casting
+// its shadow, antialiased over time: the dispose proof's generated subjects in one scene — played
+// through three phases, each read at its start and at its end: a long play, the camera on a closed
+// loop; the canvas resized from one box to another and back; the page hidden past its delay, the
+// world giving its session back (`pageLeave.ts`), then shown, the session opened again. A reading
+// rests past the engine's idle holds, drains the device's queue and collects the heap first; it
+// reads the session's ledger, the device's live resources by kind from outside the engine
+// (`liveResources.ts`), the retire list's backlog and the heap. A mutant (`TRILLION3D_SOAK_MUTANT`)
+// adds a leak or a slowdown to every frame of the play, for the proof to catch.
+import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { HIDDEN_RELEASE_MS } from '../../../packages/sdk-browser/src/session/world/pageLeave.ts'
+import {
+  openEncoder,
+  retireBacklog,
+} from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
+import { gpuDeviceLedgerOf } from '../../../packages/sdk-browser/src/gpu/core/deviceLedger.ts'
+import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { gcOf } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
+import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { countLive } from '../../kit/device/liveResources.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import { compiledFrame } from '../../kit/device/frame.ts'
+
+/** The frames before the play's first reading: two turns of the camera's loop, every pose seen,
+ *  every cache and pool grown to what the loop asks, every program compiled. */
+const WARM_FRAMES = 600
+/** The frames of the play, six turns of the loop. */
+const PLAY_FRAMES = 1800
+/** The frames a turn of the camera's loop takes: the play's first and last turns draw the same
+ *  poses, their frame times compared. */
+const LOOP_FRAMES = 300
+/** The camera's loop: a circle about the scene, at this radius and height, metres. */
+const RADIUS = 4
+const EYE_HEIGHT = 2
+/** The canvas's two CSS boxes, the first the one it opens at; CSS pixels, one image pixel each. */
+const SIZES = [
+  [320, 240],
+  [480, 360],
+] as const
+/** The resizes read, one box to the other and back, after one that warms both. */
+const RESIZES = 10
+const FRAMES_PER_SIZE = 30
+/** The times the page is hidden and shown, read, after one that warms the reopening. */
+const HIDES = 5
+const SHOWN_FRAMES = 60
+/** Past the page's hidden delay, the time the session's release takes to land. */
+const RELEASE_GRACE_MS = 1000
+/** Past every idle hold of the engine (`holdIdle`, a second): what a burst of frames kept for
+ *  itself is let go before a reading, at its start as at its end. */
+const REST_MS = 2000
+/** The heap read back to back at each phase's start: their spread is the heap's noise. */
+const NOISE_READS = 5
+/** The mutant the proof runs with, none by default (`mutate`). */
+const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
+
+type World = ReturnType<typeof createWorld>
+type Soaked = {
+  world: World
+  canvas: HTMLCanvasElement
+  device: GPUDevice
+  counter: ReturnType<typeof countLive>
+  runtime: ReturnType<typeof keepWorldRuntime>
+}
+
+/** What a phase's start or end reads: the session ledger's bytes and allocations, the device's
+ *  live resources by kind and by label, the heap in use after a collection, the retire list. */
+export type Reading = {
+  bytes: number
+  allocations: number
+  kinds: Record<string, number>
+  labels: Record<string, number>
+  heap: number
+  backlog: ReturnType<typeof retireBacklog>
+}
+/** A phase read at its start and its end, with the heap's noise at its start. */
+export type Phase = { name: string; noise: number; start: Reading; end: Reading }
+/** What the page reads: the phases, the 95th percentile of the play's first and last turns'
+ *  frame times (ms), the live resources while each hide held the page hidden, the canvas widths
+ *  the resizes reached, and the mutant run. */
+export type Soak = {
+  phases: Phase[]
+  p95: { first: number; last: number }
+  hidden: number[]
+  widths: number[]
+  sizes: typeof SIZES
+  mutant: string | null
+}
+
+/** What the mutants keep: a leak is held for good. */
+const kept: unknown[] = []
+
+/** The mutant `MUTANT` at frame `at` of the play: `buffer` makes a buffer the session's ledger
+ *  counts and never destroys it, `closure` keeps a closure, `slow` spends 2 µs more than the frame
+ *  before; `encoder` holds an encoder open from the play's start (`play`), which every resource
+ *  retired after it waits on. */
+function mutate({ runtime }: Soaked, at: number) {
+  if (MUTANT === 'buffer')
+    kept.push(
+      runtime()!.gpu.device!.createBuffer({
+        label: 'soak mutant',
+        size: 256,
+        usage: GPUBufferUsage.UNIFORM,
+      }),
+    )
+  else if (MUTANT === 'closure') kept.push(() => at)
+  else if (MUTANT === 'slow') {
+    const until = performance.now() + 0.002 * at
+    while (performance.now() < until);
+  }
+}
+
+/** The canvas's CSS box, which a world its page leads follows before each frame. */
+const boxed = (canvas: HTMLCanvasElement, [width, height]: readonly [number, number]) =>
+  Object.assign(canvas, { css: { width, height } })
+
+/** One frame from the pose `at` of the camera's loop, at an animation frame no compile is in
+ *  flight at (`compiledFrame`), the mutant run in it during the play: its time, ms, from the draw
+ *  to its work done on the GPU. */
+async function frameAt(soaked: Soaked, at: number, play = false) {
+  const { world, device } = soaked
+  await compiledFrame(device)
+  const turn = (2 * Math.PI * at) / LOOP_FRAMES
+  world.camera.position.set(RADIUS * Math.cos(turn), EYE_HEIGHT, RADIUS * Math.sin(turn))
+  world.camera.lookAt(0, 0.4, 0)
+  world.camera.updateMatrixWorld(true)
+  const start = performance.now()
+  world.render()
+  if (play && MUTANT) mutate(soaked, at)
+  await device.queue.onSubmittedWorkDone()
+  return performance.now() - start
+}
+
+/** The heap in use once the collector ran, four turns of the event loop apart. */
+async function collectedHeap() {
+  const gc = gcOf()
+  for (let turn = 0; turn < 4; turn++) {
+    await new Promise((done) => setTimeout(done, 30))
+    gc()
+  }
+  return process.memoryUsage().heapUsed
+}
+
+/** What the world holds now, read once it rested and the device's queue drained. */
+async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
+  await new Promise((done) => setTimeout(done, REST_MS))
+  await counter.settled()
+  const ledger = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot()
+  return {
+    bytes: ledger?.bytes ?? 0,
+    allocations: ledger?.live ?? 0,
+    kinds: counter.kinds(),
+    labels: counter.labels(),
+    heap: await collectedHeap(),
+    backlog: retireBacklog(device),
+  }
+}
+
+/** Phase `name`: read, the heap read again back to back for its noise, `body` run, read again. */
+async function phase(name: string, soaked: Soaked, body: () => Promise<void>): Promise<Phase> {
+  const start = await reading(soaked)
+  const heaps = [start.heap]
+  while (heaps.length < NOISE_READS) heaps.push(await collectedHeap())
+  await body()
+  return { name, noise: maxOf(heaps) - minOf(heaps), start, end: await reading(soaked) }
+}
+
+/** The page shown or hidden, as a browser tells it. */
+function shown(visible: boolean) {
+  Object.assign(document, { visibilityState: visible ? 'visible' : 'hidden', hidden: !visible })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+/** The page hidden past its delay — the live resources then kept in `hidden` —, then shown: the
+ *  session opened again and drawn. */
+async function hideAndShow(soaked: Soaked, hidden: number[]) {
+  shown(false)
+  await new Promise((done) => setTimeout(done, HIDDEN_RELEASE_MS + RELEASE_GRACE_MS))
+  await soaked.counter.settled()
+  const kinds = soaked.counter.kinds()
+  hidden.push(kinds.buffer + kinds.texture + kinds.querySet)
+  shown(true)
+  await soaked.world.awaitPages()
+  for (let at = 0; at < SHOWN_FRAMES; at++) await frameAt(soaked, at)
+}
+
+/** The canvas taken to the second box and back, drawn at each: the width it reached kept in
+ *  `widths`. */
+async function resizeAndBack(soaked: Soaked, widths: number[]) {
+  for (const size of [SIZES[1], SIZES[0]]) {
+    boxed(soaked.canvas, size)
+    for (let at = 0; at < FRAMES_PER_SIZE; at++) await frameAt(soaked, at)
+    widths.push(soaked.world.canvas.width)
+  }
+}
+
+/** The play: `PLAY_FRAMES` frames on the loop, each timed into `times`, the mutant run in each. */
+async function play(soaked: Soaked, times: Float64Array) {
+  const { device } = soaked
+  if (MUTANT === 'encoder') kept.push(openEncoder(device, () => device.createCommandEncoder()))
+  for (let at = 0; at < PLAY_FRAMES; at++) times[at] = await frameAt(soaked, at, true)
+}
+
+/** The world, its scene and its sun. */
+function furnish(world: World) {
+  const paint = (color: string) => material.meshStandard({ color })
+  const floor = object.mesh(geometry.plane(12, 12), paint('#808080'))
+  floor.rotation.x = -HALF_PI
+  const box = object.mesh(geometry.box(0.8, 0.8, 0.8), paint('#c08040'))
+  box.position.set(-1.2, 0.4, 0)
+  const clear = { color: '#ffffff', roughness: 0.05, transmission: 1, thickness: 0.1, ior: 1.5 }
+  const glass = object.mesh(geometry.box(1.2, 1.2, 0.1), material.meshPhysical(clear))
+  glass.position.set(0, 0.6, 0.8)
+  const polished = { color: '#ffffff', metalness: 1, roughness: 0.04 }
+  const mirror = object.mesh(geometry.sphere(0.5, 32, 16), material.meshStandard(polished))
+  mirror.position.set(1.2, 0.5, 0)
+  const sun = light.directional({ intensity: 3, position: [3, 8, 5], castShadow: true })
+  world.scene.add(sun, light.hemisphere({ intensity: 0.6 }), floor, box, glass, mirror)
+}
+
+/** The three phases on `soaked`, read into `result`. */
+async function soak(soaked: Soaked, result: Partial<Soak>) {
+  const phases: Phase[] = (result.phases = [])
+  const times = new Float64Array(PLAY_FRAMES)
+  for (let at = 0; at < WARM_FRAMES; at++) await frameAt(soaked, at)
+  phases.push(await phase('play', soaked, () => play(soaked, times)))
+  const p95 = (from: number) => quantileOf(times.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
+  result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
+  const widths: number[] = (result.widths = [])
+  await resizeAndBack(soaked, widths)
+  phases.push(
+    await phase('resize', soaked, async () => {
+      for (let cycle = 0; cycle < RESIZES; cycle++) await resizeAndBack(soaked, widths)
+    }),
+  )
+  const hidden: number[] = (result.hidden = [])
+  await hideAndShow(soaked, hidden)
+  phases.push(
+    await phase('hidden', soaked, async () => {
+      for (let cycle = 0; cycle < HIDES; cycle++) await hideAndShow(soaked, hidden)
+    }),
+  )
+}
+
+/** Opens the world on the proof's device and soaks it (`soak`). */
+export const run = () =>
+  runOnDevice<Soak>(async (device, _events, result) => {
+    result.mutant = MUTANT
+    result.sizes = SIZES
+    const counter = countLive(device)
+    const runtime = keepWorldRuntime()
+    const canvas = boxed(document.createElement('canvas'), SIZES[0])
+    document.body.append(canvas)
+    const world = createWorld(canvas, {
+      ...{ device, interactive: false, pixelRatio: 1, renderScale: 1 },
+      ...{ temporalAntialiasing: true, fixedTimeStep: 1000 / 60 },
+    })
+    try {
+      await world.ready
+      furnish(world)
+      await world.awaitPages()
+      await soak({ world, canvas, device, counter, runtime }, result)
+    } finally {
+      world.dispose()
+      canvas.remove()
+    }
+  })
