@@ -39,6 +39,7 @@ const span = (): StatsWindow => ({
     quantumNs: 100_000,
     cpuClockMs: 0.1,
     refreshMs: 1000 / 60,
+    budgetMs: 1000 / 60,
     frame: {
       intervalMs: time(16.7),
       rate: 60,

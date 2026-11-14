@@ -376,7 +376,8 @@ function windowOf(time: TimeRecord, frames: RowSpan): TimeWindow {
   const ring = time.frames,
     clockMs = cpuClockResolutionMs()
   const last = rowStillAt(ring, ring.filed - 1)
-  const refreshMs = last < 0 ? null : finiteOrNull(ring.rows![last + FRAME_WORD.refreshMs])
+  const refreshMs = last < 0 ? null : finiteOrNull(ring.rows![last + FRAME_WORD.refreshMs]),
+    budgetMs = last < 0 ? null : finiteOrNull(ring.rows![last + FRAME_WORD.budgetMs])
   const { images, intervals } = framesOf(ring, frames)
   const gpu = gpuOf(time, frames),
     gpuBoundMs = gpu.frame?.boundMs ?? nanosecondsToMs(time.quantumNs)
@@ -386,6 +387,7 @@ function windowOf(time: TimeRecord, frames: RowSpan): TimeWindow {
     quantumNs: time.quantumNs || null,
     cpuClockMs: clockMs,
     refreshMs,
+    budgetMs,
     frame: explainWindow({
       images,
       intervals,

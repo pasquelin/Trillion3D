@@ -23,6 +23,7 @@ const WINDOW: TimeWindow = {
   quantumNs: 100_000,
   cpuClockMs: 0.1,
   refreshMs: HZ120,
+  budgetMs: HZ120,
   frame: {
     intervalMs: stat(22.2, 24.56),
     rate: 45,

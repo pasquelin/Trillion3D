@@ -227,7 +227,8 @@ the report in `STATS_TABS` order, `History`, and `All worlds` on a page of sever
 added to the report is a tab by itself). `Overview` draws the frame: one bar per GPU stage as long
 as its mean, coloured by its group (the world, the cut and streaming, the commands, the surfaces,
 the light, the image, the work apart: `stageGroup.<group>`), the CPU's stages under it on the
-same scale, the refresh budget a line across both, and says in one sentence what holds the frame
+same scale, the budget a line across both — the frame time the loop aimed at: a refresh, the
+page's frame cap, or the render scale's aim (`budgetMs`) —, and says in one sentence what holds the frame
 and how long it waits; a click on a stage opens its row in the GPU or CPU tab. `GPU`, `CPU`,
 `Shadows`, `Memory` and `Scene` (any section the report adds) are tables of one row pattern
 (`Name · Avg · p95 · Max · % of image`, the section's unit in the header, a row of another unit
@@ -323,7 +324,9 @@ Once it closes the view settles back to the image it holds with no reader, and i
 `await time.flush()` waits for every sample in flight), each time a
 `TimeStat` `{ n, mean, p50, p95, max, boundMs }`, ms, `null` unmeasured, its bound the clock's: `frames`
 (the record's numbers), `quantumNs` (the GPU timer's grid, 100000 where the browser rounds to 100 µs),
-`cpuClockMs`, `refreshMs`; `frame`: the drawn images' `intervalMs`, the `rate` (1000 over the mean),
+`cpuClockMs`, `refreshMs`, `budgetMs` (the frame time the loop aimed its images at: the refresh, the
+page's frame cap interval or the render scale's aim, the slower); `frame`: the drawn images'
+`intervalMs`, the `rate` (1000 over the mean),
 `cpuMs` (the main thread), `held` (frames whose verdict drew no image), `waitMs` (the mean interval
 less the busier processor's mean: a difference, not a measured wait), the median interval explained
 (`refreshes`; `bound` `gpu` or `cpu` where that processor alone passes the refreshes before the last,

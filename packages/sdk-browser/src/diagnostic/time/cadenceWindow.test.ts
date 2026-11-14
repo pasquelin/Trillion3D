@@ -106,6 +106,21 @@ test("the device's own time before the images queued behind the one before, and 
   assert.equal(cadence!.pace!.reading.untimed, 0.6, 'what the law weighs a whole spacing on')
 })
 
+test('a window holds the frame time the loop aimed at as its last frame filed it, the refresh beside it', () => {
+  const { rt, time } = timedSession()
+  const reader = openTime(time),
+    scale = rt.views.main.scale as unknown as { budgetMs: number | null; refreshMs: number }
+  scale.budgetMs = null
+  frameOf(rt)
+  // The render scale aims at four refreshes of 120 Hz: 30 images a second.
+  scale.budgetMs = 4 * scale.refreshMs
+  frameOf(rt)
+  frameOf(rt)
+  const window = reader.read()!
+  reader.close()
+  assert.deepEqual([window.budgetMs, window.refreshMs], [4 * scale.refreshMs, scale.refreshMs])
+})
+
 test('a window across two sessions counts nothing: their totals are two loops', () => {
   const time = createTimeRecord()
   const a = timedSession({ time }),
