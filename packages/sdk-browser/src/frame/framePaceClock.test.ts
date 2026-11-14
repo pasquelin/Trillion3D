@@ -74,7 +74,8 @@ test('a browser that gives every other refresh of 120 Hz is a 60-Hz refresh to t
   // The display may refresh still between the ticks it gives (`refreshClock.ts` `vsync`): an image
   // put on the canvas before its work ends is shown at the first of its refreshes after that end, a
   // delay apart from one done by its tick. Each goes on once its work ended: 20 ms is held 1.33 at
-  // delay 3, where a 60-Hz display shows 1.26 at delay 2.
+  // delay 3, where a 60-Hz display shows 1.26 at delay 2 — put on two ticks on and shown at the
+  // display's next refresh, five of 120 Hz after its frame began.
   for (const [cost, unpaced] of [
     [5, true],
     [20, false],
@@ -91,5 +92,6 @@ test('a browser that gives every other refresh of 120 Hz is a 60-Hz refresh to t
     assert.equal(control.presentsAfter, sixty.presentsAfter + (unpaced ? 0 : 1), `${cost} ms`)
     assert.equal(new Set(delaysOf(steady)).size, 1, `${cost} ms at one delay`)
     if (unpaced) assert.deepEqual(new Set(intervals(steady.begun)), new Set([2]))
+    else assert.deepEqual(new Set(delaysOf(steady)), new Set([5]), 'two ticks and a refresh')
   }
 })
