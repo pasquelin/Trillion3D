@@ -352,6 +352,28 @@ export function encodeLightShapes(
     frame.scratch,
   )
   if (!count) return
+  const instances = uploadInstances(device, frame, count)
+  const fade = (frame.fade ??= uniformBlock(
+    device,
+    'Trillion3D light shape fade',
+    LIGHT_SHAPE_FADE_FLOATS * 4,
+  ))
+  writeFade(fade, cam.viewProjection, frame, now, values)
+  const group = groupOf(device, frame, state.layout, gpu.deferred.uniform, gpu.depthView, fade)
+  const geometry = meshes(device)
+  const pass = encoder.beginRenderPass({
+    label: LIGHT_SHAPE_PASS,
+    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
+  })
+  pass.setBindGroup(0, group.bound)
+  pass.setVertexBuffer(1, instances)
+  drawShapeRuns(pass, state, geometry, order, count)
+  pass.end()
+}
+
+/** `frame`'s instances' buffer, made again (twice the bytes, 4 KiB at least) where `count`
+ *  instances outgrow it, the first `count` of its scratch written into it. */
+function uploadInstances(device: GPUDevice, frame: LightShapeFrame, count: number) {
   const bytes = count * LIGHT_SHAPE_INSTANCE_FLOATS * 4
   if (!frame.instances || frame.instances.size < bytes) {
     if (frame.instances) retire(device, frame.instances)
@@ -368,37 +390,44 @@ export function encodeLightShapes(
     0,
     count * LIGHT_SHAPE_INSTANCE_FLOATS,
   )
-  const fade = (frame.fade ??= uniformBlock(
-    device,
-    'Trillion3D light shape fade',
-    LIGHT_SHAPE_FADE_FLOATS * 4,
-  ))
-  writeFade(fade, cam.viewProjection, frame, now, values)
-  // The group is made again only when the view's uniform or the depth view is another (a resize).
-  const view = gpu.deferred.uniform
-  const group =
-    frame.group?.view === view && frame.group.depth === gpu.depthView
-      ? frame.group
-      : (frame.group = {
-          view,
-          depth: gpu.depthView,
-          bound: device.createBindGroup({
-            layout: state.layout,
-            entries: [
-              { binding: LIGHT_SHAPE_BINDINGS.view, resource: { buffer: view } },
-              { binding: LIGHT_SHAPE_BINDINGS.depth, resource: gpu.depthView },
-              { binding: LIGHT_SHAPE_BINDINGS.fade, resource: { buffer: fade.buffer } },
-            ],
-          }),
-        })
-  const geometry = meshes(device)
-  const pass = encoder.beginRenderPass({
-    label: LIGHT_SHAPE_PASS,
-    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
-  })
-  pass.setBindGroup(0, group.bound)
-  pass.setVertexBuffer(1, frame.instances)
-  // The runs of one kind, in the order of the instances, each one draw of the mesh's edges.
+  return frame.instances
+}
+
+/** `frame`'s group on `layout`: made again only when the view's uniform (`view`) or the depth view
+ *  (`depth`) is another (a resize). */
+function groupOf(
+  device: GPUDevice,
+  frame: LightShapeFrame,
+  layout: GPUBindGroupLayout,
+  view: GPUBuffer,
+  depth: GPUTextureView,
+  fade: UniformBlock,
+) {
+  return frame.group?.view === view && frame.group.depth === depth
+    ? frame.group
+    : (frame.group = {
+        view,
+        depth,
+        bound: device.createBindGroup({
+          layout,
+          entries: [
+            { binding: LIGHT_SHAPE_BINDINGS.view, resource: { buffer: view } },
+            { binding: LIGHT_SHAPE_BINDINGS.depth, resource: depth },
+            { binding: LIGHT_SHAPE_BINDINGS.fade, resource: { buffer: fade.buffer } },
+          ],
+        }),
+      })
+}
+
+/** The runs of one kind of `order`, in the order of the instances, each one draw of the edges of
+ *  its mesh of `geometry`. */
+function drawShapeRuns(
+  pass: GPURenderPassEncoder,
+  state: ReturnType<typeof pipelines>,
+  geometry: ReturnType<typeof meshes>,
+  order: ReturnType<typeof lightShapeInstances>['kinds'],
+  count: number,
+) {
   for (let first = 0; first < count;) {
     const kind = order[first]
     let end = first + 1
@@ -410,5 +439,4 @@ export function encodeLightShapes(
     pass.drawIndexed(mesh.count, end - first, 0, 0, first)
     first = end
   }
-  pass.end()
 }

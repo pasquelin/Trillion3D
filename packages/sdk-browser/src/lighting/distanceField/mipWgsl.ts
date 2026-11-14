@@ -68,11 +68,11 @@ export const MIP_ENTRIES = { propagate: 'propagateMipDistance', fill: 'fillPageT
 
 const STEP = 1 / (2 * INFLUENCE_VOXELS)
 
-/** `propagateMipDistance`, bindings 0 to 4 of group 0 (`mipLayoutEntries`), the atlas at 2 and, as a texture,
- *  its sampler at 5. */
-export function mipShader(textured: boolean) {
-  return wgslProgram(
-    `${MIP_BLOCK.wgsl}
+/** What the propagation reads: its clipmaps' blocks, the page table, the atlas (a texture where
+ *  `textured`, else a buffer), the level before and the one written, and the distance a voxel's
+ *  neighbours give it (`previousDistance`, `eikonal2`, `eikonal3`). */
+const mipDistanceWgsl = (textured: boolean) =>
+  `${MIP_BLOCK.wgsl}
 @group(0) @binding(0) var<uniform> mips:array<DfMip,${MAX}>;
 var<private> mip:DfMip;
 @group(0) @binding(1) var pageTable:texture_3d<u32>;
@@ -108,7 +108,10 @@ fn eikonal3(x:f32,y:f32,z:f32)->f32{
  let root=sum*sum-3.0*(x*x+y*y+z*z-STEP*STEP);
  return select((sum+sqrt(max(root,0.0)))/3.0,3.4e38,root<0.0);
 }
-@compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.propagate}(@builtin(global_invocation_id) id:vec3u){
+`
+
+/** The propagation's kernel (`propagateMipDistance`): a voxel's distance from its neighbours'. */
+const MIP_PROPAGATE_WGSL = `@compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.propagate}(@builtin(global_invocation_id) id:vec3u){
  // The clipmap whose box holds the row: the last one starting at or under it.
  var plan=0u;
  for(var k=1u;k<mips[0].plans;k++){if(id.z>=mips[k].zFirst){plan=k;}}
@@ -128,9 +131,14 @@ fn eikonal3(x:f32,y:f32,z:f32)->f32{
  centre=min(centre,eikonal2(low,middle));
  centre=min(centre,eikonal3(low,middle,high));
  textureStore(next,c+vec3i(0,0,i32(mip.offsetZ)),vec4f(saturate(centre),0.0,0.0,0.0));
-}`,
-    [textured ? ATLAS_TEXTURE_WGSL : ATLAS_BUFFER_WGSL],
-  )
+}`
+
+/** `propagateMipDistance`, bindings 0 to 4 of group 0 (`mipLayoutEntries`), the atlas at 2 and, as a texture,
+ *  its sampler at 5. */
+export function mipShader(textured: boolean) {
+  return wgslProgram(mipDistanceWgsl(textured) + MIP_PROPAGATE_WGSL, [
+    textured ? ATLAS_TEXTURE_WGSL : ATLAS_BUFFER_WGSL,
+  ])
 }
 
 /** `fillPageTable`: every texel of a page table made all ones, no page. */
