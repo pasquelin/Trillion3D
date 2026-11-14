@@ -5,8 +5,8 @@ import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/
 import { VSM_CM_PER_UNIT } from '../constants.ts'
 import {
   cascadeCount,
+  createViewCascades,
   type SunCascadeSettings,
-  type ViewCascadeSettings,
   type Written,
 } from '../../classic/cascadeSplits.ts'
 import { viewCascadesAt, viewCascadesOf } from '../../classic/classicView.ts'
@@ -75,19 +75,14 @@ export function sunCascadesOf(
 
 /** The cascade settings and the view `cascadeMapCount` counts with, written at each call. */
 const countedSun = createSunCascades()
-const countedView: Written<ViewCascadeSettings> = {
-  distanceScale: 0,
-  maxCascades: 0,
-  transitionScale: 0,
-  near: 0,
-}
+const countedView = createViewCascades()
 
 /** The maps a classic sun's entry holds past its clipmap's levels: one for each cascade its light and the view give it (`vsmClipmapCascadeMap`); none in a virtual frame or an
  *  orthographic view, which draws no cascade. Counted into held records, with nothing made. */
 export const cascadeMapCount = (light: SceneLight, shadows: ShadowValues, perspective: boolean) =>
   shadows.shadowVirtualEnable || !perspective
     ? 0
-    : cascadeCount(sunCascadesOf(light, countedSun), viewCascadesOf(shadows, 0, countedView))
+    : cascadeCount(sunCascadesOf(light, countedSun), viewCascadesOf(shadows, countedView))
 
 const suns: DenseSun[] = []
 const locals: DenseLocal[] = []
@@ -128,12 +123,7 @@ const forward = [0, 0, 0]
 const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
 /** The view's axes, the cascades' view settings and the atlases' size, written again at each frame. */
 const camera: Written<DenseCamera> = { perspective: false, forward, tanX: 0, tanY: 0 }
-const viewCascades: Written<ViewCascadeSettings> = {
-  distanceScale: 0,
-  maxCascades: 0,
-  transitionScale: 0,
-  near: 0,
-}
+const viewCascades = createViewCascades()
 const budget: Written<AtlasLimits> = { side: 0, pages: 0 }
 /** What `budget` was made from (`atlasBudget`), made again only once one moves: the device's side, the memory and whether the static depths are kept. */
 const budgetAsked = { side: -1, megabytes: -1, cached: false }
