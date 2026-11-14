@@ -21,6 +21,7 @@ import { hasLightingLobes } from '../../materials/surface/physicalLobes.ts'
 import { FLAG_DISPLACED } from '../types.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { countBy } from '../../../../math/src/sequence/counts.ts'
 
 /** What a resolve class reads of a row's geometry (`rowFlags`): the attributes its block holds
  *  — uv, normal, tangent, colour, a UV set past the first —, one bit each. */
@@ -94,14 +95,11 @@ function countWorn(
     block = emptyGeometryBlock()
   for (const rec of pages) {
     if (rec.transparent || (by > 0 && rec.left)) continue
-    const surface = rec.material,
-      count = (wearers.get(surface) ?? 0) + by
-    if (count <= 0) {
-      wearers.delete(surface)
+    const surface = rec.material
+    if (countBy(wearers, surface, by) <= 0) {
       worn.delete(surface)
       continue
     }
-    wearers.set(surface, count)
     if (by < 0) continue
     const bits = geometryBits(rowGeometry(rec, geometryBlocks, block))
     worn.set(surface, (worn.get(surface) ?? 0) | (1 << bits))
