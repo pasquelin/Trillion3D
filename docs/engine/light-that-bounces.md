@@ -396,6 +396,11 @@ history, the young history's filter's words laid over it where the temporal pass
   (`ultra`, `cinematic`); specular occlusion = share of reflection cone covered by open-sky cone.
   Thin double-sided sheet pixels: amount mixed toward 1 by `screenProbeOcclusionFoliageStrength`
   (level row default, 0.7; `balanced` preset writes 1) before blending with history.
+- Short-range occlusion's noise (its slices' angle, its steps' offset, the hemisphere's rays) is the
+  blue noise of its texel, not of the pixel the texel stands for: at half size (`high`) that pixel
+  is two apart from its neighbours' and moves among its cell's four every image, so the mask read
+  there was blue neither across the texels nor in time, and a texel's neighbourhood and images drew
+  their few samples as they fell.
 - Pixel no probe stands for (none on its plane, none by the gentler plane: a small surface the tile's
   probe and its adaptive samples all missed, or one the adaptive probes' room ran out for), no
   setting (`spPickProbes`): its light is estimated from the probes nearest its plane, the gentler
