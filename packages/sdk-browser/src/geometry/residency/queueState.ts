@@ -26,7 +26,9 @@ export type QueueOptions = {
   sets: WebgpuResidencySets
   /** The groups a request's cut rule needs, up to the roots: a counted closure of the requests'
    *  own, never the publication's (`./requestedUnits.ts`). */
-  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver'>
+  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver' | 'renumber'>
+  /** The layout whose compactions the requests follow (`./pageRequests.ts`), the session's. */
+  owner?: object
   /** The placements and their structures, the requests reached through them (`./requestReach.ts`). */
   roots: ReachOptions['roots']
   placement: ReachOptions['placement']
@@ -190,6 +192,7 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
       roots: o.roots,
       placement: o.placement,
       rankOf: o.rankOf,
+      owner: o.owner,
     }),
     /** The limits the last update read (`limitsOf`). */
     limits: limitsOf(o.settings),
