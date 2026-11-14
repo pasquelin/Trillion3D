@@ -86,7 +86,8 @@ pub(crate) fn cook(
     let keys = prepared.keys();
     let (mut world, actors, rows, failures, measures) =
         builds::world_dag(instances, tree, builder, prepared)?;
-    let ray_tracing = super::traced::ray_tracing(&world, &actors, (materials, builder.sky))?;
+    let ray_tracing =
+        super::traced::ray_tracing((&world, tree), &actors, (materials, builder.sky))?;
     let mut cooked = bundles::pack_world(&mut world, (tree, &rows, objects), builder.hlod)?;
     cooked.ray_tracing = ray_tracing;
     // Per HLOD level from 0, as the measures count them (`Measures`).
