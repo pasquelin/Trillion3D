@@ -1,4 +1,4 @@
-import { shapeView } from '../../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { viewResources, type ViewTexture } from '../viewResources.ts'
 import { DFSH_PARAMS_STRIDE, DFSH_STAND_IN_FORMAT } from './layout.ts'
@@ -89,27 +89,17 @@ function makeView(device: GPUDevice, shape: DfshShape, bytes: number): DfshView 
   }
 }
 
-/**
- * The view of `shape`, held by `state`: the one it holds while it is that — asked at each image, it
- * makes nothing —, else made, the old one given back, where the device's budget leaves room
- * (`ledgerAdmitted`, the bytes the old one gives back credited); none where it does not, and the
- * reason in `state.why`: the cards are then lit through the global field. A view made keeps a copy
- * of `shape`, which its caller may write again.
- */
-export function ensureDfshView(state: DfshState, device: GPUDevice, shape: DfshShape) {
-  const held = state.view
-  if (held && sameShape(held.shape, shape)) {
-    state.why = undefined
-    return held
-  }
-  const owned = { ...shape }
-  const made = shapeView(held, device, {
-    same: false,
-    what: 'the suns’ mesh lists',
-    bytes: () => dfshViewBytes(owned),
-    make: (asked) => makeView(device, owned, asked),
-  })
-  state.view = made.view
-  state.why = made.why
-  return made.view
+/** The suns' mesh lists' views: a view keeps a copy of the shape it is made of. */
+const DFSH_VIEWS: ShapeMaker<DfshShape, DfshView> = {
+  what: 'the suns’ mesh lists',
+  bytes: dfshViewBytes,
+  make: (device, shape, asked) => makeView(device, { ...shape }, asked),
 }
+
+/**
+ * The view of `shape`, held by `state` (`shapeView`): the one it holds while it is that — asked at each image, it makes nothing —,
+ * else made where the device's budget leaves room; none where it does not, and the reason in `state.why`: the cards are then lit
+ * through the global field.
+ */
+export const ensureDfshView = (state: DfshState, device: GPUDevice, shape: DfshShape) =>
+  shapeView(state, device, !!state.view && sameShape(state.view.shape, shape), shape, DFSH_VIEWS)
