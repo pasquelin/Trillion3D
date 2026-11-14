@@ -3,8 +3,10 @@
  * the session holds adds its rows and its cells alone; any other hands the session its record's
  * content — its cells first, then each source one after the other, then its world DAG —, what the
  * session does not take of it said by name and left out (`leftOut`), the model refused whole
- * where it takes none of its sources or nothing can be handed, its primed cells given back.
+ * where it takes none of its sources or nothing can be handed, its primed cells owed back
+ * (`ModelFates.ended`).
  */
+import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { modelPartitions, type LoadedModel } from './loadedModel.ts'
 import type { WorldModels } from './models.ts'
@@ -32,24 +34,22 @@ export async function join(
   session: ModelSession,
   members: ReadonlySet<LoadedModel>,
 ) {
-  const { held, refused } = ctx
-  const refuse = (reason: string) => {
-    if (held.get(model) !== entry) return // a session opened meanwhile holds the model by its open
-    // A join its session's close ended refuses nothing (`refusalOf`): the next opening takes it.
-    const why = refusalOf(session, reason)
-    if (!why) return
-    entry.state = 'refused'
-    refused(`the model ${model.record.manifestUrl}`, why)
-  }
+  const joining = [model, entry] as const
+  const refuse = (reason: string): false => (
+    leftOut(ctx, joining, session, `the model ${model.record.manifestUrl}`, reason, true),
+    false
+  )
   // A throw anywhere refuses the model by name: it never stays joining, and its join settles; one
-  // destroyed meanwhile gives back what its join took.
+  // destroyed meanwhile, or refused once it primed its cells, gives back what its join took.
   ctx.fates.joined(model)
   try {
     await joinSteps(ctx, model, entry, session, members, refuse)
   } catch (error) {
     refuse(String(error))
   } finally {
-    ctx.fates.ended(model)
+    // Refused by the session that holds it once its cells were primed: its join owes them back.
+    const owes = entry.state === 'refused' && entry.primed === true && ctx.held.get(model) === entry
+    ctx.fates.ended(model, owes)
   }
 }
 
@@ -61,7 +61,7 @@ async function joinSteps(
   entry: Held,
   session: ModelSession,
   members: ReadonlySet<LoadedModel>,
-  refuse: (reason: string) => void,
+  refuse: (reason: string) => false,
 ) {
   const { held, records, models, write, settle } = ctx
   const partitions = modelPartitions(model)
@@ -97,20 +97,37 @@ async function joinSteps(
   }
 }
 
-/** What of `model` the session did not take — `what`, for `reason` — said by name and left out:
- *  whether the join goes on with the rest. Not once the session closed (`refusalOf`), nor once one
- *  opened meanwhile holds the model by its open: nothing said, that session takes it whole. */
+/** What of `model` the session did not take — `what`, named whole, for `reason` — said by name
+ *  and left out, the model refused (`Held.state`) where it is the model `whole`: whether it is, and
+ *  the join goes on with the rest. Not once the session closed (`refusalOf`), nor once one opened
+ *  meanwhile holds the model by its open: nothing said, that session takes it whole. */
 function leftOut(
   ctx: JoinContext,
   [model, entry]: readonly [LoadedModel, Held],
   session: ModelSession,
   what: string,
   reason: string,
+  whole = false,
 ) {
   const why = refusalOf(session, reason)
   if (!why || ctx.held.get(model) !== entry) return false
-  ctx.refused(`${what} of ${model.record.manifestUrl}`, why)
+  if (whole) entry.state = 'refused'
+  ctx.refused(what, why)
   return true
+}
+
+/** `source` handed to `session` by its primitive (`find`): why the session did not take it — its
+ *  primitive missing among the reasons —, none where it did. A model's sources join by it, and a
+ *  placement's material variants (`placedMaterials.ts`). */
+export const placeSource = (
+  session: ModelSession,
+  find: ReturnType<typeof primitiveFinder>,
+  source: DrawSource,
+) => {
+  const primitive = find({ meshes: source.mesh, primitives: source.primitives })
+  return primitive
+    ? session.addPlacements!(source, primitive)
+    : `no primitive for mesh ${source.mesh}/${source.primitives ?? 0}`
 }
 
 type Drawn = ReturnType<WorldModels['drawsOf']>
@@ -124,20 +141,17 @@ async function joinSources(
   joining: readonly [LoadedModel, Held],
   session: ModelSession,
   [draws, find]: readonly [Drawn['draws'], ReturnType<typeof primitiveFinder>],
-  refuse: (reason: string) => void,
+  refuse: (reason: string) => false,
 ) {
+  const url = joining[0].record.manifestUrl
   const refusals: [what: string, reason: string][] = []
   for (const source of draws) {
-    const mesh = `${source.mesh}/${source.primitives ?? 0}`
-    const primitive = find({ meshes: source.mesh, primitives: source.primitives })
-    const reason = primitive
-      ? await session.addPlacements!(source, primitive)
-      : `no primitive for mesh ${mesh}`
+    const reason = await placeSource(session, find, source)
     if (!reason) continue
     if (!refusalOf(session, reason)) return false
-    refusals.push([`the mesh ${mesh}`, reason])
+    refusals.push([`the mesh ${source.mesh}/${source.primitives ?? 0} of ${url}`, reason])
   }
-  if (refusals.length && refusals.length === draws.length) return (refuse(refusals[0][1]), false)
+  if (refusals.length && refusals.length === draws.length) return refuse(refusals[0][1])
   return refusals.every(([what, reason]) => leftOut(ctx, joining, session, what, reason))
 }
 
@@ -152,26 +166,14 @@ async function content(
   session: ModelSession,
   members: ReadonlySet<LoadedModel>,
   partitions: ReturnType<typeof modelPartitions>,
-  refuse: (reason: string) => void,
+  refuse: (reason: string) => false,
 ) {
   const { models, write, settle } = ctx
   const opening = ctx.openings,
     joining = [model, entry] as const
-  let primed = false
-  /** Refused whole (`refuse`): the cells it primed handed back to the session, once — their rows
-   *  parked, their reads let go —, never left placed and followed by none. A hand-back that throws
-   *  is said as the refusal is; the fates give them back again once it is destroyed
-   *  (`modelFates.ts`), a closed placement closing nothing twice. */
-  const refuseWhole = (reason: string) => {
-    refuse(reason)
-    if (!primed || entry.state !== 'refused') return false
-    primed = false
-    session.leavePartitions?.(partitions)
-    return false
-  }
   try {
     const why = unfit(model, session)
-    if (why) return refuseWhole(why)
+    if (why) return refuse(why)
     const { primitives, draws } = models.drawsOf(model)
     const roots = models.rootsOf(model) // its world DAG's pose is written with its meshes'
     write(model)
@@ -180,19 +182,23 @@ async function content(
     const find = primitiveFinder(primitives)
     if (partitions.length) {
       await session.preparePartitions!(partitions, roots)
-      primed = true
+      // Refused whole from now on, its join owes them back (`ModelFates.ended`): never left placed
+      // and followed by none.
+      entry.primed = true
       // Primed for this session alone: one opened meanwhile holds the model by its own open.
       if (ctx.openings === opening) ctx.primed.add(model.record)
     }
-    if (!(await joinSources(ctx, joining, session, [draws, find], refuseWhole))) return false
+    if (!(await joinSources(ctx, joining, session, [draws, find], refuse))) return false
     // Its world DAG, once its sources wear its pages: the session draws it by the cut made over
     // every root. Refused, the cells are drawn by their objects alone, and it is said.
     for (const hold of roots) {
       const reason = await session.addWorldRoots?.(hold)
-      if (reason && !leftOut(ctx, joining, session, 'the world DAG', reason)) return false
+      if (!reason) continue
+      const what = `the world DAG of ${model.record.manifestUrl}`
+      if (!leftOut(ctx, joining, session, what, reason)) return false
     }
   } catch (error) {
-    return refuseWhole(String(error))
+    return refuse(String(error))
   }
   settle(model, entry, session, members)
   return true
