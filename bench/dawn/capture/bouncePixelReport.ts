@@ -36,9 +36,9 @@ export const BOUNCE_AT = {
   history: 37,
   texels: 53,
   occlusion: 54,
-  occlusionNow: 58,
-  occlusionOwn: 59,
-  bent: 60,
+  occlusionNow: 55,
+  occlusionOwn: 56,
+  bent: 57,
 } as const
 export const BOUNCE_WORDS = 64
 
@@ -100,14 +100,13 @@ const halves = (word: number) => [fromHalf(word & 0xffff), fromHalf(word >>> 16)
 const said = (w: FramesWord) =>
   `${n(w.frames, 1)} (amount ${n(w.amount, 2)}, occlusion ${n(w.occlusion, 1)}, hold ${w.hold}${w.aside ? ', set aside' : ''})`
 
-/** What the reads read; `image` the size of the image the probes ran at. */
+/** What the reads read. */
 export type BounceRead = {
   words: Uint32Array
   error: string | null
   pixel: readonly number[]
   cell: readonly number[]
   canvas: readonly number[]
-  image: readonly number[]
 }
 
 /** The amount of an occlusion word with its bent normal (`spBentUnpack`: the length of its 11-11-10 vector). */
@@ -118,30 +117,16 @@ export const bentAmount = (word: number) =>
     ((word & 1023) / 1023) * 2 - 1,
   )
 
-/** The occluders' motion beside an occlusion (`spOccludersWord`, or the half floats beside the amount), in the pixels of an image
- *  `image` (device coordinates, `y` up, to pixels, `y` down): none where no occluder shut any sky. */
-export function occludersMotion(words: readonly number[], bent: boolean, image: readonly number[]) {
-  const [x, y, held] = bent
-    ? words[1] === 0
-      ? [0, 0, 0]
-      : [...halves(words[1]!), 1]
-    : [f32(words[1]!), f32(words[2]!), f32(words[3]!)]
-  if (held! <= 0.5) return null
-  return [(x! * image[0]!) / 2, (-y! * image[1]!) / 2] as const
-}
-
-/** The line of the pixel's occlusion: this image's search at its texel with its occluders' motion, the history's own and what the lighting
- *  reads (the young history's filtered word where the pixel is set aside), its count and its neighbourhood (`spDeviationOf`, `spHoodMeanOf`). */
+/** The line of the pixel's occlusion: this image's search at its texel, the history's own and what the lighting reads (the young
+ *  history's filtered word where the pixel is set aside), its count and its neighbourhood (`spDeviationOf`, `spHoodMeanOf`). */
 function occlusionLine(read: BounceRead, now: FramesWord, code: number) {
   const A = BOUNCE_AT
   const at = (k: number) => read.words[k]!
   const bent = at(A.bent) === 1
-  const searched = [0, 1, 2, 3].map((k) => at(A.occlusion + k))
-  const amount = bent ? bentAmount(searched[0]!) : f32(searched[0]!)
-  const moved = occludersMotion(searched, bent, read.image)
+  const amount = bent ? bentAmount(at(A.occlusion)) : f32(at(A.occlusion))
   const own = bentAmount(now.aside ? at(A.occlusionOwn) : at(A.occlusionNow))
   return (
-    `occlusion: searched ${n(amount)} (its occluders ${moved ? `moved (${n(moved[0], 2)}, ${n(moved[1], 2)}) px` : 'still, or none'}); ` +
+    `occlusion: searched ${n(amount)}; ` +
     `the history's own ${n(own)}, the lighting reads ${n(bentAmount(at(A.occlusionNow)))}${now.aside ? ' (set aside)' : ''}; ` +
     `its count ${n(now.occlusion, 1)}, its neighbourhood ${n(((code >>> 21) & 255) / 255)} ± ${n(((code >>> 12) & 255) / 255)}`
   )
