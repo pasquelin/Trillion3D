@@ -128,7 +128,11 @@ test('a compaction keeps each root that stays at its new rank: its composed worl
   noteRootWorld(rt, 3)
   // The second root let go.
   const none = renumberingOf(0, () => true)
-  renumberHeld(rt.layout, { roots: renumberingOf(4, (old) => old !== 1), packed: none, items: none })
+  renumberHeld(rt.layout, {
+    roots: renumberingOf(4, (old) => old !== 1),
+    packed: none,
+    items: none,
+  })
   assert.notEqual(held.worlds, before, 'copied into new tables')
   assert.ok(!fake.destroyed.includes(before), 'the old ones retired, not destroyed at once')
   const words = new Uint32Array((held.worlds as unknown as { data: Uint8Array }).data.buffer)
