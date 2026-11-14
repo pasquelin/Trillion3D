@@ -386,7 +386,9 @@ function turned(
  * 9.1 ms behind 2 ms of script at 144 Hz fits 1.5 refreshes at delay 2 with 0.6 ms to spare, shows
  * whole 2, and delay 3 shows 1.45. Never on a fall: where the delay shows its whole refreshes, a
  * later delay's least shrinks as the cost falls and passes it — 24 ms at 120 Hz is whole 3 at delay
- * 3 to the bit, and at 23.8 ms delay 4's held 2.91 shows 3 % more. A delay that no longer holds the
+ * 3 to the bit, and at 23.8 ms delay 4's held 2.91 shows 3 % more. Nor on a step down (`stepped`),
+ * whose reading mixes both levels while it is in the window: stepping to 16, its first costs read
+ * 23.7, its last 16.2 with 24 high, two turns to delay 4 and back. A delay that no longer holds the
  * costs at all is left by its schedule (`within`).
  */
 function upward(
@@ -398,7 +400,7 @@ function upward(
   most: number,
 ) {
   const { reading, moved, fit, same, slotted } = p
-  if (p.trend.falls) return false
+  if (p.trend.falls || p.trend.stepped) return false
   shift(reading, p.trend.slope > 0 ? 0 : -noise, moved)
   const shown =
     delay === delayOf(p) && holds(p, moved, period, slotted, held)
