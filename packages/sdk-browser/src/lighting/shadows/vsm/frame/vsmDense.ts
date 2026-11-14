@@ -103,8 +103,8 @@ interface HeldDenseLocal {
   readonly user: Written<UserBias>
 }
 /** The records of `suns` and `locals` by their rank, written again at each frame. */
-const sunRecords: HeldDenseSun[] = []
-const localRecords: HeldDenseLocal[] = []
+const sunRecords: HeldDenseSun[] = frameRecord([])
+const localRecords: HeldDenseLocal[] = frameRecord([])
 
 /**
  * What each runtime's classic frame holds from frame to frame: the mip each local light drew in last frame and how long it waited (`capResolutionChanges`), the frame the cap last

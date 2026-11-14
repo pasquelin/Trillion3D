@@ -60,6 +60,7 @@ import {
   newMarkingFront,
   type VsmFrontSeen,
 } from './vsmFrontLayer.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The page marking's one compute pass (`markingPass.ts`). */
 const MARKING_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}marking` }
@@ -440,7 +441,7 @@ function fillMarkingView(
 }
 
 /** The frame the marking's throttle runs for (`throttleAfterRects`), written before the marking is encoded and let go after. */
-const throttleRun: { frame: VsmFrame | undefined } = { frame: undefined }
+const throttleRun: { frame: VsmFrame | undefined } = frameRecord({ frame: undefined })
 /** The compute throttle of `throttleRun`'s frame, encoded into the marking's pass. */
 const runThrottle = (pass: GPUComputePassEncoder) => encodeVsmThrottle(pass, throttleRun.frame!)
 

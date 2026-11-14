@@ -27,6 +27,7 @@ import { vsmClipmapConfig } from '../mapSettings.ts'
 import type { VsmLightCache } from '../lightCache.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
 import { createSunCascades, sunCascadesOf } from './vsmDense.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The cascade records of each sun's cache entry. */
 const held = new WeakMap<VsmLightCache, CascadeRecord[]>()
@@ -74,10 +75,8 @@ const forward = new Float64Array(3)
 const sunCascades = createSunCascades()
 const sphere = { depth: 0, radius: 0 }
 const range = createCascadeRange()
-const lightFrame: { direction: readonly [number, number, number]; rotation: ArrayLike<number> } = {
-  direction: [0, 0, 0],
-  rotation: [],
-}
+const lightFrame: { direction: readonly [number, number, number]; rotation: ArrayLike<number> } =
+  frameRecord({ direction: [0, 0, 0], rotation: [] })
 
 /**
  * THE CLASSIC CASCADES' MAPS AND THEIR CACHE (`shadowVirtualEnable` off): each cascade of a sun is a shadow map of its own, one past the sun's clipmap levels (`vsmClipmapCascadeMap`),
