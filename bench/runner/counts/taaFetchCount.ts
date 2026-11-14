@@ -62,8 +62,11 @@ export const TAA_PASS_FETCHES = {
   // alone), the thin geometry coverage, the image's colour it packs for the history update; the 3×3
   // dilated vectors of the reprojection edge only where the texel's velocity is offset (none on a
   // flat surface). Its text also holds the closest surface's depth the resurrection reads
-  // (`guide`).
-  reproject: { perTexel: 1 + 1 + 2 + 1 + 1, sites: 8 },
+  // (`guide`), and the four reads of the vector a pixel's history follows (`followedVector`,
+  // fb9f11a270): the distortion's offsets, the layers' motion, the image's colour and the
+  // translucency of the layers' share, loaded only on an image whose layers move or refract — none
+  // on a still one, nor here.
+  reproject: { perTexel: 1 + 1 + 2 + 1 + 1, sites: 12 },
   // Where the level resurrects, in the reprojection: the marks and the depth the closest offset
   // names, whether the point lies off the frame's screen.
   guide: { perTexel: 2 },
