@@ -247,8 +247,9 @@ enum class Pusher : uint8_t { Act, Stance };
 /// with what its legs pushed already at this step, no harder than they push together (`legsMost`:
 /// `roll.brake` times its weight under standard gravity as its strength and its weaker planted leg
 /// leave it, shared with what it carries — what holds its weight, `pull` m/s², of that same push);
-/// an act's no further than its soles' grip holds it, whatever it feels of it (the lean every
-/// gripping sole holds, `Reflexes::holds` — the stance's met by its soles already, `gripGround`).
+/// an act's across the ground no further than its soles' grip holds it, whatever it feels of it
+/// (the lean every gripping sole holds, `Reflexes::holds`, of its weight and what the push lifts —
+/// the stance's met by its soles already, `gripGround`), up off the ground its legs' alone.
 /// Given to every simulated part but the planted soles and those torn off as a force by its mass
 /// (`PushOff`), the acceleration they all get counted in `Reflexes::pushed` for their holds; its
 /// opposite — the stance's with the weight its holds carry — pressed into each planted sole's
