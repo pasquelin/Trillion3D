@@ -17,7 +17,8 @@ import {
 } from '../../../../geometry/dag/lists/listFeedback.ts'
 
 const requests = descentRequests('vsm.descent.requests')
-/** The set each session's shadows draw with: what the streaming reads their requests from. */
+/** The set each session's shadows draw with, by the session's `run`: what the streaming reads their
+ *  requests from. */
 const sets = new WeakMap<object, VsmResources>()
 
 /** The copy of the descent's readout `out` of `listCap` ranks into a buffer of the ring of `res`. */
@@ -79,11 +80,15 @@ export function followPeak(
   feedback(risenPeaks, caps)
 }
 
-/** Session `session` draws its shadows with the set `res`: the streaming reads its requests. */
-export const noteVsmRequestSet = (session: object, res: VsmResources) => void sets.set(session, res)
+/** A session's object both the frame's path and the streaming hold: its `run` — the runtime the
+ *  frame reads is a spread of the one the streaming was made with (`createWebgpuPagesRuntime`). */
+type Session = { readonly run: object }
+
+/** `session` draws its shadows with the set `res`: the streaming reads its requests. */
+export const noteVsmRequestSet = ({ run }: Session, res: VsmResources) => void sets.set(run, res)
 
 /** The views' readbacks `handed` with the shadow views' last requests behind them. */
-export function vsmShadowRequestCuts(session: object, handed: ViewReadbacks): ViewReadbacks {
-  const res = sets.get(session)
+export function vsmShadowRequestCuts({ run }: Session, handed: ViewReadbacks): ViewReadbacks {
+  const res = sets.get(run)
   return res ? requests.behind(res, handed) : handed
 }
