@@ -169,6 +169,10 @@ const VSM_META_UNSEEN = 1 << (VSM_PAGE_MARK_BITS + 7)
  *  only), and a page whose invalidation waits for its budget. */
 const VSM_META_FORCE_CACHED = 1 << (VSM_PAGE_MARK_BITS + 8)
 const VSM_META_DEFERRED = 1 << (VSM_PAGE_MARK_BITS + 9)
+/** A page this frame's occlusion pyramid was built over (`occlusion/occlusionWgsl.ts`): a later build
+ *  of the frame lists it again only where the raster drew it since. The keep rule leaves it off the
+ *  next frame's words, as it leaves the drawn bits. */
+const VSM_META_PYRAMID_BUILT = 1 << (VSM_PAGE_MARK_BITS + 10)
 const VSM_META_ANY_CLEARED = VSM_META_DYNAMIC_CLEARED | VSM_META_STATIC_CLEARED
 const VSM_META_ANY_STALE = VSM_META_DYNAMIC_STALE | VSM_META_STATIC_STALE
 
@@ -370,6 +374,7 @@ ${wgslConsts({
   VSM_META_UNSEEN,
   VSM_META_FORCE_CACHED,
   VSM_META_DEFERRED,
+  VSM_META_PYRAMID_BUILT,
   VSM_META_ANY_CLEARED,
   VSM_META_ANY_STALE,
   VSM_ENTRY_DRAWABLE_BIT,

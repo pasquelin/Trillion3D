@@ -8,7 +8,10 @@
  *   map, not unseen this frame, whose static layer was drawn — or its dynamic layer, where its map
  *   is redrawn whole (the pyramid has one layer: no dynamic one of its own) — or every held page with `fullUpdate`
  *   (`shadowOcclusionFullUpdate`), listed: 16 groups of the build, one group of the top build; with
- *   the dynamic casters' layer, a page whose dynamic layer was drawn is listed too.
+ *   the dynamic casters' layer, a page whose dynamic layer was drawn is listed too. A page an
+ *   earlier build of the frame listed (`VSM_META_PYRAMID_BUILT`: the first, between a view pass's two
+ *   culls) is listed again only where the raster drew those layers since: the frame's last build,
+ *   after the second raster, would otherwise build again every page the first one built.
  * - `vsmBuildPyramid`, 16 groups a listed page, 16x16 threads a 32x32-texel tile: a thread the 2x2 pool texels at its place
  *   (`vsmReductionPosition`), read from the static slice — the pool's slice 0 for a page whose map is
  *   redrawn whole —, their least depth at level 0, then levels 1 to 3 by halving the tile in
@@ -96,25 +99,39 @@ struct VsmPyramidParams{fullUpdate:u32,}
 @group(1) @binding(0) var<uniform> pyramidParams:VsmPyramidParams;
 @group(1) @binding(1) var<storage,read_write> pyramidPages:array<u32>;
 @group(1) @binding(2) var<storage,read_write> pyramidArgs:array<atomic<u32>>;
-/** Whether a page's words ask its pyramid built again: held by a map, not unseen, its static layer
- *  drawn, or its dynamic layer where its map is redrawn whole or the pyramid has a layer of the
- *  dynamic casters. */
-fn vsmPyramidRebuilds(flags:u32)->bool{
- if((flags&VSM_PAGE_WANTED)==0u){return false;}
- let staticDrawn=(flags&VSM_META_STATIC_DRAWN)!=0u;
- let dynamicDrawn=(flags&VSM_META_DYNAMIC_DRAWN)!=0u;
- let unseen=(flags&VSM_META_UNSEEN)!=0u;
+/** Whether a page's layers the pyramid is built from were drawn (\`staticDrawn\`, \`dynamicDrawn\`):
+ *  its static layer, or its dynamic layer where its map is redrawn whole (\`flags\`) or the pyramid has
+ *  a layer of the dynamic casters. */
+fn vsmPyramidLayersDrawn(flags:u32,staticDrawn:bool,dynamicDrawn:bool)->bool{
  let viewUncached=(flags&VSM_META_VIEW_UNCACHED)!=0u;
  let separate=vsm.hzbStaticLayer!=0u;
- return (staticDrawn||((viewUncached||separate)&&dynamicDrawn))&&!unseen;
+ return staticDrawn||((viewUncached||separate)&&dynamicDrawn);
+}
+/** Whether a page's words ask its pyramid built again: held by a map, not unseen, a layer it is built
+ *  from drawn this frame (\`vsmPyramidLayersDrawn\`). */
+fn vsmPyramidRebuilds(flags:u32)->bool{
+ if((flags&VSM_PAGE_WANTED)==0u||(flags&VSM_META_UNSEEN)!=0u){return false;}
+ return vsmPyramidLayersDrawn(flags,(flags&VSM_META_STATIC_DRAWN)!=0u,(flags&VSM_META_DYNAMIC_DRAWN)!=0u);
+}
+/** Whether page \`poolIndex\`, its words \`flags\` once its marks are folded, is listed at this build:
+ *  every held page with \`fullUpdate\`; else one whose words ask it (\`vsmPyramidRebuilds\`) and that no
+ *  build of the frame listed yet (\`VSM_META_PYRAMID_BUILT\`) or whose layers the raster drew since
+ *  (\`drawn\`, its marks before the fold took them: x static, y dynamic) — a page the first build listed
+ *  holds what it built until a later raster draws it again. */
+fn vsmPyramidListed(flags:u32,drawn:vec2u)->bool{
+ if(pyramidParams.fullUpdate!=0u){return true;}
+ let built=(flags&VSM_META_PYRAMID_BUILT)!=0u;
+ return vsmPyramidRebuilds(flags)&&(!built||vsmPyramidLayersDrawn(flags,drawn.x!=0u,drawn.y!=0u));
 }
 @compute @workgroup_size(VSM_GROUP_WIDTH)
 fn vsmSelectPyramidPages(@builtin(global_invocation_id) id:vec3u){
  let poolIndex=id.x;
  if(poolIndex>=vsm.poolPages){return;}
+ let drawn=vec2u(vsmRasterMarksLoad(poolIndex+vsm.poolPages),vsmRasterMarksLoad(poolIndex));
  let flags=pmFoldRasterMarks(poolIndex);
  if((flags&VSM_PAGE_WANTED)==0u){return;}
- if(pyramidParams.fullUpdate!=0u||vsmPyramidRebuilds(flags)){
+ if(vsmPyramidListed(flags,drawn)){
+  vsmPoolPageInfo[poolIndex].flags=flags|VSM_META_PYRAMID_BUILT;
   // 16 tile groups a page (the group's y), one top group (the second dispatch's x).
   pyramidPages[atomicAdd(&pyramidArgs[1],1u)]=poolIndex;
   atomicAdd(&pyramidArgs[4],1u);
