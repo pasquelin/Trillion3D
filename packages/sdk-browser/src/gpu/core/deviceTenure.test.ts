@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+import { claimGpuDevice } from './deviceOwners.ts'
+import { installGpuDeviceLedger } from './deviceLedger.ts'
+import { holdDeviceTenure, oncePerSharedDevice } from './deviceTenure.ts'
+import { clearVolumeView } from './standIns.ts'
+
+installGpuGlobals()
+
+/** A stand-in buffer made once in a tenure, as the engine's stand-ins are. */
+const standIn = oncePerSharedDevice((device) =>
+  device.createBuffer({ label: 'stand-in', size: 16, usage: GPUBufferUsage.UNIFORM }),
+)
+
+/** How many stand-ins `gpu` destroyed. */
+const destroyedOf = (gpu: ReturnType<typeof fakeDevice>) =>
+  gpu.destroyed.filter(({ label }) => label === 'stand-in').length
+
+// Behaviour: a world holds its device's tenure across its sessions (`pageWorldDevice`): its page
+// hidden past its delay, the session closed and another opened, the new one binds the stand-ins the
+// first made — the same objects, made on the device, so the new session's ledger counts none and
+// the closed one's close destroyed none —, and the world disposed leaves the device holding none.
+// Mutant: `oncePerSharedDevice` keyed on the handle it is given makes them again for each session.
+test('a world hidden a while and shown again binds the stand-ins its first session made, and its dispose destroys them', () => {
+  const gpu = fakeDevice()
+  const world = holdDeviceTenure(gpu.device)
+  const first = claimGpuDevice(gpu.device, deviceOwner())
+  const made = standIn(first.device),
+    view = clearVolumeView(first.device)
+  first.release()
+  const second = claimGpuDevice(gpu.device, deviceOwner())
+  const ledger = installGpuDeviceLedger(second.device)
+  assert.equal(standIn(second.device), made, 'the same buffer')
+  assert.equal(clearVolumeView(second.device), view, 'the same stand-in of the engine')
+  assert.deepEqual(ledger.snapshot().byLabel, {}, 'none on the new session’s ledger')
+  assert.equal(destroyedOf(gpu), 0, 'the closed session destroyed none')
+  second.release()
+  world()
+  assert.equal(destroyedOf(gpu), 1, 'the world disposed, the device holds none')
+})
+
+// Behaviour: two worlds on one device share its stand-ins; the second disposed destroys none while
+// the first holds the device, the first disposed destroys them, and a tenure begun after makes its
+// own.
+test('two worlds on one device share the stand-ins, destroyed once the last lets the device go', () => {
+  const gpu = fakeDevice()
+  const one = holdDeviceTenure(gpu.device),
+    two = holdDeviceTenure(gpu.device)
+  const claim = claimGpuDevice(gpu.device, deviceOwner())
+  const made = standIn(claim.device)
+  claim.release()
+  two()
+  two()
+  assert.equal(destroyedOf(gpu), 0, 'a release twice is one')
+  const again = claimGpuDevice(gpu.device, deviceOwner())
+  assert.equal(standIn(again.device), made, 'still the first world’s tenure')
+  again.release()
+  one()
+  assert.equal(destroyedOf(gpu), 1)
+  const later = claimGpuDevice(gpu.device, deviceOwner())
+  assert.notEqual(standIn(later.device), made, 'a tenure begun anew makes its own')
+  later.release()
+  assert.equal(destroyedOf(gpu), 2, 'and the last claim gone, ends it')
+})

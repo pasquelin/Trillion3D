@@ -1,4 +1,4 @@
-import { oncePerDevice } from './oncePerDevice.ts'
+import { oncePerSharedDevice } from './deviceTenure.ts'
 import { texelBytesOf } from './textureBytes.ts'
 
 /**
@@ -59,7 +59,7 @@ export function standInTexture(
 
 /** The one-cell half-float 3D volume (zero) a program binds where the volume it samples is not made: the translucency lighting volume's and the
  *  translucency global illumination volume's, which their views say none is made. One for the device. */
-export const clearVolumeView = oncePerDevice((device: GPUDevice) =>
+export const clearVolumeView = oncePerSharedDevice((device: GPUDevice) =>
   standInTexture(device, 'Trillion3D volume none', 'rgba16float', { dimension: '3d' }).createView({
     dimension: '3d',
   }),

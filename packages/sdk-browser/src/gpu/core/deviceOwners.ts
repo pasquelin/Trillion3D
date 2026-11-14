@@ -1,6 +1,7 @@
 import { sessionHandle, sessionTag, tagsIn } from './sessionHandle.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
+import { holdDeviceTenure } from './deviceTenure.ts'
 
 /**
  * Who owns an error on a device that outlives its sessions.
@@ -96,6 +97,9 @@ export function claimGpuDevice(device: GPUDevice, owner: GpuDeviceOwner): GpuDev
     handle = sessionHandle(device, tag),
     { owners } = registry
   owners.set(id, owner)
+  // The session holds the device's tenure: the stand-ins its passes bind outlive it while another
+  // holds it (`deviceTenure.ts`).
+  const tenure = holdDeviceTenure(device)
   if (registry.loss) owner.lost(registry.loss)
   if (registry.pending !== undefined) owner.closedError(registry.pending)
   registry.pending = undefined
@@ -105,6 +109,7 @@ export function claimGpuDevice(device: GPUDevice, owner: GpuDeviceOwner): GpuDev
     release() {
       owners.delete(id)
       handle.release()
+      tenure()
     },
   }
 }

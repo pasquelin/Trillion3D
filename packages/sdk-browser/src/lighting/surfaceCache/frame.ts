@@ -52,7 +52,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { budgetRefused } from '../../gpu/core/deviceLedger.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { createNoFieldRead } from '../distanceField/view.ts'
 import { cardRootVisible } from '../distanceField/objectTable.ts'
@@ -292,7 +292,7 @@ export function demandSurfaceCache(rt: WebgpuPagesRuntime) {
 }
 
 /** What a ray that reads the cache binds where the session holds none: the stand-ins of a hit and the reads of a field it does not have. */
-const hitStandIns = oncePerDevice((device: GPUDevice) => ({
+const hitStandIns = oncePerSharedDevice((device: GPUDevice) => ({
   hit: createHitCards(device),
   field: createNoFieldRead(device),
 }))

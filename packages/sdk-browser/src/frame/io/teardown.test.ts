@@ -17,6 +17,7 @@ import { opened } from '../../gpu/core/frameRetire.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 
 installGpuGlobals()
 
@@ -73,28 +74,22 @@ test('a teardown step that throws leaves no encoder of the session open, nor any
 })
 
 /** What a torn-down session's handle may still hold, swept with it (`sweepSession`): its zero
- *  words, and the stand-ins its passes make once on its device and keep for its life. Anything else
- *  the sweep finds is a resource a teardown forgot. */
-const SWEPT_BY_DESIGN = new Set([
-  'Trillion3D zero words',
-  'Trillion3D no rect light picture',
-  'Trillion3D no modulation',
-  'Trillion3D scene downsample empty',
-  'Trillion3D blue noise',
-  'Trillion3D no sky light',
-  'Trillion3D no sky light harmonics',
-  'Trillion3D no cloud shade',
-  'Trillion3D no cloud shade block',
-])
+ *  words. The stand-ins its passes bind are the device's tenure's, destroyed once the last holder
+ *  of the device lets it go (`deviceTenure.ts`); anything else the sweep finds is a resource a
+ *  teardown forgot. */
+const SWEPT_BY_DESIGN = new Set(['Trillion3D zero words'])
 
 test('a session drawn then torn down leaves nothing its teardown forgot', async () => {
   const gpu = fakeDevice({ limits: SHADOW_LIMITS })
   const ledger = installGpuDeviceLedger(gpu.device)
+  // The world that holds the device across its sessions: its stand-ins end with it.
+  const tenure = holdDeviceTenure(gpu.device)
   const { rt, scene } = await drawnSession(gpu.device, 3)
   const made = Object.keys(ledger.snapshot().byLabel)
   for (const label of ['Trillion3D TAA measures view', 'Trillion3D hair velocity rule'])
     assert.ok(made.includes(label), `${label} made`)
   await disposeWebgpuPages(rt)
+  tenure()
   const forgotten = ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label))
   assert.deepEqual(forgotten, [])
   scene.geometry.dispose()

@@ -9,7 +9,7 @@
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl } from '../../../../math/src/wgsl/integer.ts'
-import { oncePerDevice } from '../core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../core/deviceTenure.ts'
 import { FLAT_INDEX_WGSL, GROUP_GRID_WGSL } from './grid.ts'
 import { listBytes } from './listBytes.ts'
 
@@ -21,7 +21,7 @@ export const resetList = (device: GPUDevice, list: GPUBuffer) =>
   device.queue.writeBuffer(list, 0, RESET)
 
 /** The head every list starts with, once a device: what `resetListIn` copies. */
-const headSource = oncePerDevice((device: GPUDevice) => {
+const headSource = oncePerSharedDevice((device: GPUDevice) => {
   const source = device.createBuffer({
     label: 'Trillion3D list head',
     size: RESET.byteLength,

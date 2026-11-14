@@ -3,6 +3,7 @@ import { log } from '../../diagnostic/events/log.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { webgpuLost } from '../../api/capability/capabilities.ts'
 import { later } from '../../frame/scheduling.ts'
+import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
@@ -67,7 +68,9 @@ export function holdWorldDevice(
   // `since`: the device granted, or a session last opened on it; a loss soon after asked too much.
   let gpuDevice: GPUDevice | undefined,
     losses = 0,
-    since = 0
+    since = 0,
+    // The world holds the granted device's tenure across its sessions (`deviceTenure.ts`).
+    tenure: (() => void) | undefined
   const disposal = new AbortController()
   const disposed = () => disposal.signal.aborted
   const grant = (): Promise<void> =>
@@ -75,6 +78,7 @@ export function holdWorldDevice(
       // A world disposed while its device was asked for keeps nothing it was granted.
       if (disposed()) return granted.destroy()
       gpuDevice = granted
+      tenure = holdDeviceTenure(granted)
       since = clock.now()
       void granted.lost.then((info) => {
         if (disposed() || info.reason === 'destroyed' || gpuDevice !== granted) return
@@ -86,6 +90,7 @@ export function holdWorldDevice(
   const lost = (granted: GPUDevice, message: string) => {
     const at = clock.now()
     gpuDevice = undefined
+    tenure?.()
     granted.destroy()
     losses = at - since < STEADY_MS ? losses + 1 : 1
     pending = regrant(losses, message, (ms) => clock.wait(ms, disposal.signal)).then(grant)
@@ -115,6 +120,7 @@ export function holdWorldDevice(
     /** Gives the device back and stops a wait for the next; a grant pending, once it arrives. */
     dispose() {
       disposal.abort(ABANDONED)
+      tenure?.()
       gpuDevice?.destroy()
     },
   }

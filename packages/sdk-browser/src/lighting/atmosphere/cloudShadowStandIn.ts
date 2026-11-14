@@ -1,5 +1,5 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import {
   CLOUD_SHADOW_BLOCK,
@@ -13,7 +13,7 @@ import {
  * Made once for a device and kept as long as it lives: every program that reads the shade is given
  * it where the clouds give none.
  */
-export const cloudShadowStandIn = oncePerDevice((device: GPUDevice): CloudShadowSet => {
+export const cloudShadowStandIn = oncePerSharedDevice((device: GPUDevice): CloudShadowSet => {
   const texture = standInTexture(device, 'Trillion3D no cloud shade', 'rgba16float')
   const block = standInBuffer(
     device,
