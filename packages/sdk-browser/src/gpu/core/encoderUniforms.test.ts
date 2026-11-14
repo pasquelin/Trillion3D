@@ -23,12 +23,20 @@ const fakeDevice = () => {
   return { device, made }
 }
 ;(globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 }
+/** What `pool`'s next run of `at` answers, as it answers it: the pool writes one record again at each run, read at once. */
+const take = (
+  pool: ReturnType<typeof createUniformPool>,
+  device: GPUDevice,
+  at: GPUCommandEncoder,
+) => ({
+  ...pool.next(device, at),
+})
 
 test('a run of an encode gets its own buffer, the next encode reuses them', () => {
   const { device, made } = fakeDevice()
   const pool = createUniformPool('u', 16)
   const a = encoder()
-  const first = [pool.next(device, a), pool.next(device, a)]
+  const first = [take(pool, device, a), take(pool, device, a)]
   assert.deepEqual(
     first.map((run) => run.index),
     [0, 1],
@@ -36,7 +44,7 @@ test('a run of an encode gets its own buffer, the next encode reuses them', () =
   assert.notEqual(first[0]!.buffer, first[1]!.buffer)
   // Submitted: its buffers are free for the next encoder.
   commitSubmitted(a)
-  const again = pool.next(device, encoder())
+  const again = take(pool, device, encoder())
   assert.equal(again.index, 0)
   assert.equal(again.buffer, first[0]!.buffer)
   assert.equal(made.length, 2)
@@ -46,9 +54,9 @@ test('an encoder dropped unsubmitted gives its buffers back', () => {
   const { device, made } = fakeDevice()
   const pool = createUniformPool('u', 16)
   const a = encoder()
-  pool.next(device, a)
+  take(pool, device, a)
   dropSubmitted(a)
-  assert.equal(pool.next(device, encoder()).index, 0)
+  assert.equal(take(pool, device, encoder()).index, 0)
   assert.equal(made.length, 1)
 })
 
@@ -58,16 +66,16 @@ test('two encoders of a view open before either submits never share a buffer', (
   const a = encoder()
   const b = encoder()
   const runs = [
-    pool.next(device, a),
-    pool.next(device, b),
-    pool.next(device, a),
-    pool.next(device, b),
+    take(pool, device, a),
+    take(pool, device, b),
+    take(pool, device, a),
+    take(pool, device, b),
   ]
   assert.equal(new Set(runs.map((run) => run.buffer)).size, 4)
   commitSubmitted(a)
   // a's buffers (0 and 2) are free again, b's stay taken.
   const c = encoder()
-  assert.deepEqual([pool.next(device, c).index, pool.next(device, c).index], [0, 2])
+  assert.deepEqual([take(pool, device, c).index, take(pool, device, c).index], [0, 2])
 })
 
 test('perViewRuns keeps one pool and one group cache a view, made once', () => {
@@ -87,7 +95,7 @@ test('two pools never share a buffer, so interleaved encoders of two views do no
   const { device } = fakeDevice()
   const one = createUniformPool('u', 16)
   const two = createUniformPool('u', 16)
-  assert.notEqual(one.next(device, encoder()).buffer, two.next(device, encoder()).buffer)
+  assert.notEqual(take(one, device, encoder()).buffer, take(two, device, encoder()).buffer)
 })
 
 test('a view asked on another device destroys at once what it held and starts over', () => {
@@ -96,8 +104,8 @@ test('a view asked on another device destroys at once what it held and starts ov
   const runs = perViewRuns('u', 16)
   const view = {}
   const at = encoder()
-  runs.of(view, first.device).uniforms.next(first.device, at)
-  const moved = runs.of(view, second.device).uniforms.next(second.device, at)
+  take(runs.of(view, first.device).uniforms, first.device, at)
+  const moved = take(runs.of(view, second.device).uniforms, second.device, at)
   assert.equal(moved.index, 0)
   assert.equal(second.made.length, 1)
   // The first device was replaced: it runs nothing more, so nothing waits for its frame end.
@@ -109,32 +117,32 @@ test('the ranks of encoders open at once never collide and are free again once s
   const pool = createUniformPool('u', 16)
   const a = encoder()
   const b = encoder()
-  const ranks = [pool.next(device, a), pool.next(device, b), pool.next(device, a)].map(
+  const ranks = [take(pool, device, a), take(pool, device, b), take(pool, device, a)].map(
     (r) => r.index,
   )
   assert.deepEqual(ranks, [0, 1, 2])
   dropSubmitted(a)
-  assert.deepEqual([pool.next(device, encoder()).index], [0])
+  assert.deepEqual([take(pool, device, encoder()).index], [0])
 })
 
 test('an encoder open across a release settles without freeing the ranks of the new owner', () => {
   const { device } = fakeDevice()
   const pool = createUniformPool('u', 16)
   const old = encoder()
-  pool.next(device, old)
+  take(pool, device, old)
   pool.release(device)
   const fresh = encoder()
-  assert.equal(pool.next(device, fresh).index, 0)
+  assert.equal(take(pool, device, fresh).index, 0)
   // The old encoder settles late: the rank the new owner holds stays taken.
   dropSubmitted(old)
-  assert.equal(pool.next(device, encoder()).index, 1)
+  assert.equal(take(pool, device, encoder()).index, 1)
 })
 
 test('a release with an encoder open retires the buffers when that encoder settles, not at another encoder’s submit', () => {
   const { device, made } = fakeDevice()
   const pool = createUniformPool('u', 16)
   const open = encoder(device)
-  pool.next(device, open)
+  take(pool, device, open)
   pool.release(device)
   // Another encoder is submitted: it names nothing the open one bound, and the buffers stay.
   destroyRetired(device, encoder())
@@ -148,7 +156,7 @@ test('a release with no encoder open retires the buffers at once', () => {
   const { device, made } = fakeDevice()
   const pool = createUniformPool('u', 16)
   const done = encoder()
-  pool.next(device, done)
+  take(pool, device, done)
   commitSubmitted(done)
   pool.release(device)
   destroyRetired(device)
@@ -158,7 +166,7 @@ test('a release with no encoder open retires the buffers at once', () => {
 test('an encoder not made by an image part is refused: it would never settle and free its ranks', () => {
   const { device } = fakeDevice()
   const pool = createUniformPool('u', 16)
-  assert.throws(() => pool.next(device, {} as GPUCommandEncoder), /GPU_UNIFORMS_RAW_ENCODER/)
+  assert.throws(() => take(pool, device, {} as GPUCommandEncoder), /GPU_UNIFORMS_RAW_ENCODER/)
 })
 
 test('a run on an encoder already settled holds its rank no longer than the run: the rank is free for the next encoder', () => {
@@ -166,7 +174,7 @@ test('a run on an encoder already settled holds its rank no longer than the run:
   const pool = createUniformPool('u', 16)
   const settled = encoder()
   dropSubmitted(settled)
-  const run = pool.next(device, settled)
+  const run = take(pool, device, settled)
   assert.equal(run.index, 0)
-  assert.equal(pool.next(device, encoder()).index, 0)
+  assert.equal(take(pool, device, encoder()).index, 0)
 })
