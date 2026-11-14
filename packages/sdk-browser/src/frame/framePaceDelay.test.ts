@@ -123,3 +123,13 @@ test('where the display refreshes between the ticks the page is given, each imag
   assert.equal(delayOf(out), 3, 'a refresh given later')
   assert.ok(Math.abs(out.spacing - 4 / 3) < 1e-9, `${out.spacing}`)
 })
+
+test('in a held band a frame begun after a long interval waits for the run behind it over its own interval: 10 ms swaying 5 % behind 6 ms at 144 Hz is held 1.58 at delay 3, not whole 2', () => {
+  // Read high, two frames a refresh apart end 0.15 ms past the slot; but the second holds its
+  // submit (`heldFrom`), and a frame that does not began two refreshes after the one before.
+  const r = { work: 10, gpuMean: 10, gpu: 10.46, cpuMean: 6, cpu: 6, gpuAt: 0, gpuHighAt: 0 },
+    out = { spacing: 1, late: false }
+  choose(r, 1000 / 144, FRAME_MARGIN_MS, true, true, MOST, out)
+  assert.equal(delayOf(out), 3)
+  assert.ok(Math.abs(out.spacing - 1.584) < 0.001, `${out.spacing}: its work and margin`)
+})
