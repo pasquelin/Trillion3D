@@ -128,9 +128,10 @@ function worldOf(chain: ReturnType<typeof chainOf>) {
 }
 
 /** How the pages reach the cut: each actor's root page resident `lag` frames after its cell's hold
- *  landed, and gone with the hold — the pool's cover kept no longer —; and the cells loading at once
- *  (`maxLoadingCells`), none held back when left out. */
-type Reach = { lag?: number; loadingCells?: number }
+ *  landed, and gone with the hold — the pool's cover kept no longer —; the cells loading at once
+ *  (`maxLoadingCells`), none held back when left out; and the cells whose hold fails for good, its
+ *  bundle unreadable (`fails`). */
+type Reach = { lag?: number; loadingCells?: number; fails?: readonly number[] }
 /** A grid as the load order ranks a cell of it. */
 type Graded = Parameters<StreamingSource['ranked']>[4]
 
@@ -138,10 +139,13 @@ type Graded = Parameters<StreamingSource['ranked']>[4]
  *  their turns to load taken in the load order — every one at once unless `reach` bounds them —,
  *  the cut's follower switching them; each actor's root page resident as `reach` says. */
 function followed(reach: Reach = {}) {
-  const { lag = 0, loadingCells } = reach
+  const { lag = 0, loadingCells, fails = [] } = reach
   const chain = chainOf()
   const { packed, follower, world } = worldOf(chain)
-  const table = { table: { chain } as never, hold: async () => {}, release() {} }
+  const hold = async (cell: number) => {
+    if (fails.includes(cell)) throw new Error(`cell ${cell}'s bundle is unreadable`)
+  }
+  const table = { table: { chain } as never, hold, release() {} }
   const streaming = resolveWorldStreaming(
     loadingCells === undefined ? {} : { worldStreamingMaxLoadingCells: loadingCells },
   )
@@ -196,9 +200,11 @@ function followed(reach: Reach = {}) {
     now++
     await new Promise((resolve) => setImmediate(resolve))
   }
-  /** Per point of the tile, how many drawn actors carry its ground, and how many its trees. */
+  /** Per point of the tile, how many drawn actors carry its ground, and how many its trees: an
+   *  actor counts where its word says it draws and its root page was resident at the last frame. */
   const covers = () => {
-    const draws = (cell: number) => follower.draws(0, cell)
+    const resident = (cell: number) => (residentFrom.get(cell) ?? Infinity) < now
+    const draws = (cell: number) => follower.draws(0, cell) && resident(cell)
     const shown = (cell: number) => (world.states[cell] & CELL_DRAW.placements) !== 0
     const inside = (cell: number, x: number, z: number) => {
       const [x0, , z0, x1, , z1] = CELLS[cell].box
@@ -307,4 +313,30 @@ test('a promoted tile keeps its ground drawn once while the pages of the actor t
         }
       assert.deepEqual([...new Set(covers().flatMap(({ shown }) => shown))], ['HLOD 2 actor'], what)
     }
+})
+
+/** The tile's HLOD 0 cell, whose actor carries the tile's ground under its HLOD 1 cell. */
+const TILE = 0
+
+// Behaviour: the hold of the tile's own actor failing for good — its bundle unreadable —, the cell
+// it lies in never turns visible over it: the coarser actor that already stood for the tile draws
+// on, a swap never made rather than a hole, every point of the tile drawn by one actor carrying its
+// ground and one its trees at every frame of every move, the pages on time or late; and nothing
+// waits for that cell to show (`shown`): no first image is held back by it. It used to turn visible
+// as if the failed actor stood for nothing, the tile's area drawn by no actor: the sky through it.
+test('a promoted tile whose own actor cannot be read stays drawn by the coarser actor around it', async () => {
+  for (const lag of [0, 4]) {
+    const { frame, covers, follower } = followed({ lag, fails: [TILE] })
+    const what = `pages ${lag} frames late`
+    for (let k = 0; k < settled(lag); k++) await frame(ABOVE)
+    assert.deepEqual(miscovered(covers()), [], `${what}: above the city`)
+    assert.equal(follower.shown, true, `${what}: no cell waits for the failed actor`)
+    follower.firstImageShown()
+    for (const [name, eye] of LEGS)
+      for (let k = 0; k < settled(lag); k++) {
+        await frame(eye(k))
+        assert.deepEqual(miscovered(covers()), [], `${what}: ${name}, frame ${k}`)
+      }
+    assert.deepEqual([...new Set(covers().flatMap(({ shown }) => shown))], ['HLOD 2 actor'], what)
+  }
 })
