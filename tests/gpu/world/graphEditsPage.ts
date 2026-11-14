@@ -155,9 +155,11 @@ function lightFunctionEdited(): Edited {
 type Read = { kept: number; held: number; modules: number }
 
 /** A world on the proofs' canvas, lit by a sun casting its shadow on a floor where `lit` — the
- *  surface cache's bounce on where `bounce` —, `parts` staged on it. */
+ *  surface cache's bounce on where `bounce`, its lights evaluating their light functions apart from
+ *  the atlas (`lightFunctionBounce` off: `standaloneMask.ts`) —, `parts` staged on it. */
 async function stagedWorld(parts: readonly Edited[], lit: boolean, bounce: boolean) {
-  const opened = flatWorld('#000000', lit ? HELD_LIGHT : {})
+  const apart = bounce ? { lightFunctionBounce: false } : {}
+  const opened = flatWorld('#000000', lit ? { ...HELD_LIGHT, ...apart } : {})
   const { world } = opened
   await opened.ready
   let sun: Sun | undefined
@@ -249,8 +251,8 @@ export const runCutEdits = () =>
 export const runPostEdits = () =>
   edited([postEdited(), boxEdited(material.meshStandard({ color: '#ffffff' }), shaped)], false)
 
-/** The sun's light function, over a box and the floor, edited in turn: drawn into the atlas, and
- *  apart from it where the surface cache's bounce reads it. */
+/** The sun's light function, over a box and the floor, edited in turn: drawn into the atlas the
+ *  image reads, and apart from it for the surface cache's bounce. */
 export const runLightFunctionEdits = () =>
   edited(
     [lightFunctionEdited(), boxEdited(material.meshStandard({ color: '#ffffff' }), cutShaped)],
