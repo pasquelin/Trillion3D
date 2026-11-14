@@ -18,7 +18,10 @@
 // - `standsStill`: each of its terms dropped — the history's cut (`view.params.x`), the restart,
 //   the pixel animation, the layers' motion apart (`followed.astray`), the slide, the cover (a
 //   covered quad taken as bare), the still image (`view.layers.z==0.0`), the layers' motion drawn
-//   (`view.layers.x!=0.0`) or known (`layerMotionAt(closest).z!=0.0`) —: a quad's verdict flips;
+//   (`view.layers.x!=0.0`) or standing where the layer covers the quad (`layersStandOver(q)`) —: a quad's verdict flips;
+// - `layersStandOver`: one texel of the quad read (`k<1`), a texel of no known motion taken as moving (`continue` →
+//   `return false`), the slide not asked of a known one, a quad with none known taken as standing (`return known` →
+//   `return true`).
 // - the histories' branch not taken (`if(phased[r])` → `if(false)`), or the still quad's history
 //   the shading history's (`phaseColorAt(pixel[r])` → `guide[r].rgb`): the façade is rejected;
 // - the load not asking the verdict (`phased[r]=standsStill(…)` taken out).
@@ -102,11 +105,16 @@ type Verdict = {
 /** The history's side, in its pixels. */
 const SIDE = 100
 /** The verdict under the uniform's `params` and layers' word `layers`, the layers' own motion known
- *  at the closest texel or not (`known`). */
-const verdictOf = (params: number[], layers: number[], known: boolean) =>
+ *  at every texel of the quad or none (`known`), or as `motion` gives it at a texel. */
+const verdictOf = (
+  params: number[],
+  layers: number[],
+  known: boolean,
+  motion: (t: number[]) => number[] = () => [0, 0, known ? 1 : 0],
+) =>
   shaderRun<Verdict>(PROGRAM, ['standsStill'], {
-    view: { params, viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE], layers },
-    layerMotionAt: () => [0, 0, known ? 1 : 0],
+    view: { params, viewport: [SIDE, SIDE, 1 / SIDE, 1 / SIDE], layers, render: [64, 64, 1 / 64, 1 / 64] },
+    layerMotionAt: motion,
   }).standsStill
 /** The vector a history follows that slides it `px` of its pixels an image along `axis`. */
 const sliding = (px: number, axis: number) => [0, 1].map((a) => (a === axis ? (2 * px) / SIDE : 0))
@@ -161,7 +169,29 @@ test('a quad stands still where the history describes something, nothing restart
     assert.equal(verdictOf(params, layers, known)(word, along, [3, 4], cover), expected, what)
   }
   // The load asks it of every quad, along the vector its history follows.
-  assert.match(PROGRAM, /phased\[r\]=standsStill\(word\[r\],followed,closest\[r\],lay\);/)
+  assert.match(PROGRAM, /phased\[r\]=standsStill\(word\[r\],followed,c,lay\);/)
+})
+
+test('a quad under a pane that covers one of its texels stands where the pane drew no motion of its own there, though the texel the depth’s closest is drew none: a mullion’s edge, under traffic (#1598)', () => {
+  const DRAWN = [1, 0, 1, 0]
+  const GLASS = [0.36, 0.39, 0.43, 1]
+  // The quad (3, 4) on the grid of 2 × 2: its texels (6, 8) to (7, 9); the pane over (7, 9) alone, the mullion the rest.
+  const at = (t: number[], drawn: number[]) => (t[0] === 7 && t[1] === 9 ? [...drawn, 1] : [0, 0, 0])
+  const verdict = (drawn: number[]) =>
+    verdictOf([0, 0, 0, 0], DRAWN, false, (t) => at(t, drawn))(0, followed(), [3, 4], GLASS)
+  assert.equal(verdict([0, 0]), true, 'the pane stands')
+  // Its own motion past the still slide, either way along either axis: it moves over a still scene.
+  for (const drawn of [[sliding(1.1 * STILL_SLIDE, 0)[0], 0], [0, -sliding(1.1 * STILL_SLIDE, 1)[1]]])
+    assert.equal(verdict(drawn), false, `the pane drew ${drawn}`)
+  assert.equal(verdict([sliding(0.9 * STILL_SLIDE, 0)[0], 0]), true, 'under the slide')
+  // No texel drew a known motion: a layer of none known over the quad moves, as before.
+  const none = verdictOf([0, 0, 0, 0], DRAWN, false)(0, followed(), [3, 4], GLASS)
+  assert.equal(none, false, 'no known motion')
+  // The texels read are the quad's: a pane drawn beside it tells nothing of it.
+  const beside = verdictOf([0, 0, 0, 0], DRAWN, false, (t) =>
+    t[0] === 8 && t[1] === 9 ? [0, 0, 1] : [0, 0, 0],
+  )(0, followed(), [3, 4], GLASS)
+  assert.equal(beside, false, 'a pane beside it')
 })
 
 /** The entry's own text from the histories to the measure (`historiesText`, `holdText`), a
