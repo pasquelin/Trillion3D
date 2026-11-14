@@ -2,6 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, frameTimeBudget, skipsDisplayFrame } from '../cadence.ts'
 import {
   createFlight,
+  paceBetween,
   paceTick,
   paceUntimed,
   presentsAfter,
@@ -90,6 +91,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   /** The device's own time between two chained images, ms, as the GPU timer read it (`untimedMs`):
    *  what the pace weighs a whole spacing's give on (`../framePace.ts` `paceUntimed`). */
   untimed: (ms: number) => paceUntimed(cap.pace, ms),
+  /** The work the session submitted outside its images over a frame, ms, as its timer read it at
+   *  the engine's own cadence (`../../diagnostic/time/gpu/outside.ts`): what the device runs each
+   *  frame beside the image, the pace's and the render scale's both (`../framePace.ts`
+   *  `paceBetween`). */
+  between: (ms: number) => paceBetween(cap.pace, ms),
   /** The pace itself, which a frame's row files as it stands (`../loop/cadenceTally.ts`). */
   get pace() {
     return cap.pace

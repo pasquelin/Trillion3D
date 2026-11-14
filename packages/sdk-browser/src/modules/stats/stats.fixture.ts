@@ -90,7 +90,15 @@ const everyRefresh = (): TimeWindow['cadence'] => ({
     lateShare: 0,
     slotted: true,
     alone: true,
-    reading: { gpuMean: 9.5, gpu: 9.8, cpuMean: 1.5, cpu: 1.7, work: 9.5, untimed: null },
+    reading: {
+      gpuMean: 9.5,
+      gpu: 9.8,
+      cpuMean: 1.5,
+      cpu: 1.7,
+      work: 9.5,
+      untimed: null,
+      between: null,
+    },
     refusal: null,
   },
 })

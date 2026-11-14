@@ -163,9 +163,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   GPU read high, in series —, `chained` — the GPU of `frames` frames read high in a row —, else `late` or
   `kept` where the law holds it and the pace keeps its own schedule).
 - **Work outside the images** (`diagnostic/time/gpu/outside.ts`): every encoder a session makes goes through its
-  handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). While a
-  reader of its world's time is open, one hook on that handle times each pass of every encoder under the
-  encoder's label, under the `outside` stage, both timestamps on the pass itself as an image's passes carry
+  handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). From the
+  session's first frame one hook on that handle times each pass of every encoder of a round admitted (below)
+  under the encoder's label, under the `outside` stage, both timestamps on the pass itself as an image's passes carry
   theirs (`withTimestamps` says why never one alone, nor on a pass added for it). A buffer reads from its first
   pass's beginning to its last's end. WebGPU times passes, nothing else: a buffer of copies alone takes no pair
   and reads no time, a round of nothing else reads `null`, as a round not sampled, and those copies stay in the
@@ -173,9 +173,16 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   primed pyramid, untimed as on develop so the render-scale controller is fed the image alone) and the timers
   make theirs through the raw door (`rawEncoder`) and are never timed as outside work; a capture's images go
   untimed. A round is one main frame, held or drawn (the frame's round); it is admitted at its opening
-  alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings: at the session's cadence
+  alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings: at the engine's cadence —
+  one round in 12 while the render scale is a controller's or the frame pace wants its frames' cost, none
+  while a fixed scale's loop keeps up at every refresh — or the readers' while one is open, the denser,
   counted in main frames, held ones included, and while a readback of the outside timer's own is free;
-  refused, it refuses nothing else. A disabled, failed or disposed outside timer admits no round, and a
+  refused, it refuses nothing else. Each round read tells the main view's scale control what the device ran
+  beside the image (`ScaleControl.between`): the pace keeps the median of the last 31
+  (`Reading.between`), weighed with an image's present where it passes the chained gaps' `untimed`
+  (`framePaceLaw.ts` `besideOf`), and the render scale's controller leaves it out of each aim's interval
+  (`frame/scale/scaleAim.ts`), whether a reader is open or not; a reader's record files the rounds while one
+  is. A disabled, failed or disposed outside timer admits no round, and a
   device that is no session handle takes no hook and runs none: the work outside the images unmeasured
   (`null`), never a measured 0. Admitted, a round that submitted no encoder reads 0 ms with no readback
   (`emptySample`), refused, none — `gpu.outside` and an image's `outsideMs` are per round sampled. While a
@@ -191,9 +198,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   an admitted round later, gives that round up. An encoder made while its round is refused is the device's
   own, untimed wherever it is submitted; a pass opened then is untimed too, and gives up the admitted round
   its buffer is submitted in. Nothing is made per round; the query set and the resolve buffer go
-  through the engine's retire list at the session's dispose. The last reader closed, the round under way is
-  dropped unread (nothing resolved nor read back), the ring let go, the hook off: the timer is dormant, no
-  round runs, and the next reader's first round makes a new ring. Covered: the texture tiles, scratch and
+  through the engine's retire list at the session's dispose. The last reader closed where the engine asks no
+  round, the round under way is dropped unread (nothing resolved nor read back) and the ring let go: no
+  round runs till the engine or a reader asks one, whose first round makes a new ring. Covered: the texture tiles, scratch and
   live textures, the texture tail, page installs, the tree refit, a cut with no image, mip batches, the held
   frame's present (`Trillion3D held present`: a held frame draws no image, and its present is shown as the
   cost of a still frame), the toon bake, the translucent shadow profiles, sky captures and their cube
@@ -201,8 +208,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
-  (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the first reader
-  opened, and work the page submits itself. The timer is made at the first reader, never before.
+  (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the session's
+  first frame, and work the page submits itself. The timer is made with the session's GPU timer; its query
+  set and readbacks at its first round admitted.
 - **The device's idle, at most** (`diagnostic/time/gpu/timeline.ts`, `gpu.idleAtMost`): every timer of a
   session — the main image's, the outside work's, each view's beside it — shares the session's timeline, so
   the idle before an image leaves out the work timed in its gap, whichever sample lands first: a round that

@@ -13,6 +13,7 @@ import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { recordFrame, refreshFraction, weighCosts } from './dynamicResolution.ts'
 import { aimAfter } from './scaleAim.ts'
+import { readBeside } from '../framePaceLaw.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
  *  render targets' memory cap and the frame cap (`../cadence.ts`). */
@@ -85,11 +86,13 @@ function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean
 }
 
 /** The aim the render scale is fitted to (`scaleAim.ts`), judged on the history's cost at the
- *  bounds' floor (`weighCosts`) and the share of a budget the fit targets — its headroom and its
- *  over-budget headroom —, written in place: none past the refresh where the page names its budget
- *  or the refresh is not measured yet. */
+ *  bounds' floor (`weighCosts`), the share of a budget the fit targets — its headroom and its
+ *  over-budget headroom — and what the device runs each frame beside the image, as the pace reads it
+ *  (`readBeside`), written in place: none past the refresh where the page names its budget or the
+ *  refresh is not measured yet. */
 function aimFrom({ w, refresh, cap }: ScaleParts) {
   const { rules, aimed } = w
+  readBeside(cap.pace.reading, aimed)
   if (rules.dynamicResolutionFrameTimeBudgetMs > 0 || !refresh.settled) return forgetAim(cap)
   weighCosts(w.dynamic, w, aimed)
   aimed.period = refresh.display
@@ -136,7 +139,9 @@ export function observeFrame(
     dynamicResolutionFrameTimeBudgetMs: named,
     dynamicResolutionOverBudgetHeadroomPercent: late,
   } = w.rules
-  w.dynamic.budgetMs =
-    (named > 0 ? named : frameTimeBudget(cap, refresh.display)) * (1 - late / 100)
+  // The image's share of the interval: what the device runs beside it each frame, which no scale
+  // shortens, left to it (`aimFrom`); a budget the page names is the image's own.
+  const interval = Math.max(0, frameTimeBudget(cap, refresh.display) - w.aimed.beside)
+  w.dynamic.budgetMs = (named > 0 ? named : interval) * (1 - late / 100)
   refreshFraction(w.dynamic, w)
 }

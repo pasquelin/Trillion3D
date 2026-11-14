@@ -308,7 +308,10 @@ export interface TimeWindow {
        *  the two a frame), and `untimed`, the median of the last 31 `untimedMs` read (five at
        *  least) beside the work as it stands — dropped once the GPU mean moved past its spread —,
        *  which a whole spacing's give is weighed on where it passes an image's present (0.25 ms);
-       *  `null` unread, the present alone weighed. */
+       *  `null` unread, the present alone weighed; and `between`, the median of the last 31 rounds
+       *  of the work the session submits outside its images (five at least), timed at the
+       *  engine's own cadence whether a reader is open or not, weighed with an image's present
+       *  where it passes `untimed`; `null` unread. */
       readonly reading: {
         readonly gpuMean: number
         readonly gpu: number
@@ -316,6 +319,7 @@ export interface TimeWindow {
         readonly cpu: number
         readonly work: number
         readonly untimed: number | null
+        readonly between: number | null
       }
       /** Why it shows no schedule of one refresh fewer an image (`refreshes`), at the latest
        *  delay that could show it (`delay`), read on `reading` by the pace's own law: `mean`, the

@@ -20,7 +20,6 @@ import {
   nextOutsideRound,
   releaseOutside,
   timeOutside,
-  type OutsideTimer,
 } from '../../diagnostic/time/gpu/outside.ts'
 import { createCadence, NEVER, READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
 import { oldestPending } from '../../diagnostic/time/gpu/timingState.ts'
@@ -262,48 +261,60 @@ function timersOf(rt: WebgpuPagesRuntime, images: GpuTiming) {
   }
 }
 
+/** The work outside the images the engine times for its own weighing: one round in
+ *  `READER_EVERY` while the render scale is a controller's or the frame pace wants its frames' cost
+ *  (`ScaleControl.pacing`), none while a fixed scale's loop keeps up at every refresh. */
+const engineOutsideEvery = ({ views }: WebgpuPagesRuntime) => {
+  const { scale } = views.main
+  return scale.bounds.auto || scale.pacing ? READER_EVERY : NEVER
+}
+
+/** The cadence the work outside the images is admitted at: the engine's, or the readers' while one
+ *  of them reads the frame's time (`samplesRead`), the denser. */
+const outsideEvery = (rt: WebgpuPagesRuntime) =>
+  Math.min(
+    engineOutsideEvery(rt),
+    samplesRead(rt.context.time) ? rt.timing.cadence!.every : NEVER,
+  )
+
 /**
- * The session follows its world's readers of the frame's time: while one is open, its handle's
- * hook times the work it submits outside its images (`../../diagnostic/time/gpu/outside.ts`), a
- * round each main frame, admitted alone at the session's cadence (`beginTimingFrame`), on the
- * session's timeline; the round under way as a reader opens is no sample, its work so far unseen.
- * The timer is made at the first reader, and kept dormant once the last closes: its round dropped
- * unread and its ring let go (`releaseOutside`), the hook off, `WebgpuTimingState.outside` unset —
- * no round runs, nothing is made. A device that is no session's handle takes no hook: no round
- * runs, the work outside the images unmeasured, never a measured 0.
+ * The session times the work it submits outside its images from its first frame
+ * (`../../diagnostic/time/gpu/outside.ts`), through its handle's hook, a round each main frame,
+ * admitted alone at the engine's cadence or its readers', the denser (`outsideEvery`), on the
+ * session's timeline: what the device runs each frame beside the image, which the frame pace and
+ * the render scale weigh a frame on (`ScaleControl.between`), whether a reader of the frame's time
+ * is open or not; a reader's own record files its samples while one is (`samplesRead`). No round
+ * the engine nor a reader asks runs: nothing made, the timer's query set and readbacks made at its
+ * first round. A device that is no session's handle takes no hook: no round runs, the work outside
+ * the images unmeasured, never a measured 0. The last reader closed where the engine asks no round,
+ * the round under way is dropped unread (`releaseOutside`).
  */
 function followTime(rt: WebgpuPagesRuntime, device: GPUDevice, timeline: Timeline) {
   const { timing } = rt,
     { time } = rt.context
   if (!time) return
-  let timer: OutsideTimer | undefined
-  const follow = () => {
-    const open = samplesRead(time)
-    if (open === !!timing.outside) return
-    if (!open) {
-      releaseOutside(timing.outside!)
-      timing.outside = undefined
-      return void timeOutside(device, null)
-    }
-    timer ??= createOutsideTimer(device, {
-      timeline,
-      grid: () => samplesRead(time),
-      onSample: (sample) => {
-        if (samplesRead(time)) fileGpuSample(time, timing.timeSession, OUTSIDE_VIEW, sample)
-      },
-    })
-    if (!timeOutside(device, timer)) return
-    nextOutsideRound(timer, timing.round, NEVER)
-    timing.outside = timer
-  }
-  const unfollow = time.readers.follow(follow)
+  const timer = createOutsideTimer(device, {
+    timeline,
+    grid: () => samplesRead(time),
+    onSample: (sample) => {
+      if (samplesRead(time)) fileGpuSample(time, timing.timeSession, OUTSIDE_VIEW, sample)
+      if (sample.submittedMs !== null && !sample.error)
+        rt.views.main.scale.between(sample.submittedMs)
+    },
+  })
+  if (!timeOutside(device, timer)) return disposeOutside(timer)
+  nextOutsideRound(timer, timing.round, NEVER)
+  timing.outside = timer
+  // The last reader closed: a round the engine does not ask is dropped at once, never read.
+  const unfollow = time.readers.follow(() => {
+    if (!samplesRead(time) && engineOutsideEvery(rt) === NEVER) releaseOutside(timer)
+  })
   timing.unfollowTime = () => {
     unfollow()
     timing.outside = undefined
     timeOutside(device, null)
-    if (timer) disposeOutside(timer)
+    disposeOutside(timer)
   }
-  follow()
 }
 
 /** The session's timers let go: the hook off, the readers and the page no more followed, nor the
@@ -327,15 +338,15 @@ export function stampMainImage({ timing }: WebgpuPagesRuntime) {
 }
 
 /** The main view's frame begins, held or drawn: its image's number is kept for the frame's row
- *  (`mainFrame`), its round moves on (`round`, the frame's own: `frameRound`), and, while the work
+ *  (`mainFrame`), its round moves on (`round`, the frame's own: `frameRound`), and, where the work
  *  outside the images is timed, the round under way closes and this one is admitted or refused
- *  alone, at the session's cadence (`nextOutsideRound`). The images are sampled at their own first
+ *  alone, at the engine's cadence or the readers' (`outsideEvery`, `nextOutsideRound`). The images are sampled at their own first
  *  submission, by nothing of this round (`../../diagnostic/time/gpu/admission.ts`). */
 export function beginTimingFrame(rt: WebgpuPagesRuntime) {
   const { timing } = rt
   timing.mainFrame = rt.run.frame
   timing.frameRound = ++timing.round
-  if (timing.outside) nextOutsideRound(timing.outside, timing.round, timing.cadence!.every)
+  if (timing.outside) nextOutsideRound(timing.outside, timing.round, outsideEvery(rt))
 }
 
 /** The GPU timer of a view drawn beside the main one, sampled at the main one's cadence: what its

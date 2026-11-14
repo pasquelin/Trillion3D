@@ -96,9 +96,10 @@ export function firstSince(costs: Ring, from: number) {
 }
 
 /** What the pace reads of its costs (`measure`), ms: the mean work, the GPU and CPU times' means,
- *  and both read high; when the GPU times of the mean and of the high were filed; and the device's
- *  own time an image takes beyond its timed work, as the gaps between chained images read it
- *  (`keepUntimed`), NaN unread. */
+ *  and both read high; when the GPU times of the mean and of the high were filed; the device's own
+ *  time an image takes beyond its timed work, as the gaps between chained images read it
+ *  (`keepUntimed`); and the work the session submits outside its images each frame, as its timer
+ *  reads it at every frame the engine times (`between`, `framePace.ts` `paceBetween`), NaN unread. */
 export type Reading = {
   work: number
   gpuMean: number
@@ -108,6 +109,8 @@ export type Reading = {
   gpuAt: number
   gpuHighAt: number
   untimed: number
+  /** The pace's own reading always holds it; a reading made beside the pace may say none. */
+  between?: number
 }
 
 /** What `robust` reads of a column: its mean and its high, and when they were filed. */
@@ -232,6 +235,7 @@ export function shift(reading: Reading, by: number, out: Reading) {
   out.gpuAt = reading.gpuAt
   out.gpuHighAt = reading.gpuHighAt
   out.untimed = reading.untimed
+  out.between = reading.between
   return out
 }
 

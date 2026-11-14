@@ -38,6 +38,7 @@ export function fileCadence(rows: Float64Array, at: number, { tally, pace }: Pac
   rows[at + FRAME_WORD.paceCpu] = reading.cpu
   rows[at + FRAME_WORD.paceWork] = reading.work
   rows[at + FRAME_WORD.paceUntimed] = reading.untimed
+  rows[at + FRAME_WORD.paceBetween] = reading.between ?? Number.NaN
   rows[at + FRAME_WORD.paceSlots] = (pace.slotted ? 1 : 0) + (pace.alone ? 2 : 0)
 }
 

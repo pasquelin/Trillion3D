@@ -11,11 +11,25 @@ export const FRAME_MARGIN_MS = 1
 /** What an image's present takes the device, ms: the display colour copied onto the canvas, one
  *  full-screen pass. The margin holds the presents of four images queued on one another. */
 export const PRESENT_MS = 0.25
-/** What a frame takes the device beside its timed work, ms: its present, or more where the gaps
- *  between chained images read more (`Reading.untimed`: presents, the queue's writes and copies,
- *  the work outside the images, timed by a reader or not); its present unread — the law as it was
- *  before the device was read. */
-const besideOf = (r: Reading) => (r.untimed > PRESENT_MS ? r.untimed : PRESENT_MS)
+/** What the device was read to run each frame beside the image's timed work, ms, 0 unread: the gap
+ *  before an image chained behind the one before (`Reading.untimed`: presents, the queue's writes
+ *  and copies, the work outside the images), or the work the session submits outside its images
+ *  each frame and the image's present (`Reading.between`, timed at the engine's own cadence), the
+ *  larger. */
+const seenBeside = (r: Reading) =>
+  Math.max(r.untimed > 0 ? r.untimed : 0, r.between! >= 0 ? r.between! + PRESENT_MS : 0)
+
+/** What a frame takes the device beside its timed work, ms: its present, or more where the device
+ *  was read to run more (`seenBeside`); its present unread — the law as it was before the device was
+ *  read. */
+const besideOf = (r: Reading) => Math.max(PRESENT_MS, seenBeside(r))
+
+/** What the device was read to run each frame beside the image (`seenBeside`), 0 unread, written
+ *  into `into.beside`: the room the render scale's governor leaves it in every aim's interval
+ *  (`scale/scaleAim.ts`). A field written: a frame boxes no number. */
+export function readBeside(r: Reading, into: { beside: number }) {
+  into.beside = seenBeside(r)
+}
 /** A cost this far past a whole number of refreshes still fits it, ms (`REFRESH_RATE_MARGIN`). */
 const ROUNDING_MS = 0.0005
 /** Whether `room` ms falls short of `need` by more than `ROUNDING_MS`: a refresh measured a last

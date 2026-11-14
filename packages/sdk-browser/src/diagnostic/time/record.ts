@@ -66,7 +66,7 @@ export const CADENCE_WORDS = [
  * submit to the device's work-done answer, as it lands; the loop's cadence totals at its end
  * (`CADENCE_WORDS`), and its pace as it stood: the spacing, the delay, the share of its window's
  * frames late, its reading (the GPU's mean and high, the CPU's, the frames' mean work, the
- * device's own time beside an image) and whether its images go at their slot (1) and are the only
+ * device's own time beside an image, the work outside the images a frame) and whether its images go at their slot (1) and are the only
  * ones the loop draws (2). Then its bound row (`CPU_STEP`, from `BOUNDS_AT`), NaN where it filed
  * none. NaN unmeasured, every word.
  */
@@ -102,6 +102,7 @@ export const FRAME_WORD = ranksOf([
   'paceCpu',
   'paceWork',
   'paceUntimed',
+  'paceBetween',
   'paceSlots',
 ])
 /** Where a frame's bound row starts in its row. */

@@ -8,6 +8,7 @@ import {
   finishTimed,
   frameOf,
   mainSample as sample,
+  outside as outsideWork,
   timedSession,
 } from './gpu/imageTimer.fixture.ts'
 import { HZ120 as REFRESH } from '../../frame/scale/scaleFit.fixture.ts'
@@ -59,7 +60,7 @@ test('closed, a frame records nothing, times nothing and makes nothing', (t) => 
     device.queue.submit([finishTimed(f, outside, [3n, 4n]).buffer])
   })
   assert.equal(searches(), 0, 'no address read a frame')
-  assert.equal(rt.timing.outside, undefined, 'no timer of the work outside the images made')
+  assert.equal(rt.timing.outside!.admitted, false, 'the work outside the images: no round runs')
   assert.equal(time.frames.rows, null, 'no row made')
   assert.equal(time.frames.filed + time.samples.filed + time.passes.filed, 0)
   assert.ok(
@@ -73,18 +74,23 @@ test('closed, a frame records nothing, times nothing and makes nothing', (t) => 
   assert.deepEqual(Object.values(stats.skippedFrames).filter(Boolean), [], 'nothing counted')
 })
 
-test('the automatic render scale times its own images alone: nothing filed, no outside work timed', async () => {
-  const { f, rt, time, device } = timedSession({ auto: true })
+// The work outside the images was timed only while a reader was open: the pace and the render
+// scale weighed a frame on the image alone whenever the panel was closed.
+test('the automatic render scale times its images, and the work outside them for its weighing: nothing filed', async () => {
+  const session = timedSession({ auto: true }),
+    { f, rt, time } = session,
+    heard: number[] = []
+  Object.assign(rt.views.main.scale, { between: (ms: number) => heard.push(ms) })
   frameOf(rt, () => {
     image(rt, f, [10_000_000n, 26_900_000n])
-    const outside = device.createCommandEncoder({ label: 'Trillion3D texture tiles' })
-    device.queue.submit([finishTimed(f, outside, [3n, 4n]).buffer])
+    assert.equal(outsideWork(session, 3, 4), true, 'the work outside the images timed')
   })
+  frameOf(rt) // its round closes as the next frame begins
   await rt.timing.gpuTiming!.flush()
+  await rt.timing.outside!.state.reading
   assert.equal(rt.timing.gpuTiming!.stats().completedSamples, 1, "the controller's sample")
   assert.equal(time.samples.filed + time.passes.filed, 0, 'no sample filed for no reader')
-  assert.equal(rt.timing.outside, undefined)
-  assert.equal(f.passDescriptors.at(-1)!.timestampWrites, undefined, 'the outside pass untimed')
+  assert.deepEqual(heard, [1], "its 1 ms told to the render scale's controller")
 })
 
 test('a fixed render scale samples for the frame pace while it wants the frames’ cost, else none', () => {

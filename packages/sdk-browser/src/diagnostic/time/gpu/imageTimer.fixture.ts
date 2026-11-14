@@ -79,6 +79,7 @@ export function timedSession({
       steered: false,
       observe() {},
       untimed() {},
+      between() {},
       noteCpu() {},
       frameIntervalMs: 2 * HZ120,
       refreshMs: HZ120,
