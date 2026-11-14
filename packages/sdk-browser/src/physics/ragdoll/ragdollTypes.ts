@@ -752,8 +752,9 @@ export interface Ragdoll {
    *  given a world, `show` stages them itself —: `show` plays from the frame the body is in them.
    *  Returns the part its trigger's blow strikes, else its stimulus's hit or bullet's. Throws as
    *  `perform` does, and for a stimulus none of `RAGDOLL_STIMULI`, a way none of `RAGDOLL_WAYS`, a
-   *  number not finite or below 0 — a throw's none —, a role the body lacks, or a throw with no
-   *  `object` the world simulates, the ragdoll left as it was.
+   *  number not finite or below 0 — a throw's none —, a role the body lacks, a throw with no
+   *  `object` the world simulates, or a tip on a body with no foot or calf under its centre of
+   *  mass, the ragdoll left as it was.
    *  @param id - A row's id.
    *  @param params - As `perform`'s.
    *  @param stimulus - What is done to the body, in place of the row's. */
