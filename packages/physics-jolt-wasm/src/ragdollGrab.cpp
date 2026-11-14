@@ -336,16 +336,25 @@ float bearsAtMost(const Rig &rig, int s, Vec3 up) {
   return most * strengthOf(rig) * r.acts.arm[s] / std::max(world().system->GetGravity().Length(), 1e-3f);
 }
 
-void bearOnTrunk(Rig &rig, Vec3 up) {
-  float g = world().system->GetGravity().Length();
+void bearOnTrunk(Rig &rig) {
+  Vec3 gravity = world().system->GetGravity();
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
   for (size_t i = 1; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
-    if (!ofTrunk(part)) continue;
-    float torque = 0;
+    if (!ofTrunk(part) || part.torn || part.driveKinematic) continue;
+    // What every load's weight turns about the joint, on what hangs from it.
+    Vec3 joint = nowAt(part, part.joint), moment = Vec3::sZero();
     for (const Carried &carried : rig.carried)
       if (carried.load > 0 && carried.part >= 0 && hangsFrom(rig.parts, carried.part, int(i)))
-        torque += carried.load * g * leverOf(part, carried.at, up);
-    if (torque > 0) part.driveMuscle = std::max(part.driveMuscle, std::min(muscleFor(rig, part, torque), part.muscle));
+        moment += (carried.at - joint).Cross(gravity * carried.load);
+    float size = moment.Length(), given = std::min(size, torqueAt(rig, part, part.driveMuscle));
+    if (given <= 0) continue;
+    // Its muscle turns the part against it, its parent the other way: no turn the body gives itself.
+    Vec3 torque = moment * (-given / size);
+    part.borne = given;
+    // Asleep, it bears its load still: nothing to turn.
+    bodies.AddTorque(rig.ragdoll->GetBodyID(int(i)), torque, EActivation::DontActivate);
+    bodies.AddTorque(rig.ragdoll->GetBodyID(part.parent), -torque, EActivation::DontActivate);
   }
 }
 

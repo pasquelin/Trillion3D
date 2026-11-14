@@ -37,7 +37,8 @@ void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &
     return;
   }
   float hertz = std::min(rig.tuned[TUNE_MUSCLE_FREQUENCY] * part.driveMuscle, stiffestHz(dt)), damping = rig.tuned[TUNE_MUSCLE_DAMPING];
-  float torque = torqueAt(rig, part, part.driveMuscle);
+  // What its muscle gives ahead of the motor (`RagdollPartState::borne`) leaves the motor the rest.
+  float torque = std::max(torqueAt(rig, part, part.driveMuscle) - part.borne, 0.0f);
   for (MotorSettings *motor : {&joint.GetSwingMotorSettings(), &joint.GetTwistMotorSettings()}) {
     motor->mSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, hertz, damping);
     motor->SetTorqueLimit(torque);
@@ -235,6 +236,7 @@ void applyDrive(Rig &rig, float dt) {
     // A slack joint whose motors are off already is left as it is.
     bool slack = part.driveMuscle <= 0 || part.driveKinematic;
     if (part.constraint && (!slack || part.motors)) driveJoint(*part.constraint, part, rig, dt);
+    part.borne = 0;
     if (part.driveKinematic) {
       // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
