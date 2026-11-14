@@ -14,6 +14,8 @@ import { startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { ranksHeldBy, type Renumbering } from '../ranks/rankMap.ts'
+import { rootBlended } from '../../geometry/selection/collectBlend.ts'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
 
 test('a cut made beside packs the roots that stay alone, and its adoption gives them the first ranks', async () => {
   const world = await session(2)
@@ -49,6 +51,33 @@ test('a cut made beside packs the roots that stay alone, and its adoption gives 
       Array.from(Float32Array.from(joined.world.elements)),
       'its world at its rank',
     )
+  } finally {
+    await world.dispose()
+  }
+})
+
+// No list of the layout keeps the roots the session opened with beside the ranks' own: one kept the
+// transparent ones for the session's life, let go for good or not.
+test('no list of the layout names an opened root a compaction let go', async () => {
+  const glass = G.basicSurface({
+    color: 0xff0000,
+    side: G.DOUBLE_SIDE,
+    transparent: true,
+    opacity: 0.5,
+  })
+  const world = await session(2, undefined, glass)
+  try {
+    const { rt } = world
+    assert.equal((await world.join(1)).refused, undefined)
+    const opened = rt.layout.selectionRoots.filter((root) => rootBlended(root))
+    assert.equal(opened.length, 2, 'opened blended')
+    releaseWebgpuPlacements(rt, rt.context.draws[0])
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    for (const [name, value] of Object.entries(rt.layout))
+      if (Array.isArray(value)) assert.ok(!opened.some((root) => value.includes(root)), name)
   } finally {
     await world.dispose()
   }

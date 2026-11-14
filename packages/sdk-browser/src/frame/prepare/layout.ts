@@ -21,14 +21,13 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
   const { roots, bootstrap } = setup
   // The world DAG is one more opaque root, wherever it sits (`worldRoot.ts`), its blended pages, if
   // any, the transparent pass's (`ClusterRoot.mixed`).
-  const opaqueRoots = roots.filter((root) => !rootBlended(root)),
-    transparentRoots = roots.filter(rootBlended)
+  const opaqueRoots = roots.filter((root) => !rootBlended(root))
   // One cluster catalogue for one cut: the opaque primitives first, then the transparent ones. The
   // GPU selection, the residency and the page budget read all of it; only the drawing path splits,
   // because a transparent cluster is blended in source order instead of entering the visibility
   // buffer. Placements grown in place append their opaque pages after the transparent ones: a
   // page's kind is read from the page, never from its rank.
-  const selectionRoots = [...opaqueRoots, ...transparentRoots]
+  const selectionRoots = [...opaqueRoots, ...roots.filter(rootBlended)]
   // One record serves every placement of its primitive (#1235): the packed order is the INSTANCES
   // — a (placement, page) pair —, and the per-placement tables say which root each packed rank
   // belongs to. Every reader finds a page's world and winding through `placement`, never on the
@@ -47,7 +46,6 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
   // ranks the cut publishes, and the cluster state indexes it once (`./catalogue.ts`).
   const catalogue = createPageCatalogue(packedPages)
   return {
-    transparentRoots,
     selectionRoots,
     placement,
     packedPages,
@@ -69,7 +67,6 @@ export function createWebgpuPagesLayout(
   slotWords: (address: string) => number,
 ) {
   const {
-    transparentRoots,
     selectionRoots,
     placement,
     packedPages,
@@ -81,7 +78,6 @@ export function createWebgpuPagesLayout(
   } = packedCatalogue(setup)
   const clusters = createClusterState(packedPages, instances, slotWords)
   const layout = {
-    transparentRoots,
     selectionRoots,
     /** The roots' index by node, its slots made at its first read (`../render/movedNode.ts`). */
     rootIndex: { revision: 0 } as NodeIndex,
