@@ -89,6 +89,7 @@ test('two hits lie as far a step of the code apart, or a quarter of the fartherâ
   assert.equal(spHitsAgree(spHitCode(20), spHitCode(5)), false, 'a car come into the direction, or gone')
   assert.equal(spHitsAgree(0, 50), false, 'no ray then')
   assert.equal(spHitsAgree(50, 0), false, 'no ray now')
+  assert.equal(spHitsAgree(0, 1), false, 'no ray then, the nearest hit now: a step of the code, but no hit')
   assert.equal(spHitsAgree(0, 0), true)
 })
 
