@@ -35,8 +35,6 @@ const runtime = (context: object, store = createSceneLightStore(), model?: strin
   ({
     context,
     run: { frame: 0 },
-    // The main view's images, the scene frame the draw range's settings are read at (`vsmMapSettings`).
-    views: { mainImages: 0 },
     lights: { store },
     // The thin target holds the pixel models' data once a resident surface of a model asked for it.
     gpu: { surfaces: { hasSubsurface: !!model } },
