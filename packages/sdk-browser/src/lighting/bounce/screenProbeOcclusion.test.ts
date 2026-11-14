@@ -223,7 +223,8 @@ test('without the horizon search the occlusion casts rays over the furthest dept
   assert.match(code, /const SP_RAYS:u32=4u;/)
   assert.match(code, /ssCast\(spFixedRay\(s\.P,d,reach,slope\),0\.2,4u,interleavedGradientNoise\(/)
   assert.match(code, /if\(!\(traced\.found&&!traced\.uncertain\)\)\{\n\s*open\+=1\.0;/)
-  assert.match(code, /let found=spStochasticAo\(pixel,s\);/)
+  // From the pixel the texel stands for, its rays drawn by the texel's noise.
+  assert.match(code, /let found=spStochasticAo\(pixel,id\.xy,s\);/)
   assert.doesNotMatch(
     casting(kernelShapeOf(screenProbeSettings({}))).occlusion.code,
     /spStochasticAo/,
