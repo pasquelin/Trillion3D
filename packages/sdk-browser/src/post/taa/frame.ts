@@ -18,7 +18,7 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { dropTaaHistory, stillReachOf } from './landing.ts'
+import { dropTaaHistory, followViewCut, stillReachOf } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -144,13 +144,8 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     const { scale, steered } = scaleOfImage(rt, true)
     return drawFrameAt(rt, scale, steered)
   }
-  const state = temporal.frame,
-    { gate } = rt.run
-  const revision = gate.temporalRevision
-  if (revision !== undefined && revision !== state.viewSeen) {
-    dropTaaHistory(state)
-    state.viewSeen = revision
-  }
+  const state = temporal.frame
+  followViewCut(state, rt.run.gate.temporalRevision)
   // At the controller's scale (`scaleOfImage`); a texture convergence is not steered.
   const { scale, steered } = scaleOfImage(rt, false)
   drawFrameAt(rt, scale, steered)

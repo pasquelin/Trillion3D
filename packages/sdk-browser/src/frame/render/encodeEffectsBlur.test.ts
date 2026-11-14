@@ -143,3 +143,22 @@ test('a depth of field draws on the lit image with no motion measured, and its q
   assert.equal(image('lit'), undefined, 'the quality off draws nothing')
   assert.equal(rt.gpu.effects?.bytes, 0, 'and holds nothing')
 })
+
+test('with the temporal pass off, a cut of the view measures no vector from the view before: no streak along the jump', async () => {
+  const { rt, cam, image } = untemporal(new EffectChain().add(effect.motionBlur()))
+  image()
+  await pipelinesSettled(rt.gpu.device)
+  await rt.gpu.effects!.settled()
+  image()
+  const params = () => wordsOf(rt.gpu.velocity!.uniform)[TAA_VIEW.at.params]
+  cam.viewProjection[12] = 0.25
+  image()
+  assert.equal(params(), 0, 'a move is measured from the last image')
+  rt.run.gate.cutView()
+  cam.viewProjection[12] = 0.75
+  image()
+  assert.equal(params(), 1, 'the cut: the history describes nothing, every vector nil')
+  cam.viewProjection[12] = 0.5
+  image()
+  assert.equal(params(), 0, 'the cut’s own image is the one the next is measured from')
+})

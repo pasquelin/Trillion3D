@@ -11,7 +11,7 @@ import {
   NO_CAMERA,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { cameraStood, dropTaaHistory, standCamera } from './landing.ts'
+import { cameraStood, dropTaaHistory, followViewCut, standCamera } from './landing.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
 import { askVelocityProgram, createVelocity } from './velocity.ts'
@@ -202,6 +202,8 @@ export function encodeVelocity(
     velocity = gpu.velocity
   if (!velocity?.active || !readVelocityInputs(rt, inputs)) return
   const state = velocity.frame
+  // A cut of the view the temporal pass's entry did not see — the pass off —: no vector measured from the view before.
+  followViewCut(state, rt.run.gate.temporalRevision)
   // The history's camera: the view's, kept once, where the history's image is the one before. A history that skipped an image
   // holds a camera no one kept, and starts again, as after a cut.
   state.before = cameraSeen(previousCameraOf(rt), state.seen) ?? NO_CAMERA

@@ -21,6 +21,16 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   dropFrames(frame.ring)
 }
 
+/** Drops the history of `frame` where its view was cut since the image it holds — the view's
+ *  temporal `revision` (`gate.temporalRevision`) moved —, the revision noted: the temporal pass's
+ *  entry and the velocity stage both follow it, so a view whose temporal pass is off measures no
+ *  vector from the camera of the view before either. A view with no revision told cuts nothing. */
+export function followViewCut(frame: TaaFrameState, revision: number | undefined) {
+  if (revision === undefined || revision === frame.viewSeen) return
+  dropTaaHistory(frame)
+  frame.viewSeen = revision
+}
+
 /** Whether the camera of the image about to be drawn stood since the image the history holds: that
  *  image's camera kept (`TaaFrameState.before`, which the velocity stage sets for this image) and its
  *  view-projection this camera's to the bit. */
