@@ -1,7 +1,8 @@
 // The one lifecycle of a worker that may fail (`workerLatch.ts`): served once its probe says yes,
 // latched broken when it dies, made again after a release — and a probe that answers after its
 // worker was released judges nothing. Nothing keeps a worker no task asks: a task a release
-// overtook makes none, and one idle for its hold retires.
+// overtook makes none, and one idle for its hold retires — its tasks stamping their use, the one
+// wait of its hold armed again for the time left when it runs out.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorkerLatch } from './workerLatch.ts'
@@ -76,7 +77,7 @@ test('a task a release overtook makes no worker; a task asked after it makes one
 })
 
 test('a worker no task asked for its hold retires, and the next task makes it again', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   const { made, make, alive } = counted()
   const latch = createWorkerLatch(make, undefined, 1000)
   latch.open()
@@ -93,7 +94,7 @@ test('a worker no task asked for its hold retires, and the next task makes it ag
 })
 
 test('a worker still answering past its hold is kept until it owes nothing', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   const { make, alive } = counted()
   const latch = createWorkerLatch(make, undefined, 1000)
   const busy = latch.open()!
@@ -106,10 +107,18 @@ test('a worker still answering past its hold is kept until it owes nothing', (t)
 })
 
 test('a broken latch stays broken past its idle hold', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   const latch = createWorkerLatch(worker, undefined, 1000)
   latch.open()!.alive = false
   t.mock.timers.tick(1000)
   assert.ok(latch.broken, 'a worker dead since its last task is no idle one')
   assert.equal(latch.open(), undefined, 'none made again')
+})
+
+test('a burst of tasks arms one wait for the hold, not one a task', (t) => {
+  const armed = t.mock.method(globalThis, 'setTimeout')
+  const latch = createWorkerLatch(worker, undefined, 1000)
+  for (let k = 0; k < 100; k++) latch.open()
+  assert.equal(armed.mock.callCount(), 1, 'one wait, whatever the tasks')
+  latch.release()
 })

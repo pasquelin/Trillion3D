@@ -56,13 +56,14 @@ export function later(report: () => void, delayMs: number) {
 const HOLD_IDLE_MS = 1000
 
 /** THE idle timer of every hold: `restart(onIdle)` runs `onIdle` once nothing restarted it for
- *  `ms`; `stop()` cancels it. A host process never waits on it. */
+ *  `ms` — `delayMs`, the time left of a hold its owner stamps (`../geometry/pages/workerLatch.ts`)
+ *  —; `stop()` cancels it. A host process never waits on it. */
 export function holdIdle(ms = HOLD_IDLE_MS) {
   let timer: ReturnType<typeof setTimeout> | undefined
   return {
-    restart(onIdle: () => void) {
+    restart(onIdle: () => void, delayMs = ms) {
       clearTimeout(timer)
-      timer = later(onIdle, ms)
+      timer = later(onIdle, delayMs)
     },
     stop: () => clearTimeout(timer),
   }
