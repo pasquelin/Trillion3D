@@ -103,8 +103,9 @@ function run(dt: number) {
   leaves = jolt!.owedLeaves() > 0
 }
 
-/** Takes the steps a frame owes (`advance`); false while one more step's events might not fit. */
-function advance({ to, steps: count }: Extract<ToPhysics, { type: 'advance' }>) {
+/** Takes the steps a frame owes (`advance`); false while one more step's events might not fit, or
+ *  while a step sent `apart` waits for the tick of the step before it to go. */
+function advance({ to, steps: count, apart }: Extract<ToPhysics, { type: 'advance' }>) {
   if (owing === 0) {
     // The frames the page sent nothing for passed at rest: their time is the waves' alone.
     at = to - count
@@ -123,7 +124,7 @@ function advance({ to, steps: count }: Extract<ToPhysics, { type: 'advance' }>) 
     owing = count
   }
   for (; owing > 0; owing--, at++) {
-    if (!results!.room()) return false
+    if (!results!.room(apart)) return false
     run(step)
   }
   return true
