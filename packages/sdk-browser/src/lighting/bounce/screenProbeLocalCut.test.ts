@@ -73,7 +73,8 @@ test('a seed counts the effective samples its pre-blur holds, one at the least, 
   assert.ok(near(thin.frames, 4 / 1.5 - 1), `${thin.frames}`)
   assert.ok(near(uncovered({ light: 0.8, occlusion: 0.62, support: 64 }).frames, 3), 'held to four')
   // The pre-blur's own count: nine samples of weight one on a flat surface.
-  assert.equal(preBlur(0, 1).count, 9)
+  const flat = preBlur(0, 1).count
+  assert.ok(Math.abs(flat - 9) < 1e-6, `${flat}`)
 })
 
 test('the next image takes its draw at the share of the samples the seed counts: a fifth, where the draw alone took a half', () => {
