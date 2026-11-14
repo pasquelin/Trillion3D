@@ -489,7 +489,8 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   striking a part is one once its blow would move what it struck at `tuning.stagger.struck` of a
   full yield's `tuning.stagger.speed` — a quarter: 0.5 m/s on an adult — (as Unreal's physical
   animation answers any impact; the static scene a
-  fall lands on strikes nothing). A
+  fall lands on strikes nothing, nor does the ground its planted soles stand on — a deck that sets
+  off, a platform —: its footing). A
   `'limp'` ragdoll runs the fall's alone (brace, protect head, writhe, windmill, over wall).
   _Teeter_: at a drop deeper than `tuning.teeter.drop`, no step lands past the edge; its weight
   past its feet, it is held back leaning away, arms out, until it steadies, its weight comes back
@@ -1054,13 +1055,13 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   stimulus `{ kind: 'shot', role, side, toward, speed }` is a bullet with the shot's own reactions.
   A burst is the page's: one `shot` after another.
 - **Bumps** (`tuning.bump`, `struckBy`, row `bump`). A moving body striking a part counts as a hit
-  past `stagger.struck` — a static body never —, felt `bump.felt` as strongly: the stagger's own
-  law, fed by the contacts the module reports, nothing a step. With `bump.share` (none at the
-  default: the whole blow, whoever moved; the row sets 1) it is felt by the share of the blow the
-  striking body brings — its own speed into the part over the floor the ragdoll stands on, over
-  the speed the two closed at —: all of it for a crate thrown at a body standing, none for a crate
-  the body walks into, on a moving deck as on the ground. A contact's event names the part it met
-  (`event.part`, the one `hit` and `shot` take).
+  past `stagger.struck` — a static body never, nor the ground its planted soles stand on —, felt
+  `bump.felt` as strongly: the stagger's own law, fed by the contacts the module reports, nothing
+  a step. With `bump.share` (none at the default: the whole blow, whoever moved; the row sets 1) it
+  is felt by the share of the blow the striking body brings — its own speed into the part over the
+  floor the ragdoll stands on, over the speed the two closed at —: all of it for a crate thrown at a
+  body standing, none for a crate the body walks into, on a moving deck as on the ground. A
+  contact's event names the part it met (`event.part`, the one `hit` and `shot` take).
 - **A leg swept** (`tuning.slip.sweep`, row `legSweep`, law 14; none at the default: the leg
   takes the blow). A blow past a touch on a planted leg's shin or foot is, by `sweep`, what the
   ground must hold that sole against over the step beside its share of the body's weight — the
