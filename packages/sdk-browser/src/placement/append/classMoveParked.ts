@@ -104,14 +104,17 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
  *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
  *  wore, once each — the pages themselves stay where another source reads them
  *  (`webgpuRelease.ts`). */
-function letGoForGood(rt: WebgpuPagesRuntime, roots: readonly Ranked[]) {
+function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'roots' | 'items'>) {
   const { clusters, placement } = rt.layout,
     records: PageRec[] = []
+  // Its items are drawn never again either: the next cut made beside drops them with its roots.
+  for (const rank of items) rt.blendState.blendGpu[rank].left = true
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
     // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), as
-    // its records' do — its rank stays, the tables a rank names only grow.
+    // its records' do — its rank stays until the next cut made beside packs the roots without it.
     root.worn = undefined
+    root.left = true
     for (let offset = 0; offset < root.pages.length; offset++) {
       const rec = root.pages[offset]
       rec.array = undefined
@@ -144,10 +147,10 @@ function keep(rt: WebgpuPagesRuntime, source: DrawSource, generation: Parked) {
   let kept = 0
   for (const held of list)
     if (comesBack(held)) list[kept++] = held
-    else letGoForGood(rt, held.roots)
+    else letGoForGood(rt, held)
   list.length = kept
   if (comesBack(generation)) list.push(generation)
-  else letGoForGood(rt, generation.roots)
+  else letGoForGood(rt, generation)
 }
 
 /** `leaving` leave for good: parked and read by no row, their copies out of the table keyed by
@@ -167,9 +170,9 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
     }
   const generations = retireItems(rt, leaving)
   retiredMoved(rt)
-  leaving.forEach(({ source, roots }, k) => {
+  leaving.forEach(({ source }, k) => {
     if (source) keep(rt, source, generations[k])
-    else letGoForGood(rt, roots)
+    else letGoForGood(rt, generations[k])
   })
 }
 
@@ -239,5 +242,5 @@ export function releaseParked(rt: WebgpuPagesRuntime, source: DrawSource) {
     list = bySource?.get(source)
   if (!list) return
   bySource!.delete(source)
-  for (const { roots } of list) letGoForGood(rt, roots)
+  for (const generation of list) letGoForGood(rt, generation)
 }
