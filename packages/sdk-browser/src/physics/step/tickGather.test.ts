@@ -86,7 +86,7 @@ function gathered(ticks: Run[][], bodies: number, staged: boolean) {
   for (const steps of ticks) {
     for (const { words, stepped } of steps) {
       step = words
-      results.gather(words.length / POSE_WORDS, stepped)
+      results.gather(words.length / POSE_WORDS, stepped, 0)
     }
     if (!buffers.length) buffers.push(new ArrayBuffer(resultWords(budget) * 4))
     const after = { active: 0, step: 0, resting: false, heard: 0 }

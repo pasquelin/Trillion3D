@@ -155,7 +155,9 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   (`restingPushes.test.ts`).
 - **Events.** `on('contact' | 'enter' | 'leave')` gives other object — as a scene query names it:
   the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`), and a ragdoll's `part` met —,
-  impulse estimate, point;
+  impulse estimate, point, and `step`: the fixed step that found it, counted from the simulation's
+  start — a tick's events in step order; a `leave` told because a body left, the step the world was
+  sent to then (`tickResults.test.ts`, `touching.test.ts`);
   merged in body pair key order (`contactThreads.test.ts`). `contact` is a real touch: a pair that
   passes through each other — a sensor, or channels that `overlap` — tells `enter` and `leave`
   alone, at no impulse (`touching.test.ts`, `ragdollCollision.test.ts`).

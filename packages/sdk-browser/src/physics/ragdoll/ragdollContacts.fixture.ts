@@ -21,8 +21,12 @@ export const contactsOf = (world: World) => ({
   left: [] as Left[],
 })
 
-/** Tells `world`'s last step's records through `contacts` (`emitContacts`). */
+/** Tells `world`'s last step's records through `contacts` (`emitContacts`), at step 0. */
 export function tellContacts(world: World, contacts: ReturnType<typeof contactsOf>) {
-  const words = world.jolt.events()
-  emitContacts(words, 0, words.length / EVENT_WORDS, contacts)
+  const events = world.jolt.events(),
+    count = events.length / EVENT_WORDS
+  // The records, then the step of each, as a tick's result buffer holds them.
+  const words = new Uint32Array(events.length + count)
+  words.set(events)
+  emitContacts(words, 0, count, contacts, events.length, 0)
 }

@@ -7,6 +7,7 @@ import type { CharacterReport } from '../character/characterDriver.ts'
 import {
   beforesAt,
   eventsAt,
+  eventStepsAt,
   resultWords,
   type FromPhysics,
   type PhysicsResults,
@@ -77,17 +78,24 @@ function gatherPoses(
   return poseCount
 }
 
+/** Where a result buffer's parts start (`../protocol.ts`), and how many poses and events the
+ *  tick holds. */
+type ResultLayout = {
+  befores: number
+  events: number
+  stepsAt: number
+  poseCount: number
+  eventCount: number
+}
+
 /** The staged results `out` copied into `buffer`, the first one back from the page. */
-function restage(
-  buffer: ArrayBuffer,
-  out: Uint32Array,
-  layout: { befores: number; events: number; poseCount: number; eventCount: number },
-) {
-  const { befores, events, poseCount, eventCount } = layout
+function restage(buffer: ArrayBuffer, out: Uint32Array, layout: ResultLayout) {
+  const { befores, events, stepsAt, poseCount, eventCount } = layout
   const words = new Uint32Array(buffer)
   words.set(out.subarray(0, poseCount * POSE_WORDS))
   words.set(out.subarray(befores, befores + poseCount * POSE_WORDS), befores)
   words.set(out.subarray(events, events + eventCount * EVENT_WORDS), events)
+  words.set(out.subarray(stepsAt, stepsAt + eventCount), stepsAt)
 }
 
 /** The tick's results sent to the page: `buffer`, the records taken from the `ticks` and
@@ -154,11 +162,7 @@ function resultTarget(r: ResultOut, buffers: ArrayBuffer[], budget: PhysicsBudge
 
 /** The buffer the results go to the page in: staged while the page held both buffers, they are
  *  copied into the first one back; `null` while it holds both. */
-function resultBuffer(
-  r: ResultOut,
-  buffers: ArrayBuffer[],
-  layout: { befores: number; events: number; poseCount: number; eventCount: number },
-) {
+function resultBuffer(r: ResultOut, buffers: ArrayBuffer[], layout: ResultLayout) {
   if (r.buffer) return r.buffer
   r.buffer = buffers.pop() ?? null
   if (r.buffer) restage(r.buffer, r.out!, layout)
@@ -191,8 +195,9 @@ function createRecordTicks() {
  * later run of the tick keeps its pose of the step before in the same slot from `beforesAt`
  * (`rewriteRecord`): the page draws between a body's last two steps (`../poses.ts`); met once, that
  * slot's id word names no body (`noBefore`). The wheels, the soft vertices, the ragdolls' parts and
- * the character's feet are kept by the same rule (`../recordTick.ts`). Nothing is allocated per
- * pose, and no event is ever cut: the worker steps only while one more step's events fit.
+ * the character's feet are kept by the same rule (`../recordTick.ts`). Each event is kept with the
+ * page's step of the run that found it, in their order. Nothing is allocated per pose, and no event
+ * is ever cut: the worker steps only while one more step's events fit.
  */
 export function createTickResults(
   jolt: JoltModule,
@@ -202,7 +207,8 @@ export function createTickResults(
 ) {
   const slots = createPoseSlots(budget)
   const { befores } = slots,
-    events = eventsAt(budget)
+    events = eventsAt(budget),
+    stepsAt = eventStepsAt(budget)
   const ticks = createRecordTicks()
   const result: ResultOut = { out: null, buffer: null, staging: null }
   let tick = 0,
@@ -211,14 +217,17 @@ export function createTickResults(
     dropped = 0,
     overflow = ''
   return {
-    /** Keeps the last run's `count` poses and its events, `stepped` when it took a step. */
-    gather(count: number, stepped: boolean) {
+    /** Keeps the last run's `count` poses and its events, `stepped` when it took a step, each
+     *  event at the page's `step` it stands at after it. */
+    gather(count: number, stepped: boolean, step: number) {
       const words = jolt.poses(count),
         to = resultTarget(result, buffers, budget)
       poseCount = gatherPoses(slots, tick, poseCount, to, words, count, stepped)
-      const fresh = jolt.events()
+      const fresh = jolt.events(),
+        found = fresh.length / EVENT_WORDS
       to.set(fresh, events + eventCount * EVENT_WORDS)
-      eventCount += fresh.length / EVENT_WORDS
+      to.fill(step, stepsAt + eventCount, stepsAt + eventCount + found)
+      eventCount += found
       dropped += jolt.dropped()
       ticks.gatherAll(jolt, stepped)
       overflow = reportStep(jolt, send, overflow)
@@ -235,7 +244,8 @@ export function createTickResults(
       spent: ArrayBuffer[],
     ) {
       if (!result.out || !(poseCount || eventCount || steps)) return false
-      const buffer = resultBuffer(result, buffers, { befores, events, poseCount, eventCount })
+      const layout = { befores, events, stepsAt, poseCount, eventCount }
+      const buffer = resultBuffer(result, buffers, layout)
       if (!buffer) return false
       const counts = { poses: poseCount, events: eventCount, dropped, steps }
       sendResults(send, buffer, counts, {

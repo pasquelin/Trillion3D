@@ -205,7 +205,7 @@ function dispose(c: SessionParts, next: SessionParts['next'] = null) {
     c.casts.clear()
   }
   c.onEnded(error)
-  leaveAll(c.bodies)
+  leaveAll(c.bodies, c.clock.steps)
   c.tiles.clear()
   c.joints.clear()
   c.vehicles.clear()

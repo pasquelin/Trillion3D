@@ -29,6 +29,10 @@ export interface ContactEvent {
   /** The contact point, world frame (a soft body's: the mean of its vertices that touched, its
    *  centre for a sensor); the origin on `leave`. */
   point: { x: number; y: number; z: number }
+  /** The fixed step it happened at, counted from the simulation's start: the step that found it,
+   *  a tick's events told in step order; a `leave` told because a body left the simulation, the
+   *  step the world was sent to then. */
+  step: number
 }
 /** The events a body reports: first touch with an impulse (`contact`) — a real touch, never a pair
  *  that passes through each other: a sensor, or channels that `overlap` —, and touch or overlap

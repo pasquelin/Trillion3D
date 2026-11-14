@@ -50,9 +50,9 @@ const toldOf = (
 }
 
 /** Hands the event to `self`'s handlers, built only when it has one (`told`): the other side, of
- *  engine id `other`, as `told` names it; its pair listed open or closed (`touching`). What a
- *  handler throws is reported (`reportThrown`): the tick's other handlers and records, its rest and
- *  its results are read all the same. */
+ *  engine id `other`, as `told` names it, at the page's `step`; its pair listed open or closed
+ *  (`touching`). What a handler throws is reported (`reportThrown`): the tick's other handlers and
+ *  records, its rest and its results are read all the same. */
 const emit = (
   self: ObjectPhysics | null,
   other: number,
@@ -61,11 +61,12 @@ const emit = (
   name: ContactEventName,
   floats: Float32Array,
   at: number,
+  step: number,
 ) => {
   if (!self || !told) return
   if (name !== 'contact') track(touching, self, other, name)
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
-  const event: ContactEvent = { other: told.object, impulse: floats[at + 3], point }
+  const event: ContactEvent = { other: told.object, impulse: floats[at + 3], point, step }
   if (told.part) event.part = told.part
   self._emit(name, event, reportThrown)
 }
@@ -99,44 +100,55 @@ export function leaveOf(self: ObjectPhysics, c: LeaveParts) {
   for (const other of others) c.left.push({ physics: self, other: c.objectOf(other) })
 }
 
-/** The leaves `leaveOf` queued told, in order — at rest, no impulse, as the module's own leave —:
- *  at the end of the frame (`sessionFrame.ts`), at the next tick before its events
- *  (`emitContacts`), or as the session ends (`leaveAll`). A handler may change the scene, or end
- *  the session, safely; what one throws is reported, the rest told and the frame done. */
-export function tellLeft(left: Left[]) {
+/** The leaves `leaveOf` queued told, in order — at rest, no impulse, as the module's own leave —,
+ *  at the page's `step` the world was sent to: at the end of the frame (`sessionFrame.ts`), at
+ *  the next tick before its events (`emitContacts`), or as the session ends (`leaveAll`). A handler
+ *  may change the scene, or end the session, safely; what one throws is reported, the rest told
+ *  and the frame done. */
+export function tellLeft(left: Left[], step: number) {
   // Each taken off before it is told: a handler that ends the session tells the rest itself.
   for (let next = left.shift(); next; next = left.shift()) {
-    const event = { other: next.other, impulse: 0, point: { x: 0, y: 0, z: 0 } }
+    const event = { other: next.other, impulse: 0, point: { x: 0, y: 0, z: 0 }, step }
     next.physics._emit('leave', event, reportThrown)
   }
 }
 
-/** Every pair still open told `leave` before its session ends, after the leaves queued already: a
- *  session opened again on new envelopes tells `enter` again of each pair it finds, so the
- *  handlers hear each pair open and close in turn, never twice open. */
-export function leaveAll(c: LeaveParts) {
+/** Every pair still open told `leave` at the page's `step` before its session ends, after the
+ *  leaves queued already: a session opened again on new envelopes tells `enter` again of each pair
+ *  it finds, so the handlers hear each pair open and close in turn, never twice open. */
+export function leaveAll(c: LeaveParts, step: number) {
   for (const self of c.touching.keys()) leaveOf(self, c)
-  tellLeft(c.left)
+  tellLeft(c.left, step)
 }
 
 /**
  * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners
- * (`ContactParts`): `objectOf` names what the other side is told, as a scene query names it — the model of a cooked or a ragdoll's body, as Unreal's hit
- * names the skeletal mesh component a physics asset's body is of, the camera the character carries
- * for its inner capsule —; either `null` once that body left. A blow a ragdoll's reflexes answered
- * goes to that ragdoll (`EVENT.struck`, `struck`).
+ * (`ContactParts`), each at its page's step, one word each from word `steps` (`eventStepsAt`):
+ * `objectOf` names what the other side is told, as a scene query names it — the model of a cooked
+ * or a ragdoll's body, as Unreal's hit names the skeletal mesh component a physics asset's body is
+ * of, the camera the character carries for its inner capsule —; either `null` once that body left.
+ * A blow a ragdoll's reflexes answered goes to that ragdoll (`EVENT.struck`, `struck`). The leaves
+ * queued before it are told at `step`, the page's step the tick left the world at.
  */
-export function emitContacts(words: Uint32Array, first: number, count: number, c: ContactParts) {
+export function emitContacts(
+  words: Uint32Array,
+  first: number,
+  count: number,
+  c: ContactParts,
+  steps: number,
+  step: number,
+) {
   // The leaves queued since — a body let go of by this tick's poses, a rescale — first: put back
   // and met again, a body hears its `leave` before its `enter`.
-  tellLeft(c.left)
+  tellLeft(c.left, step)
   const { physicsOf } = c
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   for (let r = 0; r < count; r++) {
     const at = first + r * EVENT_WORDS
     const type = words[at],
       ia = words[at + 1],
-      ib = words[at + 2]
+      ib = words[at + 2],
+      found = words[steps + r]
     if (type === EVENT.struck) {
       c.struck(ia, c.objectOf(ib), reportThrown)
       continue
@@ -146,12 +158,12 @@ export function emitContacts(words: Uint32Array, first: number, count: number, c
     const name: ContactEventName = type === EVENT.end ? 'leave' : 'enter'
     const toA = toldOf(a, ib, c, TOLD[0]),
       toB = toldOf(b, ia, c, TOLD[1])
-    emit(a, ib, toA, c.touching, name, floats, at)
-    emit(b, ia, toB, c.touching, name, floats, at)
+    emit(a, ib, toA, c.touching, name, floats, at, found)
+    emit(b, ia, toB, c.touching, name, floats, at, found)
     // `contact` joins `enter` when the two touch for real (`EVENT.begin`): a pair that passes
     // through each other — a sensor, or channels that overlap — only reports presence.
     if (type !== EVENT.begin) continue
-    emit(a, ib, toA, c.touching, 'contact', floats, at)
-    emit(b, ia, toB, c.touching, 'contact', floats, at)
+    emit(a, ib, toA, c.touching, 'contact', floats, at, found)
+    emit(b, ia, toB, c.touching, 'contact', floats, at, found)
   }
 }

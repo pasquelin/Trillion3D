@@ -101,7 +101,7 @@ export function createSessionFrame(c: SessionParts) {
       s.owed = 0
       // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its
       // work is done: a handler may change the scene, read at the next frame, or end the session.
-      tellLeft(c.bodies.left)
+      tellLeft(c.bodies.left, clock.steps)
       // Paused, the time drawn stands still: no frame draws anything new but for steps asked.
       return (!clock.paused && (s.moving || s.live || posing)) || clock.asked > 0
     },
