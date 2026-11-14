@@ -138,7 +138,8 @@ async function createTargets(
 
 /**
  * The encoding of the pass, its uniform written first: the analysis of `inputs` drawn at `render`
- * (`[width, height]`), in the frames of `slices` (`planFrame`), through an `orthographic`
+ * (`[width, height]`), in the frames of `slices` (`planFrame`) — the shading rejection reading the
+ * colour of the history's last frame —, through an `orthographic`
  * projection or not, then the history update, which reads it and the history, writes the frame of
  * `slices.current` and, where the history is the display's size, the half-size image when `half`,
  * as `run` executes it (the pass's `execution` by default), and the resolve where the history is
@@ -172,7 +173,7 @@ function createTaaEncoding(
     inputs.layerMotion ??= standIns.layerMotion
     inputs.distortion ??= standIns.distortion
     steps.begin(encoder)
-    analysis.encode(steps, inputs, render, orthographic, slices, work, run)
+    analysis.encode(steps, inputs, render, orthographic, slices, history.frames, work, run)
     const output = update.encode(steps, inputs, slices, half, run, viewed)
     steps.end()
     return output
