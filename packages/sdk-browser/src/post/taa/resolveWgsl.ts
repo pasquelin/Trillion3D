@@ -248,7 +248,9 @@ const updateAnalysisText = ({ p }: UpdateText) => {
  let followed=vector;
  var upscale=${F}(1.0);
  if(field){
-  let dilated=${V4}(analysisAt(dilatedAt));
+  // The texel the field sends the pixel to: its own, off every depth edge, whose words are read.
+  var dilated=rejected;
+  if(any(dilatedAt!=at)){dilated=${V4}(analysisAt(dilatedAt));}
   lowFrequency=min(lowFrequency,dilated.r);clampLift=min(clampLift,dilated.g);validityDrop=max(validityDrop,dilated.b);
   bits=u32(round(f32(dilated.a)*255.0));
   // A hole-filled texel's jacobian was written zero by the reprojection.
@@ -460,13 +462,14 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * than the beauty holds —: what the pass runs while the `viewed` one compiles, or where the device
  * binds no storage texture more (`resolve.ts`). Off, a uniform branch never taken.
  *
- * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
- * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
- * the kernel's five colour loads — on an image where surfaces may move apart, the reprojection
- * words of its four other texels and the vector of each far one (`otherSurface`). On the grid of
- * 2 × 2 the rejection is three reads of one
+ * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's boundary and
+ * jacobian more where it reprojects by it — and the rejection of the texel it sends the pixel to
+ * where that is another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the
+ * history's five Catmull-Rom taps of colour and validity, the kernel's five colour loads — on an
+ * image where surfaces may move apart, the reprojection words of its four other texels and the
+ * vector of each far one (`otherSurface`). On the grid of 2 × 2 the rejection is three reads of one
  * footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear tap, a gather of the
- * four's bits —, 16 bytes the tap fetches, on every image; twice with the field.
+ * four's bits —, 16 bytes the tap fetches, on every image.
  */
 export const taaResolveShader = (
   filtered = false,
