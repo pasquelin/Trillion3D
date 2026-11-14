@@ -4,7 +4,8 @@
 // surface's stillness as the view and the layers' motion tell it, and the lines.
 // Mutants, each red here: a note put after its line where it goes before (the held one), or written
 // outside `temporalPixel`; an anchor met twice not refused; a gate decoded from another bit; the
-// replay compared with the last texel instead of the written one; the layers' motion's bound strict.
+// replay compared with the last texel instead of the written one; the layers' motion's bound strict;
+// a line whose anchor is missing said from its notes' zeros (`unread` returning null).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reflectionTraceShader } from '../../../packages/sdk-browser/src/lighting/reflections/trace/trace.ts'
@@ -154,4 +155,14 @@ test('the lines tell the gates that decided: an unknown hit clamped back to its 
   assert.match(held, /resolved nothing this image/)
   assert.doesNotMatch(held, /chose the/)
   assert.match(surfaceLines('front', null, 1 / 64)[0], /the entry ran no pixel/)
+})
+
+test('a line whose notes the engine found no line for says its gates unread, never their zeros: an engine with no settle (#1598)', () => {
+  const read = glassOf(wordsOf(['traced', 'lobeHit', 'known', 'hitValid', 'hitStill']), 0)
+  const text = surfaceLines('opaque', read, 1 / 64, ['let settled=']).join('\n')
+  assert.match(text, /the history chosen, its clamp and its settle: unread \(no single line «let settled=»/)
+  assert.doesNotMatch(text, /CLAMPED|most 0\.00/)
+  assert.match(text, /hit history: kept, at rest, count 3\.00/, 'the notes found are said')
+  const blind = surfaceLines('opaque', read, 1 / 64, ['let motion=temporalHitMotion(']).join('\n')
+  assert.match(blind, /the hit: unread/)
 })

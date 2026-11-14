@@ -32,22 +32,31 @@ const bit = (gate: Gate) => 1 << GATES.indexOf(gate)
 const note = (gates: Gate[], on: string) =>
   gates.map((gate, k) => `glassNote(${bit(gate)}u,${on.split(';')[k]});`).join('')
 
+/** The lines of `temporalPixel` the notes are written by: those that decide the hit's motion, read its history, keep the histories,
+ *  and settle. */
+export const ANCHOR = {
+  motion: 'let motion=temporalHitMotion(',
+  read: 'held=read.images;',
+  kept: 'if(fromSurface.mover){',
+  settled: 'let settled=',
+} as const
+
 /** Where the notes go in `temporalPixel`: before or after the one line of it that begins so. */
 const NOTES = [
   { line: 'if(mine.w<0.5)', before: true, text: note(['held'], 'mine.w<0.5') },
   { line: 'if(reflectionView.traced.x!=0u&&', before: false, text: note(['traced'], 'true') },
   {
-    line: 'let motion=temporalHitMotion(',
+    line: ANCHOR.motion,
     before: false,
     text: `${note(['lobeHit', 'known', 'moves'], 'true;motion.known;motion.moves')}glassShares.z=hit;`,
   },
   {
-    line: 'held=read.images;',
+    line: ANCHOR.read,
     before: false,
     text: note(['measured', 'readValid'], 'measured;read.valid'),
   },
   {
-    line: 'if(fromSurface.mover){',
+    line: ANCHOR.kept,
     before: true,
     text:
       note(
@@ -56,7 +65,7 @@ const NOTES = [
       ) + 'glassImages.x=fromHit.count;glassImages.y=fromSurface.count;',
   },
   {
-    line: 'let settled=',
+    line: ANCHOR.settled,
     before: false,
     text:
       note(
@@ -179,9 +188,19 @@ const wordLine = (word: number) =>
   `0b${word.toString(2).padStart(4, '0')} (still ${word & 1 ? 1 : 0}, no movers ${word & 2 ? 1 : 0}, ` +
   `no see-through mover ${word & 4 ? 1 : 0}, layers' own motion ${word & 8 ? 1 : 0})`
 
-/** The lines of one surface's read, `name` the surface's, `apart` the layers' motion's bound. */
-export function surfaceLines(name: string, read: GlassRead | null, apart: number): string[] {
+/** The lines of one surface's read, `name` the surface's, `apart` the layers' motion's bound; a line whose gates rest on a note the
+ *  program found no line for (`missing`, `noteGates`) says them unread, never its notes' zeros. */
+export function surfaceLines(
+  name: string,
+  read: GlassRead | null,
+  apart: number,
+  missing: readonly string[] = [],
+): string[] {
   const head = `[bench] glass-pixel   ${name}:`
+  const unread = (anchors: string[], what: string) => {
+    const lost = anchors.filter((a) => missing.includes(a))
+    return lost.length ? `${head}   ${what}: unread (no single line «${lost.join('», «')}» in the engine's temporalPixel)` : null
+  }
   if (!read) return [`${head} the entry ran no pixel (no group, or the pixel lies past the image)`]
   const { gates: g, counts } = read
   const still = frontStill(read.word, read.motion, apart)
@@ -197,14 +216,16 @@ export function surfaceLines(name: string, read: GlassRead | null, apart: number
       ? `hit ${n(read.hit)} m, motion ${yes(g.known, yes(g.moves, 'followed moving', 'known still'), 'UNKNOWN')}, ` +
         `neighbours ${yes(g.measured, 'read', 'not read')}, image ${yes(g.readValid, 'before the last eye', 'not seen')}`
       : 'the lobe reads no hit history (too rough)'
-    lines.push(`${head}   ${hit}`)
+    lines.push(unread([ANCHOR.motion, ANCHOR.read], 'the hit') ?? `${head}   ${hit}`)
     const history = (valid: boolean, rest: boolean, mover: boolean, count: number) =>
       `${yes(valid, 'kept', 'none')}${valid ? `, ${yes(rest, 'at rest', 'between texels')}, count ${n(count)}` : ''}${mover ? ', reflected a mover' : ''}`
     lines.push(
-      `${head}   hit history: ${history(g.hitValid, g.hitStill, g.hitMover, counts.hit)}; surface history: ${history(g.surfaceValid, g.surfaceStill, g.surfaceMover, counts.surface)}`,
-      `${head}   chose the ${yes(g.surfaceChosen, 'surface', 'hit')}'s (alpha ${n(read.alpha)}), ${yes(g.atRest, 'at rest', 'NOT at rest')}, ` +
-        `${yes(g.unclamped, 'unclamped', 'CLAMPED')} (trust ${n(read.trust)}), ${yes(g.settled, 'SETTLED', 'not settled')}; ` +
-        `images: most ${images(counts.most)}, the hit's read holds ${images(counts.held)}${g.reconstructed ? '; a reconstructed pixel' : ''}`,
+      unread([ANCHOR.kept], 'the histories') ??
+        `${head}   hit history: ${history(g.hitValid, g.hitStill, g.hitMover, counts.hit)}; surface history: ${history(g.surfaceValid, g.surfaceStill, g.surfaceMover, counts.surface)}`,
+      unread([ANCHOR.settled], 'the history chosen, its clamp and its settle') ??
+        `${head}   chose the ${yes(g.surfaceChosen, 'surface', 'hit')}'s (alpha ${n(read.alpha)}), ${yes(g.atRest, 'at rest', 'NOT at rest')}, ` +
+          `${yes(g.unclamped, 'unclamped', 'CLAMPED')} (trust ${n(read.trust)}), ${yes(g.settled, 'SETTLED', 'not settled')}; ` +
+          `images: most ${images(counts.most)}, the hit's read holds ${images(counts.held)}${g.reconstructed ? '; a reconstructed pixel' : ''}`,
     )
   }
   const same = read.same === null ? '' : read.same ? ' (the replay\'s, bit for bit)' : ' (NOT the replay\'s: an input moved since the image)'
