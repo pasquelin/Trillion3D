@@ -89,30 +89,40 @@ const Slot *floatingSlot(uint32_t engine) {
   return slot && !(slot->flags & SENSOR) ? slot : nullptr;
 }
 
+/** The bounds of `body` under a surface `share` of it under, `rise` (a length 1, the world's)
+ *  against gravity, in its own frame: its bounds cut along the way up to that share of their
+ *  extent — what a medium holds a body by is the part of it in the medium, seen along its way: a
+ *  box sunk level shows its whole underside down whatever its depth, and that share of its sides
+ *  across. */
+Vec3 underSize(const Body &body, Vec3 rise, float share) {
+  Vec3 size = body.GetShape()->GetLocalBounds().GetSize(), along = (body.GetRotation().Conjugated() * rise).Abs();
+  return size * (Vec3::sOne() - along * (1 - share));
+}
+
 /** A medium that yields — mud — holding `body`, `share` of it under its surface, over a step of
- *  `dt` under `gravity`: `yield` Pa over the area its bounds show along the way it would move this
- *  step — as it moves, and as its weight adds —, against it whatever its speed: a stress the medium
- *  stands before it gives, a body sunk in no further than it holds; then `suction` Pa over its area
- *  seen from above against what is left of its rise. Each no more than stops it. */
+ *  `dt` under `gravity`: `yield` Pa over the area its part under the surface shows along the way it
+ *  would move this step (`underSize`) — as it moves, and as its weight adds —, against it whatever
+ *  its speed: a stress the medium stands before it gives, a body sunk in no further than it holds;
+ *  then `suction` Pa over that part's area seen from above against what is left of its rise. Each
+ *  no more than stops it. */
 void holdInMud(Body &body, float share, float yield, float suction, Vec3 gravity, float dt) {
   const MotionProperties &motion = *body.GetMotionProperties();
   float inverse = motion.GetInverseMass();
   Vec3 moving = motion.GetLinearVelocity() + gravity * (motion.GetGravityFactor() * dt);
   float speed = moving.Length();
   if (inverse <= 0 || speed <= 0) return;
-  Vec3 size = body.GetShape()->GetLocalBounds().GetSize(), rise = (-gravity).NormalizedOr(Vec3::sAxisY()), way = moving / speed;
+  Vec3 rise = (-gravity).NormalizedOr(Vec3::sAxisY()), way = moving / speed, under = underSize(body, rise, share);
   Quat back = body.GetRotation().Conjugated();
-  float held = std::min(yield * areaSeen(size, back * way) * share * dt, speed / inverse);
+  float held = std::min(yield * areaSeen(under, back * way) * dt, speed / inverse);
   float rising = std::max(0.0f, (moving - way * (held * inverse)).Dot(rise));
-  float drawn = std::min(suction * areaSeen(size, back * rise) * share * dt, rising / inverse);
+  float drawn = std::min(suction * areaSeen(under, back * rise) * dt, rising / inverse);
   body.AddImpulse(-(way * held + rise * drawn));
 }
 
 }  // namespace
 
 float mudHold(const Body &body, Vec3Arg rise, float share, float yield, float suction) {
-  Vec3 size = body.GetShape()->GetLocalBounds().GetSize();
-  return (yield + suction) * areaSeen(size, body.GetRotation().Conjugated() * rise) * share;
+  return (yield + suction) * areaSeen(underSize(body, rise, share), body.GetRotation().Conjugated() * rise);
 }
 
 uint32_t runBuoyancy(const uint32_t *w) {

@@ -45,15 +45,16 @@ export interface WaterSpec {
   /** Velocity of the water (a river's current), m/s. */
   current?: readonly [number, number, number]
   /**
-   * A medium that yields — mud —: the stress it stands before it gives, Pa, over a body's area
-   * facing the way it would move, against it whatever its speed, by the share of the body under
-   * its surface — a body there sinks in no further than that holds it, and wades through slowly.
+   * A medium that yields — mud —: the stress it stands before it gives, Pa, over the area the part
+   * of a body under its surface shows facing the way it would move — a crate sunk level its whole
+   * underside —, against it whatever its speed: a body there sinks in no further than that holds
+   * it, and wades through slowly.
    * 0, water, by default; soft mud some 2000 to 5000; under 0 or not a number, none.
    */
   yield?: number
   /**
-   * What holds a body rising out of a medium that yields, Pa, over its area seen from above, by
-   * the share of it under: the pull a boot pulled out of mud costs. 0, water, by default; mud some
+   * What holds a body rising out of a medium that yields, Pa, over the area its part under the
+   * surface shows from above: the pull a boot pulled out of mud costs. 0, water, by default; mud some
    * 5000 to 10000; under 0 or not a number, none.
    */
   suction?: number
