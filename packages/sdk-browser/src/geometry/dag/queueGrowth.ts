@@ -19,7 +19,8 @@ import { spliceAll } from '../../../../math/src/sequence/lists.ts'
  * out anew for the lists' caps the session asks (`holdListCaps`), its readout for the ranks its
  * lists hold as what each readback asked of them moves them (`askListCap`), its list of visible
  * clusters for the room each readback's peak asks (`../visible/visibleGrowth.ts`). No GPU list
- * grows on demand: a cut past a cap draws what fits (`shader/listsWgsl.ts`).
+ * grows on demand: a cut past a cap draws what fits (`shader/listsWgsl.ts`). The frames cut on the
+ * tables in place meanwhile, read back by none (`tablesRemade`).
  */
 
 /** Where `resources`' tables lie for its kernels: its flags' shape, the room of its visible
@@ -129,10 +130,10 @@ async function remakeDagFlags(resources: DagResources, shape: FlagShape, dispose
 
 /** Lays `flags` out for the caps `state.reshape` asks, and makes the visible list again for the
  *  room its peak asks (`state.growVisible`) and `out` again for the ranks its lists hold
- *  (`state.growList`), behind the readbacks in `state.pending`; no frame cuts until each is in place
- *  or refused, and the next one cuts and reads again — on the new tables, or, refused, on the lists
- *  at the caps they hold (said once a caps asked, `listNote`), the room they have, the ranks they
- *  have. */
+ *  (`state.growList`), behind the readbacks in `state.pending`; the frames cut meanwhile on the
+ *  tables in place, read back by none (`tablesRemade`), and the first cut once each is in place or
+ *  refused reads again — on the new tables, or, refused, on the lists at the caps they hold (said
+ *  once a caps asked, `listNote`), the room they have, the ranks they have. */
 function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   const { owner } = resources,
     reshape = state.reshape,
@@ -191,11 +192,18 @@ function reshapeLists(
 export const growthAsked = (resources: DagResources, state: DagRuntimeState) =>
   !!state.reshape || state.growVisible > resources.visibleCap || state.growList > 0
 
-/** True when no cut may run on the tables now: disposed, lost, or tables to make again — which
- *  wait for the readbacks in flight, then are made (`queueDagGrowth`): no frame cuts on the old
- *  ones. The main view's dispatch (`dispatch.ts`) and a view's aside (`aside.ts`) alike. */
-export function tablesHeld(resources: DagResources, state: DagRuntimeState) {
-  if (state.disposed || state.dead || state.growing) return true
+/**
+ * Whether the tables are being made again, or asked to be (`growthAsked`) — made once no readback
+ * is in flight (`queueDagGrowth`), started here —: a cut runs on the tables in place meanwhile, its
+ * image drawn, and no readback copies it, which would be read behind the remaking, on the new
+ * tables' layout. No cut waits for them: a frame whose cut did not run drew no image, though it
+ * took its poses as drawn and began a temporal frame, and the next image measured the motion from
+ * poses no image showed — a moving object smeared one image after each list that grew as content
+ * streamed in (#1598). The main view's dispatch (`dispatch.ts`) and a view's aside (`aside.ts`)
+ * alike; a cut disposed or dead cuts nothing, which they ask first.
+ */
+export function tablesRemade(resources: DagResources, state: DagRuntimeState) {
+  if (state.growing) return true
   if (!growthAsked(resources, state)) return false
   if (!resources.readbacks.held()) queueDagGrowth(resources, state)
   return true
