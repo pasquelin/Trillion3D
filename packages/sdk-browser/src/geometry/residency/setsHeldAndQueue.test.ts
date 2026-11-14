@@ -121,6 +121,20 @@ test('a page on its way for an object given up is dropped when it arrives, not i
   )
 })
 
+// A page started before its records were let go for good (`PageRec.left`): the streamer forgot it
+// meanwhile and refuses its read. No view draws it any more — that is no failure of the page: it
+// is neither refused for good nor said, and its start ends as a cancelled one does.
+test('a page whose records were let go while it was on its way is no failure', async () => {
+  const { s, w, settle, installed, unit } = startedOver(['b/p1', 'c/p2'])
+  w.packed[0].left = true
+  settle.get('b/p1')!.fail(new Error('Unknown page b/p1'))
+  settle.get('c/p2')!.done()
+  await s.pump
+  assert.deepEqual(installed, ['c/p2'])
+  assert.deepEqual([...s.refused], [], 'never refused for good')
+  assert.ok(!w.sets.streamed.has(unit('b/p1')), 'let go as a cancelled start is')
+})
+
 test('a prefetch asks its pages ahead of the views’, the nearer its deadline the higher, and lets go once spent', () => {
   const w = world(['p0', 'p1', 'p2'].map((url) => rec(url, 0)))
   const requests = createPageRequests({
