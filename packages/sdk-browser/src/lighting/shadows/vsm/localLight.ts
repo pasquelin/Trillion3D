@@ -197,7 +197,8 @@ interface MapFields {
 const mapFields: MapFields = { radius: 0, levelBias: 0, flags: 0, finestMip: 0 }
 
 /** Each map's record of a light: its projection matrices, rewritten only when something
- *  invalidated the light, then the fields of the light. */
+ *  invalidated the light, then the fields of the light, its source's size the one its shape words
+ *  hold (`writeLocalShape`): read off the light once, not once a map. */
 function writeMapRecords(entry: VsmLightCache, light: VsmLocalLightInput, fields: MapFields) {
   const updateMatrices = entry.isInvalidated()
   for (let index = 0; index < entry.mapCaches.length; index++) {
@@ -217,7 +218,7 @@ function writeMapRecords(entry: VsmLightCache, light: VsmLocalLightInput, fields
       data.levelsLeft = -1
     }
     data.lightKind = LIGHT_KIND[light.kind]
-    data.emitterSize = light.sourceRadius ?? 0
+    data.emitterSize = shape[LOCAL_SHAPE_AT.sourceRadius]
     data.lightRange = fields.radius
     data.ditherTexels = VSM_LIGHT_SHADOW.ditherTexels
     data.levelBias = fields.levelBias
