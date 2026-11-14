@@ -100,7 +100,7 @@ type Staged = {
 }
 
 /**
- * The lists of the copies that came back and were not taken yet, in the order they landed, and those handed at the last take, read until the
+ * @internal The lists of the copies that came back and were not taken yet, in the order they landed, and those handed at the last take, read until the
  * next: every image is heard. Two copies may land between the same two passes — the GPU answers against the display's frames —; where the
  * later took the earlier's place, the earlier image's pixels went unheard while the pass that took the later counted as a quiet hearing, and a
  * still view, one of its two images that hear every pixel (`hearsEveryPixel`) lost, held without the tiles its pixels named. The records of

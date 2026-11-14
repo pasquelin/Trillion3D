@@ -36,6 +36,7 @@ const ANSWERS = 128,
  *  leaves it, and under four of them the answers alone say the device is behind. */
 const LAG_MS = 2000
 
+/** @internal Read by deviceAccount.test.ts and timing.test.ts. */
 export function createDeviceAccount() {
   return {
     /** Each kept image: the tick it was taken at (`frameStart`), the GPU timer's round it opened

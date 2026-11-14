@@ -13,7 +13,7 @@ import { GEOMETRY_PAGE_FORMAT_VERSION } from '../../../../sdk-core/src/page/form
 
 let pending: Promise<SdkWasm> | null = null
 
-/** The words a module answers of the layouts it was built for, beside what this code was written
+/** @internal The words a module answers of the layouts it was built for, beside what this code was written
  *  for: its compute contract, its run-time cut's answer (`CUT_VERSION`), the request block it reads
  *  (`REQUEST_WORDS`) and the geometry page format it checks — a word it does not export answers 0. */
 export function moduleContract(wasm: Partial<SdkWasm>) {
