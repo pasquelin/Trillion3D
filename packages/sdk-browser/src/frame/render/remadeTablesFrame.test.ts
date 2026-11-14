@@ -16,6 +16,7 @@ import { setWebgpuTransforms } from './transform.ts'
 import { recordWordAt } from '../../gpu/core/recordTexture.fixture.ts'
 import { WORLD_TABLE } from '../../geometry/dag/worlds/worldTable.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
+import { fromF64Words } from '../../../../math/src/float/bits.ts'
 import type { FakeTexture } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -35,11 +36,14 @@ test('a frame whose cut finds its tables made again draws on those in place: dra
   const temporal = rt.gpu.temporal?.frame
   assert.ok(selection && temporal, 'the quad is cut, and drawn through its temporal pass')
   /** Where placement 0 stood along x as the poses were last kept: what an image measures its
-   *  motion from (`../../geometry/dag/previousPoses.ts`). */
+   *  motion from at its eye (`../../geometry/dag/previousPoses.ts`) — the exact translation, its
+   *  first double in its record's `Origin`, high word then low word. Not its `Matrix`'s word 12,
+   *  which no cut reads: a move that only translates sends none of the matrix
+   *  (`../../geometry/dag/worlds/worlds.ts`, `worldChangedAt`). */
   const keptX = () => {
     const texture = selection.poses.table.texture as unknown as FakeTexture
-    const at = recordWordAt(WORLD_TABLE, texture, 'Matrix', 0) + 12
-    return new Float32Array(texture.words!.slice(at, at + 1).buffer)[0]
+    const at = recordWordAt(WORLD_TABLE, texture, 'Origin', 0)
+    return fromF64Words(texture.words![at], texture.words![at + 1])
   }
   /** A frame with the quad moved to `x`: whether its cut ran — the device recorded an image of it
    *  —, what it says of its image, whether it began a temporal frame, whether its cut was read
@@ -63,8 +67,12 @@ test('a frame whose cut finds its tables made again draws on those in place: dra
   selection.holdLists({ ...cutListCaps(rt.context), candidates: 2 })
   t.mock.method(selection, 'holdLists', () => {})
   frames.push(frame(0.5))
+  // The kept pose follows the images: this one measures from the pose the one before drew.
+  assert.equal(keptX(), 0.25, 'the remade frame measures from the pose drawn before it')
   await selection.landed()
   frames.push(frame(0.75))
+  const drawn = frames.slice(0, -1).filter(({ drew }) => drew)
+  assert.equal(keptX(), drawn.at(-1)?.x, 'the next image measures from the last pose drawn')
   for (const { x, drew, verdict, begun } of frames) {
     assert.equal(SHOWN.has(verdict), drew, `at ${x}: it says it drew as it drew (${verdict})`)
     assert.equal(begun, drew, `at ${x}: a temporal frame begun for an image alone`)
@@ -74,6 +82,4 @@ test('a frame whose cut finds its tables made again draws on those in place: dra
     [true, false],
     'drawn on the tables in place, its cut read back by none while they are made again',
   )
-  const drawn = frames.slice(0, -1).filter(({ drew }) => drew)
-  assert.equal(keptX(), drawn.at(-1)?.x, 'the next image measures from the last pose drawn')
 })
