@@ -6,9 +6,11 @@
  * (`geometry/dag/shader/rootParentWgsl.ts`). A cell quiet for `QUIET_MS` is merged in a page worker,
  * `BUILDS` at once, into a resource drawn by a mesh no scene holds (`Merged.owner`); its placements
  * give way only once that mesh draws with all its pages resident (`PlacementGrowth.sourceResident`),
- * so no image loses one. A placement that comes, goes, moves, hides or changes what it draws undoes
- * its cell at once; the cell is merged anew once quiet. Each frame's step visits only the cells
- * something waits on.
+ * so no image loses one. A placement that comes, goes, moves or changes the resource it draws
+ * undoes its cell at once; the cell is merged anew once quiet. One that hides or changes its
+ * material, switches or casting stands apart from its merged cell in place, the merged mesh giving
+ * way to its placements till it is back; one the cell never merged draws itself beside it
+ * (`keepsMerge`, `backInPlace`). Each frame's step visits only the cells something waits on.
  */
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -21,6 +23,7 @@ import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene
 import {
   changed,
   goLive,
+  keepsMerge,
   newAssemblyState,
   type AssemblyState,
   type Parts,
@@ -67,8 +70,11 @@ function join(
   state.unplaced.add(group)
   later(state)
 }
-/** `mesh` leaves its group and the cell it was placed in, which changes; a group left empty goes. */
-function leave(state: AssemblyState, mesh: Mesh) {
+/** `mesh` leaves its group and the cell it was placed in, which changes — but a merged cell that
+ *  keeps its merge (`keepsMerge`): one it never merged leaving, or one it merged standing apart in
+ *  place, still in the world (`inPlace`) — hidden, given another material, switches or casting. A
+ *  cell kept merged stays for it to come back to; a group left with no placement and no cell goes. */
+function leave(state: AssemblyState, mesh: Mesh, inPlace = true) {
   const joined = state.joined.get(mesh)
   if (!joined) return
   state.joined.delete(mesh)
@@ -76,10 +82,10 @@ function leave(state: AssemblyState, mesh: Mesh) {
   group.count--
   if (!cell) group.unplaced.remove(joined)
   else if (cell.members.delete(mesh)) {
-    changed(state, cell)
-    if (!cell.members.size) group.cells.delete(cell.key)
+    if (!keepsMerge(state, cell, mesh, inPlace)) changed(state, cell)
+    if (!cell.members.size && !cell.merged) group.cells.delete(cell.key)
   }
-  if (group.count) return
+  if (group.count || group.cells.size) return
   state.groups.delete(group.key)
   state.unplaced.delete(group)
 }
@@ -256,7 +262,7 @@ export function createWorldAssemblies(parts: Parts) {
     /** `mesh` no longer draws. */
     left(mesh: Mesh) {
       if (state.bySlot.get(mesh.index) === mesh) state.bySlot.delete(mesh.index)
-      leave(state, mesh)
+      leave(state, mesh, false)
     },
     /** A session opened: each merged cell waits again on its mesh, resident in it, its placements
      *  drawing themselves meanwhile. */

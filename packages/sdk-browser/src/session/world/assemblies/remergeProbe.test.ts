@@ -1,4 +1,4 @@
-// A cell merged again and again (`remerge.fixture.ts`) — a city page's signal switching its lit lens —
+// A cell merged again and again (`remerge.fixture.ts`) — one of its meshes moved to and fro —
 // joins the session at each merge, on a device that answers its scopes two frames late: the geometry
 // pool laid out for each join makes at most one buffer, and a probe of the device's room never
 // outlives the frame it is asked in. Where each join probed the whole pool at its slots' bytes and
@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { remergingCell } from './remerge.fixture.ts'
 
-/** The hides and shows of the lens, each merging the cell again twice. */
+/** The moves to and fro, each merging the cell again twice. */
 const CYCLES = 5
 
 test('a cell merged again and again makes at most one pool a join and no probe outlives a frame', async (t) => {

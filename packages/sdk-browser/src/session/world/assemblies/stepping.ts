@@ -11,8 +11,8 @@ import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import { cellGrid, cellOf, standsAt } from './cells.ts'
 import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
-import { castAs } from './merged.ts'
-import { changed, giveUp, goLive, type AssemblyState } from './assemblyState.ts'
+import { castAs, standingAs } from './merged.ts'
+import { backInPlace, changed, giveUp, goLive, type AssemblyState } from './assemblyState.ts'
 import { QUIET_MS, later } from '../quietWindow.ts'
 import { LIVE_MS } from '../residentWait.ts'
 
@@ -78,7 +78,17 @@ function land(state: AssemblyState, cell: Cell, build: Build, built: AssembledPr
     throw error
   }
   cut.users.add(owner)
-  const merged = { owner, cut, order, parents: placed, live: false, waited: 0 }
+  const as = standingAs(order, (mesh) => state.joined.get(mesh)!.batch.cut)
+  const merged = {
+    owner,
+    cut,
+    order,
+    parents: placed,
+    live: false,
+    waited: 0,
+    as,
+    apart: new Set<Mesh>(),
+  }
   cell.merged = merged
   state.owners.set(owner, merged)
   owner.position.set(...origin)
@@ -183,7 +193,8 @@ export function place(state: AssemblyState, group: Group, t: number) {
     cell.members.add(mesh)
     joined.cell = cell
     group.unplaced.remove(joined)
-    touched.add(cell)
+    // A merged cell keeps its merge for a placement back as merged, or one it never merged.
+    if (!cell.merged || !backInPlace(state, cell, mesh)) touched.add(cell)
   }
   touched.forEach((cell) => changed(state, cell))
   return !group.unplaced.size
@@ -202,6 +213,8 @@ export function stepCell(
 ) {
   const { parts } = state
   const { merged } = cell
+  // One of its merged placements stands apart: its placements draw the cell till it is back.
+  if (merged?.apart.size) return (state.pending.delete(cell), false)
   if (merged) {
     const seat = parts.batches.seats.get(merged.owner)
     if (seat?.batch.rows && seat.row >= 0 && resident(seat.batch.rows, seat.row))
