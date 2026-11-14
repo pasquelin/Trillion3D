@@ -53,7 +53,10 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      each layer one of its members may draw into, over any receiver, by its class (static,
      turned this frame, dynamic, its casters' lighting channels), made each frame before the
      levels (`vsmDescentGroupClasses`): a cell of still members over cached static pages is
-     not opened, as the reference culls its static chunks.
+     not opened, as the reference culls its static chunks. A kept group hands its members the
+     layers that draw under its box (`vsmDescentGroupDraws`); a member whose own class draws in
+     none of them is left untested (`vsmDescentMemberTested`), so a group kept for one car does
+     not test its still members in every view.
    - A kept leaf requests its pages per view (`requestPage`, `traversal/requests.ts`, below the
      camera's category) and lists resident ones. Node room: a view's for each view within a
      fixed room, a light's at least, then twice the peak it reads back, its pages drawn again;

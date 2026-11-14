@@ -63,8 +63,24 @@ fn prepareTreeRoots(i:u32){
 `,
 )
 
+/** The member's test of `shape` (`testMember`): with a word from its group (`DescentShape.members`),
+ *  its parameter and the gate the word asks before the root's test; none for a shape without one, the
+ *  camera's text as it was. */
+const memberTestText = (shape: DescentShape) => {
+  const members = shape.members
+  return `/** Member \`k\` of the tree's order (\`treeMember\`), deposited by its kept group: its root tested as
+ *  queue 0 tests an ungrouped one, unless its gate closes it (\`opensRoot\`) or queue 0 opened it
+ *  already (\`drawnAlways\`). */
+fn testMember(dst:u32,k:u32${members ? ',held:u32' : ''}){
+ let w=treeMember(k);
+ if(w==NO_INDEX||!opensRoot(w)||drawnAlways(w)){return;}
+${members ? ` if(!${members.memberTested}){return;}\n` : ''} testRoot(dst,w);
+}`
+}
+
 /** The tree's share of the level descent of `shape` (`levelWgsl.ts`), on its queues in rotation: a
- *  cell tested by the shape's views (`DescentShape.cellOutside`). */
+ *  cell tested by the shape's views (`DescentShape.cellOutside`), a kept group's members handed the
+ *  shape's word (`DescentShape.members`). */
 export const dagTreeDescentWgsl = (shape: DescentShape) =>
   wgslBlock(
     shape.views ? 'DAG_TREE_DESCENT_VIEWS_WGSL' : 'DAG_TREE_DESCENT_WGSL',
@@ -72,14 +88,7 @@ export const dagTreeDescentWgsl = (shape: DescentShape) =>
     `const TREE_GROUP:u32=${TREE_GROUP}u;
 /** The queue entry of node \`t\` of the tree: past the placements' own nodes. */
 fn treeEntry(t:u32)->u32{return cutView.cellBase+t;}
-/** Member \`k\` of the tree's order (\`treeMember\`), deposited by its kept group: its root tested as
- *  queue 0 tests an ungrouped one, unless its gate closes it (\`opensRoot\`) or queue 0 opened it
- *  already (\`drawnAlways\`). */
-fn testMember(dst:u32,k:u32){
- let w=treeMember(k);
- if(w==NO_INDEX||!opensRoot(w)||drawnAlways(w)){return;}
- testRoot(dst,w);
-}
+${memberTestText(shape)}
 /** Cell or group \`t\` of the tree, the eye taken off its world box. */
 fn cellLow(t:u32)->vec3f{return treeLow(t)-cutView.cameraWorld;}
 fn cellHigh(t:u32)->vec3f{return treeHigh(t)-cutView.cameraWorld;}
@@ -107,7 +116,7 @@ ${outsidePlanesFn('outsideView', '', (i) => `cutView.planes[${i}]`)}
  *  next queue, each tested by the level that reads it (\`testMember\`). */
 fn openCell(dst:u32,t:u32){
  let first=treeWord(t,${NODE_FIRST_CHILD}u);let count=treeWord(t,${NODE_CHILD_COUNT}u);
- if(treeWord(t,${NODE_KIND}u)==TREE_GROUP){queueAppend(dst,cutView.nodeCount+first,count,0u);return;}
+ if(treeWord(t,${NODE_KIND}u)==TREE_GROUP){queueAppend(dst,cutView.nodeCount+first,count,${shape.members?.groupWord ?? '0u'});return;}
  for(var k=0u;k<count;k++){testCell(dst,first+k);}
 }
 `,
