@@ -127,13 +127,14 @@ export const TAA_PASS_FETCHES = {
   // occluder words, a storage buffer's: no fetch.
   antiAlias: { perTexel: 2, sites: 2 },
   // Per history pixel: the vector, the rejection (by the step of its grid: the texel's, or a bilinear
-  // tap of the grid and the bits of the grid texel), the reprojection's word, the anti-aliaser's
+  // tap of the grid, the bits of the grid texel and a gather of the four the tap blends, whether some
+  // are resurrected and some not, 0ce5a59743), the reprojection's word, the anti-aliaser's
   // offset (the kernel's five colours are words of the scene colour's buffer, `sceneColorAt`: no
   // fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the validity; on the
   // field's levels the boundary and the jacobian. Its text also holds the rejection of the texel the
   // field sends the pixel to and, on the 2×2, the word of the pixel's own texel, both read only where
   // that texel is another — on the boundary's texels alone, none on a flat surface.
-  update: { perPixel: { 1: 4, 2: 5 }, history: 5 * 2, field: 1 + 1, sites: 13 },
+  update: { perPixel: { 1: 4, 2: 6 }, history: 5 * 2, field: 1 + 1, sites: 13 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },
