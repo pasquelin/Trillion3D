@@ -2,8 +2,8 @@
 // or tracked controller — engine, gearbox, differentials, suspension and anti-roll bars are
 // the physics module's, never rewritten, set from the page's machine (`vehicleSettings.cpp`) and
 // set again in place by its tunes (`vehicleTune.cpp`). Here only the driver's pedals, wheel and gear
-// become the controller's input, and each step's wheels — their poses and their tyres — are written
-// back for the page. Word layouts:
+// become the controller's input, the wheels meet the ground's own friction, and each step's wheels —
+// their poses and their tyres — are written back for the page. Word layouts:
 // `packages/sdk-core/src/physics/vehicle/vehicleLayout.ts` (VEHICLE, VEHICLE_TUNE, UNVEHICLE, DRIVE).
 #include "binding.h"
 #include "slotLists.h"
@@ -52,6 +52,17 @@ void remove(Vehicle &vehicle) {
   vehicle = Vehicle();
 }
 
+/// The friction a wheel meets on its ground: Jolt's own rule — the root of the tyre's by the
+/// ground's — with the ground's read where the wheel touches it, a terrain's quad's material, else
+/// the body's own (`frictionAt`), where Jolt's reads the body's alone. A wheel's grip scale is in
+/// its tyre's own (`vehicleWheelsTune.cpp` carried). A plain function of its arguments alone:
+/// Jolt copies it for each wheel at each step, a copy that allocates nothing.
+void combineFriction(uint, float &longitudinal, float &lateral, const Body &ground, const SubShapeID &part) {
+  const float friction = frictionAt(ground, part);
+  longitudinal = Sqrt(longitudinal * friction);
+  lateral = Sqrt(lateral * friction);
+}
+
 void add(const VehicleWords &v) {
   const uint32_t *w = v.w;
   uint32_t id = w[VEHICLE_AT_ID], index = id & INDEX_MASK, engine = w[VEHICLE_AT_BODY], slotIndex = engine & INDEX_MASK;
@@ -67,6 +78,7 @@ void add(const VehicleWords &v) {
   lower(lock.GetBody(), v);
   vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = v.kind();
   vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(v, vehicle));
+  vehicle.constraint->SetCombineFriction(combineFriction);
   tuneVehicle(vehicle, v);
   // It starts at idle, its tune having held Jolt's own start to its speeds.
   VehicleEngine &started = engineOf(vehicle);
