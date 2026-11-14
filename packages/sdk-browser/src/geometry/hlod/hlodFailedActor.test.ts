@@ -8,6 +8,7 @@ import {
   ABOVE,
   ALL_BUILT,
   CELLS,
+  HINTERLAND,
   LEGS,
   drawers,
   followed,
@@ -127,5 +128,22 @@ test("a cell whose child's actor cannot be read shows along with that child, whi
     const { covers, follower, what } = await shownAlong(failure, lag, loadingCells)
     assert.equal(follower.shown, true, `${what}: nothing waits`)
     assert.deepEqual(drawers(covers()), failure.drawn, what)
+  }
+})
+
+// Behaviour: the view leaving for the hinterland, the cell of the failed actor, shown along, hides
+// with the cell it lies in, in the image that cell's actor takes over: every point drawn once at
+// every frame, the tile drawn in the end by its HLOD 2 cell's actor alone, the failed hold let go.
+// It used to stay shown for good, its parent and the chain above held visible with it — their
+// actors and its content drawn and resident for the session —, its failed hold never let go.
+test('a cell whose actor cannot be read hides with the cell it lies in, its hold let go', async () => {
+  for (const { failure, lag, loadingCells } of RUNS) {
+    const { frame, covers, cells, what } = await shownAlong(failure, lag, loadingCells)
+    for (let k = 0; k < settled(lag); k++) {
+      await frame(HINTERLAND)
+      assert.deepEqual(miscovered(covers()), [], `${what}: from the hinterland view, frame ${k}`)
+    }
+    assert.deepEqual(drawers(covers()), ['HLOD 2 actor'], what)
+    for (const cell of failure.fails) assert.equal(cells.actors.has(cell), false, `${what}: let go`)
   }
 })
