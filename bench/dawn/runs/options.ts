@@ -26,6 +26,7 @@ import {
   viewPathRefusal,
   viewRefusal,
 } from '../capture/views.ts'
+import { readInstrument } from '../capture/vanPoseReport.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
  *  no value. */
@@ -58,6 +59,8 @@ export const OPTIONS = {
   view: { type: 'string' },
   'view-clock': { type: 'string' },
   'view-log': { type: 'string' },
+  instrument: { type: 'string' },
+  'instrument-at': { type: 'string' },
   'child-report': { type: 'string' },
   truth: { type: 'boolean', default: false },
   'truth-dir': { type: 'string' },
@@ -222,6 +225,9 @@ export function benchOptions(args = process.argv.slice(2)) {
     /** The images from the world's first a view's per-image log reads (`--view-log`,
      *  `../capture/viewLog.ts`), 0 none. */
     viewLog,
+    /** What a play reads of the engine beside its images, and at which segments (`--instrument`,
+     *  `--instrument-at`, `../capture/vanPose.ts`), `null` nothing. */
+    instrument: readInstrument(values.instrument, values['instrument-at']),
     childReport: values['child-report'],
   }
 }
@@ -263,7 +269,7 @@ function refuseTruthRuns(values: Record<string, unknown>) {
 function refuseAbSwitchRuns(values: Record<string, unknown>, args: string[]) {
   if (!values['ab-switch']) return
   readAbAsk(values['ab-switch'] as string)
-  const beside = ['dissect', 'ab-images', 'truth', 'truth-from', 'cpu-profile']
+  const beside = ['dissect', 'ab-images', 'truth', 'truth-from', 'cpu-profile', 'instrument']
     .filter((name) => values[name])
     .map((name) => `--${name}`)
   if (process.env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
