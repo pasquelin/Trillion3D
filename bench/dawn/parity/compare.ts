@@ -16,7 +16,12 @@ import { levelOfFile, type CellTiming } from './timing.ts'
 import { judgeLower, TOLERANCES } from './verdict.ts'
 
 type Engine = 'ours' | 'reference'
-type DigestCell = { metrics: CellMetrics; pictures: Record<string, Record<string, string>> }
+type DigestCell = {
+  metrics: CellMetrics
+  pictures: Record<string, Record<string, string>>
+  /** What our run of the view drew at (`CellTiming.resolved`); absent from the reference's. */
+  resolved?: CellTiming['resolved']
+}
 type Digest = { folder: string; cells: Record<string, DigestCell> }
 
 const USAGE =
@@ -118,6 +123,7 @@ function main() {
           pictures:
             ours && reference && o && r ? sideBySides(cell, view, ours, reference, out) : [],
           ran: { ours: !!o, reference: !!r },
+          oursResolved: o?.resolved ?? null,
         }
       }
       const [final, noTaa] = [digests('final'), digests('notaa')]

@@ -72,6 +72,16 @@ test('a file whose schema, columns, rows or captures do not agree is refused', (
   refused((json) => (json.paths.walk.rows = []), /no image/)
   refused((json) => delete json.fps, /fps/)
   refused((json) => (json.warmupFrames = -1), /warmupFrames/)
+  refused((json) => (json.density = 0), /density/)
+  refused((json) => (json.density = 3), /no whole CSS size at density 3/)
+})
+
+test('the canvas is the file’s image at its density, as the site serves it: 1420×1010 CSS at 2', () => {
+  writeFile((json) => Object.assign(json, { width: 2840, height: 2020, density: 2 }))
+  assert.equal(readParityFile().density, 2)
+  assert.deepEqual(parityScenario('walk').display, { width: 2840, height: 2020, ratio: 2 })
+  writeFile()
+  assert.equal(readParityFile().density, 1, 'a file without a density: one pixel a CSS pixel')
 })
 
 test('a path is played after its warm-up, held on the first pose, at the file’s size', () => {

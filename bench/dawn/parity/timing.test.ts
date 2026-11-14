@@ -54,7 +54,13 @@ test('a pass is filed by its stage; the sky’s passes by their label whatever t
   )
 })
 
-test('our report gives each measured segment’s frame time and families; a warm-up is left out', () => {
+test('our report gives each measured segment’s frame time, families and what the page resolved; a warm-up is left out', () => {
+  const resolved = {
+    preset: 'auto',
+    renderScale: 'auto',
+    canvas: '2840x2020',
+    drawn: { '1420x1010': 180 },
+  }
   const report = written({
     segments: [
       { name: 'home_still warm', measured: false, frame: null, passes: { passes: [] } },
@@ -63,11 +69,19 @@ test('our report gives each measured segment’s frame time and families; a warm
         measured: true,
         frame: { mean: 21, median: 20, p95: 25, n: 180 },
         passes: { passes: [{ name: 'temporal resolve', stage: 'antialiasing', median: 1.25 }] },
+        resolved,
       },
+      { name: 'street_still', measured: true, frame: null, passes: { passes: [] } },
     ],
   })
   assert.deepEqual(oursTiming(report), {
-    home_still: { gpuMs: { mean: 21, median: 20, p95: 25 }, families: { taa: 1.25 }, images: 180 },
+    home_still: {
+      gpuMs: { mean: 21, median: 20, p95: 25 },
+      families: { taa: 1.25 },
+      images: 180,
+      resolved,
+    },
+    street_still: { gpuMs: null, families: {}, images: null, resolved: null },
   })
 })
 
