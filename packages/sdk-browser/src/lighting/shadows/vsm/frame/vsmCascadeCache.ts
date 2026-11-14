@@ -112,7 +112,7 @@ export function applyCascades(
     if (!shadows.shadowCsmCaching) continue
     let records = held.get(lane.entry)
     if (!records) held.set(lane.entry, (records = []))
-    const dropped = planCascadeCaches(
+    const drops = planCascadeCaches(
       settings,
       records,
       nowPool,
@@ -120,6 +120,6 @@ export function applyCascades(
       rootsOf(rt),
       n,
     )
-    for (const cascade of dropped) lane.entry.mapCaches[first + cascade]?.dropPages()
+    for (let i = 0; i < drops.count; i++) lane.entry.mapCaches[first + drops.ranks[i]!]?.dropPages()
   }
 }
