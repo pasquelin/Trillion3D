@@ -12,7 +12,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
-import { REFLECTION_CONSTANTS } from './constants.ts'
+import { REFLECTION_NOISE_TURNS } from './constants.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
@@ -24,7 +24,7 @@ const BRIGHT = 1
 const DARK = 0.2
 /** The jitter's cycle of a view drawn at half the display's size, and the images over which both it and the noise come round. */
 const PHASES = upscalePhases(1, 2)
-const CYCLE = PHASES * REFLECTION_CONSTANTS.REFLECTION_NOISE_TURNS
+const CYCLE = PHASES * REFLECTION_NOISE_TURNS
 
 const { interleavedGradientNoise } = shaderRun<{
   interleavedGradientNoise: (p: number[], frame: number) => number

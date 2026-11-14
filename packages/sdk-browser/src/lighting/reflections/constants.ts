@@ -40,11 +40,6 @@ export const REFLECTION_CONSTANTS = {
    *  1/256, past the rounding of a still view's reprojection, the change of jitter taken out, and under any motion a history's
    *  image shows. A still view reads one texel of each history, not four. */
   REFLECTION_STILL_READ: 1 / 256,
-  /** The images the view's noise turns over before it repeats: the frame index modulo it (`ReflectionView.temporal.y`), which every draw
-   *  of a ray's way from image to image reads — a hit's chance at the screen's border, the depth it is held to, the march's step, the
-   *  resolve's discs, the history's threshold. A mirror's history settled at rest holds the setting's images for each of them
-   *  (`temporalPixel`): its rays' answers, which those draws turn between, averaged over every turn as often as the setting asks. */
-  REFLECTION_NOISE_TURNS: 8,
   /** The floor of the reflections' normalised lengths, of a sum of upsample weights and of a hit's slab: under it, the value is none. Under math's
    *  `DIVISOR_FLOOR` (1e-20) on purpose: these values can fall between the two — an axis a hair
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
@@ -70,6 +65,13 @@ export const REFLECTION_CONSTANTS = {
   /** The least angle of the cone of a ray, whatever its lobe's sampling density says. */
   REFLECTION_MIN_CONE: 0.00001,
 } as const
+
+/** The images the view's noise turns over before it repeats: the frame index modulo it (`ReflectionView.temporal.y`, `viewWrite.ts`),
+ *  which every draw of a ray's way from image to image reads — a hit's chance at the screen's border, the depth it is held to, the
+ *  march's step, the resolve's discs, the history's threshold. A mirror's history settled at rest holds the setting's images for each of
+ *  them (`temporalRestImages`, `temporalWgsl.ts`, the one program that reads it): its rays' answers, which those draws turn between,
+ *  averaged over every turn as often as the setting asks. */
+export const REFLECTION_NOISE_TURNS = 8
 
 /** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`), one past WebGPU's guarantee. */
 export const REFLECTION_COUNTED_STORAGE = 9

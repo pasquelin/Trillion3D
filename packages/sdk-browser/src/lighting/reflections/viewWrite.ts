@@ -15,10 +15,10 @@ import {
   defaultReflections,
   type ReflectionSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import { REFLECTION_CONSTANTS, REFLECTION_COUNTS } from './constants.ts'
+import { REFLECTION_COUNTS, REFLECTION_NOISE_TURNS } from './constants.ts'
 
 /** The frames the noise of the view repeats over. */
-const NOISE_FRAMES = REFLECTION_CONSTANTS.REFLECTION_NOISE_TURNS
+const NOISE_FRAMES = REFLECTION_NOISE_TURNS
 
 /** What an image tells its reflection view (`createReflectionViewWriter`). */
 export type ReflectionFrame = {
