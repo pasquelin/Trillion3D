@@ -225,15 +225,21 @@ test('a body thrown goes a metre or two and falls, its thrower on its feet; a we
   assert.ok(weak.went < strong.went, `a weak thrower's goes less: ${told}`)
 })
 
+/** How long its guard takes to come up, s: its forearms brought before its chest shift its weight
+ *  back onto its heels, and the stance proves once the ground under its soles where they now stand
+ *  (`provedGround`) — its own footing, none of it a look for another body. */
+const GUARDED = 1
+
 /** Five humanoids standing apart, two metres between them, each asked `crowd` — or nothing —: the
- *  scene's casts over 2 s (`jolt_scene_cast_visits`). */
+ *  scene's casts over 2 s once its guard is up (`jolt_scene_cast_visits`). */
 async function castsApart(asked: boolean) {
   const world = await ragdollWorld()
   const bodies = [-4, -2, 0, 2, 4].map((x) => made(world, [x, 0, 0], { asset: withPerson }).ragdoll)
   standActive(world, bodies)
   const casts = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
-  const before = casts()
   if (asked) for (const body of bodies) body.act('crowd')
+  world.run(frames(GUARDED))
+  const before = casts()
   world.run(frames(2))
   return casts() - before
 }
