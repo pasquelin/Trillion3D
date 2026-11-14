@@ -29,6 +29,7 @@
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
+import type { RankMap } from '../ranks/rankMap.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { forgetRowRoots } from '../update.ts'
 import { growing, shut } from './growthOf.ts'
@@ -52,7 +53,9 @@ export const webgpuPlacementApi = (rt: WebgpuPagesRuntime) => ({
 })
 /** The roots waiting to join, how many of them the running cut took in place, whether a cut over
  *  them is asked, the cut being made, and the one ready — made, or the running one that took them
- *  (`inPlace`) —, until adopted. */
+ *  (`inPlace`) —, until adopted. A cut made beside the running one packs the session's roots but
+ *  those let go for good (`ClusterRoot.left`): where it let any go, it lands with the ranks its
+ *  adoption gives the session's (`map`, `../ranks/compactSession.ts`). */
 export type GrowthInFlight = {
   roots: ClusterRoot<PageRec>[]
   /** The blended and transmissive copies of the sources added, which join the pass once their
@@ -65,7 +68,12 @@ export type GrowthInFlight = {
    *  grown capacity, though no root joins (`askNodeRoom`). */
   starved?: true
   making?: Promise<void>
-  ready?: { cut: GpuSelection; roots: number; inPlace?: true }
+  ready?: {
+    cut: GpuSelection
+    roots: number
+    inPlace?: true
+    map?: RankMap
+  }
   /** The cut a session opened on no root made over none, its room kept for the first roots that
    *  join (`../../frame/prepare/cut.ts`, `prepareGpuCut`): none in flight while it waits. */
   spare?: GpuSelection
