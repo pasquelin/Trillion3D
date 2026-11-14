@@ -123,7 +123,9 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      hidden caster draws and marks nothing and is held back from the records' list end.
    - Pyramid build (`occlusionWgsl.ts`): over pages whose static layer was drawn, or dynamic layer
      where the map is redrawn whole; every held page with `shadowOcclusionFullUpdate`; between a
-     view pass's halves and after the last pass.
+     view pass's halves and after the last pass. A page an earlier build of the frame listed
+     (`VSM_META_PYRAMID_BUILT`) is built again only where the raster drew it since: the last build
+     covers what the second rasters drew, not every page the first build did.
    - Post pass: `dagPostNodes` (view-pass views only) tests held nodes against this frame's
      pyramid; a node seen enters queue 0 and every level reruns. Their casters are made,
      decoded and deformed (`vsmRenderCandidatesPostDone`); `vsmRenderCullPost` takes them

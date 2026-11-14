@@ -18,6 +18,7 @@ import {
   vsmSelectPyramidWgsl,
 } from '../occlusion/occlusionWgsl.ts'
 import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { VSM_DIRTY_SLICES } from '../constants.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const CULL = vsmRenderCullWgsl(LAYOUT)
@@ -180,4 +181,49 @@ test('the pyramid rebuilds the pages drawn since its last build, each its 16 til
   assert.deepEqual(run(1).listed, [0, 1, 2, 3, 4], 'every held page')
   // With a layer for the dynamic casters, a cached map's page drawn dynamically is listed too.
   assert.deepEqual(run(0, 1).listed, [1, 2, 3])
+})
+
+// A frame with the occlusion's two culls builds the pyramid twice: between them, over what the first
+// raster drew, and after the second raster. The second lists only the pages the second raster drew
+// again — a page the first built holds what it built —; without the frame's mark it built every
+// page the first did again (the mutant: `VSM_META_PYRAMID_BUILT` never set or never read).
+test('the frame’s later build lists only the pages drawn since its first, each layer as the pyramid reads it', () => {
+  const C = wgslConstants(CULL)
+  const W = C.VSM_PAGE_WANTED,
+    pages = 6
+  // Page 0 static drawn by the first raster; 1 by both; 2 by the second alone; 3 dynamic by both, its
+  // map redrawn whole; 4 static by the first, dynamic by the second; 5 cleared, drawn by none.
+  const first = { static: [0, 1, 4], dynamic: [3] },
+    second = { static: [1, 2], dynamic: [3, 4] }
+  const builds = (fullUpdate: number, hzbStaticLayer = 0) => {
+    const marks = new Array(VSM_DIRTY_SLICES * pages).fill(0)
+    const info = [W, W, W, W | C.VSM_META_VIEW_UNCACHED, W, W | C.VSM_META_STATIC_DRAWN].map(
+      (flags) => ({ flags }),
+    )
+    const listed: number[] = []
+    const kernel = shaderRun<{ vsmSelectPyramidPages(id: number[]): void }>(
+      vsmSelectPyramidWgsl(LAYOUT),
+      ['vsmSelectPyramidPages'],
+      {
+        vsm: { poolPages: pages, hzbStaticLayer },
+        ...{ vsmRasterMarks: marks, vsmPoolPageInfo: info, pyramidPages: listed },
+        ...{ pyramidArgs: [16, 0, 1, 0, 0, 1, 1, 0], pyramidParams: { fullUpdate } },
+      },
+    )
+    const build = (drawn: typeof first) => {
+      for (const p of drawn.static) marks[pages + p] = 1
+      for (const p of drawn.dynamic) marks[p] = 1
+      listed.length = 0
+      for (let p = 0; p < pages; p++) kernel.vsmSelectPyramidPages([p, 0, 0])
+      return [...listed]
+    }
+    return [build(first), build(second)]
+  }
+  assert.deepEqual(builds(0), [
+    [0, 1, 3, 4, 5],
+    [1, 2, 3],
+  ])
+  // With a layer for the dynamic casters, a page drawn dynamically since is built again too.
+  assert.deepEqual(builds(0, 1)[1], [1, 2, 3, 4])
+  assert.deepEqual(builds(1)[1], [0, 1, 2, 3, 4, 5], 'the full update builds every held page')
 })
