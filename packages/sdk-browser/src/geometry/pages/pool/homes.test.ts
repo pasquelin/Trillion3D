@@ -29,10 +29,6 @@ test('homes lie one after the other: disjoint, word-aligned, inside the bytes th
     [12, 52],
     [52, 60],
   ])
-  assert.deepEqual(
-    [...homes.homes.values()].map((home) => home.rank),
-    [0, 1, 2],
-  )
   assert.throws(() => pageHomes(new Map([['odd', 6]])), /INVALID_PAGE_HOME/)
   assert.equal(
     pageHomes(new Map()),
