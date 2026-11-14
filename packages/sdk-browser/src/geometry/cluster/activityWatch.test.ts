@@ -61,7 +61,7 @@ test('a body that stops in the middle fails after a wait; one that keeps coming 
   assert.equal((rest.error as DOMException | undefined)?.name, 'TimeoutError')
 })
 
-test("a long body's waits are each taken off by their own end: none piles onto one signal", async (t) => {
+test("a long body's waits are one timer armed again, cleared as the body ends", async (t) => {
   const time = activityWaits(t)
   let body!: ReadableStreamDefaultController<Uint8Array>
   t.mock.method(globalThis, 'fetch', async () => {
@@ -77,9 +77,9 @@ test("a long body's waits are each taken off by their own end: none piles onto o
   body.close()
   await turn()
   assert.deepEqual([bytes.settled, bytes.error], [true, undefined])
-  assert.ok(time.ends.length > 3, 'a wait armed again after each one a byte came in')
-  assert.equal(new Set(time.ends).size, time.ends.length, 'each wait its own end')
-  assert.ok(time.ends.at(-1)!.aborted, 'the last one taken off as the body ends')
+  assert.ok(time.made.length > 3, 'a wait armed again after each one a byte came in')
+  assert.equal(time.armed.size, 0, 'none left once the body ended')
+  assert.deepEqual(time.cleared, [time.made.at(-1)], 'the last one cleared as the body ends')
 })
 
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {
@@ -92,22 +92,17 @@ test("the caller's abort keeps its own reason, and nothing waits after it", asyn
   await time.elapse()
 })
 
-test('an ended watch is let go at once, never held by its wait until the wait runs out', async (t) => {
-  // The platform holds a wait until its 30 s go by: these are held, never run out — by hand, as a
-  // mock keeps each call's stack, and the stack the closures that made it.
-  const { timeout } = AbortSignal,
-    held: AbortController[] = []
-  AbortSignal.timeout = () => {
-    const wait = new AbortController()
-    held.push(wait)
-    return wait.signal
-  }
-  t.after(() => void (AbortSignal.timeout = timeout))
+// Behaviour: a watch ended — its request failed, or its answer let go unread — clears its one timer:
+// nothing holds the watch, its body or its request past it. Mutant: a platform wait
+// (`AbortSignal.timeout`), which no end takes off: it held its watch's closure 30 s.
+test('an ended watch clears its timer and is let go at once', async (t) => {
+  const time = activityWaits(t)
   const signal = (() => {
     const watch = watchActivity(undefined)
     watch.end()
     return new WeakRef(watch.signal)
   })()
-  assert.equal(held.length, 1, 'its wait, armed')
-  assert.ok(await collectUntil(() => !signal.deref()), 'its wait names it no more')
+  assert.equal(time.made.length, 1, 'its wait, armed')
+  assert.deepEqual(time.cleared, time.made, 'and cleared by its end')
+  assert.ok(await collectUntil(() => !signal.deref()), 'nothing names it any more')
 })
