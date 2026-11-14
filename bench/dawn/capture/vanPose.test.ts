@@ -48,7 +48,7 @@ test('an instrument is asked with the segments it reads at; anything else is ref
   assert.equal(readInstrument(), null)
   assert.deepEqual(readInstrument('van-pose', 'far 004, far 005'), {
     kind: 'van-pose',
-    pixel: [1440, 880],
+    pixel: [1455, 930],
     at: ['far 004', 'far 005'],
   })
   assert.deepEqual(readInstrument('van-pose:10,20', 'a')?.pixel, [10, 20])

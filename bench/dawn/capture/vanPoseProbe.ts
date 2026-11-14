@@ -17,6 +17,7 @@ import type * as CacheFrame from '../../../packages/sdk-browser/src/lighting/sur
 import type * as Light from '../../../packages/sdk-browser/src/lighting/surfaceCache/light.ts'
 import type * as FieldLayout from '../../../packages/sdk-browser/src/lighting/distanceField/layout.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
+import type * as ScreenLayout from '../../../packages/sdk-browser/src/lighting/bounce/screen/screenProbeLayout.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
 /** A module of the engine's tree `root` by its repository path: the one its page loaded. */
@@ -27,7 +28,7 @@ export const engineModule = <T>(root: string, path: string) =>
 export async function loadEngine(root: string) {
   const at = <T>(path: string) => engineModule<T>(root, `packages/${path}`)
   const sdk = 'sdk-browser/src/'
-  const [assemble, bindings, filterable, records, table, hit, frame, light, layout, slot] =
+  const [assemble, bindings, filterable, records, table, hit, frame, light, layout, slot, screen] =
     await Promise.all([
       at<typeof Assemble>('math/src/wgsl/assemble.ts'),
       at<typeof Bindings>(`${sdk}gpu/core/computeBindings.ts`),
@@ -39,8 +40,9 @@ export async function loadEngine(root: string) {
       at<typeof Light>(`${sdk}lighting/surfaceCache/light.ts`),
       at<typeof FieldLayout>(`${sdk}lighting/distanceField/layout.ts`),
       at<typeof Slot>(`${sdk}frame/loop/slot.ts`),
+      at<typeof ScreenLayout>(`${sdk}lighting/bounce/screen/screenProbeLayout.ts`),
     ])
-  return { assemble, bindings, filterable, records, table, hit, frame, light, layout, slot }
+  return { assemble, bindings, filterable, records, table, hit, frame, light, layout, slot, screen }
 }
 export type Engine = Awaited<ReturnType<typeof loadEngine>>
 
@@ -53,7 +55,7 @@ const CARDS_WORDS = 10
 /** The bytes the probe writes. */
 export const PROBE_BYTES = (PROBE_OFFSETS.length * SAMPLE_WORDS + CARDS_WORDS) * 4
 /** Where the hit's reads begin among the probe's bindings, after its own three. */
-const HIT_FIRST = 8
+export const HIT_FIRST = 8
 /** How far each march of the probe goes, centimetres. */
 const REACH = 200
 const NONE = 0xffffffff
@@ -61,7 +63,7 @@ export const PROBE_LABEL = 'bench van-pose probe'
 const ENTRY = 'vanPoseProbe'
 
 /** The format the cache stores its light in (`surfaceCacheLightOf`). */
-type LightFormat = Parameters<Engine['hit']['surfaceHitWgsl']>[1]
+export type LightFormat = Parameters<Engine['hit']['surfaceHitWgsl']>[1]
 
 /** The probe's program: its line in group 0 at 0 to 2, the hit's reads from `HIT_FIRST`. */
 function probeWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {

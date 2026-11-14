@@ -10,7 +10,9 @@
 //       the field's instance of it (`hitInstances.ts`, `scMeshCards`);
 //   (c) along the normal of the face the pixel's ray entered, from inside the root to past an
 //       image of its motion: the field's distance, the object grid's cell, a march toward the
-//       face and the cards' weight at its hit, a march away from it (`vanPoseProbe.ts`).
+//       face and the cards' weight at its hit, a march away from it (`vanPoseProbe.ts`);
+//   (s) the screen probes about the face's pixel: their records, rays, gather and marches, the
+//       face pixel's integration and history (`vanProbes.ts`).
 // Each position is said as its offset from (e), and in images of the root's own motion: a stage
 // one image behind reads −1.00 (`vanPoseReport.ts`). The engine's frame is left as it is: a held
 // image is sent as every reader of the device sends it (`releaseHeld`), the reads are encoded
@@ -26,6 +28,7 @@ import { hookAfter, type Proto } from '../page/hook.ts'
 import { imageNumber } from './imageNumbers.ts'
 import { readPoseGpu } from './vanPoseGpu.ts'
 import { engineModule, loadEngine, openProbe } from './vanPoseProbe.ts'
+import { faceProbes, openScreenKernel } from './vanProbes.ts'
 import { CM, pixelOf, pixelRay, rayBoxEntry, reportLines } from './vanPoseReport.ts'
 import type { CpuPose, InstrumentAsk } from './vanPoseReport.ts'
 
@@ -159,12 +162,15 @@ function cacheOf(rt: WebgpuPagesRuntime, lock: Lock) {
   }
 }
 
+/** An image a read is of: its segment, its place in the segment from 1, the engine's number of it. */
+type Image = { label: string; index: number; frame: number | null }
+
 /** The CPU's side of a read of `lock`'s root, its motion from `before`. */
 function cpuPose(
   rt: WebgpuPagesRuntime,
   lock: Lock,
   records: { p: TrackedObject; record: number }[],
-  image: { label: string; index: number; frame: number | null },
+  image: Image,
   before: { at: number[]; frame: number | null } | null,
 ): CpuPose {
   const rank = records[0].p.rank
@@ -227,17 +233,17 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
   if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
   const engine = await loadEngine(root)
   const probe = await openProbe(engine, rig.device, rt)
-  if ('refused' in probe) console.error(`[bench] van-pose: the probe refused: ${probe.refused}`)
+  const screen = await openScreenKernel(engine, rig.device, rt)
+  for (const [name, kernel] of [['probe', probe], ['screen kernel', screen]] as const)
+    if ('refused' in kernel) console.error(`[bench] van-pose: the ${name} refused: ${kernel.refused}`)
   const io = { gpu: rig.gpu, device: rig.device }
   let label: string | null = null,
     index = 0,
     lock: Lock | null = null,
     before: { at: number[]; frame: number | null } | null = null
   const pending: Promise<void>[] = []
-  const stop = rig.world.onFrame(({ metrics }) => {
-    if (label === null) return
-    const image = { label, index: ++index, frame: imageNumber(metrics) }
-    const head = `[bench] van-pose ${label} image ${index} (frame ${image.frame ?? 'held'})`
+  /** The reads of image `image`, encoded before the next frame; what they found said once they land. */
+  const readImage = (image: Image, head: string) => {
     engine.slot.releaseHeld(rt)
     const placements = rt.distanceFields?.scene.meshes.placements ?? []
     const found = lock ?? findVan(rig, placements, ask.pixel)
@@ -257,12 +263,26 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
       ...cpu.line,
       instance: records[0].p.instance,
     })
+    // The screen probes about the face, read after the stages, said after them (`vanProbes.ts`).
+    const seen = { camera: rig.world.camera, canvas: rig.canvas() }
+    const probes = faceProbes(io, engine, rt, screen, seen, cpu.line)
     pending.push(
-      read.then(
-        (gpu) => console.error(reportLines(cpu, gpu).join('\n')),
+      Promise.all([read, probes]).then(
+        ([gpu, lines]) => console.error([...reportLines(cpu, gpu), ...lines].join('\n')),
         (error) => console.error(`${head}: the read failed: ${error}`),
       ),
     )
+  }
+  const stop = rig.world.onFrame(({ metrics }) => {
+    if (label === null) return
+    const image = { label, index: ++index, frame: imageNumber(metrics) }
+    const head = `[bench] van-pose ${label} image ${index} (frame ${image.frame ?? 'held'})`
+    // An error of the instrument is said, never thrown into the engine's frame.
+    try {
+      readImage(image, head)
+    } catch (error) {
+      console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
+    }
   })
   return {
     /** The segment playing now, by its label and its name, `null` between two. */
