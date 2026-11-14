@@ -13,7 +13,7 @@ import {
 
 /** Each kind's body — size, mass, wheels `[x, y, z]` from its centre, wheel radius and width —
  *  drawn from the machines of `VEHICLE_SPECS`. */
-const MACHINES: Record<
+export const MACHINES: Record<
   VehicleKind,
   {
     size: [number, number, number]
@@ -144,6 +144,15 @@ export async function vehicleRig(kind: VehicleKind, options: Partial<VehicleOpti
 
 /** A vehicle rig (`vehicleRig`). */
 export type VehicleRig = Awaited<ReturnType<typeof vehicleRig>>
+
+/** The commands the rig's vehicles send for the specs set since the last tick, read and kept for
+ *  the next step. */
+export function sent(rig: Pick<VehicleRig, 'vehicles' | 'writer'>) {
+  rig.vehicles.flush()
+  const words = rig.writer.take()
+  rig.writer.put(words)
+  return words
+}
 
 /** A car of `options` from standstill: `watch` read after every step of `seconds` of `input`. */
 export async function driveCar(

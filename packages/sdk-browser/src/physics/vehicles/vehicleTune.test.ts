@@ -17,7 +17,14 @@ import {
   WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import { engineIdOf } from '../simulatedIds.ts'
-import { flatRig, placeVehicle, RELEASED, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+import {
+  flatRig,
+  placeVehicle,
+  RELEASED,
+  sent,
+  vehicleRig,
+  type VehicleRig,
+} from './vehicles.fixture.ts'
 
 type Rig = Pick<VehicleRig, 'jolt'>
 
@@ -129,15 +136,6 @@ test('a sphere cast of each wheel’s own radius stands the car as its cylinders
   assert.ok(Math.abs(sphere - cylinder) < 0.01, `${sphere} against ${cylinder}`)
   assert.ok(Math.abs(ray - cylinder) < 0.01, `${ray} against ${cylinder}`)
 })
-
-/** The commands the rig's vehicles send for the specs set since the last tick, read and kept for
- *  the next step. */
-function sent(rig: VehicleRig) {
-  rig.vehicles.flush()
-  const words = rig.writer.take()
-  rig.writer.put(words)
-  return words
-}
 
 test('grip set while driving is one VEHICLE_TUNE, the vehicle kept under its id', async () => {
   const rig = await vehicleRig('car')
