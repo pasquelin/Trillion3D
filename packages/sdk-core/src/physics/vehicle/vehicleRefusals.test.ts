@@ -3,6 +3,7 @@
 // takes every other default.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Group } from '../../world/object/object3d.ts'
 import { vehicle, type VehicleKind } from './vehicle.ts'
 import type { VehicleSpec } from './vehicleSpec.ts'
 import { BIKE, FOUR, HULL, rig } from './vehicle.fixture.ts'
@@ -131,4 +132,20 @@ test("each wheel's fields within the module's bounds, a wheel's own named by its
   taken('car', { ...spring, wheelSpecs: [{ ...byFrequency, suspensionFrequency: 2 }] })
   taken('tracked', { trackGrip: 0, wheelSpecs: [{ trackSlide: 2 }, {}, {}, {}, {}, {}] })
   taken('car', { wheelSpecs: [{ maxSteerAngle: -HALF_PI }, {}, { lateralGrip: [[0, 1]] }] })
+})
+
+test('a wheel with no geometry is a wheel once its own sizes are given, whatever the vehicle’s', () => {
+  const { body, wheels } = rig(FOUR)
+  const hubs = wheels.map((wheel) => {
+    const hub = new Group()
+    hub.position.copy(wheel.position)
+    body.add(hub)
+    return hub
+  })
+  const own = { wheelRadius: 0.3, wheelWidth: 0.2 }
+  assert.doesNotThrow(() => vehicle.car(body, { wheels: hubs, wheelSpecs: hubs.map(() => own) }))
+  assert.throws(
+    () => vehicle.car(body, { wheels: hubs, wheelSpecs: [own, own, own] }),
+    /a wheel has no bounds/,
+  )
 })
