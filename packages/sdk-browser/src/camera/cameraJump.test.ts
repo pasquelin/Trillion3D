@@ -1,5 +1,6 @@
-// A camera put elsewhere is told from one that moves: its eye past 100 m, or an axis turned past
-// 75°, from one frame entry to the next — whatever its scale, at any speed a camera travels.
+// A camera put elsewhere is told from one that moves: its eye past 100 m (across its axis for an
+// orthographic one), or an axis turned past 75°, from one frame entry to the next — whatever its
+// scale, at any speed a camera travels.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAMERA_JUMP_METRES, cameraJumped, createCameraJump } from './cameraJump.ts'
@@ -29,11 +30,21 @@ test('an axis turned past 75° in one entry is a jump, a fast turn is motion, a 
   assert.equal(cameraJumped(at, world(0, [0, 0, 0], 3)), false, 'a rig scaled turns nothing')
 })
 
+test('an orthographic eye moved along its axis draws the same image: only its move across the axis counts', () => {
+  const at = world(0, [0, 0, 0])
+  // The camera looks down −z: its back axis is +z.
+  assert.equal(cameraJumped(at, world(0, [0, 0, 500]), true), false, 'along the axis')
+  assert.equal(cameraJumped(at, world(0, [0, 0, 500]), false), true, 'the same move, in perspective')
+  assert.equal(cameraJumped(at, world(0, [150, 0, 500]), true), true, 'across the axis')
+})
+
 test('the first reading holds the camera and finds no jump; each reading holds the camera it read', () => {
   const jump = createCameraJump()
-  const far = { world: world(0, [0, 0, -1000]) }
-  assert.equal(jump.read(far), false, 'nothing held yet')
-  assert.equal(jump.read(far), false)
-  assert.equal(jump.read({ world: world(0, [0, 0, 0]) }), true)
-  assert.equal(jump.read({ world: world(0, [0, 0, 0]) }), false, 'the jump is told once')
+  const read = (eye: readonly number[], perspective = 1) =>
+    jump.read({ world: world(0, eye), perspective })
+  assert.equal(read([0, 0, -1000]), false, 'nothing held yet')
+  assert.equal(read([0, 0, -1000]), false)
+  assert.equal(read([0, 0, 0]), true)
+  assert.equal(read([0, 0, 0]), false, 'the jump is told once')
+  assert.equal(read([0, 0, 900], 0), false, 'an orthographic view moved along its axis')
 })
