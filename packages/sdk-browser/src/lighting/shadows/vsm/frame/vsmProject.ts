@@ -85,12 +85,13 @@ import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/pro
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmThrottleState } from '../throttle.ts'
 import { projectionLight } from './vsmPlan.ts'
-import { sunCascadesOf } from './vsmDense.ts'
+import { createSunCascades, sunCascadesOf } from './vsmDense.ts'
 import {
   classicCascadeResolution,
   type CascadeAtlasSettings,
 } from '../../classic/atlas/atlasPlan.ts'
 import type { ClassicSettings, ClassicSun } from '../../classic/classicView.ts'
+import type { SunCascadeSettings, Written } from '../../classic/cascadeSplits.ts'
 import { nearInCentimetres } from '../../classic/denseEntries.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
@@ -245,6 +246,15 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
   if (stats?.passes === 0 && !stats.empty) vsm.renderedPlan = undefined
 }
 
+/** A sun of the classic block, kept from frame to frame and written in place: its first map's id and the cascades its light names, read
+ *  into its own record (`sunCascadesOf`). */
+type ClassicSlot = {
+  mapId: number
+  cascades: SunCascadeSettings | undefined
+  readonly own: Written<SunCascadeSettings>
+}
+/** The slots made so far, each kept once made: a frame of fewer suns leaves the rest for the next of more. */
+const classicSlots: ClassicSlot[] = []
 const classicSuns: ClassicSun[] = []
 const classicScratch = {
   suns: classicSuns,
@@ -253,23 +263,31 @@ const classicScratch = {
   settings: undefined as unknown as ClassicSettings,
 }
 
-/** The classic shadows' words of the frame's view (`shadowVirtualEnable` off): its suns, with the cascades their lights name, and the settings. */
-function classicOf(
+/** @internal The classic shadows' words of the frame's view (`shadowVirtualEnable` off): its suns, with the cascades their lights name,
+ *  and the settings. Its suns are slots kept from frame to frame, walked by index: a frame makes nothing. */
+export function classicOf(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
   plan: NonNullable<EngineVsm['plan']>,
   shadows: ClassicSettings & CascadeAtlasSettings,
   maxTextureSide: number,
 ) {
-  classicSuns.length = 0
-  for (const lane of plan.projected) {
+  const lanes = plan.projected
+  let n = 0
+  for (let k = 0; k < lanes.length; k++) {
+    const lane = lanes[k]!
     if (!lane.clipmap || lane.firstPerson) continue
     const light = rt.lights.store.light(lane.id)
-    classicSuns.push({
-      mapId: lane.firstId,
-      cascades: light && sunCascadesOf(light),
+    const slot = (classicSlots[n] ??= {
+      mapId: 0,
+      cascades: undefined,
+      own: createSunCascades(),
     })
+    slot.mapId = lane.firstId
+    slot.cascades = light && sunCascadesOf(light, slot.own)
+    classicSuns[n++] = slot
   }
+  if (classicSuns.length !== n) classicSuns.length = n
   classicScratch.nearCentimetres = nearInCentimetres(cam.near)
   classicScratch.cascadeResolution = classicCascadeResolution(shadows, maxTextureSide)
   classicScratch.settings = shadows
