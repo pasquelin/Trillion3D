@@ -28,6 +28,15 @@ export interface PosedBodies {
   retire(index: number): void
 }
 
+/** The bodies' state as a step left them, by slot (`ObjectPhysics._state`): asleep, the velocities,
+ *  and the tick that last wrote each. */
+const bodyStates = (maxBodies: number) => ({
+  asleep: new Uint8Array(maxBodies),
+  velocity: new Float32Array(maxBodies * 6),
+  stamp: new Uint32Array(maxBodies),
+})
+type BodyStates = ReturnType<typeof bodyStates>
+
 /** Copies the 7 numbers of a pose (`x, y, z`, then the turn) from `src` at `s` into `into` at `o`. */
 function copyPose(into: Float32Array, o: number, src: ArrayLike<number>, s: number) {
   for (let k = 0; k < 7; k++) into[o + k] = src[s + k]
@@ -41,13 +50,12 @@ function createPoseStore(maxBodies: number, root: Object3D, pace: Pace) {
   const from = new Float32Array(maxBodies * 7),
     to = new Float32Array(maxBodies * 7),
     arcs = new Float64Array(maxBodies * 3)
-  /** The bodies' last step (`ObjectPhysics._state`): what `physics.velocity` and `asleep` read. */
-  const state = {
-    asleep: new Uint8Array(maxBodies),
-    velocity: new Float32Array(maxBodies * 6),
-    stamp: new Uint32Array(maxBodies),
-  }
-  const { velocity } = state
+  /** The bodies' last step: what a body late is drawn moved on by (`extrapolateAll`). */
+  const newest = bodyStates(maxBodies)
+  /** What a body's `physics.velocity` and `asleep` read (`ObjectPhysics._state`): the newest step's
+   *  arrays, or, while the page's per-step hooks lag the reads, arrays of their own (`lag`). */
+  const state: BodyStates = { ...newest }
+  const { velocity } = newest
   /** The slots on their way, and the tick that last wrote each (`state.stamp`). */
   const steps2 = createTwoSteps(maxBodies)
   const placer = createPosePlacer(maxBodies, root)
@@ -58,7 +66,9 @@ function createPoseStore(maxBodies: number, root: Object3D, pace: Pace) {
     for (let k = 0; k < 4; k++) into[index * 7 + 3 + k] = quaternion[index * 4 + k]
   }
   return {
-    ...{ from, to, arcs, state, steps2, placer, drawnInto, tick: 0 },
+    ...{ from, to, arcs, newest, state, steps2, placer, drawnInto, tick: 0 },
+    /** The arrays the reads lag in, made as they first do. */
+    lagged: null as BodyStates | null,
     decorative: new Uint8Array(maxBodies),
     befores: beforesAt({ bodies: maxBodies }),
     /** Slot `index` holds where it is drawn now, until its body's next tick. */
@@ -108,19 +118,20 @@ function bindSlot(
   store.decorative[index] = physics?.decorative ? 1 : 0
 }
 
-/** The record's sleep, tick and velocities into the last step's state; whether it is asleep. */
+/** The record's sleep, tick `tick` and velocities into the state `into`; whether it is asleep. */
 function noteState(
-  store: PoseStore,
+  into: BodyStates,
+  tick: number,
   floats: Float32Array,
   at: number,
   head: number,
   index: number,
 ) {
-  const { velocity, asleep: sleeping, stamp } = store.state
+  const { velocity, asleep: sleeping, stamp } = into
   const asleep = (head & ASLEEP_BIT) !== 0,
     v = index * 6
   sleeping[index] = asleep ? 1 : 0
-  stamp[index] = store.tick
+  stamp[index] = tick
   // An asleep body is not extrapolated.
   const moves = asleep ? 0 : 1
   for (let k = 0; k < 6; k++) velocity[v + k] = floats[at + 8 + k] * moves
@@ -168,7 +179,7 @@ function receiveRecord(
   if (g !== (head >>> GENERATION_SHIFT) % GENERATIONS || !(mesh || made)) return 0
   const fresh = bound[index] !== g
   if (fresh) bindSlot(store, index, g, mesh, made, bodies.slots.physicsAt(index))
-  const asleep = noteState(store, floats, at, head, index)
+  const asleep = noteState(store.newest, store.tick, floats, at, head, index)
   if (asleep && store.decorative[index]) {
     place(index, floats, at + 1)
     // Its generation moves on: the next frame takes it off the moving list, and a body
@@ -251,6 +262,31 @@ export function createPhysicsPoses(
       // mesh's own record, which lists it again. The rest is drawn in one pass.
       generationNow = generation
       return steps2.apply(t, waiting, alive, drawAll)
+    },
+    /** While `on` — the page's per-step hooks held (`step/stepReads.ts`) —, what the bodies'
+     *  physics reads lags in arrays of its own, the newest's to begin with, moved on by `note`
+     *  alone; off, it is the newest's again, taking what it held (a body made meanwhile is told
+     *  asleep there alone). */
+    lag(on: boolean) {
+      const into = on ? (store.lagged ??= bodyStates(maxBodies)) : store.newest,
+        from = on ? store.newest : state
+      into.asleep.set(from.asleep)
+      into.velocity.set(from.velocity)
+      into.stamp.set(from.stamp)
+      Object.assign(state, into)
+    },
+    /** `count` pose records of `words` (`floats` the same words) read into what the bodies'
+     *  physics reads, stamped as a tick of their own, a record of a body that left its slot since
+     *  (`generation`, its slots' now) skipped: a tick held for the hooks' delay. */
+    note(words: Uint32Array, floats: Float32Array, count: number, generation: Uint8Array) {
+      const tick = ++store.tick
+      for (let r = 0; r < count; r++) {
+        const at = r * POSE_WORDS,
+          head = words[at],
+          index = head & BODY_INDEX
+        if (generation[index] === (head >>> GENERATION_SHIFT) % GENERATIONS)
+          noteState(state, tick, floats, at, head, index)
+      }
     },
   }
 }

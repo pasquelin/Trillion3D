@@ -18,6 +18,7 @@ import { createPhysicsView } from '../view.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
 import { createPawnProbes } from '../character/pawnProbes.ts'
 import { createStepClock } from '../step/stepClock.ts'
+import { createStepReads } from '../step/stepReads.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { Carry } from './sessionCarry.ts'
 
@@ -57,10 +58,11 @@ export function createPhysicsSession(
   )
   const worker = startPhysicsWorker(budget, timing)
   const link = createWorkerLink(s, worker, writer, clock)
+  const vehicles = createPhysicsVehicles(writer, bodies, invalidate)
   const parts: SessionParts = {
     ...{ root, budget, invalidate, failed, wanted },
     ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
-    vehicles: createPhysicsVehicles(writer, bodies, invalidate),
+    ...{ vehicles, reads: createStepReads({ poses, vehicles, bodies }) },
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
     ...{ touched, casts: new Map() },

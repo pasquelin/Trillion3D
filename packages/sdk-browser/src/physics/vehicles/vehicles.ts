@@ -101,57 +101,73 @@ function madeOf(vehicle: Vehicle, body: number): Made {
 }
 
 /** Each wheel of `vehicle` as its record tells it after the last step: its tyre's words follow
- *  its poses' in `newest`, read in place in `words` (`WHEEL_TYRE_AT`), the body it touches the
- *  page's mesh `meshOf` names. */
+ *  its poses' from word `items` of `words` (`floats` the same words, `WHEEL_TYRE_AT`), the body it
+ *  touches the page's mesh `meshOf` names. */
 function readTyres(
   vehicle: Vehicle,
   words: Uint32Array,
-  newest: Float32Array,
+  floats: Float32Array,
+  items: number,
   meshOf: (id: number) => Object3D | null,
 ) {
   const count = vehicle._tyres.length,
-    first = count * WHEEL_POSE_WORDS,
-    at = (newest.byteOffset - words.byteOffset) / 4 + first
+    first = items + count * WHEEL_POSE_WORDS
   for (let i = 0; i < count; i++) {
     const tyre = vehicle._tyres[i],
       t = first + i * WHEEL_TYRE_WORDS
-    tyre.onGround = newest[t + WHEEL_TYRE_AT.onGround] === 1
-    tyre.compression = newest[t + WHEEL_TYRE_AT.compression]
-    tyre.longitudinalSlip = newest[t + WHEEL_TYRE_AT.longitudinalSlip]
-    tyre.lateralSlip = newest[t + WHEEL_TYRE_AT.lateralSlip]
-    tyre.angularVelocity = newest[t + WHEEL_TYRE_AT.angularVelocity]
+    tyre.onGround = floats[t + WHEEL_TYRE_AT.onGround] === 1
+    tyre.compression = floats[t + WHEEL_TYRE_AT.compression]
+    tyre.longitudinalSlip = floats[t + WHEEL_TYRE_AT.longitudinalSlip]
+    tyre.lateralSlip = floats[t + WHEEL_TYRE_AT.lateralSlip]
+    tyre.angularVelocity = floats[t + WHEEL_TYRE_AT.angularVelocity]
     const p = t + WHEEL_TYRE_AT.contactPoint
-    tyre.contactPoint.set(newest[p], newest[p + 1], newest[p + 2])
+    tyre.contactPoint.set(floats[p], floats[p + 1], floats[p + 2])
     // An engine id is a whole word, never read as a float.
-    const body = words[at + i * WHEEL_TYRE_WORDS + WHEEL_TYRE_AT.contactBody]
+    const body = words[t + WHEEL_TYRE_AT.contactBody]
     tyre.contactBody = body === NO_INDEX ? null : meshOf(body)
   }
 }
 
-/** A tick's vehicle states, after `steps` fixed steps: speed, engine, gear and tyres read, each
- *  wheel's two states kept. */
-function receiveStates(
-  live: {
-    ids: ReturnType<typeof createSimulatedIds<Vehicle>>
-    made: Map<Vehicle, Made>
-    steps2: ReturnType<typeof createTwoSteps>
-    byKey: (Made | undefined)[]
-    draw: (key: number, t: number) => void
-    meshOf: (id: number) => Object3D | null
-  },
-  records: TickRecords | null,
-  steps: number,
+/** The `length` words of vehicle records `words` (`floats` the same words) read into what the page
+ *  reads of each (`speed`, `rpm`, `gear`, `wheelStates`), one gone or made again since skipped:
+ *  as a tick comes, or held for the per-step hooks' delay (`../step/stepReads.ts`). Nothing is
+ *  allocated. */
+function noteStates(
+  live: Pick<VehicleLive, 'ids' | 'made' | 'meshOf'>,
+  words: Uint32Array,
+  floats: Float32Array,
+  length: number,
 ) {
-  const { ids, made, steps2, byKey, draw, meshOf } = live
+  for (let at = 0; at < length; ) {
+    const vehicle = live.ids.of(words[at]),
+      items = at + VEHICLE_STATE_WORDS
+    if (vehicle && live.made.has(vehicle)) {
+      vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
+      readTyres(vehicle, words, floats, items, live.meshOf)
+    }
+    at = items + words[at + 1] * WHEEL_STATE_WORDS
+  }
+}
+
+/** What a session's vehicles are read and drawn by (`createPhysicsVehicles`). */
+type VehicleLive = {
+  ids: ReturnType<typeof createSimulatedIds<Vehicle>>
+  made: Map<Vehicle, Made>
+  steps2: ReturnType<typeof createTwoSteps>
+  byKey: (Made | undefined)[]
+  draw: (key: number, t: number) => void
+  meshOf: (id: number) => Object3D | null
+}
+
+/** A tick's vehicle states, after `steps` fixed steps: each wheel's two states kept, to draw. */
+function receiveStates(live: VehicleLive, records: TickRecords | null, steps: number) {
+  const { ids, made, steps2, byKey, draw } = live
   steps2.begin(steps)
-  if (records) {
-    const { words } = records
-    eachRecord(records, VEHICLE_STATE_WORDS, WHEEL_STATE_WORDS, (id, newest, before, f) => {
+  if (records)
+    eachRecord(records, VEHICLE_STATE_WORDS, WHEEL_STATE_WORDS, (id, newest, before) => {
       const vehicle = ids.of(id),
         own = vehicle && made.get(vehicle)
       if (!own) return
-      vehicle._state(f[2], f[3], f[4])
-      readTyres(vehicle, words, newest, meshOf)
       const key = id & BODY_INDEX
       if (!steps2.record(key, own, newest, before, byKey[key] !== own)) return
       byKey[key] = own
@@ -160,7 +176,6 @@ function receiveStates(
         slerpArc(own.arcs, i * 3, own.from, turn, own.to, turn)
       }
     })
-  }
   steps2.end((key) => byKey[key] && draw(key, 1))
 }
 
@@ -169,7 +184,8 @@ function receiveStates(
  * generation). A vehicle is made once its body is simulated, and taken out when the body leaves
  * or is rebuilt, or the vehicle is removed; a spec set (`vehicle.set`) is sent once a tick, in
  * place (VEHICLE_TUNE), or by making the vehicle again where it asks. Its speed, engine, gear and
- * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state; its wheels are drawn at
+ * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state, as it comes or held for
+ * the per-step hooks' delay (`note`, `../step/stepReads.ts`); its wheels are drawn at
  * the bodies' time between their two states (`../step/twoSteps.ts`), a wheel's place on their
  * line and its turn on their arc, as a body is (`interpolateAll`); past the newest, while the next
  * tick is late, on along that line and arc: their last step continued, the law of everything the
@@ -183,7 +199,7 @@ export function createPhysicsVehicles(
   const made = new Map<Vehicle, Made>()
   const ids = createSimulatedIds<Vehicle>()
   const { steps2, byKey, draw, drawAll, alive } = createVehicleDrawing(bodies.generation.length)
-  const live = { ids, made, steps2, byKey, draw, meshOf: bodies.meshOf }
+  const live: VehicleLive = { ids, made, steps2, byKey, draw, meshOf: bodies.meshOf }
   /** The vehicles whose spec was set since the last tick, each whether it is made again. */
   const tuned = new Map<Vehicle, boolean>()
   const host: NonNullable<Vehicle['_host']> = {
@@ -244,6 +260,9 @@ export function createPhysicsVehicles(
       tuned.clear()
     },
     receive: (records: TickRecords | null, steps: number) => receiveStates(live, records, steps),
+    /** Vehicle records read into what the page reads of each (`noteStates`). */
+    note: (words: Uint32Array, floats: Float32Array, length: number) =>
+      noteStates(live, words, floats, length),
     /** Draws every moving vehicle's wheels at `t` of their step (`along`), `waiting` while the
      *  page waits for the worker's next state; whether any is still on its way. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),
