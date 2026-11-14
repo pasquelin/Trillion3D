@@ -2,6 +2,7 @@
 // played display (`tests/gpu/frame`), written from the rule and from nothing the pace computes:
 // what a window of a played run shows (`judge`), whether it is even (`even`, rule (b)), the images
 // a second a cost allows (`allowed`, rules (c) and (d)), and the line a row prints.
+import { LINE_COSTS } from './framePaceTrend.ts'
 import { countBy } from '../../../math/src/sequence/counts.ts'
 import { periodAt, type Shot } from './paceGridQueue.fixture.ts'
 
@@ -115,6 +116,31 @@ export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(
 /** What a window shows, as a row prints it. */
 export const shows = (j: Judged) =>
   `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
+
+/** The images a drift may show a refresh late before its rise can be read, rule (e)'s and
+ *  framePaceDwell's drift test's alike: those begun before the trend holds the `LINE_COSTS` costs it
+ *  reads a line through (`framePaceTrend.ts`), the first of them the drift's own. */
+export const UNREAD_RISE_IMAGES = LINE_COSTS - 1
+
+/** The time from a drift's begin within which its rise cannot be read yet, ms: the `LINE_COSTS`
+ *  frames whose costs read it, `spacing` refreshes of `period` ms apart, and the refresh each cost
+ *  is filed after its work (`paceGrid.fixture.ts` `deliver`). */
+export const riseReadMs = (spacing: number, period: number) => (LINE_COSTS * spacing + 1) * period
+
+/** The images a drift begun at `begin` ms shows a refresh past their schedule's delay before its
+ *  rise can be read (`riseReadMs` at its `spacing` on `hz`), which rule (e) excuses: none where more
+ *  than `UNREAD_RISE_IMAGES` are — every other late image counts. */
+export function unreadRise(shots: readonly Shot[], begin: number, spacing: number, hz: number) {
+  const until = begin + riseReadMs(spacing, 1000 / hz),
+    late = shots.filter(
+      (shot) =>
+        shot.at >= begin &&
+        shot.at < until &&
+        Number.isFinite(shot.shown) &&
+        shot.shown - shot.k > shot.after + 1,
+    )
+  return new Set(late.length <= UNREAD_RISE_IMAGES ? late : [])
+}
 
 /** What window `j` breaks of rules (b) and (d) — its cost `gpu` ms on a page given `hz` ticks a
  *  second — and of (f) — a frame slotted on a refresh never measured —, said with `tag`. */
