@@ -10,7 +10,6 @@
 // page gives it. Lengths in metres, a frame one fixed step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_PART_AT,
@@ -21,40 +20,15 @@ import { RAGDOLL_TUNING } from '../../../../sdk-core/src/physics/ragdoll/ragdoll
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { block, centreOf, G, made, pointOf, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
+import { block, centreOf, G, made, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { gapOf, holdHands, jointsOf, type Made } from './ragdollJoints.fixture.ts'
 import { chainMasses, MASS_RATIO, partMasses } from './ragdollMeasures.ts'
 import { NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import type { Written } from './ragdollWords.fixture.ts'
 
 type World = Awaited<ReturnType<typeof ragdollWorld>>
-
-/** A part's joint as its RAGDOLL made it: its parent's rank, its place and its twist and plane
- *  axes in its parent's bone frame — the axes at its swing cone's middle — and in its own
- *  (`RAGDOLL_PART_AT.jointOnParent`, `jointOnPart`), and its limits: its half cones about its
- *  normal and its plane axes, its least and its most twist (`limits`). */
-interface Made {
-  readonly parent: number
-  readonly onParent: readonly number[]
-  readonly onPart: readonly number[]
-  readonly limits: readonly number[]
-}
-
-/** Each part's joint in the RAGDOLL `command` (the root's has no parent). */
-function jointsOf({ words, floats }: Written): Made[] {
-  const A = RAGDOLL_PART_AT
-  return Array.from({ length: words[2] }, (_, k) => {
-    const o = RAGDOLL_WORDS + k * RAGDOLL_PART_WORDS
-    const read = (at: number, count: number) => [...floats.subarray(o + at, o + at + count)]
-    return {
-      parent: k === 0 ? -1 : words[o + A.parent],
-      onParent: read(A.jointOnParent, 9),
-      onPart: read(A.jointOnPart, 9),
-      limits: read(A.limits, 4),
-    }
-  })
-}
 
 /** The turn from a joint's frame to its part's — its twist axis x, its plane axis z, y the plane
  *  axis across the twist one —, as Jolt's swing-twist constraint lays it (`SwingTwistConstraint`
@@ -85,12 +59,6 @@ function pastLimits(ragdoll: Ragdoll, joints: readonly Made[], k: number) {
     swung = Math.hypot(sy, sz)
   const swing = out > 1 ? 2 * (Math.asin(Math.min(1, swung)) - Math.asin(swung / out)) : 0
   return Math.max(swing, twist - limits[3], limits[2] - twist, 0)
-}
-
-/** How far apart part `k`'s joint stands now on its parent and on the part, m. */
-function gapOf(ragdoll: Ragdoll, joints: readonly Made[], k: number) {
-  const { parent, onParent, onPart } = joints[k]
-  return pointOf(ragdoll, parent, onParent).distanceTo(pointOf(ragdoll, k, onPart))
 }
 
 /** The stairs' steps, each `RISE` high and `RUN` deep — 8 of them, a storey's flight's half. */
@@ -126,15 +94,7 @@ const SCENES = {
   hung: {
     at: [0, 1.2, 0],
     lay() {},
-    start(world: World, ragdoll: Ragdoll) {
-      for (const side of [-1, 1] as const) {
-        const hand = ragdoll.part('hand', side)
-        const at = centreOf(ragdoll, hand.index)
-        const grip = block(world, [0.04, 0.04, 0.04], at.toArray())
-        world.wanted.add(joint.point(hand, grip, { anchor: at, collide: false }))
-      }
-      world.touch()
-    },
+    start: (world: World, ragdoll: Ragdoll) => holdHands(world, ragdoll, [-1, 1]),
     seconds: 6,
     high: 1.2 + 1.75,
     speed: 0,
