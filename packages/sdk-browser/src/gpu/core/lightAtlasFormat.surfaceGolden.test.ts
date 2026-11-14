@@ -31,9 +31,10 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 10/11, none of it the surface cache's word format: a rect light's barn doors (`rectBarnDoorsWgsl.ts`, read by `rectLightWgsl.ts`, the sampled lights' `lightTraceWgsl.ts` and the ray-traced shadows' `rayTracedWgsl.ts`) and the classic filter's sharpen (`pcfWgsl.ts`), in every program that lights a hit or a texel by the scene's lights.
 // Re-pinned 12/11, none of it the surface cache's word format: a screen hit of a reflection is kept against the depth its march walked (`reflectionKeptDepth`, `lighting/reflections/past.ts`, 45b9f62e8f), so a ray that meets a pane folded into the depth shows that pane: the seven reflection traces alone.
 // Re-pinned 12/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache trace's light codec unmoved since 10/11): ec34fe7008 turned the cache's dither on the noise's clock (`cacheDither` reads `bounce.frame.x` in `CACHE_WORDS_WGSL`), which the cache traces list (`cacheTraceWgsl.ts`) and the translucency GI's traces through the screen probes' cache read (`spCacheRead`).
+// Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11): a still screen hit is read in the last image at the pixel it was found at, the change of sub-pixel jitter taken out (`stillPast`, `screenPast`, `lighting/bounce/screen/vectorsWgsl.ts`, which `reflectionPast` in `lighting/reflections/past.ts` reads, 2b796b6e3f, 2bd65ce5af): the seven reflection traces alone.
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '17b29edf4499014d',
-  REFLECTION_TRACE_STATISTICS_SHADER: '5ba38bce5a85e091',
+  REFLECTION_TRACE_SHADER: '80b6a1468e330800',
+  REFLECTION_TRACE_STATISTICS_SHADER: 'f49f31ef4ab5a075',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -74,11 +75,11 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '90ac31ae217e6acd',
   TRANSLUCENCY_GI_TRACE_PACKED: '70bf46a25e8121bc',
-  REFLECTION_TRACE_HARDWARE_SHADER: '94210b7e6aa71436',
-  REFLECTION_TRACE_NATIVE_SHADER: '7f928de666b9a6ec',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '6ad7a669db6f0543',
-  REFLECTION_TRACE_POLYFILL_SHADER: '66fb005caf6919b9',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '7be2dae055eecb26',
+  REFLECTION_TRACE_HARDWARE_SHADER: 'e5a6b0a402a356ff',
+  REFLECTION_TRACE_NATIVE_SHADER: '0934a7b412969c32',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '8179e31e6cac5f24',
+  REFLECTION_TRACE_POLYFILL_SHADER: '04826af4dd7ddfba',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'f58f799557dd0970',
   CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
   CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }
