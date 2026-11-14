@@ -94,7 +94,8 @@ export interface TickRecords {
 export interface PhysicsResults {
   type: 'results'
   buffer: ArrayBuffer
-  /** Pose records from the buffer's start, event records from `eventsAt` (`layout.ts`). */
+  /** Pose records from the buffer's start, event records from `eventsAt` (`layout.ts`), the
+   *  page's step of each from `eventStepsAt`. */
   poses: number
   events: number
   /** Enters dropped past `budget.contactEvents` in one step. */
@@ -165,14 +166,21 @@ export const keptBefore = (id: number, before: number) => ((id ^ before) & ~ASLE
 /** Word where a result buffer's events start: after two poses per body. */
 export const eventsAt = (budget: PhysicsBudget) => 2 * beforesAt(budget)
 
+/** Most events one result buffer holds: `MAX_CATCH_UP_STEPS` steps' worth. */
+const eventsHeld = (budget: PhysicsBudget) => budget.contactEvents * MAX_CATCH_UP_STEPS
+
+/** Word where a result buffer's event steps start, after its events: the page's step of each
+ *  event record — the step whose run found it —, one word each, in their order. */
+export const eventStepsAt = (budget: PhysicsBudget) =>
+  eventsAt(budget) + eventsHeld(budget) * EVENT_WORDS
+
 /**
  * Words of one result buffer: every body's pose once, its pose a step before when the tick took
- * that step too, then `MAX_CATCH_UP_STEPS` steps' worth of events. A tick writes one pose per body
- * at most (a later step overwrites an earlier one), and steps no more once the next step's events
- * might not fit: nothing is ever cut.
+ * that step too, then `MAX_CATCH_UP_STEPS` steps' worth of events, and the step of each. A tick
+ * writes one pose per body at most (a later step overwrites an earlier one), and steps no more
+ * once the next step's events might not fit: nothing is ever cut.
  */
-export const resultWords = (budget: PhysicsBudget) =>
-  eventsAt(budget) + budget.contactEvents * MAX_CATCH_UP_STEPS * EVENT_WORDS
+export const resultWords = (budget: PhysicsBudget) => eventStepsAt(budget) + eventsHeld(budget)
 
 /** What the world's physics reports: counts from the last tick, and both clocks apart. */
 export interface PhysicsStats {

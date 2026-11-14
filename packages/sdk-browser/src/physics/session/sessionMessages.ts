@@ -2,7 +2,7 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { emitContacts } from '../contacts/contacts.ts'
-import { eventsAt, type FromPhysics, type PhysicsResults } from '../protocol.ts'
+import { eventsAt, eventStepsAt, type FromPhysics, type PhysicsResults } from '../protocol.ts'
 import type { SessionParts } from './sessionParts.ts'
 
 type Message<T extends FromPhysics['type']> = Extract<FromPhysics, { type: T }>
@@ -48,7 +48,7 @@ function readResults(
   s.reached = Math.max(s.reached, m.step)
   const moved = c.poses.receive(words, m.poses, posed, m.steps) + c.soft.receive(m.soft, m.steps)
   s.redraw = true
-  emitContacts(words, eventsAt(c.budget), m.events, contacts)
+  emitContacts(words, eventsAt(c.budget), m.events, contacts, eventStepsAt(c.budget), m.step)
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
   const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps, m.heard) ?? false

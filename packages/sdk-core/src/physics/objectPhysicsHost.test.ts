@@ -14,7 +14,7 @@ function host() {
   ) as unknown as PhysicsHost
   return { calls, value }
 }
-const touch: ContactEvent = { other: null, impulse: 3, point: { x: 1, y: 2, z: 3 } }
+const touch: ContactEvent = { other: null, impulse: 3, point: { x: 1, y: 2, z: 3 }, step: 0 }
 /** Where a handler's throw goes in a test that throws none. */
 const unheard = (error: unknown) => assert.fail(`nothing thrown: ${String(error)}`)
 
