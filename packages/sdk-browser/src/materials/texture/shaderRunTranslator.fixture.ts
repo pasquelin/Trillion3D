@@ -4,6 +4,7 @@
 // the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands.
 import { assigned } from './shaderRunBuiltins.fixture.ts'
 import { zeroOf } from './shaderRunStructs.fixture.ts'
+import { BINARY, DEPTH, type Expression, PREFIX, SWIZZLE } from './shaderRunSyntax.fixture.ts'
 import {
   binaryType,
   callType,
@@ -17,21 +18,6 @@ import {
   type Type,
   typeOf,
 } from './shaderRunTypes.fixture.ts'
-
-const SWIZZLE = /^(?:[xyzw]{1,4}|[rgba]{1,4})$/
-/** Each binary operator's precedence, the loosest first. */
-const BINARY: Record<string, number> = Object.fromEntries(
-  ['||', '&&', '|', '^', '&', '== !=', '< > <= >=', '<< >>', '+ -', '* / %'].flatMap((ops, i) =>
-    ops.split(' ').map((op) => [op, i + 1]),
-  ),
-)
-const DEPTH: Record<string, number> = { '<': 1, '>': -1, '>>': -2 }
-
-/** An expression's JavaScript and its WGSL type ('' unknown). */
-interface Expression {
-  readonly js: string
-  readonly type: Type
-}
 
 /** WGSL tokens to JavaScript text: every operator a call of `$b`, every swizzle one of `$sw`. */
 export class Translator {
@@ -63,7 +49,7 @@ export class Translator {
   template() {
     const inner: string[] = []
     this.eat('<')
-    for (let depth = 1; ; ) {
+    for (let depth = 1; ;) {
       const token = this.next()
       depth += DEPTH[token] ?? 0
       if (depth <= 0) return inner
@@ -96,7 +82,7 @@ export class Translator {
       params.push(param)
       this.eat(':')
       // A type's own commas, `ptr<function,u32>`, are inside its angle brackets.
-      for (let depth = 0; depth || (this.peek() !== ',' && this.peek() !== ')'); ) {
+      for (let depth = 0; depth || (this.peek() !== ',' && this.peek() !== ')');) {
         const token = this.next()
         depth += DEPTH[token] ?? 0
         type.push(token)
@@ -166,7 +152,7 @@ export class Translator {
     while (this.peek() !== '}') {
       if (this.peek() !== 'default') this.eat('case')
       // The selectors, a trailing comma allowed: `default` among them where it stands.
-      for (let more = true; more; ) {
+      for (let more = true; more;) {
         const selector = this.peek() === 'default' ? (this.next(), '') : this.expression().js
         text += selector ? `case $b("==",${value},${selector}):` : 'default:'
         more = this.peek() === ',' && (this.next(), this.peek() !== ':' && this.peek() !== '{')
@@ -228,23 +214,16 @@ export class Translator {
   }
   unary(): Expression {
     const token = this.peek()
-    if (token === '-') {
+    const prefix = PREFIX[token]
+    if (prefix) {
       const value = (this.next(), this.unary())
-      return { js: `$b("-",0,${value.js})`, type: value.type }
-    }
-    if (token === '!') {
-      const value = (this.next(), this.unary())
-      return { js: `(!${value.js})`, type: value.type }
+      return { js: prefix(value.js), type: value.type }
     }
     if (token === '*') {
       const value = (this.next(), this.unary())
       return { js: `$deref(${value.js})`, type: /^ptr<(.*)>$/.exec(value.type)?.[1] ?? '' }
     }
-    // `~` flips a `u32`'s bits; `&` hands an atomic its pointer, through `$ref`.
-    if (token === '~') {
-      const value = (this.next(), this.unary())
-      return { js: `$b("^",${value.js},0xffffffff)`, type: value.type }
-    }
+    // `&` hands an atomic its pointer, through `$ref`.
     if (token === '&') {
       const target = (this.next(), this.postfix(this.primary()))
       return {
