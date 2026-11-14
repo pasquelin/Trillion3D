@@ -61,7 +61,6 @@ function session(held: number) {
     byUrl: new Map<string, PageRec[]>(),
     sourceBytes: new Map<string, Uint8Array>(),
     pageBytes: census.pageBytes,
-    maxCorners: 384,
     rootRegion: rootRegionOf(census, cover.coverUrls, cover.rootUrls),
     geometryShape: {
       ...{ uniquePages: census.unitWidths.size, homeBytes: 0, rootPages: 0, pageBytes: 0 },
