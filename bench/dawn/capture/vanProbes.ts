@@ -8,7 +8,13 @@
 // parameters. One kernel a slot over the view's own resources (`vanProbesReport.ts` decodes them).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
-import { HIT_FIRST, type Engine, type Kernel, type LightFormat } from './vanPoseProbe.ts'
+import {
+  closeKernel,
+  HIT_FIRST,
+  type Engine,
+  type Kernel,
+  type LightFormat,
+} from './vanPoseProbe.ts'
 import {
   BEYOND,
   blockWords,
@@ -16,6 +22,7 @@ import {
   slotCount,
   type ProbeWindow,
 } from './vanProbesReport.ts'
+import { readStaging } from './stagingRead.ts'
 
 const LABEL = 'bench van-pose screen probes'
 const ENTRY = 'vanScreenProbes'
@@ -190,18 +197,8 @@ export async function openScreenKernel(
       computeBufferEntry(B.indices, 'read-only-storage'),
     ],
   })
-  const module = device.createShaderModule({
-    label: LABEL,
-    code: screenWgsl(engine, light, filterableMip),
-  })
-  const pipeline = device.createComputePipeline({
-    label: LABEL,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    compute: { module, entryPoint: ENTRY },
-  })
-  const error = await device.popErrorScope()
-  if (error) return { refused: error.message.slice(0, 400) }
-  return { light, b, layout, pipeline }
+  const code = screenWgsl(engine, light, filterableMip)
+  return closeKernel(device, { label: LABEL, entryPoint: ENTRY, code }, { light, b, layout })
 }
 
 /** A read of the screen probes: its words, the side of the records and of the gathered radiance it
@@ -273,9 +270,7 @@ export async function readScreenProbes(
     device.queue.submit([encoder.finish()])
     scope = device.popErrorScope()
   })
-  const error = await scope
-  await staging.mapAsync(GPUMapMode.READ)
-  const words = new Uint32Array(staging.getMappedRange().slice(0))
+  const read = await readStaging(scope, staging)
   for (const buffer of made) buffer.destroy()
-  return { error: error ? error.message.slice(0, 400) : null, words, side, final }
+  return { ...read, side, final }
 }

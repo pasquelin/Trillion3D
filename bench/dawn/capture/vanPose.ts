@@ -24,6 +24,7 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { TrackedObject } from '../../../packages/sdk-browser/src/lighting/distanceField/objectTable.ts'
 import { hookAfter, type Proto } from '../page/hook.ts'
 import { imageNumber } from './imageNumbers.ts'
+import { segmentsOf } from './instrumentSegments.ts'
 import { readPoseGpu } from './vanPoseGpu.ts'
 import { engineModule, loadEngine, openProbe } from './vanPoseProbe.ts'
 import { faceProbes, openScreenKernel } from './vanFace.ts'
@@ -163,9 +164,9 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
     if ('refused' in kernel)
       console.error(`[bench] van-pose: the ${name} refused: ${kernel.refused}`)
   const io = { gpu: rig.gpu, device: rig.device }
-  let label: string | null = null,
-    index = 0,
-    lock: Lock | null = null,
+  const segments = segmentsOf(ask.at)
+  const { playing } = segments
+  let lock: Lock | null = null,
     before: { at: number[]; frame: number | null } | null = null
   const pending: Promise<void>[] = []
   /** The reads of image `image`, encoded before the next frame; what they found said once they land. */
@@ -200,9 +201,9 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
     )
   }
   const stop = rig.world.onFrame(({ metrics }) => {
-    if (label === null) return
-    const image = { label, index: ++index, frame: imageNumber(metrics) }
-    const head = `[bench] van-pose ${label} image ${index} (frame ${image.frame ?? 'held'})`
+    if (playing.label === null) return
+    const image = { label: playing.label, index: ++playing.index, frame: imageNumber(metrics) }
+    const head = `[bench] van-pose ${playing.label} image ${playing.index} (frame ${image.frame ?? 'held'})`
     // An error of the instrument is said, never thrown into the engine's frame.
     try {
       readImage(image, head)
@@ -210,15 +211,5 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
       console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
     }
   })
-  return {
-    /** The segment playing now, by its label and its name, `null` between two. */
-    segment(playing: string | null, name = playing) {
-      label = playing !== null && ask.at.includes(name!) ? playing : null
-      index = 0
-    },
-    async done() {
-      stop()
-      await Promise.all(pending)
-    },
-  }
+  return segments.handle(stop, pending)
 }
