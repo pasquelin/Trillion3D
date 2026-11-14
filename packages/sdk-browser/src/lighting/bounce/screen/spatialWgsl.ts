@@ -148,7 +148,9 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
 
 /** The kernel: the pairs of the probes its workgroup holds made once (\`spFillPairs\`), then each texel's own light and its neighbours'
  *  summed, quantized with a dither (\`spFilterTexel\`). */
-const spatialKernel = (extraAo: boolean) => `/** The pairs of the probes the workgroup holds (\`spPairOf\`), each probe's \`SP_NEIGHBOUR_COUNT\` in a row, the probes row by row from the first. */
+const spatialKernel = (
+  extraAo: boolean,
+) => `/** The pairs of the probes the workgroup holds (\`spPairOf\`), each probe's \`SP_NEIGHBOUR_COUNT\` in a row, the probes row by row from the first. */
 var<workgroup> spPairs:array<vec4f,SP_GROUP_PAIRS>;
 const SP_NEIGHBOUR_COUNT:u32=12u;
 /** The probes of the atlas the workgroup \`wg\`'s eight by eight texels lie in: the first, and how many along each axis. */

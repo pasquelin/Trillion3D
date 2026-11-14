@@ -90,7 +90,12 @@ function stored(moved: number[]) {
       viewToEye: () => [0, 0, 1],
       worldAt: (at: number[]) => [at[0], -at[1]!, 0],
       blueNoiseVec2: () => [0.5, 0.5],
-      spSliceArcs: (): Slice => ({ arcs: [0.25, 0.5], bent: [0, 0, 0.25], light: [0, 0, 0], moved }),
+      spSliceArcs: (): Slice => ({
+        arcs: [0.25, 0.5],
+        bent: [0, 0, 0.25],
+        light: [0, 0, 0],
+        moved,
+      }),
       textureStore: (target: object, _at: number[], value: number[]) => {
         if (target === occlusionOut) texel = value
       },
@@ -110,10 +115,7 @@ test('the pass keeps the weighed mean of its occluders’ motion beside the bent
   )
   const [x, y, held] = spOccludersRead(stored([0.01, 0.015, 0.1])[1]!)
   assert.equal(held, 1, 'an occluder set it')
-  assert.ok(
-    Math.abs(x! - 0.1) < 1e-3 && Math.abs(y! - 0.15) < 1e-3,
-    `the mean motion: ${x}, ${y}`,
-  )
+  assert.ok(Math.abs(x! - 0.1) < 1e-3 && Math.abs(y! - 0.15) < 1e-3, `the mean motion: ${x}, ${y}`)
   assert.equal(stored([0.01, 0.015, 0.001])[1], 0, 'a shut sky under a step of the word: none')
   assert.deepEqual(spOccludersRead(0), [0, 0, 0], 'the word zero is none')
 })
@@ -156,7 +158,8 @@ test('the depth the search measures each sample by computes the projection’s o
           return 7
         },
         viewEyeDistance: () => {
-          if (perspective) throw new Error('the distance along the view computed under a perspective')
+          if (perspective)
+            throw new Error('the distance along the view computed under a perspective')
           return 3
         },
       },

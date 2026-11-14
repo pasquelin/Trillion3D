@@ -337,8 +337,7 @@ export function createScreenProbeStore(
       // The field's occlusion is blended in no time: its texture holds no motion of its occluders (`ensureFieldOcclusion`).
       const source = occlusionSource({ ...shape, occlusion: { ...shape.occlusion, moving: false } })
       const key = `occlusion|${source.key}`
-      if (!kernels.has(key))
-        startKernels(device, kernels, [['occlusion', source]], askedBy(device))
+      if (!kernels.has(key)) startKernels(device, kernels, [['occlusion', source]], askedBy(device))
       const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
       // The image asks it to draw: without it, it draws none of the occlusion.
       if (!kernel) store.drawnWithout = true
@@ -389,8 +388,7 @@ function assemble(
     made[name] = kernel
   }
   const { occlusion, temporal, young, youngCopy, ...rest } = made
-  const { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light } =
-    asked.shape
+  const { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light } = asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
   const mips: Kernel<string>[] = [],
     cast: Record<string, Kernel<string> | Kernel<string>[]> = { mips }

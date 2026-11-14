@@ -288,7 +288,8 @@ interface PlacedProbes {
  *  the radiance cache where it is on, and the thickness and depth settings. */
 function writeImageParameters(
   rt: WebgpuPagesRuntime,
-  state: Pick<ScreenProbeView, 'write' | 'previousInverse'> & Partial<Pick<ScreenProbeView, 'young'>>,
+  state: Pick<ScreenProbeView, 'write' | 'previousInverse'> &
+    Partial<Pick<ScreenProbeView, 'young'>>,
   geometry: ScreenProbeGeometry,
   settings: ScreenProbeSettings,
   reflection: Needed['reflection'],

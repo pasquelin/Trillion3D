@@ -218,7 +218,9 @@ fn spStochasticAo(pixel:vec2u,s:SpSurface)->vec4f{
   )
 
 /** The slice's amount by sectors: the sectors of the slice the samples occlude, both ways from the pixel; no occluder's motion. */
-const spSliceBitmask = (shape: OcclusionShape) => ` // The sectors of the slice the samples occlude, both ways from the pixel: a sample's surface is half the foreground fraction of the pixel's depth thick.
+const spSliceBitmask = (
+  shape: OcclusionShape,
+) => ` // The sectors of the slice the samples occlude, both ways from the pixel: a sample's surface is half the foreground fraction of the pixel's depth thick.
  var occluded=0u;
  let thickness=depth*sp.occlusion.z*0.5;
  for(var n=0u;n<u32(sp.occlusion.y);n++){
@@ -371,7 +373,7 @@ const spSliceWgsl = (
   shape: OcclusionShape,
 ) => `@group(0) @binding(${B.occlusion}) var occlusionOut:texture_storage_2d<${occlusionFormat(shape.bentNormal, shape.moving)},write>;
 ${shape.gi ? `@group(0) @binding(${B.shortRangeGi}) var giOut:texture_storage_2d<${F.shortRangeGi},write>;\n` : ''}
-/** The amount of one slice at angle \`phi\`: the weighted visibility (\`arcs.x\`) and what the normal's projection could have given (\`arcs.y\`), the direction of its open sky (\`bent\`)${shape.moving ? ', its occluders\' weighed motion (`moved`, `spOccludersOf`)' : ''}. */
+/** The amount of one slice at angle \`phi\`: the weighted visibility (\`arcs.x\`) and what the normal's projection could have given (\`arcs.y\`), the direction of its open sky (\`bent\`)${shape.moving ? ", its occluders' weighed motion (`moved`, `spOccludersOf`)" : ''}. */
 struct SpSlice{arcs:vec2f,bent:vec3f,light:vec3f,${shape.moving ? 'moved:vec3f,' : ''}}
 fn spSliceArcs(phi:f32,centre:vec2f,s:SpSurface,V:vec3f,right:vec3f,up:vec3f,back:vec3f,depth:f32,noise:vec2f)->SpSlice{
  let cs=cos(phi);let sn=sin(phi);

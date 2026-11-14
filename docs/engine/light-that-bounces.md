@@ -446,6 +446,7 @@ history, the young history's filter's words laid over it where the temporal pass
   normal is the image's own, the answer is the walk's, as before. Cost: one walk per such probe of
   a covered sample, and per lone pixel; a point of the walk on the texel of the one before it is
   not read again.
+
 - Probe behind the pixel's surface, no setting (`spBehind` in `probesWgsl.ts`). Beside the probes
   of the van's rear face, its wheel's probe darkened the face by its share and speckled it where one
   probe is drawn. The plane weight of a probe now takes a term more where the probe lies on the far

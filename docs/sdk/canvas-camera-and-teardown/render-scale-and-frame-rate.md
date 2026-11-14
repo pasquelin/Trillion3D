@@ -54,13 +54,13 @@ temporal antialiasing rebuilds the image.
 `world.quality.resolution` (also `createWorld({ quality: { resolution } })`) asks the same scale
 by name, and reads back what it wrote:
 
-| Resolution | Render scale | Drawn at |
-| - | - | - |
-| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent | the default fraction, whole sixteenths under it below 30 images a second |
-| `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`) | `'auto'` | the controller's floor to the default fraction |
-| `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo` | 1, 1/1.5, 1/1.7, 1/2, 1/3 | the mode's own share, fixed |
-| `{ mode, dynamic: true }` | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1 |
-| `{ mode, scale }`, `{ mode, scale, dynamic: true }` | `scale` in place of the share | alike |
+| Resolution                                                                | Render scale                     | Drawn at                                                                 |
+| ------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the default fraction, whole sixteenths under it below 30 images a second |
+| `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`)   | `'auto'`                         | the controller's floor to the default fraction                           |
+| `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo`                   | 1, 1/1.5, 1/1.7, 1/2, 1/3        | the mode's own share, fixed                                              |
+| `{ mode, dynamic: true }`                                                 | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1             |
+| `{ mode, scale }`, `{ mode, scale, dynamic: true }`                       | `scale` in place of the share    | alike                                                                    |
 
 `world.quality.levels().resolution` gives each mode's share, the one it is drawn at; its `families`
 name the family each setting a group writes belongs to (`antialiasing` the temporal pass's). `standard`

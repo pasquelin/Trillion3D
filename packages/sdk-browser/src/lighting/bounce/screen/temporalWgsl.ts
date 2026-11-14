@@ -337,7 +337,9 @@ fn spLightHeld(light:vec3f,rough:vec3f,range:array<vec3f,4>)->SpLightHeld{
  *  box and kept a soft lobe of it); and the value's where the history is cut, sixteen over a wider disc. One image's draw of a probe or its
  *  probes' noise is a ninth of itself in the first, a seventeenth in the second: where the raw short history showed as blotches a probe
  *  tile wide and the history kept at a half showed the wheels' earlier places. */
-const SP_PRE_BLUR = (integrate: number) => `/** The taps of the box's pre-blur and of the value's, where the history is cut. */
+const SP_PRE_BLUR = (
+  integrate: number,
+) => `/** The taps of the box's pre-blur and of the value's, where the history is cut. */
 const SP_PRE_TAPS:u32=8u;
 const SP_WIDE_TAPS:u32=16u;
 /** The images under which a history near what moves shows the wide pre-blur. */

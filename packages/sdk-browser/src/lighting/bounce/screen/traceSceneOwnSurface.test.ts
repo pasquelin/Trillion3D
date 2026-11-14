@@ -28,7 +28,14 @@ const unit = (v: Vec3): Vec3 => {
 }
 
 /** The probe at the origin on a face toward +z (`foliage`: a leaf, lit through its back). */
-const probe = (foliage = false) => ({ P: [0, 0, 0], depth: 67, N: [0, 0, 1], speed: 0.5, foliage, hair: false })
+const probe = (foliage = false) => ({
+  P: [0, 0, 0],
+  depth: 67,
+  N: [0, 0, 1],
+  speed: 0.5,
+  foliage,
+  hair: false,
+})
 /** A near hit (the field's texel 25 cm) at `point` on a face of normal `face`, its light the van's own. */
 const hitAt = (point: Vec3, face: Vec3, near = true): March => ({
   lighting: [0.07, 0.07, 0.07],
@@ -58,7 +65,11 @@ test('a ray leaving its surface that the field says meets it again in the near f
   assert.equal(own.hit, false, 'its own face, 10 cm off its plane')
   assert.deepEqual(own.lighting, [0, 0, 0])
   // A leaf's ray through its back, meeting the leaf's back again.
-  assert.equal(marched(INTO, hitAt([0.3, 0, -0.05], [0, 0, -1]), probe(true)).hit, false, 'a leaf through its back')
+  assert.equal(
+    marched(INTO, hitAt([0.3, 0, -0.05], [0, 0, -1]), probe(true)).hit,
+    false,
+    'a leaf through its back',
+  )
 })
 
 test('any other hit is answered as before: a wall across a corner, past the fade, off the plane, turned, into the surface', () => {
@@ -66,9 +77,19 @@ test('any other hit is answered as before: a wall across a corner, past the fade
     ['a wall across a corner', LEAVING, hitAt([0.3, 0, 0.05], [-1, 0, 0]), probe()],
     ['past the fade', LEAVING, hitAt([0.6, 0, 0.3], [0, 0, 1], false), probe()],
     ['a surface two texels off the plane', LEAVING, hitAt([0.3, 0, 0.6], [0, 0, 1]), probe()],
-    ['a face turned 70°', LEAVING, hitAt([0.3, 0, 0.1], [Math.sin(1.22), 0, Math.cos(1.22)]), probe()],
+    [
+      'a face turned 70°',
+      LEAVING,
+      hitAt([0.3, 0, 0.1], [Math.sin(1.22), 0, Math.cos(1.22)]),
+      probe(),
+    ],
     ['a ray into the surface', INTO, hitAt([0.3, 0, -0.05], [0, 0, 1]), probe()],
-    ['a leaf’s ray through its back meeting its front', INTO, hitAt([0.3, 0, -0.05], [0, 0, 1]), probe(true)],
+    [
+      'a leaf’s ray through its back meeting its front',
+      INTO,
+      hitAt([0.3, 0, -0.05], [0, 0, 1]),
+      probe(true),
+    ],
   ] as const) {
     const answer = marched(d, march, p)
     assert.deepEqual(answer, march, name)
@@ -79,13 +100,22 @@ test('any other hit is answered as before: a wall across a corner, past the fade
 
 test('the march says the field’s texel at its hit and whether the hit lies in the near fade', () => {
   const at = (hitTime: number) => {
-    const { spMarchRay } = shaderRun<{ spMarchRay: (...args: unknown[]) => March }>(program, ['spMarchRay'], {
-      sp: { size: [64, 64, 16, 0] },
-      gdfView: { clipmaps: 1, centerExtent: [[0, 0, 0, 1000]], texel: 0.025 },
-      gdfTraceRay: () => ({ hitTime, clipmap: 0, steps: 4, expand: 0 }),
-      scGlobalHit: () => ({ radiance: [0.1, 0.1, 0.1], face: [0, 0, 1], valid: true, instance: 2100 }),
-      scConeTangent: () => 0.01,
-    })
+    const { spMarchRay } = shaderRun<{ spMarchRay: (...args: unknown[]) => March }>(
+      program,
+      ['spMarchRay'],
+      {
+        sp: { size: [64, 64, 16, 0] },
+        gdfView: { clipmaps: 1, centerExtent: [[0, 0, 0, 1000]], texel: 0.025 },
+        gdfTraceRay: () => ({ hitTime, clipmap: 0, steps: 4, expand: 0 }),
+        scGlobalHit: () => ({
+          radiance: [0.1, 0.1, 0.1],
+          face: [0, 0, 1],
+          valid: true,
+          instance: 2100,
+        }),
+        scConeTangent: () => 0.01,
+      },
+    )
     return spMarchRay([0, 0, 0], [1, 0, 0], 0.0001, 3, 8, true, [0, 0])
   }
   // A texel of 25 cm (1000 × 0.025, in centimetres): a hit under 50 cm lies in the fade.
@@ -105,7 +135,10 @@ test('the scene stage answers a ray that met its own surface with what lies alon
     spFlag: (bit: number) => bit === 1,
     spLocalReachBiased: () => 20,
     spMarchRay: () => hitAt([0.3, 0, 0.1], [0, 0, 1]),
-    spFarOf: (point: Vec3) => (far.push(point), { radiance: [0.2, 0.25, 0.3], distance: 12, stored: 12 }),
+    spFarOf: (point: Vec3) => (
+      far.push(point),
+      { radiance: [0.2, 0.25, 0.3], distance: 12, stored: 12 }
+    ),
     spHitWord: (distance: number, moving: boolean) => [distance, moving],
     spSkyLeak: () => [0, 0, 0],
   })
