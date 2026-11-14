@@ -1549,7 +1549,7 @@ export const RAGDOLL_BEHAVIOURS = [
     'buoyancy',
     'force',
     'afloat',
-    'In water over its head that bears it up — the world’s, lifting each part by the water it displaces and slowing what moves through it —, floats up off its feet as one nothing weighs on, no balance and no landing, where the same body left alone in it is borne up all the same but keeps its balance as on land.',
+    'In water over its head that bears it up — the world’s, lifting each part by the water it displaces and slowing what moves through it —, floats up off its feet as one nothing weighs on, no balance and no landing, its hands held out about it, where the same body left alone in it is borne up off its feet all the same, its balance lost and its fall’s reflexes taking it — its hands to its head.',
     {
       tuning: ['weightless'],
       needs: [{ kind: 'floor' }, { kind: 'water', up: 1.2, lift: 1.03 }],
