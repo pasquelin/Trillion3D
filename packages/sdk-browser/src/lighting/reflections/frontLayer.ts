@@ -447,8 +447,9 @@ function frontPasses(
       return beginFrontOutputs(device, size, held, targets, outputs, bytes, split)
     },
     /** The second pass of a lit layer drawn in two, after the first `begin` gave (`split`): the base
-     *  colour alone, over the depth the first wrote, which it tests and keeps. */
-    get basePass() {
+     *  colour alone, over the depth the first wrote, which it tests and keeps. A method, as `begin`
+     *  is: the pass-site scan reads the label of what a method returns, never a getter's. */
+    basePass() {
       return targets.basePass
     },
     /** The layer as a surface buffer's layers (`FrontSurface`), after a pass of `outputs` 3: its normals and flags copied next to the base colour the pass wrote. */

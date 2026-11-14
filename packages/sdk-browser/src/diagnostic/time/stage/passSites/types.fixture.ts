@@ -3,7 +3,8 @@
 // tree's interfaces, classes and aliases (`Pick`, `Omit` and their kind read through, an intersection
 // opened, `ReturnType<typeof f>` read in what `f` returns), what a call returns, the type an object
 // literal or a method's object is declared with (a callback's literal by the type arguments its call
-// writes), and the strings a union of string literals says.
+// writes, a part's of a `joined` object that object's), and the strings a union of string literals
+// says.
 import ts from 'typescript'
 import {
   fits,
@@ -12,6 +13,7 @@ import {
   holderOf,
   isJoinedCall,
   isMethod,
+  joinedOf,
   joinedPart,
   MAX_DEPTH,
   nameOf,
@@ -192,7 +194,17 @@ export function literalType(tree: Tree, node: ts.Expression): string | undefined
     return of === undefined ? undefined : memberType(tree, of, at.name.getText())
   }
   const fn = ts.isReturnStatement(at) ? ts.findAncestor(at, ts.isFunctionLike) : at
-  return fn && ts.isFunctionLike(fn) ? (returnType(fn) ?? calledBackType(tree, fn)) : undefined
+  if (!fn || !ts.isFunctionLike(fn)) return undefined
+  return joinedInto(tree, fn) ?? returnType(fn) ?? calledBackType(tree, fn)
+}
+
+/** The type of the object the function `fn` makes a part of, where its one call is a part of a
+ *  `joined` object (`joined({ … }, passes(…))`): that object's, whose members its own are. */
+function joinedInto(tree: Tree, fn: ts.SignatureDeclaration): string | undefined {
+  const name = nameOf(fn)
+  const calls = (name && tree.calls.get(name)) || []
+  const joins = calls.length === 1 ? joinedOf(calls[0]!) : undefined
+  return joins && literalType(tree, joins)
 }
 
 /** The type the callback `fn` returns, as the call it is given to writes it: the callee's
