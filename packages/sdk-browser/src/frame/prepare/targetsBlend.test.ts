@@ -1,4 +1,4 @@
-import { runtime, native } from './targets.fixture.ts'
+import { runtime, native, glassScene, glassTargetsScene } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -15,11 +15,7 @@ import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 // the composition no longer reads since a debug view's as-is pixels are drawn from the surfaces).
 test('a blended scene costs the responsiveness only when the temporal pass reads it', () => {
   const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 0.5 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0 },
-    vis: { ...rt.vis, asIsShown: false },
-  })
+  glassScene(rt, 0.5)
   rt.gpu.temporalLevel = 'off'
   const base = frameTargetAllocation(rt, native(64, 32))
   rt.vis.asIsShown = true
@@ -45,11 +41,7 @@ test('a blended scene costs the responsiveness only when the temporal pass reads
 // the temporal pass runs over layers whose programs draw a motion: none that sorts per pixel.
 test("the frame targets count the layers' motion while the temporal pass runs over layers that draw it", () => {
   const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 0.5 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0 },
-    vis: { ...rt.vis, asIsShown: false },
-  })
+  glassScene(rt, 0.5)
   rt.gpu.temporalLevel = 'off'
   const base = frameTargetAllocation(rt, native(64, 32))
   rt.gpu.temporalLevel = 'max'
@@ -73,13 +65,7 @@ test("the frame targets count the layers' motion while the temporal pass runs ov
 // responsiveness target's —; at a size the budget refused it at, the plan and the targets hold none.
 test("the layers' motion target is made with the frame's targets whose plan counts it, and with none it does not", () => {
   const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
-    vis: { asIsShown: false },
-    capture: { capturing: false },
-  })
-  rt.gpu.temporalLevel = 'max'
+  glassTargetsScene(rt)
   const { device, textures } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
   const made = () => {
     const bytes = frameTargetAllocation(rt, native(64, 32))
@@ -102,13 +88,7 @@ test("the layers' motion target is made with the frame's targets whose plan coun
 // and a need that comes or goes asks the set again (`targetsHold`), no frame making or freeing it.
 test("the layers' motion target is a member of the frame's target set: built beside, swapped, dropped, its bytes the plan's", () => {
   const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
-    vis: { asIsShown: false },
-    capture: { capturing: false },
-  })
-  rt.gpu.temporalLevel = 'max'
+  glassTargetsScene(rt)
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
   const planned = frameTargetAllocation(rt, native(64, 32))
   makeTargets(rt, device, native(64, 32), planned)
@@ -205,13 +185,7 @@ test("frame targets whose layers' motion target is not the one their plan counts
 // as-is share a debug view read, which is gone).
 test('the frame targets hold the responsiveness only while the temporal pass reads it', () => {
   const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
-    vis: { asIsShown: false },
-    capture: { capturing: false },
-  })
-  rt.gpu.temporalLevel = 'max'
+  glassTargetsScene(rt)
   const { device, textures } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
   const made = (responsive: boolean) => {
     rt.blendState.responsive = responsive
