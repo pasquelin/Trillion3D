@@ -1,7 +1,6 @@
-// The bench's frames: each one played by the scenario, drawn by the page's own loop at a clock the
-// bench sets (120 Hz, whatever the GPU takes), and given a window of its own — from its start to the
-// next frame's, the GPU idle at both ends — in which everything it set off is counted: its passes,
-// timed on the GPU, a command buffer the engine submitted late, the main thread's busy time.
+// The bench's frames: each played by the scenario, drawn by the page's loop at a clock the bench
+// sets (120 Hz, whatever the GPU takes), in a window of its own (its start to the next's, GPU idle
+// at both ends) counting all it set off: GPU-timed passes, late command buffers, main-thread time.
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
