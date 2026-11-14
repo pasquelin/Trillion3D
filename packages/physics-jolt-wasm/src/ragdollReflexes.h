@@ -687,7 +687,7 @@ struct Reflexes {
   JPH::Vec3 swingFrom = JPH::Vec3::sZero(), swingTo = JPH::Vec3::sZero();
   /// The floor under its planted soles when one moves (law 14): its velocity under them at this
   /// step, m/s, each sole's floor counted by what that sole bears — still ground as none —, and its
-  /// acceleration across up as the body has come to feel it, a reaction behind, m/s². Its balance
+  /// acceleration across up, step to step, felt at once through its soles, m/s². Its balance
   /// is kept in that floor's frame.
   JPH::Vec3 floorVelocity = JPH::Vec3::sZero(), floorFelt = JPH::Vec3::sZero();
   /// How far its capture point stood from its centre of mass across up at the balance's last step,
@@ -795,7 +795,7 @@ JPH::Vec3 bodySpin(Rig &rig);
 bool reflexesAtRest(const Rig &rig);
 /// The reflexes' controller (`RagdollController`).
 void reflexControl(Rig &rig, float dt);
-/// Reads the body the reflexes drive from the RAGDOLL at `w` (`settle`'s rig, its masses evened).
+/// Reads the body the reflexes drive from the RAGDOLL at `w` (`settle`'s rig, its asset's masses).
 void mapReflexBody(Rig &rig, const uint32_t *w);
 /// Takes the strengths of RAGDOLL_DRIVE `w` for a ragdoll whose mode was `was`, its phase started
 /// again when the animation took it or lets it go, and sets its controller; asleep, it is paused,
