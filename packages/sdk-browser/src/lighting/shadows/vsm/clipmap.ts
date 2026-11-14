@@ -139,7 +139,7 @@ export interface VsmViewport {
 export const VSM_LIGHT_SHADOW = { levelBias: 0, ditherTexels: 1 } as const
 
 /** A directional light as the clipmap reads it. */
-interface VsmDirectionalLightInput {
+export interface VsmDirectionalLightInput {
   /** Scene light id (of the cache key). */
   id: string
   /** Propagation direction, from the sun toward the ground (the light's direction). */
@@ -221,7 +221,15 @@ const direction: [number, number, number] = [0, 0, 0],
 /** The clipmap `cacheEntry` keeps, made with it. */
 function heldClipmap(cacheEntry: VsmLightCache) {
   return (cacheEntry.clipmap ??= {
-    light: undefined as unknown as VsmDirectionalLightInput,
+    light: {
+      id: '',
+      direction: [0, 0, 0],
+      movable: false,
+      cascades: undefined,
+      firstPerson: false,
+      cascadeMaps: 0,
+      shadow: undefined,
+    },
     cacheEntry,
     lightDirection: [0, 0, 0],
     lightViewRotation: new Float64Array(16),
@@ -460,7 +468,15 @@ function fillClipmap(
   levelBias: number,
 ) {
   const clipmap = heldClipmap(cacheEntry)
-  clipmap.light = light
+  // The light copied into the clipmap's own: the frame's input is rewritten for its next sun.
+  const own = clipmap.light
+  own.id = light.id
+  own.direction = light.direction
+  own.movable = light.movable
+  own.cascades = light.cascades
+  own.firstPerson = light.firstPerson
+  own.cascadeMaps = light.cascadeMaps
+  own.shadow = light.shadow
   for (let k = 0; k < 3; k++) {
     clipmap.lightDirection[k] = lightDirection[k]
     clipmap.originWorld[k] = origin[k]
