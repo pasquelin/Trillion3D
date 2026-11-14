@@ -116,10 +116,11 @@ test('a probe in front of the pixel’s surface, on it or behind it within the t
   // A body rounded away 19 cm at 47 m, four tenths of a hundredth of the depth: within the tolerance.
   const rounded = weightsOf(floor, UP, 47, UP, [[0.3, -5, -47.5], [0.5, -5.19, -47.2], [0.5, -5, -47.3], [0.8, -5, -46.8]])
   assert.deepEqual(rounded.seen, rounded.none, 'gently rounded')
-  // A relief-mapped face: its own probes off the shading plane, on the image's.
-  const relief = weightsOf(FACE, RELIEF, 47, FACING, [[0, 0.4, -47], [2.5, 0.4, -47], [0.5, 0, -47], [2.5, 0, -47]])
+  // A relief-mapped face: its own probes off the shading plane, on the image's — the first 2 m aside, 1.8 hundredths of the depth behind the
+  // shading plane, the second 2 m the other way, in front of it.
+  const relief = weightsOf(FACE, RELIEF, 47, FACING, [[-1.5, 0.4, -47], [2.5, 0.4, -47], [0.5, 0, -47], [2.5, 0, -47]])
   assert.deepEqual(relief.seen, relief.none, 'the relief map’s own probes')
-  assert.ok(relief.none.w[1]! < relief.none.w[0]!, 'which the shading plane weighs less, as before')
+  assert.ok(relief.none.w[0]! < relief.none.w[2]!, 'which the shading plane weighs less, as before')
 })
 
 test('a probe behind a convex edge, past the tolerance, weighs less as the wheel’s: the top of a box, its front face 47 cm down', () => {
