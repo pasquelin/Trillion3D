@@ -7,6 +7,7 @@ import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
+import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { flightSent } from '../framePace.ts'
 import { presentHeld } from './present.ts'
 import { followAside, keepAside, leaveAside, letAsideGo, presentAside } from './owedAside.ts'
@@ -21,7 +22,7 @@ export type OwedImage = {
    *  submits, drawn into aside (`drawnAside`, `owedAside.ts`). */
   kept: CanvasOnly | undefined
   display: GPUTexture | undefined
-  aside: GPUTexture | undefined
+  aside: SizedTexture | undefined
   drawnAside: boolean
   /** The held image: its last part, the selection riding in it, the size it was drawn at, and what
    *  follows its submit (`afterImage`). None while no frame holds its submit; its image waits for
@@ -121,7 +122,7 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   owed.drawnAside = false
   owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   try {
-    if (drawnAside) presentAside(rt, owed.aside!, frameTargetsAwaited(rt))
+    if (drawnAside) presentAside(rt, owed.aside!.texture, frameTargetsAwaited(rt))
     else presentOwed(rt, kept, display, part !== undefined)
   } finally {
     if (part) sendPart(rt, part, selection, owed, then)
@@ -290,7 +291,7 @@ export function dropOwed(rt: WebgpuPagesRuntime) {
   if (!owed) return
   const { part, selection } = owed
   owed.due = NaN
-  letAsideGo(owed)
+  letAsideGo(rt, owed)
   owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
   if (part === undefined) return
   rt.timing.frameEncoder = part

@@ -399,7 +399,8 @@ function collapse({ nodes, order }: ReturnType<typeof build>, opening: Opening) 
 function stackNeed(wide: WideNode[]) {
   const need = new Array<number>(wide.length).fill(0)
   for (let rank = wide.length - 1; rank >= 0; rank--) {
-    const inner = wide[rank].slots.filter((slot) => slot.kind === 'inner').length
+    let inner = 0
+    for (const slot of wide[rank].slots) if (slot.kind === 'inner') inner++
     if (inner === 0) continue
     let deepest = 0
     for (let c = wide[rank].childBase; c < wide[rank].childBase + inner; c++)
@@ -513,8 +514,10 @@ export function rayTracingTreeOf(
   if (stackNeed(wide) > stack) {
     binary = build(items, true)
     ;({ wide, triangles } = collapse(binary, 'widest'))
-    if (stackNeed(wide) > stack) ({ wide, triangles } = collapse(binary, 'shallowest'))
-    if (stackNeed(wide) > stack) return undefined
+    if (stackNeed(wide) > stack) {
+      ;({ wide, triangles } = collapse(binary, 'shallowest'))
+      if (stackNeed(wide) > stack) return undefined
+    }
   }
   const box = binary.nodes[0].box
   return {
