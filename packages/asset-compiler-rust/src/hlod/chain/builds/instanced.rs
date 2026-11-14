@@ -2,9 +2,11 @@
 //! layer's builder takes (an instanced layer's own HLOD 0 is its source meshes, the placed
 //! objects' pages, with no actor of its own), one keeping its cluster DAG (`disallowClusterDag`
 //! makes it a merged layer, which builds the fallback of each object, `options/layer.rs`), those
-//! marked `hlodInstance` in any other layer's (`HLOD_INSTANCE_MARK`) —: nothing is built of them. The actor names each one's source mesh and
-//! world matrix (`ActorRow`), a row the runtime places on that mesh's rows as a cell file's node,
-//! its own pages instanced, and draws while its cell draws the actor. Each cell's rows are one
+//! marked `hlodInstance` in any other layer's (`HLOD_INSTANCE_MARK`), every object that moves
+//! (`Instance::follow`) —: nothing is built of them. The actor names each one's source mesh and
+//! world matrix (`ActorRow`) — a moving one's core node and its pose there, as its cell row hangs —,
+//! a row the runtime places on that mesh's rows as a cell file's node, its own pages instanced, and
+//! draws while its cell draws the actor. Each cell's rows are one
 //! bundle of the binary its cell holds with its actor's root pages (`lay_rows`): they stream with
 //! the actor, never whole.
 use super::*;
@@ -15,12 +17,15 @@ use crate::HlodBuilder;
 
 /// One object standing as itself in an actor: its mesh, by its published rank, and its world
 /// matrix — an instanced skinned object's its skin frame's, with the item of the animation banks
-/// it plays (`track`).
-#[derive(Clone, Copy, Debug)]
+/// it plays (`track`); one that moves, the core node it hangs under (`parent`) and its matrix there,
+/// and whether that node's host mesh is its animation source (`source`), as its cell row says.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ActorRow {
     pub mesh: u64,
     pub matrix: Mat4,
     pub track: Option<usize>,
+    pub parent: Option<usize>,
+    pub source: bool,
 }
 
 /// Each HLOD cell's rows, by its rank in the chain: none for a cell whose actor builds every
@@ -46,7 +51,8 @@ pub(super) fn split(
 
 /// The rows of the objects `standing` of `instances`: one per object — its primitives share it —,
 /// in the order of their nodes. Each stands on its fallback mesh where it has one when the actor's
-/// layer disallows the cluster DAG (`fallback`), on its source mesh otherwise.
+/// layer disallows the cluster DAG (`fallback`), on its source mesh otherwise; one that moves hangs
+/// where its cell row does (`Follow`), under the scene root at its world matrix any other.
 pub(super) fn actor_rows(
     instances: &[Instance],
     standing: &[usize],
@@ -60,26 +66,39 @@ pub(super) fn actor_rows(
                 matrix,
                 track,
                 fallback: on,
+                follow,
                 ..
             } = instances[i];
             let mesh = on.filter(|_| fallback).unwrap_or(mesh);
-            (
-                node,
-                ActorRow {
+            let row = match follow {
+                Some(f) => ActorRow {
+                    mesh,
+                    matrix: f.local,
+                    track: f.track,
+                    parent: f.parent,
+                    source: f.source,
+                },
+                None => ActorRow {
                     mesh,
                     matrix,
                     track,
+                    parent: None,
+                    source: false,
                 },
-            )
+            };
+            (node, row)
         })
         .collect();
     by_node.into_values().collect()
 }
 
 /// Bytes a row takes in its cell's rows bundle (`lay_rows`), little-endian: its mesh's published
-/// rank and the item of the animation banks it plays (`u32::MAX` for none), as `u32`s, then its
-/// world matrix as sixteen `f64`.
-pub(crate) const ROW_BYTES: usize = 2 * 4 + 16 * 8;
+/// rank, the item of the animation banks it plays and the core node it hangs under (`u32::MAX` for
+/// none: the scene root, its matrix its world), and its flags (bit 0: that node's host mesh is its
+/// animation source), as `u32`s, then its matrix as sixteen `f64`.
+pub(crate) const ROW_BYTES: usize = 4 * 4 + 16 * 8;
+/// A row's flag: the node it hangs under is its animation source (`ActorRow::source`).
+const ROW_SOURCE: u32 = 1;
 
 /// Each cell's rows laid after the world's pages in `payload`, one bundle of no page per cell
 /// placing rows, pushed on `bundles` and held by its cell with its actor's root pages (`hlod`): an
@@ -99,7 +118,14 @@ pub(in crate::hlod::chain) fn lay_rows(
         let start = payload.len();
         payload.reserve(ROW_BYTES * placed.len());
         for row in placed {
-            for word in [index(row.mesh as usize)?, nullable(row.track)?] {
+            let flags = if row.source { ROW_SOURCE } else { 0 };
+            let words = [
+                index(row.mesh as usize)?,
+                nullable(row.track)?,
+                nullable(row.parent)?,
+                flags,
+            ];
+            for word in words {
                 payload.extend_from_slice(&word.to_le_bytes());
             }
             for value in row.matrix {

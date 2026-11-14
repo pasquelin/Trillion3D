@@ -10,8 +10,9 @@ use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
 // source), the partition lists with no node, and the rows of the layer's actors name.
 #[test]
 fn an_instanced_layer_without_a_cluster_dag_stands_its_rows_on_fallback_meshes() {
-    // A row: its mesh and its track as two words, its matrix as sixteen `f64`.
-    const ROW_BYTES: usize = 2 * 4 + 16 * 8;
+    // A row: its mesh, its track, its parent and its flags as four words, its matrix as sixteen
+    // `f64`.
+    const ROW_BYTES: usize = 4 * 4 + 16 * 8;
     let hlod = crate::Hlod::read(Some(&json!({
         "layers": [
             {"name": "hlod0", "builder": "instanced", "parent": "hlod1"},
