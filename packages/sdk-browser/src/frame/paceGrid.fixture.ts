@@ -199,7 +199,6 @@ function simOn(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl): 
   rt.run.imageRevision = 1
   Object.assign(rt.diag, { diagnosticFailure: (code: string) => void failures.push(code) })
   if (pacer) rt.views.main.scale = pacer
-  stage.presenter.submitted()
   return {
     rt,
     stage,
@@ -259,10 +258,11 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.refresh = pacer.refreshMs
   shot.sampled = sampled(s, i)
   s.shots.push(shot)
-  // Its composition: a display colour the canvas does not hold yet, put on the canvas with the
-  // frame's submit or at its slot, whose due the slot records (`presentDue`).
-  s.stage.presenter.submitted()
-  rt.gpu.composedDisplay = s.stage.image
+  // Its composition, for the display colour as the frame's own compose writes it: the display's
+  // state once submitted (`displaySubmitted`), the canvas then no longer known to hold the image
+  // before — put on the canvas with the frame's submit or at its slot, whose due the slot records
+  // (`presentDue`).
+  rt.gpu.composingDisplay = s.stage.image
   const slot = waitsForSlot(rt)
   if (slot) shot.due = rt.run.presentDue
   const encoder = device.createCommandEncoder(),
