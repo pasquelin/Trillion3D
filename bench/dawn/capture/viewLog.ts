@@ -228,11 +228,13 @@ export async function openViewLog(rig: ViewLogRig, root: string, { images }: { i
   hookTally()
   const registry = await registryOf(root)
   const { world, clock } = rig
+  // Each resource numbered as first met: a weak map has no size to count them by.
   const resources = new WeakMap<object, number>()
+  let resourcesMet = 0
   const resourceOf = (mesh: Instanced) => {
     const drawn = registry?.drawnFromIn(world, mesh as never)
     if (!drawn) return '-'
-    if (!resources.has(drawn)) resources.set(drawn, resources.size + 1)
+    if (!resources.has(drawn)) resources.set(drawn, ++resourcesMet)
     return `r${resources.get(drawn)}`
   }
   let index = 0,
