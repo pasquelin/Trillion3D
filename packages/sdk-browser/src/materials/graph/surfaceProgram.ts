@@ -56,6 +56,12 @@ const known = { resolve: [] as Uses[], blend: [] as Uses[] }
 export const isProgram = (entry: Entry | undefined): entry is SurfaceProgram =>
   !!entry && !isRefusal(entry)
 
+/** Whether `a` and `b` are one program — the same entry, or two of one text (`CompiledGraph.key`),
+ *  what a class is known by (`surfaceClasses.ts`) —, or both none: a graph built again to the same
+ *  text, an edit undone or a node wired to nothing, is the program it was. */
+export const sameProgram = (a: SurfaceProgram | undefined, b: SurfaceProgram | undefined) =>
+  a === b || a?.compiled.key === b?.compiled.key
+
 /** Which pass shades `surface`: the transparent pass for a blended surface or one that transmits
  *  (`blendedSurface`, `../table/materialSummary.ts`), the opaque resolve otherwise. */
 const kindOf = (
