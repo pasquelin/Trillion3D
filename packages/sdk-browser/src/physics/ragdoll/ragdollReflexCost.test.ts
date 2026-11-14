@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   FELLS,
+  FNV_SEED,
+  foldPoses,
   NO_REFLEXES,
   plainActiveDigest,
   shove,
