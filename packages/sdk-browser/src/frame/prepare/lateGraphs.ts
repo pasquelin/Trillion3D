@@ -17,6 +17,7 @@ import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareRasterPipelines } from './visibilitySteps.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
  * THE GRAPH OUTPUTS OF A SESSION THAT GREW. The cutouts and offsets the rasters evaluate are those of
@@ -59,16 +60,23 @@ export function followGraphRasters(rt: WebgpuPagesRuntime, device: GPUDevice, ce
   }
 }
 
-/** The records of each session's joins on their way (`wornWhileJoining`): the programs they wear
- *  stay in the set a rebuild makes before the catalogue holds them. */
-const joining = new WeakMap<WebgpuPagesRuntime, Set<readonly PageRec[]>>()
+/** A join on its way and the records it brings: one for each call, whatever its list — two joins
+ *  of one list each hold it until their own end. */
+type Join = { readonly pages: readonly PageRec[] }
+
+/** Each session's joins on their way (`wornWhileJoining`): the programs their records wear stay in
+ *  the set a rebuild makes before the catalogue holds them. */
+const joining = new WeakMap<WebgpuPagesRuntime, Set<Join>>()
+const noJoins = () => new Set<Join>()
 
 /** `pages`, a join on its way into `rt` (`../../placement/append/webgpuAppend.ts`), wear their
- *  surfaces from now on (`liveSurfaces`), until the function returned is called. */
+ *  surfaces from now on (`liveSurfaces`), until the function returned is called: that join's end
+ *  alone, another join of the same list holding them still. */
 export function wornWhileJoining(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
-  const held = joining.get(rt) ?? new Set<readonly PageRec[]>()
-  joining.set(rt, held.add(pages))
-  return () => void held.delete(pages)
+  const held = entryOf(joining, rt, noJoins),
+    join: Join = { pages }
+  held.add(join)
+  return () => void held.delete(join)
 }
 
 /** The surfaces `census` counts, and those the session's records wear — every one not let go for
@@ -77,7 +85,7 @@ export function wornWhileJoining(rt: WebgpuPagesRuntime, pages: readonly PageRec
 function liveSurfaces(rt: WebgpuPagesRuntime, census: ShadeCensus) {
   const surfaces = new Set<GraphSurface>(census.surfaces)
   for (const rec of rt.setup.allPages) if (!rec.left) surfaces.add(rec.material)
-  for (const pages of joining.get(rt) ?? []) for (const rec of pages) surfaces.add(rec.material)
+  for (const { pages } of joining.get(rt) ?? []) for (const rec of pages) surfaces.add(rec.material)
   return surfaces
 }
 
