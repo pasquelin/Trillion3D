@@ -36,6 +36,27 @@ const ASIDE_TICKS = 2
 /** The display's size, written in place for `sizedTexture`, which copies what it keeps. */
 const sized: [number, number] = [0, 0]
 
+/** A door's commands, and its copy of the display colour: textures written at the door and let go
+ *  once encoded, the module naming none between two doors; the size, the display's. */
+const ASIDE_COMMANDS: GPUCommandEncoderDescriptor = { label: 'Trillion3D owed image aside' }
+const from: { texture: GPUTexture | undefined } = { texture: undefined },
+  to: { texture: GPUTexture | undefined } = { texture: undefined },
+  extent = { width: 0, height: 0 }
+
+/** The display colour `display` copied into `aside` by `encoder`. */
+function copyDisplay(encoder: GPUCommandEncoder, display: GPUTexture, aside: GPUTexture) {
+  from.texture = display
+  to.texture = aside
+  extent.width = display.width
+  extent.height = display.height
+  encoder.copyTextureToTexture(
+    from as GPUTexelCopyTextureInfo,
+    to as GPUTexelCopyTextureInfo,
+    extent,
+  )
+  from.texture = to.texture = undefined
+}
+
 /** Whether `aside` takes an image of `display`: its size. */
 const fits = (aside: NonNullable<OwedImage['aside']>, display: GPUTexture) =>
   aside.size[0] === display.width && aside.size[1] === display.height
@@ -54,16 +75,9 @@ export function keepAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const aside = (owed.aside = sizedTexture(device, owed.aside, sized, asideSpec()))
   // Past the device's texture edge: none, the owed image put on the canvas now as ever.
   if (!aside) return false
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D owed image aside' })
+  const encoder = device.createCommandEncoder(ASIDE_COMMANDS)
   if (kept) recomposeGraded(deferred!, encoder, aside.view, kept, rt.views.active.toneDrawn)
-  else {
-    const { width, height } = display
-    encoder.copyTextureToTexture(
-      { texture: display },
-      { texture: aside.texture },
-      { width, height },
-    )
-  }
+  else copyDisplay(encoder, display, aside.texture)
   device.queue.submit([encoder.finish()])
   owed.drawnAside = true
   owed.idle = 0
