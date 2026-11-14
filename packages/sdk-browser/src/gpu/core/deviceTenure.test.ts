@@ -5,7 +5,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import { claimGpuDevice } from './deviceOwners.ts'
 import { installGpuDeviceLedger } from './deviceLedger.ts'
-import { holdDeviceTenure, oncePerSharedDevice } from './deviceTenure.ts'
+import { holdDeviceTenure, oncePerSharedDevice, oncePerSharedDeviceKey } from './deviceTenure.ts'
+import { sharedGpuDevice } from './sessionHandle.ts'
 import { clearVolumeView } from './standIns.ts'
 
 installGpuGlobals()
@@ -102,4 +103,48 @@ test('a source a stand-in destroyed at once leaves the tenure: its end destroys 
   world()
   const sources = gpu.destroyed.filter(({ label }) => label === 'source').length
   assert.deepEqual([sources, destroyedOf(gpu)], [1, 1])
+})
+
+/** A stand-in of each format, as the reflections' empty cache is. */
+const keyed = oncePerSharedDeviceKey((device, format: string) =>
+  device.createBuffer({ label: `keyed ${format}`, size: 16, usage: GPUBufferUsage.UNIFORM }),
+)
+
+// Behaviour: a stand-in of a key is made once a key in a tenure and shared across its sessions;
+// `known` answers what the tenure the device is in made, and nothing once it ended. Mutant: the
+// keyed values held by the session's handle make them again for the second session.
+test('a keyed stand-in is made once a key in a tenure; `known` answers the tenure the device is in', () => {
+  const gpu = fakeDevice()
+  const world = holdDeviceTenure(gpu.device)
+  const first = claimGpuDevice(gpu.device, deviceOwner())
+  const made = standIn(first.device),
+    a = keyed(first.device, 'a')
+  first.release()
+  const second = claimGpuDevice(gpu.device, deviceOwner())
+  assert.equal(keyed(second.device, 'a'), a, 'the same buffer for the same key')
+  assert.notEqual(keyed(second.device, 'b'), a, 'another for another key')
+  assert.equal(standIn.known(second.device), made, 'known through another session')
+  second.release()
+  world()
+  assert.equal(standIn.known(gpu.device), undefined, 'the tenure ended, nothing known')
+})
+
+/** The maker a stand-in is made on, as the stand-in saw it. */
+const seenMaker = oncePerSharedDevice((device) => ({
+  device,
+  shared: sharedGpuDevice(device),
+  sampler: device.createSampler,
+}))
+
+// Behaviour: a tenure's maker is a plain face of the device: the device behind it is the device,
+// its queue the device's, its methods the same function at each read. Mutant: a method bound at
+// each read (as a forwarding wrapper's) is another function the second time.
+test('a tenure’s maker answers the device behind it, its methods bound once', () => {
+  const gpu = fakeDevice()
+  const claim = claimGpuDevice(gpu.device, deviceOwner())
+  const seen = seenMaker(claim.device)
+  assert.equal(seen.shared, gpu.device, 'the device behind the maker')
+  assert.equal(seen.device.queue, gpu.device.queue, 'the device’s queue')
+  assert.equal(seen.device.createSampler, seen.sampler, 'the same method at each read')
+  claim.release()
 })

@@ -8,7 +8,7 @@
  */
 export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
   const made = new WeakMap<GPUDevice, T>()
-  return (device: GPUDevice) => {
+  const once = (device: GPUDevice) => {
     let value = made.get(device)
     if (value !== undefined) return value
     value = make(device)
@@ -16,6 +16,8 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
     dropFailed(made, device, value)
     return value
   }
+  /** What was made for `device`, asking nothing. */
+  return Object.assign(once, { known: (device: GPUDevice) => made.get(device) })
 }
 
 /**
