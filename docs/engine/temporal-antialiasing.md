@@ -4,8 +4,8 @@ A temporal upscaler (`taa/`): jittered image, motion derived from the visibility
 update with shading rejection, spatial anti-aliaser before the update; all compute dispatches, one
 update for every render scale. The pass runs on every frame drawn; history resets only on a camera cut:
 the camera's `temporalRevision` moved, another camera or projection, or the camera put elsewhere by
-its pose — its eye past 100 m or an axis turned past 75° since the last frame entry
-(`camera/cameraJump.ts`) —, which drops every history of the view at once.
+its pose — its eye past 100 m (across its axis for an orthographic one) or an axis turned past 75°
+since the last frame entry (`camera/cameraJump.ts`) —, which drops every history of the view at once.
 
 A still view is drawn until every history pixel holds its most samples, 16 at the display's
 resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), then held (`taaConverging`,
