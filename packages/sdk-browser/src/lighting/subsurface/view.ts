@@ -1,4 +1,4 @@
-import { shapeView } from '../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
@@ -159,19 +159,19 @@ function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): S
   }
 }
 
+/** The subsurface scattering's views: a spec is its plan's, never written again, which a view keeps. */
+const SUBSURFACE_VIEWS: ShapeMaker<SubsurfaceViewSpec, SubsurfaceView> = {
+  what: 'the subsurface scattering',
+  bytes: subsurfaceViewBytes,
+  make: makeView,
+}
+
 /**
- * The view of `spec`: `held` while it is made for the same, else made, `held` given back — made where the device's budget leaves room
- * (`ledgerAdmitted`); none where it does not, with the reason.
+ * The view of `spec`, held by `holder` (`shapeView`): the one it holds while it is made for the same — asked at each image, it makes
+ * nothing —, else made where the device's budget leaves room; none where it does not, with the reason in `holder.why`.
  */
-export function ensureSubsurfaceView(
-  held: SubsurfaceView | undefined,
+export const ensureSubsurfaceView = (
+  holder: ShapeHolder<SubsurfaceView>,
   device: GPUDevice,
   spec: SubsurfaceViewSpec,
-): { view?: SubsurfaceView; why?: string } {
-  return shapeView(held, device, {
-    same: held?.spec.key === spec.key,
-    what: 'the subsurface scattering',
-    bytes: () => subsurfaceViewBytes(spec),
-    make: (asked) => makeView(device, spec, asked),
-  })
-}
+) => shapeView(holder, device, holder.view?.spec.key === spec.key, spec, SUBSURFACE_VIEWS)

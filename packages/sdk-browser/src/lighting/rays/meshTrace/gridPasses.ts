@@ -11,7 +11,7 @@ import {
   withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { shapeView } from '../../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -179,7 +179,13 @@ interface MeshGridView {
   dispose(): void
 }
 
-const keyText = (k: MeshGridShapeKey) => `${k.cells}|${k.entries}|${k.objects}|${k.size}`
+/** Whether two keys agree. */
+const sameKey = (a: MeshGridShapeKey, b: MeshGridShapeKey) =>
+  a.cells === b.cells &&
+  a.entries === b.entries &&
+  a.objects === b.objects &&
+  a.size[0] === b.size[0] &&
+  a.size[1] === b.size[1]
 
 function sizesOf(key: MeshGridShapeKey) {
   return {
@@ -221,22 +227,30 @@ function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): Mesh
   }
 }
 
-/** The view of `key`: the one `held` while it is that, else made where the device's budget leaves room (`ledgerAdmitted`), none
- *  where it does not, and the reason: the rays then use the global field alone. */
-function ensureMeshGridView(
-  held: MeshGridView | undefined,
+/** The meshes field trace's views: a view keeps a copy of the key it is made for. */
+const MESH_GRID_VIEWS: ShapeMaker<MeshGridShapeKey, MeshGridView> = {
+  what: 'the meshes field trace',
+  bytes: (key) =>
+    Object.values(sizesOf(key)).reduce((sum, bytes) => sum + Math.max(bytes, 16), 0) +
+    (textureBytesOf({ size: [key.size[0], key.size[1]], format: MESH_GRID_STAND_IN_FORMAT }) ?? 0),
+  make: (device, key, asked) =>
+    makeView(device, { ...key, size: [key.size[0], key.size[1]] }, asked),
+}
+
+/** The view of `key`, held by `holder` (`shapeView`): the one it holds while it is that — asked at each image, it makes nothing —, else
+ *  made where the device's budget leaves room, none where it does not, and the reason: the rays then use the global field alone. */
+const ensureMeshGridView = (
+  holder: ShapeHolder<MeshGridView>,
   device: GPUDevice,
   key: MeshGridShapeKey,
-): { view?: MeshGridView; why?: string } {
-  return shapeView(held, device, {
-    same: held !== undefined && keyText(held.key) === keyText(key),
-    what: 'the meshes field trace',
-    bytes: () =>
-      Object.values(sizesOf(key)).reduce((sum, bytes) => sum + Math.max(bytes, 16), 0) +
-      (textureBytesOf({ size: [key.size[0], key.size[1]], format: MESH_GRID_STAND_IN_FORMAT }) ??
-        0),
-    make: (asked) => makeView(device, key, asked),
-  })
+) => shapeView(holder, device, !!holder.view && sameKey(holder.view.key, key), key, MESH_GRID_VIEWS)
+
+/** The key an image asks, written in place (`viewOfGrid`). */
+const asked: { cells: number; entries: number; objects: number; size: [number, number] } = {
+  cells: 0,
+  entries: 0,
+  objects: 0,
+  size: [0, 0],
 }
 
 /** The meshes' fields as the passes bind them (`meshFieldWgsl`, from `B.objects`). */
@@ -408,15 +422,12 @@ function viewOfGrid(
     held.why = 'the meshes field trace: its cells do not fit a binding'
     return undefined
   }
-  const { view, why } = ensureMeshGridView(held.view, device, {
-    cells,
-    entries: Math.max(1, gridEntryCapacity(cells, settings, binding)),
-    objects: objectCapacity(objects.count),
-    size: [widest[0], widest[1]],
-  })
-  held.view = view
-  held.why = why
-  return view
+  asked.cells = cells
+  asked.entries = Math.max(1, gridEntryCapacity(cells, settings, binding))
+  asked.objects = objectCapacity(objects.count)
+  asked.size[0] = widest[0]
+  asked.size[1] = widest[1]
+  return ensureMeshGridView(held, device, asked)
 }
 
 /**
