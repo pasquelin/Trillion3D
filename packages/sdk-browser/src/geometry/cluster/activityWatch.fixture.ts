@@ -4,36 +4,43 @@ import type { TestContext } from 'node:test'
 /** The watch's wait, 30 s: Unreal's HTTP waits. */
 const WAIT_MS = 30_000
 
-/** The watches' timers (`setTimeout` of `WAIT_MS`) in the test's hands, every other timer the
- *  platform's: `elapse` runs every timer armed so far, as their 30 s going by does, then lets what
- *  it failed settle; `armed`, those pending; `made`, every one armed; `cleared`, those a watch's
- *  end took off. */
+/** A platform wait armed, and when it runs out. */
+type Armed = { wait: AbortController; at: number }
+
+/** The clock and its platform waits (`AbortSignal.timeout`) in the test's hands: `elapse` moves
+ *  the clock 30 s on and runs out every wait due by then — one the clock armed meanwhile for a
+ *  watch that began before included, within the ms its arming rounds up —, then lets what they
+ *  failed settle; a watch waiting anew waits for the next. `made`, the ms of every wait armed.
+ *  Those left armed run out as the test ends: the clock's next test finds none of this one's. */
 export function activityWaits(t: TestContext) {
-  const armed = new Map<object, () => void>(),
-    made: object[] = [],
-    cleared: object[] = []
-  const { setTimeout: platform, clearTimeout: platformClear } = globalThis
-  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number) => {
-    if (ms !== WAIT_MS) return platform(run, ms)
-    const timer = { unref() {} }
-    armed.set(timer, run)
-    made.push(timer)
-    return timer
-  }) as never)
-  t.mock.method(globalThis, 'clearTimeout', ((timer: unknown) => {
-    if (timer && armed.delete(timer as object)) cleared.push(timer as object)
-    else platformClear(timer as never)
-  }) as never)
+  let armed: Armed[] = [],
+    ahead = 0
+  const made: number[] = []
+  const real = performance.now.bind(performance)
+  t.mock.method(performance, 'now', () => real() + ahead)
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    const wait = new AbortController()
+    armed.push({ wait, at: performance.now() + ms })
+    made.push(ms)
+    return wait.signal
+  })
+  /** The waits due by `end` run out, the others left armed. */
+  const runOut = (end = Infinity) => {
+    const due = armed.filter(({ at }) => at <= end)
+    armed = armed.filter(({ at }) => at > end)
+    for (const { wait } of due) wait.abort(new DOMException('', 'TimeoutError'))
+    return due.length
+  }
+  t.after(() => runOut())
   return {
-    armed,
     made,
-    cleared,
     elapse: async () => {
-      for (const [timer, run] of [...armed]) {
-        armed.delete(timer)
-        run()
-      }
-      await new Promise((wake) => setImmediate(wake))
+      ahead += WAIT_MS
+      let ran: number
+      do {
+        ran = runOut(performance.now() + 1)
+        await new Promise((wake) => setImmediate(wake))
+      } while (ran)
     },
   }
 }

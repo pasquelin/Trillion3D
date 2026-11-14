@@ -1,5 +1,5 @@
 import { followSignal } from '../../../../sdk-core/src/runtime/followSignal.ts'
-import { later } from '../../frame/scheduling.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /**
  * How long a request may bring nothing — no answer to it, then no byte of its body — before it is
@@ -9,22 +9,71 @@ import { later } from '../../frame/scheduling.ts'
 const HTTP_ACTIVITY_TIMEOUT_MS = 30_000
 
 /** What a request's watch follows: the answers and chunks landed, how its body fails once one is
- *  watched, and its end. */
+ *  watched, its end; and its wait in the clock's queue — when it ends, the count it began at, and
+ *  what its end does (`quiet`). */
 type Watch = {
   landed: number
   failBody: (reason: unknown) => void
   end(): void
+  due: number
+  seen: number
+  quiet(): void
 }
 
 const failsNothing = () => {}
 
 /**
+ * THE ONE CLOCK OF EVERY WATCH: the watches waiting, in the order their waits end — each is
+ * `HTTP_ACTIVITY_TIMEOUT_MS` long, so the order they began in —, and one platform wait at most,
+ * for the first (`wakeAt`, `Infinity` for none). A wait begun later never ends before it, so a
+ * watch's end leaves it be: it wakes the clock, finds the next first not due, and is armed for
+ * it. No timer is a request's, and none is the page's script timer: thirty thousand reads arm the
+ * one wait (`failures.test.ts`), and a watch ended is out of the queue, nothing left naming it.
+ */
+const waiting = new Set<Watch>()
+let wakeAt = Infinity
+
+/** The platform wait for the first watch waiting, unless one runs already — no later than its. */
+function arm() {
+  if (wakeAt < Infinity) return
+  const first = waiting.values().next().value
+  if (!first) return
+  const at = (wakeAt = first.due)
+  const timeout = AbortSignal.timeout(Math.max(0, Math.ceil(at - cpuNow())))
+  timeout.addEventListener('abort', () => wake(at), { once: true })
+}
+
+/** The wait armed for `at` over: each watch due by then, in order, ends its wait — given up, or
+ *  waiting anew behind the others where a byte came in it —, then the next first is armed for,
+ *  whatever a watch's end threw: a clock left armed for a wait over would wake no more. */
+function wake(at: number) {
+  const reached = Math.max(cpuNow(), at)
+  try {
+    for (const watch of waiting) {
+      if (watch.due > reached) break
+      watch.quiet()
+    }
+  } finally {
+    wakeAt = Infinity
+    arm()
+  }
+}
+
+/** `watch` waits anew, last in the queue: its wait ends `HTTP_ACTIVITY_TIMEOUT_MS` from now. */
+function wait(watch: Watch) {
+  watch.seen = watch.landed
+  watch.due = cpuNow() + HTTP_ACTIVITY_TIMEOUT_MS
+  waiting.add(watch)
+  arm()
+}
+
+/**
  * THE WATCH OF ONE REQUEST (`checked`): its signal follows the caller's and aborts once a whole
  * wait of `HTTP_ACTIVITY_TIMEOUT_MS` brought nothing, with a `TimeoutError` that says so — its
- * body, once watched, fails with it, whatever the fetch under it does with its signal. One timer
- * a watch, armed again as a wait ends with a byte come in it, and cleared at the watch's end — a
- * platform wait (`AbortSignal.timeout`) cannot be, and held the watch's closure 30 s past its
- * request —; a byte costs one count. A request given up fails as the network does, so the caller's retries and the
+ * body, once watched, fails with it, whatever the fetch under it does with its signal. Its waits
+ * are the clock's (`waiting`), begun again as a wait ends with a byte come in it, and its end
+ * takes it out: nothing holds the watch, its body and its request once it is over; a byte costs
+ * one count. A request given up fails as the network does, so the caller's retries and the
  * streamer's failure policy (`../streaming/failures.ts`) take it from there: a page that cannot
  * arrive is refused by name, never waited for without end, a server that answers nothing and one
  * that stops in the middle of a body alike.
@@ -32,34 +81,27 @@ const failsNothing = () => {}
 export function watchActivity(caller: AbortSignal | undefined) {
   const stop = new AbortController()
   const leave = followSignal(stop, caller)
-  // Its end clears its timer: nothing holds the watch, its body and its request once it is over.
-  let timer: ReturnType<typeof setTimeout> | undefined,
-    seen = 0
   const watch: Watch = {
-    ...{ landed: 0, failBody: failsNothing },
+    ...{ landed: 0, failBody: failsNothing, due: 0, seen: 0 },
     end() {
       watch.failBody = failsNothing
       leave()
-      clearTimeout(timer)
-      timer = undefined
+      waiting.delete(watch)
+    },
+    quiet() {
+      waiting.delete(watch)
+      if (watch.landed !== watch.seen) return wait(watch)
+      const reason = new DOMException(
+        `No byte came for ${HTTP_ACTIVITY_TIMEOUT_MS / 1000} s`,
+        'TimeoutError',
+      )
+      const fail = watch.failBody
+      watch.end()
+      stop.abort(reason)
+      fail(reason)
     },
   }
-  const wait = () => {
-    seen = watch.landed
-    timer = later(quiet, HTTP_ACTIVITY_TIMEOUT_MS)
-  }
-  const quiet = () => {
-    if (watch.landed !== seen) return wait()
-    const reason = new DOMException(
-      `No byte came for ${HTTP_ACTIVITY_TIMEOUT_MS / 1000} s`,
-      'TimeoutError',
-    )
-    const fail = watch.failBody
-    watch.end()
-    stop.abort(reason)
-    fail(reason)
-  }
-  wait()
+  wait(watch)
   return {
     signal: stop.signal,
     /** The watch is over: the request failed, or its answer is let go unread. */
