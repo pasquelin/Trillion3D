@@ -3,7 +3,6 @@
 //! arrays as the build reads them (`input.rs`), grown with every vertex a solved reduction places;
 //! and the border a cut made of the mesh (`border::cut_border`), which every group keeps.
 use super::attributes::{weld_exact, weld_refined};
-use super::border::cut_border;
 use super::clusters::{first_uses, position_key, weld_by};
 use super::DagAttributes;
 use crate::simplify;
@@ -47,13 +46,19 @@ pub(super) struct Columns {
 /// Grown with every vertex a solved reduction places (`grown::Placed`).
 pub(super) struct Welds {
     columns: Columns,
-    /// The positions of the border a cut made of the mesh (`cutting`); none until asked.
+    /// The positions of the border a cut made of the mesh (`border::cut_border`).
     cut: WordSet<[u32; 3]>,
 }
 impl Welds {
     /// The welds of the vertices `indices` name over `positions` and `attributes`, the arrays as
-    /// the build reads them.
-    pub fn of(positions: &[f32], attributes: DagAttributes, indices: &[u32]) -> Self {
+    /// the build reads them, and `cut` the positions of the border a cut made of them, kept at
+    /// every level (`border::cut_border`).
+    pub fn of(
+        positions: &[f32],
+        attributes: DagAttributes,
+        indices: &[u32],
+        cut: WordSet<[u32; 3]>,
+    ) -> Self {
         // Each vertex's first use, read by every weld below.
         let first = first_uses(positions.len() / 3, indices);
         let weld = weld_by(&first, |id| position_key(positions, id));
@@ -69,20 +74,14 @@ impl Welds {
                 weld,
                 weld_seam,
             },
-            cut: WordSet::default(),
+            cut,
         }
-    }
-    /// The welds, the border a cut made of the triangles `indices` over `positions`, each read on
-    /// its piece's box (`pieces`, none: one piece), kept at every level (`border::cut_border`).
-    pub fn cutting(mut self, positions: &[f32], (indices, pieces): (&[u32], &[u32])) -> Self {
-        self.cut = cut_border(positions, indices, pieces);
-        self
     }
     /// Canonical vertex by position, per vertex of the level.
     pub fn weld(&self) -> &[u32] {
         &self.columns.weld
     }
-    /// The positions of the border a cut made of the mesh (`cutting`).
+    /// The positions of the border a cut made of the mesh (`border::cut_border`).
     pub fn cut(&self) -> &WordSet<[u32; 3]> {
         &self.cut
     }
