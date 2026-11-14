@@ -53,8 +53,9 @@ test('under a moving body the wheel’s place of the last image is not kept at a
 })
 
 test('where the box cuts the history to an image the value shown is the wide pre-blur, the box still the narrow one', () => {
-  // As above, the wide pre-blur 0.86: the history held to the narrow box's edge, 0.7, cut to an image, then half of the wide value —
-  // 0.78 —, where the narrow one's half, 0.75, showed the grain of a quarter tile at the edges of the dark band under the body.
+  // As above, the wide pre-blur 0.86: the history held to the narrow box's edge, 0.7, cut to an image, then the wide value at the four
+  // samples it stands for (its twelve, held to half the young history's settled count) — 0.828 —, counted: four images. At the weight of
+  // one image, half of it, 0.78, and two images counted: the cut pixel restarted from one image's probes, young for eight.
   const pixel = road({
     light: 0.3,
     frames: 1,
@@ -65,9 +66,10 @@ test('where the box cuts the history to an image the value shown is the wide pre
     wide: 0.86,
   })
   assert.ok(
-    Math.abs(pixel.light[0]! - 0.78) < 0.01,
-    `half the wide value over the narrow box's edge: ${pixel.light}`,
+    Math.abs(pixel.light[0]! - 0.828) < 0.01,
+    `four fifths of the wide value over the narrow box's edge: ${pixel.light}`,
   )
+  assert.ok(Math.abs(pixel.frames - 4) < 0.34, `its four samples counted: ${pixel.frames}`)
   const [box, wide] = pixel.asked
   assert.deepEqual(
     [box!.radius, box!.taps, pixel.asked.length],
@@ -163,9 +165,11 @@ test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth,
   // 0.35 with its images, crept up by an eleventh of the way an image: the dark speckle round the contact.
   const left = contact(0.35, 0.6)
   assert.ok(Math.abs(left.occlusion - 0.6) < 0.04, `the road's occlusion now: ${left.occlusion}`)
+  // Its images cut by how far it lay outside, under two, it restarts from the wide pre-blur (here the box's own) at the four samples that
+  // holds, and counts them.
   assert.ok(
-    left.occlusionFrames < 1,
-    `its images cut by how far it lay outside: ${left.occlusionFrames}`,
+    Math.abs(left.occlusionFrames - 4) < 0.34,
+    `cut, then restarted at the wide pre-blur's four samples: ${left.occlusionFrames}`,
   )
   const agreed = contact(0.6, 0.61)
   assert.equal(agreed.occlusionFrames, LONGEST, 'a history the box holds keeps its images')
@@ -187,12 +191,17 @@ test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth,
 })
 
 test('where the box cuts the occlusion’s history to an image its value shown is the wide pre-blur; the light’s, uncut, keeps the box’s', () => {
-  // The history held to the box's edge, 0.5375, cut to an image, then half of the wide occlusion 0.66: 0.59875, where the box's half,
-  // 0.56875, showed the grain of a quarter tile.
+  // The history held to the box's edge, 0.5375, cut to an image, then the wide occlusion 0.66 at the four samples it stands for: 0.6355,
+  // four images counted — where the box's half, 0.56875, showed the grain of a quarter tile, and the wide one's half, 0.59875, restarted
+  // the occlusion from one image's rays, young for eight.
   const pixel = contact(0.35, 0.6, 0.66)
   assert.ok(
-    Math.abs(pixel.occlusion - 0.59875) < 3e-3,
-    `half the wide occlusion over the box's edge: ${pixel.occlusion}`,
+    Math.abs(pixel.occlusion - 0.6355) < 3e-3,
+    `four fifths of the wide occlusion over the box's edge: ${pixel.occlusion}`,
+  )
+  assert.ok(
+    Math.abs(pixel.occlusionFrames - 4) < 0.34,
+    `its four samples counted: ${pixel.occlusionFrames}`,
   )
   assert.equal(
     pixel.frames,
