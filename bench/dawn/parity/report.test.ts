@@ -70,7 +70,7 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
     group: 't1a',
     motion: 'carPass',
     description: 'a car passes',
-    timing: judgeTiming(timing(20), timing(40)),
+    timing: judgeTiming(timing(20), { sg4: timing(55), sg3: timing(40) }),
     smear: judgeLower(2, 2, TOLERANCES.levels),
     views: {
       final: {
@@ -91,4 +91,20 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
   assert.match(text, /- notaa \(ran: ours true, reference false\): not run on both/)
   assert.match(text, /!\[home_carPass final\]\(pictures\/a\.png\)/)
   assert.match(text, /taa 1\.00 \/ 1\.00/)
+  assert.match(text, /against the reference's fastest level, sg3 \(its levels, ms mean: sg4 55\.00, sg3 40\.00\)/)
+})
+
+test('the frame time is judged against the reference’s faster level, its p95 that level’s; none timed, no verdict', () => {
+  const timing = (mean: number, p95: number) => ({
+    gpuMs: { mean, median: mean, p95 },
+    families: {},
+    images: 100,
+  })
+  const judged = judgeTiming(timing(30, 50), { sg3: timing(28, 60), sg4: timing(35, 40) })
+  assert.equal(judged.referenceQuality, 'sg3')
+  assert.deepEqual([judged.mean.reference, judged.p95.reference], [28, 60])
+  assert.deepEqual(judged.referenceLevels, { sg3: 28, sg4: 35 })
+  assert.equal(judged.p95.verdict, 'better')
+  const none = judgeTiming(timing(30, 50), { sg4: { gpuMs: null, families: {}, images: null } })
+  assert.deepEqual([none.reference, none.referenceQuality, none.mean.verdict], [null, null, null])
 })

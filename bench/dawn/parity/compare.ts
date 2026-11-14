@@ -4,7 +4,7 @@
 // and view; `matrix.json` and `matrix.md` under `--out`, the side-by-side pictures beside them.
 // A cell or view a run did not reach is said, never left out.
 //   node bench/dawn/parity/compare.ts --paths <parity-paths.json> --root <digest root> --out <folder>
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { decodePng, encodePng } from '../../../packages/sdk-node/src/image/png.mts'
@@ -12,7 +12,7 @@ import { frameTag, readMatrix, type MatrixCell } from './cells.ts'
 import type { CellMetrics } from './metrics.ts'
 import { sideBySide } from './regions.ts'
 import { judgeTiming, judgeView, reportMarkdown, smear, type CellReport } from './report.ts'
-import type { CellTiming } from './timing.ts'
+import { levelOfFile, type CellTiming } from './timing.ts'
 import { judgeLower, TOLERANCES } from './verdict.ts'
 
 type Engine = 'ours' | 'reference'
@@ -37,15 +37,23 @@ function readDigest(root: string, engine: Engine, view: string, group: string): 
   return digestsRead.get(folder)!
 }
 
-/** The timing run's cells of one engine for `group`, `null` where none ran. */
-function readTiming(
-  root: string,
-  engine: Engine,
-  group: string,
-): Record<string, CellTiming> | null {
-  const file = join(root, engine, 'timing', `${group}.json`)
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).cells : null
+/** The timing runs' cells of one engine for `group`, by quality level (`timingFile`): ours one, the
+ *  reference one a level it was timed at; empty where none ran. */
+function readTiming(root: string, engine: Engine, group: string) {
+  const folder = join(root, engine, 'timing')
+  const levels: Record<string, Record<string, CellTiming>> = {}
+  for (const file of existsSync(folder) ? readdirSync(folder) : []) {
+    const level = levelOfFile(group, file)
+    if (level !== null) levels[level] = JSON.parse(readFileSync(join(folder, file), 'utf8')).cells
+  }
+  return levels
 }
+
+/** One cell's timings at each level that holds it. */
+const cellLevels = (levels: Record<string, Record<string, CellTiming>>, name: string) =>
+  Object.fromEntries(
+    Object.entries(levels).flatMap(([level, cells]) => (cells[name] ? [[level, cells[name]]] : [])),
+  )
 
 const picture = (digest: Digest, file: string) => decodePng(readFileSync(join(digest.folder, file)))
 
@@ -119,7 +127,10 @@ function main() {
         group,
         motion: cell.matrix.motion,
         description: cell.description,
-        timing: judgeTiming(timing.ours?.[name] ?? null, timing.reference?.[name] ?? null),
+        timing: judgeTiming(
+          Object.values(cellLevels(timing.ours, name))[0] ?? null,
+          cellLevels(timing.reference, name),
+        ),
         smear: judgeLower(
           engineSmear(cell, final.ours, noTaa.ours),
           engineSmear(cell, final.reference, noTaa.reference),

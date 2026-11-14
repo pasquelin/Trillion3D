@@ -98,3 +98,19 @@ export function referenceTiming(file: string): Record<string, CellTiming> {
   }
   return cells
 }
+
+/** The quality level a reference run was timed at, as its per-cell file names it (`scalability`: 3
+ *  Epic, 4 Cinematic): `sg<n>`, empty where the run named none. */
+export const timingLevel = (scalability: unknown) =>
+  Number.isInteger(scalability) ? `sg${scalability}` : ''
+
+/** The file a timing run of `group` at `level` is kept in: one a level, so a group timed at Epic and
+ *  at Cinematic keeps both. */
+export const timingFile = (group: string, level: string) =>
+  `${group}${level ? `-${level}` : ''}.json`
+
+/** The level of a timing file of `group` (`timingFile`), `null` for a file of another group. */
+export function levelOfFile(group: string, file: string): string | null {
+  const match = new RegExp(`^${group.replace(/\W/g, '\\$&')}(?:-(sg\\d+))?\\.json$`).exec(file)
+  return match ? (match[1] ?? '') : null
+}

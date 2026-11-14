@@ -24,7 +24,7 @@ import {
 } from './cells.ts'
 import { cellMetrics } from './metrics.ts'
 import { around, cut, shrink, type Share } from './regions.ts'
-import { oursTiming, referenceTiming } from './timing.ts'
+import { oursTiming, referenceTiming, timingFile, timingLevel } from './timing.ts'
 
 /** How many times smaller the preview and the thumbnail are than a capture, each way. */
 const PREVIEW_FACTOR = 8
@@ -103,17 +103,15 @@ function main() {
   const matrix = readMatrix(paths)
   if (view === 'timing') {
     const file = engine === 'reference' && !run.endsWith('.json') ? join(run, 'cells.json') : run
-    const group =
-      engine === 'ours' ? oursGroup(file) : (JSON.parse(readFileSync(file, 'utf8')).map as string)
+    const json = engine === 'reference' ? JSON.parse(readFileSync(file, 'utf8')) : null
+    const group = engine === 'ours' ? oursGroup(file) : (json.map as string)
+    // The reference is timed at each quality level (Epic and Cinematic), one file a level.
+    const level = engine === 'ours' ? '' : timingLevel(json.scalability)
     const cells = engine === 'ours' ? oursTiming(file) : referenceTiming(file)
+    const target = join(out, engine, 'timing', timingFile(group, level))
     mkdirSync(join(out, engine, 'timing'), { recursive: true })
-    writeFileSync(
-      join(out, engine, 'timing', `${group}.json`),
-      JSON.stringify({ engine, group, run, cells }, null, 1),
-    )
-    console.log(
-      `timing of ${Object.keys(cells).length} cells: ${join(out, engine, 'timing', `${group}.json`)}`,
-    )
+    writeFileSync(target, JSON.stringify({ engine, group, level, run, cells }, null, 1))
+    console.log(`timing of ${Object.keys(cells).length} cells: ${target}`)
     return
   }
   if (!matrix.views[view])
