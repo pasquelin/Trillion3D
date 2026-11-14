@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { createSessionFrame } from './sessionFrame.ts'
 import type { SessionParts } from './sessionParts.ts'
+import { createStepHooks } from '../step/stepHooks.ts'
 
 /** A session's parts as a frame reads them, idle, its tiles' updates heard. */
 function idleParts(streamed: number[][]) {
@@ -20,7 +21,10 @@ function idleParts(streamed: number[][]) {
     ragdolls: null,
     pushes: { write() {} },
     character: { flush() {} },
+    vehicles: { flush() {} },
     bodies: { left: [] },
+    // No page hook held: the frame sends its steps at once and the page reads the newest tick.
+    ...{ hooks: createStepHooks(), reads: { follow() {}, reach() {} } },
   } as unknown as SessionParts
 }
 

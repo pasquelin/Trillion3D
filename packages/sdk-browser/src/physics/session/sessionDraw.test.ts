@@ -9,6 +9,7 @@ import { idleTick } from '../worker.fixture.ts'
 import { createSessionFrame } from './sessionFrame.ts'
 import { createSessionState } from './sessionLink.ts'
 import type { SessionParts } from './sessionParts.ts'
+import { createStepHooks } from '../step/stepHooks.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
 
 /** A session's parts as a frame reads them, its clock at `drawn`, each draw of its bodies, wheels
@@ -27,7 +28,13 @@ function countedParts(drawn: { step: number; owed: number }, draws: string[]) {
     pushes: { write() {} },
     character: { flush() {} },
     bodies: { left: [] },
-    ...{ poses: counted('bodies'), vehicles: counted('wheels'), soft: counted('soft') },
+    // No page hook held: the frame sends its steps at once and the page reads the newest tick.
+    ...{ hooks: createStepHooks(), reads: { follow() {}, reach() {} } },
+    ...{
+      poses: counted('bodies'),
+      vehicles: { ...counted('wheels'), flush() {} },
+      soft: counted('soft'),
+    },
   } as unknown as SessionParts
 }
 
