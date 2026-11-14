@@ -26,9 +26,12 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
     '6a8b0f318a0a91e68568c594c4f445c10a5a173081dae69681e722ffa06a8dbb',
     'the camera’s cut',
   )
+  // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
+  // weighs only while it deforms (`VSM_RENDER_CAND_TIGHT`, `VSM_RENDER_CAND_DEFORMING`), the box read
+  // in the placements' words (`ROOT_SECTION.posedLoX`…); develop's side left this text as it was.
   assert.equal(
     textsDigest([vsmRenderCandidatesWgsl()]),
-    '4bbcc981311eb1e92399311c7396025da852029bf28db83b0c575e5b35d03684',
+    '4090a0eb7fa9501d71c3bca10ba2fca63cbdda985fed8d579ee29871648e945a',
     'the casters’ candidates',
   )
   assert.equal(
