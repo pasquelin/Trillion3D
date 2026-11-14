@@ -146,13 +146,53 @@ bool readLimits(RagdollPartState &state, const uint32_t *l, const uint32_t *soft
   return state.softMargin > 0;
 }
 
+/// How far a part's turning may share in what its joints and its contacts correct: its inertia is
+/// raised about each of its principal axes until an error across an arm along another of them is
+/// put right no more than `CONDITION_RATIO` times as much by turning it as by moving it — less for
+/// a part whose reach is under `CONDITION_REACH`, m —, a part of `CONDITION_LARGEST` kg·m² or more
+/// left as it is. A light, thin part — a hand on a wrist that bears the body, a forearm wedged under
+/// it — otherwise gives a joint's error to its own spin, and its joint stands past its limit or off
+/// its place under a load at rest. Inertia conditioning, at the defaults a physics engine runs its
+/// bodies with: a sphere and a cube are left as they are.
+constexpr float CONDITION_RATIO = 2.5f, CONDITION_REACH = 0.2f, CONDITION_LARGEST = 1.0f;
+
+/// How far part `i` of `settings` reaches from its centre of mass along each of its principal axes
+/// `axes`, m: half its capsule's bounds, and the joint to its parent and each of its children's on
+/// it — the arms its constraints act at.
+Vec3 armsOf(const RagdollSettings &settings, size_t i, Mat44Arg axes) {
+  const RagdollSettings::Part &part = settings.mParts[i];
+  Mat44 into = axes.Transposed3x3();
+  Vec3 centre = part.GetShape()->GetCenterOfMass();
+  Vec3 arms = 0.5f * part.GetShape()->GetLocalBounds().Transformed(into * Mat44::sTranslation(-centre)).GetSize();
+  auto reach = [&](const TwoBodyConstraintSettings &joint, bool own) {
+    const auto &swing = static_cast<const SwingTwistConstraintSettings &>(joint);
+    arms = Vec3::sMax(arms, into.Multiply3x3(Vec3(own ? swing.mPosition2 : swing.mPosition1)).Abs());
+  };
+  if (part.mToParent) reach(*part.mToParent, true);
+  for (size_t c = i + 1; c < settings.mParts.size(); ++c)
+    if (size_t(settings.mSkeleton->GetJoint(int(c)).mParentJointIndex) == i) reach(*settings.mParts[c].mToParent, false);
+  return arms;
+}
+
+/// The principal `moments` of a part of `mass` reaching `arms` (`armsOf`), conditioned
+/// (`CONDITION_RATIO`): each at least the mass times the longest arm across it squared, over the
+/// ratio.
+Vec3 conditioned(Vec3 moments, float mass, Vec3 arms) {
+  if (moments.ReduceMax() >= CONDITION_LARGEST) return moments;
+  float ratio = CONDITION_RATIO * std::min(1.0f, arms.ReduceMax() / CONDITION_REACH);
+  Vec3 square = arms * arms;
+  for (uint j = 0; j < 3; ++j)
+    moments.SetComponent(j, std::max(moments[j], mass * std::max(square[(j + 1) % 3], square[(j + 2) % 3]) / ratio));
+  return moments;
+}
+
 /// Each part of `settings` given the mass its RAGDOLL gives — its asset's, held by the page within
 /// a ratio of its parent's along its chain (`partMasses`, `MASS_RATIO`), where Jolt's own evening
 /// holds every part within 0.8 and 1.2 of its parent's — and the inertia its capsule has at that
-/// mass, a parent's then raised to the sum of its children's about each of its axes, never past
-/// twice its own: the second half of `RagdollSettings::Stabilize` (Strunk, "Stop my Constraints
-/// from Blowing Up!", slide 34), which changes no mass. Its parts in order, each after its parent;
-/// false for an inertia with no principal axes.
+/// mass, conditioned (`conditioned`), a parent's then raised to the sum of its children's about
+/// each of its axes, never past twice its own: the second half of `RagdollSettings::Stabilize`
+/// (Strunk, "Stop my Constraints from Blowing Up!", slide 34). Neither changes a mass. Its parts in
+/// order, each after its parent, their joints set; false for an inertia with no principal axes.
 bool stiffen(RagdollSettings &settings) {
   size_t count = settings.mParts.size();
   std::vector<Mat44> axes(count);
@@ -163,13 +203,14 @@ bool stiffen(RagdollSettings &settings) {
     part.mMassPropertiesOverride = part.GetMassProperties();
     part.mOverrideMassProperties = EOverrideMassProperties::MassAndInertiaProvided;
     if (!part.mMassPropertiesOverride.DecomposePrincipalMomentsOfInertia(axes[i], moments[i])) return false;
+    moments[i] = conditioned(moments[i], part.mMassPropertiesOverride.mMass, armsOf(settings, i, axes[i]));
   }
   // From the leaves up: a part's sum holds all that hangs from it.
   for (size_t i = count; i-- > 1;)
-    children[size_t(settings.mSkeleton->GetJoint(int(i)).mParentJointIndex)] += moments[i][0] + children[i];
+    children[size_t(settings.mSkeleton->GetJoint(int(i)).mParentJointIndex)] += moments[i].ReduceMax() + children[i];
   for (size_t i = 0; i < count; ++i) {
-    if (children[i] == 0) continue;
-    moments[i] = Vec3::sMax(moments[i], Vec3::sReplicate(std::min(2 * moments[i][0], children[i])));
+    if (children[i] > 0)
+      moments[i] = Vec3::sMax(moments[i], Vec3::sReplicate(std::min(2 * moments[i].ReduceMax(), children[i])));
     settings.mParts[i].mMassPropertiesOverride.mInertia = axes[i] * Mat44::sScale(moments[i]) * axes[i].Inversed3x3();
   }
   return true;
