@@ -90,6 +90,9 @@ export function createWebgpuPagesLayout(
      *  at — the ranks name other roots then. A row re-seated moves `rootIndex` alone: its rank
      *  names the same root. */
     ranksEpoch: 0,
+    /** The roots let go for good (`ClusterRoot.left`) that still hold their ranks: a compaction lets
+     *  them go (`../../placement/growth/grownCutStart.ts`, `compactionDue`). */
+    rootsLeft: 0,
     /** The roots the views may not draw, kept where a root is shown, hidden or marked (`hiddenFromViews`). */
     viewHidden: createViewHidden(),
     packedPages,
