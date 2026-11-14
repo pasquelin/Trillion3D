@@ -58,24 +58,34 @@ export const tilesOf = (bounds: VolumeBounds, settings: Pick<DfshSettings, 'tile
 const origin = new Float64Array(3)
 
 /** `origin` moved along `axis` back to the grid fixed in the world: the centre's place along the axis in the world (the eye is metres),
- *  in the space's width `scale`, snapped to `step`. */
-function snapAlong(axis: ArrayLike<number>, b: VolumeBounds, eye: ArrayLike<number>, step: number) {
+ *  in the space's width `scale`, snapped to the step of a map of `snapTexels` across. Handed the bounds and the texels, never a
+ *  number worked out of them: an argument that is no small integer is boxed at a call the optimiser leaves in place. */
+function snapAlong(
+  axis: ArrayLike<number>,
+  b: VolumeBounds,
+  eye: ArrayLike<number>,
+  snapTexels: number,
+) {
   const scale = b.roundedRadius
+  const step = (2 * DFSH_SNAP_STEP_TEXELS) / snapTexels
   let along = 0
   for (let k = 0; k < 3; k++) along += axis[k] * (eye[k] * CM + b.centre[k])
   const snap = (along / scale) % step
   for (let k = 0; k < 3; k++) origin[k] -= snap * scale * axis[k]
 }
 
-/** Row `r` of the shadow space's matrix: across `axis` over `width`, from `origin`, `range` short of it along the light (row 2). */
+/** Row `r` of the shadow space's matrix: across `axis` over the width of `b`'s space, from `origin`; along the light (row 2), over
+ *  twice its `range`, from `range` short of it (`putToShadow`). Handed the bounds, as `snapAlong` is. */
 function putAxis(
   out: Float32Array,
   at: number,
   r: number,
   axis: ArrayLike<number>,
-  width: number,
-  range: number,
+  b: VolumeBounds,
 ) {
+  const scale = b.roundedRadius
+  const range = r === 2 ? Math.max(scale, DFSH_MIN_DEPTH_RANGE) : 0
+  const width = r === 2 ? 2 * range : scale
   for (let c = 0; c < 3; c++) out[at + c * 4 + r] = axis[c] / width
   const shift = axis[0] * origin[0] + axis[1] * origin[1] + axis[2] * origin[2]
   out[at + 12 + r] = (range - shift) / width
@@ -89,15 +99,12 @@ function putToShadow(
   eye: ArrayLike<number>,
   snapTexels: number,
 ) {
-  const scale = b.roundedRadius
-  const range = Math.max(scale, DFSH_MIN_DEPTH_RANGE)
-  const step = (2 * DFSH_SNAP_STEP_TEXELS) / snapTexels
   for (let k = 0; k < 3; k++) origin[k] = b.centre[k]
-  snapAlong(b.right, b, eye, step)
-  snapAlong(b.up, b, eye, step)
-  putAxis(out, at, 0, b.right, scale, 0)
-  putAxis(out, at, 1, b.up, scale, 0)
-  putAxis(out, at, 2, toLight, 2 * range, range)
+  snapAlong(b.right, b, eye, snapTexels)
+  snapAlong(b.up, b, eye, snapTexels)
+  putAxis(out, at, 0, b.right, b)
+  putAxis(out, at, 1, b.up, b)
+  putAxis(out, at, 2, toLight, b)
   out[at + 15] = 1
 }
 
@@ -126,16 +133,18 @@ export function writeDfshParams(
   for (let k = 0; k < 3; k++) {
     writeSplitDouble(floats, base + at.eyeHigh + k, base + at.eyeLow + k, eye[k] * CM)
   }
-  putVec4(floats, base + at.light, toLight[0], toLight[1], toLight[2], 0)
+  // A word that is no small integer is written where it is worked out, never handed to a call that would box it (`snapAlong`).
+  const light = base + at.light
+  for (let k = 0; k < 3; k++) floats[light + k] = toLight[k]
+  floats[light + 3] = 0
   putVec4(floats, base + at.trace, 0, 0, DFSH_STEPS[clamp(Math.trunc(settings.quality), 1, 3)], 0)
-  putVec4(floats, base + at.range, 0, 0, settings.twoSidedBias, 0)
+  putVec4(floats, base + at.range, 0, 0, 0, 0)
+  floats[base + at.range + 2] = settings.twoSidedBias
   const side = tilesOf(bounds, settings)
-  putVec4(
-    floats,
-    base + at.expand,
-    (1.414 * bounds.radius) / side,
-    DFSH_MAX_CONE_RADIUS * largestAxisScale(floats, base + at.toShadow),
-  )
+  const expand = base + at.expand
+  putVec4(floats, expand, 0, 0, 0, 0)
+  floats[expand] = (1.414 * bounds.radius) / side
+  floats[expand + 1] = DFSH_MAX_CONE_RADIUS * largestAxisScale(floats, base + at.toShadow)
   putVec4(words, base + at.lists, 0, 0, 0, 0)
   const room = settings.perTile * side * side
   putVec4(words, base + at.tiles, side, room, scene.objects, settings.perTile)

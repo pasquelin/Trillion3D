@@ -81,8 +81,9 @@ interface ListStore extends HeldAllocation {
   readonly entries: number
 }
 
-/** A sun of the cards' volume, its record written in place at each image (`listSuns`). */
-type HeldSun = { toLight: [number, number, number]; bounds: VolumeBounds }
+/** A sun of the cards' volume, its record written in place at each image (`listSuns`), its bounds made again only once its direction
+ *  or the volume's `reach` moved. */
+type HeldSun = { toLight: [number, number, number]; bounds: VolumeBounds; reach: number }
 
 /** What the host holds of the suns' lists between images: what an image writes in place, so that it makes nothing. */
 export interface MeshShadowState {
@@ -104,6 +105,7 @@ export const createMeshShadowState = (): MeshShadowState => ({
   suns: Array.from({ length: DFSH_MAX_LIGHTS }, () => ({
     toLight: [0, 0, 0],
     bounds: createVolumeBounds(),
+    reach: -1,
   })),
   sides: new Array<number>(DFSH_MAX_LIGHTS).fill(0),
   shape: { objects: 0, tiles: 0, perTile: 0 },
@@ -133,8 +135,12 @@ const castingSun = (projected: VsmLightAllocation) => {
 /** The centre of the cards' volume, from the eye. */
 const EYE_CENTRE = [0, 0, 0] as const
 
+/** The unit direction toward a sun, worked before it is compared with the held one (`listSuns`). */
+const toward: [number, number, number] = [0, 0, 0]
+
 /** The frame's suns that cast a shadow, the first `DFSH_MAX_LIGHTS`, written into `suns`: the unit
- *  direction toward each and the bounds of the cube `reach` centimetres round the eye; how many. */
+ *  direction toward each and the bounds of the cube `reach` centimetres round the eye, made again
+ *  only once the sun or the reach moved; how many. */
 function listSuns(rt: WebgpuPagesRuntime, reach: number, suns: readonly HeldSun[]) {
   const projected = rt.lights.vsm?.plan?.projected
   if (!projected) return 0
@@ -143,8 +149,20 @@ function listSuns(rt: WebgpuPagesRuntime, reach: number, suns: readonly HeldSun[
     const sun = castingSun(projected[k])
     if (!sun) continue
     const held = suns[count++]
-    scaleVector3(normalizeVector3OrZero(held.toLight, sun.direction, SUN_DIRECTION_SQ), -1)
-    boxBounds(EYE_CENTRE, reach / CM, held.toLight, held.bounds)
+    scaleVector3(normalizeVector3OrZero(toward, sun.direction, SUN_DIRECTION_SQ), -1)
+    const { toLight } = held
+    if (
+      held.reach === reach &&
+      toLight[0] === toward[0] &&
+      toLight[1] === toward[1] &&
+      toLight[2] === toward[2]
+    )
+      continue
+    toLight[0] = toward[0]
+    toLight[1] = toward[1]
+    toLight[2] = toward[2]
+    held.reach = reach
+    boxBounds(EYE_CENTRE, reach / CM, toLight, held.bounds)
   }
   return count
 }
@@ -191,7 +209,14 @@ const blockWords = new Uint32Array(blocks.buffer)
 function ensureStore(state: MeshShadowState, device: GPUDevice, side: number, entries: number) {
   const held = state.store
   if (held && held.tiles === side * side && held.entries === entries) return held
-  const tiles = side * side
+  return makeStore(state, device, side * side, entries)
+}
+
+/** The store of `tiles` tiles and `entries` list entries a sun made where the device and its budget admit it (`ensureStore`). A
+ *  function of its own: the closure that makes the store reads the sizes, which would put them in a context `ensureStore` made at
+ *  every call, the held store's too. */
+function makeStore(state: MeshShadowState, device: GPUDevice, tiles: number, entries: number) {
+  const held = state.store
   const sizes = {
     params: DFSH_PARAMS_BYTES * DFSH_MAX_LIGHTS,
     lists: listRegions(tiles, entries).words * 4,
@@ -226,7 +251,7 @@ function ensureStore(state: MeshShadowState, device: GPUDevice, side: number, en
   return value
 }
 
-type SunStore = NonNullable<ReturnType<typeof ensureStore>>
+type SunStore = NonNullable<ReturnType<typeof makeStore>>
 type SunView = NonNullable<ReturnType<typeof ensureDfshView>>
 
 /** The lists' sizes of an image, a sun's entries and tiles, written again at each image. */
