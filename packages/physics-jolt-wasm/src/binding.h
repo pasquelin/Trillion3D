@@ -301,6 +301,10 @@ bool ragdollPaused(uint32_t index);
 /// A body left the world: no ragdoll grips it, aims with it or carries it any more
 /// (`ragdollTargets.cpp`).
 void forgetBody(JPH::BodyID body);
+/// `ground` left the world for good: each ragdoll a planted sole of which stood on it is roused
+/// (`rouseRig`), asleep on its feet or not — it feels its ground go, falls or hangs, and what it
+/// grips bears its weight as it tires (`ragdollTargets.cpp`).
+void rouseStanding(JPH::BodyID ground);
 /// A body a ragdoll's hand grips was put elsewhere at once: each ragdoll gripping it runs its
 /// controller before the next step, at rest or not, which opens a grip whose ends parted
 /// (`ragdollGrab.cpp` holdGrip) rather than have its joint yank them together.

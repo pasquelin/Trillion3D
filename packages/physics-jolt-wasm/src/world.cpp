@@ -102,11 +102,15 @@ void removeBody(uint32_t index, bool wakes) {
   // A static body gone changes what stands still (`World::staticEpoch`).
   if (bodies.GetMotionType(id) == EMotionType::Static) ++instance.staticEpoch;
   // Gone for good (`wakes`), what rested on it asleep stands on nothing: woken, where Jolt wakes
-  // none of itself (`wakeAbout`). One that only leaves the simulation wakes nothing, for its return.
+  // none of itself (`wakeAbout`) — and a ragdoll planted on it, whose holds may bear it a touch
+  // over it, past what its bounds reach (`rouseStanding`). One that only leaves the simulation
+  // wakes nothing, for its return.
   AABox about = bodies.GetTransformedShape(id).GetWorldSpaceBounds();
   bodies.RemoveBody(id);
   bodies.DestroyBody(id);
-  if (wakes) wakeAbout(about);
+  if (!wakes) return;
+  wakeAbout(about);
+  rouseStanding(id);
 }
 
 void wakeAbout(AABox about) {

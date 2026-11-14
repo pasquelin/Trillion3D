@@ -239,6 +239,18 @@ void poseTargets(Rig &rig, float dt, Pose pose) {
   t.settled = settled;
 }
 
+void rouseStanding(BodyID ground) {
+  for (Rig &rig : allRigs()) {
+    // One the level of detail paused waits as it is (`ragdollPaused`).
+    if (!rig.ragdoll || rig.mode == RAGDOLL_ASLEEP) continue;
+    for (const Leg &leg : rig.reflexes.legs)
+      if (leg.planted && leg.ground.body == ground) {
+        rouseRig(rig);
+        break;
+      }
+  }
+}
+
 void forgetBody(BodyID body) {
   if (!watching) return;
   for (Rig &rig : allRigs()) {
