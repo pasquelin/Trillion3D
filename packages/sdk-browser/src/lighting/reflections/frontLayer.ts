@@ -144,7 +144,7 @@ type FrontHeld = {
  * The front layer as the buffer of an opaque surface is laid out, for the passes that light a surface: the base colour and metalness (layer 0) and the normal and roughness
  * (layer 1) of the layer, its flags, the base the front pass wrote and the rest copied after it (`FrontLayer.surfaceFrom`).
  */
-export interface FrontSurface {
+interface FrontSurface {
   readonly colours: GPUTexture
   readonly words: GPUTexture
   readonly coloursView: GPUTextureView
@@ -395,8 +395,9 @@ export function createFrontLayer(
       /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
        *  before any. */
       surfaced: 0,
-      /** The layer as a surface buffer's layers, once a pass wrote it. */
-      get surface() {
+      /** The layer as a surface buffer's layers, once a pass wrote it: the views the lighting reads. */
+      get surface():
+        { readonly coloursView: GPUTextureView; readonly wordsView: GPUTextureView } | undefined {
         return held.surface
       },
       /** The tiles the layer lights, once a pass of `outputs` 3 made them. */
@@ -412,15 +413,8 @@ export function createFrontLayer(
   )
 }
 
-/** The stamps a front layer keeps of the images that drew it (`createFrontLayer`). */
-export interface FrontStamps {
-  drawn: number
-  reflected: number
-  surfaced: number
-}
-
 /** A front layer's passes over what it holds (`held`) at the view's `size`, through its
- *  `targets`, stamping the layer they are called on (`FrontStamps`). */
+ *  `targets`, stamping the layer they are called on (`drawn`, `reflected`, `surfaced`). */
 function frontPasses(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -434,7 +428,7 @@ function frontPasses(
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
      *  (`basePass`). */
     begin(
-      this: FrontStamps,
+      this: { drawn: number; reflected: number },
       stamp: number,
       front: GPUTextureView,
       outputs: FrontOutputs,
@@ -452,12 +446,11 @@ function frontPasses(
       return targets.basePass
     },
     /** The layer as a surface buffer's layers (`FrontSurface`), after a pass of `outputs` 3: its normals and flags copied next to the base colour the pass wrote. */
-    surfaceFrom(this: FrontStamps, encoder: GPUCommandEncoder): FrontSurface | undefined {
+    surfaceFrom(this: { drawn: number; surfaced: number }, encoder: GPUCommandEncoder) {
       const { surface } = held
-      if (!surface) return undefined
+      if (!surface) return
       this.surfaced = this.drawn
       copyIntoSurface(encoder, held, surface)
-      return surface
     },
     /** The anisotropic and clear-coat lobes of the layer, the target the lit pixel's statements read. */
     get lobesView() {
