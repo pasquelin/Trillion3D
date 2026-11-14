@@ -1,4 +1,5 @@
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import { createSpanAllocator } from '../../../../../math/src/sequence/spanAllocator.ts'
 import type { GeometryBlock } from '../../rows/page/pageRowMaterial.ts'
 import {
   BUFFERS,
@@ -54,7 +55,7 @@ export function createVertexPool(
   const stores = createPoolStores(device, floats)
   const p: Pool = {
     ...{ device, coloured, secondUv, tailFloats, grown, blocks },
-    ...{ used: 0, free: [], size, floats, stores },
+    ...{ spans: createSpanAllocator(), size, floats, stores },
   }
   return joined({
     /** The positions, then the deformation block. */

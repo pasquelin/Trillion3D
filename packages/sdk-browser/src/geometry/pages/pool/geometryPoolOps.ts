@@ -65,13 +65,13 @@ function remake(p: Pool, size: number, tail: number, carried: Carried = p) {
   return true
 }
 
-/** Makes the room for `need` more vertices in place when the pool is short (`remake`), the owners
- *  told. False when the device refuses the size — the caller then opens the session, as it did
- *  before (#1293). */
-function ensure(p: Pool, need: number) {
-  const { used, size } = p
-  if (used + need <= size) return true
-  const next = size * nextPow2((used + need) / size)
+/** Makes the room for the vertices below `extent` in place when the pool is short (`remake`), the
+ *  owners told. False when the device refuses the size — the caller then opens the session, as it
+ *  did before (#1293). */
+function ensure(p: Pool, extent: number) {
+  const { size } = p
+  if (extent <= size) return true
+  const next = size * nextPow2(extent / size)
   if (!remake(p, next, p.tailFloats)) return false
   p.grown?.(next)
   return true
@@ -98,33 +98,17 @@ function widen(p: Pool, attributes: Geometry['attributes']) {
   return true
 }
 
-/** The first of `count` vertices taken from the first run given back that holds them (`free`),
- *  -1 where none does. */
-function takeFree(p: Pool, count: number) {
-  const { free } = p
-  for (let at = 0; count > 0 && at < free.length; at += 2) {
-    if (free[at + 1] < count) continue
-    const first = free[at]
-    if (free[at + 1] === count) free.splice(at, 2)
-    else {
-      free[at] += count
-      free[at + 1] -= count
-    }
-    return first
-  }
-  return -1
-}
-
 /** A block for `attributes` in a run of the room given back that holds it, else in the room left,
  *  grown when it is spent; undefined when the device bounds the size. */
 export function claim(p: Pool, attributes: Geometry['attributes'], dynamic: boolean) {
   const count = attributes.position?.count ?? 0
   if (!widen(p, attributes)) return undefined
-  let vertexBase = takeFree(p, count)
-  if (vertexBase < 0) {
-    if (!ensure(p, count)) return undefined
-    vertexBase = p.used
-    p.used += count
+  const { spans } = p,
+    vertexBase = spans.allocate(count)
+  if (!ensure(p, spans.extent)) {
+    spans.release(vertexBase, count)
+    spans.consolidate()
+    return undefined
   }
   const block: GeometryBlock = {
     ...{ vertexBase, count, hasUv: !!attributes.uv, hasNormal: !!attributes.normal },
@@ -135,27 +119,6 @@ export function claim(p: Pool, attributes: Geometry['attributes'], dynamic: bool
   return block
 }
 
-/** Vertices `[first, first + count)` given back: a run of `free`, joined to the runs it touches,
- *  and given back to the room left where it ends the room used. */
-function giveBack(p: Pool, first: number, count: number) {
-  const { free } = p
-  let at = 0
-  while (at < free.length && free[at] < first) at += 2
-  free.splice(at, 0, first, count)
-  if (at + 2 < free.length && free[at] + free[at + 1] === free[at + 2]) {
-    free[at + 1] += free[at + 3]
-    free.splice(at + 2, 2)
-  }
-  if (at > 0 && free[at - 2] + free[at - 1] === free[at]) {
-    free[at - 1] += free[at + 1]
-    free.splice(at, 2)
-    at -= 2
-  }
-  if (free[at] + free[at + 1] !== p.used) return
-  p.used = free[at]
-  free.splice(at, 2)
-}
-
 /** The block of `attributes` given back, out of the blocks: its room is the next block's that fits
  *  in it (`claim`), what it held never read again — no record the session holds reads it, a source
  *  let go for good (`../../../placement/ranks/compactCatalogue.ts`). */
@@ -163,7 +126,7 @@ export function releaseBlock(p: Pool, attributes: Geometry['attributes']) {
   const block = p.blocks.get(attributes)
   if (!block) return
   p.blocks.delete(attributes)
-  if (block.count) giveBack(p, block.vertexBase, block.count)
+  if (block.count) p.spans.release(block.vertexBase, block.count)
 }
 
 /** Writes vertices `from` to `from + count - 1` of list `name` of placed `attributes` — a
@@ -187,7 +150,7 @@ export function writeBlock(
 export function placeBlock(p: Pool, attributes: Geometry['attributes'], dynamic: boolean) {
   const known = p.blocks.get(attributes)
   if (known) return known
-  const room = p.used,
+  const room = p.spans.extent,
     block = claim(p, attributes, dynamic)
   if (!block) return block
   const given = block.vertexBase < room
