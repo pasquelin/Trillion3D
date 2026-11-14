@@ -2,7 +2,6 @@ import { PAUSE_MS } from './refreshClock.ts'
 import {
   clearRing,
   createRing,
-  errorOf,
   firstLate,
   firstSince,
   measure,
@@ -17,7 +16,7 @@ import {
   WORK,
   type Reading,
 } from './framePaceWindow.ts'
-import { carry, trendOf, type Trend } from './framePaceTrend.ts'
+import { carry, drifts, noiseOf, trendOf, type Trend } from './framePaceTrend.ts'
 import { straddles } from './framePaceStraddle.ts'
 import {
   better,
@@ -120,7 +119,7 @@ export function createFramePace() {
     /** The costs as `measure` last read them, ms; the rise they read (`trendOf`); the reading
      *  carried by it to the last frame begun before the next cost is known (`carry`). */
     reading: { work: 0, gpuMean: 0, gpu: 0, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 } as Reading,
-    trend: { slope: 0, falls: false, stepped: false, every: 0 } as Trend,
+    trend: { slope: 0, falls: false, stepped: false, every: 0, noise: 0 } as Trend,
     /** When the costs last read a rise or a fall, ms: a turn that only saves a refresh of latency
      *  waits for them to read neither for the sample time (`turned`). */
     stirred: -Infinity,
@@ -308,7 +307,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     vsync = vsyncOf(p, period)
   trendOf(costs, p.trend)
   // A step down holds at its new level: it stirs no wait for costs that hold (`turned`).
-  if (p.trend.slope > 0 || (p.trend.falls && !p.trend.stepped)) p.stirred = now
+  if (drifts(p.trend)) p.stirred = now
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
     measure(costs, firstSince(costs, firstLate(frames)), reading)
@@ -329,7 +328,7 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   // those before it would read the new cost low (`sinceRise`).
   if (!holds(p, reading, period, p.slotted, held, vsync) && sinceRise(costs, reading.gpu))
     measure(costs, 0, reading)
-  const noise = SURE * errorOf(costs),
+  const noise = SURE * noiseOf(costs, p.trend),
     coming = comingOf(p, period),
     to = turned(p, noise, period, held, most, late, now - p.stirred >= SAMPLE_MS),
     by = delayOf(p) - to,
@@ -362,7 +361,7 @@ function comingOf(p: FramePace, period: number) {
  * within a delay, never the delay but past its band: two delays' least spacings climb the cost in
  * steps that interleave, so that their counts cross both ways within a millisecond of a cost that
  * drifts. The band's two edges are a margin apart and moved apart again by the reading's noise,
- * `noise` ms (`errorOf`), so that a reading that crosses one of them and back within its noise
+ * `noise` ms (`noiseOf`), so that a reading that crosses one of them and back within its noise
  * turns nothing: one turn a crossing. (Out of its reach, the schedule leaves it at once: `within`.)
  *
  * - Past its upper edge (`upward`), never while a fall is read: to the later delay.
