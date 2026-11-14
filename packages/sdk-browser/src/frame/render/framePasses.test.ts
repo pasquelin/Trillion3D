@@ -109,7 +109,10 @@ test('the GPU cut is one compute pass, its arguments armed inside it, before the
   const cam = camera()
   backend.render(cam)
   await backend.flush()
-  cam.lookAt(100, 0, 5)
+  // A turn of 22°, the view moved and not put elsewhere: a turn past a jump (`cameraJump.ts`) cuts
+  // the view, its previous pyramid stands for nothing, and its cut runs one pass, its readback
+  // copied right behind it.
+  cam.lookAt(2, 0, 0)
   cam.updateMatrixWorld()
   gpu.commands.length = 0
   backend.render(cam)
@@ -122,7 +125,7 @@ test('the GPU cut is one compute pass, its arguments armed inside it, before the
   ])
   // A view that moves again rewrites what carries the view, not the words it left alone: the
   // bins' options, the pyramid's levels.
-  cam.lookAt(90, 0, 5)
+  cam.lookAt(3, 0, 0)
   cam.updateMatrixWorld()
   const before = gpu.writes.length
   backend.render(cam)
