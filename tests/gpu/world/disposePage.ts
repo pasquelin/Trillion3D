@@ -18,6 +18,7 @@ import { settle } from './proofWorld.ts'
 import { countLive } from '../../kit/device/liveResources.ts'
 import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
+import { getHeapStatistics } from 'node:v8'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
@@ -105,20 +106,26 @@ const OPENERS: [string, Opener][] = [
   ['metal-rough-spheres', bench('metal-rough-spheres', true)],
 ]
 const KINDS = OPENERS.map(([kind]) => kind)
+/** The times each kind of world is opened and disposed: the first compiles the code the worlds run,
+ *  the second holds what a world leaves, the last ones show whether it stays there. */
+export const CYCLES = 4
 
 /** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
- *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches
- *  and the destroyed resources it reaches, by label. */
+ *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches,
+ *  the destroyed resources it reaches, by label, the heap's bytes in use and the process's resident
+ *  ones. */
 export type Round = {
   kind: string
   labels: Record<string, number>
   bytes: number
   runtimes: number
   reached: Record<string, number>
+  heap: number
+  rss: number
 }
 export type Disposals = { kinds: readonly string[]; rounds: Round[] }
 
-export const run = (worlds = 2 * OPENERS.length) =>
+export const run = (worlds = CYCLES * OPENERS.length) =>
   runOnDevice<Disposals>(async (device, events, result) => {
     const counter = countLive(device)
     const runtimes = watchRuntimes()
@@ -134,6 +141,9 @@ export const run = (worlds = 2 * OPENERS.length) =>
         return { labels: counter.labels(), bytes: world.bytes() }
       })()
       await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
-      rounds.push({ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() })
+      rounds.push({
+        ...{ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() },
+        ...{ heap: getHeapStatistics().used_heap_size, rss: process.memoryUsage().rss },
+      })
     }
   })

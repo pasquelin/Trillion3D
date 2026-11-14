@@ -13,6 +13,7 @@ import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { BACKDROP_CODE, BACKDROP_ENTRY, BACKDROP_LAYOUT } from './backdropWgsl.ts'
 import { backdropSampler } from './sampler.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 const FRAGMENT = 2
 
@@ -181,16 +182,20 @@ function drawWith(
   pass.draw(3)
 }
 
-const descriptor: GPURenderPassDescriptor & {
-  colorAttachments: GPURenderPassColorAttachment[]
-  depthStencilAttachment: GPURenderPassDepthStencilAttachment
-} = {
+/** The backdrop's own pass, its views refilled in place for each image: the session's until its
+ *  close puts them back (`frameRecord`). */
+const descriptor = frameRecord<
+  GPURenderPassDescriptor & {
+    colorAttachments: GPURenderPassColorAttachment[]
+    depthStencilAttachment: GPURenderPassDepthStencilAttachment
+  }
+>({
   label: 'Trillion3D backdrop',
   colorAttachments: [
     { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
   ],
   depthStencilAttachment: { view: undefined as unknown as GPUTextureView, depthReadOnly: true },
-}
+})
 
 /**
  * The backdrop of `draw` in a pass of its own over the lit image `hdr` and the scene's depth

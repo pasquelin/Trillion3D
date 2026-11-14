@@ -22,6 +22,7 @@ import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import type { CutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import type { SelectionUniforms } from './selectionUniforms.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 
 export type { SelectionUniforms }
 
@@ -182,9 +183,10 @@ export type GpuSelection = JoinedObject & {
    *  cut that replaces this one takes (`../../geometry/dag/previousPoses.ts`, `adopt`). */
   readonly poses: { readonly table: RecordTexture; readonly count: number; readonly kept: Kept }
   /** The poses `older`, the cut this one replaces, kept of the placements both hold, taken as this
-   *  cut's: the velocity measures from the poses the last drawn frame drew across the swap; and the
-   *  placements it unlinked and did not write yet (`unlinked`), written by this one. */
-  keepPosesOf(older: GpuSelection): void
+   *  cut's — each at its new rank where `ranks` compacted them —: the velocity measures from the
+   *  poses the last drawn frame drew across the swap; and the placements it unlinked and did not
+   *  write yet (`unlinked`), written by this one at their ranks. */
+  keepPosesOf(older: GpuSelection, ranks?: Renumbering): void
   /** Placement `world` is posed on the GPU by its parent from now on, or no longer
    *  (`../../placement/compose/gpuCompose.ts`): its tree group opens while it is; unlinked, the pose the
    *  host holds is written again over the one its parent composed, as the next cut syncs its tables

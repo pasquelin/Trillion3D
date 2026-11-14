@@ -211,9 +211,9 @@ are cut, after the pipelines of a material of a new kind compiled —, never a f
 `awaitPages` needed; so does a model's placement given another material (`setMaterial`). `world.setTransform(name,
 matrix)` moves a node by its `object.name`, world pose brought into its parent's space. A
 frame that fails — its render throws, or its GPU feedback fails — never stops automatic work: it
-is reported via `reportError` of the canvas's window and on the console, emits a `degraded` event
-`INTERACTIVE_FRAME_FAILED` (`recovered: true`, the failure's words in `detail`), and the next frame
-draws again. A failure is said once until the loop has drawn whole for a second after it, however
+is reported via `reportError` of the canvas's window — the page hears it as an uncaught error,
+`window.addEventListener('error', …)` — and on the console, and the engine's diagnostics name it
+`INTERACTIVE_FRAME_FAILED` (a `degraded` event, recovered); the next frame draws again. A failure is said once until the loop has drawn whole for a second after it, however
 slow the frames; another is said no sooner than a second after the last one said — the last of
 those that came meanwhile, unless a newer one was said first.
 

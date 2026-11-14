@@ -456,25 +456,25 @@ export const settingsRecord = <T extends SettingRules>(rules: T) =>
  *  writes in place. A tracked context (`trackSettings`) is read whole once a write
  *  (`settingsWritten`), into a map of its own: the context holds every family's settings —
  *  thousands, past what V8 keeps fast —, and a reading by name looked each one up there; a map
- *  answers a name that varies faster than a record would. */
+ *  answers a name that varies faster than a record would. Each context's reading is held by the
+ *  context: a reader made once for the page keeps no closed session's context nor what it read. */
 export function contextReader<R extends SettingRules>(rules: R) {
-  const values = new Map<keyof R, unknown>()
-  let read: object | undefined,
-    epoch = NaN
+  const readings = new WeakMap<object, { epoch: number; values: Map<keyof R, unknown> }>()
   return <F extends keyof R>(
     runtime: { readonly context: SettingOptions<R> },
     field: F,
   ): R[F]['default'] => {
     const { context } = runtime
-    if (context !== read || epoch !== settingsEpoch) {
+    let reading = readings.get(context)
+    if (reading?.epoch !== settingsEpoch) {
       if (!revisions.has(context)) return readSetting(rules, context, field)
+      const values = reading?.values ?? new Map<keyof R, unknown>()
       // A refusal midway leaves no reading standing.
-      read = undefined
+      readings.delete(context)
       for (const [field, rule] of namedRules(rules)) values.set(field, resolveHeld(rule, context))
-      read = context
-      epoch = settingsEpoch
+      readings.set(context, (reading = { epoch: settingsEpoch, values }))
     }
-    return values.get(field) as R[F]['default']
+    return reading.values.get(field) as R[F]['default']
   }
 }
 

@@ -102,7 +102,7 @@ export function wpoShaders(): Record<string, string> {
     BLEND_WPO_LOBELESS: blendShader({ lobeless: true }, { graphs: [blend], offsets }),
     FRONT_STAGE_WPO: blendFrontShader(2, undefined, [blend], offsets),
     FRONT_STAGE_WPO_DEPTH: blendFrontShader(0, undefined, [blend], offsets),
-    TAA_SURFACE_VELOCITY_WPO: surfaceVelocityShader(velocityWpo(rasters)),
+    TAA_SURFACE_VELOCITY_WPO: surfaceVelocityShader(velocityWpo(rasters.offsets)),
     ...tessellationShaders(rasters, layout, 'WPO'),
     ...texturedWpoShaders(),
     ...colouredWpoShaders(),

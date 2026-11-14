@@ -4,7 +4,7 @@ import { barrierAnswer } from '../render/barrierAnswer.ts'
 import { frameTargetsAwaited, grantFrameTargets } from '../prepare/targetGrant.ts'
 import { poolFundingPending } from '../prepare/targetFunding.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
-import { presentForCapture } from '../loop/slot.ts'
+import { presentFirstWaiting } from '../loop/slot.ts'
 import { grantPending } from '../../gpu/core/errorScope.ts'
 import { releaseViewNow } from './metrics.ts'
 import {
@@ -61,7 +61,7 @@ export const captureImages = (rt: WebgpuPagesRuntime) =>
  * capture slot is taken as it is called, before its first await (`capturing`), and let go once the
  * view is released, whatever `work` did (`captureSlotFreed`). The image the loop owes the canvas
  * goes on it as the slot is taken, the frame held behind it sent; the image that frame drew, at its
- * own slot, which the loop's ticks reach while the capture holds the frames (`presentForCapture`):
+ * own slot, which the loop's ticks reach while the capture holds the frames (`presentFirstWaiting`):
  * no image drawn waits out the capture, and none is put on the canvas over another unseen.
  */
 export async function captureAside<T>(
@@ -72,8 +72,8 @@ export async function captureAside<T>(
 ) {
   const { capture } = rt
   // The image owed put on the canvas, the frame held behind it sent; else the image due put on at
-  // once: one image in this task (`presentForCapture`).
-  presentForCapture(rt)
+  // once: one image in this task (`presentFirstWaiting`).
+  presentFirstWaiting(rt)
   // The capture asks no shadow memory of its own: the frames make the virtual shadow maps they
   // draw (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
   // (`shadowsUnsettled`).

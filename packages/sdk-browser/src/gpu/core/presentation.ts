@@ -6,8 +6,9 @@ import { CANVAS_FORMAT } from './canvasFormat.ts'
 import { drawingShown, drawingSize, drawingWithdrawn, presentDrawingSize } from './drawingSize.ts'
 import { canvasImage, canvasRecord, type CanvasImage } from './canvasRecord.ts'
 
-/** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —:
- *  configuring blanks the canvas, so the image of a closed session stays until this one draws. */
+/** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —,
+ *  one presenter more presenting on `canvas` (`presenting`): configuring blanks the canvas, so the
+ *  image of a closed session stays until this one draws. */
 function configureCanvas(
   device: GPUDevice,
   canvas: HTMLCanvasElement,
@@ -21,6 +22,21 @@ function configureCanvas(
     alphaMode: 'opaque',
     colorSpace: 'srgb',
   })
+  countPresenting(canvas, 1)
+}
+
+/** How many presenters configured each canvas and are still open (`canvasHold`): the canvas is
+ *  withdrawn when the last of them leaves. One leaving while another still presents on the canvas —
+ *  a view disposed after another added on its canvas opened, or before it — leaves the context
+ *  configured: every presenter configures a canvas alike, for the page's device, so one
+ *  configuration serves the others, which unconfigured would see every frame refused. */
+const presenting = new WeakMap<HTMLCanvasElement, number>()
+
+/** One presenter more configured `canvas`, or one left it, `by` +1 or −1: whether none is left. */
+function countPresenting(canvas: HTMLCanvasElement, by: 1 | -1) {
+  const open = (presenting.get(canvas) ?? 0) + by
+  presenting.set(canvas, open)
+  return open === 0
 }
 
 /** What a presenter knows of its canvas: whether it is configured — at once, or at the first
@@ -47,6 +63,13 @@ function canvasHold(
   return joined(record, {
     get configured() {
       return configured
+    },
+    /** The presenter leaves the canvas, once: whether it was the last open one that configured it,
+     *  the canvas then its to withdraw. */
+    leave() {
+      if (!configured) return false
+      configured = false
+      return countPresenting(canvas, -1)
     },
     get shown() {
       return shown
@@ -116,7 +139,7 @@ export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement)
   try {
     return presenterOf(device, canvas, context, format, hold)
   } catch (error) {
-    if (hold.configured) context.unconfigure()
+    if (hold.leave()) context.unconfigure()
     throw error
   }
 }
@@ -231,10 +254,11 @@ function presenterOf(
     preparePlaced: program.prepare,
     present: presentOn(canvas, context, hold, program),
     /** Withdraws the image: nothing that samples the canvas afterwards reads a frame of this
-     *  device — at once, or once no session follows on a kept canvas (`closeCanvasImage`). */
+     *  device — at once, or once no session follows on a kept canvas (`closeCanvasImage`). A
+     *  canvas another presenter still presents on is left configured (`leave`). */
     dispose() {
       hold.release()
-      if (hold.configured) withdraw(canvas, context)
+      if (hold.leave()) withdraw(canvas, context)
     },
   }
 }

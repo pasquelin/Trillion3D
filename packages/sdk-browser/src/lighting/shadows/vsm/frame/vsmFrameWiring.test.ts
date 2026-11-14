@@ -105,8 +105,8 @@ test('the one pass under a shadowed lamp, a translucent object casting its shado
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), GLASS])
-  // The lamp with its map: at the grid's 32-pixel view its shadow is some 17 texels, under the fade's least, and the local lights'
-  // gate (`vsmLocalShadowGate`) gives it none — no local light in the projection, no layer of one for the glass to lay into.
+  // The lamp's shadow taken at the grid's size (`LAMP_SHADOWS`): under the fade's least the local lights' gate gives it no map, and the
+  // one pass projects the sun alone.
   const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP], settings: LAMP_SHADOWS })
   try {
     await observe(grid, () => {})

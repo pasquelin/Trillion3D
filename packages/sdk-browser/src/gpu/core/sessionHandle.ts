@@ -193,17 +193,24 @@ function openDoor(handle: Record<string, unknown>) {
   return door
 }
 
+/** Each label the engine writes, tagged `tag`: made once a label. One read back off a resource the
+ *  session made — another made as it was (`bufferLike`) — names the session already: kept. */
+function labelTagger(tag: string) {
+  const named = new Map<string, string>(),
+    suffix = ` ${tag}`
+  return (label: string) => {
+    let name = named.get(label)
+    if (name === undefined)
+      named.set(label, (name = label.endsWith(suffix) ? label : `${label}${suffix}`))
+    return name
+  }
+}
+
 /** `device` as the session tagged `tag` sees it, and `release`, which makes it inert. */
 export function sessionHandle(device: GPUDevice, tag: string) {
   let released = false
   const untitled = { label: tag }
-  /** Each label the engine wrote → the same label tagged, made once. */
-  const named = new Map<string, string>()
-  const tagged = (label: string) => {
-    let name = named.get(label)
-    if (name === undefined) named.set(label, (name = `${label} ${tag}`))
-    return name
-  }
+  const tagged = labelTagger(tag)
   const target = device as unknown as Record<string, (descriptor: Labelled) => unknown>
   const handle: Record<string, unknown> = {
     limits: device.limits,
@@ -223,7 +230,7 @@ export function sessionHandle(device: GPUDevice, tag: string) {
           const made = target[name](descriptor)
           // What a pipeline can name is noted by its content: the device keeps its pipelines
           // across sessions (`pipelineCache.ts`).
-          noteCreated(name, descriptor, made)
+          noteCreated(device, name, descriptor, made)
           return made
         } finally {
           if (label === undefined) delete descriptor.label

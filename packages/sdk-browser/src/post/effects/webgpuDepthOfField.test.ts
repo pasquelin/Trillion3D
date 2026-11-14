@@ -121,3 +121,21 @@ test('the depth of field draws nothing until it has a focus, then every pass in 
   await draw([1920, 1080])
   assert.equal(`${made().length}${cut(first)}`, '41', 'the history is made again')
 })
+
+// A wide-open lens on a wide image blurs past what one dilation reads (`MAX_DILATE_RADIUS` tiles):
+// its tiles' minimum foreground and maximum background spread first, then the rest — and no pass
+// reads the tiles it writes, which the device refuses and loses itself over on the first frame.
+test('a blur past one dilation’s reach spreads its tiles pass after pass, none reading what it writes', async () => {
+  const { gpu, effects, lit } = await loaded()
+  const wide = effect.depthOfField({ focusDistance: 1, aperture: 1.2 })
+  const { encoder } = recorder(gpu)
+  const frame = frameOf(gpu, 1920, 1080, { depthOfFieldMaxBackgroundRadius: 0.05 })
+  lit.ready([wide])
+  await effects.settled()
+  for (let i = 0; i < 2; i++) {
+    lit.resolve(encoder, [wide], input, frame)
+    await new Promise((resolve) => setTimeout(resolve))
+  }
+  const dilations = dispatchedEntries(gpu.dispatches).filter((entry) => entry === 'dilateCoc')
+  assert.ok(dilations.length >= 4, `${dilations.length} dilations: spread by more than one pass`)
+})

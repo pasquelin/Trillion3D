@@ -1,7 +1,7 @@
 import type { BlendGpuItem } from './state.ts'
 import { limitOf } from '../materials/closures/closureLimit.ts'
 import type { GeometryBlock, MaterialLayers } from '../geometry/rows/page/pageRowMaterial.ts'
-import { rowFlags } from '../geometry/rows/surfaceRow.ts'
+import { rowFeatures } from '../geometry/rows/surfaceRow.ts'
 import { materialWord, type MaterialTable } from '../materials/table/materialTable.ts'
 import { hasPhysicalLobes } from '../materials/surface/physicalLobes.ts'
 import { channelsOf } from '../materials/table/materialRecord.ts'
@@ -106,7 +106,7 @@ type BlendAtlasTables = MaterialLayers & {
 }
 
 /** The flag bits an item's record keeps of a page row's flags of its surface and its geometry
- *  (`rowFlags`), the bits above them — model, fog, sprite, line — being its record's to read; the
+ *  (`rowFeatures`), the bits above them — model, fog, sprite, line — being its record's to read; the
  *  vertex stage keeps the same below the view's (`vertexWgsl.ts`). */
 export const ITEM_FLAG_BITS = 0xffff
 /** Above them, read by the vertex stage alone, the bits of its surface's responsiveness code
@@ -204,7 +204,7 @@ export function writeBlendItemRecord(
   ints[base + ITEM.vertexBase] = item.vertexBase ?? 0
   // What the table holds of its surface, written first where it moved: its record and summary.
   const seen = tables.materialTable.surface(mat, tables)
-  const { flags } = rowFlags(seen.row, item.geometry, tables.textures)
+  const { flags } = rowFeatures(seen.row, item.geometry, tables.textures)
   // The code its layers write into the responsive target (`marksResponsive`).
   const responsiveCode = marksResponsive(mat) ? (flags >>> RESPONSIVE_SHIFT) & RESPONSIVE_MASK : 0
   const offset = itemOffsetRow(item)

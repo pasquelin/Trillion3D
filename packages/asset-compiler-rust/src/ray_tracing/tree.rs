@@ -13,7 +13,7 @@ use super::attributes::{mask_set_of, TRIANGLE_ATTRIBUTE_BYTES, TRIANGLE_MASK_BYT
 use super::bvh::{build, Binary, Item};
 use super::cut::{cut_of, Cut};
 use super::nodes::{write_node, write_triangle};
-use super::wide::{collapse, stack_need, Wide};
+use super::wide::{collapse, stack_need, Opening, Wide};
 use crate::compiler::materials::{sampled_set, AlphaMode};
 use crate::dag::DagCluster;
 use crate::{CompilerError, Result};
@@ -150,23 +150,31 @@ pub(crate) fn primitive_tree(
 
 /// The binary tree over `items` and the wide tree collapsed from it whose walk needs no more than
 /// `limit` nodes of stack (`stack_need`): the one split at the cheapest cuts, else the one split in
-/// halves, as shallow as a tree can be. A tree needing more than `limit` even so is too large to
-/// write: the compiler stops with `RAY_TRACING_TREE_TOO_DEEP` rather than writes a tree a ray could
-/// not walk whole.
+/// halves — as shallow as a binary tree can be, `ceil(log2(n / 3))` levels for `n` triangles —, its
+/// nodes opening their widest children as the cheapest's do, else opening them level by level
+/// (`Opening::Shallowest`): seven nodes of stack for every three levels, 42 for 2.3 million
+/// triangles, within the shader's 64 for any tree of up to 3 · 2^30. A tree needing more than `limit`
+/// even so is too large to write: the compiler stops with `RAY_TRACING_TREE_TOO_DEEP` rather than
+/// writes a tree a ray could not walk whole. What the cheapest cuts made is let go before the halves
+/// are built.
 pub(super) fn within_stack(items: &[Item], limit: usize) -> Result<(Binary, Wide)> {
     let cheapest = build(items, false);
-    let wide = collapse(&cheapest);
+    let wide = collapse(&cheapest, Opening::Widest);
     if stack_need(&wide) <= limit {
         return Ok((cheapest, wide));
     }
+    drop((cheapest, wide));
     let even = build(items, true);
-    let wide = collapse(&even);
+    let mut wide = collapse(&even, Opening::Widest);
+    if stack_need(&wide) > limit {
+        wide = collapse(&even, Opening::Shallowest);
+    }
     let need = stack_need(&wide);
     if need > limit {
         return Err(CompilerError::new(
             "RAY_TRACING_TREE_TOO_DEEP",
             format!(
-                "a ray tracing tree of {} triangles needs {need} nodes of stack even split in halves, past the {limit} the walk holds",
+                "a ray tracing tree of {} triangles needs {need} nodes of stack even split in halves opened level by level, past the {limit} the walk holds",
                 items.len()
             ),
         ));

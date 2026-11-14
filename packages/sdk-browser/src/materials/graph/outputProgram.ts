@@ -4,7 +4,8 @@ import type { CompiledGraph } from './compile.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
-import { outputBlock, valuesBlock, valuesStruct } from './program.ts'
+import { outputBlock, valuesBlock } from './program.ts'
+import { valuesStruct } from './valuesStruct.ts'
 import { singleSetOf, type Uses } from './state.ts'
 import {
   isProgram,
@@ -110,6 +111,10 @@ function acceptedSet(
   return set
 }
 
+/** The first of the two slots of each kind of program a registry keeps, one with the atlas a vertex
+ *  stage reads and one without: a kind added has its own, the record's type says it. */
+const KIND_SLOTS: Readonly<Record<ProgramKind, number>> = { resolve: 0, blend: 2 }
+
 /** An output a raster cannot evaluate, kept with the program entries told of it: each that asks — a
  *  world's copy of the material among them — says it, once (`sayRefusal`). */
 type Refused = { readonly error: unknown; readonly told: WeakSet<SurfaceProgram> }
@@ -120,10 +125,13 @@ type Refused = { readonly error: unknown; readonly told: WeakSet<SurfaceProgram>
  * restricted to `output`, or none for a program that does not wire it or whose output a raster
  * cannot evaluate — refused, named once with the other refused graphs (`refuseGraph`), and said of
  * each program entry that asks, so to each world that draws the material (`Refused`). One registry
- * for the cutout (`maskProgram.ts`) and the offset (`wpoProgram.ts`).
+ * for the cutout (`maskProgram.ts`) and the offset (`wpoProgram.ts`). What it built is held by the
+ * compiled program it reads, which every program entry of its text shares: a program the compile
+ * cache let go and no material wears takes its raster programs with it.
  */
 export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
-  const built = new Map<string, RasterProgram | Refused | null>()
+  /** By compiled program, by kind and by whether a vertex stage may read the atlas (`KIND_SLOTS`). */
+  const built = new WeakMap<CompiledGraph, (RasterProgram | Refused | null | undefined)[]>()
   const make = (program: SurfaceProgram, textures: boolean): RasterProgram | Refused | null => {
     const found = program.compiled.outputs.find((o) => o.name === output)
     if (!found) return null
@@ -145,9 +153,11 @@ export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
   }
   const ofProgram = (program: SurfaceProgram, textures = true): RasterProgram | undefined => {
     if (!rules.kinds.includes(program.kind)) return undefined
-    const id = `${program.kind}:${program.id}:${textures}`
-    let made = built.get(id)
-    if (made === undefined) built.set(id, (made = make(program, textures)))
+    let slots = built.get(program.compiled)
+    if (!slots) built.set(program.compiled, (slots = []))
+    const at = KIND_SLOTS[program.kind] + (textures ? 1 : 0)
+    let made = slots[at]
+    if (made === undefined) slots[at] = made = make(program, textures)
     else if (made && 'told' in made && !made.told.has(program)) {
       made.told.add(program)
       sayRefusal(program.graph, made.error, output)

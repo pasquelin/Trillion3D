@@ -14,7 +14,7 @@
  * as the physical model at the roughness of its exponent, the others unlit
  * (`../../materials/surface/surfaceModel.ts`); a field a family does not read is left at its silent value.
  */
-import { subsurfaceProfileRow } from '../../lighting/subsurface/registry.ts'
+import { holdSubsurfaceProfile } from '../../lighting/subsurface/registry.ts'
 import { holdToonProfile } from '../../lighting/toon/registry.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
@@ -106,10 +106,11 @@ const profileRow = (
   lit: boolean,
 ) => {
   const toon = lit && model === PIXEL_MODEL.toon
-  // The toon row is held by the record (given back when it is declared again or disposed), the default profile's, 0, where the toon surface names none; the
-  // record counts as a user of the toon tables while it is toon. 0 where the surface is not toon.
+  // Each row is held by the record (given back when it is declared again or disposed): the toon row, the default profile's, 0, where the toon surface
+  // names none — the record counts as a user of the toon tables while it is toon —, and the subsurface row of a lit surface that is not toon.
   const row = holdToonProfile(into, d.toonProfile, toon)
-  return toon ? row : lit ? subsurfaceProfileRow(d.subsurfaceProfile) : 0
+  const subsurface = holdSubsurfaceProfile(into, lit && !toon ? d.subsurfaceProfile : undefined)
+  return toon ? row : subsurface
 }
 
 /** Its fog, its translucency lighting and shadows, its cutout and its vertex offset. */

@@ -35,11 +35,11 @@ import {
   isCompiled,
   outputText,
   programBlock,
-  valuesStruct,
   type CompiledOutput,
   type Compilation,
   isInternalOutput,
 } from './program.ts'
+import { valuesStruct } from './valuesStruct.ts'
 import { mergeUses, noUses, type Derivatives, type SampleRead, type Uses } from './state.ts'
 import { compileOnce } from './compileOnce.ts'
 import { textWord } from '../../../../math/src/scalar/textHash.ts'

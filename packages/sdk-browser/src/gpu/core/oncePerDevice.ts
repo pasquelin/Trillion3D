@@ -1,7 +1,8 @@
 /**
  * `make`, run once a device and kept for every later caller: what prepare compiles is what a later
  * frame finds made. A promise that rejects or makes nothing is dropped, and made again at the next
- * call: one failed build is never kept as the device's answer.
+ * call: one failed build is never kept as the device's answer. A call that finds its value made
+ * allocates nothing.
  */
 export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
   const made = new WeakMap<GPUDevice, T>()
@@ -10,17 +11,26 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
     if (value !== undefined) return value
     value = make(device)
     made.set(device, value)
-    if (value instanceof Promise)
-      value.then(
-        (result) => result === undefined && made.delete(device),
-        () => made.delete(device),
-      )
+    dropFailed(made, device, value)
     return value
   }
 }
 
-/** What holds the values of one device by key: a key that is an object is held weakly, so that a value made for a key nothing names any more goes with it (a set of programs a session replaced); the other keys (a format, a flag) are held for good. */
-function keyedValues<K, T>() {
+/**
+ * `value`, just made and held in `held` under `key`, dropped where it is a promise that rejects or
+ * makes nothing. Apart from the callers' lookup: a function whose arguments a closure captures
+ * makes their context at each call, so the lookup that finds its value made would allocate one.
+ */
+function dropFailed<K>(held: { delete(key: K): unknown }, key: K, value: unknown) {
+  if (value instanceof Promise)
+    value.then(
+      (result) => result === undefined && held.delete(key),
+      () => held.delete(key),
+    )
+}
+
+/** What holds values by key — one device's, one view's —: a key that is an object is held weakly, so that a value made for a key nothing names any more goes with it (a set of programs a session replaced); the other keys (a format, a flag) are held for good. */
+export function keyedValues<K, T>() {
   const named = new Map<K, T>(),
     objects = new WeakMap<WeakKey, T>()
   const isObject = (key: K): key is K & WeakKey =>
@@ -46,14 +56,9 @@ export function oncePerDeviceKey<K, T>(make: (device: GPUDevice, key: K) => T) {
       if (!ofDevice) made.set(device, (ofDevice = keyedValues<K, T>()))
       let value = ofDevice.get(key)
       if (value !== undefined) return value
-      const held = ofDevice
       value = make(device, key)
-      held.set(key, value)
-      if (value instanceof Promise)
-        value.then(
-          (result) => result === undefined && held.delete(key),
-          () => held.delete(key),
-        )
+      ofDevice.set(key, value)
+      dropFailed(ofDevice, key, value)
       return value
     },
     {

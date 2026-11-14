@@ -21,6 +21,7 @@ import { hasLightingLobes } from '../../materials/surface/physicalLobes.ts'
 import { FLAG_DISPLACED } from '../types.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { countBy } from '../../../../math/src/sequence/counts.ts'
 
 /** What a resolve class reads of a row's geometry (`rowFlags`): the attributes its block holds
  *  — uv, normal, tangent, colour, a UV set past the first —, one bit each. */
@@ -76,20 +77,44 @@ function keysOn(
 }
 
 /** Each surface an opaque page wears — transparent pages take no row (`../../geometry/rows/sync.ts`) —, and the
- *  geometries it is worn on, bit `geometryBits` set for each: a page's class is a function of these
- *  two and of the atlases alone. */
-function wornSurfaces(
+ *  geometries it is worn on, bit `geometryBits` set for each (`worn`): a page's class is a function
+ *  of these two and of the atlases alone; and how many records wear it (`wearers`). A record its
+ *  source let go for good (`PageRec.left`) wears none. */
+type Worn = { worn: Map<PageSurface, number>; wearers: Map<PageSurface, number> }
+
+/** `pages` counted into `into` (`by` 1), or out of it (−1): a surface no record wears any more
+ *  leaves; the geometries one still worn is worn on are only added to, until a walk counts them
+ *  anew (`walkWorn`). */
+function countWorn(
+  into: Worn,
+  pages: Iterable<PageRec>,
+  geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
+  by: 1 | -1,
+) {
+  const { worn, wearers } = into,
+    block = emptyGeometryBlock()
+  for (const rec of pages) {
+    if (rec.transparent || (by > 0 && rec.left)) continue
+    const surface = rec.material
+    if (countBy(wearers, surface, by) <= 0) {
+      worn.delete(surface)
+      continue
+    }
+    if (by < 0) continue
+    const bits = geometryBits(rowGeometry(rec, geometryBlocks, block))
+    worn.set(surface, (worn.get(surface) ?? 0) | (1 << bits))
+  }
+}
+
+/** `into` counted anew over every record of the session. */
+function walkWorn(
+  into: Worn,
   allPages: readonly PageRec[],
   geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
 ) {
-  const worn = new Map<PageSurface, number>(),
-    block = emptyGeometryBlock()
-  for (const rec of allPages)
-    if (!rec.transparent) {
-      const bits = geometryBits(rowGeometry(rec, geometryBlocks, block))
-      worn.set(rec.material, (worn.get(rec.material) ?? 0) | (1 << bits))
-    }
-  return worn
+  into.worn.clear()
+  into.wearers.clear()
+  countWorn(into, allPages, geometryBlocks, 1)
 }
 
 /** The resolve classes the worn surfaces draw under, sorted into `keys`, which `seen` dedupes, and
@@ -123,13 +148,15 @@ function someWorn(worn: ReadonlyMap<PageSurface, number>, test: (surface: PageSu
  * at preparation before the frame targets (`../../frame/prepare/emissiveAoLayer.ts`), and the resolve
  * classes they draw under, read once the atlases are laid out (`layers`, read live). Both are taken
  * again at the first frame entry after what they read moved (`moved`, `retake`) — a surface's
- * values, the maps' filter rules, the surfaces drawables wear —, so that a class a material changed
- * into is compiled before the image that draws it (`../../frame/loop/framePipelines.ts`). The
+ * values, the maps' filter rules, the surfaces drawables wear, the records that joined the session
+ * or left it for good (`count`) —, so that a class a material changed into is compiled before the
+ * image that draws it (`../../frame/loop/framePipelines.ts`), and a class no record wears any more
+ * is let go there. The
  * classes are those of what each surface brings to the rows it is drawn from (`rowOf`): the
  * session's census reads the material table's rows, which keep the class a surface wore until the
  * class a value written in place moves it into is compiled (`../../materials/table/materialHold.ts`).
  * A retake reads each worn surface once per geometry it is worn on; the pages are walked again only
- * once drawables wear other surfaces.
+ * once drawables wear other surfaces, the records that join or leave counted alone.
  */
 export function createShadeCensus(
   allPages: readonly PageRec[],
@@ -138,7 +165,7 @@ export function createShadeCensus(
   rowOf: RowOf = (surface, into) => surfaceRow(surface, layers, into),
 ) {
   const census = censusOf(allPages, geometryBlocks, rowOf)
-  return joined({
+  return joined(censusChanges(census, allPages, geometryBlocks, layers), {
     /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
     get revision() {
       return census.revision
@@ -177,23 +204,43 @@ export function createShadeCensus(
      *  geometry the last census counted `surface` worn on, into `into` (`keysAsWorn`). */
     keysAs: (surface: object, row: SurfaceRow, into: ClassKeys) =>
       keysAsWorn(census, layers, surface, row, into),
+  })
+}
+export type ShadeCensus = ReturnType<typeof createShadeCensus>
+
+/** What changes `census` (`createShadeCensus`): what it reads moved, records joined or left, the
+ *  census taken again. */
+function censusChanges(
+  census: Census,
+  allPages: readonly PageRec[],
+  geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
+  layers: MaterialLayers,
+) {
+  return {
     /** What a class reads moved: a surface's values or a map's filter rule; `wearing`, drawables
      *  now wear other surfaces. */
     moved(wearing = false) {
       census.stale = true
       census.rewear ||= wearing
     },
+    /** Records that joined the session (`by` 1, `../../frame/prepare/catalogueGrowth.ts`) or left it
+     *  for good (−1, `../../placement/append/classMoveParked.ts`): the surfaces they wear counted in
+     *  or out (`countWorn`). While drawables wear other surfaces, the walk to come counts them. */
+    count(pages: Iterable<PageRec>, by: 1 | -1) {
+      if (!census.rewear) countWorn(census, pages, geometryBlocks, by)
+      census.stale = true
+    },
     /** Takes the census again when what it reads moved since the last one; whether it did. */
     retake: () => retakeCensus(census, allPages, geometryBlocks, layers),
-  })
+  }
 }
-export type ShadeCensus = ReturnType<typeof createShadeCensus>
 
 /** What `createShadeCensus` holds, made once and refilled in place by each retake: the surfaces
- *  worn, whether one can emit or occlude, the classes they draw under, counted at the first read
- *  after a census (`counted`), whether one gives light or carries a lobe, walked at theirs, whether
- *  what the census reads moved since (`stale`, `rewear`), and how many times it was taken again;
- *  what a surface brings to its rows is read by `rowOf`, each through the one `scratch`. */
+ *  worn and how many records wear each (`Worn`), whether one can emit or occlude, the classes they
+ *  draw under, counted at the first read after a census (`counted`), whether one gives light or
+ *  carries a lobe, walked at theirs, whether what the census reads moved since (`stale`, `rewear`),
+ *  and how many times it was taken again; what a surface brings to its rows is read by `rowOf`,
+ *  each through the one `scratch`. */
 function censusOf(
   allPages: readonly PageRec[],
   geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
@@ -202,12 +249,15 @@ function censusOf(
   const seen = new Set<number>(),
     keys: number[] = [],
     displaced = new Set<number>(),
-    worn = wornSurfaces(allPages, geometryBlocks)
+    worn = new Map<PageSurface, number>(),
+    wearers = new Map<PageSurface, number>()
+  walkWorn({ worn, wearers }, allPages, geometryBlocks)
   return {
     seen,
     keys,
     displaced,
     worn,
+    wearers,
     rowOf,
     scratch: {
       row: emptySurfaceRow(),
@@ -255,7 +305,7 @@ function retakeCensus(
   layers: MaterialLayers,
 ) {
   if (!census.stale) return false
-  if (census.rewear) census.worn = wornSurfaces(allPages, geometryBlocks)
+  if (census.rewear) walkWorn(census, allPages, geometryBlocks)
   census.stale = census.rewear = false
   census.emits = someWorn(census.worn, surfaceEmitsOrOccludes)
   census.lights = census.lobed = undefined

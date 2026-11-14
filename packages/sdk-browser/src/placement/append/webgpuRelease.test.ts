@@ -1,7 +1,8 @@
 // The last source of a primitive leaves a running session (`webgpuRelease.ts`): the pages its
 // roots read leave the root cover — their holder gone, unpinned and out of the pool at the next
 // pin step —, the streamer's catalogue with their cached bytes, and the host's tables with their
-// index bytes; what the session opened with stays as it was.
+// index bytes; what the session opened with stays as it was. One whose primitive another source
+// draws leaves the pages to it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { primitive, session } from './appendSession.fixture.ts'
@@ -25,16 +26,22 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
     assert.equal(page.url, 'fresh')
     assert.ok(setup.coverUrls.has('fresh') && holders(page) === 1, 'covered by its join')
     assert.ok(setup.sourceBytes.has('fresh') && page.array, 'its bytes at hand')
-    releaseWebgpuPlacements(rt, page.drawSource!)
+    const source = page.drawSource!
+    releaseWebgpuPlacements(rt, source)
     assert.ok(!setup.coverUrls.has('fresh') && !setup.rootUrls.has('fresh'), 'out of the cover')
+    assert.ok(
+      !setup.bootstrap.some((rec) => rec.url === 'fresh'),
+      "out of the cover's list, which the host retains",
+    )
     assert.equal(holders(page), 0, 'its holder gone')
     assert.deepEqual(forgotten, ['fresh'], 'out of the catalogue')
     assert.ok(!setup.sourceBytes.has('fresh') && !page.array, 'its bytes let go')
     // The source the session opened with draws as before.
     assert.ok(setup.coverUrls.has(kept.url) && holders(kept) === 1)
+    assert.ok(setup.bootstrap.includes(kept), "still in the cover's list")
     assert.ok(setup.sourceBytes.has(kept.url) && kept.array)
     // Let go again, nothing moves: no holder taken twice.
-    releaseWebgpuPlacements(rt, page.drawSource!)
+    releaseWebgpuPlacements(rt, source)
     assert.equal(holders(page), 0)
     assert.equal(holders(kept), 1)
   } finally {
@@ -94,6 +101,47 @@ test('a source joined is among what the session draws until it is let go', async
     assert.deepEqual(rt.context.draws, [opened], 'let go, listed no more')
     releaseWebgpuPlacements(rt, joined)
     assert.deepEqual(rt.context.draws, [opened], 'let go twice, nothing else leaves')
+  } finally {
+    world.dispose()
+  }
+})
+
+// A mesh given another material draws the same primitive from a new source: the old one, let go,
+// leaves its pages to it — covered, pooled and at hand as before —, and only its own records leave
+// (`PageRec.left`), its surface out of the census, the new one's in since it joined.
+test('a source whose primitive another draws lets its records go and leaves the pages to it', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    const { setup } = rt
+    const forgotten: string[] = []
+    rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
+    const [opened] = rt.context.draws
+    assert.equal((await world.join(1)).refused, undefined)
+    const [page] = rt.layout.selectionRoots[0].pages,
+      [shared] = rt.layout.selectionRoots.at(-1)!.pages
+    assert.equal(shared.url, page.url, 'the same primitive, in another surface')
+    const census = rt.vis.shadeCensus!
+    assert.ok([...census.surfaces].includes(shared.material), 'counted by the census once joined')
+    const worn = page.material,
+      [root] = rt.layout.selectionRoots
+    releaseWebgpuPlacements(rt, opened)
+    assert.deepEqual(rt.context.draws, [shared.drawSource], 'the old source drawn no more')
+    assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 1, 'still covered')
+    assert.ok(setup.coverUrls.has(page.url) && setup.sourceBytes.has(page.url), 'still pooled')
+    assert.deepEqual(forgotten, [], 'nothing out of the catalogue')
+    assert.ok(page.left && !shared.left, 'the old records alone leave')
+    assert.ok(
+      root.left && !rt.layout.selectionRoots.at(-1)!.left,
+      'its root let go for good, the one drawn not',
+    )
+    const surfaces = [...census.surfaces]
+    assert.ok(!surfaces.includes(worn) && surfaces.includes(shared.material))
+    assert.ok(
+      page.material !== worn && root.worn === undefined,
+      'its surface let go, by its records and its root',
+    )
+    assert.ok(rt.layout.selectionRoots.at(-1)!.worn, 'the one drawn keeps its own')
   } finally {
     world.dispose()
   }

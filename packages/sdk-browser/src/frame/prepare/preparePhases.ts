@@ -3,6 +3,7 @@ import { askGlobalPasses } from './globalPasses.ts'
 import { prepareDeformationCompute, prepareDeformationGeometry } from '../../deformation/prepare.ts'
 import { prepareWebgpuBlend } from '../../blend/prepare.ts'
 import { createTransparentTable } from '../../blend/transparent/table.ts'
+import { holdItemRanks } from '../../blend/itemRanks.ts'
 import { prepareBlendResources } from '../../blend/resources.ts'
 import { createTransparentCompaction } from '../../blend/transparent/compact.ts'
 import { prepareGpuCut } from './cut.ts'
@@ -50,6 +51,7 @@ export async function prepareGeometryAndBlend(
   // The transparent draw order is the scene's, settled here once: an image only picks survivors.
   const table = createTransparentTable(selectionRoots, packedPages, blendState.blendGpu)
   blendState.table = table
+  holdItemRanks(rt)
   // A scene with no blended page has no compaction to make: a source that brings some makes it
   // (`prepareBlendGrowth`).
   blendState.compaction = await step('transparent compaction', async () =>

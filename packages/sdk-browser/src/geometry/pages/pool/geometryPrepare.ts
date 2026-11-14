@@ -78,13 +78,15 @@ const regrow = (g: Packing, count: number) => {
 }
 
 /** Whether the pool holds the float geometries `pages` read, its tail the records and blocks
- *  they need: false where the device refuses the room. */
+ *  they need — laid out again where they moved, or `whole` —: false where the device refuses the
+ *  room. */
 const extendPool = (
   g: Packing,
   pooledRows: PooledRowsOf,
   blocks: readonly DeformationOutput[],
   pages: readonly PageRec[],
   code: PooledRowsOf = pooledRows,
+  whole = false,
 ) => {
   const { deformation, vertexPool } = g
   const next = code(deformation, blocks)
@@ -95,7 +97,7 @@ const extendPool = (
       next.rows === before.rows &&
       (deformation?.floats ?? 0) === g.recordFloats
   g.pooled = next
-  if (unmoved) return true
+  if (unmoved && !whole) return true
   if (!vertexPool.reserve((deformation?.floats ?? 0) + next.floats))
     return ((g.pooled = before), false)
   regrow(g, vertexPool.size)
@@ -172,7 +174,7 @@ export function prepareWebgpuGeometry(
     concatNrm,
     vertexPool,
     pooledDeformation: g.pooledDeformation,
-    extendGeometry: (pages: readonly PageRec[], code?: PooledRowsOf) =>
-      extendPool(g, pooledRows, blocks, pages, code),
+    extendGeometry: (pages: readonly PageRec[], code?: PooledRowsOf, whole?: boolean) =>
+      extendPool(g, pooledRows, blocks, pages, code, whole),
   }
 }

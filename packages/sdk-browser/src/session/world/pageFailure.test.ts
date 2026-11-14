@@ -30,7 +30,7 @@ const waitFailing = (error: unknown, models: LoadedModel[]) => {
   const runtime = {
     drawable: async () => {},
     handing: () => false,
-    ended: () => new Promise<void>(() => {}),
+    untilEnded: (_: unknown, waited: Promise<unknown>) => waited.then(() => {}),
     models,
   }
   return awaitViewPages(runtime, () => session)

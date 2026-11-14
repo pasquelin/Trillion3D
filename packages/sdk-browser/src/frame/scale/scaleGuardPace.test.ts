@@ -68,7 +68,7 @@ function play(loop: Loop, refreshes: number, gpu: (s: number) => number) {
       const image = device.shift()!
       if (image.timed) control.observe(image.ms, image.s)
     }
-    control.ticked(now, device.length > 0)
+    control.ticked(now)
     if (device.length >= ON_DEVICE || control.skips(now)) continue
     control.tick(now, true)
     const s = control.wanted(),

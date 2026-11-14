@@ -22,7 +22,7 @@ import { submitColorCopy, waitsForSlot } from './encoder.ts'
 async function paced(after: number) {
   const { device } = fakeDevice()
   const counts = { taken: 0 }
-  const { rt, presenter, image } = await presentedWhole(device, counts)
+  const { rt } = await presentedWhole(device, counts)
   const { scale } = rt.views.main
   Object.defineProperty(scale, 'refreshMs', { value: HZ120 })
   Object.defineProperty(scale, 'presentsAfter', { value: after })
@@ -33,9 +33,9 @@ async function paced(after: number) {
   }
   const draw = (k: number) => {
     presentAtSlot(rt, k * HZ120, false, true, true)
-    // Its composition: the frame wrote the display the canvas showed, which then holds no image
-    // known (`canvasRecord`'s `written`), as the engine's submit records it (`displaySubmitted`).
-    presenter.submitted(image)
+    // Composed for the display, as the frame's own compose writes it: its submit makes it the
+    // display's state, the canvas no longer known to hold the image before (`displaySubmitted`).
+    rt.gpu.composingDisplay = rt.gpu.displayTexture
     taken()
     const slot = waitsForSlot(rt)
     submitColorCopy(rt, device, device.createCommandEncoder(), 4, 4, slot)

@@ -269,6 +269,73 @@ export function settleImages(settings: SurfaceCacheSettings) {
   return ceilDiv(cycle * blend, settings.surfaceCacheLightingUpdateSpeed)
 }
 
+/** The lighting's kernels for `shape` and `format`, made — compiling from then on —: those of the
+ *  shape made again where it moved (`state.shaped`), and the fixed ones, which it returns. */
+function kernelsFor(
+  state: SurfaceLightingState,
+  device: GPUDevice,
+  shape: LightingShape,
+  format: AtlasFormat,
+) {
+  const { shaped } = state
+  if (
+    !shaped ||
+    shaped.maxLights !== shape.maxLights ||
+    shaped.compressed !== shape.compressed ||
+    shaped.light !== shape.light
+  )
+    state.shaped = shapedKernels(device, shape.maxLights, shape.compressed, shape.light)
+  return fixedKernels(device, format, shape.light)
+}
+
+/**
+ * The lighting's kernels for the cache's `atlases`, asked as the atlases are made (`../frame.ts`,
+ * `ensureGpu`), beside the capture's: they compile while the capture's do, and the first pages
+ * captured are lit at the image that captured them — where the lighting's first image asked them,
+ * once the capture's had landed, a whole compile more before the cards had any light. Once an
+ * atlas: a shape that moves after is followed by the lighting's own image (`prepared`).
+ */
+export function askLightingKernels(
+  owner: { lighting?: SurfaceLightingState },
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: SurfaceCacheSettings,
+  atlases: SurfaceAtlases,
+) {
+  const state = (owner.lighting ??= createSurfaceLighting())
+  const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light),
+    format = lightFunctionFormatOf(rt)
+  kernelsFor(state, device, shape, format)
+  askLaterKernels(rt, device, settings, format)
+}
+
+/** Whether the suns' shadow is traced through the meshes' fields: asked by the settings, on a device
+ *  that binds their lists, the meshes' fields made and a sun to cast them (`meshShadowWanted`). */
+const meshShadowsWanted = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: SurfaceCacheSettings,
+) =>
+  settings.surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs &&
+  device.limits.maxStorageBuffersPerShaderStage >= MESH_SUN_STORAGE_BUFFERS &&
+  meshShadowWanted(rt)
+
+/** The kernels of the stages the image lights through after the fixed ones, asked with them while
+ *  those compile (`askLightingKernels`, `encodeLighting`): the shadows through the distance fields
+ *  where the settings do not trace them through the scene's triangles, and the suns' meshes' where
+ *  they are wanted — one image asks them all, where each stage asked its own once the one before it
+ *  had compiled, a compile apart. */
+function askLaterKernels(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: SurfaceCacheSettings,
+  format: AtlasFormat,
+) {
+  if (!settings.surfaceCacheDirectLighting || shadowsTraced(settings)) return
+  fieldShadowKernels(device, format)
+  if (meshShadowsWanted(rt, device, settings)) fieldShadowMeshKernel(device, format)
+}
+
 /** What the lighting is made of for this image, or why it is not: the resources and the kernels, compiled. */
 function prepared(
   state: SurfaceLightingState,
@@ -281,15 +348,7 @@ function prepared(
   if (made.resources !== state.resources) state.historyLost = true
   state.resources = made.resources
   if (!state.resources) return undefined
-  const { shaped } = state
-  if (
-    !shaped ||
-    shaped.maxLights !== shape.maxLights ||
-    shaped.compressed !== shape.compressed ||
-    shaped.light !== shape.light
-  )
-    state.shaped = shapedKernels(device, shape.maxLights, shape.compressed, shape.light)
-  const fixed = fixedKernels(device, format, shape.light)
+  const fixed = kernelsFor(state, device, shape, format)
   const ready = state.shaped!.cull.ready && state.shaped!.combine.ready
   return ready && Object.values(fixed).every((kernel) => kernel.ready)
     ? {
@@ -421,12 +480,15 @@ const heldKernels = <
   make: (programs: SceneMaskPrograms) => K,
 ) => compiled(hold.use(id, key, make, kernelsCompiled, kernelsPending)?.kernel)
 
+/** Whether the settings trace the direct light's shadows through the scene's triangles. */
+const shadowsTraced = (settings: SurfaceCacheSettings) =>
+  settings.surfaceCacheDirectLighting && settings.surfaceCacheDirectLightingHardwareRayTracing
+
 /** @internal Which of the traced shadows and the traced radiosity the settings ask for: as they
  *  say, whatever the device's hardware (`hardwareRayTracing`), the triangles walked in compute. */
 export function tracedWanted(settings: SurfaceCacheSettings, shape: LightingShape) {
   return {
-    shadows:
-      settings.surfaceCacheDirectLighting && settings.surfaceCacheDirectLightingHardwareRayTracing,
+    shadows: shadowsTraced(settings),
     radiosity: shape.radiosity && settings.surfaceCacheRadiosityHardwareRayTracing,
   }
 }
@@ -620,11 +682,9 @@ function meshShadowOf(
   format: AtlasFormat,
   inputs: LightingInputs,
 ): FieldShadows['mesh'] {
-  const wanted =
-    settings.surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs &&
-    device.limits.maxStorageBuffersPerShaderStage >= MESH_SUN_STORAGE_BUFFERS &&
-    meshShadowWanted(rt)
-  const kernel = wanted ? fieldShadowMeshKernel(device, format) : undefined
+  const kernel = meshShadowsWanted(rt, device, settings)
+    ? fieldShadowMeshKernel(device, format)
+    : undefined
   const lists = kernel?.ready
     ? encodeMeshShadow(state.meshShadow, rt, device, encoder, settings, {
         eye: inputs.image.eye,
@@ -658,7 +718,11 @@ function fieldShadowsOf(
     return undefined
   }
   const kernels = fieldShadowKernels(device, format)
-  if (!Object.values(kernels).every((kernel) => kernel.ready)) return 'waiting'
+  if (!Object.values(kernels).every((kernel) => kernel.ready)) {
+    // The suns' meshes' program asked beside them, never a compile after theirs.
+    if (meshShadowsWanted(rt, device, settings)) fieldShadowMeshKernel(device, format)
+    return 'waiting'
+  }
   // The masks alone are sized by the light tiles the shape holds (`directTiles` of at most `maxLights`): 16 words a tile (32 coloured), under
   // the 128 MiB a binding is granted at the largest atlas, so that no device the lighting runs on lacks room for a binding.
   const held = ensureFieldShadowMasks(
@@ -845,7 +909,10 @@ export function encodeLighting(
   const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light)
   const format = lightFunctionFormatOf(rt)
   const ready = prepared(state, device, shape, format)
-  if (!ready) return state.resources ? 'waiting' : 'none'
+  if (!ready) {
+    askLaterKernels(rt, device, settings, format)
+    return state.resources ? 'waiting' : 'none'
+  }
   if (!tables.buffer || !cache.pages.length) return 'none'
   const slots = lightSlotsOf(rt.lights.store.capacity)
   const slotted = ensureLightSlots(state.lightSlots, device, slots)

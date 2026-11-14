@@ -1,38 +1,44 @@
 // The cut's seven indirect arguments are armed by a dispatch of its pass (`dagArm`), where seven
 // copies of `work` to `dispatchArgs` would cut that pass. The shipped kernel runs over its seven
-// lanes: each list's record holds what the copy of its two words gave the argument, z still one —
-// the visible list and the descent queues one workgroup at least —; and the kernel binds nothing of
-// the selection's group, so no dispatch reads an argument a group it uses binds writable.
+// lanes, its group binding `work` from the first frame counter: each list's record holds what the
+// copy of its two words gave the argument, z still one — the visible list and the descent queues
+// one workgroup at least —; the kernel binds nothing of the selection's group, so no dispatch reads
+// an argument a group it uses binds writable; and its list words are the counters' own, so cuts of
+// every size arm with one pipeline.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { dagWorkLayout } from './shader/floorWgsl.ts'
-import { DAG_ARGS, DAG_ARGS_INITIAL, DAG_ARM_BINDING, DAG_ARM_WGSL } from './shader/armWgsl.ts'
+import {
+  DAG_ARGS,
+  DAG_ARGS_INITIAL,
+  DAG_ARM_BINDING,
+  DAG_ARM_CONSTANTS,
+  DAG_ARM_WGSL,
+} from './shader/armWgsl.ts'
+import { BLOCK_MASK_WORDS, COUNTER } from './shader/floorWgsl.ts'
 import { DAG_BINDINGS_WGSL, dagBindEntries } from './shader/bindings.ts'
 import { DAG_SELECTION_SHADER } from './shader/selectionShader.fixture.ts'
 import { buildDagArm, dagArmGroup, dagArmLayout } from './arm.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
-/** The kernel over `work`'s words, every lane run, the arguments it leaves. */
+/** The kernel over `work`'s words as its group binds them — from the first frame counter, `base`
+ *  (`dagArmGroup`) —, at its pipeline's words, every lane run: the arguments it leaves. */
 function armed(layout: ReturnType<typeof dagWorkLayout>, work: number[]) {
   const args = [...DAG_ARGS_INITIAL]
   const { dagArm } = shaderRun<{ dagArm: (list: number) => void }>(DAG_ARM_WGSL, ['dagArm'], {
-    armWork: work,
+    armWork: work.slice(layout.base),
     armArgs: args,
-    VISIBLE_GROUPS: layout.visibleGroups,
-    CAND_GROUPS: layout.candGroups,
-    POST_NODE_GROUPS: layout.postNodeGroups,
-    POST_CLUSTER_GROUPS: layout.postClusterGroups,
-    QUEUE_GROUPS: layout.queueGroups,
+    ...DAG_ARM_CONSTANTS,
   })
   for (let lane = 0; lane < 7; lane++) dagArm(lane)
   return (offset: number) => args.slice(offset / 4, offset / 4 + 3)
 }
 
 test('each record holds the words the arming copy carried, z one', () => {
-  for (const blockCount of [1, 7, 64]) {
+  for (const blockCount of [1, 7, 64, 97]) {
     const layout = dagWorkLayout(blockCount)
     const r = lcgRandom(blockCount),
       work = Array.from({ length: layout.words }, () => Math.floor(r() * 2 ** 32))
@@ -84,8 +90,8 @@ test('the arming group binds the counts read-only and the arguments, nothing of 
   // An entry point of the cut's own module, on a layout of its own.
   const module = device.createShaderModule({ code: DAG_SELECTION_SHADER })
   const layout = dagArmLayout(device)
-  const armPipeline = await buildDagArm(device, module, layout, dagWorkLayout(4))
-  dagArmGroup(device, layout, work, args)
+  const armPipeline = await buildDagArm(device, module, layout)
+  dagArmGroup(device, layout, work, args, dagWorkLayout(4).base)
   assert.deepEqual(
     Array.from(bindGroupLayouts.at(-1)!.entries, (e) => [e.binding, e.buffer?.type]),
     [
@@ -93,18 +99,18 @@ test('the arming group binds the counts read-only and the arguments, nothing of 
       [DAG_ARM_BINDING.args, 'storage'],
     ],
   )
-  // The fake device's pipeline is its stage: the list words are fixed with the layout.
+  // The fake device's pipeline is its stage: the list words are the counters' own.
   const stage = armPipeline as unknown as GPUProgrammableStage
   assert.deepEqual(
     [stage.entryPoint, stage.constants],
     [
       'dagArm',
       {
-        VISIBLE_GROUPS: dagWorkLayout(4).visibleGroups,
-        CAND_GROUPS: dagWorkLayout(4).candGroups,
-        POST_NODE_GROUPS: dagWorkLayout(4).postNodeGroups,
-        POST_CLUSTER_GROUPS: dagWorkLayout(4).postClusterGroups,
-        QUEUE_GROUPS: dagWorkLayout(4).queueGroups,
+        VISIBLE_GROUPS: COUNTER.visibleGroups,
+        CAND_GROUPS: COUNTER.candGroups,
+        POST_NODE_GROUPS: COUNTER.postNodeGroups,
+        POST_CLUSTER_GROUPS: COUNTER.postClusterGroups,
+        QUEUE_GROUPS: COUNTER.queueGroups,
       },
     ],
   )
@@ -117,4 +123,31 @@ test('the arming group binds the counts read-only and the arguments, nothing of 
   const taken = dagBindEntries().map(({ binding }) => binding)
   for (const binding of Object.values(DAG_ARM_BINDING))
     assert.ok(!taken.includes(binding), `binding ${binding} is the arming group's alone`)
+})
+
+test('two cuts of different block counts ask one arming pipeline, each binding its own counters', async () => {
+  const { device, bindGroups } = fakeDevice()
+  const module = device.createShaderModule({ code: DAG_SELECTION_SHADER })
+  const layout = dagArmLayout(device),
+    args = device.createBuffer({ size: DAG_ARGS_INITIAL.byteLength, usage: GPUBufferUsage.STORAGE })
+  const asked: GPUProgrammableStage[] = [],
+    offsets: number[] = []
+  // A cut of one block, and one a growth made of 97: their masks end at another word.
+  for (const blockCount of [1, 97]) {
+    const words = dagWorkLayout(blockCount, 40)
+    const work = device.createBuffer({ size: words.words * 4, usage: GPUBufferUsage.STORAGE })
+    asked.push((await buildDagArm(device, module, layout)) as unknown as GPUProgrammableStage)
+    // The kit refuses a storage offset the device's alignment does not divide.
+    dagArmGroup(device, layout, work, args, words.base)
+    const [bound] = [...bindGroups.at(-1)!.entries]
+    offsets.push((bound.resource as GPUBufferBinding).offset!)
+    assert.ok(words.base >= 2 * blockCount * BLOCK_MASK_WORDS, 'the counters behind both masks')
+  }
+  // One descriptor for both: the device's cache keeps one pipeline (`pipelineCache.ts`).
+  assert.deepEqual(asked[1], asked[0])
+  assert.deepEqual(
+    offsets,
+    [1, 97].map((blockCount) => dagWorkLayout(blockCount).base * 4),
+  )
+  assert.ok(offsets[1] > offsets[0] && offsets.every((offset) => offset % 256 === 0))
 })

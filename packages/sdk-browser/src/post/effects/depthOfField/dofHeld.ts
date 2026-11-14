@@ -26,6 +26,7 @@ import {
 import { planDepthOfField, reducePasses, type DofPlan } from './dofPlan.ts'
 import type { DofPrograms } from './dofPrograms.ts'
 import { createDofTargets, type DofTargets } from './dofTargets.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * WHAT ONE DEPTH OF FIELD OF THE CHAIN HOLDS between frames, and how it is kept up to date: its
@@ -243,8 +244,9 @@ function writeStep(uniform: UniformBlock, step: DofStepInput) {
   uniform.send()
 }
 
-/** What the uniform is written from, refilled by each image: an image allocates none. */
-const INPUT = {} as { -readonly [K in keyof DofParamsInput]: DofParamsInput[K] }
+/** What the uniform is written from, refilled by each image: an image allocates none. It names
+ *  the session's plan, settings and camera until its close puts it back (`frameRecord`). */
+const INPUT = frameRecord({} as { -readonly [K in keyof DofParamsInput]: DofParamsInput[K] })
 
 /** Writes `mine`'s uniform, and the steps' of its dilations then its reductions; `cut` says whether the
  *  setup's history describes nothing. */

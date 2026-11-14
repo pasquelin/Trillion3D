@@ -12,8 +12,6 @@ import { POST_MATERIAL_ENTRY, POST_SCENE_WGSL } from './postWgsl.ts'
 
 /** A post-process material compiled: the text of its program and the layout of the values its graph reads — what it reads with them, the clocks among them (`timeReadOf`). */
 export interface PostProgram {
-  /** Tells one program from another: the module's text. */
-  readonly key: string
   readonly wgsl: string
   /** The graph, none for a material with no graph (it gives its plain colour and opacity). */
   readonly graph: CompiledGraph | undefined
@@ -71,10 +69,11 @@ function moduleOf(graph: CompiledGraph | undefined) {
 }
 
 /** The program of a material with no graph: one for all of them. */
-const PLAIN: PostProgram = (() => {
-  const wgsl = moduleOf(undefined)
-  return { key: wgsl, wgsl, graph: undefined, bytes: POST_GIVEN.words * 4 }
-})()
+const PLAIN: PostProgram = {
+  wgsl: moduleOf(undefined),
+  graph: undefined,
+  bytes: POST_GIVEN.words * 4,
+}
 
 /** The program of `graph`, refused (naming the node or the read) where a pass of the image cannot evaluate it: a graph that reads a
  *  texture needs the material atlas, which this pass does not bind. */
@@ -88,7 +87,6 @@ function programOfGraph(graph: MaterialGraph): PostProgram {
     throw graphError('a post-process material does not read a texture')
   const wgsl = moduleOf(compiled)
   return {
-    key: wgsl,
     wgsl,
     graph: compiled,
     bytes: POST_GIVEN.words * 4 + compiled.slots.bytes,

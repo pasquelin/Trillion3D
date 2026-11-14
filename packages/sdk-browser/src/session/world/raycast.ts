@@ -206,7 +206,7 @@ export const createWorldRaycast = (
 /** `world.raycast` as a page calls it: the scene's hit where no guide is asked, and along a ray,
  *  which passes guides by; a guide's (`GuideIntersection`) too wherever options may ask guides — a
  *  canvas point asking them, or options read as `RaycastOptions` —; the physics' hit asked so. */
-type WorldRaycast = {
+export type WorldRaycast = {
   (
     at: CanvasPoint | Ray,
     options?: RaycastOptions & { guides?: false },

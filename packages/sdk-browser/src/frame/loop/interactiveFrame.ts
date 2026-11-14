@@ -115,11 +115,8 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
     scale.presentsAfter > 0,
     scale.pace.reading,
   )
-  // Every display frame the browser gives, drawn or not: one it did not give makes no frame late;
-  // and whether the device's answer for the last image has come (`../framePace.ts` `slipped`) —
-  // the answer itself: a slip is filed where the pace spaces no image, where the account knows no
-  // image's end.
-  scale.ticked(at, rt.run.gpuFramesInFlight > 0)
+  // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
+  scale.ticked(at)
   const slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0,
     left = leftOutBy(rt, at, slotted, alone, device),

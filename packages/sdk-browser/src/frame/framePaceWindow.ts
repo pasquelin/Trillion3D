@@ -13,9 +13,6 @@ export const WORK = 0
 const GPU = 1,
   CPU = 2,
   COLUMNS = 3
-/** The drawn frames' second column (`GPU` of a cost): 1 where the image of a loop at every refresh
- *  went on the display a refresh later or sooner than the one before (`framePace.ts` `paceFrame`). */
-export const SLIP = GPU
 
 /** A ring of timed entries, the oldest first: `at` when each was taken, ms, `values` its numbers
  *  (`COLUMNS` an entry), `sums` theirs over the ring. */
@@ -128,11 +125,11 @@ export type Reading = {
 type Robust = { mean: number; high: number; at: number; highAt: number }
 
 /** The costs read from which the cheapest is left out too, the costliest with it (`robust`,
- *  `errorOf`, `framePaceTrend.ts` `trendOf`): three kept between them at the least. Of equal
- *  cheapest, the oldest: the newest of 43-ms costs just before a step to 55.9, left out, freed the
- *  line through the window to read the step as a rise, the costs to come carried past every
- *  schedule (60 Hz 43 ms lead 6 step: whole 5 for two seconds, then 3.41). */
-export const LOW_TRIM = 5
+ *  `errorOf`): three kept between them at the least. Of equal cheapest, the oldest, as
+ *  `framePaceTrend.ts` `trendOf` leaves it out: the newest of 43-ms costs just before a step to
+ *  55.9, left out, freed the line through the window to read the step as a rise, the costs to come
+ *  carried past every schedule (60 Hz 43 ms lead 6 step: whole 5 for two seconds, then 3.41). */
+const LOW_TRIM = 5
 
 /** `column` of the costs from the `k`-th oldest on, as one cost cannot move it either way: its mean
  *  and its highest but one, the costliest left out where three or more are read and the cheapest

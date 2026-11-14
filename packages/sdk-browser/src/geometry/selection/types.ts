@@ -87,6 +87,13 @@ export type PageRec = {
   carded?: boolean
   /** What the page is drawn from: its attributes, declaration and node (`./drawSource.ts`). */
   drawSource?: DrawSource
+  /** Its root let go for good — its source left the session, a class move left its generation
+   *  (`../../placement/append/classMoveParked.ts`), or its join was refused once the catalogue took
+   *  it (`../../frame/prepare/catalogueGrowth.ts`, `leaveCatalogue`) —: no cluster record of it is
+   *  written or counted any more (`../clusters/clusterResidency.ts`), nor its surface by the census
+   *  (`../../visibility/passes/shadeCensus.ts`). Its rank stays, as its root's does, until the next
+   *  cut made beside packs the roots without it (`../../placement/ranks/compactSession.ts`). */
+  left?: true
   sourceOrder?: number
   renderOrder: number
   /** Rank of the request key, set once by `indexPageRequests`: deduplication without hashing. */
@@ -201,6 +208,11 @@ export type ClusterRoot<T> = {
   /** True on a generation a class move replaced (`placement/append/classMoveSettle.ts`): parked
    *  for good, whatever its row says, read by no row's follow, cloned for no new row. */
   retired?: boolean
+  /** True once let go for good — its source left the session, or a class move left its generation
+   *  where no move back can take it again (`placement/append/classMoveParked.ts`, `letGoForGood`):
+   *  never drawn again, its records out of the catalogue. Its rank stays until the next cut made
+   *  beside the running one, which packs the roots without it (`placement/ranks/compactSession.ts`). */
+  left?: true
   /** Its mark, absent when 0: its surface's sprite bits (`spriteMark`), set at collection, and its
    *  casting bits (`castingMark.ts`) while its mesh or row casts no shadow or casts far ones
    *  (`followPlacementRows`, `followHostVisibility`). */

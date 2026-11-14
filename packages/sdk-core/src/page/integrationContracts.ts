@@ -45,6 +45,9 @@ export interface PageIntegrationRequest {
    * it depends only on the catalogue, which does not move, and the executor keeps it.
    */
   specs: ArrayBuffer | null
+  /** Every sheet the executor keeps let go before this request is read: the page ranks the sheets
+   *  name were renumbered (a session's compaction), each sheet sent again from then on. */
+  forget?: true
 }
 
 /** A worker's answer when an arrival was planned. */

@@ -6,6 +6,7 @@
  */
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { renumberMarks, type Renumbering } from '../ranks/rankMap.ts'
 
 /** The roots a send moved that a pass has not derived yet: every root when `whole`. */
 export const movedList = () => ({ whole: true, ranks: createChangedRuns() })
@@ -20,6 +21,12 @@ export function noteMoved(list: MovedList, ranks: ArrayLike<number>, count = ran
 /** Root `rank` noted in `list`, unless it already names every root. */
 export function noteMovedRank(list: MovedList, rank: number) {
   if (!list.whole) list.ranks.mark(rank)
+}
+
+/** The roots `list` names at the ranks `r` keeps (`../ranks/rankMap.ts`), those let go dropped,
+ *  unless it names every root. */
+export function renumberMoved(list: MovedList, r: Renumbering) {
+  if (!list.whole) renumberMarks(list.ranks, r)
 }
 
 /** Whether `list` names no root. */

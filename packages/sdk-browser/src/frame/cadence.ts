@@ -1,4 +1,4 @@
-import { createFramePace, repaceOn, resetPace } from './framePace.ts'
+import { createFramePace, refreshPace, resetPace } from './framePace.ts'
 import { GRID_TOLERANCE } from './refreshClock.ts'
 import { SECOND_MS } from './scale/scaleTargets.ts'
 
@@ -52,13 +52,13 @@ const capFloor = (maxFrameRate: number, period: number) =>
  *  bounds or cap, a timer gone silent), or no controller fits the scale. */
 export const forgetAim = (c: FrameCap) => void (c.aim = 1)
 
-/** The cap read again on a refresh of `period` ms, the pace measured anew on it: its costs kept
- *  (`framePace.ts` `repaceOn`), but where they are another image's (`kept` false: a display of
- *  another size), dropped with it (`resetPace`); the aim judged anew from the refresh (`forgetAim`). */
-export function resetFrameCap(c: FrameCap, period: number, kept = true) {
+/** The cap read again on a refresh of `period` ms, the pace measured anew — or, `followed` from
+ *  another measured refresh, judged anew on it from the costs it kept (`refreshPace`) —, and the
+ *  aim judged anew from the refresh (`forgetAim`). */
+export function resetFrameCap(c: FrameCap, period: number, followed = false) {
   c.floor = capFloor(c.maxFrameRate, period)
   forgetAim(c)
-  if (kept) repaceOn(c.pace, period)
+  if (followed) refreshPace(c.pace, period)
   else resetPace(c.pace)
 }
 

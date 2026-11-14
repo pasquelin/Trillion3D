@@ -15,13 +15,13 @@ import {
   shift,
   sinceRise,
   slide,
-  SLIP,
   spansSample,
   SURE,
   WORK,
   type Reading,
 } from './framePaceWindow.ts'
 import { carry, trendOf, type Trend } from './framePaceTrend.ts'
+import { straddles } from './framePaceStraddle.ts'
 import {
   better,
   choose,
@@ -54,6 +54,10 @@ const LATE_SHARE = 0.1
  *  spaces under a pause (`PAUSE_MS`), so that every frame it spaces is judged and the pace comes
  *  back. */
 const slowest = (l: Law) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / l.period))
+/** The images a second an earlier delay shows over the schedule in force for the pace to turn to it
+ *  while the costs move (`turned`): 1 % more, as the rule judges two schedules at one delay; under
+ *  it, a refresh of latency its gain, it waits for costs that hold. */
+const EARLIER_GAIN = 1.01
 
 /** A frame no script was read for (`paceFrame`). */
 const NO_SCRIPT = { cpuMs: 0 }
@@ -147,6 +151,10 @@ function paceReadings() {
     /** The window's drawn frames, 1 a late one; the window's frame costs. */
     frames: createRing(),
     costs: createRing(),
+    /** The costs of a loop on time at every refresh, apart from the pace's, and what is read of
+     *  them (`framePaceStraddle.ts`). */
+    steady: createRing(),
+    even: unread(),
     /** The device's own time between two chained images, the last read (`paceUntimed`); the work
      *  the session submits outside its images each frame, the last read (`paceBetween`). */
     untimed: createUntimed(),
@@ -180,10 +188,6 @@ function paceTicks() {
      *  (`paceTick`); NaN before two. */
     ticked: NaN,
     tickGap: NaN,
-    /** Whether the device still ran the loop's last image at the tick the last frame was drawn at
-     *  (`paceTick`), and at the one before it (`paceFrame`): 1 or 0, -1 not known. */
-    onDevice: -1,
-    wasOnDevice: -1,
     /** What each judgement hands the law and its steps one another (`framePaceLaw.ts`): the
      *  refresh the last frame was drawn on (`paceFrame`), the most refreshes a schedule spans. */
     law: createLaw(),
@@ -200,18 +204,27 @@ function paceTicks() {
 
 export type FramePace = ReturnType<typeof createFramePace>
 
-/** Whether the pace wants its frames' cost: it paces, or a frame of its window came late or its
- *  image slipped (`paceFrame`). A loop on time at every refresh needs none, and the GPU times no
- *  image for it. */
-export const wantsCosts = (p: FramePace) =>
-  p.spacing > 1 || p.late || p.frames.sums[WORK] > 0 || p.frames.sums[SLIP] > 0
+/** Whether the pace judges its frames' costs: it paces, or a frame of its window came late. An
+ *  image drawn so is one of its paced frames: its cost, read a few frames on, is the pace's
+ *  (`paceCost`). */
+export const paced = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+
+/** Whether the pace wants its frames' cost: it paces, a frame of its window came late, or the loop
+ *  drew at every refresh for the sample time — its images may end on either side of a refresh,
+ *  which its costs alone show (`framePaceStraddle.ts`). A view held still draws none, and the GPU
+ *  times no image for it. */
+export const wantsCosts = (p: FramePace) => paced(p) || spansSample(p.frames)
 
 /** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
  *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
  *  whose chain spends its margin on its presents, a schedule kept in its band. A rise its costs
  *  would show half a second apart shows its images late before it is read: 37 ms at 120 Hz is
- *  4.56 refreshes at delay 5, the frame after a short interval 0.25 ms to spare. */
-export const timesEvery = (p: FramePace) => p.dense && (p.spacing > 1 || p.late)
+ *  4.56 refreshes at delay 5, the frame after a short interval 0.25 ms to spare. Or a loop timed
+ *  on time at every refresh (`steady`) begins to pace: up to its first paced cost, as one that
+ *  timed none times its first image at once — a step read no later than the timer's last sample
+ *  allows. */
+export const timesEvery = (p: FramePace) =>
+  (p.dense && (p.spacing > 1 || p.late)) || (paced(p) && p.steady.count > 0)
 
 /** The refreshes after its start the loop's image waits to be put on the canvas, 0 for with its own
  *  submit: `ceil(spacing) − 1`, the last refresh before the next frame can begin, so that each
@@ -225,8 +238,8 @@ export const presentsAfter = (p: FramePace) => Math.ceil(p.spacing) - (p.late ? 
 const nextInterval = (p: FramePace) =>
   p.slotted ? Math.max(1, Math.floor(p.ahead + p.spacing + 0.5)) : Math.ceil(p.spacing)
 
-/** The pace back at every refresh, nothing measured: a display of another size, a GPU timer gone
- *  silent, an image withheld from the page. */
+/** The pace back at every refresh, nothing measured: a refresh measured the first time or on
+ *  another display, another frame cap, a GPU timer gone silent, an image withheld from the page. */
 export function resetPace(p: FramePace) {
   restart(p)
   clearRing(p.costs)
@@ -234,7 +247,25 @@ export function resetPace(p: FramePace) {
   p.reading.untimed = Number.NaN
 }
 
-/** The pace back at every refresh, its frames begun again, its costs kept. */
+/** The pace on a measured refresh that took over from another measured one, of `period` ms — the
+ *  display's rate changed, or the refreshes the browser gives (`cadence.ts` `resetFrameCap`): the
+ *  frames judged anew from none, the costs kept — the device's, whatever the refresh —, and where
+ *  their work fits no refresh the schedule they hold at it taken at once, the loop followed as the
+ *  refresh is measured rather than a window of frames later. */
+export function refreshPace(p: FramePace, period: number) {
+  const l = p.law
+  restart(p)
+  if (!p.costs.count) return
+  measured(p, 0)
+  if (p.reading.work <= period) return
+  l.period = period
+  l.most = slowest(l)
+  choose(p.reading, l, FRAME_MARGIN_MS, p.slotted, p.slotted && p.alone, p.fit)
+  take(p, p.fit)
+  p.interval = nextInterval(p)
+}
+
+/** The schedule back at every refresh and the frames' window emptied (`resetPace`, `refreshPace`). */
 function restart(p: FramePace) {
   p.spacing = p.interval = 1
   p.ahead = 0
@@ -243,30 +274,8 @@ function restart(p: FramePace) {
   p.trend.falls = false
   p.stirred = -Infinity
   p.dense = false
-  p.onDevice = p.wasOnDevice = -1
   clearRing(p.frames)
-}
-
-/**
- * The pace on another refresh of `period` ms — the display's, or the cadence the browser gives the
- * page — or under another frame cap (`cadence.ts` `resetFrameCap`): the frames, drawn and judged on
- * the refresh before, begin again; the costs, the device's, are kept, and where the pace spaced its
- * frames on them, the schedule they hold on this refresh is taken at once. Begun again at every
- * refresh, a loop the device cannot follow there showed its images at the delays its queue gave
- * them till its window spanned the sample time anew, and turned then: 20 ms from 120 Hz to 60 at
- * delays 2 and 3 for 2.5 s, then 1.26.
- */
-export function repaceOn(p: FramePace, period: number) {
-  const paced = p.spacing > 1 || p.late,
-    l = p.law
-  restart(p)
-  if (!paced || !p.costs.count || !(period > 0)) return
-  measured(p, 0)
-  l.period = period
-  l.most = slowest(l)
-  choose(p.reading, l, FRAME_MARGIN_MS, p.slotted, p.slotted && p.alone, p.fit)
-  take(p, p.fit)
-  p.interval = nextInterval(p)
+  clearRing(p.steady)
 }
 
 /** Whether the loop's images go on the canvas at their slot and whether the main view's is the only
@@ -284,12 +293,14 @@ export function slotPace(p: FramePace, slotted: boolean, alone: boolean) {
 
 /** The cost of a frame, filed at the time the last frame was drawn (`clock.drawnAt`, ms): its GPU
  *  busy time `gpuMs` and the CPU time of the engine's image (`script.cpuMs`), read where they lie —
- *  a cost passes no number. */
+ *  a cost passes no number —; whether that image was drawn as one of the pace's paced frames
+ *  (`paced` as it was drawn, the pace's state now where none says). */
 export function paceCost(
   p: FramePace,
   clock: { drawnAt: number },
   gpuMs: number,
   script: { cpuMs: number },
+  drawnPaced = paced(p),
 ) {
   const e = p.entry
   e.at = clock.drawnAt
@@ -298,8 +309,13 @@ export function paceCost(
   e.gpu = gpuMs
   e.cpu = script.cpuMs
   e.work = Math.max(e.gpu, e.cpu)
-  push(p.costs, e)
-  slide(p.costs)
+  // A loop on time at every refresh files its own apart, even read once its successor came late:
+  // the pace's costs stay its paced frames' — one heavy image that began the pace is never one of
+  // its first, read alone. Their first ends the loop's sample on time.
+  const ring = drawnPaced ? p.costs : p.steady
+  if (drawnPaced) clearRing(p.steady)
+  push(ring, e)
+  slide(ring)
 }
 
 /** The device's own time between two chained images, `ms` (the GPU timer's `untimedMs`): what a
@@ -346,36 +362,10 @@ function measured(p: FramePace, k: number) {
 }
 
 /** A display frame the browser began at `now`, the loop drawing it or not (`interactiveFrame.ts`):
- *  the time since the one before it, which tells a refresh the browser gave from one it did not;
- *  and whether the device still runs the loop's last image (`onDevice`, its answer not come). */
-export function paceTick(p: FramePace, now: number, onDevice = false) {
+ *  the time since the one before it, which tells a refresh the browser gave from one it did not. */
+export function paceTick(p: FramePace, now: number) {
   if (now > p.ticked) p.tickGap = now - p.ticked
   if (!(now <= p.ticked)) p.ticked = now
-  p.onDevice = onDevice ? 1 : 0
-}
-
-/**
- * Whether the image of a loop at every refresh, its images going with their frames — no spacing,
- * no slot —, went on the display a refresh later or sooner than the one before: its frame begun a
- * refresh after the last (`gap`, the law's `period`), the device ran the last image past this tick
- * where it had run the one before past its own, or the other way. Its work then ended past the
- * vsync the one before made, or within it: one image shown twice, or one never seen — two ready by
- * one vsync. No frame begins late for it (the device takes two before it is saturated): this is
- * what the device's answers tell of an image the loop drew on time and the display did not show on
- * time.
- */
-function slipped(p: FramePace) {
-  const was = p.wasOnDevice,
-    { gap } = p,
-    { period } = p.law
-  p.wasOnDevice = p.onDevice
-  return (
-    p.spacing === 1 &&
-    !p.late &&
-    was >= 0 &&
-    Math.abs(gap - period) < 0.5 * period &&
-    p.onDevice !== was
-  )
 }
 
 /** A frame drawn at `now`, `clock.gap` ms after the last on a display refreshing every
@@ -385,8 +375,12 @@ function slipped(p: FramePace) {
  *  `script.cpuMs`, was done: a browser that gives every other refresh (a battery saver's 30 a
  *  second) makes no frame late, a script that outlasts a refresh does. Begun at the pace's own
  *  interval, it carries what that left of the spacing to the next; else (late, capped) the spread
- *  starts again. A gap of a pause (`PAUSE_MS`) is no frame. Then the pace is judged again. The
- *  clock's numbers read where they lie, into the pace's fields: a frame passes no fraction. */
+ *  starts again. A gap of a pause (`PAUSE_MS`) is no frame; one past the sample time starts the
+ *  window again: the frames before it, older than any it spans, would judge the first frames back
+ *  alone — a hidden page's last before it, its pace slowed at its return and turned back once its
+ *  window filled. Then the pace is judged again, and a loop on time at every refresh whose images
+ *  straddle it is shown a refresh later (`straddles`). The clock's numbers read where they lie,
+ *  into the pace's fields: a frame passes no fraction. */
 export function paceFrame(
   p: FramePace,
   now: number,
@@ -399,24 +393,18 @@ export function paceFrame(
   l.period = clock.display
   const { gap } = p,
     { period } = l
-  if (!(gap > 0 && gap < PAUSE_MS)) {
-    // A pause past the sample time — a hidden page — leaves no frame of the window within it: the
-    // frames begin again. Else the last before it, which `slide` keeps, spans the sample with the
-    // first after it, one frame judged as a window: 25 ms at 60 Hz back from 5 s hidden, its first
-    // frame a tick late, turned to whole 2 at once and back to 1.56 two seconds on.
-    if (gap >= SAMPLE_MS) clearRing(frames)
-    return
-  }
+  if (gap >= SAMPLE_MS) clearRing(frames)
+  if (!(gap > 0 && gap < PAUSE_MS)) return
   const withheld = p.tickGap >= 1.5 * period && script.cpuMs <= gap - period
   e.at = now
   e.work = !withheld && gap >= (spans + 0.5) * period ? 1 : 0
-  e.gpu = slipped(p) ? 1 : 0
-  e.cpu = 0
+  e.gpu = e.cpu = 0
   push(frames, e)
   slide(frames)
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0
   repace(p, now)
+  if (!paced(p)) straddles(p)
   p.interval = nextInterval(p)
 }
 
@@ -445,13 +433,11 @@ function repace(p: FramePace, now: number) {
     return
   }
   measured(p, 0)
-  choose(reading, l, FRAME_MARGIN_MS, p.slotted, held, fit)
   // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
-  // refresh: its images keep the delay their work gives them, one spike moving nothing. One whose
-  // images slipped (`slipped`) is not on time: it takes the schedule its costs hold, every refresh
-  // a refresh later among them.
-  if (p.spacing === 1 && !p.late && !(frames.sums[SLIP] > 0) && (late === 0 || fit.spacing <= 1))
-    return
+  // refresh: its images keep the delay their work gives them. Nor where a frame of its window came
+  // late while its work fits a refresh: one spike moves nothing — slowed on the costs it then
+  // times, the margin would keep it off every refresh once the spike left the window.
+  if (p.spacing === 1 && !p.late && (late === 0 || reading.work <= l.period)) return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
   if (!holds(p, reading, l, p.slotted, held) && sinceRise(costs, reading)) measured(p, 0)
@@ -497,11 +483,12 @@ function comingOf(p: FramePace) {
  *   turned down on a rise would turn back as it goes on: the reading raised by its noise as the
  *   schedule at a delay is sized on it (`raise`: its high as filed), the margin kept, at the delay
  *   the law takes for it (`choose`) where it is earlier — and past no upper edge of its own. Where
- *   it shows fewer images than the schedule in force, a refresh of latency its only gain, once the
- *   costs read neither a rise nor a fall for the sample time (`still`): a cost that drifts through
- *   such an edge and back would turn twice for no image — 25 ms behind 2 ms of script at 60 Hz
- *   drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough, and back as it
- *   rose.
+ *   it shows under `EARLIER_GAIN` more images than the schedule in force, a refresh of latency its
+ *   only gain, once the costs read neither a rise nor a fall for the sample time (`still`): a cost
+ *   that drifts through such an edge and back would turn twice for no image — 25 ms behind 2 ms of
+ *   script at 60 Hz drifting ±20 % turned from 1.322 at delay 3 to 1.333 at delay 2 at its trough,
+ *   and back as it rose; 20 ms behind 6 ms from 1.081 at delay 3 to 1.079 at delay 2 as it fell. A
+ *   cost that steps down reads no fall (`trendOf`): it turns once the costlier leave the window.
  */
 function turned(p: FramePace, held: boolean, late: number, still: boolean) {
   const { reading, moved, fit, slotted, law: l } = p,
@@ -511,7 +498,7 @@ function turned(p: FramePace, held: boolean, late: number, still: boolean) {
   p.by = p.noise
   raise(reading, p, false, moved)
   const to = delayOf(choose(moved, l, FRAME_MARGIN_MS, slotted, held, fit))
-  if (!(to < delay) || (!still && !better(fit, p))) return delay
+  if (!(to < delay) || (!still && !(fit.spacing * EARLIER_GAIN <= p.spacing))) return delay
   return upward(p, to, held) ? delay : to
 }
 

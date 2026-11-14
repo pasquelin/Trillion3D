@@ -168,7 +168,7 @@ export async function createDagResources(
     const made = dagTables(device, packed, { own, ownTexture }, ranks, limited)
     const { group, frames, work, dispatchArgs } = made
     // The stages and the arming kernel, asked in one batch under one validation scope.
-    const arm = { work, args: dispatchArgs, words: made.workLayout }
+    const arm = { work, args: dispatchArgs, base: made.workLayout.base }
     const layout = occlusion.layout
     const compiled = await createDagPipeline(device, group, frames, arm, layout, steps, clipPlane)
     const pipeline = compiled.value

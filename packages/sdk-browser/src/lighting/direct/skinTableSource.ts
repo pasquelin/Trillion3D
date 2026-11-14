@@ -16,13 +16,11 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  */
 let pending: Promise<Uint32Array> | undefined
 let loaded: Uint32Array | undefined
-let failed = false
-let asked = false
 
 /** The file as a page fetches it: beside the module, by its URL. */
 const resource = () => shippedBytes(new URL('./skinTable.bin', import.meta.url).href)
 
-/** The table's words, read once; a failed read is asked again at the next call. */
+/** The table's words, read once for the page; a failed read is asked again at the next call. */
 function skinTableLoaded(source: ByteSource = resource): Promise<Uint32Array> {
   pending ??= (async () => {
     const bytes = await sourceBytes(source)
@@ -39,25 +37,34 @@ function skinTableLoaded(source: ByteSource = resource): Promise<Uint32Array> {
 }
 
 const written = new WeakSet<GPUBuffer>()
+/** The sessions that asked the table: each asks once. */
+const askedBy = new WeakSet<object>()
 
-/** At a frame's end of lights: the table written into the light buffer `buffer` once, if a surface may
- *  wear the skin model — its reading begun the first frame it is asked, a failure named once. */
+/** @internal The table asked for the session `asker`, once: its image drawn again when the table lands, a
+ *  still one included, whichever session's read brings it; a read that fails is said once, the
+ *  session drawing without it, and a later session asks it again. */
+export function askSkinTable(
+  asker: Pick<WebgpuPagesRuntime, 'run' | 'diag'>,
+  source: ByteSource = resource,
+) {
+  if (askedBy.has(asker)) return
+  askedBy.add(asker)
+  const { gate } = asker.run,
+    { diag } = asker
+  skinTableLoaded(source).then(
+    () => gate.resourcesChanged(CAUSE.skinTable),
+    (error: unknown) =>
+      diag.engineDiagnostic('skin-table-unreadable', 'The skin table could not be read', {
+        reason: String(error),
+      }),
+  )
+}
+
+/** At a frame's end of lights: the table written into the light buffer `buffer` once, if a surface
+ *  may wear the skin model — asked for the session the first frame it is wanted (`askSkinTable`). */
 export function followSkinTable(rt: WebgpuPagesRuntime, device: GPUDevice, buffer: GPUBuffer) {
-  if (written.has(buffer) || failed || !wantsPixelModels(rt)) return
-  if (!loaded) {
-    if (asked) return
-    asked = true
-    skinTableLoaded()
-      // The table is there: the image is drawn again, a still one included.
-      .then(() => rt.run.gate.resourcesChanged(CAUSE.skinTable))
-      .catch((error: unknown) => {
-        failed = true
-        rt.diag.engineDiagnostic('skin-table-unreadable', 'The skin table could not be read', {
-          reason: String(error),
-        })
-      })
-    return
-  }
+  if (written.has(buffer) || !wantsPixelModels(rt)) return
+  if (!loaded) return askSkinTable(rt)
   device.queue.writeBuffer(buffer, LIGHT_BUFFER_AT.skin, loaded as Uint32Array<ArrayBuffer>)
   written.add(buffer)
 }

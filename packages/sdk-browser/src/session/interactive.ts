@@ -2,14 +2,17 @@ import { createExplorerFrameScheduler } from '../frame/schedule/frameScheduler.t
 import type { MeasuredWorldOptions } from './options.ts'
 import type { createExplorerApi } from '../api/api.ts'
 import type { SessionRuntime } from '../frame/schedule/sessionRuntime.ts'
-import type { ExplorerEmitters } from './session.ts'
+import { sayDegraded, type ExplorerEmitters } from './session.ts'
+import { later } from '../frame/scheduling.ts'
+import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import { canvasFollower, interactiveResize, type ResizeWiring } from './interactiveResize.ts'
 import { reportUncaught } from '../diagnostic/events/thrown.ts'
 
 type Explorer = ReturnType<typeof createExplorerApi>
 
-/** What the loop reads: the session, its explorer and window, the host's options, the failure. */
-type LoopWiring = Omit<ResizeWiring, 'scheduler'>
+/** What the loop reads: the session, its explorer and window, the host's options, the failure,
+ *  and a frame drawn whole (`frameFailures`). */
+type LoopWiring = Omit<ResizeWiring, 'scheduler'> & { whole: () => void }
 
 /** Captures in flight: an image asked meanwhile draws nothing and is owed (`captureDrawing`), so
  *  the loop draws nothing until the last one asks the view back. */
@@ -35,45 +38,41 @@ function frameFailures(view: Window, events: ExplorerEmitters) {
   const said = new Set<string>()
   let failedAt = -Infinity,
     saidAt = -Infinity,
-    owed: { error: unknown } | undefined,
-    owing: ReturnType<typeof setTimeout> | undefined
+    owing: ReturnType<typeof later> | undefined,
+    owedError: unknown,
+    owedWords = ''
   const settle = () => {
     clearTimeout(owing)
-    owing = owed = undefined
+    owing = owedError = undefined
   }
-  function say(error: unknown) {
+  function say(error: unknown, words: string) {
     settle()
-    const words = String(error)
     said.add(words)
     if (said.size > SAID_KEPT) said.delete(said.values().next().value!)
-    saidAt = performance.now()
+    saidAt = cpuNow()
     reportUncaught('A frame failed; the next one draws again', error, view)
-    events.emit({
-      eventVersion: 1,
-      type: 'degraded',
-      audience: 'diagnostic',
-      recovered: true,
-      code: 'INTERACTIVE_FRAME_FAILED',
-      detail: words,
-    })
-    events.diagnose('interactive-frame-failed', 'A frame failed; the loop goes on', {
-      error: words,
+    sayDegraded(events, 'INTERACTIVE_FRAME_FAILED', words, {
+      phase: 'interactive-frame-failed',
+      message: 'A frame failed; the loop goes on',
+      context: { error: words },
     })
   }
-  const sayOwed = () => (said.has(String(owed!.error)) ? settle() : say(owed!.error))
+  const sayOwed = () => say(owedError, owedWords)
   return {
     fail(error: unknown) {
-      const now = (failedAt = performance.now())
-      if (said.has(String(error))) return
-      const wait = saidAt + FAILURE_SAID_MS - now
-      if (wait <= 0) return say(error)
-      owed = { error }
-      owing ??= setTimeout(sayOwed, wait)
+      failedAt = cpuNow()
+      const words = String(error)
+      if (said.has(words)) return
+      const wait = FAILURE_SAID_MS - msSince(saidAt)
+      if (wait <= 0) return say(error, words)
+      owedError = error
+      owedWords = words
+      owing ??= later(sayOwed, wait)
     },
     /** A frame drew whole: once `FAILURE_SAID_MS` went by since the last failure, one said before
      *  is said again should it come back. */
     whole() {
-      if (said.size && performance.now() - failedAt >= FAILURE_SAID_MS) said.clear()
+      if (said.size && msSince(failedAt) >= FAILURE_SAID_MS) said.clear()
     },
     /** The loop is over: a failure owed goes unsaid, and no timer holds the view. */
     dispose: settle,
@@ -100,13 +99,8 @@ function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
 
 /** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
  *  is on its way, or the engine holds it to measure the display. */
-function loopScheduler(
-  loop: LoopWiring,
-  captures: Captures,
-  follow: () => boolean,
-  whole: () => void,
-) {
-  const { view, runtime, fail } = loop
+function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boolean) {
+  const { view, runtime, fail, whole } = loop
   return createExplorerFrameScheduler({
     request: view.requestAnimationFrame.bind(view),
     cancel: view.cancelAnimationFrame.bind(view),
@@ -168,8 +162,9 @@ export function startInteractiveExplorer(
   const view = canvas.ownerDocument.defaultView!
   const failures = frameFailures(view, events)
   const captures: Captures = { count: 0 }
-  const loop: LoopWiring = { original, runtime, explorer, view, fail: failures.fail }
-  const scheduler = loopScheduler(loop, captures, follow, failures.whole)
+  const { fail, whole } = failures
+  const loop: LoopWiring = { original, runtime, explorer, view, fail, whole }
+  const scheduler = loopScheduler(loop, captures, follow)
   const invalidate = scheduler.invalidate
   const resizing = interactiveResize({ ...loop, scheduler }, follow)
   const abort = () => explorer.dispose()

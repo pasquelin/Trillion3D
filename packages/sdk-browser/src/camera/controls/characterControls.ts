@@ -1,13 +1,15 @@
-import { createChangeGate, createControlBase } from './base.ts'
+import { controllerState, createChangeGate, createControlBase, live } from './base.ts'
 import { controlPose, type ControlPose } from './pose.ts'
 import { createHead, HEAD_DEFAULTS, headLock, type PersonHead } from './look.ts'
 import { createCharacterEye } from '../../../../sdk-core/src/collision/characterEye.ts'
 import {
   HUMAN_BODY,
+  type CharacterBodyFactory,
   type CharacterSettings,
 } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import type { CharacterMode } from '../../../../sdk-core/src/collision/characterModes.ts'
-import { createBodySlot, definePhysics, trackCharacterKeys } from './characterInput.ts'
+import { createBodySlot, trackCharacterKeys } from './characterInput.ts'
+import { createRestingBody } from './restingBody.ts'
 import {
   advanceCharacter,
   createCharacterBuffers,
@@ -122,6 +124,61 @@ function characterParts(
   return { eye, events, head, keys, arm }
 }
 
+/** A controller, as its module makes it. */
+type CharacterApi = CharacterCameraControls &
+  ArmControls & { guides: Guides | null; report: Report }
+
+/** The members of a rig its parts bring (`characterParts`), made once the rig is bound. */
+type CharacterParts = keyof ReturnType<typeof characterParts>
+
+/** The members a controller answers live (`CHARACTER_READS`), apart from its literal. */
+type LiveReads = 'velocity' | 'feet' | 'onGround' | 'mode' | 'crouched' | 'stride'
+
+/** Each controller's rig: what its live reads read (`CHARACTER_READS`). */
+const rigs = controllerState<CharacterRig>()
+
+/** What a character controller answers live — its body's velocity, feet, floor, mode and crouch,
+ *  its eye's stride, its physics —, by functions made once for every controller and reading its
+ *  rig (`controllerState`). */
+const CHARACTER_READS: PropertyDescriptorMap = {
+  velocity: live(function () {
+    return rigs.of(this).slot.body.velocity
+  }),
+  feet: live(function () {
+    return rigs.of(this).feet
+  }),
+  onGround: live(function () {
+    return rigs.of(this).slot.body.onGround
+  }),
+  mode: live(function () {
+    return rigs.of(this).slot.body.mode ?? 'falling'
+  }),
+  crouched: live(function () {
+    return rigs.of(this).slot.body.crouched ?? false
+  }),
+  stride: live(function () {
+    return rigs.of(this).eye.stride
+  }),
+  // Kept off the public type, and off `Object.keys`: what makes the body of the world's physics
+  // when it runs (`world.controls` hands it over) — the physics worker's virtual character, which
+  // meets every body of the simulation; `null` leaves the body standing where it is. The body keeps
+  // its place across the switch.
+  physics: {
+    get(this: object) {
+      return rigs.of(this).slot.physics
+    },
+    set(this: CharacterCameraControls, next: CharacterBodyFactory | null) {
+      const { slot } = rigs.of(this)
+      if (next === slot.physics) return
+      const [x, y, z] = slot.body.feet
+      slot.body.dispose?.()
+      slot.physics = next
+      slot.body = next ? next(this) : createRestingBody()
+      slot.body.place(x, y, z)
+    },
+  },
+}
+
 export function createCharacterCameraControls(
   camera: ControlCamera,
   surface: HTMLElement,
@@ -131,32 +188,14 @@ export function createCharacterCameraControls(
   const buffers = createCharacterBuffers()
   const gate = createChangeGate(base, 7)
   const slot = createBodySlot()
-  // Every member in one literal: one added after would make each setting the arm reads a lookup.
-  const api: CharacterCameraControls & ArmControls & { guides: Guides | null; report: Report } = {
+  // Every setting in one literal: one added after would make each setting the arm reads a lookup.
+  const made: Omit<CharacterApi, LiveReads> = {
     ...base.api,
     ...HUMAN_BODY,
     object: pose.object,
     ...HEAD_DEFAULTS,
     ...ARM_DEFAULTS,
     ...{ onLand: null, onJump: null, input: null, guides: null, report: rethrow },
-    get velocity() {
-      return slot.body.velocity
-    },
-    get feet() {
-      return buffers.feet
-    },
-    get onGround() {
-      return slot.body.onGround
-    },
-    get mode() {
-      return slot.body.mode ?? 'falling'
-    },
-    get crouched() {
-      return slot.body.crouched ?? false
-    },
-    get stride() {
-      return rig.eye.stride
-    },
     ...headLock(() => rig.head),
     update: (delta = 0) => updateCharacter(rig, delta),
     advance: (delta) => advanceCharacter(rig, delta),
@@ -167,11 +206,16 @@ export function createCharacterCameraControls(
     eyes: (out) => characterEyes(rig, out),
     follow: (next, placed) => followCharacter(rig, next, placed),
   }
-  definePhysics(api, slot)
+  const api = Object.defineProperties(made, CHARACTER_READS) as CharacterApi
+  // Bound to its rig before its parts are made: a part that reads a live member finds its body.
+  const rig = { api, pose, slot, gate, ...buffers } as Omit<
+    CharacterRig,
+    CharacterParts
+  > as CharacterRig
+  rigs.bind(api, rig)
   base.undo(() => slot.body.dispose?.())
   // A paused controller lets go of its keys: a body elsewhere must hear it.
   base.onPause(() => slot.body.advance(0, { wishX: 0, wishZ: 0 }))
-  const parts = characterParts(api, pose, surface, base, slot, buffers)
-  const rig: CharacterRig = { api, pose, slot, gate, ...parts, ...buffers }
+  Object.assign(rig, characterParts(api, pose, surface, base, slot, buffers))
   return api
 }

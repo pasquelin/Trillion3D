@@ -6,6 +6,7 @@ import { CAPSULE_BLENDS } from '../capsuleShadows/frame.ts'
 import type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The masks a local light's extra shadow is taken into: the one-pass projection's capsule layers (`r8unorm`) and the per-light path's masks (`rgba8unorm`). */
 export type LocalMaskFormat = 'r8unorm' | 'rgba8unorm'
@@ -75,10 +76,11 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
     loadOp: 'load',
     storeOp: 'store',
   }
-  const passDescriptor: GPURenderPassDescriptor = {
+  // Its target is the last session's between two merges: put back at every close.
+  const passDescriptor: GPURenderPassDescriptor = frameRecord({
     label: spec.passLabel,
     colorAttachments: [attachment],
-  }
+  })
 
   const views = perViewLayers<LocalMaskLayers>((old) => {
     old.texture.destroy()

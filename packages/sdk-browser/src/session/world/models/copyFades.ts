@@ -42,16 +42,27 @@ function tellFull() {
   )
 }
 
-/** `model`'s group let go: the last holder of a group frees its index. */
-export function forgetFadeGroup(model: ModelInstances) {
-  const group = held.get(model)
-  if (!group) return
-  held.delete(model)
+/** One hold of `group` given back: its last holder frees its index. */
+function letGo(group: Group) {
   if (--group.holders > 0) return
   byKey.delete(group.key)
   groups[group.index] = undefined
   free.push(group.index)
   version++
+}
+
+/** A model the page let go of, never destroyed — a closed world's —, gives its group back as it
+ *  is collected: the groups are the engine's, and a page that opens world after world never runs
+ *  out of them. */
+const collected = new FinalizationRegistry<Group>(letGo)
+
+/** `model`'s group let go: the last holder of a group frees its index. */
+export function forgetFadeGroup(model: ModelInstances) {
+  const group = held.get(model)
+  if (!group) return
+  held.delete(model)
+  collected.unregister(model)
+  letGo(group)
 }
 
 /** The fade group of `model`'s distances, taken (and the one it held before let go); 0 for none —
@@ -78,6 +89,7 @@ export function fadeGroupOf(model: ModelInstances) {
   }
   group.holders++
   held.set(model, group)
+  collected.register(model, group, model)
   return group.index
 }
 

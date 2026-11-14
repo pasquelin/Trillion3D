@@ -8,11 +8,11 @@ import { voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** `pipeline` for a slot of rows of kind `kind`, of coplanar layer 0 or not (`firstLayer`): its twin
- *  of that kind (`twinOf`) — the opaque one neither reads the page nor cuts, `maskKeep` keeping
- *  every pixel of such a row; on layer 0, the one that writes no depth —, or itself. A voxel slot
- *  draws with the session's twin (`askVoxelTwin`). */
+ *  of that kind in the session's raster (`twinOf`) — the opaque one neither reads the page nor
+ *  cuts, `maskKeep` keeping every pixel of such a row; on layer 0, the one that writes no depth —,
+ *  or itself. A voxel slot draws with the session's voxel twin (`voxelTwinOf`). */
 const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
-  twinOf(pipeline, kind, firstLayer) ?? pipeline
+  twinOf(walking.rt?.vis.raster, pipeline, kind, firstLayer) ?? pipeline
 
 /** The slot draws' bundle layout on a device with the 64-bit atomic maximum: the visibility raster's
  *  attachment, depth held read-only — its fragments write the visibility buffer (`VIS_DEPTH`). */
@@ -81,7 +81,9 @@ export function drawVis(
   key.push(prepared(vis, 'gpuBins').indirectBuffer, vis.drawLayerSlots)
   key.push(vis.visBindGroupLayout, vis.visGroupsRevision, raster.hardwareGroup)
   key.push(vis.visPipelineBack, vis.visPipelineNone, vis.visPipelineFront)
-  key.push(voxelsPresent(rt), vis.voxelTwins, vis.voxelTwins?.landed)
+  // The voxel twins are the session's preparation's own: a scene without voxels walks no new one.
+  const voxels = voxelsPresent(rt)
+  key.push(voxels, voxels ? vis.raster : undefined)
   walking.rt = rt
   walking.device = device
   walking.rest = rest

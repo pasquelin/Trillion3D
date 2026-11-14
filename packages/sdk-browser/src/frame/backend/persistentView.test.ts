@@ -249,7 +249,7 @@ test('a view placed on the main canvas has the main view’s image composed onto
   const { gpu } = rt
   gpu.composedDisplay = gpu.displayTexture
   // The record of an image composed onto the canvas alone: its own copy of the image it read,
-  // which it names (`composingOnCanvas`).
+  // which it names (`composingOnCanvas`), composed again from it alone.
   const kept = gpu.images.canvas[0]
   kept.image.color = gpu.hdrView!
   kept.composed = kept.image

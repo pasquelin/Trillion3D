@@ -189,6 +189,7 @@ export function createResidencyFor(
     // The requests' own counted closure: what every view, descent and prefetch asks, closed over
     // its groups (`../../geometry/residency/requestedUnits.ts`).
     closure: createGroupClosure(selectionRoots, placement, packedPages),
+    owner: rt.layout,
     roots: selectionRoots,
     placement,
     rankOf,

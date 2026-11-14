@@ -82,10 +82,11 @@ import { prepareCasterDecode } from '../../casters/casterFeed.ts'
 import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
 import { compiledOrSwapped } from '../../../deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
 /** The view the local lights' shadow gate reads (`vsmLocalShadowGate`), rewritten by each call. */
-const gateView: VsmGateView = { projection: [], eye: [], width: 0, height: 0 }
+const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
 
 /** What a frame's lights are read from besides the view: the store's revision, the shadow settings' revision and whether the scene
  *  has distance fields. */

@@ -167,6 +167,22 @@ test('the table holds the file’s records, then the record of each placement; m
   assert.throws(() => trace.syncPlacements(new Array(5).fill({})), /past the table/)
 })
 
+test('ranks naming other roots write the table again, the list as long, and restart what accumulates over it', (t) => {
+  const hold = testHold(t)
+  const { device } = fakeDevice()
+  const trace = ensureTrace(hold, undefined, device, fileOf(), 3).sceneTrace!
+  const roots: object[] = [{}, { mesh: 3, primitive: 5 }, {}]
+  trace.syncPlacements(roots)
+  const revision = trace.cutoutRevision()
+  // A compaction of the ranks: the first let go, one joining that places none of the file.
+  roots.splice(0, 1)
+  roots.push({})
+  trace.syncPlacements(roots, undefined, roots, undefined, [], undefined, 1)
+  const table = words((trace.table as unknown as { data: Uint8Array }).data)
+  assert.deepEqual(Array.from(table.subarray(4, 7)), [2, NO_INDEX, NO_INDEX])
+  assert.notEqual(trace.cutoutRevision(), revision)
+})
+
 test('the table ends with the material of each placement, where the parameters say it begins: the grey of a placement that wears none, the surface’s words of one that does', (t) => {
   const trace = traceOfThree(t)
   const surface = { ...redSurface(), transparent: true }

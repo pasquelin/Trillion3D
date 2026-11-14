@@ -1,5 +1,6 @@
 import { sessionHandle, sessionTag, tagsIn } from './sessionHandle.ts'
 import { log } from '../../diagnostic/events/log.ts'
+import { oncePerDevice } from './oncePerDevice.ts'
 
 /**
  * Who owns an error on a device that outlives its sessions.
@@ -37,7 +38,6 @@ type GpuDeviceLoss = { reason: string; message: string }
 export type GpuDeviceClaim = { readonly tag: string; readonly device: GPUDevice; release(): void }
 
 type Registry = { owners: Map<number, GpuDeviceOwner>; loss?: GpuDeviceLoss; pending?: string }
-const registries = new WeakMap<GPUDevice, Registry>()
 /** The devices that were lost, by their `lost` promise: a session's handle (`sessionHandle.ts`) shares its device's, so the handle and the device answer alike. */
 const losses = new WeakSet<object>()
 
@@ -71,9 +71,8 @@ function routeError(entry: Registry, error: GPUError) {
 /** The registry of `device`, its one error listener and its loss heard: made at its first claim,
  *  in a scope of its own — the listeners live as long as the device, and a scope they shared with
  *  that claim would hold its session's handle, and all it made, as long. */
-function listen(device: GPUDevice) {
+const registryOf = oncePerDevice((device: GPUDevice) => {
   const entry: Registry = { owners: new Map() }
-  registries.set(device, entry)
   device.addEventListener?.('uncapturederror', ({ error }) => routeError(entry, error))
   const lost = (loss: GpuDeviceLoss) => {
     entry.loss = loss
@@ -85,13 +84,13 @@ function listen(device: GPUDevice) {
     (error) => lost({ reason: 'unknown', message: String(error) }),
   )
   return entry
-}
+})
 
 /** Claims `device` for one session: its errors and the device's loss reach `owner` until
  *  `release`, and the session creates through `claim.device`. A first claim on a device already
  *  lost hears of it when `device.lost` settles, a microtask later; a later one before this returns. */
 export function claimGpuDevice(device: GPUDevice, owner: GpuDeviceOwner): GpuDeviceClaim {
-  const registry = registries.get(device) ?? listen(device)
+  const registry = registryOf(device)
   const id = ++lastId,
     tag = sessionTag(id),
     handle = sessionHandle(device, tag),

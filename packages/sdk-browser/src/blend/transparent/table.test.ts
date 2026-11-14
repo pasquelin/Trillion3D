@@ -16,6 +16,8 @@ import {
 import { lcgMaskedRandom } from '../../../../math/src/sequence/seeded.fixture.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { packedRenumbering, renumberingOf } from '../../placement/ranks/rankMap.ts'
 
 const mesh = (name: string) => ({ name }) as unknown as PageMesh
 // A placement is named by the world its root and its item read: here, one per mesh.
@@ -173,4 +175,44 @@ test('the compaction keeps the table order and nothing else, on every subset', (
       assert.equal(result.indirect[index * 4], table.maxVertexWords)
     }
   }
+})
+
+test('a compaction of the ranks makes the table an open of what stays makes, each span with its entry', () => {
+  const [a, b, c] = [mesh('a'), mesh('b'), mesh('c')]
+  const ra = root([rec(a, 0, 7), rec(a, 1, 4)]),
+    rb = root([rec(b, 2, 2), rec(b, 3, 1), rec(b, 4, 0)]),
+    rc = root([rec(c, 5, 3)])
+  const items = [item(a, true), item(b, true), item(c, true)]
+  const table = createTransparentTable([ra, rb, rc], [...ra.pages, ...rb.pages, ...rc.pages], items)
+  // Each entry's span names the page it draws, as the pool gives it.
+  for (let entry = 0; entry < table.length; entry++)
+    table.spans[entry * 4] = table.pageOfEntry[entry] + 100
+  const before = table.length
+  // The second root and its item let go: its three pages leave the packed ones.
+  const roots = renumberingOf(3, (old) => old !== 1)
+  table.renumber(
+    roots,
+    packedRenumbering(roots, [0, 2, 5], (old) => [2, 3, 1][old], 6),
+  )
+  const open = createTransparentTable(
+    [ra, rc],
+    [...ra.pages, ...rc.pages],
+    [item(a, true), item(c, true)],
+  )
+  const { length } = open
+  assert.equal(table.length, length)
+  assert.deepEqual([...table.entries.subarray(0, length)], [...open.entries.subarray(0, length)])
+  assert.deepEqual([...table.itemRanges.subarray(0, 4)], [...open.itemRanges.subarray(0, 4)])
+  assert.deepEqual(
+    [0, 1, 2].map(table.entryOf),
+    [0, 1, 2].map(open.entryOf),
+    'each page’s entry at its new rank',
+  )
+  assert.deepEqual(table.pagedItems, [items[0], items[2]])
+  assert.equal(items[2].pagedIndex, 1)
+  for (let entry = 0; entry < length; entry++) {
+    const page = table.pageOfEntry[entry]
+    assert.equal(table.spans[entry * 4], page < 0 ? 0 : (page < 2 ? page : page + 3) + 100)
+  }
+  assert.ok(table.entries.subarray(length, before).every((page) => page === NO_INDEX))
 })

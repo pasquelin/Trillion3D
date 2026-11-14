@@ -12,6 +12,7 @@ import { shaderRun } from '../../texture/shaderRun.fixture.ts'
 import { texture } from '../../live/index.ts'
 import { PREVIEW_TEXTURES, previewProgram } from './previewProgram.ts'
 import { displayBytes, previewGraphNode } from './previewRun.ts'
+import { pipelinesKept } from '../../../gpu/core/pipelineCache.ts'
 
 /** The colour the preview of `pin` gives at pixel (`x`, `y`) of a `width` × `height` image. */
 function pixel(graph: CallGraph, pin: Pin, x: number, y: number, width = 4, height = 2) {
@@ -86,8 +87,9 @@ test('a preview runs on the device it is given, its pipeline once a program, its
 })
 
 // An editor previews a node at each edit, each edit a program: a preview's pipeline is its program's,
-// never the device's for its life (`cachedBuild`'s owner), and goes once the program is let go.
-test('a preview’s pipeline goes with its program: previewed again once the program was let go, it is built again', async () => {
+// never the device's for its life (`cachedBuild`'s owner), and is let go once the program is, kept a
+// while for the next ask (`lingerPipelines`).
+test('a preview’s pipeline goes with its program, kept a while once the program was let go', async () => {
   const { device, computePipelines } = fakeDevice()
   const g = material.graph('surface')
   const shown = g.constant(0.125, 0.25, 0.375)
@@ -106,9 +108,10 @@ test('a preview’s pipeline goes with its program: previewed again once the pro
   }
   assert.equal(program.deref(), undefined, 'the program let go')
   // The finalizers run in tasks of their own.
-  await collectUntil(() => false, 4, 5)
+  assert.ok(await collectUntil(() => pipelinesKept(device).held === 0, 20, 5), 'let go with it')
+  assert.equal(pipelinesKept(device).kept, 1, 'kept a while')
   await previewGraphNode(g, shown, { device, width: 1, height: 1 })
-  assert.equal(computePipelines.length, 2, 'its pipeline went with it')
+  assert.equal(computePipelines.length, 1, 'previewed again meanwhile, found made')
 })
 
 test('a preview that reads a texture binds it with its mips at its rank, a blank texture past it, and lets both go', async () => {

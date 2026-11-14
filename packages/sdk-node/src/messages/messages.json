@@ -261,7 +261,7 @@
       "level": "error",
       "message": "A ray tracing tree needs more stack than the shader's walk holds.",
       "cause": "A primitive's or a cut's tree of boxes is deeper than the walk's stack can follow, so a ray could miss part of it",
-      "action": "Report it as a compiler bug, with the model and the primitive the error names."
+      "action": "Report it as a compiler bug, with what the error names: the mesh and its primitive, or the HLOD actor, its cell and its level."
     },
     {
       "id": "T3D-E106",

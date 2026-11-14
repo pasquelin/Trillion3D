@@ -7,7 +7,6 @@ import type {
   CharacterBodyFactory,
 } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import type { CharacterMode } from '../../../../sdk-core/src/collision/characterModes.ts'
-import type { CharacterCameraControls } from './characterControls.ts'
 import type { ControlBase } from './base.ts'
 
 const JUMP = 'Space',
@@ -71,26 +70,6 @@ export function readInput(
       advance * pitchSine(orientation) + (keys.has(JUMP) ? 1 : 0) - (input.crouch ? 1 : 0)
     cutWish(input)
   }
-}
-
-/**
- * `physics`, kept off the public type: what makes the body of the world's physics, when it
- * runs (`world.controls` hands it over) — Jolt's virtual character in the physics worker, which
- * meets every body of the simulation; `null` leaves the body standing where it is. The body
- * keeps its place across the switch.
- */
-export function definePhysics(api: CharacterCameraControls, slot: BodySlot) {
-  Object.defineProperty(api, 'physics', {
-    get: () => slot.physics,
-    set(next: CharacterBodyFactory | null) {
-      if (next === slot.physics) return
-      const [x, y, z] = slot.body.feet
-      slot.body.dispose?.()
-      slot.physics = next
-      slot.body = next ? next(api) : createRestingBody()
-      slot.body.place(x, y, z)
-    },
-  })
 }
 
 /** Tracks the keys the character uses; a press of Space is the body's jump press, unless the game

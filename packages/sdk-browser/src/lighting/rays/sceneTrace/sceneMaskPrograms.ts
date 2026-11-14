@@ -1,6 +1,7 @@
 import type { GraphRasters } from '../../../materials/graph/graphRasters.ts'
 import type { HeldMake } from './sceneMaskHold.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
+import { weakValues } from '../../../../../sdk-core/src/runtime/weakValues.ts'
 import type { PixelProgram } from '../../../materials/graph/pixelProgram.ts'
 
 /** The graph programs whose `opacityMask` the any-hit test evaluates (`sceneMaskWgsl.ts`): the cutting programs of the session's rasters, sorted by key; `copies` where the session draws
@@ -25,10 +26,7 @@ const readsCopy = (program: PixelProgram) => program.uses.instance
 const ofPrograms = new WeakMap<readonly PixelProgram[], SceneMaskPrograms>()
 
 /** The set of each content, by the keys of its programs: a set that returns to a content a held or wanted set still has gives that very set (so the kernels keyed by the set's identity are not made again, whichever runtime asks), and a set nothing names is collected. */
-const interned = new Map<string, WeakRef<SceneMaskPrograms>>()
-const forgotten = new FinalizationRegistry<string>((key) => {
-  if (!interned.get(key)?.deref()) interned.delete(key)
-})
+const interned = weakValues<string, SceneMaskPrograms>()
 
 const remember = (programs: readonly PixelProgram[], set: SceneMaskPrograms) => {
   ofPrograms.set(programs, set)
@@ -60,10 +58,9 @@ function cuttingProgramsOf(rasters: GraphRasters): SceneMaskPrograms {
   const cutting = rasters.pixelPrograms.filter((program) => program.cuts)
   if (cutting.length === 0) return remember(rasters.pixelPrograms, NO_SCENE_MASKS)
   const key = sceneMaskKey(cutting)
-  const same = interned.get(key)?.deref()
+  const same = interned.get(key)
   if (same) return remember(rasters.pixelPrograms, same)
-  interned.set(key, new WeakRef(cutting))
-  forgotten.register(cutting, key)
+  interned.set(key, cutting)
   return remember(rasters.pixelPrograms, cutting)
 }
 

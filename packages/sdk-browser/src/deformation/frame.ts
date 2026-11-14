@@ -5,7 +5,15 @@ import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import { heldInverse, wavesChanged, writeWaves } from './waveFrame.ts'
 import { writeSoftSource, type SoftSource } from './softSource.ts'
-import { appendRecords, deformationRecords, restRecord, type Records } from './frameRecords.ts'
+import {
+  appendRecords,
+  deformationRecords,
+  rebindRecord,
+  renumberRecords,
+  restRecord,
+  type Records,
+} from './frameRecords.ts'
+import type { Renumbering } from '../placement/ranks/rankMap.ts'
 import type { MatrixElements } from '../session/host/matrixElements.ts'
 import {
   KIND_MORPH,
@@ -221,12 +229,6 @@ function forgetKnown(r: Records) {
   r.knownFor = -1
 }
 
-/** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
-function rebindPlacement(r: Records, i: number, world: MatrixElements) {
-  const entry = r.placed[i]
-  if (entry) entry.world = world
-}
-
 /** Where placement `i`'s vertices lie this frame and the last (`DeformationFrame.posedBox`), into
  *  `out` at `o`: a record its skin alone moves, this frame and the last, holds one; false, `out`
  *  untouched, for any other. */
@@ -257,10 +259,17 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
      *  others', the block grown by `resized` when it is full. Returns the first one's rank. */
     append: (entries: readonly (Deformed | null)[]) => appendRecords(r, entries),
     /** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
-    rebind: (i: number, world: MatrixElements) => rebindPlacement(r, i, world),
+    rebind: (i: number, world: MatrixElements) => rebindRecord(r, i, world),
     /** Placement `i`'s record walked by no frame while `resting`, written cold once walked again
      *  (`restRecord`). */
     rest: (i: number, resting: boolean) => restRecord(r, i, resting),
+    /** The placements `entries` keeps, at their places, their records where they lie now
+     *  (`renumberRecords`). */
+    renumber: (entries: Renumbering) => renumberRecords(r, entries),
+    /** The placements held, with a record or none: the place the next one joins at. */
+    get count() {
+      return r.placed.length
+    },
     /** Placements with a record a frame walks: none resting (`rest`). */
     get deforming() {
       return r.recorded.length

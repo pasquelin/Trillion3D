@@ -78,15 +78,16 @@ function sideCamera() {
 }
 
 /** A session of `scene` opened on the fake device, prepared, no image drawn yet; its world's clock
- *  standing at 0 until a test runs it (`clock.runs`). */
+ *  standing at 0 until a test runs it (`clock.runs`). The world's time and the real seconds lived
+ *  are each in its slot, as a world's frames write them at each step (`EngineContext.worldClock`,
+ *  `realClock`). */
 export async function openGrid(scene: GridScene, options: GridOptions = {}) {
   installGpuGlobals()
   const device = options.device ?? gridDevice(scene),
     { gpu } = device
   const lights = createSceneLightStore()
   for (const light of options.lights ?? []) lights.add(light)
-  // The world's time and the real seconds lived, each in its slot `[0]` the engine reads in place.
-  const clock = { world: Float64Array.of(0), real: Float64Array.of(0), runs: false }
+  const clock = { world: new Float64Array(1), real: new Float64Array(1), runs: false }
   const record = createWhyRecord()
   // What the engine says while it opens (no trace: `summary`), named if the opening fails; then dropped.
   const said: EngineDiagnostic[] = []

@@ -39,6 +39,12 @@ test('the switch fades in from the time it is turned on and out over the fade du
   assert.equal(held.animating, true)
   assert.equal(toggledShapes(held, false, 30.6, fadeOf(0.5)), false, 'the fade out is done')
   assert.equal(held.animating, false)
+  assert.equal(
+    toggledShapes(held, false, 30.7, fadeOf(1.5)),
+    false,
+    'a longer fade after it shows nothing',
+  )
+  assert.equal(held.toggle, 0, 'over for good')
   // A clock gone back starts over.
   assert.equal(toggledShapes(held, true, 1, fadeOf(0.5)), true)
   assert.equal(held.toggle, 1)

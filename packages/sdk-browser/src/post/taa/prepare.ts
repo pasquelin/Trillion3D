@@ -184,7 +184,7 @@ export async function rigViewTemporal(
   // The velocity stage the pass reads its vectors and its last image from, the view's own.
   const temporal = await createTemporalAntialiasing(
     device,
-    velocityOf(wanted, device, velocityWpo(rt.vis.rasters)),
+    velocityOf(wanted, device, velocityWpo(rt.vis.rasters.offsets)),
     executionOf(rt, device),
     readTemporalSetting(rt, 'temporalHistoryPacked'),
   )

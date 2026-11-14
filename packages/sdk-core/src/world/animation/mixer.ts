@@ -10,6 +10,7 @@
 // update would tell or move meanwhile is logged for it (`mixerLog.ts`). A mixer whose clocks stand
 // still asks no frame: a write that changes an action's time, weight, speed, layer, mask, blend or
 // root motion, or the root bone, asks one, as a node's move does.
+import { rootHeldList } from './rootHeld.ts'
 import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
 import { trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
@@ -48,15 +49,15 @@ import { Quaternion } from '../math/quaternion.ts'
 import { objectEdits } from '../../scene/core/nodeEdits.ts'
 
 /** Every mixer with an action playing: what a world's loop advances each frame, in the order they
- *  began to play — a list walked by its index, as a frame walks nothing that makes an iterator;
- *  `Mixer._playing` tells one in it. */
-const playing: Mixer[] = []
+ *  began to play, each held by its root (`rootHeldList`): a closed world's scene let go takes its
+ *  mixers with it; `Mixer._playing` tells one in it. */
+const playing = rootHeldList((mixer: Mixer) => mixer.root)
 
 /** Puts `mixer` at the end of `playing`, unless it is in it. */
 function addPlaying(mixer: Mixer) {
   if (mixer._playing) return
   mixer._playing = true
-  playing.push(mixer)
+  playing.add(mixer)
 }
 
 /** Takes `mixer` out of `playing`, the ones after it moved down: the others keep their order, as a
@@ -64,9 +65,7 @@ function addPlaying(mixer: Mixer) {
 function dropPlaying(mixer: Mixer) {
   if (!mixer._playing) return
   mixer._playing = false
-  const at = playing.indexOf(mixer)
-  playing.copyWithin(at, at + 1)
-  playing.pop()
+  playing.delete(mixer)
 }
 
 /** The mixers `advanceMixers` walks this frame, copied first — an update may stop its own mixer —:
@@ -877,8 +876,7 @@ export class Mixer {
  *  Unreal's anim instance does its mesh: what a montage over the model's animation plays on (a
  *  ragdoll's get-up) —; `null` for none. */
 export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | null {
-  for (let i = 0; i < playing.length; i++)
-    if (playing[i].root === root && playing[i] !== other) return playing[i]
+  for (const mixer of playing.on(root) ?? []) if (mixer !== other) return mixer
   return null
 }
 
@@ -889,7 +887,7 @@ export function advanceMixers(scene: Object3D, seconds: number) {
   // No mixer playing: no walk, nothing made. The frame of the listeners' calls ends all the same,
   // outside a walk, so the room a burst took is given back once every mixer stopped (`easeTold`); a
   // walk under way ends its own.
-  if (playing.length === 0) {
+  if (playing.size === 0) {
     if (walked === 0) easeTold()
     return active
   }
@@ -899,7 +897,7 @@ export function advanceMixers(scene: Object3D, seconds: number) {
     outer = from === 0
   if (outer) holdWalk(true)
   try {
-    for (let i = 0; i < playing.length; i++) advancing[walked++] = playing[i]
+    walked = playing.copyInto(advancing, walked)
     const to = walked
     for (let i = from; i < to; i++) {
       const mixer = advancing[i]!

@@ -1,8 +1,9 @@
 // What the timer's sample hands the render-scale controller (`timing.ts`): the dynamic resolution's
 // settings now, the image's GPU busy time when every pass that ran was read, none when a pass's pair
-// could not be read, the views drawn beside the main one included; and the time of the main view's
-// visibility passes and of the shadow raster's, whether or not a budget asks for them. The loop's
-// account of the device is told what the image really ran (`../loop/deviceAccount.ts`).
+// could not be read, the views drawn beside the main one included; the time of the main view's
+// visibility passes and of the shadow raster's, whether or not a budget asks for them; and whether the
+// image was drawn as one of the frame pace's paced frames. The loop's account of the device is told
+// what the image really ran (`../loop/deviceAccount.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MS, timedDevice } from '../../diagnostic/time/gpu/imageTimer.fixture.ts'
@@ -24,9 +25,11 @@ import {
 } from '../loop/deviceAccount.ts'
 
 /** What the controller was handed by an image whose passes the device timed at `pairs` (ms), each
- *  labelled by `labels`: its GPU time and its edge scale's time. `edgeBudgetMs`: the budget the cut
- *  was given; `beside`, the GPU time a view drawn beside the main one cost; `context`, the settings
- *  of the session; `account`, the loop's account of the device, a new one where none is given. */
+ *  labelled by `labels`: its GPU time, its edge scale's time, and whether it was drawn paced.
+ *  `edgeBudgetMs`: the budget the cut was given; `beside`, the GPU time a view drawn beside the main
+ *  one cost; `context`, the settings of the session; `recorded`, what the sample recorded of the
+ *  image beside its number and scale; `account`, the loop's account of the device, a new one where
+ *  none is given. */
 async function observed(
   pairs: [bigint, bigint][],
   labels: string[] = [],
@@ -34,12 +37,14 @@ async function observed(
   beside = 0,
   context: object = {},
   vsmBudgetMs = 0,
+  recorded: object = {},
   account?: DeviceAccount,
 ) {
   const f = timedDevice(),
     seen: (number | null)[] = [],
     edge: number[] = [],
     vsm: number[] = [],
+    paced: (boolean | undefined)[] = [],
     rules: Record<string, unknown> = {}
   // The main view drawn, alone: its scale the world's controller, automatic — the timer samples
   // for it, and the controller consumes the samples of its own cadence alone (`controllerEvery`).
@@ -55,10 +60,12 @@ async function observed(
         _steered: boolean,
         edgeMs: number,
         vsmMs: number,
+        drawnPaced?: boolean,
       ) => {
         seen.push(gpuMs)
         edge.push(edgeMs)
         vsm.push(vsmMs)
+        paced.push(drawnPaced)
       },
     },
   }
@@ -81,10 +88,10 @@ async function observed(
     0,
     pairs.flatMap(([begin, end]) => [begin * MS, end * MS]),
   )
-  timing.submitted(encoder, { frame: 1, renderScale: 1 })
+  timing.submitted(encoder, { frame: 1, renderScale: 1, ...recorded })
   await timing.flush()
   timing.dispose()
-  return { seen, edge, vsm, rules }
+  return { seen, edge, vsm, paced, rules }
 }
 
 const TWO_PASSES: [bigint, bigint][] = [
@@ -182,6 +189,14 @@ test('the loop’s account of the device is told what the image ran: its end mov
     [1n, 3n],
     [4n, 7n],
   ]
-  await observed(pairs, [], 0, 0, {}, 0, account)
+  await observed(pairs, [], 0, 0, {}, 0, {}, account)
   assert.equal(account.ends[0], 6, 'it ran 6 ms: ended 6 ms after it began')
+})
+
+test('the controller is handed whether the image was drawn as one of the frame pace’s paced frames, as its sample recorded it', async () => {
+  // Read a few frames on, a cost of a loop on time at every refresh is never the pace's.
+  const of = async (scalePaced: boolean) =>
+    (await observed(TWO_PASSES, [], 0, 0, {}, 0, { scalePaced })).paced
+  assert.deepEqual(await of(false), [false], 'drawn on time at every refresh')
+  assert.deepEqual(await of(true), [true], 'drawn paced')
 })

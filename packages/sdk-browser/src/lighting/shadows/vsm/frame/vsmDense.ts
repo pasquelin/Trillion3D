@@ -27,6 +27,7 @@ import {
 } from '../../classic/atlas/resolutionBudget.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
 import { vsmLocalShadowResolution, type VsmGateView } from '../localGate.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)
 const words = new Uint32Array(data)
@@ -60,7 +61,8 @@ const heldMips = new WeakMap<
   { mips: HeldMips; waits: HeldWaits; frame: number; resolved: Map<string | number, number> }
 >()
 const forward = [0, 0, 0]
-const gateView: VsmGateView = { projection: [], eye: [], width: 0, height: 0 }
+/** The view the local lights' gate reads, aimed at each frame's camera. */
+const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
 
 /** The suns and the local lights of the plan's lanes, into `suns` and `locals`: a sun by the cascades its light names, a local light by the resolution its view asks. */
 function collectDenseLanes(

@@ -9,6 +9,7 @@ import type { GraphBlock } from './graphRecord.ts'
 import type { ClassKeys } from '../../visibility/passes/shadeCensus.ts'
 import type { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { createHolds } from './materialHold.ts'
+import { aheadRecord } from './materialSummary.ts'
 
 /**
  * A record's place in the table: its rank, its lobe extension's index (−1: none), the atlas epoch
@@ -39,7 +40,8 @@ export type MaterialEntry = {
  * What the table last saw of a surface, first seen at rank `rank`: the version and atlas epoch it
  * wrote its record at, its record's rank, and what its rows and items read of it beside the record
  * (`materialSummary.ts`) — what it brings to each row (`row`, `../../geometry/rows/surfaceRow.ts`), their flags'
- * surface bits, their resolve class's, and the facts a frame derives from its rows' surfaces —,
+ * surface bits, the features of their resolve class, and the facts a frame derives from its rows'
+ * surfaces —,
  * which an edit compares to tell whether a row must be written again, and a row write reads instead
  * of its surface's maps.
  */
@@ -49,7 +51,7 @@ export const surfaceSeen = (rank: number) => ({
   rank,
   row: emptySurfaceRow(),
   flags: 0,
-  classKey: 0,
+  features: 0,
   facts: 0,
 })
 export type SurfaceSeen = ReturnType<typeof surfaceSeen>
@@ -103,6 +105,8 @@ export function createMaterialRecords(release: (entry: MaterialEntry) => void) {
      *  the shadow raster makes the pipelines of its two-sided tiers then. Never unset. */
     twoSided: false,
     journal: undefined as Set<PageSurface> | undefined,
+    /** What a surface brings to its rows, read ahead of them (`materialSummary.ts`, `readAhead`). */
+    ahead: aheadRecord(),
     /** The records a write in place holds, and what reads them (`materialHold.ts`). */
     ...createHolds(),
   }

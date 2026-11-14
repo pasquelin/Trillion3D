@@ -197,5 +197,9 @@ export function createWebgpuCutAdopter(options: AdopterOptions) {
     get adopted() {
       return a.lastCut
     },
+    /** The readback last applied let go, taken before a compaction of the session's ranks: the
+     *  ranks it names are others' (`../../../placement/ranks/rankMap.ts`), and none is adopted
+     *  until the next readback. */
+    forget: () => void (a.lastCut = undefined),
   })
 }

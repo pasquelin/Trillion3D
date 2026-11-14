@@ -2,7 +2,8 @@
 // pages are bounded, and each page's box where its vertices are (`noteRewritten`). Its roots hold
 // that reach as a deformation's — the GPU cut by its mark —, this rewrite's, not the farthest ever;
 // each page's record holds its box (`PageRec.moved`), which its shadow sphere and its transparent
-// entries' corners read, and only the entries whose bounds changed travel again.
+// entries' corners read, and only the entries whose bounds changed travel again. The roots drawing
+// a geometry are found again where the ranks name other roots (a compaction of the ranks).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { noteRewritten } from './movedGeometry.ts'
@@ -145,4 +146,19 @@ test('the roots found by their attributes follow a growth, and are kept between 
     [0.25, 0.25],
     'another geometry moves none',
   )
+})
+
+test('the roots drawing a geometry are found again where a compaction of the ranks moved them', () => {
+  const { rt, roots, attributes } = dynamicRoots(1, 2)
+  noteRewritten(rt, attributes, box(0, 0, 0, 1, 1, 1.5), 0.5)
+  // The first root let go: the second takes its rank, the list as long as before with one joining
+  // that draws none of it.
+  const stays = roots[1],
+    joins = { ...stays, pages: [], reach: 0 }
+  rt.layout.selectionRoots.splice(0, 1)
+  rt.layout.selectionRoots.push(joins as never)
+  rt.layout.ranksEpoch++
+  noteRewritten(rt, attributes, box(0, 0, 0, 1, 1, 1.25), 0.25)
+  assert.equal(stays.reach, 0.25, 'the root that stays, at its new rank')
+  assert.equal(joins.reach, 0, 'the one at the rank it left draws none of it')
 })

@@ -108,8 +108,9 @@ function sourceJoins(check: () => void, engine: Engine) {
       engine.addPlacements?.(source, primitive) ??
         Promise.resolve('the engine takes no source in place')
     ),
-    /** The last source of a primitive draws no more: its pages are let go
-     *  (`Engine.releasePlacements`); none on an engine that cannot, which keeps them till its close. */
+    /** A source draws no more: its records are let go, and its pages with the last source of its
+     *  primitive (`Engine.releasePlacements`); none on an engine that cannot, which keeps them
+     *  till its close. */
     releasePlacements:
       engine.releasePlacements &&
       ((source: DrawSource) => (check(), engine.releasePlacements!(source))),

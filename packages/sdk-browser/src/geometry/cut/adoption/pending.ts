@@ -6,6 +6,7 @@ import { createSparseInts } from '../sparseInts.ts'
 import { awaitsClosure, awaitsPageBytes, hasPage } from '../../rows/page/pageSlots.ts'
 import { createPageCatalogue, type PageList } from '../../selection/catalogue.ts'
 import { byRank } from '../../residency/coverHolders.ts'
+import { renumberSparse, type Renumbering } from '../../../placement/ranks/rankMap.ts'
 
 /**
  * Pages of the requested cut that do not yet have their bytes, held from one image to the next.
@@ -72,6 +73,14 @@ export function createCutPending(
     apply: () => applyDelta(s),
     /** A page's bytes have just arrived or left. */
     touch: (id: number) => touchPage(s, id),
+    /** The sets follow a compaction's packed ranks (`../../../placement/ranks/rankMap.ts`), those
+     *  let go dropped, and the awaited records are listed again from them. */
+    renumber(r: Renumbering) {
+      s.missing.renumber(r.of)
+      s.dependents.renumber(r.of)
+      renumberSparse(s.named, r)
+      s.stale = true
+    },
   })
 }
 

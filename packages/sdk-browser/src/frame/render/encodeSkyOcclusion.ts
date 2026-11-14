@@ -22,6 +22,7 @@ import { describeImage } from '../backend/helpers.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cameraSeen, previousCameraOf, type CameraImage } from '../backend/state/previousCamera.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 /** What the gates hand: the distance fields, the sky light and the occlusion's settings. */
 interface SkyOcclusionGate {
@@ -67,7 +68,9 @@ function skyOcclusionGate(
 export const fogSkyField = (rt: WebgpuPagesRuntime, perspective: boolean) =>
   skyOcclusionGate(rt, true, perspective)?.scene
 
-const image: DfaoImage = {
+/** The image described to the occlusion, rewritten each image: it names the session's targets'
+ *  sizes and camera until its close puts it back (`frameRecord`). */
+const image = frameRecord<DfaoImage>({
   view: [0, 0],
   extent: [0, 0],
   viewProjection: [],
@@ -80,7 +83,7 @@ const image: DfaoImage = {
   frame: 0,
   temporalIndex: 0,
   velocity: false,
-}
+})
 
 /**
  * Whether the image will draw the sky occlusion, decided at the frame's entry from what the encoding decides on (`encodeSkyOcclusion`): the gate holds, no bounce lights the pixels and

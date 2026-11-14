@@ -2,14 +2,14 @@
 
 What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 
-| Setting | Default | What it is |
-| - | - | - |
-| `world.budget.gpu` | 2 007 MiB | all GPU pools, divided by `world.budget.split` |
-| `world.budget.cpu` | page cache's default | what the world keeps in CPU memory |
-| `world.budget.geometryPool` | 512 MiB | 128 KiB streaming-page slots, root pages in the root region; clamped to `geometryPoolCeiling` |
-| `world.budget.texturePool` | 512 MiB | virtual-texture tiles, tails resident; clamped to `texturePoolCeiling` |
-| `world.budget.canvas` | 3840 × 2160 | largest drawing buffer `{ width, height }`, effect targets reserved at it |
-| `world.budget.physics` | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets) |
+| Setting                     | Default                  | What it is                                                                                    |
+| --------------------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `world.budget.gpu`          | 2 007 MiB                | all GPU pools, divided by `world.budget.split`                                                |
+| `world.budget.cpu`          | page cache's default     | what the world keeps in CPU memory                                                            |
+| `world.budget.geometryPool` | 512 MiB                  | 128 KiB streaming-page slots, root pages in the root region; clamped to `geometryPoolCeiling` |
+| `world.budget.texturePool`  | 512 MiB                  | virtual-texture tiles, tails resident; clamped to `texturePoolCeiling`                        |
+| `world.budget.canvas`       | 3840 × 2160              | largest drawing buffer `{ width, height }`, effect targets reserved at it                     |
+| `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
   texture pools up to their ceilings. Root coverage and texture tails are mandatory.
@@ -44,22 +44,23 @@ first; `cache.load(key, signal, 'held')` pins on arrival; repinning never lowers
 `texturePoolClamp` naming why (`root-cover`, `scene`, `page-cap`, `minimum`, `device-limit`,
 `ceiling`, or `null`). Only this is refused, by name:
 
-| Code | When |
-| - | - |
-| `INVALID_GPU_BUDGET`, `INVALID_CPU_BUDGET`, `INVALID_GEOMETRY_POOL_BUDGET`, `INVALID_TEXTURE_POOL_BUDGET` | not whole bytes above zero |
-| `INVALID_BUDGET_CANVAS` | canvas not whole pixels above zero |
-| `GPU_BUDGET_UNDER_MINIMUM` | below root coverage and texture-tail minima |
-| `GPU_BUDGET_UNDER_SHADOW_POOL` | under the fixed shadow share |
-| `GEOMETRY_POOL_DEVICE_LIMIT` | device cannot hold the root cover |
-| `TEXTURE_POOL_DEVICE_LIMIT` | device cannot hold one texture lane's tails |
-| `WEBGPU_GEOMETRY_POOL_REFUSED`, `WEBGPU_TEXTURE_POOL_REFUSED`, `WEBGPU_FRAME_TARGETS_REFUSED` | device refuses a floor or the frame targets ([RESIDENCY.md](../RESIDENCY.md#out-of-memory)) |
-| `GPU_BUDGET_EXCEEDED` | allocation past a set GPU total (or unknown format): no new image, flush and capture reject; terminal for the session, reopened with enough budget once every session sharing the cache is released |
-| `SURFACE_DEVICE_LIMIT` | a device dimension limit |
+| Code                                                                                                      | When                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_GPU_BUDGET`, `INVALID_CPU_BUDGET`, `INVALID_GEOMETRY_POOL_BUDGET`, `INVALID_TEXTURE_POOL_BUDGET` | not whole bytes above zero                                                                                                                                                                          |
+| `INVALID_BUDGET_CANVAS`                                                                                   | canvas not whole pixels above zero                                                                                                                                                                  |
+| `GPU_BUDGET_UNDER_MINIMUM`                                                                                | below root coverage and texture-tail minima                                                                                                                                                         |
+| `GPU_BUDGET_UNDER_SHADOW_POOL`                                                                            | under the fixed shadow share                                                                                                                                                                        |
+| `GEOMETRY_POOL_DEVICE_LIMIT`                                                                              | device cannot hold the root cover                                                                                                                                                                   |
+| `TEXTURE_POOL_DEVICE_LIMIT`                                                                               | device cannot hold one texture lane's tails                                                                                                                                                         |
+| `WEBGPU_GEOMETRY_POOL_REFUSED`, `WEBGPU_TEXTURE_POOL_REFUSED`, `WEBGPU_FRAME_TARGETS_REFUSED`             | device refuses a floor or the frame targets ([RESIDENCY.md](../RESIDENCY.md#out-of-memory))                                                                                                         |
+| `GPU_BUDGET_EXCEEDED`                                                                                     | allocation past a set GPU total (or unknown format): no new image, flush and capture reject; terminal for the session, reopened with enough budget once every session sharing the cache is released |
+| `SURFACE_DEVICE_LIMIT`                                                                                    | a device dimension limit                                                                                                                                                                            |
 
 ## Out of memory is absorbed
 
 No exception reaches the page. A refused pool is redrawn at half its bytes, down to its floor; a
-frame waiting on a shadow pool or frame targets is held. `gpu-out-of-memory` names the pool,
+frame waiting on a shadow pool is held, and frame targets of a new size the budget cannot hold yet
+leave those in place drawn into, the new size asked again after its wait. `gpu-out-of-memory` names the pool,
 `requestedBytes`, `grantedBytes` (`null` when even the floor was refused). See
 [RESIDENCY.md](../RESIDENCY.md#out-of-memory), [SHADOWS.md](../shadows/memory.md#memory).
 

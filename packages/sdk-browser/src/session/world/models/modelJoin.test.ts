@@ -78,20 +78,63 @@ test('a model the scene loses is parked, its cells let go, and drawn again when 
   )
 })
 
-test('what the session refuses is said by name, the model is not handed again, and no reopen is asked', async () => {
+test('a model none of whose sources the session takes is refused by name, not handed again, and no reopen is asked', async () => {
   const { joins, session, said, calls, members, add } = joinWorld('an address of two pages')
   joins.opened([])
   add(model(2))
   joins.reconcile(members, session)
   await joins.flying
-  assert.deepEqual(calls, ['add 0/0'], 'the join stops at the first source refused')
+  assert.deepEqual(calls, ['add 0/0', 'add 1/1'], 'every source asked: none taken')
   assert.equal(said.length, 1)
   assert.match(said[0][0], /^the model file:\/\/\/cache\/manifest\.json/)
   assert.equal(said[0][1], 'an address of two pages')
   joins.reconcile(members, session)
   await flush()
-  assert.equal(calls.length, 1, 'refused models wait for the next opening, not for each frame')
+  assert.equal(calls.length, 2, 'refused models wait for the next opening, not for each frame')
   assert.equal(said.length, 1, 'said once')
+})
+
+test('a source the session refuses is said by name and left out: the rest of the model joins, its world DAG drawn and its cells followed', async () => {
+  const { joins, session, said, calls, members, add } = joinWorld()
+  joins.opened([])
+  // Its second mesh is one the session does not take — a page its batches did not hold, once.
+  session.addPlacements = (source, primitive) => (
+    calls.push(`add ${source.mesh}/${primitive.mesh}`),
+    Promise.resolve(source.mesh === 1 ? 'a page wider than the draw batches' : undefined)
+  )
+  session.addWorldRoots = async () => void calls.push('world')
+  const loaded = model(3, [{ pose() {}, show() {} }])
+  keepWorldRoots(loaded, [{ dag: undefined, drawnAs() {} } as never])
+  add(loaded)
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.deepEqual(calls, ['prepare', 'add 0/0', 'add 1/1', 'add 2/2', 'world', 'follow'])
+  assert.deepEqual(said, [
+    [`the mesh 1/0 of ${loaded.record.manifestUrl}`, 'a page wider than the draw batches'],
+  ])
+  assert.equal(await joins.record(loaded.record), true, 'the session holds it')
+  joins.reconcile(members, session)
+  await flush()
+  assert.equal(calls.length, 6, 'joined once: not handed again')
+})
+
+test('a model refused whole once its cells were primed hands them back to the session; refused before, it hands nothing back', async () => {
+  const { joins, session, said, calls, members, add } = joinWorld('no room')
+  joins.opened([])
+  add(model(1, [{ pose() {}, show() {} }]))
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.equal(said.length, 1, 'refused whole')
+  assert.deepEqual(calls, ['prepare', 'add 0/0', 'leave'], 'the cells it primed handed back')
+  // Its cells thrown as they were primed: none placed, none handed back.
+  const thrown = joinWorld()
+  thrown.joins.opened([])
+  thrown.session.preparePartitions = () => Promise.reject(new Error('no room for its cells'))
+  thrown.add(model(1, [{ pose() {}, show() {} }]))
+  thrown.joins.reconcile(thrown.members, thrown.session)
+  await thrown.joins.flying
+  assert.equal(thrown.said.length, 1, 'refused whole')
+  assert.deepEqual(thrown.calls, [], 'nothing handed back')
 })
 
 test('a model the session refused, destroyed, has the cells its join primed hidden', async () => {

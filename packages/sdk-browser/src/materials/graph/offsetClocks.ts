@@ -2,16 +2,17 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { presentClassKeys, type PresentClasses } from '../../gpu/core/presentClasses.ts'
 import { clockMoves, clocksReadBy } from './clocks.ts'
 import { graphClassOf } from './surfaceClasses.ts'
-import { wpoOf } from './wpoProgram.ts'
 
-/** @internal The clocks the offsets of the classes among `keys` read (`timeReadOf`), 0 for none: a
- *  class whose offset reads a clock moves its vertices with it; one whose colour alone reads it
- *  moves none. */
+/** @internal The clocks the offsets of the classes among `keys` read (`timeReadOf`), 0 for none —
+ *  what each class's compiled offset output alone uses (`CompiledGraph.outputs`): a class whose
+ *  offset reads a clock moves its vertices with it; one whose colour alone reads it moves none. */
 export const offsetClocksOf = (keys: readonly number[]) =>
-  clocksReadBy(keys, (key) => {
-    const program = graphClassOf(key)?.program
-    return program && wpoOf(program)?.uses
-  })
+  clocksReadBy(
+    keys,
+    (key) =>
+      graphClassOf(key)?.program.compiled.outputs.find((o) => o.name === 'worldPositionOffset')
+        ?.uses,
+  )
 
 /** The offsets' clocks of each tally of drawn classes, made again only when its classes change. */
 const offsetClocksHeld = new WeakMap<PresentClasses, { revision: number; clocks: number }>()

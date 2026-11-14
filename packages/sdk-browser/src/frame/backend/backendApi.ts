@@ -272,7 +272,11 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     retainedRanks() {
       return retainedRanks(rt)
     },
-    pageSpecs: createArrivalSpecs(rt.setup.byUrl, rt.layout.clusters.pageIndexOf),
+    pageSpecs: createArrivalSpecs(
+      rt.setup.byUrl,
+      rt.layout.clusters.pageIndexOf,
+      () => rt.setup.requestsRevision,
+    ),
     acceptPage(url, array, plan) {
       acceptPage(rt, url, array, plan, rt.services.affectsImage)
     },

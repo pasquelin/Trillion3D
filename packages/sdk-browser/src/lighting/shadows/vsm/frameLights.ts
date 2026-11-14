@@ -46,13 +46,20 @@ const lightIds = frameRecord({
   allocations: allocationScratch,
 })
 // The local lights' input and views, rewritten for each light: the setup keeps neither. One input a
-// kind, each holding what its kind's maps are cut by.
-const localViews: ReturnType<typeof vsmLocalViewData>[] = []
+// kind, each holding what its kind's maps are cut by — the last light's axes, the last camera's
+// view, until a session's close.
+const localViews: ReturnType<typeof vsmLocalViewData>[] = frameRecord([])
 const common = { id: '', position: [] as ArrayLike<number>, range: 0, movable: false }
-const pointInput = { ...common, kind: 'point' as const }
+const pointInput = frameRecord({ ...common, kind: 'point' as const })
 const axis = [] as ArrayLike<number>
-const spotInput = { ...common, kind: 'spot' as const, direction: axis, outerCone: 0, innerCone: 0 }
-const rectInput = { ...common, kind: 'rect' as const, direction: axis, right: axis }
+const spotInput = frameRecord({
+  ...common,
+  kind: 'spot' as const,
+  direction: axis,
+  outerCone: 0,
+  innerCone: 0,
+})
+const rectInput = frameRecord({ ...common, kind: 'rect' as const, direction: axis, right: axis })
 
 /** The frame's next allocation record, rewritten whole. */
 function allocation(

@@ -24,9 +24,12 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
 const structure = { version: 1, roots: [0], groups: [] }
-/** A primitive of one page, `layer` coplanar layers deep. */
-export const primitive = (mesh: number, url: string, layer = 0): Primitive => {
-  const { pages } = dagRoots([{ ...rootPage(url, [-1, -1, 0], [1, 1, 0]), depthLayer: layer }])
+/** A primitive of one page of `triangles`, `layer` coplanar layers deep. */
+export const primitive = (mesh: number, url: string, layer = 0, triangles = 1): Primitive => {
+  const page = rootPage(url, [-1, -1, 0], [1, 1, 0])
+  const { pages } = dagRoots([
+    { ...page, count: 3 * triangles, bytes: page.bytes * triangles, depthLayer: layer },
+  ])
   return {
     mesh,
     primitive: 0,
@@ -50,12 +53,15 @@ function rowsOf(count: number) {
   return rows
 }
 
-/** A session over a world of `placements` of one primitive on a mocked device, and what one source
- *  of `count` placements costs it to join: the bytes written. `before` sets its device up ahead of
- *  the open. */
-export async function session(placements: number, before?: (device: GPUDevice) => void) {
+/** A session over a world of `placements` of one primitive worn with `surface` on a mocked device,
+ *  and what one source of `count` placements costs it to join: the bytes written. `before` sets its
+ *  device up ahead of the open. */
+export async function session(
+  placements: number,
+  before?: (device: GPUDevice) => void,
+  surface = G.basicSurface({ color: 0xff0000, side: G.DOUBLE_SIDE }),
+) {
   installGpuGlobals()
-  const surface = G.basicSurface({ color: 0xff0000, side: G.DOUBLE_SIDE })
   const geometry = triangleGeometry()
   const mesh = G.mesh(geometry, surface)
   const source = new Group()

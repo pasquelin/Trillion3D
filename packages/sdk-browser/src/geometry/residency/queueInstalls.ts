@@ -110,13 +110,15 @@ export function refuseUnit(s: QueueState, unit: number, value: boolean) {
 
 /**
  * `entry`'s streaming page never came whole: its start ends (`undone`). A loss withdraws the device
- * and ends the loop; a cancellation is no failure; a pool that had no slot after all leaves it to
- * a later update; any other failure is the streaming page's for good — never started again — and
- * said.
+ * and ends the loop; a cancellation is no failure, nor is a page whose records were all let go for
+ * good meanwhile — no view draws it, and the streamer that forgot it refused its read; a pool that
+ * had no slot after all leaves it to a later update; any other failure is the streaming page's for
+ * good — never started again — and said.
  */
 function missed(s: QueueState, entry: Started, error: unknown) {
   const lost = /LOST|DISPOSED/i.test(String(error)),
-    gone = !lost && !isCancelled(s.o.signal) && !forWantOfPlace(error)
+    left = entry.pages.every((rec) => rec.left),
+    gone = !lost && !left && !isCancelled(s.o.signal) && !forWantOfPlace(error)
   if (!undone(s, entry, gone)) return
   if (lost) {
     // The withdrawal precedes the report: a host reading the canvas finds nothing stale.

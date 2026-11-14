@@ -120,9 +120,12 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
     followPoses: (pairs, count, weak) =>
       void (live() && frames.previous.follow(pairs, count, weak)),
     poses: frames.previous,
-    keepPosesOf(older) {
-      frames.previous.adopt(older.poses)
-      for (const w of older.unlinked.take()) rewritePlacement(run, w)
+    keepPosesOf(older, ranks) {
+      frames.previous.adopt(older.poses, ranks)
+      for (const w of older.unlinked.take()) {
+        const at = ranks ? ranks.of(w) : w
+        if (at >= 0) rewritePlacement(run, at)
+      }
     },
     get posesMoving() {
       return frames.previous.moving

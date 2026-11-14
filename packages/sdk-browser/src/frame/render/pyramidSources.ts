@@ -1,6 +1,8 @@
 import type { CutPyramid } from '../../geometry/dag/occlusion.ts'
 import { twoPassOf } from '../../geometry/dag/shader/occlusionWgsl.ts'
 import { prepared } from '../backend/state/prepared.ts'
+import { viewState } from '../backend/state/viewState.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { builtPrime } from './primeBuilt.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -17,15 +19,19 @@ export type PyramidSource = {
   size: [number, number]
   /** The pyramid's texture view it was built in. */
   view: GPUTextureView
-  /** The levels uniform it was built with (`hizLevelWords`), this source's own. */
+  /** The levels uniform it was built with (`hizLevelWords`), this source's own, on `device`. */
   levels: GPUBuffer
+  device: GPUDevice
   /** The view's temporal revision its image was drawn at (`gate.temporalRevision`): a cut since
    *  leaves it standing for nothing. */
   revision: number
 }
 
-/** Each view's last built pyramid's source, by its record (`rt.views.active`). */
-export const pyramidSources = new WeakMap<object, PyramidSource>()
+/** Each view's last built pyramid's source (`viewState`): its levels retired as it is let go,
+ *  replaced or with its view (`disposeViewStates`) — the image may still bind them. */
+export const pyramidSources = viewState<PyramidSource>((source) =>
+  retire(source.device, source.levels),
+)
 
 /** The frame's pyramid as the cut binds it: its texture's view and its levels uniform; none once
  *  the Hi-Z is released. */
@@ -50,7 +56,7 @@ export function previousPyramid(rt: WebgpuPagesRuntime): CutPyramid | undefined 
  *  `revision`) —, none otherwise: across a cut the previous image's depth is another view's, which
  *  hides nothing of this one, as the reference drops the view's previous pyramid on a cut. */
 export function standingSource(rt: WebgpuPagesRuntime) {
-  const source = pyramidSources.get(rt.views.active),
+  const source = pyramidSources.get(rt.gpu),
     pyramid = cutPyramid(rt)
   return source &&
     pyramid &&

@@ -96,3 +96,23 @@ test('drawables that wear another surface are walked again, and only then', () =
   assert.deepEqual(census.keys, [HAS_VERTEX_NORMAL], 'the blend surface, worn opaque')
   cutout.material = worn
 })
+
+// Records that join the session are counted in as they come, those let go for good out
+// (`ShadeCensus.count`): a surface no record wears any more leaves the census, its classes with it
+// — let go by the frame entry —, with no walk of the session's pages; a walk counts none that left.
+test('records that left are counted out of the census, those that join in, and a walk skips the left', () => {
+  const { census, allPages, cutout } = opened()
+  const worn = allPages.filter((rec) => rec.material === cutout)
+  const cut = HAS_MASK | HAS_VERTEX_NORMAL | DOUBLE_SIDED
+  assert.deepEqual(census.keys, [cut])
+  census.count(worn, -1)
+  assert.equal(census.retake(), true)
+  assert.deepEqual(census.keys, [], 'worn by no record any more')
+  census.count(worn, 1)
+  assert.equal(census.retake(), true)
+  assert.deepEqual(census.keys, [cut], 'joined again')
+  for (const rec of worn) rec.left = true
+  census.moved(true)
+  census.retake()
+  assert.deepEqual(census.keys, [], 'a walk counts none that left')
+})

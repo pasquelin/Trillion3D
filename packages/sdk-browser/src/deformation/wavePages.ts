@@ -58,23 +58,25 @@ function pageBox(
 /** One record set the waves alone bound: every placement drawing its pages, their records (a root's
  *  never changes once it joined), and their boxes. */
 type Group = { ranks: number[]; entries: Int32Array; boxes: Float64Array }
-/** The groups of a session's deformation (`frame`), found once for its roots. */
-const plans = new WeakMap<SessionDeformation, { roots: number; groups: Group[] }>()
+/** The groups of a session's deformation (`frame`), found once for its roots: their count and
+ *  which roots they were (`ranksEpoch`, which a compaction of their ranks moves). */
+const plans = new WeakMap<SessionDeformation, { roots: number; epoch: number; groups: Group[] }>()
 
 /** A page `PageRec.moved` may bound: a leaf — no coarser form stands for it, it stands for none,
  *  so no level of a cut reads another's bounds —, of a geometry no rewrite bounds. */
 const boundable = (rec: PageRec) =>
   (rec.level ?? 0) === 0 && rec.parentError == null && !rec.drawSource?.dynamic
 
-/** The record sets of `roots` every placement of which the waves alone move, their pages all
- *  boundable: the sets `PageRec.moved` bounds for every placement that reads it. */
+/** The record sets of the layout's roots every placement of which the waves alone move, their pages
+ *  all boundable: the sets `PageRec.moved` bounds for every placement that reads it. Found again
+ *  when the roots are others: another count, or a compaction of their ranks. */
 function groupsOf(
-  roots: WebgpuPagesRuntime['layout']['selectionRoots'],
+  { selectionRoots: roots, ranksEpoch: epoch }: WebgpuPagesRuntime['layout'],
   deformation: SessionDeformation,
 ) {
   const { frame } = deformation,
     plan = plans.get(deformation)
-  if (plan?.roots === roots.length) return plan.groups
+  if (plan?.roots === roots.length && plan.epoch === epoch) return plan.groups
   const byPages = new Map<readonly PageRec[], number[]>()
   roots.forEach(({ pages }, i) => appendTo(byPages, pages, i))
   const groups: Group[] = []
@@ -91,7 +93,7 @@ function groupsOf(
         entries: Int32Array.from(ranks, deformation.entryOf),
         boxes: new Float64Array(pages.length * BOX_VALUES),
       })
-  plans.set(deformation, { roots: roots.length, groups })
+  plans.set(deformation, { roots: roots.length, epoch, groups })
   return groups
 }
 
@@ -145,7 +147,7 @@ export function updateWavePages(
   moved: boolean,
 ) {
   const roots = rt.layout.selectionRoots
-  const groups = groupsOf(roots, deformation)
+  const groups = groupsOf(rt.layout, deformation)
   if (!moved) return
   const { dirty } = deformation.frame
   for (const group of groups) {

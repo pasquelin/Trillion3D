@@ -3,7 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter } from '../../../sdk-core/src/fluids/emitter.ts'
-import { DRAW, DRAW_FLOATS, writeDrawWords, writeViewAxes } from './drawWords.ts'
+import { DRAW, DRAW_FLOATS, writeDrawWords, writePlaceDraw, writeViewAxes } from './drawWords.ts'
+import { collectUntil } from '../../../sdk-core/src/runtime/collect.fixture.ts'
 import { particleDrawShader } from './gpu/particlesWgsl.ts'
 import { PLAIN_LOOK } from '../gpu/core/engineShaders.particles.fixture.ts'
 
@@ -80,4 +81,14 @@ test('a device with clip distances cuts the disc in its vertex stage, one withou
   const plain = particleDrawShader(PLAIN_LOOK)
   for (const text of ['clip_distances', 'clipPlane', 'particleClipped', 'OutClipped'])
     assert.ok(!plain.includes(text), `${text} is not in the plain module`)
+})
+
+test("a draw's words written last are let go with their draw's state: nothing of the module holds them", async () => {
+  const words = (() => {
+    const out = new Float32Array(DRAW_FLOATS)
+    writePlaceDraw(out, { member: 3, slots: { start: 8 } } as Parameters<typeof writePlaceDraw>[1])
+    assert.equal(new Uint32Array(out.buffer)[DRAW.at.member], 3)
+    return new WeakRef(out)
+  })()
+  assert.ok(await collectUntil(() => !words.deref()), 'a closed session leaves no words behind')
 })

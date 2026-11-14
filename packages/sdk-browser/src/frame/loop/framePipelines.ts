@@ -41,6 +41,7 @@ import { askDecalPrograms } from '../../decals/decalFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
+import { pruneHitShades } from '../../lighting/pathTracing/shadeHitPipelines.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
 import { startOnePassVariants } from '../../lighting/shadows/vsm/frame/onePassAhead.ts'
@@ -62,9 +63,10 @@ const layerOwed = (rt: WebgpuPagesRuntime) =>
  * (`withEmissiveAo`) alone (`layeredReady`) — before the session's first image the frames wait for
  * them; after it the images go on with the set in place, without the layer, each landing drawing
  * the view again (`programLanded`) —, which replaces the set at the first frame entry that finds
- * them all compiled. Nothing is read or allocated while nothing moved. The twins the surface
- * cache's capture shades with (`cards`) are its own to swap in, none asked here
- * (`../../lighting/surfaceCache/capture/cardClasses.ts`).
+ * them all compiled. A class let go — by this session's census or another world's — leaves its
+ * sets at the first frame entry after (`pruneLetGo`). Nothing is read or allocated while nothing
+ * moved. The twins the surface cache's capture shades with (`cards`) are its own to swap in, none
+ * asked here (`../../lighting/surfaceCache/capture/cardClasses.ts`).
  */
 function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt,
@@ -79,10 +81,10 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
       [...census.keys, ...vis.pathTracedClasses, ...presentClassKeys(vis.cardClasses)],
       vis,
     )
-    classes.prune()
     // A graph that joined the session joins the set its modules hold before its classes are asked.
     followGraphRasters(rt, device, census)
   }
+  pruneLetGo(device, classes)
   if (layerOwed(rt)) {
     const layered = classes.withEmissiveAo()
     if (!layeredReady(rt, device, layered)) return
@@ -95,6 +97,15 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     for (const key of census.keys) classes.of(key).ask()
     asked.set(census, classes)
   }
+}
+
+/** The classes let go since `classes` was last pruned (`classLetGo`) leave its sets and those of the
+ *  path tracer's shade on `device` (`pruneHitShades`), whichever session's census let them go: the
+ *  last set that held one drops its pipelines, which the device keeps a while. Each is read once a
+ *  census was taken since its last prune (`censusGate`), nothing walked meanwhile. */
+function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
+  classes.prune()
+  pruneHitShades(device)
 }
 
 /** Whether every class of the census, and every displaced class of the scene, is compiled in the set

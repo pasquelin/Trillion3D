@@ -160,7 +160,9 @@ export class VsmLightCache {
   /** Whether its maps keep no page from one frame to the next, as its last setup asked: drawn whole,
    *  uncached, on every frame for the image that shows them — the cache off, a sun's first-person
    *  clipmap, `shadowPrefilteredDistant`, the forced invalidations. Their draw is no cause of the
-   *  maps' settle (`markVirtualShadowRendered`). */
+   *  maps' settle (`markVirtualShadowRendered`). A classic sun's cascades keep theirs on a frame
+   *  nothing they show moved (`classicSunMoved`): drawn uncached on the frame that moved them, a
+   *  cause. */
   keepsNothing = false
   useCover = false
   seenThisFrame = false
@@ -254,12 +256,17 @@ export class VsmLightCache {
     this.mapId = next
   }
 
-  /** Invalidates the entry for a changed key, a forced invalidation — a setup whose maps keep
-   *  nothing (`keepsNothing`) — or a cover turned on or off; a cached <-> uncached transition
-   *  invalidates too. */
-  private updateCommon(keyChanged: boolean, forceInvalidate: boolean, useCover: boolean) {
-    if (forceInvalidate || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
-    this.keepsNothing = forceInvalidate
+  /** Invalidates the entry for a changed key, a frame drawn `uncached` — every frame of a setup
+   *  whose maps keep nothing (`keepsNothing`) — or a cover turned on or off; a cached <-> uncached
+   *  transition invalidates too. */
+  private updateCommon(
+    keyChanged: boolean,
+    uncached: boolean,
+    keepsNothing: boolean,
+    useCover: boolean,
+  ) {
+    if (uncached || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
+    this.keepsNothing = keepsNothing
     this.useCover = useCover
     // An invalidated light renders the next frame uncached; uncached <-> cached transitions invalidate.
     const newIsUncached = this.renderedFrame < 0
@@ -269,14 +276,15 @@ export class VsmLightCache {
     }
   }
 
-  /** Updates a clipmap's cache entry: a changed key invalidates it. */
-  updateClipmap(key: VsmSunCacheKey, forceInvalidate: boolean, useCover: boolean) {
+  /** Updates a clipmap's cache entry: a changed key invalidates it, as a frame drawn `uncached`
+   *  does; `keepsNothing` whether its setup draws it so on every frame. */
+  updateClipmap(key: VsmSunCacheKey, uncached: boolean, keepsNothing: boolean, useCover: boolean) {
     const k = this.clipmapCacheKey
     const changed =
       !sameValues(key.lightDirection, k.lightDirection) ||
       key.firstLevel !== k.firstLevel ||
       !sameValues(key.shadow, k.shadow)
-    this.updateCommon(changed, forceInvalidate, useCover)
+    this.updateCommon(changed, uncached, keepsNothing, useCover)
     if (changed) {
       copyInto(k.lightDirection, key.lightDirection)
       k.firstLevel = key.firstLevel
@@ -288,7 +296,8 @@ export class VsmLightCache {
    *  shape differs from the one it was last asked at, `vsmLightPose`) or a changed `distant` (whether
    *  the light is, `vsmDistantOf`) invalidates it. */
   updateLocal(poseChanged: boolean, distant: boolean, forceInvalidate: boolean, useCover: boolean) {
-    this.updateCommon(poseChanged || distant !== this.wasDistant, forceInvalidate, useCover)
+    const keyChanged = poseChanged || distant !== this.wasDistant
+    this.updateCommon(keyChanged, forceInvalidate, forceInvalidate, useCover)
     this.wasDistant = distant
   }
 }

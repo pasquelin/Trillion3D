@@ -1,6 +1,7 @@
 import { GOLDEN } from '../native/golden-checks.ts'
 import { TREE_GATES } from './validate-steps.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
+import { heldReads } from './held-sources.ts'
 
 // What `check:changed` runs for a change (`scripts/check/check-changed.ts`). A change that touches only
 // documentation — Markdown, and images outside the code trees — runs the gates, and no scene cache,
@@ -37,6 +38,7 @@ export type ChangedStep =
   | 'compile:caches'
   | 'check:lines'
   | 'check:cohesion'
+  | 'check:held'
   | 'format'
   | 'lint'
   | 'types'
@@ -74,6 +76,10 @@ export function changedSteps(
   // branch changes, so a change elsewhere in the tree is never held to it.
   if (sources) steps.push('check:cohesion')
   if (code) steps.push('types')
+  // What an engine module keeps between two calls outlives every session that wrote it: a change to
+  // an engine source is read for the objects its functions write there (`check-held.ts`), a deleted
+  // one, the gate's reading or its baseline for the names nothing writes any more.
+  if (changed.some(heldReads)) steps.push('check:held')
   if (sources || existing.some((file) => file.endsWith('.rs'))) steps.push('duplicates')
   // A deleted source can leave an export only its tests used: any code change, deletions included.
   if (code) steps.push('check:unused')

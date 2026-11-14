@@ -48,8 +48,10 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   refresh.tick(now)
   const period = refresh.display
   if (moved || (refresh.settled && !samePeriod(period, w.at))) {
+    // Measured, from a refresh measured before on this display: the costs follow it.
+    const followed = refresh.settled && Number.isFinite(w.at)
     w.at = refresh.settled ? period : Number.NaN
-    resetFrameCap(cap, period, !moved)
+    resetFrameCap(cap, period, followed)
     forgetHistory(w)
   }
   const gpu = timed && w.images - w.timedAt < HISTORY
@@ -180,13 +182,14 @@ function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number,
 /**
  * The GPU busy time of an image drawn at `scale`, `gpuMs`, null where the timer read none, and the
  * time of its visibility passes, `edgeMs`, and of its shadow raster's, `vsmMs` (`NO_TIMING` where
- * none): a cost of the pace's where the pace spaces such frames (`paces`), and one frame of the
- * history, then the aim judged (`aimFrom`) and the fractions refreshed (`dynamicResolution.ts`); of
- * a scale that is fixed, one of its guard's where it is the default fraction (`guardFrame`). An
- * image not drawn at the controller's scale (`steered`), or a timer silent, is recorded by none, nor
- * one of a scale the page names. The budget is the page's (`dynamicResolutionFrameTimeBudgetMs`),
- * else the frame cap's interval or the aim's, the slower (`frameTimeBudget`), less what a frame
- * must take to be over it.
+ * none): a cost of the pace's where the pace spaces such frames (`paces`), its paced frames' or the
+ * loop's on time as the image was drawn (`drawnPaced`, `paceCost`), and one frame of the history,
+ * then the aim judged (`aimFrom`) and the fractions refreshed (`dynamicResolution.ts`); of a scale
+ * that is fixed, one of its guard's where it is the default fraction (`guardFrame`). An image not
+ * drawn at the controller's scale (`steered`), or a timer silent, is recorded by none, nor one of a
+ * scale the page names. The budget is the page's (`dynamicResolutionFrameTimeBudgetMs`), else the
+ * frame cap's interval or the aim's, the slower (`frameTimeBudget`), less what a frame must take to
+ * be over it.
  */
 export function observeFrame(
   p: ScaleParts,
@@ -195,6 +198,7 @@ export function observeFrame(
   steered: boolean,
   edgeMs: number,
   vsmMs: number,
+  drawnPaced?: boolean,
 ) {
   const { w, refresh, cap } = p
   if (gpuMs === null) return
@@ -206,7 +210,7 @@ export function observeFrame(
   // costlier than they are — a time of the full scale filed as the pace begins beside an aim, the
   // pace would space its frames past the aim till that time left its window.
   const above = w.bounds.auto ? scale > Math.min(w.s, w.max) : w.guard.on && scale > w.guard.scale
-  if (paces(p, scale > w.bounds.min) && !above) paceCost(cap.pace, cap, gpuMs, w)
+  if (paces(p, scale > w.bounds.min) && !above) paceCost(cap.pace, cap, gpuMs, w, drawnPaced)
   if (!steered || !w.timed || !(scale > 0)) return
   if (!w.bounds.auto) return guardFrame(p, gpuMs, scale, edgeMs, vsmMs)
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)

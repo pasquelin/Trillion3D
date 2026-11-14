@@ -1,4 +1,4 @@
-import { holdIdle } from './heldBuffers.ts'
+import { holdIdle } from '../../frame/scheduling.ts'
 import { ReadbackRefused, createReadbackRing, type ReadbackRing } from './readbackRing.ts'
 
 /** Captures one device reads back at once: past them, a capture waits for one to land. */

@@ -58,6 +58,28 @@ test('no reader keeps the main view once another is drawn, and switching back fi
   assert.equal(rt.gpu.temporal, temporal, 'its targets fit: history kept')
 })
 
+// The levels uniform a view's last pyramid was built with (`notePyramidBuilt`) is the view's own:
+// where it outlived its view, every capture, reflection or page view that left held one more.
+test('a view let go lets go the levels its last pyramid was built with', async () => {
+  const { rt, gpu } = await drawnQuad()
+  const side = createWebgpuView(16, 16, { role: VIEW_ROLE.aside }),
+    buffers = gpu.buffers.length
+  useWebgpuView(rt, side)
+  for (let image = 0; image < 2; image++) {
+    renderWebgpuPages(rt, awayCamera())
+    await flushWebgpuPages(rt)
+  }
+  useWebgpuView(rt, rt.views.main)
+  const levels = gpu.buffers
+    .slice(buffers)
+    .filter(({ label }) => label === 'Trillion3D cut pyramid levels')
+  assert.equal(levels.length, 1, 'the side view noted the pyramid it built')
+  releaseWebgpuView(rt, side)
+  renderWebgpuPages(rt, camera())
+  await flushWebgpuPages(rt)
+  assert.ok(gpu.destroyed.includes(levels[0]), 'its levels went with it')
+})
+
 // The pyramid is one of a view's targets (#1483): refused, it is refused as they are, by name,
 // and Hi-Z stays the one occlusion path.
 test('a Hi-Z pyramid the device refuses another view is refused as its targets, Hi-Z kept', async () => {

@@ -13,9 +13,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { BASE_SLOTS, BIN_KIND, CULL_BINS, HALF_SLOTS } from '../bins/contract.ts'
+import { BASE_SLOTS, BIN_KIND, CULL_BINS, HALF_SLOTS, type BinKind } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { askVoxelTwin, createWebgpuVisibilityRasterPipelines, twinOf } from './pipelines.ts'
+import { createWebgpuVisibilityRasterPipelines, twinOf, voxelTwinOf } from './pipelines.ts'
 import { VIS_OWN_DEPTH_FRAGMENT } from '../shader/visWgsl.ts'
 import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { drawVis } from './drawVis.ts'
@@ -31,24 +31,27 @@ type Made = GPURenderPipelineDescriptor & GPURenderPipeline
 const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false) => {
   const { device } = fakeDevice({ features: wide ? [FEATURE.wideAtomics] : [] })
   const [module, layout] = [{} as GPUShaderModule, {} as GPUBindGroupLayout]
-  const raster = await createWebgpuVisibilityRasterPipelines(
-    device,
-    module,
-    layout,
+  const raster = await createWebgpuVisibilityRasterPipelines(device, module, layout, {
     variant,
-    undefined,
-    undefined,
     depthMoves,
-  )
+  })
   const { visPipelineBack, visPipelineNone, visPipelineFront } = raster
-  return { device, raster, all: [visPipelineBack, visPipelineNone, visPipelineFront] as Made[] }
+  /** `pipeline`'s twin of `kind` in the session's raster. */
+  const twin = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer?: boolean) =>
+    twinOf(raster.raster, pipeline, kind, firstLayer)
+  return {
+    device,
+    raster,
+    twin,
+    all: [visPipelineBack, visPipelineNone, visPipelineFront] as Made[],
+  }
 }
 
 test("an occluder's twin is itself but for the opaque fragment stage", async () => {
   for (const wide of [false, true]) {
-    const { all } = await build(undefined, wide)
+    const { all, twin: twinIn } = await build(undefined, wide)
     for (const pipeline of all) {
-      const twin = twinOf(pipeline, BIN_KIND.OPAQUE) as Made
+      const twin = twinIn(pipeline, BIN_KIND.OPAQUE) as Made
       assert.deepEqual(twin.fragment, { ...pipeline.fragment!, constants: { MASKED: 0 } })
       assert.deepEqual({ ...twin, fragment: pipeline.fragment }, pipeline)
     }
@@ -58,16 +61,16 @@ test("an occluder's twin is itself but for the opaque fragment stage", async () 
 test('a layer-0 slot’s twin is its kind’s but for the stage that writes no depth, on a device without the 64-bit word', async () => {
   const own = (fragment: GPUFragmentState) => ({ ...fragment, entryPoint: VIS_OWN_DEPTH_FRAGMENT })
   for (const depthMoves of [false, true]) {
-    const { all } = await build(undefined, false, depthMoves)
+    const { all, twin } = await build(undefined, false, depthMoves)
     for (const pipeline of all) {
-      const opaque = twinOf(pipeline, BIN_KIND.OPAQUE) as Made
-      const ownOpaque = twinOf(pipeline, BIN_KIND.OPAQUE, true) as Made
+      const opaque = twin(pipeline, BIN_KIND.OPAQUE) as Made
+      const ownOpaque = twin(pipeline, BIN_KIND.OPAQUE, true) as Made
       assert.deepEqual(ownOpaque.fragment, own(opaque.fragment!))
       assert.deepEqual({ ...ownOpaque, fragment: opaque.fragment }, opaque)
       // Above layer 0 a cutout slot draws with the pipeline itself, as on layer 0 where a surface
       // moves its depth: a `pixelDepthOffset` row draws there and writes its own.
-      assert.equal(twinOf(pipeline, BIN_KIND.CUTOUT), undefined)
-      const ownCutout = twinOf(pipeline, BIN_KIND.CUTOUT, true) as Made | undefined
+      assert.equal(twin(pipeline, BIN_KIND.CUTOUT), undefined)
+      const ownCutout = twin(pipeline, BIN_KIND.CUTOUT, true) as Made | undefined
       if (depthMoves) assert.equal(ownCutout, undefined)
       else {
         assert.deepEqual(ownCutout!.fragment, own(pipeline.fragment!))
@@ -76,9 +79,10 @@ test('a layer-0 slot’s twin is its kind’s but for the stage that writes no d
     }
   }
   // With the 64-bit word no stage writes a depth: no own-depth twin.
-  for (const pipeline of (await build(undefined, true)).all) {
-    assert.equal(twinOf(pipeline, BIN_KIND.OPAQUE, true), twinOf(pipeline, BIN_KIND.OPAQUE))
-    assert.equal(twinOf(pipeline, BIN_KIND.CUTOUT, true), undefined)
+  const { all: wideAll, twin: wideTwin } = await build(undefined, true)
+  for (const pipeline of wideAll) {
+    assert.equal(wideTwin(pipeline, BIN_KIND.OPAQUE, true), wideTwin(pipeline, BIN_KIND.OPAQUE))
+    assert.equal(wideTwin(pipeline, BIN_KIND.CUTOUT, true), undefined)
   }
 })
 
@@ -106,10 +110,10 @@ test('the hardware raster draws once: into the depth test and the identifiers wi
 })
 
 test('a diagnostic raster stage imposes itself: no twin', async () => {
-  const { all } = await build('geometry-flat')
+  const { all, twin } = await build('geometry-flat')
   for (const firstLayer of [false, true])
     for (const kind of [BIN_KIND.OPAQUE, BIN_KIND.CUTOUT])
-      assert.ok(all.every((pipeline) => !twinOf(pipeline, kind, firstLayer)))
+      assert.ok(all.every((pipeline) => !twin(pipeline, kind, firstLayer)))
 })
 
 /** The pipelines `drawVis` sets and the indirect offsets it draws. */
@@ -179,11 +183,10 @@ test('the project switch picks the raster’s modules once: the voxel twins’ t
       kit.device,
       shaders.visModule,
       shaders.visBindGroupLayout,
-      undefined,
-      clipping,
+      { clipping },
     )
     // The voxel twins' module is made at the first ask.
-    askVoxelTwin(raster.voxelTwins, raster.visPipelineFront)
+    voxelTwinOf(raster.raster, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.filter((code) => code.includes('vis_vs') || code.includes('VisVoxelIn'))
   }
@@ -240,11 +243,9 @@ test('the voxel twins’ module holds the offsets of the session’s surfaces, a
       kit.device,
       {} as GPUShaderModule,
       {} as GPUBindGroupLayout,
-      undefined,
-      undefined,
-      wpo,
+      { wpo },
     )
-    askVoxelTwin(raster.voxelTwins, raster.visPipelineFront)
+    voxelTwinOf(raster.raster, raster.visPipelineFront)
     await new Promise((resolve) => setImmediate(resolve))
     return codes.find((code) => code.includes('VisVoxelIn'))!
   }

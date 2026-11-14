@@ -682,18 +682,34 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
 
 /**
  * The batches a hand-over emptied (`batches.emptied`), their join settled, leave the table
- * (`seats.ts`, `takeEmptied`); the last of each resource leaves `session` with its pages
- * (`PlacementGrowth.releasePlacements`), and the resource, which no session reads any more, is let
- * go as a mesh leaving it lets it go (`cuts.ts`, `release`): its pages' bytes and its triangles.
+ * (`seats.ts`, `takeEmptied`) and `session` (`PlacementGrowth.releasePlacements`) — a mesh given
+ * another material leaves its old batch of the same resource, whose records, classes and surface
+ * the session holds no more —; the last of each resource leaves it with its pages, and the
+ * resource, which no session reads any more, is let go as a mesh leaving it lets it go (`cuts.ts`,
+ * `release`): its pages' bytes and its triangles.
  */
 function letGoEmptied(state: ContentsState, session: ModelSession) {
   const { batches, held, cuts } = state
+  let released = false
   batches.takeEmptied((batch, last) => {
-    if (!last) return
     session.releasePlacements!(batch)
+    released = true
+    if (!last) return
     held.delete(batch.cut)
     cuts.hold(batch.cut, false)
   })
+  if (released) keepWornEntries(state)
+}
+
+/** The material entries nothing wears any more are let go (`materials.keep`): none a mesh resolves
+ *  to, a placement is handed over to (`dressing`) or a batch in the table is worn with — an edit
+ *  that gave a mesh another entry lets the former go once its batch left, where the world kept
+ *  every one, its copy of the material and its surfaces, till the next opening. */
+function keepWornEntries(state: ContentsState) {
+  const used = state.batches.entries()
+  for (const resolved of state.resolved.values()) if (resolved) used.add(resolved.entry)
+  for (const entry of state.dressing.entries()) used.add(entry)
+  state.materials.keep(used)
 }
 
 /**
@@ -768,11 +784,7 @@ function plan(state: ContentsState) {
   }
   poses.settle()
   state.joins.opened(members.models)
-  const used = new Set<MaterialEntry>(
-    [...state.resolved.values()].flatMap((r) => (r ? [r.entry] : [])),
-  )
-  for (const entry of state.dressing.entries()) used.add(entry)
-  state.materials.keep(used)
+  keepWornEntries(state)
   const next = new Set(kept.map((batch) => batch.cut))
   for (const cut of next) cuts.hold(cut, true)
   const release = () => {

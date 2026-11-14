@@ -269,19 +269,21 @@ function firstLevelOf(config: VsmClipmapConfig, isOrthographic: boolean, viewHal
 }
 
 /** The light's cache entry told this frame's key — its first level and its own shadow settings —,
- *  whether it is drawn `uncached` and whether it draws for the receivers' cover (`useCover`). */
+ *  whether it is drawn `uncached`, whether its setup keeps no page (`keepsNothing`) and whether it
+ *  draws for the receivers' cover (`useCover`). */
 function updateEntry(
   cacheEntry: VsmLightCache,
   light: VsmDirectionalLightInput,
   firstLevel: number,
   uncached: boolean,
+  keepsNothing: boolean,
   useCover: boolean,
 ) {
   cacheKey.firstLevel = firstLevel
   const own = light.shadow ?? DEFAULT_LIGHT_SHADOW
   for (let k = 0; k < LIGHT_SHADOW_FIELDS.length; k++)
     cacheKey.shadow[k] = Number(own[LIGHT_SHADOW_FIELDS[k]!])
-  cacheEntry.updateClipmap(cacheKey, uncached, useCover)
+  cacheEntry.updateClipmap(cacheKey, uncached, keepsNothing, useCover)
 }
 
 /** The eye's place at the last level's snap, into `lastLevelSnap`: the origin the levels' corners
@@ -541,13 +543,14 @@ export function createVsmClipmap(
     shadowType,
   )
   const levelBias = lightLevelBias(cache, light, maps, lightDirection, screenBias)
-  // A clipmap that keeps nothing from one frame to the next is drawn uncached (the first-person
-  // one always, and biased as a moving light); a classic sun's cascades on a frame that moved them.
+  // A clipmap that keeps nothing from one frame to the next is drawn uncached on every frame (the
+  // first-person one always, and biased as a moving light); a classic sun's cascades keep theirs,
+  // drawn uncached on a frame that moved them alone — a change, a cause of the maps' settle.
   const edge = light.cascades?.edge ?? 0
-  const whole =
-    config.forceInvalidate &&
-    (!config.keepsStill || classicSunMoved(cacheEntry, camera, viewport, edge, levelBias, maps))
-  updateEntry(cacheEntry, light, firstLevel, !cache.cacheEnabled || whole, config.useCover)
+  const keepsNothing = !cache.cacheEnabled || (config.forceInvalidate && !config.keepsStill)
+  const moved =
+    config.keepsStill && classicSunMoved(cacheEntry, camera, viewport, edge, levelBias, maps)
+  updateEntry(cacheEntry, light, firstLevel, keepsNothing || moved, keepsNothing, config.useCover)
 
   const clipmap = fillClipmap(cacheEntry, light, lightDirection, origin, firstLevel, levelBias)
   buildLevels(

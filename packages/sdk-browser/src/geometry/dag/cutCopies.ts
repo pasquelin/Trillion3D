@@ -51,7 +51,11 @@ export function followCutCopies(resources: DagResources, records: GPUBuffer, rea
   const made: Variant = { running: false, records }
   variants.set(resources, made)
   const { device, frames, clipPlane } = resources
-  const arm = { work: resources.work, args: resources.dispatchArgs, words: resources.workLayout }
+  const arm = {
+    work: resources.work,
+    args: resources.dispatchArgs,
+    base: resources.workLayout.base,
+  }
   const group = { ...resources.group, copies: records }
   const layout = resources.occlusion.layout
   const refuse = (why: string | undefined) =>

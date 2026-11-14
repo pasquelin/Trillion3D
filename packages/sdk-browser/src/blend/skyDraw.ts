@@ -2,6 +2,7 @@ import { countBlendDraws, drawBlendRuns } from './draw.ts'
 import { feedbackAttachment } from '../frame/prepare/attachments.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
  * A render pass of the sky surfaces (`MATERIAL_FLAG.sky`): the pass of `colour` and `depth`, the texture-feedback target beside the colour
@@ -18,11 +19,12 @@ export function skyPass(
   depth: GPURenderPassDepthStencilAttachment,
 ) {
   const targets: (GPURenderPassColorAttachment | null)[] = [colour, null]
-  const descriptor: GPURenderPassDescriptor = {
+  // Its feedback target is the last session's between two frames: put back at every close.
+  const descriptor: GPURenderPassDescriptor = frameRecord({
     label,
     colorAttachments: targets,
     depthStencilAttachment: depth,
-  }
+  })
   return (
     rt: WebgpuPagesRuntime,
     device: GPUDevice,

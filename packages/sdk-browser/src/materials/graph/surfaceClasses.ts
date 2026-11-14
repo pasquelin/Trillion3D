@@ -1,7 +1,7 @@
 import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
 import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
-import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
+import { lingerPipelines, releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { clocksReadBy } from './clocks.ts'
@@ -18,10 +18,13 @@ import { clocksReadBy } from './clocks.ts'
  * keys are the page's, one table for every world on it, and each session's census of the surfaces
  * it wears (`visibility/passes/shadeCensus.ts`) gives the classes it uses (`releaseGraphClasses`,
  * by the session's wearer), kept until its next census or its end (`forgetGraphClassWearer`). A
- * class no session wears goes back to the keys to take, after two censuses — a row written from
- * the surface before it changed may be read until then — and its pipelines are dropped, by the
- * sessions (`classIdentity`) and by the device that kept them (`releasePipelines`); one a session
- * wears again is in use once more, whoever released it.
+ * class no session wears is let go `LET_GO` censuses after — a row written from the surface before
+ * it changed may be read until then —: its key goes back to the keys to take, the sessions' sets
+ * drop its pipelines at their next frame entry (`classLetGo`, `classStands`), and the device keeps
+ * them a while (`lingerPipelines`), so that a shape given back or a world opened again finds them
+ * made; one a session wears again is in use once more, whoever released it. Once another class
+ * takes its key, what was asked for it since it was let go — by a set not pruned yet — goes with
+ * it (`releasePipelines`): nothing else would let it go.
  *
  * The keys of the graphs are as many as the features' (`FEATURE_CLASS_KEYS`): the shading bins
  * are sized by the key space, a record of a fixed place in the bins' head
@@ -35,7 +38,10 @@ export interface GraphClass {
   readonly key: number
   /** The features the class's pipeline is compiled with (`materialClassKey`). */
   readonly features: number
-  readonly program: SurfaceProgram
+  /** Its program as its pipelines read it, never the graph of the surface that first asked: a
+   *  class is the page's, kept past the session of that graph, whose textures and material the
+   *  graph names. */
+  readonly program: Pick<SurfaceProgram, 'kind' | 'compiled' | 'id'>
   /** The census a class stopped being worn at, none while it is. */
   released?: number
 }
@@ -51,6 +57,9 @@ const byProgram = new Map<string, Map<number, GraphClass>>()
 const classes: (GraphClass | undefined)[] = []
 /** The censuses taken (`releaseGraphClasses`). */
 let census = 0
+/** The censuses a class stands released before it is let go: its key free to take, its pipelines
+ *  dropped by the sets that hold them and kept a while by the device. */
+const LET_GO = 2
 /** The classes made: what a wearer's classes read of a copy is read again once one was made, or a
  *  census taken (`classesReadCopies`). */
 let classesMade = 0
@@ -73,12 +82,12 @@ function compactReleases() {
   appendAll(releases, kept)
 }
 
-/** The oldest class released two censuses ago or more, whose key is the next one to take. */
+/** The oldest class let go (`LET_GO`), whose key is the next one to take. */
 function oldestReleased() {
   while (firstRelease < releases.length) {
     const front = releases[firstRelease]!
     if (!standing(front)) firstRelease++
-    else return census - front.census >= 2 ? front.made : undefined
+    else return census - front.census >= LET_GO ? front.made : undefined
   }
   releases.length = firstRelease = 0
   return undefined
@@ -122,14 +131,20 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
     return undefined
   }
   if (reused) {
-    // The class gone: the device lets its pipelines go (`releasePipelines`).
+    // The class gone: what was asked for it since it was let go (`takeCensus`) goes with it, and
+    // its program no longer names it.
     releasePipelines(reused)
     const reusedText = reused.program.compiled.key
     const inner = byProgram.get(reusedText)
     inner?.delete(reused.features)
     if (!inner?.size) byProgram.delete(reusedText)
   }
-  const made: GraphClass = { key: FEATURE_CLASS_KEYS + slot, features, program }
+  const { kind, compiled, id } = program
+  const made: GraphClass = {
+    key: FEATURE_CLASS_KEYS + slot,
+    features,
+    program: { kind, compiled, id },
+  }
   const byFeatures = byProgram.get(text) ?? new Map<number, GraphClass>()
   byFeatures.set(features, made)
   byProgram.set(text, byFeatures)
@@ -176,6 +191,46 @@ const readsCopy = (made: GraphClass | undefined) => made?.program.compiled.uses.
  *  released is taken by another class; the key itself for one of the features. */
 export const classIdentity = (key: number): unknown => graphClassOf(key) ?? key
 
+/** The gate a set of class pipelines is pruned behind (`classStands`): open at its first ask, then
+ *  once again for each census taken since it last opened — nothing walked while none was. */
+export function censusGate() {
+  let opened: number | undefined
+  return () => {
+    if (opened === census) return false
+    opened = census
+    return true
+  }
+}
+
+/** Whether the class of `key` was let go: released `LET_GO` censuses ago or more, none wearing it
+ *  since; never one of the features. */
+function classLetGo(key: number) {
+  const made = graphClassOf(key)
+  return made?.released !== undefined && census - made.released >= LET_GO
+}
+
+/** Whether a set's pipeline of `key`, made under `id` (`classIdentity`), still stands: its key
+ *  names the class it was made for, which was not let go — what every set of class pipelines
+ *  prunes by (`../../visibility/passes/shadePipelines.ts`, the path tracer's shade). */
+export const classStands = (key: number, id: unknown) =>
+  classIdentity(key) === id && !classLetGo(key)
+
+/** The texts of the programs of the graphs' classes among `keys`, into `into`: the modules a set
+ *  holds by text that one of its classes still reads. */
+export function programTextsOf(keys: Iterable<number>, into: Set<string>) {
+  for (const key of keys) {
+    const graph = graphClassOf(key)
+    if (graph) into.add(graph.program.compiled.key)
+  }
+  return into
+}
+
+/** What `byText` holds by a program's text that `live` does not name (`programTextsOf`) let go: the
+ *  modules of the programs no class of a set reads any more. */
+export function keepPrograms(byText: Map<string, unknown>, live: ReadonlySet<string>) {
+  for (const text of byText.keys()) if (!live.has(text)) byText.delete(text)
+}
+
 /** The keys each wearer — a session, by its visibility state — wore at its last census. */
 const wornBy = new Map<object, ReadonlySet<number>>()
 
@@ -186,7 +241,8 @@ function worn(key: number) {
 }
 
 /** One census of every wearer's classes: a class one of them wears is in use, every other is
- *  released — its key free to take after two more censuses. */
+ *  released — let go `LET_GO` censuses later, its pipelines then kept a while by the device alone
+ *  (`lingerPipelines`), once. */
 function takeCensus() {
   census++
   for (const made of classes) {
@@ -195,16 +251,16 @@ function takeCensus() {
     else if (made.released === undefined) {
       made.released = census
       releases.push({ made, census })
-    }
+    } else if (census - made.released === LET_GO) lingerPipelines(made)
   }
   if (firstRelease * 2 > releases.length || releases.length > 2 * classes.length) compactReleases()
 }
 
 /**
  * One census of the surfaces `wearer` wears: the classes among `live` are its own from now on, and
- * stay with those another wearer wears; the others are released — their keys free to take after
- * two more censuses. A class that was released and is worn again, or asked again
- * (`graphClassKey`), is in use once more.
+ * stay with those another wearer wears; the others are released — let go `LET_GO` censuses later
+ * (`takeCensus`). A class that was released and is worn again, or asked again (`graphClassKey`),
+ * is in use once more, its pipelines found kept a while by the device.
  */
 export function releaseGraphClasses(live: readonly number[], wearer: object) {
   wornBy.set(wearer, new Set(live))

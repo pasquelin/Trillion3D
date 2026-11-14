@@ -14,6 +14,7 @@ import { CUT_RULES, type CutOptions } from '../../../sdk-core/src/contracts/cutO
 import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { CENTIMETRES_PER_METRE } from '../../../sdk-core/src/page/format.ts'
 import { cameraForward } from './forward.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import {
   writeEngineCamera,
   type CameraOptics,
@@ -89,8 +90,16 @@ export function resolveCameraWorld<T extends Object3D>(node: T): T {
   return node
 }
 
-/** Optics of the camera being read, rewritten in place: a frame allocates nothing here. */
-const optics: CameraOptics = { fov: 0, aspect: 1, near: 0, far: 0, zoom: 1 }
+/** Optics of the camera being read, rewritten in place: a frame allocates nothing here. Its box is
+ *  the session camera's until its close puts it back (`frameRecord`). */
+const optics = frameRecord<CameraOptics>({
+  fov: 0,
+  aspect: 1,
+  near: 0,
+  far: 0,
+  zoom: 1,
+  orthographic: null,
+})
 const forward = new Float64Array(3),
   box = new Float64Array(4),
   /** The range an orthographic view works out, in centimetres (`autoOrthoPlanes`). */

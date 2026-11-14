@@ -5,7 +5,7 @@ use super::attributes::{TRIANGLE_ATTRIBUTE_BYTES, TRIANGLE_MASK_BYTES};
 use super::bvh::{build, Item};
 use super::cut::CutTriangle;
 use super::nodes::write_node;
-use super::wide::{collapse, Wide, WideNode};
+use super::wide::{collapse, Opening, Wide, WideNode};
 use crate::dag::DagCluster;
 use crate::support::le::u32_at;
 use crate::tests::random::Xorshift;
@@ -50,7 +50,7 @@ fn soup(count: usize, seed: u64) -> Vec<CutTriangle> {
 
 fn wide_of(triangles: &[CutTriangle]) -> Wide {
     let items: Vec<Item> = triangles.iter().map(Item::of).collect();
-    collapse(&build(&items, false))
+    collapse(&build(&items, false), Opening::Widest)
 }
 
 /// A node as the file holds it.

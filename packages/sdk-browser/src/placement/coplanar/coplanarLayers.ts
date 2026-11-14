@@ -55,7 +55,7 @@ type ByEntry = {
 }
 
 /** What the detector holds between calls. */
-interface Detector {
+export interface Detector {
   readonly source: CoplanarSource
   readonly faces: PlacedFaces
   /** Bucket number (`bucketOf`) to its first entry plus one: the plane map. */
@@ -103,7 +103,7 @@ const fitEntry = (s: Detector, e: number) => {
   }
 }
 
-const markDirty = (s: Detector, r: number) => {
+export const markDirty = (s: Detector, r: number) => {
   const { ranks } = s
   if (ranks.mark[MARK_WORDS * r + 3]) return
   ranks.mark[MARK_WORDS * r + 3] = 1
@@ -145,7 +145,7 @@ function crowded(s: Detector, r: number) {
  *  faces of `r` were walked. A face alone in its planes (`shared`) is not. Each grid level holding entries is looked in, in the
  *  buckets of the cells a face of `r` reaches — or, where those cells outnumber the level's entries (a ground looking for the
  *  tiles on it), along the level's list. */
-function neighbours(s: Detector, r: number) {
+export function neighbours(s: Detector, r: number) {
   const { ranks, entry, faces, keys, cells, buckets } = s
   const stamp = ++ranks.stamp
   s.foundCount = 0
@@ -184,7 +184,7 @@ const pushAbove = (s: Detector, r: number) => {
 }
 
 /** The faces of `r` out of the map. */
-function unplace(s: Detector, r: number) {
+export function unplace(s: Detector, r: number) {
   const { entry, buckets, ranks } = s
   for (let e = ranks.head[r]; e >= 0; e = entry.next[e]) {
     const before = entry.before[e],
@@ -365,7 +365,7 @@ function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
     if (s.holding[layer] > 0) out.deepest = layer
   // The placements drawn over the faces take the deepest layer a face is drawn on, placed or compiled, their own step left
   // free above it: each told when it moves.
-  const over = clamp(compiled, out.deepest, DEEPEST_PLACED_LAYER)
+  const over = clamp(out.deepest, compiled, DEEPEST_PLACED_LAYER)
   if (over !== s.overLayer) {
     s.overLayer = over
     for (let i = 0; i < s.overCount; i++) changed(s.overRanks[i])
@@ -427,6 +427,8 @@ export function createCoplanarLayers(source: CoplanarSource) {
     get deepest() {
       return s.overLayer
     },
+    /** What it holds, which a compaction of the ranks renumbers in place (`coplanarRanks.ts`). */
+    detector: s,
   })
 }
 

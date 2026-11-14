@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { viewState } from '../../frame/backend/state/viewState.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
@@ -6,7 +7,6 @@ import type { createPathTracingGroups } from './encodeGroups.ts'
 import { newDenoiseState, releaseDenoise, type DenoiseState } from './encodeDenoise.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import { pathTracingRefused, releasePathTracingRays } from './ownRays.ts'
-import { viewState } from '../../frame/backend/state/viewState.ts'
 import { hasRayTracing } from '../rays/sceneTrace/runtimeRays.ts'
 import type { PathTracingCounters, PathTracingRun } from './restart.ts'
 

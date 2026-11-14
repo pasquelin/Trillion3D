@@ -147,3 +147,18 @@ test('a plan lays the ids by range: the distant lights, the sun, then the lights
   const second = plan([lamp('near', -10, 5), lamp('other', -12, 5), far, sun])
   assert.equal(second.get('far')!.firstId, 0)
 })
+
+test('a new frame names none of the entries the last one claimed: a light that left is held by no slot', () => {
+  const ids = new VsmMapIds()
+  const left = entryOf('left', 2),
+    stays = entryOf('stays', 1)
+  ids.reset()
+  ids.claim(stays, 'light')
+  ids.claim(left, 'light')
+  ids.seal()
+  ids.reset()
+  ids.claim(stays, 'light')
+  ids.seal()
+  assert.equal(ids.claims[0].entry, stays)
+  assert.equal(ids.claims[1].entry, undefined, 'the slot past the claims names no entry')
+})

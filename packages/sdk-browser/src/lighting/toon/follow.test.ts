@@ -146,3 +146,17 @@ test('re-holding the only toon record counts one change, not two', () => {
   holdToonProfile(owner, null, false)
   assert.ok(row > 0)
 })
+
+test("a toon record's hook run twice gives back its row and its place among the users once", () => {
+  const [a, b] = [{ released: new Set<() => void>() }, { released: new Set<() => void>() }]
+  const users = registeredToonProfiles().users
+  const profile = { diffuseIndirectScale: 0.71 }
+  const row = holdToonProfile(a, profile, true)
+  holdToonProfile(b, profile, true)
+  const hooks = [...a.released]
+  for (let run = 0; run < 2; run++) for (const hook of hooks) hook()
+  assert.equal(registeredToonProfiles().users, users + 1, 'the other record still a user')
+  assert.equal(toonProfileRow(profile), row, "its row still the other record's")
+  releaseToonProfile(row)
+  holdToonProfile(b, null, false)
+})

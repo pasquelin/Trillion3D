@@ -196,7 +196,7 @@ const followRefusal = (r: Records, page: number, rec: PageRec) => {
 
 /** The cut was made anew: its packing may rank the records otherwise, and its buffer holds none.
  *  Every record held is let go and every resident page walked, so each cluster in the pool has
- *  its record written in the new buffer. */
+ *  its record written in the new buffer — none of a page left (`PageRec.left`). */
 const rebuild = (r: Records, target: InfoTarget) => {
   const { clusters } = r
   for (const [classes, of] of [
@@ -215,7 +215,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = r.recordOf(page)
-    if (!rec || !drawsFromRecord(rec)) continue
+    if (!rec || !drawsFromRecord(rec) || rec.left) continue
     const offset = clusters.offsetOf(page),
       n = infoOf(target, page)
     // A page no placement holds — room a growth has not filled — has no cluster record.
@@ -235,7 +235,9 @@ const rewriteAll = (r: Records) => {
   }
 }
 
-/** The pages the cache named, in the order of the journal (`touched`). */
+/** The pages the cache named, in the order of the journal (`touched`), and those a source let go
+ *  for good named with them (`PageRec.left`): resident no more, their records let go whatever
+ *  their slot holds — another source's pages may share it. */
 const followTouched = (r: Records, target: InfoTarget) => {
   const { clusters } = r
   const { touched } = clusters
@@ -244,17 +246,17 @@ const followTouched = (r: Records, target: InfoTarget) => {
       rec = r.recordOf(page)
     if (!rec) continue
     const offset = clusters.offsetOf(page),
-      inSlot = offset >= 0 && !awaitsPageBytes(rec)
+      resident = offset >= 0 && !awaitsPageBytes(rec) && !rec.left
     // A page that draws from no cluster record of its own, or that no placement holds, keeps none.
     const n = drawsFromRecord(rec) ? infoOf(target, page) : -1
     if (n >= 0) {
-      if (inSlot) ensure(r, n, page, rec, offset)
+      if (resident) ensure(r, n, page, rec, offset)
       else release(r, n)
     }
     const wasResident = clusters.residentFlag(page) === 1
-    setResident(r, page, rec, inSlot)
+    setResident(r, page, rec, resident)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.
-    if (inSlot && wasResident) r.onResidenceChange(rec, page)
+    if (resident && wasResident) r.onResidenceChange(rec, page)
     followRefusal(r, page, rec)
   }
 }
@@ -316,8 +318,10 @@ const recordBytes = (r: Records) =>
  * (`./journal.ts`): a page that arrived, left or moved. A record is made once for the placements
  * that share it (a page array's cluster, `PackedDag.infoShift`), written again when its slot moves
  * or when the surfaces' epoch moved (`ClusterState.infoEpoch`), and let go with the page that
- * held it. Written in runs, one `writeBuffer` for every record that touches the next
- * (`./infoStage.ts`). A cut made again (another buffer) has every record of the pool written anew.
+ * held it, or once its source let it go for good (`PageRec.left`), the page named by that source
+ * (`../../placement/append/classMoveParked.ts`): its classes leave every count, though its slot
+ * stays for the source that shares it. Written in runs, one `writeBuffer` for every record that
+ * touches the next (`./infoStage.ts`). A cut made again (another buffer) has every record of the pool written anew.
  * The classes the records wear are counted for the material pass (`PresentClasses`), apart those a capture
  * of the cards shades, the blended clusters the cards draw among them (`drawsIntoCards`), and apart the
  * classes of those the tessellation takes — displaced, and none a line, a sprite or a voxel brick

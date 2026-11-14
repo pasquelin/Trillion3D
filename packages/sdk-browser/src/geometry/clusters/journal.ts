@@ -1,5 +1,6 @@
-import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
-import { createChangedRuns } from '../residency/ranges.ts'
+import { createDenseKeySet, type DenseKeySet } from '../cut/adoption/denseKeys.ts'
+import type { Renumbering } from '../../placement/ranks/rankMap.ts'
+import { createChangedRuns, type ChangedRuns } from '../residency/ranges.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 /**
@@ -77,5 +78,24 @@ export function createClusterJournal() {
       watcher = watch
     },
     clearTouched: touchedSet.clear,
+    /** The pages noted and named so far follow a compaction (`renumberJournal`). */
+    renumber: (r: Renumbering) =>
+      renumberJournal(settled(), clearResidencyChanges, changed, touchedSet, r),
   }
+}
+
+/** The pages `noted` (`changed`'s, which `clear` empties) and those `touched` names follow a
+ *  compaction to their new packed ranks (`../../placement/ranks/rankMap.ts`), those let go dropped:
+ *  no watcher hears them again. */
+function renumberJournal(
+  noted: Int32Array,
+  clear: () => void,
+  changed: ChangedRuns,
+  touched: DenseKeySet,
+  r: Renumbering,
+) {
+  const pages = Array.from(noted)
+  clear()
+  for (const page of pages) if (r.of(page) >= 0) changed.mark(r.of(page))
+  touched.renumber(r.of)
 }

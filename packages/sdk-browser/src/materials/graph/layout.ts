@@ -16,7 +16,11 @@ export interface VectorSlot {
 export interface TextureSlot {
   readonly key: string
   readonly name?: string
-  readonly texture?: Texture
+  /** The texture, held weakly: a program is kept past the graphs that compiled it
+   *  (`compileOnce.ts`, `surfaceClasses.ts`), and would keep a closed world's texture, its graph
+   *  and its material with it; every graph of the program's text holds that very texture, which
+   *  its signature names by identity, so the graph a slot is read for keeps it alive. */
+  readonly texture?: WeakRef<Texture>
   readonly source?: number
 }
 
@@ -44,7 +48,7 @@ export class Slots {
   /** The index of the texture word of `key`, added the first time it is asked. */
   texture(key: string, texture: Texture, name?: string) {
     const at = this.textures.findIndex((slot) => slot.key === key)
-    return at < 0 ? this.textures.push({ key, name, texture }) - 1 : at
+    return at < 0 ? this.textures.push({ key, name, texture: new WeakRef(texture) }) - 1 : at
   }
 
   /** The index of the word of the sparse volume of `key`, added the first time it is asked. */
@@ -66,13 +70,16 @@ export class Slots {
       .map((slot) => this.sourceOf(slot, graph))
   }
 
-  /** The texture each slot reads now: the one written by its parameter's name, else its own. */
+  /** The texture each slot of `graph`, a graph of the program's text, reads now: the one written by
+   *  its parameter's name, else its own, which `graph` holds (`TextureSlot.texture`). */
   current(graph: MaterialGraph) {
     return this.textures
       .filter((slot) => slot.source === undefined)
       .map((slot) => {
         const override = slot.name === undefined ? undefined : graph.values.get(slot.name)
-        return (override as Texture | undefined)?.isTexture ? (override as Texture) : slot.texture!
+        return (override as Texture | undefined)?.isTexture
+          ? (override as Texture)
+          : slot.texture!.deref()!
       })
   }
 

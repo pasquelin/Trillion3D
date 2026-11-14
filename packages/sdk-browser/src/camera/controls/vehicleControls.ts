@@ -1,4 +1,4 @@
-import { createControlBase } from './base.ts'
+import { controllerState, createControlBase } from './base.ts'
 import { ADVANCE_ARROW_KEYS, axisOf, heldAny, STRAFE_ARROW_KEYS, trackKeys } from './input.ts'
 import { controlPose } from './pose.ts'
 import type {
@@ -32,32 +32,51 @@ const HANDBRAKE = 'Space'
 /** Every key let go. */
 const RELEASED: Readonly<VehicleInput> = { throttle: 0, brake: 0, steer: 0, handbrake: false }
 
+/** What a controller drives: its vehicle and the input its keys write. */
+type Driving = { vehicle: VehicleDriver | null; readonly input: VehicleInput }
+
+/** Each controller's driving (`VEHICLE_READS`). */
+const drivings = controllerState<Driving>()
+
+/** A vehicle let go of hears its keys released, unless none was held. */
+function release({ vehicle, input }: Driving) {
+  if (input.throttle || input.brake || input.steer || input.handbrake)
+    vehicle?.drive({ ...RELEASED })
+}
+
+/** The vehicle a controller drives, by functions made once for every controller and reading its
+ *  driving (`controllerState`). */
+const VEHICLE_READS: PropertyDescriptorMap = {
+  vehicle: {
+    get(this: object) {
+      return drivings.of(this).vehicle
+    },
+    set(this: object, next: VehicleDriver | null) {
+      const driving = drivings.of(this)
+      if (next === driving.vehicle) return
+      release(driving)
+      driving.vehicle = next
+      next?.drive(driving.input)
+    },
+    enumerable: true,
+    configurable: true,
+  },
+}
+
 export function createVehicleCameraControls(
   camera: ControlCamera,
   surface: HTMLElement,
 ): VehicleCameraControls {
   const base = createControlBase(),
-    input: VehicleInput = { ...RELEASED }
-  let vehicle: VehicleDriver | null = null
-  /** A vehicle let go of hears its keys released, unless none was held. */
-  const release = () => {
-    if (input.throttle || input.brake || input.steer || input.handbrake)
-      vehicle?.drive({ ...RELEASED })
-  }
-  const api: VehicleCameraControls = {
+    input: VehicleInput = { ...RELEASED },
+    driving: Driving = { vehicle: null, input }
+  const made: Omit<VehicleCameraControls, 'vehicle'> = {
     ...base.api,
     object: controlPose(camera).object,
-    get vehicle() {
-      return vehicle
-    },
-    set vehicle(next) {
-      if (next === vehicle) return
-      release()
-      vehicle = next
-      vehicle?.drive(input)
-    },
   }
-  base.undo(release)
+  const api = Object.defineProperties(made, VEHICLE_READS) as VehicleCameraControls
+  drivings.bind(api, driving)
+  base.undo(() => release(driving))
   const keys = trackKeys(
     surface,
     base,
@@ -67,7 +86,7 @@ export function createVehicleCameraControls(
       input.brake = heldAny(keys, ADVANCE_ARROW_KEYS[1]) ? 1 : 0
       input.steer = axisOf(keys, ...STRAFE_ARROW_KEYS)
       input.handbrake = keys.has(HANDBRAKE)
-      vehicle?.drive(input)
+      driving.vehicle?.drive(input)
     },
     [STRAFE_ARROW_KEYS, ADVANCE_ARROW_KEYS, [HANDBRAKE]],
   )

@@ -31,8 +31,18 @@ export function createPageIntegrationLane() {
       url: '',
     }),
   })
-  const submit = (url: string, words: number, specs: ArrayBuffer | null) =>
-    pool.submit({ protocol: PAGE_INTEGRATION_PROTOCOL, url, words, specs }, specs ? [specs] : [])
+  /** `forget`: the worker lets go of every card it keeps before it reads this one. */
+  const submit = (url: string, words: number, specs: ArrayBuffer | null, forget = false) =>
+    pool.submit(
+      {
+        protocol: PAGE_INTEGRATION_PROTOCOL,
+        url,
+        words,
+        specs,
+        ...(forget && { forget: true as const }),
+      },
+      specs ? [specs] : [],
+    )
   let ready: Promise<boolean> | undefined
   return {
     get alive() {

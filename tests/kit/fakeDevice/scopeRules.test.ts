@@ -107,3 +107,48 @@ test('an indirect buffer without the INDIRECT usage, an unset or other group are
   scope.setBindGroup(1, { layout: other, entries: [] })
   scope.dispatch('k')
 })
+
+// A texture a dispatch writes as storage and reads in the same dispatch: the depth of field's last
+// minimum-maximum dilation read the tiles it wrote, and lost the device on the first frame.
+test('a dispatch may not write a texture level it binds again, another level of it it may', () => {
+  const texture = fakeDevice(BACKEND).device.createTexture({
+    label: 'tiles',
+    size: [4, 4],
+    mipLevelCount: 2,
+    format: 'rgba16float',
+    usage: 0x04 | 0x08,
+  })
+  const views = {
+    whole: texture.createView(),
+    top: texture.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+    next: texture.createView({ baseMipLevel: 1, mipLevelCount: 1 }),
+  }
+  const both = {
+    entries: [
+      { binding: 0, texture: {} },
+      { binding: 1, storageTexture: { format: 'rgba16float' } },
+    ],
+  }
+  const dispatched = (read: object, written: object, layout = both) => {
+    const scope = createUsageScope('compute')
+    scope.setBindGroup(0, {
+      layout,
+      entries: [
+        { binding: 0, resource: read },
+        { binding: 1, resource: written },
+      ],
+    })
+    scope.dispatch('k')
+  }
+  const TEXTURE_REFUSED = /\[Texture "tiles"\] usage \(TextureBinding\|Storage\(write-only\)\)/
+  assert.throws(() => dispatched(views.top, views.top), TEXTURE_REFUSED)
+  assert.throws(() => dispatched(views.whole, views.top), TEXTURE_REFUSED, 'the whole names it')
+  dispatched(views.next, views.top)
+  const readOnly = {
+    entries: [
+      { binding: 0, texture: {} },
+      { binding: 1, storageTexture: { format: 'rgba16float', access: 'read-only' } },
+    ],
+  }
+  dispatched(views.top, views.top, readOnly)
+})
