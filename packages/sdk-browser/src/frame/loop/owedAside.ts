@@ -11,8 +11,9 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { OwedImage } from './slot.ts'
 
-/** What the owed image is drawn into aside: drawn into, sampled by the present, copied into. */
-const ASIDE_USAGE =
+/** What the owed image is drawn into aside: drawn into, sampled by the present, copied into. Read
+ *  when a texture is made, never at the module's load: no WebGPU global is there before a device. */
+const asideUsage = () =>
   GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
 
 /** Whether `aside` takes an image of `display`: its size and its format. */
@@ -31,7 +32,7 @@ function asideFor(device: GPUDevice, owed: OwedImage, display: GPUTexture) {
     label: 'Trillion3D owed image',
     size: { width, height },
     format,
-    usage: ASIDE_USAGE,
+    usage: asideUsage(),
   }))
 }
 
