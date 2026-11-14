@@ -27,6 +27,8 @@ import {
 } from '../../../packages/sdk-browser/src/post/taa/rejectionNetworkWgsl.ts'
 import { ringTexels, type TilePlan } from '../../../packages/sdk-browser/src/post/taa/tileWgsl.ts'
 import { analysisStepOf, taaKnobs } from '../../../packages/sdk-browser/src/post/taa/levels.ts'
+import { velocityTileSlots } from '../../../packages/sdk-browser/src/post/taa/nearestSurfaceWgsl.ts'
+import { TEXEL_TILE } from '../../../packages/sdk-browser/src/post/taa/velocityWgsl.ts'
 
 /** A tiled pass's fetches: per stage, its ring and what a slot of it fetches. */
 type TiledPass = { plan: TilePlan; stages: readonly { ring: number; fetches: number }[] }
@@ -49,14 +51,12 @@ const perRejectTexel = (fetches: number) =>
  * included, whether its entry reaches them or not.
  */
 export const TAA_PASS_FETCHES = {
-  // 9 depths, the velocity word of the texel it takes the nearest surface's from (the velocity
-  // stage's vector, read where that surface moves by itself, the camera's alone computed else), the
-  // flags of its pixel (the stage's second word) and the responsiveness the layers over it carry; a
-  // second vector where it takes a neighbour's velocity, none on a flat surface; the boundary's
-  // depth browse only where the texel's vector differs from its dilated one. On the field's levels
-  // (`reprojectionField`), the 3×3's vectors besides. The pass reads no page record, no placement's
-  // pose and no displacement atlas: the stage measured them (its text holds 7 sites, not 13).
-  velocity: { perTexel: 9 + 1 + 1 + 1, field: 9, sites: 7 },
+  // The workgroup's tile and its ring (`velocityTileWgsl`): each place's depth and velocity stage's
+  // words loaded once, the 3×3's depths, vectors, flags and, on the field's levels, motions read from
+  // it; the responsiveness the layers over the texel carry; the boundary's depth browse only where
+  // the texel's vector differs from its dilated one. The pass reads no page record, no placement's
+  // pose and no displacement atlas: the stage measured them (its text holds 5 sites, not 13).
+  velocity: { perTexel: (2 * velocityTileSlots(TEXEL_TILE)) / TEXEL_TILE ** 2 + 1, sites: 5 },
   // The marks, the closest word, its dilated vector (`dilatedVector`: its offset's code in the marks
   // and the vector it names; the closest surface's depth only where that vector is the camera's
   // alone), the thin geometry coverage, the image's colour it packs for the history update; the 3×3
@@ -169,7 +169,7 @@ export function countTaaFetches(
   const passes = {
     measureFlickeringLuma: work.flicker || work.thin ? P.measure.luma : 0,
     measureThinCoverage: work.thin ? P.measure.coverage : 0,
-    dilateVelocity: P.velocity.perTexel + (knobs.reprojectionField ? P.velocity.field : 0),
+    dilateVelocity: P.velocity.perTexel,
     decimateHistory: P.reproject.perTexel + (knobs.resurrection ? P.guide.perTexel : 0),
     detectThinGeometry: work.thin ? P.thin.perTexel : 0,
     relaxThinGeometry: work.thin ? P.relaxation.perTexel : 0,

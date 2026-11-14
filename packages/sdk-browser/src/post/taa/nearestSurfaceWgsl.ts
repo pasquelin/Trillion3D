@@ -169,9 +169,58 @@ const NEAREST_INPUTS_WGSL = wgslBlock(
 `,
 )
 
+/** The texels each side of a workgroup's tile its 3×3s reach past it (`velocityTileWgsl`). */
+const TILE_RING = 1
+
+/** The places of a workgroup's tile of `tile × tile` texels and of its ring (`velocityTileWgsl`),
+ *  each loaded once by the workgroup's `tile²` lanes. */
+export const velocityTileSlots = (tile: number) => (tile + 2 * TILE_RING) ** 2
+
+/**
+ * THE NEAREST VELOCITY'S TILE, in workgroup memory: each texel of the workgroup's `tile × tile`
+ * square and of the ring of one around it loaded once (`loadTile`, the first step of every lane,
+ * then a barrier), where each texel loaded its 3×3 of them — its depth, the velocity stage's two
+ * words and, where the level reprojects by the field (`view.fraction.w`, a uniform branch), the
+ * motion the jacobian reads of it, in render pixels: its own where its word says it moves by itself,
+ * the camera's alone at its depth else. A place past the image holds the texel the clamp gives it
+ * (`clampTexel`), as every read of it held it. `tileDepthAt`, `tileWordAt` and `tileMotionAt` read
+ * texel `c` of the tile or its ring, a texel within one of a lane's own — the one the lane runs,
+ * the image's last where the fused program's lane lies past it —, or the clamp of one. Two loads a
+ * place (`velocityTileSlots` of them over the tile's texels), where a texel loaded nine depths and,
+ * with the field, eleven words, and one camera motion a place, where a texel made nine.
+ */
+export const velocityTileWgsl = (tile: number) => {
+  const side = tile + 2 * TILE_RING,
+    slots = velocityTileSlots(tile)
+  return wgslBlock(
+    `VELOCITY_TILE_${tile}_WGSL`,
+    [NEAREST_INPUTS_WGSL, CAMERA_MOTION_WGSL, REPROJECTION_VECTOR_WGSL, TILE_CLAMP_WGSL],
+    `
+var<workgroup> tileDepth:array<f32,${slots}>;
+var<workgroup> tileWord:array<vec2u,${slots}>;
+var<workgroup> tileMotion:array<vec2f,${slots}>;
+var<private> tileOrigin:vec2i;
+fn loadTile(wg:vec2u,lane:u32){
+ tileOrigin=vec2i(wg)*${tile}-vec2i(${TILE_RING});
+ for(var slot=lane;slot<${slots}u;slot+=${tile * tile}u){
+  let n=clampTexel(tileOrigin+vec2i(i32(slot%${side}u),i32(slot/${side}u)));
+  let z=textureLoad(depth,n,0);
+  let word=textureLoad(vectors,n,0).rg;
+  tileDepth[slot]=z;tileWord[slot]=word;
+  if(view.fraction.w!=0.0){tileMotion[slot]=pixelVelocity(select(cameraOnlyMotion(screenOfTexel(n),z),decodeVector(word.r),hasOwnMotion(word.r)));}
+ }
+ workgroupBarrier();
+}
+fn tileSlot(c:vec2i)->u32{let t=c-tileOrigin;return u32(t.y*${side}+t.x);}
+fn tileDepthAt(c:vec2i)->f32{return tileDepth[tileSlot(c)];}
+fn tileWordAt(c:vec2i)->vec2u{return tileWord[tileSlot(c)];}
+fn tileMotionAt(c:vec2i)->vec2f{return tileMotion[tileSlot(c)];}`,
+  )
+}
+
 /**
  * The nearest surface of a render texel (`nearestSurface`), what the temporal pass's analysis starts
- * from:
+ * from, read from the workgroup's tile (`velocityTileWgsl`, which the program lists beside):
  * - the 3×3's depths, and the closest of the two horizontal and the two vertical neighbours that
  *   stand out of the texel — their mean nearer than the texel by more than a quarter of their own
  *   difference and than the texel's pixel depth error (`pixelDeviceZError`) —: on a flat surface the
@@ -180,21 +229,21 @@ const NEAREST_INPUTS_WGSL = wgslBlock(
  * - the velocity of the texel `at` (`velocityAt`), as the velocity stage wrote it: the vector and
  *   depth step of its own motion, with `w` 1, where its word says it moves by itself, else the camera's alone at
  *   the depth `z` and the centre of texel `p`, which a neighbour's static surface is dilated to.
- * 9 depth loads and one vector load, one reprojection where the surface is static.
+ * No load: one reprojection where the surface is static.
  */
 export const NEAREST_SURFACE_WGSL = wgslBlock(
   'NEAREST_SURFACE_WGSL',
   [NEAREST_INPUTS_WGSL, CAMERA_MOTION_WGSL, REPROJECTION_VECTOR_WGSL, DEPTH_WGSL, TILE_CLAMP_WGSL],
   `fn packDepthOffset(o:vec2i,z:f32)->u32{return ((bitcast<u32>(z)<<2u)&~0xfu)|u32(1+o.x)|(u32(1+o.y)<<2u);}
 fn velocityAt(p:vec2i,at:vec2i,z:f32)->vec4f{
- let word=textureLoad(vectors,at,0);
+ let word=tileWordAt(at);
  if(hasOwnMotion(word.r)){return vec4f(decodeVector(word.r),depthStepOf(word.g),1.0);}
  return vec4f(cameraMotion(screenOfTexel(p),z),0.0);
 }
 struct NearestSurface{depths:array<f32,9>,closestZ:f32,offset:vec2i,motion:vec4f}
 fn nearestSurface(p:vec2i)->NearestSurface{
  var z:array<f32,9>;
- for(var k=0;k<9;k++){z[k]=textureLoad(depth,clampTexel(p+vec2i(k%3-1,k/3-1)),0);}
+ for(var k=0;k<9;k++){z[k]=tileDepthAt(p+vec2i(k%3-1,k/3-1));}
  let zc=z[4];
  let zError=pixelDeviceZError(zc);
  var packed=packDepthOffset(vec2i(0),zc);
