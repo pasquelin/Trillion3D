@@ -173,9 +173,11 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'RAGDOLL_SCHEMA.reflexes.stagger': 'a reflex from 0 to 1, its sentence naming its speeds',
   'RAGDOLL_SCHEMA.reflexes.windmill':
     'a reflex from 0 to 1, its sentence naming the fall it waits for and its rates',
-  // In `RAGDOLL_SCHEMA`'s order: its reflexes, then its tuning, then its staging.
+  // In `RAGDOLL_SCHEMA`'s order: its reflexes, then its tuning, its staging and its fit.
   ...bodyMeasured('tuning'),
   ...bodyMeasured('staging'),
+  'RAGDOLL_SCHEMA.fit.ragdoll.anyOf.1.properties.humanVolume':
+    'cubic metres, a volume no EUnit counts',
   'SEQUENCE_SCHEMA.curve.properties.keys.items.properties.arriveWeight':
     'a length in the plane of seconds and values: no one unit',
   'SKY_SCHEMA.heightFog.falloff': 'per metre, an inverse length no EUnit counts',
