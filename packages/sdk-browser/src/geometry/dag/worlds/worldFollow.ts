@@ -12,9 +12,10 @@
  * Each cell is visible or not, as a streamed cell is: it turns visible once wished and loaded — an
  * HLOD 0 cell every cell file of it placed and its placements resident; a cell above it each actor
  * of its children resident, an actor not built waiting for nothing; one whose hold failed is never
- * resident, and the cell stays on the coarser actor that stands for it, no image waiting for it to
- * show —, once the actors in it that ask for a warm-up have had theirs; it turns invisible once wished no more, once
- * its own actor, loaded, has had its warm-up. A cell's actor draws while the cell it lies in — its
+ * resident: the cell shows only along with that child, wished and loaded, which draws its area
+ * itself, or stays on the coarser actor that stands for it, no image waiting for it to show —, once
+ * the actors in it that ask for a warm-up have had theirs; it turns invisible once wished no more,
+ * once its own actor, loaded, has had its warm-up. A cell's actor draws while the cell it lies in — its
  * parent; none for an actor always loaded — is visible and the cell is not: the cell shown hides
  * its actor at once, the cell hidden shows it if it is loaded. A swap is one image for both sides:
  * a cell shows only once its parent, wished, has shown, and hides only once its children wished no
