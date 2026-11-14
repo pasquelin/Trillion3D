@@ -1,4 +1,5 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
@@ -39,6 +40,11 @@ function filterLayouts(device: GPUDevice) {
   }
 }
 
+/** The empty image an unused slot of the filters reads, once in the device's tenure (`deviceTenure.ts`). */
+const emptyImage = oncePerSharedDevice((device: GPUDevice) =>
+  standInTexture(device, `${DOWNSAMPLE_PASS} empty`, HDR_FORMAT),
+)
+
 /**
  * The filters of the post chain's programs once a device: the downsample (`halve`, `halveWide`)
  * and the Gaussian blur's pass (`blurTaps`), each a pipeline prepared off the thread
@@ -73,7 +79,7 @@ export const filterPrograms = oncePerDevice((device: GPUDevice) => {
     halveWide: tableOf('halveWide'),
     blurTaps: tableOf('blurTaps'),
   }
-  const empty = standInTexture(device, `${DOWNSAMPLE_PASS} empty`, HDR_FORMAT)
+  const empty = emptyImage(device)
   return {
     layouts,
     /** The pipeline of `entry` writing `format`. */
