@@ -7,7 +7,7 @@ export type { WorldTarget } from './target.ts'
 export type { ViewOptions, ViewRect, ViewFrameInfo, WorldView } from './views.ts'
 export type { LoadOptions } from './scene.ts'
 export { canvasRay } from './raycast.ts'
-export type { CanvasPoint, RaycastOptions } from './raycast.ts'
+export type { CanvasPoint, RaycastOptions, WorldRaycast } from './raycast.ts'
 export type { GuideIntersection, HlodHit, Intersection } from '../../api/query/types.ts'
 export type {
   SavedScene,

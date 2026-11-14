@@ -5,7 +5,11 @@ export type {
 } from '../../sdk-browser/src/session/world/frames/frames.ts'
 export type { BudgetCanvas } from '../../sdk-browser/src/session/memory/memoryBudget.ts'
 export { canvasRay } from '../../sdk-browser/src/session/world/raycast.ts'
-export type { CanvasPoint, RaycastOptions } from '../../sdk-browser/src/session/world/raycast.ts'
+export type {
+  CanvasPoint,
+  RaycastOptions,
+  WorldRaycast,
+} from '../../sdk-browser/src/session/world/raycast.ts'
 export type { CharacterSettings } from '../../sdk-browser/src/session/world/characterAccessors.ts'
 export type { ControlSettings } from '../../sdk-browser/src/session/world/controls/controlsAccessors.ts'
 export { createWorld } from '../../sdk-browser/src/session/world/world.ts'
