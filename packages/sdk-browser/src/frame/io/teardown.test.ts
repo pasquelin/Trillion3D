@@ -95,11 +95,10 @@ test('a teardown step that throws leaves no encoder of the session open, nor any
   scene.material.dispose()
 })
 
-/** What a torn-down session's handle may still hold, swept with it (`sweepSession`): its zero
- *  words. The stand-ins its passes bind are the device's tenure's, destroyed once the last holder
- *  of the device lets it go (`deviceTenure.ts`); anything else the sweep finds is a resource a
- *  teardown forgot. */
-const SWEPT_BY_DESIGN = new Set(['Trillion3D zero words'])
+/** What a torn-down session's handle still holds, swept with it (`sweepSession`): nothing. The
+ *  stand-ins its passes bind are the device's tenure's, destroyed once the last holder of the
+ *  device lets it go (`deviceTenure.ts`); anything the sweep finds is a resource a teardown
+ *  forgot. */
 
 test('a session drawn then torn down leaves nothing its teardown forgot', async () => {
   const gpu = fakeDevice({ limits: SHADOW_LIMITS })
@@ -112,7 +111,7 @@ test('a session drawn then torn down leaves nothing its teardown forgot', async 
     assert.ok(made.includes(label), `${label} made`)
   await disposeWebgpuPages(rt)
   tenure()
-  const forgotten = ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label))
+  const forgotten = ledger.sweep()
   assert.deepEqual(forgotten, [])
   scene.geometry.dispose()
   scene.material.dispose()
@@ -155,7 +154,7 @@ async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
   const never = unmade()
   await disposeWebgpuPages(rt)
   tenure()
-  const forgotten = ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label))
+  const forgotten = ledger.sweep()
   scene.geometry.dispose()
   scene.material.dispose()
   return { never, forgotten }
