@@ -306,6 +306,38 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   h.next[b] = clamp(clamp(next, min, m.top), MIN_FRACTION, MAX_FRACTION)
 }
 
+/** The GPU time the render scale's history reads, ms, weighed as the browse weighs its frames
+ *  (`dynamicResolutionFrameWeightExponent` a frame back), into `into`: at the bounds' floor
+ *  (`floorMs`), each frame's time brought there by the square of the ratio of the scales — the area
+ *  drawn, as the fit's own square root says —, and as drawn (`drawnMs`); NaN with none. What the
+ *  render scale's aim is judged on (`scaleAim.ts`). Fields only: a frame boxes no number. */
+export function floorCost(
+  h: DynamicResolution,
+  f: Fraction,
+  into: { floorMs: number; drawnMs: number },
+) {
+  const size = Math.min(h.size, h.sizes[RENDER_SCALE]),
+    from = RENDER_SCALE * h.capacity,
+    floor = f.bounds.min,
+    decay = f.rules.dynamicResolutionFrameWeightExponent
+  let atFloor = 0,
+    drawn = 0,
+    total = 0,
+    weight = 1
+  for (let back = 0; back < size; back++) {
+    const slot = (h.newest - back + h.capacity) % h.capacity,
+      ms = h.gpuMs[from + slot],
+      at = h.fractions[from + slot]
+    if (ms < 0 || !(at > 0)) continue
+    atFloor += weight * ms * (floor / at) * (floor / at)
+    drawn += weight * ms
+    total += weight
+    weight *= decay
+  }
+  into.floorMs = total > 0 ? atFloor / total : Number.NaN
+  into.drawnMs = total > 0 ? drawn / total : Number.NaN
+}
+
 /** The fractions of the next frame written into `f.s`, `f.edge` and `f.vsm`, on the frame time budget
  *  `h.budgetMs`, `f.edgeBudgetMs` and `f.vsmBudgetMs`; whether one changed. The render scale last: its panic
  *  forgets the history (`h.size`) at the next refresh, and the other budgets browse their own

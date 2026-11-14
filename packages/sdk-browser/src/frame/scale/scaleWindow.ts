@@ -4,6 +4,7 @@ import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dyn
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
+import { createAimReading } from './scaleAim.ts'
 
 /**
  * The state of the render scale controller (`scaleControl.ts`), fields of one object stored in
@@ -15,7 +16,8 @@ import { createDynamicResolution, resetDynamicResolution } from './dynamicResolu
  * the heuristic reads, written in place by the frame (`../prepare/timing.ts`), `cpuMs` the CPU
  * time of the engine's last image; `at` the refresh the history was learnt on; the images drawn
  * and the one the last GPU time came at; the display frames the loop held to measure the refresh
- * on, and whether the last one was; whether the GPU timer answers.
+ * on, and whether the last one was; whether the GPU timer answers; `aimed`, what the render
+ * scale's aim is judged on, written in place (`scaleAim.ts`).
  */
 export function createScaleWindow(bounds: RenderScaleBounds) {
   return {
@@ -23,6 +25,7 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     s: 1,
     max: bounds.max,
     dynamic: createDynamicResolution(),
+    aimed: createAimReading(),
     edge: 1,
     edgeBudgetMs: 0,
     edgeMin: DEFAULT_CUT_EDGE_SCALE_MIN_PERCENT / 100,
