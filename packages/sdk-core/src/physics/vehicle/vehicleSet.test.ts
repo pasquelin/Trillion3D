@@ -5,11 +5,12 @@ import assert from 'node:assert/strict'
 import { vehicle, type Vehicle } from './vehicle.ts'
 import { VEHICLE_SPECS } from './vehicleSpec.ts'
 import { FOUR, HULL, rig } from './vehicle.fixture.ts'
+import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
 
 /** The tunes `made` tells its world, each whether it makes the vehicle again. */
 function heard(made: Vehicle) {
   const told: boolean[] = []
-  made._host = { drive: () => {}, tune: (_, rebuild) => told.push(rebuild) }
+  made._host = { drive: () => {}, tune: (_, rebuild) => told.push(rebuild), meshOf: () => null }
   return told
 }
 
@@ -62,7 +63,7 @@ test('grip reads and sets the spec’s live scale', () => {
   assert.equal(car.grip, 0.7)
 })
 
-test("each wheel's state is at rest outside a simulation, and again once it leaves one", () => {
+test("each wheel's state is at rest outside a simulation, read from a step's words when the page reads it, and at rest again once it leaves one", () => {
   const { body, wheels } = rig(FOUR)
   const car = vehicle.car(body, { wheels })
   const rest = {
@@ -75,11 +76,25 @@ test("each wheel's state is at rest outside a simulation, and again once it leav
     assert.deepEqual(others, rest)
     assert.deepEqual(contactPoint.toArray(), [0, 0, 0])
   }
-  const [first] = car._tyres
-  first.onGround = true
-  first.compression = 0.5
-  first.contactPoint.set(1, 2, 3)
-  first.contactBody = body
+  // A step's tyres, its first wheel on the ground at (1, 2, 3), on the body of engine id 7.
+  const named: number[] = []
+  car._host = { drive() {}, tune() {}, meshOf: (id) => (named.push(id), body) }
+  const words = new Uint32Array(2 + 4 * WHEEL_TYRE_WORDS),
+    floats = new Float32Array(words.buffer)
+  floats.set([1, 0.5], 2 + WHEEL_TYRE_AT.onGround)
+  floats.set([1, 2, 3], 2 + WHEEL_TYRE_AT.contactPoint)
+  words[2 + WHEEL_TYRE_AT.contactBody] = 7
+  for (let i = 1; i < 4; i++) words[2 + i * WHEEL_TYRE_WORDS + WHEEL_TYRE_AT.contactBody] = ~0
+  car._noteTyres(words, 2)
+  words.fill(0)
+  assert.deepEqual(named, [], 'a step read no tyre the page did not read')
+  const [first] = car.wheelStates
+  assert.deepEqual(
+    [first.onGround, first.compression, first.contactPoint.toArray(), first.contactBody],
+    [true, 0.5, [1, 2, 3], body],
+    'its words as the step wrote them',
+  )
+  assert.deepEqual([car.wheelStates[1].contactBody, named], [null, [7]], 'read once')
   car._state(10, 3000, 2)
   car._rest()
   assert.deepEqual([car.speed, car.rpm, car.gear], [0, 0, 0])
