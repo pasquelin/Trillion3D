@@ -116,10 +116,11 @@
 //    through `recover`; with no clip for that side, it is asked to rise by its own muscles where it
 //    lies (`act('rise')`, `ragdollActs.h` law 14).
 // 6. STAGGER (`ragdollReflexes.cpp`): a hit — an impulse on a part, or a moving body striking one
-//    with a blow J past m·`stagger.struck`·`stagger.speed` (`contacts.cpp`) — makes the part and
-//    those hanging from it yield, y = stagger·min(1, |J| / (m·`stagger.speed`)) of their muscle and
-//    hold, fading over `stagger.time`; its momentum moves the centre of mass, and the balance
-//    steps to catch it or loses it, a hard hit only. A BUMP: of a body's blow — one moving, of an
+//    with a blow J past m·`stagger.struck`·`stagger.speed` (`contacts.cpp`), but the ground its
+//    planted soles stand on, a deck as still ground — makes the part and those hanging from it
+//    yield, y = stagger·min(1, |J| / (m·`stagger.speed`)) of their muscle and hold, fading over
+//    `stagger.time`; its momentum moves the centre of mass, and the balance steps to catch it or
+//    loses it, a hard hit only. A BUMP: of a body's blow — one moving, of an
 //    object type the ragdoll answers (`Rig::struckBy`, RAGDOLL_COLLISION) —, its reflexes feel
 //    `bump.felt` of J, `bump.share` of the way (none as made) to the share that body brings: its own
 //    speed into the part over the floor the ragdoll stands on, over the speed the two closed at —
