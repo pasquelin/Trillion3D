@@ -49,18 +49,13 @@ pub(super) fn reduce_group(
         .map(|&v| *own.entry(input.exact[v as usize]).or_insert(v))
         .collect();
     // A level halves its triangles: the parents are the children's triangles over two full
-    // clusters, rounded up. The only group of its level makes as many as the border a cut made of
-    // the mesh fills where it fills more (`border::cut_clusters`), one fewer than its children at
-    // most, so it still reduces: no two of that border's positions merge at the DAG's top while
-    // the group can hold them (the level ends the DAG where it cannot, `levels.rs`).
+    // clusters, rounded up. A group makes as many as the border a cut made of the mesh fills in it
+    // where it fills more (`border::cut_clusters`), one fewer than its children at most, so it
+    // still reduces: no two of that border's positions merge while the group can hold them; one
+    // that cannot passes its children up as they are (`levels.rs`).
     let halved = child_triangles.div_ceil(DAG_CLUSTER_TRIANGLES * 2);
-    let parents = match input.alone {
-        true => {
-            let holding = cut_clusters(input.cut, input.positions, corners.iter().copied());
-            halved.max(holding.min(children.len().saturating_sub(1)))
-        }
-        false => halved,
-    };
+    let holding = cut_clusters(input.cut, input.positions, corners.iter().copied());
+    let parents = halved.max(holding.min(children.len().saturating_sub(1)));
     // The area each child measures of its own triangles, summed: the region's frame.
     let area = clusters_area(input.positions, children.iter().copied());
     let border = {
