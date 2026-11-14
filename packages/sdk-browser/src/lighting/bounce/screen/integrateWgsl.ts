@@ -597,8 +597,13 @@ fn spDiffuse(picked:SpPicked,pixel:vec2u,s:SpSurface,ao:f32,lit:vec3f,mode:u32)-
 const integrateEntry = (
   at: IntegrateBindings,
 ) => `/** What the probes give a lit pixel: its diffuse light in \`light.rgb\` and the share of it that moves in \`light.a\` (zero where no probe weighs), its rough specular and its back,
- *  and the relative deviation of the four probes it reads (\`noise\`, \`spProbesSpread\`; -1 where they only estimate its light, \`SpPicked.estimated\`). */
-struct SpIntegrated{light:vec4f,rough:u32,back:u32,noise:f32,}
+ *  the relative deviation of the four probes it reads (\`noise\`, \`spProbesSpread\`; -1 where they only estimate its light, \`SpPicked.estimated\`), and whether one of them
+ *  may lie behind a step of its surface (\`behind\`, \`spBehindCorners\`): the integration lists the pixel for the walk's pass, which integrates it again where the way leaves one out. */
+struct SpIntegrated{light:vec4f,rough:u32,back:u32,noise:f32,behind:bool,}
+/** The probes a pixel reads (\`spPickProbes\`) and the four's spread along its normal (\`spProbesSpread\`; none where none weighs). */
+struct SpPick{picked:SpPicked,spread:vec2f,}
+/** The probes a pixel reads after the way's walk (\`spWalkBehind\`), and whether the walk left one out: else the integration's light stands. */
+struct SpWalked{read:SpPick,left:bool,}
 /** The luminance of the light probe \`atlas\` gives along the normal \`N\`: its octahedral irradiance's texel there, or its constant harmonic. */
 fn spProbeLuminance(atlas:vec2u,N:vec3f)->f32{
  if(spFlag(SP_FLAG_OCTAHEDRAL)){
@@ -632,32 +637,57 @@ fn spReadsFour(picked:SpPicked,spread:vec2f)->bool{
 }
 /** Whether the probes a pixel reads disagree: their luminance along its normal spread past \`SP_PROBES_DISAGREE\` of its mean (\`spread\`, \`spProbesSpread\`). */
 fn spDisagree(spread:vec2f)->bool{return spread.y>spread.x*spread.x*SP_PROBES_DISAGREE*SP_PROBES_DISAGREE;}
+/** The probes the pixel \`pixel\` (\`s\`) reads, from the point the jitter moves it to (\`spPickProbes\`), and the four's spread along its normal. */
+fn spPickRead(pixel:vec2u,s:SpSurface)->SpPick{
+ let depth=spDepthOf(s.P);
+ let picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
+ if(!picked.valid){return SpPick(picked,vec2f(0.0));}
+ return SpPick(picked,spProbesSpread(picked,s.N));
+}
 /**
- * THE PROBES BEHIND A STEP AMONG PROBES THAT DISAGREE (#1598): the probes \`picked\` a pixel reads, those behind a step of the image's
- * surface from it left out — a car's wheel under its bumper beside the probe of its rear face (\`spWayCanFail\`, then
- * \`spOnSurfaceOnScreen\`) — and the others normalised again; \`picked\` itself where none is. A probe is tested where it holds more
- * than \`SP_LONE_REST\` of the weights and the others more than that without it: one holding less makes no light, and a pixel resting
- * on one probe is the lone one's case (\`spPickProbes\`). Read only where the probes disagree (\`spDisagree\`): probes that agree give
- * the pixel the same light behind a step or not. The way is walked only for a probe off both the shading plane and the image's own
- * (\`spWayCanFailSeen\`): a probe on the surface the depth shows, which a relief map's normal alone put off the plane, was walked at
- * every disagreeing pixel, fifteen depths each — the integration's cost of the test, near all of it.
+ * THE PROBES THAT MAY LIE BEHIND A STEP AMONG PROBES THAT DISAGREE (#1598): a bit for each corner of the probes \`read\` the pixel \`pixel\`
+ * (\`s\`) reads that the way's walk is to test (\`spLeaveBehind\`) — a car's wheel under its bumper beside the probe of its rear face —, none
+ * where they agree (\`spDisagree\`: probes that agree give the pixel the same light behind a step or not), only estimate it, or the pixel is a
+ * sheet's. A probe is tested where it holds more than \`SP_LONE_REST\` of the weights and the others more than that without it: one holding
+ * less makes no light, and a pixel resting on one probe is the lone one's case (\`spPickProbes\`). It may lie behind a step only off both
+ * the pixel's shading plane and the image's own (\`spWayCanFail\`, \`spDepthNormal\`, made once for the pixel, the first time a probe lies
+ * off its shading plane): a probe on the surface the depth shows, which a relief map's normal alone put off the plane, is on it. No way is
+ * walked here: the integration reads these gates alone and lists the pixel where one is set, the walk's pass walks.
  */
-fn spLeaveBehind(picked:SpPicked,pixel:vec2u,s:SpSurface)->SpPicked{
+fn spBehindCorners(read:SpPick,pixel:vec2u,s:SpSurface)->u32{
+ let picked=read.picked;
+ if(!picked.valid||picked.estimated||s.foliage||!spDisagree(read.spread)){return 0u;}
  var places=picked.atlas;
- var weights=picked.weights;
- var left=false;
- // The image's own normal, made once for the pixel, the first time a probe lies off its shading plane (\`spWayCanFailSeen\`).
+ let weights=picked.weights;
  var seen=vec3f(0.0);
+ var corners=0u;
  for(var corner=0u;corner<4u;corner++){
   let w=weights[corner];
   if(!(w>SP_LONE_REST)||!(dot(weights,vec4f(1.0))-w>SP_LONE_REST)){continue;}
   let word=probePixels[spIndexOf(places[corner])];
-  let to=vec2u(word&0xffffu,word>>16u);
   let Q=spReadProbe(places[corner]).P;
-  let way=spWayTo(pixel,s.P,s.z,to);
+  let way=spWayTo(pixel,s.P,s.z,vec2u(word&0xffffu,word>>16u));
   if(!spWayCanFail(way,s.P,s.N,Q)){continue;}
   if(!(dot(seen,seen)>0.0)){seen=spDepthNormal(pixel,s.P,s.z,s.N);}
-  if(spWayCanFail(way,s.P,seen,Q)&&!spOnSurfaceOnScreen(pixel,s.P,s.N,s.z,to,Q)){
+  if(spWayCanFail(way,s.P,seen,Q)){corners|=1u<<corner;}
+ }
+ return corners;
+}
+/**
+ * THE PROBES BEHIND A STEP LEFT OUT (#1598): of the probes \`picked\` the pixel \`pixel\` (\`s\`) reads, those of the corners \`corners\`
+ * (\`spBehindCorners\`) behind a step of the image's surface from it (\`spOnSurfaceOnScreen\`), and the others normalised again; \`picked\`
+ * itself where none is. A corner is walked while the others hold more than \`SP_LONE_REST\` without it, those left out before it counted
+ * out: the leave-behind of a pixel as one pass made it, the gates read before the walks.
+ */
+fn spLeaveBehind(picked:SpPicked,pixel:vec2u,s:SpSurface,corners:u32)->SpPicked{
+ var places=picked.atlas;
+ var weights=picked.weights;
+ var left=false;
+ for(var corner=0u;corner<4u;corner++){
+  let w=weights[corner];
+  if((corners&(1u<<corner))==0u||!(dot(weights,vec4f(1.0))-w>SP_LONE_REST)){continue;}
+  let word=probePixels[spIndexOf(places[corner])];
+  if(!spOnSurfaceOnScreen(pixel,s.P,s.N,s.z,vec2u(word&0xffffu,word>>16u),spReadProbe(places[corner]).P)){
    weights[corner]=0.0;
    left=true;
   }
@@ -665,24 +695,24 @@ fn spLeaveBehind(picked:SpPicked,pixel:vec2u,s:SpSurface)->SpPicked{
  if(!left){return picked;}
  return SpPicked(places,weights/dot(weights,vec4f(1.0)),picked.valid,picked.estimated);
 }
-fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
- let depth=spDepthOf(s.P);
- var picked=spPickProbes(pixel,spJitterOffset(pixel,s,depth),s,depth);
- if(!picked.valid){return SpIntegrated(vec4f(0.0),0u,0u,0.0);}
+/** The probes the pixel \`pixel\` (\`s\`) reads with those behind a step left out (\`spBehindCorners\`, \`spLeaveBehind\`) and their spread measured
+ *  again, for the walk's pass (\`integrateBehind\`): \`left\` where it left one out, else the probes as the integration read them. */
+fn spWalkBehind(pixel:vec2u,s:SpSurface)->SpWalked{
+ let read=spPickRead(pixel,s);
+ let corners=spBehindCorners(read,pixel,s);
+ if(corners==0u){return SpWalked(read,false);}
+ let kept=spLeaveBehind(read.picked,pixel,s,corners);
+ if(!any(kept.weights!=read.picked.weights)){return SpWalked(read,false);}
+ return SpWalked(SpPick(kept,spProbesSpread(kept,s.N)),true);
+}
+/** What the probes \`read\` give the pixel \`pixel\` (\`s\`) of the cell \`cell\` in the mode \`mode\` (\`spIntegrate\`), whichever pass picked them. */
+fn spIntegratePicked(read:SpPick,pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
+ var picked=read.picked;
  // The stochastic interpolation draws one probe of the four, which the history averages over its images; where the fast update cuts the
  // history and the four disagree the draw's noise would show at a half — a speckle of dark and light probes along every border under a
  // moving car —: there the four are read.
  // The four's spread is the noise of what the pixel reads, which the temporal pass weighs a change of its light against.
- var spread=spProbesSpread(picked,s.N);
- // Where they disagree, those behind a step of the pixel's surface are left out (\`spLeaveBehind\`): beside the probe of a van's rear face, its
- // wheel's under the bumper made the face dark by its share, and speckled it where one probe is drawn. Any other pixel reads them as before.
- if(!picked.estimated&&!s.foliage&&spDisagree(spread)){
-  let kept=spLeaveBehind(picked,pixel,s);
-  if(any(kept.weights!=picked.weights)){
-   picked=kept;
-   spread=spProbesSpread(picked,s.N);
-  }
- }
+ let spread=read.spread;
  if(spFlag(SP_FLAG_STOCHASTIC)&&!spReadsFour(picked,spread)){picked=spPickOne(picked,pixel);}
  var places=picked.atlas;
  var moving=0.0;
@@ -695,10 +725,22 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  let diffuse=spDiffuse(picked,pixel,s,ao,lit,mode);
  let e=blueNoiseScalar(cell,sp.size.w%8u);
  // An estimate's noise is none measured: below zero, which the temporal pass reads as an estimate (\`estimated\`).
- var out=SpIntegrated(vec4f(spStored(diffuse,e),spStoredMoving(max(moving,0.004))),0u,0u,select(sqrt(spread.y)/max(spread.x,1e-6),-1.0,picked.estimated));
+ var out=SpIntegrated(vec4f(spStored(diffuse,e),spStoredMoving(max(moving,0.004))),0u,0u,select(sqrt(spread.y)/max(spread.x,1e-6),-1.0,picked.estimated),false);
  if(mode==SP_TILE_SIMPLE){out.rough=spPacked(diffuse*INVERSE_PI,e);}
  else{out.rough=spPacked(spRoughSpecular(pixel,s,picked,diffuse,vec4f(sky.xyz,ao),s.hair&&mode>=SP_TILE_COMPLETE),e);}
  if(withBack){out.back=spPacked(spPickedIrradiance(picked,-s.N,1.0),e);}
+ return out;
+}
+fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
+ let read=spPickRead(pixel,s);
+ if(!read.picked.valid){return SpIntegrated(vec4f(0.0),0u,0u,0.0,false);}
+ // Where a probe it reads may lie behind a step of its surface the pixel is listed (\`behind\`): the walk's pass walks the way to it and
+ // integrates the pixel again where it leaves one out (\`spWalkBehind\`) — beside the probe of a van's rear face, its wheel's under the
+ // bumper made the face dark by its share. The walk is kept out of this kernel: in it, it cost the integration of every tile about half a
+ // millisecond an image where it ran for few pixels.
+ let listed=spBehindCorners(read,pixel,s)!=0u;
+ var out=spIntegratePicked(read,pixel,cell,s,mode,withBack,sky);
+ out.behind=listed;
  return out;
 }`
 
