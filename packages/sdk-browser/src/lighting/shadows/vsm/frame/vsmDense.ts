@@ -73,11 +73,21 @@ export function sunCascadesOf(
   return into
 }
 
-/** The maps a classic sun's entry holds past its clipmap's levels: one for each cascade its light and the view give it (`vsmClipmapCascadeMap`); none in a virtual frame or an orthographic view, which draws no cascade. */
+/** The cascade settings and the view `cascadeMapCount` counts with, written at each call. */
+const countedSun = createSunCascades()
+const countedView: Written<ViewCascadeSettings> = {
+  distanceScale: 0,
+  maxCascades: 0,
+  transitionScale: 0,
+  near: 0,
+}
+
+/** The maps a classic sun's entry holds past its clipmap's levels: one for each cascade its light and the view give it (`vsmClipmapCascadeMap`); none in a virtual frame or an
+ *  orthographic view, which draws no cascade. Counted into held records, with nothing made. */
 export const cascadeMapCount = (light: SceneLight, shadows: ShadowValues, perspective: boolean) =>
   shadows.shadowVirtualEnable || !perspective
     ? 0
-    : cascadeCount(sunCascadesOf(light), viewCascadesOf(shadows, 0))
+    : cascadeCount(sunCascadesOf(light, countedSun), viewCascadesOf(shadows, 0, countedView))
 
 const suns: DenseSun[] = []
 const locals: DenseLocal[] = []
