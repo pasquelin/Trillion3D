@@ -13,6 +13,7 @@ import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTra
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { castsFrosted } from '../../../materials/surface/transparentShadow.ts'
+import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
 
 /**
  * THE SCENE THE RAYS ARE CAST THROUGH, with the meshes a world cut at run time in it: the structure the compiler wrote
@@ -57,14 +58,38 @@ function flagsOf(wearing: readonly TracedRoot[]) {
   )
 }
 
-/** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them. */
+/** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them; and what its
+ *  trees and their flags were read at — the cut's list of roots and how many, the roots let go for good (`rootsLeft`, whose surface
+ *  goes), the surfaces' writes (`surfacesRevision`). Asked again at the same, nothing a tree or its flags come from moved: the roots
+ *  are not walked, nothing is made. */
 interface Held {
   readonly file: RayTracing | undefined
   /** The trees held and the flags each was written with. */
   readonly trees: readonly Pick<RuntimeTree, 'tree' | 'flags'>[]
   readonly made: RayTracing | undefined
+  roots: readonly unknown[]
+  count: number
+  left: number
+  surfaces: number
 }
 const held = new WeakMap<object, Held>()
+
+type Layout = Pick<WebgpuPagesRuntime, 'layout'>['layout']
+
+/** Whether `before` was read at what `layout` holds now. */
+const readAt = (before: Held, layout: Layout) =>
+  before.roots === layout.selectionRoots &&
+  before.count === layout.selectionRoots.length &&
+  before.left === layout.rootsLeft &&
+  before.surfaces === surfacesRevision()
+
+/** `record` read at what `layout` holds now. */
+function noteRead(record: Held, layout: Layout) {
+  record.roots = layout.selectionRoots
+  record.count = layout.selectionRoots.length
+  record.left = layout.rootsLeft
+  record.surfaces = surfacesRevision()
+}
 
 /** Whether the root places a run-time primitive with a tree. */
 const placesTree = (root: TracedRoot) =>
@@ -145,15 +170,28 @@ export function rayTracingOf(
 ): RayTracing | undefined {
   const file = rt.context.rayTracing
   if (rt.context.rayTracingFile && !file) return undefined
-  const before = held.get(rt.layout)
-  const trees = treesOf(rt.layout.selectionRoots as readonly TracedRoot[])
+  const { layout } = rt
+  const before = held.get(layout)
+  if (before && before.file === file && readAt(before, layout)) return before.made
+  const trees = treesOf(layout.selectionRoots as readonly TracedRoot[])
   const same =
     before &&
     before.file === file &&
     before.trees.length === trees.length &&
     before.trees.every(({ tree, flags }, k) => tree === trees[k].tree && flags === trees[k].flags)
-  if (same) return before.made
+  if (same) return (noteRead(before, layout), before.made)
   const made = withRuntimeTrees(file, trees)
-  held.set(rt.layout, { file, trees: trees.map(({ tree, flags }) => ({ tree, flags })), made })
+  const kept = trees.map(({ tree, flags }) => ({ tree, flags }))
+  const record: Held = {
+    file,
+    trees: kept,
+    made,
+    roots: layout.selectionRoots,
+    count: 0,
+    left: 0,
+    surfaces: 0,
+  }
+  noteRead(record, layout)
+  held.set(layout, record)
   return made
 }
