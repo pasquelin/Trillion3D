@@ -2,12 +2,11 @@ import assert from 'node:assert/strict'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { temporalPixelOf } from './temporalPixel.fixture.ts'
+import { runScope } from './temporalRun.fixture.ts'
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 export const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} against ${b}`)
-/** The last image's drawn size, and the depth of the mirror, the plane z = 0 facing +z, in the last view. */
-const SIZE = [64, 32]
+/** The depth of the mirror, the plane z = 0 facing +z, in the last view. */
 const MIRROR = 10
 /** The last view, orthographic and oblique: a world point (x, y, z) at device (x / 4 + z / 160 + bx, y / 4 + by), its depth 10 − z, so
  *  that the pixel's point, the origin, stands at the centre of texel (20, 10) — or half a texel right of it where the view `moved` —, and
@@ -100,20 +99,8 @@ export function stored(rough: number, hit: number, surface: number, run: Run = {
   const neighbour = (at: number[]) =>
     at[0] !== 20 || at[1] !== 10 ? reads.push([at[0]!, at[1]!]) : 0
   return temporalPixelOf(rough, {
-    reflectionView: {
-      traced: [1, 0, 0, 0],
-      temporal: [0, 0, 0, still ? 1 : 0],
-      denoise: [12, 1, 0.03, 10],
-      radiance: [...SIZE, 0, 0],
-      jitter: [0, 0, 0, 0],
-      slab: [0.01, 0, 1, 0],
-      lobe: [0, 0, 0, bias],
-      viewProj: IDENTITY,
-      ...lastView(moved, straight),
-    },
-    historyIn: HISTORY,
-    reflectionDone: () => true,
-    view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
+    ...runScope(HISTORY, lastView(moved, straight), still ? 1 : 0, bias),
+    temporalOwnDepth: () => ownDepth,
     // The mirror, the plane z = 0, a pixel 10 cm across, its point at (20, 10) the origin; its lobe's normal `N` there, turning by
     // `turn` a pixel away.
     surfacePointAt: (_: number, at: number[]) => (
@@ -124,22 +111,10 @@ export function stored(rough: number, hit: number, surface: number, run: Run = {
       neighbour(at),
       [...unit([N[0]! + (at[0]! - 20) * bent, N[1]! + (at[1]! - 10) * bent, N[2]!]), rough]
     ),
-    interleavedGradientNoise: () => 0.5,
-    temporalOwnMotion: () => [0, 0],
-    temporalOwnDepth: () => ownDepth,
-    temporalIn: {},
     textureLoad: (texture: object, at: number[]) =>
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at)) : [0, 0, 0, 0],
-    historyValid: (t: Texel) => t[1] > 0,
-    texelRadiance: (t: Texel) => [t[0], 0, 0],
-    historyMoment: (t: Texel) => t[2],
-    historyCount: (t: Texel) => t[3],
-    historyDepth: (t: Texel) => t[4],
-    reflectionDenoised: (c: number[]) => c,
     freshHit: () => 20,
     temporalHitMotion: () => ({ known, shift, moves: false }),
-    reflectionBlock: () => [1, 1],
-    reflectionJitter: () => [0, 0],
     // The 3 × 3's least and most the box's own bounds, so that a mirror's box is a rough lobe's, unless `high` says.
     temporalWindow: () => ({
       centre: [0.5, 0, 0],

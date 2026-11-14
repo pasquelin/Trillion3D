@@ -4,27 +4,14 @@
 // neither is kept — no trail behind a wheel. What the history is told it reflected is written beside its count (`historyMover`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-const SIZE = [64, 32]
 /** The depth of the road, a plane z = 0 facing +z, in the last view. */
 const ROAD = 10
-
-/** The last view, orthographic, looking along −z as this one: a world point (x, y, z) at device (x / 4 + bx, y / 4 + by), its depth
- *  10 − z, so that the pixel's point, the origin, and its hit's image 20 m behind the road stand at the centre of texel (20, 10); an
- *  image half a metre to the left, four pixels left, at texel (16, 10). */
-function lastView() {
-  const bx = 20.5 / 32 - 1
-  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -1, 0, bx, 1 - 10.5 / 16, ROAD, 1]
-  const inverse = new Mat([...invertMatrix4(new Float64Array(16), m)])
-  return { radianceViewProj: new Mat(m), radianceInverse: inverse }
-}
 
 /** A history texel as the stand-ins tell it: its light (in red), whether it holds, its moment, its count, its depth, whether what it
  *  reflected moved by itself. */
@@ -43,37 +30,12 @@ interface Run {
 function stored({ motion, texel, loads = [] }: Run): Stored {
   const HISTORY = {}
   return temporalPixelOf(0.2, {
-    reflectionView: {
-      traced: [1, 0, 0, 0],
-      temporal: [0, 0, 0, 0],
-      denoise: [12, 1, 0.03, 10],
-      radiance: [...SIZE, 0, 0],
-      jitter: [0, 0, 0, 0],
-      slab: [0.01, 0, 1, 0],
-      lobe: [0, 0, 0, 0],
-      viewProj: IDENTITY,
-      ...lastView(),
-    },
-    historyIn: HISTORY,
-    reflectionDone: () => true,
-    view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
-    interleavedGradientNoise: () => 0.5,
-    temporalOwnMotion: () => [0, 0],
-    temporalOwnDepth: () => 0,
-    temporalIn: {},
+    ...runScope(HISTORY, orthoView(false, ROAD)),
     textureLoad: (texture: object, at: number[]) =>
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at[0]!)) : [0, 0, 0, 0],
-    historyValid: (t: Texel) => t[1] > 0,
-    texelRadiance: (t: Texel) => [t[0], 0, 0],
-    historyMoment: (t: Texel) => t[2],
-    historyCount: (t: Texel) => t[3],
-    historyDepth: (t: Texel) => t[4],
     historyMover: (t: Texel) => t[5],
-    reflectionDenoised: (c: number[]) => c,
     freshHit: () => 20,
     temporalHitMotion: () => motion,
-    reflectionBlock: () => [1, 1],
-    reflectionJitter: () => [0, 0],
     temporalWindow: () => ({
       centre: [0.5, 0, 0],
       extent: [0.1, 0.1, 0.1],

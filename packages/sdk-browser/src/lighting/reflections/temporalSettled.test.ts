@@ -8,18 +8,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_NOISE_TURNS } from './constants.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-const SIZE = [64, 32]
 const DEPTH = 10
 /** The two answers of the pixel's ray: the lit facade it meets, and the dark one it takes where the draw goes the other way. */
 const BRIGHT = 1
@@ -41,17 +38,6 @@ function answer(k: number) {
 /** The answers' mean over the whole cycle: what a still mirror should show. */
 let MEAN = 0
 for (let k = 0; k < CYCLE; k++) MEAN += answer(k) / CYCLE
-
-/** The last view, orthographic, looking along −z as this one: the pixel's point, the origin, and its hit's image 20 m behind the mirror
- *  at the centre of texel (20, 10) — or half a texel right of it where the view `moved`. */
-function lastView(moved: boolean) {
-  const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -1, 0, bx, 1 - 10.5 / 16, DEPTH, 1]
-  return {
-    radianceViewProj: new Mat(m),
-    radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]),
-  }
-}
 
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 const STILL: Motion = { known: true, shift: [0, 0, 0], moves: false }
@@ -87,41 +73,16 @@ function images(run: Run): Stored[] {
       : [0, 0, 0, 0, 0, false]
     const scale = light(k)
     const scope = {
-      reflectionView: {
-        traced: [1, 0, 0, 0],
-        temporal: [0, 0, 0, run.word ?? 0],
-        denoise: [12, 1, 0.03, 10],
-        radiance: [...SIZE, 0, 0],
-        jitter: [0, 0, 0, 0],
-        slab: [0.01, 0, 1, 0],
-        lobe: [0, 0, 0, 0],
-        viewProj: IDENTITY,
-        ...lastView(moved),
-      },
-      historyIn: HISTORY,
+      ...runScope(HISTORY, orthoView(moved, DEPTH), run.word ?? 0),
       frontMotion: MOTION,
-      reflectionDone: () => true,
-      view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
       temporalShare: () => [answer(k) * scale, 0, 0, 1],
-      interleavedGradientNoise: () => 0.5,
-      temporalOwnMotion: () => [0, 0],
-      temporalOwnDepth: () => 0,
-      temporalIn: {},
       textureLoad: (texture: object) => {
         if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
         return texture === HISTORY ? texel : [0, 0, 0, 0]
       },
-      historyValid: (t: number[]) => t[1]! > 0,
-      texelRadiance: (t: number[]) => [t[0], 0, 0],
-      historyMoment: (t: number[]) => t[2],
-      historyCount: (t: number[]) => t[3],
-      historyDepth: (t: number[]) => t[4],
       historyMover: (t: unknown[]) => t[5],
-      reflectionDenoised: (c: number[]) => c,
       freshHit: () => 20,
       temporalHitMotion: () => motion,
-      reflectionBlock: () => [1, 1],
-      reflectionJitter: () => [0, 0],
       temporalWindow: () => ({
         centre: [((BRIGHT + DARK) / 2) * scale, 0, 0],
         extent: [(BRIGHT - DARK) * scale, 0.1, 0.1],

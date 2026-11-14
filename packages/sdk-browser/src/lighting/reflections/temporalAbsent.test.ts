@@ -9,14 +9,11 @@
 // guard dropped (a neighbour with no normal weighs NaN).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
-const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-const SIZE = [64, 32]
 const DEPTH = 10
 /** A texel that holds no history. */
 const NONE = [0, 0, 0, 0, 0, false]
@@ -26,17 +23,6 @@ const MOTION = {}
 const FRONT_POINT = [0, 0, 0]
 const OPAQUE_POINT = [0, 0, 0.001]
 const ABSENT_POINT = [Number.NaN, Number.NaN, Number.NaN]
-
-/** The last view, orthographic, looking along −z as this one: the pixel's point at the centre of texel (20, 10), or half a texel right of
- *  it where the view `moved`. */
-function lastView(moved: boolean) {
-  const bx = 20.5 / 32 - 1 + (moved ? 1 / 64 : 0)
-  const m = [0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, -1, 0, bx, 1 - 10.5 / 16, DEPTH, 1]
-  return {
-    radianceViewProj: new Mat(m),
-    radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), m)]),
-  }
-}
 
 /** How the images run: the view's stillness bits (`ReflectionView.temporal.w`), the layers' motion drawn at the pixel, the view `moved`,
  *  the surface (the front one by default), and whether the surface covers the pixel at image `k` (on the pane one image in two). */
@@ -60,47 +46,22 @@ function images(run: Run): Written[] {
     const HISTORY = {}
     const on = present(k)
     const scope = {
-      reflectionView: {
-        traced: [1, 0, 0, 0],
-        temporal: [0, 0, 0, run.word],
-        denoise: [12, 1, 0.03, 10],
-        radiance: [...SIZE, 0, 0],
-        jitter: [0, 0, 0, 0],
-        slab: [0.01, 0, 1, 0],
-        lobe: [0, 0, 0, 0],
-        viewProj: IDENTITY,
-        ...lastView(run.moved ?? false),
-      },
-      historyIn: HISTORY,
+      ...runScope(HISTORY, orthoView(run.moved ?? false, DEPTH), run.word),
       frontMotion: MOTION,
-      reflectionDone: () => true,
-      view: { preExposure: [1, 0, 0, 0], viewport: [...SIZE, 0, 0] },
       // Absent, the surface resolves nothing and reflects nothing.
       temporalShare: () => (on ? [0.5, 0, 0, 1] : [0, 0, 0, 0]),
       surfaceReflects: () => on,
       surfacePointAt: (surface: number) =>
         surface === 0 ? OPAQUE_POINT : on ? FRONT_POINT : ABSENT_POINT,
-      interleavedGradientNoise: () => 0.5,
-      temporalOwnMotion: () => [0, 0],
-      temporalOwnDepth: () => 0,
       temporalVectorsAt: () => [0, 0, 0, 0],
       hasOwnMotion: () => false,
-      temporalIn: {},
       textureLoad: (texture: object) => {
         if (texture === MOTION) return [...drawn, 0, 1]
         return texture === HISTORY ? texel : [0, 0, 0, 0]
       },
-      historyValid: (t: unknown[]) => Number(t[1]) > 0,
-      texelRadiance: (t: number[]) => [t[0], 0, 0],
-      historyMoment: (t: number[]) => t[2],
-      historyCount: (t: number[]) => t[3],
-      historyDepth: (t: number[]) => t[4],
       historyMover: (t: unknown[]) => t[5],
-      reflectionDenoised: (c: number[]) => c,
       freshHit: () => 20,
       temporalHitMotion: () => ({ known: true, shift: [0, 0, 0], moves: false }),
-      reflectionBlock: () => [1, 1],
-      reflectionJitter: () => [0, 0],
       temporalWindow: () => ({
         centre: [0.5, 0, 0],
         extent: [0.2, 0.1, 0.1],
