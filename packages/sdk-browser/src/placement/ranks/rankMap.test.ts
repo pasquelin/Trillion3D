@@ -76,7 +76,7 @@ test('a GPU table is copied run by run into its new one', () => {
   const encoder = {
     copyBufferToBuffer: (_from: GPUBuffer, at: number, _to: GPUBuffer, to: number, bytes: number) =>
       void copies.push([at, to, bytes]),
-  }
+  } as unknown as Pick<GPUCommandEncoder, 'copyBufferToBuffer'>
   copyRuns(encoder, {} as GPUBuffer, {} as GPUBuffer, roots(), 64)
   assert.deepEqual(copies, [
     [0, 0, 64],
