@@ -27,7 +27,7 @@ import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
 import { reflectionCensusWgsl } from '../censusWgsl.ts'
 import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../viewLayout.ts'
 import { REFLECTION_LOBE_RAYS_WGSL } from '../weight.ts'
-import { REFLECTION_CLASSIFY_WGSL } from '../tiles.ts'
+import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.ts'
 import { reflectionStagesWgsl } from '../wgsl.ts'
 import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
 import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
@@ -474,6 +474,8 @@ export const reflectionTraceShader = (
       // The last filter reads the hit lighting's words only where the module lights its hits.
       ...(hardware && lit !== 'none' ? [BILATERAL_HIT_NOISY_LIT] : []),
       REFLECTION_CLASSIFY_WGSL,
+      // The marks of the empty tiles the grid's classification keeps, in place of the closures' none.
+      REFLECTION_EMPTY_TILES_WGSL,
       ...(statistics ? [reflectionCensusWgsl(B.census)] : []),
       ...traceListsWgsl(),
     ],

@@ -97,10 +97,12 @@ const NOT_REFLECTING = [
 ] as const
 
 /** What a kernel does before it reads its pixel: the clear empties the resolved pixel and the history,
- *  so the accumulation's window and the next image's history read nothing of an earlier image there. */
+ *  so the accumulation's window and the next image's history read nothing of an earlier image there — each but where its tile's word `t`
+ *  says the tile already holds it empty (`REFLECTION_EMPTY_RESOLVED`, `REFLECTION_EMPTY_HISTORY`, `tiles.ts`): the zeros it would write are there. */
 const BEFORE = {
   resolve: '',
-  clear: 'textureStore(resolvedOut,coord,vec4u(0u));textureStore(historyOut,coord,vec4u(0u));',
+  clear:
+    'if((t&REFLECTION_EMPTY_RESOLVED)==0u){textureStore(resolvedOut,coord,vec4u(0u));}if((t&REFLECTION_EMPTY_HISTORY)==0u){textureStore(historyOut,coord,vec4u(0u));}',
 } as const
 
 /** The last pass's entry `name`: the surface `layer` (0 the opaque, 1 the front), over the tiles of
@@ -170,7 +172,7 @@ export const BILATERAL_HIT_NOISY_LIT = wgslFn(
  * THE LAST PASS, a thread a pixel, over each of two lists the classification writes (`tiles.ts`): the
  * resolve tiles (`bilateralOpaque`, `bilateralFront`) and the clear ones (`clearOpaque`, `clearFront`),
  * whose kernel first empties the resolved pixel and the history, before any resolve reads them — the
- * constants alone there. A pixel whose lobe traces nothing reflects
+ * constants alone there, and none where the tile already holds them empty (`REFLECTION_EMPTY_TILES_WGSL`). A pixel whose lobe traces nothing reflects
  * the environment through its lobes (`bilateralField`), at every pixel: a rough lobe's reflection is
  * so blurred that a smooth one answers it, the same every image — no history, no filter.
  * The opaque surface leaves the environment (`reflectionEnvironment`, the sky light's cube) through its base lobe alone, the one rough light both of its lobes share, to the opaque resolve, which samples it where it blends

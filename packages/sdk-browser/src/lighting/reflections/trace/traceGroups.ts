@@ -119,13 +119,18 @@ export type TraceResources = {
 /** A buffer as a binding resource. */
 const list = (buffer: GPUBuffer) => ({ buffer })
 
-/** The classification's group: the surface's pixels and the four lists it fills. */
+/** The classification's group at the history's parity `parity`: the surface's pixels, the four lists it fills, and the marks of the tiles a
+ *  clear left empty (`grids.emptyMarks` over the resolved pixels `resolved`): the resolved pixels', and the history's of that parity, the one its
+ *  clear writes. */
 function classifyGroup(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   surface: { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView },
   grids: ReflectionGrids,
+  resolved: GPUTextureView,
+  parity: number,
 ) {
+  const empty = grids.emptyMarks(resolved)
   return device.createBindGroup({
     layout,
     entries: namedEntries(REFLECTION_TRACE_BINDINGS, {
@@ -136,6 +141,8 @@ function classifyGroup(
       clearTracingOut: list(grids.clearTracing),
       resolveOut: list(grids.resolve),
       clearOut: list(grids.clear),
+      emptyResolved: empty.resolved,
+      emptyHistory: empty.history[parity],
     }),
   })
 }
@@ -170,10 +177,12 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
   const { device, layouts, scene, surface, grids, field, past, group } = kit
   const { rays } = grids
   return {
-    // The classification fills the four lists; the ray generation draws the rays of the texels of the tracing tiles into the ray texture;
+    // The classification fills the four lists and keeps the marks of the empty tiles of its parity's history; the ray generation draws the rays of the texels of the tracing tiles into the ray texture;
     // the screen stage — reading them as the storage they are written through — writes the fresh grid of the rays it hit and lists the rays it
     // missed, which the scene stage finishes into the fresh grid.
-    classify: shared(classifyGroup(device, layouts.classify, surface, grids)),
+    classify: parities((p) =>
+      classifyGroup(device, layouts.classify, surface, grids, kit.resolved, p),
+    ),
     generate: shared(
       group(layouts.generate, {
         rays,

@@ -6,6 +6,7 @@ import { createList, resetList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { layerView } from '../../gpu/core/textureViews.ts'
 import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
 
 /**
@@ -34,6 +35,9 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   resolve tiles (`resolve`, `REFLECTION_SIDE`² pixels where one traces) and the others (`clear`), a
  *   word each; and the rays the screen missed (`pending`, `trace/trace.ts`), a ray of
  *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over.
+ * - THE MARKS OF THE EMPTY TILES (`emptyMarks`, `REFLECTION_EMPTY_FORMAT`), a word a resolve tile in each of three layers: whether the
+ *   tile's resolved pixels, and its history of each parity, hold only what a clear wrote there, which the classification reads and sets
+ *   (`tiles.ts`) so that the clear writes no empty texel twice.
  */
 export const REFLECTION_GRID_FORMAT: GPUTextureFormat = 'rg32uint'
 /** A texel's ray, in the layers of one array texture (`REFLECTION_RAY_LAYERS`): the traced pixel's depth, then the direction and the cone
@@ -50,6 +54,12 @@ export const REFLECTION_HISTORY_FORMAT: GPUTextureFormat = 'rgba32uint'
 /** The depth the view keeps of its last image (`depthBytes`): the opaque surface's device depth, a texel a pixel, which a screen hit's place in
  *  that image is told from another surface by (`past.ts`). */
 export const REFLECTION_DEPTH_FORMAT: GPUTextureFormat = 'r32float'
+
+/** A mark of a tile of pixels a clear left empty (`REFLECTION_EMPTY_TILES_WGSL`, `tiles.ts`): a word a tile, read and set where the
+ *  classification lists it. */
+export const REFLECTION_EMPTY_FORMAT: GPUTextureFormat = 'r32uint'
+/** The layers of the marks: the resolved pixels', then the history's of each parity of its turn about. */
+const REFLECTION_EMPTY_LAYERS = 3
 
 /** Bytes of the depth the view keeps at `width × height` (`REFLECTION_DEPTH_FORMAT`). */
 export const depthBytes = (width: number, height: number) =>
@@ -86,7 +96,7 @@ export const resolvedBytes = (width: number, height: number) =>
   width * height * REFLECTION_GRID_TEXEL_BYTES
 
 /** Bytes of a surface's textures over targets of `width × height` pixels: the grid's 8 + 3 · 4 = 20
- *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the list of the rays the screen
+ *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the marks of the tiles a clear left empty, three words a tile, the list of the rays the screen
  *  missed, 8 a texel at most, and with `meshes` the list of the rays the meshes' fields stage traces, 4 a texel at most, and of the mirror rays, 8. */
 export const gridBytes = (width: number, height: number, meshes = false) => {
   const [w, h] = gridExtent(width, height)
@@ -95,10 +105,31 @@ export const gridBytes = (width: number, height: number, meshes = false) => {
     2 * width * height * REFLECTION_HISTORY_TEXEL_BYTES +
     2 * listBytes(tilesOf(w, h), 1) +
     2 * listBytes(tilesOf(width, height), 1) +
+    tilesOf(width, height) * REFLECTION_EMPTY_LAYERS * texelBytesOf(REFLECTION_EMPTY_FORMAT) +
     listBytes(w * h, REFLECTION_PENDING_WORDS) +
     listBytes(meshes ? w * h : 1, REFLECTION_PENDING_WORDS) +
     (meshes ? listBytes(w * h, 1) : 0)
   )
+}
+
+/** The marks of the tiles of `pixels` a clear left empty (`REFLECTION_EMPTY_TILES_WGSL`), none set: one layer of `REFLECTION_EMPTY_FORMAT` for
+ *  the resolved pixels, one for each history of the turn about (`resolved`, `history[parity]`, the views the classification binds). */
+function createEmptyMarks(device: GPUDevice, label: string, pixels: readonly [number, number]) {
+  const texture = device.createTexture({
+    label: `${label} empty tiles`,
+    size: [
+      ceilDiv(pixels[0], REFLECTION_SIDE),
+      ceilDiv(pixels[1], REFLECTION_SIDE),
+      REFLECTION_EMPTY_LAYERS,
+    ],
+    format: REFLECTION_EMPTY_FORMAT,
+    usage: GPUTextureUsage.STORAGE_BINDING,
+  })
+  return {
+    texture,
+    resolved: layerView(texture, 0),
+    history: [layerView(texture, 1), layerView(texture, 2)] as const,
+  }
 }
 
 /** A texture of the reflections' kernels, `format` at `size`: written by one as storage, read by the
@@ -333,6 +364,9 @@ export function createReflectionGrids(
   const views = textures.map((texture) => texture.createView())
   const lists = createGridLists(device, size, pixels, meshes)
   const keeping = new HitKeeping(device, label)
+  let empty = createEmptyMarks(device, label, pixels)
+  // The resolved pixels the marks tell of (`emptyMarks`): none until the first classification binds them.
+  let emptyOver: GPUTextureView | undefined
   return {
     textures,
     ...lists,
@@ -348,9 +382,23 @@ export function createReflectionGrids(
     hits: (words: number, grid: readonly [number, number]) => keeping.hits(words, grid),
     keepLit: (frame: number, ask?: LitAskOf) => keeping.keepLit(frame, ask),
     lit: (grid: readonly [number, number], vertices = 1) => keeping.lit(grid, vertices),
+    /** The marks of the tiles a clear left empty (`REFLECTION_EMPTY_TILES_WGSL`) as they tell of the resolved pixels `resolved` and of this
+     *  surface's history: made again, no tile marked, the old retired, when the resolved pixels are others than those they told of — a
+     *  mark says what a texture holds, and another texture holds what no clear wrote. */
+    emptyMarks(resolved: GPUTextureView) {
+      if (emptyOver !== resolved) {
+        if (emptyOver) {
+          retire(device, empty.texture)
+          empty = createEmptyMarks(device, label, pixels)
+        }
+        emptyOver = resolved
+      }
+      return empty
+    },
     destroy() {
       for (const texture of textures) texture.destroy()
       for (const made of Object.values(lists)) made.destroy()
+      empty.texture.destroy()
       keeping.destroy()
     },
   }
