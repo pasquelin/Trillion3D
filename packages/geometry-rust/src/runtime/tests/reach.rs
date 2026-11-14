@@ -28,6 +28,19 @@ fn skinned(n: usize) -> (Vec<f32>, Vec<u32>, Deformation) {
     (positions, indices, deformation)
 }
 
+/// The cut of a skinned surface, its levels asked for, in the order of its own.
+fn skinned_cut(positions: &[f32], indices: &[u32], deformation: &Deformation) -> Cut {
+    let drawn = Drawn {
+        indices,
+        positions,
+        attributes: &[],
+        deformation,
+        ordered: false,
+        levels: true,
+    };
+    cut(&drawn).expect("cut")
+}
+
 // Behaviour: a skinned surface's cut keeps one level, its pages on the grid its clusters call for:
 // a vertex decodes off its rest position, out of the ball its rest positions give its joint, and in
 // the ball the cut measures; its target's radius is the largest lift. A static surface's cut has no
@@ -35,15 +48,7 @@ fn skinned(n: usize) -> (Vec<f32>, Vec<u32>, Deformation) {
 #[test]
 fn a_skinned_cut_bounds_every_decoded_vertex_by_the_balls_of_its_joints() {
     let (positions, indices, deformation) = skinned(12);
-    let drawn = Drawn {
-        indices: &indices,
-        positions: &positions,
-        attributes: &[],
-        deformation: &deformation,
-        ordered: false,
-        levels: true,
-    };
-    let cut = cut(&drawn).expect("cut");
+    let cut = skinned_cut(&positions, &indices, &deformation);
     let pages = || cut.pages.iter().map(|page| &page.page.bytes[..]);
     let (joints, weights) = deformation.skin.as_ref().expect("a skin");
     let vertices = 0..(positions.len() / 3) as u32;
@@ -70,15 +75,7 @@ fn a_skinned_cut_bounds_every_vertex_no_weight_moves_by_its_still_box() {
     for row in weights.chunks_mut(4).step_by(5) {
         row[0] = 0.0;
     }
-    let drawn = Drawn {
-        indices: &indices,
-        positions: &positions,
-        attributes: &[],
-        deformation: &deformation,
-        ordered: false,
-        levels: true,
-    };
-    let cut = cut(&drawn).expect("cut");
+    let cut = skinned_cut(&positions, &indices, &deformation);
     let pages = || cut.pages.iter().map(|page| &page.page.bytes[..]);
     let joints = Balls {
         joints: cut.reach.balls.joints.clone(),
