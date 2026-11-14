@@ -19,7 +19,7 @@ import { vsmLayout } from '../shadows/vsm/layout.ts'
 import { PROJECTION_CODE } from '../shadows/vsm/projection/projectionRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { LIGHT_KIND, type SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { NO_CONE, sourceRadiusOf } from '../../../../sdk-core/src/scene/light/fields.ts'
+import { NO_CONE, writeSourceRadius } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { LIGHTS, casesOf, recordOf, type V3 } from './lightReach.fixture.ts'
 import { projectionOf, projectionRecords, reachOf, shadesOf } from './lightReachReaders.fixture.ts'
@@ -141,6 +141,11 @@ test('a rectangle’s half width is its source radius for the projection, the ma
   })
   const P: V3 = [0, 0, 0]
   const slant: V3 = [0.9797959, -0.2, 0]
+  const sourceRadiusOf = (light: SceneLight) => {
+    const into = { sourceRadius: NaN }
+    writeSourceRadius(light, into)
+    return into.sourceRadius
+  }
   for (const [width, reaches] of [
     [1.5, true],
     [0.1, false],
