@@ -130,7 +130,7 @@ test('a group plays its paths in the file’s order, a list in the order it name
   assert.throws(() => readParityFile(), /group pair: not a list of the file's paths/)
 })
 
-test('`PARITY_SHOTS` names the list each path is captured at; a path without that list is refused', () => {
+test('`PARITY_SHOTS` names the list each path is captured at; a path played without that list is refused, one of the file left unplayed is not', () => {
   writeFile((json) => {
     json.paths.walk.viewShots = [1, 2]
     json.paths.hold.viewShots = [0]
@@ -141,7 +141,10 @@ test('`PARITY_SHOTS` names the list each path is captured at; a path without tha
   assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [0, 4])
   writeFile((json) => (json.paths.walk.viewShots = [1]))
   process.env.PARITY_SHOTS = 'viewShots'
-  assert.throws(() => readParityFile(), /path hold has no list viewShots/)
+  assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [1])
+  assert.equal(readParityFile().paths.hold!.shots, undefined)
+  assert.throws(() => parityScenario('hold'), /path hold has no list viewShots/)
+  assert.throws(() => parityScenario('walk,hold'), /path hold has no list viewShots/)
 })
 
 test('`--scenario parity:<path>` names the scenario; its page is `PARITY_PAGE`, none when that is not set', () => {
