@@ -72,7 +72,10 @@ void armsDown(Rig &rig, float lift, float share, float press, float w, Vec3 up) 
     Vec3 plant = shoulderOf(rig, arm, Pose::Loose) + ahead * rig.tuned[TUNE_RISE_HAND];
     Vec3 over = flat(plant, up) + up * (ground + rig.parts[endOf(arm)].radius);
     Vec3 tip = handTip(rig, arm), goal = over + (plant - up * armReach(arm) - over) * press;
-    armTo(rig, arm, tip + (goal - tip) * share, right * signOf(s) - ahead, Pose::Loose, farthest);
+    // Its hand's tip brought there, the wrist short of it by the hand (`wristFor`): the wrist put
+    // on the hand's goal reached the hand its length past it, into the ground ahead.
+    Vec3 shoulder = shoulderOf(rig, arm, Pose::Loose), pole = right * signOf(s) - ahead;
+    armTo(rig, arm, wristFor(arm, shoulder, tip + (goal - tip) * share, pole), pole, Pose::Loose, farthest);
     bearArm(rig, arm, lift, w);
   }
 }
