@@ -77,10 +77,15 @@ test('breakable: the blow tears its right hand off — told once, by that very p
 })
 
 /** A kick across its right shin and a blow across its open right hand from behind, N·s, and flesh
- *  far weaker than a person's, MPa: what its knee and its wrist do not stand. */
-const KICK = 45
-const SLAP = 15
+ *  far weaker than a person's, MPa: what its knee and its wrist do not stand. A blow across a limb
+ *  pulls its joint by what drags the rest after it, a share of the blow, the struck part turning
+ *  at its joint — some 3 N·s of a 15 N·s slap across a hand free at its wrist —: measured, 15 N·s
+ *  across the hand and 45 across the shin tear nothing at 0.05 MPa, twice them tear at once. A
+ *  kick across its head, N·s. */
+const KICK = 90
+const SLAP = 30
 const FLESH = 0.05
+const HEAD_KICK = 45
 
 test('its hand torn off, given back to the animation and taken from it again: the hand stays torn — drawn where it lies, its tear told once', async () => {
   const { world, ragdoll, lost } = await torn()
@@ -178,7 +183,7 @@ test('its head torn off as it looks aside, every reflex 0: its look goes with th
   const head = ragdoll.part('head')
   ragdoll.lookAt(centreOf(ragdoll, head.index).add(wayTo(1, 0).multiplyScalar(3)))
   world.run(frames(1))
-  ragdoll.hit(centreOf(ragdoll, head.index), { x: -KICK, y: 0, z: 0 }, head)
+  ragdoll.hit(centreOf(ragdoll, head.index), { x: -HEAD_KICK, y: 0, z: 0 }, head)
   assert.ok(
     until(world, () => head.torn, 1),
     'its head torn off',
