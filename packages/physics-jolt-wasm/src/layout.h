@@ -15,7 +15,7 @@
 namespace trillion {
 
 /// Command opcodes, the first word of each command (layout.ts OP).
-enum Op : uint32_t { ADD = 1, REMOVE = 2, TELEPORT = 3, MOVE_KINEMATIC = 4, VELOCITY = 5, IMPULSE = 6, WAKE = 7, GRAVITY = 8, GRAVITY_SCALE = 9, VIEW = 10, FLAGS = 11, MATERIAL = 12, CHARACTER = 13, CHARACTER_MOVE = 14, RESTORE = 15, RELEASE = 16, BUOYANCY = 17, JOINT = 18, UNJOINT = 19, MOTOR = 20, VEHICLE = 21, UNVEHICLE = 22, DRIVE = 23, SOFT = 24, FILTER = 25, ANGULAR_VELOCITY = 26, ANGULAR_IMPULSE = 27, IMPULSE_AT = 28, RAGDOLL = 29, RAGDOLL_DRIVE = 30, RAGDOLL_POSE = 31, HEIGHT_FIELD_WRITE = 32, RAGDOLL_TARGET = 33, RAGDOLL_WEAPON = 34, RAGDOLL_SHOT = 35, RAGDOLL_TUNE = 36, RAGDOLL_LIMITS = 37, RAGDOLL_ACT = 38, RAGDOLL_JOINT_POSE = 39, RAGDOLL_COLLISION = 40 };
+enum Op : uint32_t { ADD = 1, REMOVE = 2, TELEPORT = 3, MOVE_KINEMATIC = 4, VELOCITY = 5, IMPULSE = 6, WAKE = 7, GRAVITY = 8, GRAVITY_SCALE = 9, VIEW = 10, FLAGS = 11, MATERIAL = 12, CHARACTER = 13, CHARACTER_MOVE = 14, RESTORE = 15, RELEASE = 16, BUOYANCY = 17, JOINT = 18, UNJOINT = 19, MOTOR = 20, VEHICLE = 21, UNVEHICLE = 22, DRIVE = 23, SOFT = 24, FILTER = 25, ANGULAR_VELOCITY = 26, ANGULAR_IMPULSE = 27, IMPULSE_AT = 28, RAGDOLL = 29, RAGDOLL_DRIVE = 30, RAGDOLL_POSE = 31, HEIGHT_FIELD_WRITE = 32, RAGDOLL_TARGET = 33, RAGDOLL_WEAPON = 34, RAGDOLL_SHOT = 35, RAGDOLL_TUNE = 36, RAGDOLL_LIMITS = 37, RAGDOLL_ACT = 38, RAGDOLL_JOINT_POSE = 39, RAGDOLL_COLLISION = 40, VEHICLE_TUNE = 41 };
 
 /// Shape kinds of the ADD command (layout.ts SHAPE).
 enum ShapeKind : uint32_t { BOX = 0, SPHERE = 1, CAPSULE = 2, CYLINDER = 3, TRIANGLES = 4, HULL = 5, COOKED = 6, COMPOUND = 7, HEIGHT_FIELD = 8 };
@@ -53,6 +53,16 @@ enum RagdollShotArms : uint32_t { SHOT_ARMS_NONE = 0, SHOT_ARMS_WOUND = 1, SHOT_
 /// The bits of a RAGDOLL_COLLISION's flags (ragdollLayout.ts RAGDOLL_COLLISION_FLAG).
 enum RagdollCollisionFlag : uint32_t { RAGDOLL_COLLISION_SELF = 1, RAGDOLL_COLLISION_STRUCK = 2 };
 
+/// A vehicle's wheel roles (vehicleLayout.ts WHEEL_ROLE), what casts its wheels to their ground
+/// (WHEEL_CAST) and its gearbox (GEARBOX).
+enum WheelRole : uint32_t { WHEEL_ROLE_STEERS = 1, WHEEL_ROLE_DRIVEN = 2, WHEEL_ROLE_HANDBRAKE = 4, WHEEL_ROLE_SPROCKET = 8 };
+enum WheelCast : uint32_t { WHEEL_CAST_RAY = 0, WHEEL_CAST_SPHERE = 1, WHEEL_CAST_CYLINDER = 2 };
+enum Gearbox : uint32_t { GEARBOX_AUTOMATIC = 0, GEARBOX_MANUAL = 1 };
+
+/// A VEHICLE's float where an optional value is left to the module's own rule (vehicleLayout.ts
+/// NOT_GIVEN).
+constexpr float NOT_GIVEN = -1.0f;
+
 /// What a ragdoll is asked to do beyond its reflexes (ragdollLayout.ts RAGDOLL_ACT), by number,
 /// and the bits of an act's flags (RAGDOLL_ACT_FLAG).
 enum RagdollAct : uint32_t { ACT_LEAN = 0, ACT_HIPS_LEAN = 1, ACT_FORCE_LEAN = 2, ACT_CROUCH = 3, ACT_CURL = 4, ACT_PEDAL = 5, ACT_CIRCLE_ARMS = 6, ACT_SHIVER = 7, ACT_SPASM = 8, ACT_FLAIL = 9, ACT_SWAY = 10, ACT_FLINCH = 11, ACT_DODGE = 12, ACT_FORCE = 13, ACT_YANK = 14, ACT_DRAG = 15, ACT_LIFT = 16, ACT_BLAST = 17, ACT_STREAM = 18, ACT_WEIGHTLESS = 19, ACT_RECOIL = 20, ACT_HEALTH = 21, ACT_AVOID = 22, ACT_INJURED_ARM = 23, ACT_INJURED_LEG = 24, ACT_FATIGUE = 25, ACT_GIVE_WAY = 26, ACT_FRICTION = 27, ACT_AFLOAT = 28, ACT_GUARD = 29, ACT_CLUTCH = 30, ACT_STRIKE = 31, ACT_ONE_LEG = 32, ACT_HOP = 33, ACT_STAGGER_WALK = 34, ACT_BEAM = 35, ACT_DANGLE = 36, ACT_MANTLE = 37, ACT_LADDER = 38, ACT_WALL_SLIDE = 39, ACT_WALL_PUSH = 40, ACT_RISE = 41, ACT_CRAWL = 42, ACT_CARRY = 43, ACT_PUSH_PULL = 44, ACT_THROW_OBJECT = 45, ACT_CATCH_OBJECT = 46, ACT_SWING = 47, ACT_CARRIED = 48, ACT_HOLD_HANDS = 49, ACT_CARRY_BODY = 50, ACT_GRAB_AND_THROW = 51, ACT_CROWD = 52, ACT_SWIM = 53, ACT_BOUNCE = 54, ACT_RIDE = 55, ACT_BELT = 56, ACT_COUNT };
@@ -86,7 +96,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 3260849444u;
+constexpr uint32_t LAYOUT_DIGEST = 1887314899u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
@@ -145,14 +155,106 @@ constexpr uint32_t CHARACTER_STATE_WORDS = 9;
 constexpr uint32_t SOFT_WORDS = 24;
 constexpr uint32_t SOFT_VERTEX_WORDS = 4;
 constexpr uint32_t SOFT_STATE_WORDS = 2;
-constexpr uint32_t VEHICLE_WORDS = 42;
-constexpr uint32_t WHEEL_WORDS = 6;
+constexpr uint32_t VEHICLE_WORDS = 54;
+constexpr uint32_t VEHICLE_HEAD_WORDS = 6;
+constexpr uint32_t VEHICLE_AT_OP = 0;
+constexpr uint32_t VEHICLE_AT_ID = 1;
+constexpr uint32_t VEHICLE_AT_KIND = 2;
+constexpr uint32_t VEHICLE_AT_BODY = 3;
+constexpr uint32_t VEHICLE_AT_WHEELS = 4;
+constexpr uint32_t VEHICLE_AT_WORDS = 5;
+constexpr uint32_t VEHICLE_AT_TORQUE_PER_KG = 6;
+constexpr uint32_t VEHICLE_AT_MAX_TORQUE = 7;
+constexpr uint32_t VEHICLE_AT_IDLE_RPM = 8;
+constexpr uint32_t VEHICLE_AT_MAX_RPM = 9;
+constexpr uint32_t VEHICLE_AT_ENGINE_INERTIA = 10;
+constexpr uint32_t VEHICLE_AT_ENGINE_DAMPING = 11;
+constexpr uint32_t VEHICLE_AT_GEARBOX = 12;
+constexpr uint32_t VEHICLE_AT_SHIFT_UP_RPM = 13;
+constexpr uint32_t VEHICLE_AT_SHIFT_DOWN_RPM = 14;
+constexpr uint32_t VEHICLE_AT_CLUTCH = 15;
+constexpr uint32_t VEHICLE_AT_SWITCH_TIME = 16;
+constexpr uint32_t VEHICLE_AT_CLUTCH_RELEASE_TIME = 17;
+constexpr uint32_t VEHICLE_AT_SWITCH_LATENCY = 18;
+constexpr uint32_t VEHICLE_AT_FINAL_DRIVE = 19;
+constexpr uint32_t VEHICLE_AT_STEER_TIME = 20;
+constexpr uint32_t VEHICLE_AT_BRAKE_GRIP = 21;
+constexpr uint32_t VEHICLE_AT_ANTI_ROLL = 22;
+constexpr uint32_t VEHICLE_AT_LIMITED_SLIP = 23;
+constexpr uint32_t VEHICLE_AT_CENTRE_LIMITED_SLIP = 24;
+constexpr uint32_t VEHICLE_AT_MAX_PITCH_ROLL_ANGLE = 25;
+constexpr uint32_t VEHICLE_AT_ENABLED = 26;
+constexpr uint32_t VEHICLE_AT_SOLVER_PRIORITY = 27;
+constexpr uint32_t VEHICLE_AT_VELOCITY_STEPS = 28;
+constexpr uint32_t VEHICLE_AT_POSITION_STEPS = 29;
+constexpr uint32_t VEHICLE_AT_WHEEL_TEST_INTERVAL = 30;
+constexpr uint32_t VEHICLE_AT_WHEEL_CAST = 31;
+constexpr uint32_t VEHICLE_AT_WHEEL_CAST_ROUNDING = 32;
+constexpr uint32_t VEHICLE_AT_MAX_WHEEL_SLOPE = 33;
+constexpr uint32_t VEHICLE_AT_GRAVITY = 34;
+constexpr uint32_t VEHICLE_AT_TRACK_TURN = 38;
+constexpr uint32_t VEHICLE_AT_TRACK_INERTIA = 39;
+constexpr uint32_t VEHICLE_AT_TRACK_DAMPING = 40;
+constexpr uint32_t VEHICLE_AT_TRACK_BRAKE_TORQUE = 41;
+constexpr uint32_t VEHICLE_AT_SPROCKETS = 42;
+constexpr uint32_t VEHICLE_AT_MAX_LEAN = 44;
+constexpr uint32_t VEHICLE_AT_LEAN_FREQUENCY = 45;
+constexpr uint32_t VEHICLE_AT_LEAN_DAMPING = 46;
+constexpr uint32_t VEHICLE_AT_LEAN_STIFFNESS = 47;
+constexpr uint32_t VEHICLE_AT_LEAN_DAMPING_RATE = 48;
+constexpr uint32_t VEHICLE_AT_LEAN_INTEGRAL = 49;
+constexpr uint32_t VEHICLE_AT_LEAN_INTEGRAL_DECAY = 50;
+constexpr uint32_t VEHICLE_AT_LEAN_SMOOTHING = 51;
+constexpr uint32_t VEHICLE_AT_LEAN_CONTROL = 52;
+constexpr uint32_t VEHICLE_AT_LEAN_STEER_LIMIT = 53;
+constexpr uint32_t WHEEL_WORDS = 34;
+constexpr uint32_t WHEEL_AT_X = 0;
+constexpr uint32_t WHEEL_AT_Y = 1;
+constexpr uint32_t WHEEL_AT_Z = 2;
+constexpr uint32_t WHEEL_AT_RADIUS = 3;
+constexpr uint32_t WHEEL_AT_WIDTH = 4;
+constexpr uint32_t WHEEL_AT_ROLE = 5;
+constexpr uint32_t WHEEL_AT_SUSPENSION_FREQUENCY = 6;
+constexpr uint32_t WHEEL_AT_SUSPENSION_DAMPING = 7;
+constexpr uint32_t WHEEL_AT_SUSPENSION_STIFFNESS = 8;
+constexpr uint32_t WHEEL_AT_SUSPENSION_DAMPING_RATE = 9;
+constexpr uint32_t WHEEL_AT_SUSPENSION_TRAVEL = 10;
+constexpr uint32_t WHEEL_AT_SUSPENSION_PRELOAD = 11;
+constexpr uint32_t WHEEL_AT_SUSPENSION_DIRECTION = 12;
+constexpr uint32_t WHEEL_AT_STEERING_AXIS = 15;
+constexpr uint32_t WHEEL_AT_CAMBER = 18;
+constexpr uint32_t WHEEL_AT_TOE = 19;
+constexpr uint32_t WHEEL_AT_SUSPENSION_FORCE_POINT = 20;
+constexpr uint32_t WHEEL_AT_MAX_STEER_ANGLE = 24;
+constexpr uint32_t WHEEL_AT_BRAKE_TORQUE = 25;
+constexpr uint32_t WHEEL_AT_HANDBRAKE_TORQUE = 26;
+constexpr uint32_t WHEEL_AT_WHEEL_INERTIA = 27;
+constexpr uint32_t WHEEL_AT_WHEEL_DAMPING = 28;
+constexpr uint32_t WHEEL_AT_GRIP = 29;
+constexpr uint32_t WHEEL_AT_TRACK_GRIP = 30;
+constexpr uint32_t WHEEL_AT_TRACK_SLIDE = 31;
+constexpr uint32_t WHEEL_AT_LONGITUDINAL_GRIP = 32;
+constexpr uint32_t WHEEL_AT_LATERAL_GRIP = 33;
 constexpr uint32_t UNVEHICLE_WORDS = 2;
-constexpr uint32_t DRIVE_WORDS = 6;
+constexpr uint32_t DRIVE_WORDS = 8;
 constexpr uint32_t VEHICLE_STATE_WORDS = 5;
-constexpr uint32_t WHEEL_STATE_WORDS = 7;
-constexpr uint32_t TORQUE_POINTS = 5;
-constexpr uint32_t MAX_GEARS = 6;
+constexpr uint32_t WHEEL_POSE_WORDS = 7;
+constexpr uint32_t WHEEL_TYRE_WORDS = 9;
+constexpr uint32_t WHEEL_TYRE_AT_ON_GROUND = 0;
+constexpr uint32_t WHEEL_TYRE_AT_COMPRESSION = 1;
+constexpr uint32_t WHEEL_TYRE_AT_LONGITUDINAL_SLIP = 2;
+constexpr uint32_t WHEEL_TYRE_AT_LATERAL_SLIP = 3;
+constexpr uint32_t WHEEL_TYRE_AT_ANGULAR_VELOCITY = 4;
+constexpr uint32_t WHEEL_TYRE_AT_CONTACT_POINT = 5;
+constexpr uint32_t WHEEL_TYRE_AT_CONTACT_BODY = 8;
+constexpr uint32_t WHEEL_STATE_WORDS = 16;
+constexpr uint32_t TORQUE_POINTS = 16;
+constexpr uint32_t MAX_GEARS = 16;
+constexpr uint32_t GRIP_POINTS = 8;
+constexpr uint32_t MAX_DIFFERENTIALS = 8;
+constexpr uint32_t MAX_ANTI_ROLL_BARS = 8;
+constexpr uint32_t DIFFERENTIAL_WORDS = 6;
+constexpr uint32_t ANTI_ROLL_BAR_WORDS = 3;
 constexpr uint32_t RAGDOLL_WORDS = 5;
 constexpr uint32_t RAGDOLL_PART_WORDS = 61;
 constexpr uint32_t RAGDOLL_AT_ENGINE = 0;
