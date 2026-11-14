@@ -644,7 +644,7 @@ struct Reflexes {
   FallReflexes inFall;
   float mass = 0;
   JPH::Vec3 front = JPH::Vec3::sAxisZ(), right = JPH::Vec3::sAxisX();
-  /// The head's front in its own frame; the chest's height above the lowest part at rest.
+  /// The head's front in its own frame; the chest's centre's height above the lowest part at rest.
   JPH::Vec3 face = JPH::Vec3::sAxisZ();
   float chestHeight = 0;
   /// What turning takes of the body's angular momentum about its centre, per rad/s, kg·m²
