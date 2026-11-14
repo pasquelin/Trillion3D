@@ -108,6 +108,9 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     requestUrls,
     /** Rank of each request key, which a source added later is ranked on (`growCatalogue`). */
     requests,
+    /** Moves each time the requests' lists are made again (`compactCatalogue`): what was made of
+     *  them — an arrival's specs (`createArrivalSpecs`) — is made again. */
+    requestsRevision: 0,
     // What the host pins, held from one image to the next and published as a rank delta; the
     // bundles each rank is installed after tabled from the catalogue's records, in the module's
     // arena: the session builds its engine once the module has arrived, whatever the factory
