@@ -52,8 +52,11 @@ export type ParityTrack = {
 /** What the parity file holds, as the bench reads it. */
 export type ParityFile = {
   fps: number
+  /** The image's size in device pixels: the canvas's CSS size times `density`. */
   width: number
   height: number
+  /** Device pixels a CSS pixel of the canvas, as the page is served (the site's display: 2). */
+  density: number
   near: number
   far: number
   fov: number
@@ -115,10 +118,16 @@ export function readParityFile(file = process.env.PARITY_PATHS): ParityFile {
       fail(`${file}: ${name} ${value}, not a positive number`)
     return value as number
   }
+  // No density: one device pixel a CSS pixel. The size splits into whole CSS pixels.
+  const density = json.density === undefined ? 1 : length('density')
+  const [width, height] = [count('width'), count('height')]
+  if (!Number.isInteger(width / density) || !Number.isInteger(height / density))
+    fail(`${file}: ${width}x${height} device pixels are no whole CSS size at density ${density}`)
   return {
     fps: length('fps'),
-    width: count('width'),
-    height: count('height'),
+    width,
+    height,
+    density,
     near: length('near'),
     far: length('far'),
     fov: length('fovVerticalDegrees'),
@@ -184,7 +193,9 @@ export function parityScenario(name: string): Scenario {
     page: process.env.PARITY_PAGE,
     // The warm-up is the paths' own.
     warm: 0,
-    display: { width: file.width, height: file.height, ratio: 1 },
+    // The page's canvas as it is served: the image the file's size, its CSS size that at the
+    // density (`BenchDisplay`, `../page/dom.ts`).
+    display: { width: file.width, height: file.height, ratio: file.density },
     segments: names.flatMap((path) => pathSegments(file, path)),
   }
 }

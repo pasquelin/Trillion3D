@@ -24,7 +24,13 @@ import {
 } from './cells.ts'
 import { cellMetrics } from './metrics.ts'
 import { around, cut, shrink, type Share } from './regions.ts'
-import { oursTiming, referenceTiming, timingFile, timingLevel } from './timing.ts'
+import {
+  oursTiming,
+  referenceTiming,
+  timingFile,
+  timingLevel,
+  type CellTiming,
+} from './timing.ts'
 
 /** How many times smaller the preview and the thumbnail are than a capture, each way. */
 const PREVIEW_FACTOR = 8
@@ -129,6 +135,9 @@ function main() {
   mkdirSync(folder, { recursive: true })
   const digest: Record<string, unknown> = {}
   const read: string[] = []
+  // What each of our cells ran at as the page resolved it: a capture run's own, its scale may
+  // differ from its timing run's.
+  const ran: Record<string, CellTiming> = engine === 'ours' ? oursTiming(run) : {}
   for (const [name, taken] of shots) {
     const cell = matrix.cells[name]
     if (!cell) fail(`${name} is no cell of the matrix in ${paths}`)
@@ -140,7 +149,8 @@ function main() {
     for (const frame of frames)
       if (cell.keyShots.includes(frame) || (THUMBED.has(view) && cell.viewShots.includes(frame)))
         kept[frame] = pictures(folder, cell, frame, view, load(frame))
-    digest[name] = { metrics, frames, missing, pictures: kept }
+    const resolved = ran[name]?.resolved ?? null
+    digest[name] = { metrics, frames, missing, pictures: kept, resolved }
     read.push(...frames.map((f) => taken.get(f)!))
     console.log(
       `${name}: ${frames.length} captures read${missing.length ? `, ${missing.length} MISSING` : ''}`,
