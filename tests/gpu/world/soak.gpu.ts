@@ -1,0 +1,120 @@
+// One world soaked through three phases (`soakPage.ts`) — a long play, the camera on a closed
+// loop; the canvas resized from one box to another and back; the page hidden past its delay and
+// shown again — ends each phase as it began it: the session ledger's bytes and allocations, the
+// device's live buffers, textures and query sets, an empty retire list, a heap within its noise;
+// and the play's last turn draws no slower than its first. Each phase is read after a warm-up of
+// its own (the play's two turns of the loop, one resize, one hide), so what grows once to its
+// steady size is in its start.
+//
+//   node bench/dawn/proofs.ts tests/gpu/world/soak.gpu.ts
+//
+// Its mutants, each set by `TRILLION3D_SOAK_MUTANT` at every frame of the play, each red on its
+// own reading: `buffer` (a buffer the ledger counts, never destroyed: buffers and bytes),
+// `closure` (a closure kept: the heap), `encoder` (an encoder held open: the retire list), `slow`
+// (2 µs more a frame: the last turn's frame time).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import {
+  assertSoundProof,
+  runPageProof,
+  type PageProofResult,
+} from '../../kit/device/enginePageProof.ts'
+import type { Phase, Reading, Soak } from './soakPage.ts'
+
+/** The heap a phase may grow by: four times the spread of the heap read back to back, collected,
+ *  at its start — a move of that size is the collector's, not the code's —, and no less than
+ *  32 KB for a phase whose reads did not move at all: under a third of what the `closure` mutant
+ *  keeps over the play (1800 closures, some 60 bytes each with their context), a leak of 18 bytes
+ *  a frame caught. */
+const NOISE_TIMES = 4
+const HEAP_FLOOR = 32 << 10
+/** How much slower the play's last turn may draw than its first, at the 95th percentile. */
+const SLOWER = 1.1
+/** The run's bound: its phases take about three minutes. */
+const WITHIN_MS = 10 * 60_000
+
+/** The heap `phase` may grow by (`NOISE_TIMES`, `HEAP_FLOOR`). */
+const heapBound = (phase: Phase) => Math.max(NOISE_TIMES * phase.noise, HEAP_FLOOR)
+
+/** The counts of `end` that differ from `start`'s, by key, as `end` less `start`. */
+function moved(start: Record<string, number>, end: Record<string, number>) {
+  const by: Record<string, number> = {}
+  for (const key of new Set([...Object.keys(start), ...Object.keys(end)])) {
+    const change = (end[key] ?? 0) - (start[key] ?? 0)
+    if (change) by[key] = change
+  }
+  return by
+}
+
+/** The live resources of a reading, every kind together. */
+const total = (reading: Reading) => Object.values(reading.kinds).reduce((sum, n) => sum + n, 0)
+
+/** What a run prints: each phase's moves from its start to its end, the heap's noise and bound,
+ *  the play's frame times, the resources held while the page was hidden, the widths reached. */
+function told({ phases, p95, hidden, widths, mutant }: Soak) {
+  return {
+    mutant,
+    phases: phases.map((phase) => {
+      const { name, noise, start, end } = phase
+      return {
+        ...{ name, noise, bound: heapBound(phase), heap: end.heap - start.heap },
+        ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
+        ...{ kinds: moved(start.kinds, end.kinds), labels: moved(start.labels, end.labels) },
+        ...{ live: total(start), backlog: end.backlog },
+      }
+    }),
+    ...{ p95, hidden, widths },
+  }
+}
+
+/** `phase` ends as it began: its live resources, its ledger, its retire list and, within its
+ *  bound, its heap. */
+function assertSteady(phase: Phase) {
+  const { name, start, end } = phase
+  const labels = JSON.stringify(moved(start.labels, end.labels))
+  assert.deepEqual(end.kinds, start.kinds, `${name}: live resources by kind, by label ${labels}`)
+  assert.equal(end.bytes, start.bytes, `${name}: the session ledger's bytes`)
+  assert.equal(end.allocations, start.allocations, `${name}: the session ledger's allocations`)
+  assert.equal(end.backlog.retired, 0, `${name}: resources retired, never destroyed`)
+  assert.equal(end.backlog.open, 0, `${name}: encoders left open`)
+  assert.equal(
+    end.backlog.orphaned,
+    start.backlog.orphaned,
+    `${name}: a session's encoder orphaned`,
+  )
+  const grown = end.heap - start.heap
+  assert.ok(grown <= heapBound(phase), `${name}: the heap grew ${grown} bytes, past its bound`)
+}
+
+test(
+  'a world played long, resized and hidden in turn ends every phase as it began it',
+  { timeout: WITHIN_MS },
+  async () => {
+    const result = (await runPageProof(
+      resolve(import.meta.dirname, 'soakPage.ts'),
+      'soak',
+    )) as PageProofResult & Soak
+    assertSoundProof(result)
+    console.log(JSON.stringify(told(result)))
+    const { phases, p95, hidden, widths, sizes } = result
+    assert.deepEqual(
+      phases.map((phase) => phase.name),
+      ['play', 'resize', 'hidden'],
+    )
+    assert.ok(
+      widths.includes(sizes[1][0]) && widths.at(-1) === sizes[0][0],
+      `the canvas took both boxes: ${widths}`,
+    )
+    const opened = total(phases[2].start)
+    assert.ok(
+      hidden.length > 0 && hidden.every((held) => held < opened),
+      `a page hidden past its delay gives its session back: ${hidden} live, ${opened} drawing`,
+    )
+    for (const phase of phases) assertSteady(phase)
+    assert.ok(
+      p95.last <= p95.first * SLOWER,
+      `the play's last turn drew in ${p95.last} ms (p95), its first in ${p95.first} ms`,
+    )
+  },
+)
