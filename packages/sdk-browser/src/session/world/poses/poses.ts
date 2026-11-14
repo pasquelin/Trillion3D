@@ -202,11 +202,9 @@ function writeSubtree(
  *  of the scene's. */
 function relink(state: PoseState, composer: PoseComposer | undefined) {
   const { composed } = state
-  if (
-    composed.size &&
-    (composer?.key !== state.composedKey || composer?.epoch !== state.composedEpoch)
-  ) {
-    const sameSession = composer?.key === state.composedKey
+  const held = state.composedKey?.deref()
+  if (composed.size && (composer?.key !== held || composer?.epoch !== state.composedEpoch)) {
+    const sameSession = composer?.key === held
     for (const parent of composed.keys()) {
       if (sameSession && isModel(parent) && state.keeps(parent)) continue
       composed.delete(parent)
@@ -215,7 +213,7 @@ function relink(state: PoseState, composer: PoseComposer | undefined) {
       if (!composesOwn(parent)) composeEnded(parent)
     }
   }
-  state.composedKey = composer?.key
+  if (composer?.key !== held) state.composedKey = composer && new WeakRef(composer.key)
   state.composedEpoch = composer?.epoch ?? -1
 }
 
