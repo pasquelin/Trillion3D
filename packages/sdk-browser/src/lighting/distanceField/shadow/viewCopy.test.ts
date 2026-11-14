@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { ensureDfshView } from './view.ts'
+import { createDfshState } from './frame.ts'
 
 installGpuGlobals()
 
 test("the lists of a sun can be copied out: the cards' direct light reads copies of them", () => {
   const { device } = fakeDevice()
-  const { view } = ensureDfshView(undefined, device, {
+  const view = ensureDfshView(createDfshState(), device, {
     objects: 4,
     tiles: 4,
     perTile: 8,
