@@ -1,7 +1,9 @@
 // What a reflecting pixel that resolves nothing this image writes for its history (`temporalHeld`, through `temporalPixel`, run in
 // JavaScript by `shaderRun`): at rest, the history its texel holds, as the last image left it — the jitter puts a pixel of a grazing
 // glass facade on a rough frame one image and on the glass the next, and the frame's image wiped the glass's history every time —;
-// in motion, on a surface that moves by itself, on a pixel that reflects nothing or where no history is read, none, as before.
+// in motion, on a surface that moves by itself, on a pixel that reflects nothing or where no history is read, none, as before. The
+// front surface, which has no vector, moves by itself where its layer drew a motion of its own (#1598); mutants, each red here: the
+// layers' motion not read (`frontStillAt` as `reflectionFrontStill`), its bound made none, the unknown motion taken still.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -9,11 +11,14 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
+import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 
 const SIZE = [64, 32]
 /** A history texel's four words, as the last image left them. */
 const TEXEL = [7, 8, 9, 10]
 const NONE = [0, 0, 0, 0]
+/** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
+const MOTION = {}
 
 /** The last view, orthographic, looking along −z as this one: the pixel's point, the origin, at the centre of texel (20, 10) — or half a
  *  texel right of it where the view `moved`. */
@@ -24,7 +29,8 @@ function lastView(moved: boolean) {
 
 /** How the pixel (20, 10) runs: its view `moved` half a texel since the last image, its surface moving by itself (`own`), whether it
  *  reflects at all, whether the history is read (`traced`), on the surface `layer`, on an image where something moves by itself
- *  (`movers`, the default) or none does, and where no see-through surface does (`layersStill`, the view's third bit). */
+ *  (`movers`, the default) or none does, where no see-through surface does (`layersStill`, the view's third bit), and where the layers'
+ *  motion the last image drew is their own (`layersOwn`, its fourth), the motion drawn at the pixel (`drawn`, none). */
 interface Run {
   moved?: boolean
   own?: boolean
@@ -33,6 +39,8 @@ interface Run {
   layer?: number
   movers?: boolean
   layersStill?: boolean
+  layersOwn?: boolean
+  drawn?: number[]
 }
 
 /** What the pixel writes, a resolve that gave it nothing (its lobe traces no ray this image), and the history texels it loaded. */
@@ -45,7 +53,7 @@ function written(run: Run = {}) {
     layer = 0,
     movers = true,
   } = run
-  const word = (movers ? 0 : 2) | (run.layersStill ? 4 : 0)
+  const word = (movers ? 0 : 2) | (run.layersStill ? 4 : 0) | (run.layersOwn ? 8 : 0)
   const HISTORY = {}
   const loads: number[][] = []
   const out = shaderRun<{
@@ -66,8 +74,11 @@ function written(run: Run = {}) {
     hasOwnMotion: (word: number) => word !== 0,
     surfacePointAt: () => [0, 0, 0],
     historyIn: HISTORY,
-    textureLoad: (texture: object, at: number[]) =>
-      texture === HISTORY ? (loads.push([at[0]!, at[1]!]), TEXEL) : NONE,
+    frontMotion: MOTION,
+    textureLoad: (texture: object, at: number[]) => {
+      if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
+      return texture === HISTORY ? (loads.push([at[0]!, at[1]!]), TEXEL) : NONE
+    },
   }).temporalPixel([20, 10], [0, 0], layer)
   return { out: Array.from(out), loads }
 }
@@ -101,6 +112,21 @@ test('the front surface hands on its history where no see-through surface moves 
   assert.deepEqual(written({ layer: 1, layersStill: true }).out, TEXEL)
   // The opaque surface reads its own vector, which the image's word for the see-through ones overrules nowhere.
   assert.deepEqual(written({ own: true, layersStill: true }).out, NONE)
+})
+
+test('the front surface hands on its history where its layer drew no motion of its own, though a car’s window elsewhere drives; where it drew one, or an unknown one, or the camera moved since, none (#1598)', () => {
+  const front = { layer: 1, layersOwn: true }
+  assert.deepEqual(written(front).out, TEXEL, 'a pane that stands')
+  assert.deepEqual(written({ ...front, drawn: [0.01, 0] }).out, TEXEL, 'within a 64th')
+  for (const drawn of [[0.5, 0], [NO_LAYER_MOTION, NO_LAYER_MOTION]]) {
+    const moving = written({ ...front, drawn })
+    assert.deepEqual(moving.out, NONE, `drew ${drawn}`)
+    assert.deepEqual(moving.loads, [], `drew ${drawn}`)
+  }
+  // No fourth bit, the camera moved since the image that drew the motion: none, as before.
+  assert.deepEqual(written({ layer: 1 }).out, NONE, 'the camera moved')
+  // The opaque surface reads its own vector, whatever the layers drew.
+  assert.deepEqual(written({ ...front, layer: 0, own: true }).out, NONE, 'the opaque one, moving')
 })
 
 test('the last pass reflects a history handed on by a pixel no ray answers as it reflects none: the environment, no filter run', () => {

@@ -2,6 +2,8 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { refusalNow } from '../gpu/core/refusal.ts'
+import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { standInTexture } from '../gpu/core/standIns.ts'
 import { ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
 import { LAYER_MOTION_BYTES } from './layerMotionWgsl.ts'
@@ -112,15 +114,44 @@ export function markLayerMotionDrawn(rt: WebgpuPagesRuntime) {
   if (target) target.drawnAt = rt.run.frame
 }
 
-/** The layers' motion target the temporal pass binds: the set's, whether this image's pass drew it or
- *  not — the uniform says when it is followed (`layerMotionThisImage`) —, so the groups that name it
- *  stay as they were from one image to the next; none where the set holds none. */
+/** The layers' motion target the temporal pass and the reflections' accumulation bind: the set's,
+ *  whether this image's pass drew it or not — the uniform says when it is followed
+ *  (`layerMotionThisImage`, `layersOwnMotion`) —, so the groups that name it stay as they were from one
+ *  image to the next; none where the set holds none. */
 export const layerMotionTarget = (rt: WebgpuPagesRuntime) => rt.gpu.layerMotion?.view
 
 /** The layers' motion this image's pass drew whole, which the temporal pass follows; none else. */
 export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
   const target = rt.gpu.layerMotion
   return target?.drawnAt === rt.run.frame ? target.view : undefined
+}
+
+/** A texel of `LAYER_MOTION_FORMAT`, once a device: what the reflections' accumulation binds where the view's set holds no
+ *  target (`layerMotionTarget`), which no invocation reads, the view never telling it drawn (`layersOwnMotion`). */
+export const noLayerMotion = oncePerDevice((device: GPUDevice) =>
+  standInTexture(device, 'Trillion3D no layers motion', LAYER_MOTION_FORMAT).createView(),
+)
+
+/**
+ * Whether the layers' motion the set's target holds is, at each pixel of this image, the motion of its own that the layer
+ * covering the pixel drew: drawn whole (`drawnAt`) by the view's image before this one, the one its history keeps
+ * (`TaaFrameState.seen`), its camera — without jitter, to the bit — the one of the image before it and of this one
+ * (`TaaFrameState.stood`, two images, as the velocity stage counts this one), this image drawn on its grid (`previousRender`).
+ * The pass drew each layer's motion over the camera's (`layerMotionOf`): the camera standing, a layer that stands drew none
+ * and lies at the same pixels now, one that moves drew its own. What the reflections' front surface, which has no vector, is
+ * told still by pixel by pixel (`frontStillAt`), where a see-through surface moves somewhere in the image (`layerMovers`).
+ * Under a camera that moves, the motion drawn holds the camera's of the image before, which no view keeps: none.
+ */
+export function layersOwnMotion({ gpu }: WebgpuPagesRuntime) {
+  const state = gpu.velocity?.measured ? gpu.velocity.frame : undefined
+  const [width, height] = gpu.targetSize
+  return (
+    !!state &&
+    gpu.layerMotion?.drawnAt === state.seen &&
+    state.stood >= 2 &&
+    state.previousRender[0] === width &&
+    state.previousRender[1] === height
+  )
 }
 
 /** Gives the set's target back with the frame's targets (`releaseSet`): its bytes are theirs, counted
