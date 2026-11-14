@@ -36,19 +36,23 @@ float uprightOf(const Rig &rig, Vec3 up) { return trunkLine(rig, Pose::Loose).No
 namespace {
 
 /// In the air, under a pull of `pull`: how `rig` will take the ground, read from its chest's impact
-/// — the drop its feet still have over it and its speed now —; `roll.ready` before it, its legs
-/// come down under it as its animation holds them — to land on its feet, its knees bent as its
-/// stance's —, at the page's muscle as strongly as it reacts (`FallReflexes::trained`) — and
-/// spread, its chin is tucked (`curl.neck`).
+/// — the drop its feet still have over it and its speed now —; `roll.ready` before its soles
+/// touch, or its chest's impact were it sooner, its legs come down under it as its animation holds
+/// them — to land on its feet, its knees bent as its stance's —, at the page's muscle as strongly
+/// as it reacts (`FallReflexes::trained`) — and spread, its chin is tucked (`curl.neck`).
 void readTake(Rig &rig, Vec3 up, float pull) {
   Reflexes &r = rig.reflexes;
   Landing &l = r.landing;
   l.ready = false;
   if (r.impactTime < 0) return;
   float drop = std::max(0.0f, (rig.parts[r.chest].nowCentre - r.impact).Dot(up) - r.chestHeight);
-  float down = std::max(0.0f, -r.velocity.Dot(up));
-  l.take = takeOf(rig, std::sqrt(down * down + 2 * pull * drop), flat(r.velocity, up).Length(), pull, true);
-  l.ready = r.impactTime < rig.tuned[TUNE_ROLL_READY];
+  float down = std::max(0.0f, -r.velocity.Dot(up)), landing = std::sqrt(down * down + 2 * pull * drop);
+  l.take = takeOf(rig, landing, flat(r.velocity, up).Length(), pull, true);
+  // Ready `roll.ready` before it meets the ground: its soles' touch — that drop fallen from its
+  // speed now —, or its chest's impact were it sooner. Read off the chest alone, an upright fall's
+  // legs came down 0.05 s before its soles touched, its chest still 0.25 s from the ground.
+  float touch = pull > 0 ? (landing - down) / pull : r.impactTime;
+  l.ready = std::min(touch, r.impactTime) < rig.tuned[TUNE_ROLL_READY];
   if (!l.ready) return;
   float muscle = r.inFall.trained;
   // To land on its feet its knees come down bent as its stance stands on them (`balance.legReach`:
