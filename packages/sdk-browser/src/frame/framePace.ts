@@ -248,10 +248,11 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     return
   }
   measure(costs, 0, reading)
-  choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
   // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
-  // refresh: its images keep the delay their work gives them, one spike moving nothing.
-  if (p.spacing === 1 && !p.late && (late === 0 || fit.spacing <= 1)) return
+  // refresh: its images keep the delay their work gives them. Nor where a frame of its window came
+  // late while its work fits a refresh: one spike moves nothing — slowed on the costs it then
+  // times, the margin would keep it off every refresh once the spike left the window.
+  if (p.spacing === 1 && !p.late && (late === 0 || reading.work <= period)) return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
   if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
