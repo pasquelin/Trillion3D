@@ -156,15 +156,16 @@ function snapshot(cycle: number) {
   console.log(`dispose: heap snapshot ${file}`)
 }
 
-/** At the end of cycle `cycle`, counted from one: after `SETTLED_CYCLE`, the heap's noise read and
- *  a snapshot written; after the last, a snapshot. */
+/** At the end of cycle `cycle`, counted from one, after `SETTLED_CYCLE` and after the last: the
+ *  heap read back to back, collected — its noise, after `SETTLED_CYCLE` —, then a snapshot. Both
+ *  snapshots follow the same reads, so what a registry's cleanup owes after the last collection
+ *  (a buffer's record the device's shim keeps until its cleanup runs) has run alike at both. */
 async function cycleEnd(cycle: number, result: Partial<Disposals>) {
-  if (cycle === SETTLED_CYCLE) {
-    const heaps = [result.rounds!.at(-1)!.objects]
-    while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).objects)
-    result.noise = maxOf(heaps) - minOf(heaps)
-  }
-  if (cycle === SETTLED_CYCLE || cycle === CYCLES) snapshot(cycle)
+  if (cycle !== SETTLED_CYCLE && cycle !== CYCLES) return
+  const heaps = [result.rounds!.at(-1)!.objects]
+  while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).objects)
+  if (cycle === SETTLED_CYCLE) result.noise = maxOf(heaps) - minOf(heaps)
+  snapshot(cycle)
 }
 
 export const run = (worlds = CYCLES * OPENERS.length) =>
