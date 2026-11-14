@@ -153,7 +153,13 @@ test('a geometry pool the device refuses mid-session shrinks, and the session go
     setup,
     gpu: {
       device: gpu.device,
-      cache: { resize: async (n: number) => (resized.push(n), []), stats: () => ({}) },
+      // The cache holds the root's slot; a pool of `n` slots lays it out in `8 n` bytes.
+      cache: {
+        buffer: { size: 8 },
+        resizedBytes: (n: number) => 8 * n,
+        resize: async (n: number) => (resized.push(n), []),
+        stats: () => ({}),
+      },
     },
     vis: {},
     run,

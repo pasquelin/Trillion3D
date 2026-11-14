@@ -70,7 +70,12 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 - Past the pool the cut keeps the host's screen error: pool holds the most recently asked pages, the
   rest draws by resident parents (`coverage-budget`).
 - Runtime pins the world top alone; object roots are view-held pages, counted in the session's CPU
-  budget. Resize copies what fits; a refusal keeps the pool.
+  budget. Resize copies what fits; a refusal keeps the pool. A pool that holds the catalogue at
+  its homes grows its buffer to twice its bytes at least, within the bytes its rule holds it to
+  (`pages/pool/resize.ts`, `bufferBytes`): the pages a join brings land in the room the last growth
+  left, the buffer kept, nothing probed nor copied. A probe asks the device the bytes of the buffer
+  the pool is laid out in next (`resizedBytes`), and is let go as it is made
+  (`residency/poolGrants.ts`, `probeOnly`): no frame is drawn beside one.
 - A packed rank finds its root (`rootOfPacked`, `geometry/selection/placements.ts`) by one read and a
   short scan, never a search over all the roots: the index keeps each root's first rank and, for
   each 16 packed ranks, the root of the first one (`bucketRoot`, 4 bytes for 16 ranks: 20 KB for

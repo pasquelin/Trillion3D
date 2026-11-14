@@ -6,6 +6,7 @@ import { checkBudget, storageBufferCap } from '../../../session/memory/pools.ts'
 import { extendHomes, pageHomes, type PageHomes } from './homes.ts'
 import { createPlacement, poolBytes, type Placement, type RootSlots } from './placement.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
+import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 
 /** Bytes of a pool of `slots` streaming pages of `pageBytes` at most, `roots` its root region
  *  (`poolBytes`), refused past one storage binding. */
@@ -84,6 +85,42 @@ export type GrownPages = {
 
 type Planned = { held: HeldUnit; start: number; bytes: number }
 
+/** The bytes of the buffer a pool takes for a layout of `exact` bytes, `most` those its rule holds
+ *  it to (`GeometryPool.allocatedBytes`; the layout's own where none is said): the buffer held while
+ *  the layout fits it within `most`, else twice it at least (`grownLength`), never past `most` nor
+ *  under the layout, a whole number of words. The pages a join brings land in the room the last
+ *  growth left: the pool is laid out anew a logarithmic number of times however many join. */
+function bufferBytes(held: number, exact: number, most = exact) {
+  if (exact <= held && held <= most) return held
+  return Math.max(exact, Math.floor(Math.min(grownLength(held, exact), most) / 4) * 4)
+}
+
+/** What a resize to `slots` lays the pool out with: the width the widest streaming page asks, the
+ *  homes — those `grown` joins behind the held ones, as a copy: a buffer the device refuses leaves
+ *  the pool's homes as they were —, and the bytes of its buffer (`bufferBytes`). */
+function layoutOf(
+  context: GpuPageContext,
+  slots: number,
+  grown: GrownPages | undefined,
+  roots: RootSlots,
+  most?: number,
+) {
+  const pageBytes = Math.max(context.pageBytes, grown?.pageBytes ?? context.pageBytes)
+  const homes = grown ? joinedHomes(context.homes, grown.widths) : context.homes
+  const exact = pageBufferBytes(context.device, pageBytes, slots, homes, roots)
+  return { pageBytes, homes, bytes: bufferBytes(context.buffer.size, exact, most) }
+}
+
+/** The bytes of the buffer `resizeGpuPages` would lay the pool out in for the same arguments: the
+ *  one it holds where the layout fits it, a new one's otherwise — what a probe of the device asks. */
+export const resizedBytes = (
+  context: GpuPageContext,
+  slots: number,
+  grown?: GrownPages,
+  roots = context.roots,
+  most?: number,
+) => layoutOf(context, slots, grown, roots, most).bytes
+
 /** The layout first, nothing moved yet: where each streaming page held keeps its place in
  *  `placement`, and whether any moved. */
 function planLayout(
@@ -145,22 +182,21 @@ function movePlanned(context: GpuPageContext, plan: Planned[], runs: number[]) {
  *
  * Pages joined the catalogue (`grown`): the homes of their streaming pages are added behind the
  * others; a wider widest streaming page widens every slot. `roots`, the new root region
- * (`placement.ts`), keeps the one in place when absent: the root pages take its grains.
+ * (`placement.ts`), keeps the one in place when absent: the root pages take its grains. `most`, the
+ * bytes the pool's rule holds it to, is the room its buffer may grow into (`bufferBytes`): a join
+ * whose pages fit the room keeps the buffer and copies nothing.
  */
 export function resizeGpuPages(
   context: GpuPageContext,
   slots: number,
   grown?: GrownPages,
   roots = context.roots,
+  most?: number,
 ): string[] {
   const { device, resident } = context
   // The pages staged are installed into the pool as it is, before it is copied.
   context.install.flush()
-  const pageBytes = Math.max(context.pageBytes, grown?.pageBytes ?? context.pageBytes)
-  // The homes joined are the new layout's alone until its buffer is made: a buffer the device
-  // refuses leaves the pool's homes as they were.
-  const homes = grown ? joinedHomes(context.homes, grown.widths) : context.homes
-  const bytes = pageBufferBytes(device, pageBytes, slots, homes, roots)
+  const { pageBytes, homes, bytes } = layoutOf(context, slots, grown, roots, most)
   const old = context.placement
   const { units, rootUrls } = context
   const placement = createPlacement({
