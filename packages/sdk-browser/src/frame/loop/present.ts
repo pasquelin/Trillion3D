@@ -15,37 +15,61 @@ export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: 
     [width, height] = gpu.displaySize,
     at = rt.views.active.rect
   if (
-    !presenter ||
     !displayTexture ||
-    run.imageRevision <= 0 ||
-    run.imageWithheld ||
-    awaited ||
-    (presenter.holds(displayTexture, width, height, at) && !placedOver(rt.views))
+    !shows(rt, awaited) ||
+    (presenter!.holds(displayTexture, width, height, at) && !placedOver(rt.views))
   )
     return false
   // An image for the canvas alone (`canvasOnly`) is composed onto it whole again, in one pass; else
   // the display colour is made fresh (`freshDisplay`, none while the targets hold no image), copied.
   const kept =
     !at && !run.lost && gpu.composedDisplay === displayTexture ? gpu.canvasOnly : undefined
-  if (!kept && !freshDisplay(rt)) return false
-  // No image's: work outside the images, timed under its own label while the frame's time is read.
+  if (!kept) return freshDisplay(rt) && presentTexture(rt, device, displayTexture, awaited)
   const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
-  const { active, main } = rt.views
-  const presented = kept
-    ? composeKept(rt, encoder, kept)
-    : presenter.present(
-        encoder,
-        displayTexture,
-        width,
-        height,
-        at,
-        active === main || active.ownsCanvas,
-        active.frame,
-      )
+  composeKept(rt, encoder, kept)
+  submitPresent(rt, device, encoder)
+  return true
+}
+
+/** Whether an image of the main view may go on the canvas again: something drawn, not withheld —
+ *  till the view has loaded, or while a load blocks on slow streaming —, the targets not awaited. */
+const shows = ({ run, gpu }: WebgpuPagesRuntime, awaited: boolean) =>
+  !!gpu.presenter && run.imageRevision > 0 && !run.imageWithheld && !awaited
+
+/** A present's commands submitted: what it drew is what the canvas holds (`canvasRecord`). */
+function submitPresent(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: GPUCommandEncoder) {
   device.queue.submit([encoder.finish()])
-  // Submitted: what it drew is what the canvas holds (`canvasRecord`).
-  presenter.submitted()
-  run.imageRevision++
+  rt.gpu.presenter!.submitted()
+  rt.run.imageRevision++
+}
+
+/** `texture`, an image of the display's size, put on the canvas again as the drawn view puts its
+ *  display colour, in commands of their own — no image's: work outside the images, timed under its
+ *  own label while the frame's time is read —: the display colour made fresh (`presentHeld`), or
+ *  the owed image drawn aside (`owedAside.ts`). Nothing where no image may go on (`shows`). Whether
+ *  it went on. */
+export function presentTexture(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  texture: GPUTexture,
+  awaited: boolean,
+) {
+  if (!shows(rt, awaited)) return false
+  const { gpu } = rt,
+    [width, height] = gpu.displaySize,
+    { active, main } = rt.views
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
+  const owns = active === main || active.ownsCanvas
+  const presented = gpu.presenter!.present(
+    encoder,
+    texture,
+    width,
+    height,
+    active.rect,
+    owns,
+    active.frame,
+  )
+  submitPresent(rt, device, encoder)
   return presented
 }
 
@@ -58,5 +82,4 @@ function composeKept(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, kept: K
   if (grade) gpu.deferred!.toneLut.encode(encoder, grade.values, grade.rank)
   gpu.deferred!.recompose(encoder, gpu.displayView!, kept, gpu.presenter!.targetView(width, height))
   gpu.presenter!.composed(gpu.displayTexture!, width, height)
-  return true
 }
