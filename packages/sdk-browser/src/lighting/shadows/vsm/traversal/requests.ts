@@ -87,6 +87,13 @@ type Session = { readonly run: object }
 /** `session` draws its shadows with the set `res`: the streaming reads its requests. */
 export const noteVsmRequestSet = ({ run }: Session, res: VsmResources) => void sets.set(run, res)
 
+/** The shadow views' requests of the set `session` noted, landed or on their way, let go at a compaction of its ranks: they
+ *  name the packed ranks before (`descentRequests`, `forget`). */
+export function forgetVsmRequests({ run }: Session) {
+  const res = sets.get(run)
+  if (res) requests.forget(res)
+}
+
 /** The views' readbacks `handed` with the shadow views' last requests behind them. */
 export function vsmShadowRequestCuts({ run }: Session, handed: ViewReadbacks): ViewReadbacks {
   const res = sets.get(run)

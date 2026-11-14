@@ -45,12 +45,13 @@ function landedCut(
   }
 }
 
-/** What a copy is tagged with: the ranks of its readout, the image it was taken at, and the numbers its owner marked it with
- *  (`encode`'s `marks`, what the descent drew for), copied into the tag's own list: the owner writes its list again for the next. */
-type Copy = { listCap: number; frame: number; readonly marks: number[] }
+/** What a copy is tagged with: the ranks of its readout, the image it was taken at, the ranks it names (`Landed.ranks`), and
+ *  the numbers its owner marked it with (`encode`'s `marks`, what the descent drew for), copied into the tag's own list: the
+ *  owner writes its list again for the next. */
+type Copy = { listCap: number; frame: number; ranks: number; readonly marks: number[] }
 
 /** A copy's tag before any copy wrote it. */
-const blankCopy = (): Copy => ({ listCap: 0, frame: 0, marks: [] })
+const blankCopy = (): Copy => ({ listCap: 0, frame: 0, ranks: 0, marks: [] })
 
 /** What a copy carries with no marks: shared, none made. */
 const NO_MARKS: readonly number[] = []
@@ -60,6 +61,9 @@ const NO_MARKS: readonly number[] = []
 type Landed = {
   cut?: GpuCut
   at: number
+  /** The compactions of the session's ranks the owner heard (`forget`): a copy taken before the last names the packed ranks
+   *  before it, and lands as no cut. */
+  ranks: number
   peak: number
   followed: number
   /** The rise of that mark `peakRise` hands, written at each rise. */
@@ -82,6 +86,7 @@ type Landed = {
 /** What an owner's descent holds before anything landed. */
 const landedNone = (): Landed => ({
   at: 0,
+  ranks: 0,
   peak: 0,
   followed: 0,
   rise: { from: 0, to: 0 },
@@ -102,7 +107,8 @@ function heldCopy(own: Landed, staging: GPUBuffer, copy: Copy) {
 }
 
 /** Reads `own`'s copy landed in `mapped`, tagged `copy`: its peak raises the owner's mark, its marks are handed back if it
- *  asked anything (`takeAsked`), and its cut becomes the one the owner asks for, unless with `holdImages` it asks nothing. */
+ *  asked anything (`takeAsked`), and its cut becomes the one the owner asks for, unless with `holdImages` it asks nothing, or
+ *  it was taken before a compaction of the session's ranks. */
 function landCopy(own: Landed, mapped: ArrayBuffer, copy: Copy, holdImages: number) {
   const { listCap } = copy
   // One view of the words the copy holds, for its reads and the parse: its peak and its count lie
@@ -111,7 +117,7 @@ function landCopy(own: Landed, mapped: ArrayBuffer, copy: Copy, holdImages: numb
   own.peak = Math.max(own.peak, words[listWords(listCap) + PEAK_NODES] ?? 0)
   const asked = !!words[OUT_COUNT]
   if (asked) appendAll(own.asked, copy.marks)
-  if (holdImages && !asked) return
+  if ((holdImages && !asked) || copy.ranks !== own.ranks) return
   own.cut = landedCut(mapped, words, listCap, own.scratches[own.turn], own.lists)
   own.turn ^= 1
   own.at = copy.frame
@@ -169,6 +175,7 @@ export function descentRequests(label: string, holdImages = 0) {
         copy = own.spare
       copy.listCap = listCap
       copy.frame = frame
+      copy.ranks = own.ranks
       const staging = own.ring.take(copy, bytes)
       if (!staging) return void appendAll(own.asked, marks)
       copyRanks(copy.marks, marks)
@@ -195,6 +202,14 @@ export function descentRequests(label: string, holdImages = 0) {
     /** That mark where it rose since the last call, and the mark before: the owner's one record, written at each rise and
      *  read by the caller at once (`followPeak`). */
     peakRise: (owner: object) => peakRiseOf(rings.peek(owner)),
+    /** The owner's cut and the copies on their way let go, taken before a compaction of the session's ranks: they name the
+     *  packed ranks before (`../../placement/ranks/rankMap.ts`), and the owner asks for nothing until its next copy lands. */
+    forget(owner: object) {
+      const own = rings.peek(owner)
+      if (!own) return
+      own.cut = undefined
+      own.ranks++
+    },
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
     landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame, holdImages),
     /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the
