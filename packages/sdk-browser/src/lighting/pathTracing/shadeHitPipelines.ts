@@ -8,12 +8,14 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import {
-  censusesTaken,
+  censusGate,
   classIdentity,
   classStands,
   graphClassOf,
+  keepPrograms,
   programTextsOf,
 } from '../../materials/graph/surfaceClasses.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { SHADE_UNIFORM_BYTES } from '../../visibility/shader/request.ts'
 import { pipelineLayoutOf, preparedComputePipeline } from '../deferred/fullscreen.ts'
 import { PT_SHADE_ENTRY, PT_SHADE_PATHS, shadeHitProgram } from './shadeHitWgsl.ts'
@@ -112,18 +114,16 @@ const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean, copies = fa
   }, classIdentity)
   const prune = () => {
     classes.prune(classStands)
-    const live = programTextsOf(classes.keys(), new Set())
-    for (const text of graphModules.keys()) if (!live.has(text)) graphModules.delete(text)
+    keepPrograms(graphModules, programTextsOf(classes.keys(), new Set()))
   }
   return { layouts, weighted, of: classes.of, prune }
 }
 
+type HitShades = ReturnType<typeof hitShadePipelinesMade>
 /** The sets of the shade each device made (`shadePipelinesFor`), by the view's closures and its
- *  hits' copies, and the census they were last pruned at (`censusesTaken`). */
-const madeOn = new WeakMap<
-  GPUDevice,
-  { sets: Map<number, ReturnType<typeof hitShadePipelinesMade>>; pruned: number }
->()
+ *  hits' copies, and the gate they are pruned behind (`censusGate`). */
+const madeOn = new WeakMap<GPUDevice, { sets: Map<number, HitShades>; due: () => boolean }>()
+const noShades = () => ({ sets: new Map<number, HitShades>(), due: censusGate() })
 
 /** The shade's pipelines for a view whose pixels hold several closures or not (`weighted`) — the
  *  shade of a hit then chooses one closure of its material and writes the weight of the choice
@@ -132,11 +132,10 @@ const madeOn = new WeakMap<
  *  `copies`), every other the same program as the plain set's —: four sets, each made once a
  *  device. */
 export function shadePipelinesFor(device: GPUDevice, weighted: boolean, copies: boolean) {
-  let made = madeOn.get(device)
-  if (!made) madeOn.set(device, (made = { sets: new Map(), pruned: censusesTaken() }))
+  const { sets } = entryOf(madeOn, device, noShades)
   const variant = Number(weighted) | (Number(copies) << 1)
-  let set = made.sets.get(variant)
-  if (!set) made.sets.set(variant, (set = hitShadePipelinesMade(device, weighted, copies)))
+  let set = sets.get(variant)
+  if (!set) sets.set(variant, (set = hitShadePipelinesMade(device, weighted, copies)))
   return set
 }
 
@@ -149,7 +148,5 @@ export const hitShadePipelinesOf = (device: GPUDevice) => shadePipelinesFor(devi
  *  was taken since. */
 export function pruneHitShades(device: GPUDevice) {
   const made = madeOn.get(device)
-  if (!made || made.pruned === censusesTaken()) return
-  made.pruned = censusesTaken()
-  for (const set of made.sets.values()) set.prune()
+  if (made?.due()) for (const set of made.sets.values()) set.prune()
 }

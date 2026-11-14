@@ -75,7 +75,7 @@ const deviceOf = (given?: GPUDevice) =>
 function pipelineOf(device: GPUDevice, program: PreviewProgram) {
   const descriptor = { label: 'Trillion3D graph preview', code: program.code }
   const module = device.createShaderModule(descriptor)
-  noteCreated('createShaderModule', descriptor, module)
+  noteCreated(device, 'createShaderModule', descriptor, module)
   return buildComputePipeline(
     device,
     { layout: 'auto', compute: { module, entryPoint: 'previewMain' } },

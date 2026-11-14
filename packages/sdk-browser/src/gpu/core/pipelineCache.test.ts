@@ -2,7 +2,8 @@
 // what it is made of, never compiled twice; one still building is shared; a refused one is asked
 // again; one naming an object no session made is built as asked; one built for owners is let go
 // with the last of them, never while the engine asked it; one made of a module that holds a
-// material's program goes with that module; two texts of one word are two pipelines.
+// material's program goes with that module, and is counted on its device while it lives; two
+// texts of one word are two pipelines.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -17,7 +18,9 @@ import {
   LINGERING,
   LINGER_MS,
   lingerPipelines,
+  noteCreated,
   pipelinesKept,
+  programModulesLive,
   releasePipelines,
 } from './pipelineCache.ts'
 import { GRAPH_VALUES_DECL } from '../../materials/graph/valuesStruct.ts'
@@ -210,4 +213,20 @@ test('two shaders whose texts share one word are two pipelines, never one served
   assert.equal(moduleCode(Reflect.get(second, 'module') as GPUShaderModule), MET[1])
   assert.equal(computePipelines.length, 2)
   assert.equal(await buildComputePipeline(handle, describe(handle, MET[0])), first, 'kept')
+})
+
+// The modules a session's handle makes that hold a material's program are counted on their device
+// while they live (`programModulesLive`): the count an edit's proof reads. A module of the engine's
+// own text is not counted, nor one noted twice — a preview's, made through the handle it was given.
+test("a module that holds a material's program is counted while it lives; the engine's own is not", async () => {
+  const { device } = fakeDevice()
+  const { device: handle } = sessionHandle(device, '@t3d:7')
+  const descriptor = { code: `${GRAPH_VALUES_DECL}{x:f32,}` }
+  const live = [handle.createShaderModule(descriptor)]
+  handle.createShaderModule({ code: 'fn engine()->f32{return 1.0;}' })
+  noteCreated(device, 'createShaderModule', descriptor, live[0])
+  assert.equal(programModulesLive(device), 1)
+  const gone = new WeakRef(live[0])
+  live.length = 0
+  assert.ok(await collectUntil(() => !gone.deref() && programModulesLive(device) === 0, 20, 20))
 })

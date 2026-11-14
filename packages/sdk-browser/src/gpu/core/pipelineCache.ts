@@ -2,6 +2,7 @@ import { textWord } from '../../../../math/src/scalar/textHash.ts'
 import { GRAPH_VALUES_DECL } from '../../materials/graph/valuesStruct.ts'
 import { holdIdle } from '../../frame/scheduling.ts'
 import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
  * THE PIPELINES A DEVICE KEEPS ACROSS THE SESSIONS IT SERVES, by what they are made of, as a
@@ -30,15 +31,18 @@ import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
  * or the session's next set of programs, makes another module, the old one's pipelines then going
  * with it — kept a while for the next ask, a world opened again or a setting switched back finding
  * them made: the oldest go first past `LINGERING`, and all once none was let go for `LINGER_MS`.
- * One the engine asked with no owner, of its own texts alone, is kept for the device's life.
+ * One the engine asked with no owner, of its own texts alone, is kept for the device's life. The
+ * modules that hold a material's program are counted on their device while they live
+ * (`programModulesLive`): what an edit's proof reads, the count flat over edits once the collector
+ * ran where every table that compiles a program lets an edit's go with it.
  *
  * Cost: a hash per object made (its descriptor serialised once) and a key per pipeline built, the
  * texts of a key found compared — the same strings at once, a copy at the cost of reading it once;
  * nothing per frame.
  */
-/** A content noted (`noteCreated`): the word a key names it by, its text, and — a module's, read at
- *  its first ask with no owner — whether it holds a material's program (`holdsProgram`). */
-type Content = { readonly word: string; readonly text: string; program?: boolean }
+/** A content noted (`noteCreated`): the word a key names it by, its text, and whether it is a
+ *  module that holds a material's program (`GRAPH_VALUES_DECL`). */
+type Content = { readonly word: string; readonly text: string; readonly program: boolean }
 
 /** A pipeline a device keeps, under its key in `pipelines`. */
 type Entry = {
@@ -114,14 +118,28 @@ const KIND: Record<keyof typeof MADE, string> = {
   createPipelineLayout: 'p',
 }
 
-/** `made` was made by `name` of `descriptor` through a session's handle: what it is made of is
- *  noted, by its hash and its text, a pipeline naming it keyed by it. Any other creation is not. */
-export function noteCreated(name: string, descriptor: unknown, made: unknown) {
+/** Each device's modules alive that hold a material's program (`noteCreated`), each counted down
+ *  as it is collected. */
+const programModules = new WeakMap<GPUDevice, { live: number }>()
+const modulesCollected = new FinalizationRegistry<{ live: number }>((count) => void count.live--)
+const noModules = () => ({ live: 0 })
+
+/** `made` was made by `name` of `descriptor` on `device` through a session's handle: what it is made
+ *  of is noted once, by its hash and its text, a pipeline naming it keyed by it, and a module that
+ *  holds a material's program counted while it lives (`programModulesLive`). Any other creation is
+ *  not. */
+export function noteCreated(device: GPUDevice, name: string, descriptor: unknown, made: unknown) {
   const read = MADE[name as keyof typeof MADE] as ((d: unknown) => string | undefined) | undefined
-  if (!read || typeof made !== 'object' || made === null || !descriptor) return
+  if (!read || typeof made !== 'object' || made === null || !descriptor || contents.has(made))
+    return
   const text = read(descriptor)
-  if (text !== undefined)
-    contents.set(made, { word: `${KIND[name as keyof typeof MADE]}${textWord(text)}`, text })
+  if (text === undefined) return
+  const program = name === 'createShaderModule' && text.includes(GRAPH_VALUES_DECL)
+  contents.set(made, { word: `${KIND[name as keyof typeof MADE]}${textWord(text)}`, text, program })
+  if (!program) return
+  const count = entryOf(programModules, device, noModules)
+  count.live++
+  modulesCollected.register(made, count)
 }
 
 type Stage = { module: object } | undefined
@@ -164,11 +182,8 @@ export function ownerUntilCollected(held: object) {
   return owner
 }
 
-/** Whether `module` holds a material's program (`GRAPH_VALUES_DECL`), read once. */
-function holdsProgram(module: object) {
-  const content = contents.get(module)
-  return !!content && (content.program ??= content.text.includes(GRAPH_VALUES_DECL))
-}
+/** Whether `module` holds a material's program (`GRAPH_VALUES_DECL`), read as it was noted. */
+const holdsProgram = (module: object) => contents.get(module)?.program === true
 
 const NO_OWNERS: readonly object[] = []
 
@@ -248,6 +263,10 @@ export function pipelinesKept(device: GPUDevice) {
     held: pipelines.filter((entry) => entry.owners > 0 || entry.pinned).length,
   }
 }
+
+/** How many modules that hold a material's program `device` has alive (`noteCreated`).
+ *  @internal */
+export const programModulesLive = (device: GPUDevice) => programModules.get(device)?.live ?? 0
 
 /** `entry` out of its device's pipelines, its texts with it, unless it is held again. */
 function drop(entry: Entry) {

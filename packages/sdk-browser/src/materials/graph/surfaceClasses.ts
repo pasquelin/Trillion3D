@@ -191,9 +191,16 @@ const readsCopy = (made: GraphClass | undefined) => made?.program.compiled.uses.
  *  released is taken by another class; the key itself for one of the features. */
 export const classIdentity = (key: number): unknown => graphClassOf(key) ?? key
 
-/** How many censuses were taken: a set of class pipelines is pruned again once it moved
- *  (`classStands`). */
-export const censusesTaken = () => census
+/** The gate a set of class pipelines is pruned behind (`classStands`): open at its first ask, then
+ *  once again for each census taken since it last opened — nothing walked while none was. */
+export function censusGate() {
+  let opened: number | undefined
+  return () => {
+    if (opened === census) return false
+    opened = census
+    return true
+  }
+}
 
 /** Whether the class of `key` was let go: released `LET_GO` censuses ago or more, none wearing it
  *  since; never one of the features. */
@@ -216,6 +223,12 @@ export function programTextsOf(keys: Iterable<number>, into: Set<string>) {
     if (graph) into.add(graph.program.compiled.key)
   }
   return into
+}
+
+/** What `byText` holds by a program's text that `live` does not name (`programTextsOf`) let go: the
+ *  modules of the programs no class of a set reads any more. */
+export function keepPrograms(byText: Map<string, unknown>, live: ReadonlySet<string>) {
+  for (const text of byText.keys()) if (!live.has(text)) byText.delete(text)
 }
 
 /** The keys each wearer — a session, by its visibility state — wore at its last census. */

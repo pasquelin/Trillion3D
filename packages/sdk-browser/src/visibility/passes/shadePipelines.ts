@@ -16,9 +16,11 @@ import { shadeWpo } from '../shader/wpoSets.ts'
 import { wpoKey } from '../../materials/graph/wpoProgram.ts'
 import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRasters.ts'
 import {
+  censusGate,
   classIdentity,
   classStands,
   graphClassOf,
+  keepPrograms,
   programTextsOf,
   type GraphClass,
 } from '../../materials/graph/surfaceClasses.ts'
@@ -38,7 +40,8 @@ export type ShadeClasses = {
   /** The classes made so far: those of the census, and those asked since. */
   keys(): Iterable<number>
   /** Lets go of the pipelines of the graphs' classes let go, or whose key another class took
-   *  (`classStands`). */
+   *  (`classStands`), in every set its maker made (`classSetsOf`): once a census was taken since
+   *  their last prune (`censusGate`), nothing walked meanwhile. */
   prune(): void
   /** The same classes writing the layer, made once — itself when it writes it: what a scene whose
    *  surface came to emit or occlude switches to once they are compiled
@@ -125,9 +128,7 @@ function classModules(
           })),
     }),
     /** Lets go of the modules of the programs `live` does not name (their text's key). */
-    keep(live: ReadonlySet<string>) {
-      for (const key of graphModules.keys()) if (!live.has(key)) graphModules.delete(key)
-    },
+    keep: (live: ReadonlySet<string>) => keepPrograms(graphModules, live),
   }
 }
 
@@ -187,9 +188,12 @@ function classSetsOf(
   modules: ReturnType<typeof classModules>,
 ) {
   const shadeDescriptor = shadeDescriptorOf(layout, variant, feedback, modules)
-  const made: ClassSets[] = []
-  /** Every set made, each once, whichever of them is asked: its twins, the capture's among them. */
+  const made: ClassSets[] = [],
+    due = censusGate()
+  /** Every set made, each once, whichever of them is asked — its twins, the capture's among them —,
+   *  once a census was taken since the last prune. */
   const prune = () => {
+    if (!due()) return
     for (const { set, displaced } of made) {
       set.prune(classStands)
       displaced.prune(classStands)
