@@ -67,7 +67,7 @@ test('a cut in a helper whose caller goes on after the call is refused: it would
     [
       sources.occlusion.code,
       ' let sinNormal=sin(angle);\n',
-      'SpSlice(vec2f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0))',
+      'SpSlice(vec2f(0.0),vec3f(0.0),vec3f(0.0))',
     ],
   ] as const
   for (const [code, after, value] of helpers) {

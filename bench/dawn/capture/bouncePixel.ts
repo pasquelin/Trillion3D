@@ -5,9 +5,8 @@
 // again over the image's own groups, as `vanPick.ts` does) — and what the temporal pass kept: the frames
 // word this image and the last, the light's short memory, the fresh light with its moving share and
 // noise, the light kept, the four probes' own history over their texels, and the occlusion — this
-// image's search with its occluders' motion, the history's own and what the lighting reads
-// (`bounceHistory`, over the view's textures). `bouncePixelReport.ts` says which gate cut the history
-// and by how much.
+// image's search, the history's own and what the lighting reads (`bounceHistory`, over the view's
+// textures). `bouncePixelReport.ts` says which gate cut the history and by how much.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
 import { BOUNCE_AT as A, BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
@@ -57,9 +56,9 @@ fn bounceF(i:u32,v:f32){bounceOut[i]=bitcast<u32>(v);}
 /** The entry `bounceHistory`, a program of its own: at the render pixel, the frames words this image and the last, the short memory of
  *  both, the fresh texel of the cell, the light kept; and over the texels of the four probes the pick left (read from its words), how many
  *  hold more than one image, the images' sum, the fewest and the most — the setting's count where its flag is on, else the moving
- *  probes' (the low three bits). And the occlusion (`bent` where the level keeps its bent normal, a word, else half floats): this image's
- *  search at the pixel's texel of it (the two textures' sizes give the reduction), its four words, and the history's occlusion word the
- *  lighting reads and the other turn's (the temporal pass's own, where the young history's filter set the pixel's words aside). */
+ *  probes' (the low three bits). And the occlusion (`bent` where the level keeps its bent normal, a word, else a float): this image's
+ *  search at the pixel's texel of it (the two textures' sizes give the reduction), and the history's occlusion word the lighting reads and
+ *  the other turn's (the temporal pass's own, where the young history's filter set the pixel's words aside). */
 const historyWgsl = (bent: boolean) => `struct BounceAt{pixel:vec4u,cell:vec4u}
 @group(0) @binding(0) var<uniform> bounceAt:BounceAt;
 @group(0) @binding(1) var<storage,read_write> bounceOut:array<u32>;
@@ -83,7 +82,7 @@ const historyWgsl = (bent: boolean) => `struct BounceAt{pixel:vec4u,cell:vec4u}
  bounceOut[${A.kept}]=textureLoad(historyNow,p,0).x;
  let reduced=textureDimensions(occlusionNow);
  let searched=textureLoad(occlusionNow,vec2i(min(vec2u(p)*reduced/textureDimensions(historyNow),reduced-vec2u(1u))),0);
- for(var k=0u;k<4u;k++){bounceOut[${A.occlusion}u+k]=${bent ? 'searched[k]' : 'bitcast<u32>(searched[k])'};}
+ bounceOut[${A.occlusion}]=${bent ? 'searched.r' : 'bitcast<u32>(searched.r)'};
  bounceOut[${A.occlusionNow}]=textureLoad(historyNow,p,0).w;
  bounceOut[${A.occlusionOwn}]=textureLoad(historyLast,p,0).w;
  bounceOut[${A.bent}]=${bent ? '1u' : '0u'};
@@ -241,8 +240,7 @@ function readBounce(
     await staging.mapAsync(GPUMapMode.READ)
     const words = new Uint32Array(staging.getMappedRange().slice(0))
     for (const buffer of buffers) buffer.destroy()
-    const image = [g.width, g.height]
-    return { words, error: error ? error.message.slice(0, 400) : null, pixel, cell, canvas, image }
+    return { words, error: error ? error.message.slice(0, 400) : null, pixel, cell, canvas }
   })()
 }
 

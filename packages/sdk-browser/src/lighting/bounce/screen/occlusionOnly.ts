@@ -5,9 +5,9 @@ import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { createScreenProbeParams } from './params.ts'
 import {
+  SCREEN_PROBE_FORMATS as F,
   SCREEN_PROBE_PARAMS_BYTES,
   geometryOfTile,
-  occlusionFormat,
   type ScreenProbeGeometry,
 } from './screenProbeLayout.ts'
 
@@ -87,8 +87,7 @@ export function ensureFieldOcclusion(
       ceilDiv(size[0], settings.occlusionDownsample),
       ceilDiv(size[1], settings.occlusionDownsample),
     ],
-    // The field blends no occlusion in time: the occlusion alone, no motion of its occluders beside it.
-    format: occlusionFormat(settings.bentNormal, false),
+    format: settings.bentNormal ? F.bentOcclusion : F.occlusion,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
   const run: FieldOcclusion = {

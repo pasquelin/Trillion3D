@@ -362,8 +362,7 @@ function fieldOcclusionKernel(
   kernels: Map<string, KernelEntry>,
   askedBy: (device: GPUDevice) => Asker,
 ) {
-  // The field's occlusion is blended in no time: its texture holds no motion of its occluders (`ensureFieldOcclusion`).
-  const source = occlusionSource({ ...shape, occlusion: { ...shape.occlusion, moving: false } })
+  const source = occlusionSource(shape)
   const key = `occlusion|${source.key}`
   if (!kernels.has(key)) startKernels(device, kernels, [['occlusion', source]], askedBy(device))
   const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined

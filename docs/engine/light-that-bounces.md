@@ -198,15 +198,6 @@ history, the young history's filter's words laid over it where the temporal pass
   moved the history cuts the occlusion's count past a dead zone of the box's deviation and a step of
   the word, which a still view's noise stays under; where a mover stands over or beside the pixel
   (the fast update at its most: a tenth of its probes' rays on moving surfaces) past the step alone.
-- The darkness a moving occluder casts moves with it, not with the surface it falls on (a van's flank
-  over the still road). The probes' occlusion pass keeps, beside the occlusion, the own motion of the
-  samples that set its horizons, each side weighed by the sky it shut (`spOccludersOf`; a second word
-  beside the bent normal, `rg32uint`, or two half floats beside the amount, `rgba16float`); the
-  temporal pass reads the occlusion's history at the point of the pixel's plane that motion, less
-  the surface's own, names, with that history's own count (`spOccluderPast`, `spShadeOf`). Read
-  where the road stood, the darkness was where the van had been: every box near what moves cut the
-  count and showed one image's three-step search, grain round every moving car, and held the
-  darkness behind it. The irradiance field's occlusion, blended in no time, keeps the amount alone.
   With the whole zone the darkness a wheel left on the still road under a moving body, up to twice
   the deviation off, was held at the box's edge with all its images: a wheel-shaped patch behind
   each wheel until the car had passed. Taken to the box's mean instead and counted as its 4 images,
