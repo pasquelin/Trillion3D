@@ -88,10 +88,6 @@ const held = (runtime: SessionRuntime, captures: Captures) =>
  *  (`SessionState.drawing`). */
 const lives = (runtime: SessionRuntime) => !runtime.state.drawing
 
-/** The answer of a frame that drew nothing — a capture's, one lived without its image —, made once:
- *  it waits for no device, and a frame lived at every display frame makes no promise of its own. */
-const DREW_NOTHING = Promise.resolve(false)
-
 /** One frame of the loop: the host's prologue, the draw, the host's epilogue. Drawn whether or not
  *  the host listens: `onFrame?.(render())` would skip the render itself. */
 function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
@@ -143,8 +139,9 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
     skip: () => !held(runtime, captures) && !lives(runtime) && runtime.engine.skipsFrame(),
     // A tick that put a paced image on the canvas: the frame drawn after the browser shows it.
     apart: () => !lives(runtime) && runtime.engine.drawsApart(),
-    // A frame that drew nothing — a capture's, one lived without its image — waits for no device.
-    pending: () => (captures.count || lives(runtime) ? DREW_NOTHING : runtime.pendingFrame()),
+    // A frame that drew nothing — a capture's, one lived without its image — waits for no device:
+    // no feedback, answered in its turn, a frame lived at every display frame making nothing.
+    pending: () => (captures.count || lives(runtime) ? undefined : runtime.pendingFrame()),
     error: fail,
     whole,
     view,

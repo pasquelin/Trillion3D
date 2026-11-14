@@ -51,7 +51,9 @@ type SchedulerInputs = {
   request: (callback: FrameRequestCallback) => number
   cancel: (id: number) => void
   render: () => void
-  pending: () => Promise<unknown>
+  /** The drawn frame's feedback; none for a frame that waits on no device — a capture's, one lived
+   *  without its image —, answered in its turn without a promise. */
+  pending: () => Promise<unknown> | undefined
   error: (error: unknown) => void
   /** A feedback answered: the frame it was asked by drew whole. */
   whole?: () => void
@@ -70,10 +72,12 @@ type SchedulerInputs = {
  *
  * A drawn frame asks its feedback (`pending`) as it is submitted when a readback slot is free
  * (`FRAMES_IN_FLIGHT`), so the feedback answers for that frame's GPU work alone; a frame with no
- * slot free draws and asks none. The feedbacks never gate the next draw: they are consumed one after
- * the other in the order they were asked, each once, whatever order they settle in. A frame that
- * throws, or a feedback that fails, is said (`error`) and the loop goes on: the next tick draws
- * again, as a native engine's loop survives one frame's failure — what failed once may not again.
+ * slot free draws and asks none; one that waits on no device (`pending` none) is answered in its
+ * turn, at once behind none, and makes nothing. The feedbacks never gate the next draw: they are
+ * consumed one after the other in the order they were asked, each once, whatever order they settle
+ * in. A frame that throws, or a feedback that fails, is said (`error`) and the loop goes on: the
+ * next tick draws again, as a native engine's loop survives one frame's failure — what failed once
+ * may not again.
  *
  * One rule paces the ticks themselves: a tick `skip` leaves out — the device still running the
  * images it may hold in flight, or the host's frame cap (`../cadence.ts`) — is no frame: nothing is drawn or asked, and the next tick is asked in
@@ -133,27 +137,54 @@ export function createExplorerFrameScheduler(inputs: SchedulerInputs) {
   }
 }
 
+/** A feedback asked, in its slot of the queue: whether it settled, and how — `failure` once it
+ *  failed. */
+type Asked = { settled: boolean; failed: boolean; failure: unknown }
+
 /** The feedbacks of the frames drawn (`pending`), asked while fewer than `FRAMES_IN_FLIGHT` are, and
- *  consumed in the order they were asked, each once, a failure `told` in turn. */
+ *  consumed in the order they were asked, each once, a failure `told` in turn. Each slot of the
+ *  ring holds its own settling callbacks, made once: a feedback asked hands them to its answer, which
+ *  is handled at once — a failure said in turn too —, and a frame that waits on no device settles
+ *  its slot in place, nothing made. */
 function feedbackQueue(inputs: SchedulerInputs, told: (error: unknown) => void) {
-  let inFlight = 0,
-    consumed: Promise<void> = Promise.resolve()
-  const answered = () => {
-    inFlight--
-    inputs.whole?.()
+  let first = 0,
+    count = 0
+  /** The oldest feedbacks settled consumed, up to the first that is not. */
+  const consume = () => {
+    while (count) {
+      const own = slots[first].own
+      if (!own.settled) return
+      const { failed, failure } = own
+      own.settled = own.failed = false
+      own.failure = undefined
+      first = (first + 1) % FRAMES_IN_FLIGHT
+      count--
+      if (failed) told(failure)
+      else inputs.whole?.()
+    }
   }
-  const failed = (error: unknown) => {
-    inFlight--
-    told(error)
-  }
+  const slots = Array.from({ length: FRAMES_IN_FLIGHT }, () => {
+    const own: Asked = { settled: false, failed: false, failure: undefined }
+    const settle = (failed: boolean, failure: unknown) => {
+      own.settled = true
+      own.failed = failed
+      own.failure = failure
+      consume()
+    }
+    return {
+      own,
+      answered: () => settle(false, undefined),
+      failed: (error: unknown) => settle(true, error),
+    }
+  })
   return {
     ask() {
-      if (inFlight >= FRAMES_IN_FLIGHT) return
-      inFlight++
+      if (count >= FRAMES_IN_FLIGHT) return
+      // Asked before its slot is taken: a `pending` that throws takes none.
       const answer = inputs.pending()
-      // Handled now, consumed behind the feedbacks asked before it: a failure is said in turn too.
-      answer.catch(() => {})
-      consumed = consumed.then(() => answer.then(answered, failed))
+      const slot = slots[(first + count++) % FRAMES_IN_FLIGHT]
+      if (answer) answer.then(slot.answered, slot.failed)
+      else slot.answered()
     },
   }
 }
