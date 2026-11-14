@@ -1,5 +1,4 @@
-import { clamp, lerp } from '../../../../../math/src/scalar/reals.ts'
-import { accumulatedScale } from '../../../../../sdk-core/src/contracts/sunCascades.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
 import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
 
@@ -65,11 +64,28 @@ export function shadowFadeout(
   fieldReach: number,
   into: [near: number, far: number] = [0, 0],
 ): [near: number, far: number] {
-  const far = Math.max(cascadeCount(sun, view) > 0 ? cascadeDistance(sun, view) : 0, fieldReach)
-  const fraction = clamp(
-    sun.fadeoutFraction ?? LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
-    0,
+  fadeReach.reach = fieldReach
+  return shadowFadeoutOf(sun, view, fadeReach, into)
+}
+
+/** The reach `shadowFadeout` hands on, written at each call. */
+const fadeReach = { reach: 0 }
+
+/** `shadowFadeout` of the distance-field reach `field.reach` holds: handed the record, no reach, the cascades' distance (`cascadeDistance`'s
+ *  rule: there are cascades, so the view allows some) and the clamp worked here — a number handed to or back from a call the optimiser
+ *  leaves in place is boxed. */
+export function shadowFadeoutOf(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  field: { readonly reach: number },
+  into: [near: number, far: number],
+): [near: number, far: number] {
+  const cascades =
+    cascadeCount(sun, view) > 0 ? sun.distance * Math.min(2, Math.max(0, view.distanceScale)) : 0
+  const far = Math.max(cascades, field.reach)
+  const fraction = Math.min(
     1,
+    Math.max(0, sun.fadeoutFraction ?? LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default),
   )
   into[0] = far * (1 - fraction)
   into[1] = far
@@ -83,14 +99,44 @@ export const cascadeDistance = (sun: SunCascadeSettings, view: ViewCascadeSettin
 /** How many cascades the sun is drawn in: its own count held to the view's, none where the distance is 0. A 32-bit integer, handed
  *  back as one: a count worked as a double would be boxed where the call is left in place. */
 export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
-  cascadeDistance(sun, view) > 0
-    ? clamp(Math.trunc(sun.cascades) || 0, 0, Math.trunc(view.maxCascades)) | 0
+  // `cascadeDistance(sun, view) > 0` and the clamp, worked here: a distance handed back from a call left in place is boxed.
+  view.maxCascades > 0 && sun.distance * Math.min(2, Math.max(0, view.distanceScale)) > 0
+    ? Math.min(Math.trunc(view.maxCascades), Math.max(0, Math.trunc(sun.cascades) || 0)) | 0
     : 0
 
-/** Where split `index` lies: 0 is the view's near plane, `count` the end of the last cascade. */
-function splitDistance(sun: SunCascadeSettings, view: ViewCascadeSettings, index: number) {
-  const far = cascadeDistance(sun, view)
-  return lerp(view.near, far, accumulatedScale(sun.exponent, index, cascadeCount(sun, view)))
+/** The splits a cascade's range reads (`cascadeRange`): those of `index - 1`, `index` and `index + 1`, written by `writeSplits`. */
+const splits = new Float64Array(3)
+
+/**
+ * Where splits `index - 1`, `index` and `index + 1` of the `count` cascades lie, into `splits`: 0 is the view's near plane, `count` the end of
+ * the last cascade, a split the near plane carried toward the cascades' distance (`cascadeDistance`) by the share of the cascades' sizes before
+ * it (`accumulatedScale`'s rule: each `exponent` times the one before; none before the first). Worked in this one loop, the three at once:
+ * a distance or a share handed back from a call the optimiser leaves in place is boxed.
+ */
+function writeSplits(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  index: number,
+  count: number,
+) {
+  const distance = !(view.maxCascades > 0)
+    ? 0
+    : sun.distance * Math.min(2, Math.max(0, view.distanceScale))
+  let size = 1
+  let total = 0
+  let beforePrevious = 0
+  let beforeAt = 0
+  let beforeNext = 0
+  for (let k = 0; k < count; k++, size *= sun.exponent) {
+    if (k < index - 1) beforePrevious += size
+    if (k < index) beforeAt += size
+    if (k < index + 1) beforeNext += size
+    total += size
+  }
+  const near = view.near
+  splits[0] = near + (distance - near) * (index - 1 <= 0 ? 0 : beforePrevious / total)
+  splits[1] = near + (distance - near) * (index <= 0 ? 0 : beforeAt / total)
+  splits[2] = near + (distance - near) * (index + 1 <= 0 ? 0 : beforeNext / total)
 }
 
 /** One cascade: the depth range it covers, with the fade into the next added at its far end, and the plane that fade begins at. */
@@ -123,18 +169,16 @@ export function cascadeRange(
   into: Written<CascadeRange> = createCascadeRange(),
 ): CascadeRange {
   const count = cascadeCount(sun, view)
-  const transition = sun.transitionFraction * clamp(view.transitionScale, 0, 2)
-  const near = splitDistance(sun, view, index)
-  let far = splitDistance(sun, view, index + 1)
+  const transition = sun.transitionFraction * Math.min(2, Math.max(0, view.transitionScale))
+  writeSplits(sun, view, index, count)
+  const near = splits[1]!
+  let far = splits[2]!
   let fadePlane = far
   const fadeLength = (far - near) * transition
   if (index < count - 1) far += fadeLength
   // The last cascade fades to nothing: its fade plane moves in, its range does not grow.
   else fadePlane -= fadeLength
-  const before =
-    index >= 1
-      ? (splitDistance(sun, view, index) - splitDistance(sun, view, index - 1)) * transition
-      : 0
+  const before = index >= 1 ? (splits[1]! - splits[0]!) * transition : 0
   into.near = near
   into.far = far
   into.fadePlane = fadePlane
@@ -183,7 +227,10 @@ export function cascadeSphereIn(
   const length = far - near
   const farDiagonal = (tanX * far) ** 2 + (tanY * far) ** 2
   const nearDiagonal = (tanX * near) ** 2 + (tanY * near) ** 2
-  const depth = clamp(far - ((nearDiagonal - farDiagonal) / (2 * length) + length * 0.5), near, far)
+  const depth = Math.min(
+    far,
+    Math.max(near, far - ((nearDiagonal - farDiagonal) / (2 * length) + length * 0.5)),
+  )
   const reach = Math.max(farDiagonal + (far - depth) ** 2, nearDiagonal + (depth - near) ** 2)
   into.depth = depth
   into.radius = Math.max(Math.sqrt(reach), 1)

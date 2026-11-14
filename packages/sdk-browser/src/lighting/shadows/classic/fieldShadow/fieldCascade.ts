@@ -1,9 +1,7 @@
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import {
   cascadeCount,
-  cascadeDistance,
   cascadeRange,
-  cascadeSphere,
+  cascadeSphereIn,
   createCascadeRange,
   type SunCascadeSettings,
   type ViewCascadeSettings,
@@ -52,8 +50,10 @@ export const createFieldCascade = (): Written<FieldCascade> => ({
   radius: 0,
 })
 
-/** The last shadow-mapped cascade's range and the slice's sphere, worked in place. */
+/** The last shadow-mapped cascade's range, the slice's range, the view's tangents and the slice's sphere, worked in place. */
 const last = createCascadeRange()
+const slice = { near: 0, far: 0 }
+const sliceTan = { tanX: 0, tanY: 0 }
 const sphere = { depth: 0, radius: 0 }
 
 /** The cascade of the sun, written into `into`, or none where its reach does not pass the end of the shadow-mapped cascades (or there are none and the reach is 0). */
@@ -62,16 +62,22 @@ export function fieldCascade(
   into: Written<FieldCascade> = createFieldCascade(),
 ): FieldCascade | undefined {
   const count = cascadeCount(sun, view)
-  const near = count > 0 ? cascadeDistance(sun, view) : view.near
+  // The cascades' distance where there are cascades (`cascadeDistance`'s rule: they are, so the view allows some) and the clamps, worked
+  // here: a distance handed back from a call the optimiser leaves in place is boxed.
+  const near = count > 0 ? sun.distance * Math.min(2, Math.max(0, view.distanceScale)) : view.near
   if (!(count > 0 ? reach > near : reach > 0)) return undefined
-  const transition = sun.transitionFraction * clamp(view.transitionScale, 0, 2)
-  const fadeLength = (reach - near) * transition * clamp(farTransitionScale, 0, 1)
+  const transition = sun.transitionFraction * Math.min(2, Math.max(0, view.transitionScale))
+  const fadeLength = (reach - near) * transition * Math.min(1, Math.max(0, farTransitionScale))
   let nearFadeLength = 0
   if (count > 0) {
     cascadeRange(sun, view, count - 1, last)
     nearFadeLength = (last.far - last.near) * transition
   }
-  cascadeSphere(near, reach, tan[0], tan[1], sphere)
+  slice.near = near
+  slice.far = reach
+  sliceTan.tanX = tan[0]
+  sliceTan.tanY = tan[1]
+  cascadeSphereIn(slice, sliceTan, sphere)
   into.near = near
   into.far = reach
   into.fadePlane = reach - fadeLength

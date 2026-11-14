@@ -76,10 +76,23 @@ type FieldReachSettings =
 export const fieldReachOf = (
   sun: SunCascadeSettings,
   shadows: Pick<ShadowValues, FieldReachSettings>,
-) =>
-  shadows.distanceFieldShadowing && shadows.distanceFieldShadowQuality > 0
-    ? (sun.fieldDistance ?? 0) * shadows.distanceFieldDistanceScale
-    : 0
+) => (writeFieldReach(sun, shadows, reached), reached.reach)
+
+/** The reach `fieldReachOf` hands back, written at each call. */
+const reached = { reach: 0 }
+
+/** `fieldReachOf` written into `into.reach`: a frame that reads it into its own record hands no reach back from a call, which would be
+ *  boxed where the optimiser leaves the call in place. */
+export function writeFieldReach(
+  sun: SunCascadeSettings,
+  shadows: Pick<ShadowValues, FieldReachSettings>,
+  into: { reach: number },
+) {
+  into.reach =
+    shadows.distanceFieldShadowing && shadows.distanceFieldShadowQuality > 0
+      ? (sun.fieldDistance ?? 0) * shadows.distanceFieldDistanceScale
+      : 0
+}
 
 /** The cascade settings the view reads: its distance scale, the most cascades, the transition scale, and its near plane in centimetres. */
 export function viewCascadesOf(
