@@ -93,9 +93,8 @@ export function engineWorld(
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   const notices = createWorldNotices()
   // A frame drew an image when its camera's cut ran: the mock device recorded one since the frame
-  // before (`FakeImage`). One that ran none — its hold kept it, or the cut's tables were being made
-  // again (`../../frame/render/gpuCut.ts`, `cutFrame`) — drew none: the display shows the image
-  // before it, whatever rows the frame wrote.
+  // before (`FakeImage`). One that ran none — its hold kept it (`../../frame/loop/hold.ts`) — drew
+  // none: the display shows the image before it, whatever rows the frame wrote.
   let images = gpu.images.length
   const frame = () => {
     const imaged = gpu.images.length > images

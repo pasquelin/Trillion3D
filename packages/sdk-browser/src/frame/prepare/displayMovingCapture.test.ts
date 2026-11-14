@@ -24,7 +24,7 @@ test('a capture never reads an image kept at another size: it draws the exact on
 
 test('a capture of targets made at another size whose frame was dropped — no image of their size submitted, no display kept — draws the image first and reads it', async (t) => {
   const { rt, frame, shown, draw } = await moving(t)
-  // The frame that makes them has its cut held (its tables made again): it draws nothing.
+  // The frame that makes them has its cut held (its selection released): it draws nothing.
   const held = t.mock.method(rt.run.gpuSelection!, 'dispatch', () => undefined)
   await within(frame(40, 32), 'the frame at the new size')
   held.mock.restore()

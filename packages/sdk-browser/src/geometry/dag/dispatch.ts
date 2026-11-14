@@ -10,7 +10,7 @@ import { encodeDagKernels, encodeDagPost } from './encode.ts'
 import { twoPassOf } from './shader/occlusionWgsl.ts'
 import type { CutPyramid } from './occlusion.ts'
 import { DAG_READBACK_SLOTS } from './layout.ts'
-import { tablesHeld } from './queueGrowth.ts'
+import { growthAsked, tablesRemade } from './queueGrowth.ts'
 import { writeCutView } from './viewFilterRegion.ts'
 import { MAIN_VIEW, holdOwner, noteCut } from './owner/cutOwner.ts'
 import type { DagRuntimeState } from './runtime/runtimeState.ts'
@@ -58,15 +58,15 @@ export function createDagDispatch(resources: DagResources, state: DagRuntimeStat
 }
 
 /** The main view's dispatch: it cuts, and copies the readback the host has not had yet when the
- *  ring has room. A cut stands for its own image alone: the visible clusters it leaves are the
- *  ones its raster draws. */
+ *  ring has room — none while its tables are made again (`tablesRemade`). A cut stands for its own
+ *  image alone: the visible clusters it leaves are the ones its raster draws. */
 function dispatchMain(cut: MainCut, next: SelectionUniforms, shared?: GPUCommandEncoder) {
   const { resources, state } = cut
   // Bound for this dispatch alone: an image whose target was made again binds the new one.
   const pyramid = cut.pyramid
   cut.pyramid = undefined
-  if (tablesHeld(resources, state)) return undefined
-  const needsReadback = !readFor(state, next),
+  if (state.disposed || state.dead) return undefined
+  const needsReadback = !tablesRemade(resources, state) && !readFor(state, next),
     room = needsReadback && resources.readbacks.available()
   // One copy of the uniforms a dispatch, shared by all that keeps them: none is written after.
   const snap = copySelectionUniforms(next)
@@ -99,12 +99,14 @@ function encodeMainPost(cut: MainCut, encoder: GPUCommandEncoder, pyramid: CutPy
 
 /** The main cut's lists, still in `out` and copied by no readback, copied into `encoder` before a
  *  view aside cuts on `out` (`aside.ts`): its readback then needs no cut again. None owed, the
- *  residency or the poses moved since, or no buffer free: nothing. */
+ *  residency or the poses moved since, the tables made again (`tablesRemade`), or no buffer free:
+ *  nothing. */
 function copyOwed(cut: MainCut, encoder: GPUCommandEncoder): SelectionSubmission | undefined {
   const { resources, state } = cut,
     { owner } = resources,
     main = owner.cuts[MAIN_VIEW - 1]
   if (!main || state.owed < 0 || state.owed !== main.serial) return undefined
+  if (state.growing || growthAsked(resources, state)) return undefined
   if (owner.outOwner !== MAIN_VIEW || main.residency !== state.residencyRevision) return undefined
   if (main.world !== state.worldRevision) return undefined
   const copy = takeCopy(cut, main.uniforms, state.owed)

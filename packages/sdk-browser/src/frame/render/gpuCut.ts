@@ -206,7 +206,7 @@ function cutFrame(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCamer
     dropFailedView(rt)
     return false
   }
-  // A cut that did not run (its tables are being made again) draws nothing: the view keeps the image it has.
+  // A cut that did not run (its selection released or dead) draws nothing: the view keeps the image it has.
   if (!cut) abandonFrameEncoder(rt)
   return cut
 }
