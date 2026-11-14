@@ -1,8 +1,12 @@
 // A page whose visibility and leaving a test drives (`pageLeave.ts`): its document and window
-// stand in the globals a world reads them from, given back once the test ended.
+// stand in the globals a world reads them from, given back once the test ended. Its document names
+// its address, as a page's does: a world's session opens on it (`source.ts`, `baseURI`).
 /** A page whose visibility and leaving the test drives, its globals given back after `t`. */
 export function fakePage(t: { after(fn: () => void): void }) {
-  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  const doc = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+    baseURI: 'http://localhost/',
+  })
   const win = new EventTarget()
   const g = globalThis as unknown as Record<string, unknown>
   const names = ['document', 'addEventListener', 'removeEventListener'] as const
