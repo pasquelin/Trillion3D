@@ -53,6 +53,7 @@ fn bushes(cover: &SourceCover) -> Vec<Instance<'_>> {
                 mesh: 0,
                 track: None,
                 fallback: None,
+                follow: None,
             }
         })
         .collect()
