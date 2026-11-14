@@ -35,6 +35,7 @@ import {
 import { FIELD_SHADOW_BINDINGS as B } from './fieldShadowWgsl.ts'
 import type { FieldWaterSource, ForwardFieldSun } from './fieldShadowWater.ts'
 import { viewKey } from '../../../../frame/backend/state/viewKey.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 export const FIELD_SHADOW_LABEL = 'Trillion3D sun distance-field cascade'
 /** The bounds of the sun's full angle, in degrees, held to before the tangent the cone widens by. */
@@ -372,13 +373,13 @@ const viewCascades: Written<ViewCascadeSettings> = {
   near: 0,
 }
 const sunCascades = createSunCascades()
-const cascadeInput: Written<FieldCascadeInput> = {
+const cascadeInput: Written<FieldCascadeInput> = frameRecord({
   sun: sunCascades,
   view: viewCascades,
   reach: 0,
   farTransitionScale: 0,
   tan: [0, 0],
-}
+})
 const fadeout: [number, number] = [0, 0]
 const direction = new Float64Array(3)
 

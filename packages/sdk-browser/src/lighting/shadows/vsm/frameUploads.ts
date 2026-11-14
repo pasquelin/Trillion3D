@@ -16,6 +16,7 @@ import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { uniqueSortedInPlace } from '../../../../../math/src/scalar/integers.ts'
 import { VSM_NEXT_MAP_BYTES, type VsmMapIds } from './mapIds.ts'
 import type { VsmFrameState } from './frameState.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The marking pass's input: every cache entry's projection data at its id, where it changed alone
  *  (`writeChanged`): a still view and still lights send nothing. */
@@ -51,7 +52,7 @@ export function uploadProjectionData(state: VsmFrameState, ids: VsmMapIds) {
  *  views from the first to each count, made once per count: a still view's count stays, and a view
  *  made at each frame is an object made at each frame. */
 let touchedIds = new Int32Array(64)
-let touchedViews: Int32Array[] = []
+const touchedViews: Int32Array[] = frameRecord([])
 const touchedTo = (count: number) => (touchedViews[count] ??= touchedIds.subarray(0, count))
 
 /** The page address update: the next-map data by previous id. The image drops the last frame's
@@ -65,7 +66,7 @@ export function uploadNextMaps(state: VsmFrameState, ids: VsmMapIds) {
     taken = ids.nextMapIdCount
   if (touchedIds.length < dropped + taken) {
     touchedIds = new Int32Array(2 * (dropped + taken))
-    touchedViews = []
+    touchedViews.length = 0
   }
   for (let j = 0; j < dropped; j++) {
     u.fill(0, held[j] * 4, held[j] * 4 + 4)

@@ -254,7 +254,7 @@ type ClassicSlot = {
   readonly own: Written<SunCascadeSettings>
 }
 /** The slots made so far, each kept once made: a frame of fewer suns leaves the rest for the next of more. */
-const classicSlots: ClassicSlot[] = []
+const classicSlots: ClassicSlot[] = frameRecord([])
 const classicSuns: ClassicSun[] = []
 const classicScratch = {
   suns: classicSuns,

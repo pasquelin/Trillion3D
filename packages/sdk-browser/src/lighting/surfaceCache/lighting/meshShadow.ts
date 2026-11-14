@@ -35,6 +35,7 @@ import { dfshPrograms, dfshProgramsReady } from '../../distanceField/shadow/pipe
 import { ensureDfshView, type DfshShape } from '../../distanceField/shadow/view.ts'
 import { viewResources } from '../../distanceField/viewResources.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE MESHES' FIELDS THE SUNS' SHADOW ON THE CARDS IS TRACED THROUGH (`fieldShadowMesh`, `fieldShadowWgsl.ts`), listed before the lighting.
@@ -286,11 +287,11 @@ type SunView = NonNullable<ReturnType<typeof ensureDfshView>>
 const sizes = { entries: 0, tilesPerSun: 0 }
 
 /** What a sun's parameters are written from (`writeDfshParams`), and the scene they name, written again for each sun. */
-const sunInput: Parameters<typeof writeDfshParams>[3] = {
+const sunInput: Parameters<typeof writeDfshParams>[3] = frameRecord({
   eye: EYE_CENTRE,
   toLight: [0, 0, 0],
   bounds: createVolumeBounds(),
-}
+})
 const scene = { objects: 0 }
 
 /** The first `count` suns' parameter blocks written into `blocks`: each sun's parameters, its ray bias, and where its lists lie in the store. */

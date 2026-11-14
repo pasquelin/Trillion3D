@@ -1,5 +1,6 @@
 import { VSM_LEVEL0_TEXELS } from '../../vsm/constants.ts'
 import { localMip } from '../denseLevels.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** A light's identity: the scene's id of it. */
 export type LightKey = string | number
@@ -81,7 +82,7 @@ export function capResolutionChanges(
 }
 
 /** The lights of a call that move to another mip (`capResolutionChanges`), the longest waiting first; emptied as they are read. */
-const changing: (BudgetedLight | undefined)[] = []
+const changing: (BudgetedLight | undefined)[] = frameRecord([])
 
 /** Marks an entry of `table` unseen: its value as `-1 - value`, the values never negative between calls. */
 function markUnseen(value: number, key: LightKey, table: Map<LightKey, number>) {
