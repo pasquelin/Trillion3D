@@ -175,6 +175,15 @@ const noMarks = (): GpuCutMarks => ({
   cpuEnd: 0,
 })
 
+/** An image's encoding counts, nothing encoded yet. */
+const noEncodeCounts = (): WebgpuTimingState['encodeCounts'] => ({
+  rowsUploaded: 0,
+  itemsUploaded: 0,
+  drawCalls: 0,
+  blendDrawCalls: 0,
+  computeDispatches: 0,
+})
+
 /** The rows the profile's windows read in `time`: the session numbered `session`'s, filed for a
  *  profile, never a reader's alone (`FRAME_WORD.profiled`). */
 const profileRows = (time: TimeRecord, session: () => number) => ({
@@ -225,13 +234,7 @@ export function createWebgpuTimingState(
       },
       rootsUploaded: 0,
     },
-    encodeCounts: {
-      rowsUploaded: 0,
-      itemsUploaded: 0,
-      drawCalls: 0,
-      blendDrawCalls: 0,
-      computeDispatches: 0,
-    },
+    encodeCounts: noEncodeCounts(),
     rowFilled: false,
     fileRows: 0,
     marks: noMarks(),

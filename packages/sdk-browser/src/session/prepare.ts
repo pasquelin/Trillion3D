@@ -194,7 +194,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   // So do the reads served from memory, while the session is open (`standServed`).
   if (options.fixedTimeStep !== undefined && signal) standServed(signal)
   await engineCode // the engine is built once its code and the SDK module have arrived
-  const { viewport, context, engine, hostBytes } = await prepareExplorerEngine(session, {
+  const built = await prepareExplorerEngine(session, {
     ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
     lights: inputs.lights,
     orthographic: !!cameraState.camera.orthographic,
@@ -202,15 +202,8 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
     textureCaches: loadedScene.textureCaches,
     worldRoots: loadedScene.worldRoots,
   })
-  resources.engine = engine
-  streaming = context
+  resources.engine = built.engine
+  streaming = built.context
   await families
-  return preparedExplorer(
-    loadedScene,
-    pageSources,
-    capabilities,
-    { viewport, context, engine, hostBytes },
-    frameBudget,
-    cameraState,
-  )
+  return preparedExplorer(loadedScene, pageSources, capabilities, built, frameBudget, cameraState)
 }
