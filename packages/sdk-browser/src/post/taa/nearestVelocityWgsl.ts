@@ -18,6 +18,7 @@ import {
   velocityTileWgsl,
 } from './nearestSurfaceWgsl.ts'
 import { FIELD_FORMAT, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
+import { occluderWindowWgsl } from './occluderWindowWgsl.ts'
 import { SPATIAL_BROWSE_WGSL } from './spatialAntiAliasingWgsl.ts'
 import {
   CLOSEST_FORMAT,
@@ -220,19 +221,22 @@ fn scatterOccluder(screen:vec2f,v:vec2f,prevZ:f32){
   let w=mix(1.0-f.x,f.x,f32(d.x))*mix(1.0-f.y,f.y,f32(d.y));
   if(round(w*${SCATTER_WEIGHT_STEPS}.0)<=0.0||any(at<vec2i(0))||any(at>=size)){continue;}
   let index=u32(at.y)*u32(size.x)+u32(at.x);
+  if(!ortho){scatterWord(at,index,word);continue;}
   let before=atomicMax(&occluders[index],word);
-  if(ortho&&before<word){atomicMax(&occluders[count+index],low);}
+  if(before<word){atomicMax(&occluders[count+index],low);}
  }
 }`,
 )
 
-/** What the stages of the nearest velocity's text share: the workgroup's side, the fused blur it
- *  flattens the motion of, if any, and the store a lane past the image must not make. */
+/** What the stages of the nearest velocity's text share: the workgroup's side and the fused blur it
+ *  flattens the motion of, if any. */
 interface VelocityText {
   readonly tile: number
   readonly fused: BlurVariant | undefined
-  readonly inImage: (store: string) => string
 }
+
+/** A store, kept for the texels of the image alone: the workgroup runs past it. */
+const inImage = (store: string) => `if(valid){${store}}`
 
 /** The pass's outputs and the vectors and responsiveness it reads. */
 const velocityBindingsText =
@@ -244,24 +248,19 @@ const velocityBindingsText =
 @group(0) @binding(${VELOCITY_BINDINGS.jacobian}) var jacobianOut:texture_storage_2d<${FIELD_FORMAT},write>;
 @group(0) @binding(${VELOCITY_BINDINGS.boundary}) var boundaryOut:texture_storage_2d<${FIELD_FORMAT},write>;`
 
-/** The entry: the workgroup's tile loaded (`loadTile`) by every lane, the texel this lane takes,
- *  and the lanes past the image where the blur's tile runs on. */
-const velocityEntryText = ({
-  tile,
-  fused,
-}: VelocityText) => `@compute @workgroup_size(${tile},${tile})
+/** The entry: the workgroup's tile loaded (`loadTile`) and its occluders' window placed
+ *  (`placeOccluderWindow`) by every lane, the texel this lane takes; a lane past the image runs on,
+ *  on the edge's texel, to the barriers after it — the window's flush, the blur's tile —, and stores
+ *  nothing. */
+const velocityEntryText = ({ tile }: VelocityText) => `@compute @workgroup_size(${tile},${tile})
 fn nearestVelocity(@builtin(global_invocation_id) gid:vec3u,@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){
  loadTile(wg.xy,lane);
-${
-  fused
-    ? ` let valid=all(vec2i(gid.xy)<vec2i(view.render.xy));
+ placeOccluderWindow();
+ let valid=all(vec2i(gid.xy)<vec2i(view.render.xy));
  let p=min(vec2i(gid.xy),vec2i(view.render.xy)-vec2i(1));`
-    : ` let p=vec2i(gid.xy);
- if(any(p>=vec2i(view.render.xy))){return;}`
-}`
 
 /** The closest surface's velocity at the texel, the edge where it took a neighbour's, the pixel's flags. */
-const velocitySurfaceText = ({ inImage }: VelocityText) => ` let surface=nearestSurface(p);
+const velocitySurfaceText = () => ` let surface=nearestSurface(p);
  let nearest=surface.motion;
  let zc=surface.depths[4];
  let tookNeighbour=any(surface.offset!=vec2i(0));
@@ -291,7 +290,7 @@ const velocitySurfaceText = ({ inImage }: VelocityText) => ` let surface=nearest
  var depthError=depthBilateralError(surface.depths);`
 
 /** With the reprojection field: the jacobian of the 3×3's velocities and the boundary of the dilation. */
-const velocityFieldText = ({ inImage }: VelocityText) => ` if(view.fraction.w!=0.0){
+const velocityFieldText = () => ` if(view.fraction.w!=0.0){
   var depths=surface.depths;
   // The 3×3's motions, each made once in the workgroup's tile (\`loadTile\`).
   var motion:array<vec2f,9>;
@@ -306,10 +305,10 @@ const velocityFieldText = ({ inImage }: VelocityText) => ` if(view.fraction.w!=0
 /** The marks, the occluder scattered where it stood, and where the blur is fused, its flattened motion. */
 const velocityStoreText = ({
   fused,
-  inImage,
 }: VelocityText) => ` ${inImage('textureStore(marksOut,p,vec4u(u32(round(edge*127.0))|offsetBit,encodeDepthError(prevClosestZ,depthError),u32(round(moving*255.0)),offsetCode));')}
  // @cut marks keep: ;
- ${inImage('scatterOccluder(screenOfTexel(p),nearest.xy,prevClosestZ);')}${
+ ${inImage('scatterOccluder(screenOfTexel(p),nearest.xy,prevClosestZ);')}
+ flushOccluders(lane);${
    fused
      ? `
  // @cut scatter keep: ;
@@ -341,23 +340,25 @@ const velocityStoreText = ({
  *   history (`RESTART_MARK`);
  * - the closest occluder scattered where it stood in the last image (`scatterOccluder`): on the
  *   2×2 a bilinear read there weighs, each word keeping the greatest — the closest depth in its
- *   high bits, its hole-filling velocity in its low ones; under an orthographic projection the
- *   depth on 23 bits in both of two words, each carrying half of the velocity;
+ *   high bits, its hole-filling velocity in its low ones —, gathered first in the workgroup's
+ *   window of the texels its tile stood at (`occluderWindowWgsl`) and given to the buffer once a
+ *   texel; under an orthographic projection the depth on 23 bits in both of two words, each
+ *   carrying half of the velocity, scattered to the buffer at once;
  * - with the reprojection field (`view.fraction.w`), the jacobian of the texel's reprojection
  *   from the velocities of its 3×3 (the vectors the stage wrote, the camera's motion at a neighbour
  *   that did not move by itself) and the boundary of the dilation (`reprojectionBoundary`),
  *   written beside the marks.
  * - with `fused`, the variant of a blur of the motion blur that flattens its motion here
- *   (`flattenWgsl.ts`): the workgroup is a tile of the blur's (`FLATTEN_TILE`), every lane of it
- *   running to the end, a lane past the image reading the edge texel and writing nothing; the
+ *   (`flattenWgsl.ts`): the workgroup is a tile of the blur's (`FLATTEN_TILE`); the
  *   texel's motion for the blur is the dilated velocity above — the camera's motion at the
  *   closest surface taken out where the blur follows what moves in the scene alone, none in a view
  *   cut —, scaled to the blur's pixels, flattened with the depth of the closest surface and
  *   reduced to the tile's range, the blur's own flattening pass left out.
  * The 3×3's depths, the velocity stage's words and, with the field, its motions are read from the
- * workgroup's tile (`velocityTileWgsl`), each texel of it and of its ring loaded and its motion made
- * once: two loads a texel and a ring's share where each loaded nine depths and eleven words; a
+ * workgroup's tile (`velocityTileWgsl`), each texel of it and of its ring loaded and its motion
+ * made once: two loads a texel and a ring's share where each loaded nine depths and eleven words; a
  * reprojection where the surface is static, two where the texel took a neighbour's.
+ * Every lane runs to the end, a lane past the image reading the edge texel and writing nothing.
  * Its steps carry the bench's cut points (`// @cut`, `nearestVelocityCuts.test.ts`), comments the
  * program never reads: the nearest surface, the edge and the moving share, the closest depth and the
  * depth error with the field's words, the marks, then the scatter — and, fused, the blur's flattening.
@@ -366,8 +367,6 @@ export const velocityShader = (fused?: BlurVariant) => {
   const text: VelocityText = {
     tile: fused ? FLATTEN_TILE : TEXEL_TILE,
     fused,
-    /** A store, kept for the texels of the image alone where the workgroup runs past it. */
-    inImage: (store) => (fused ? `if(valid){${store}}` : store),
   }
   return wgslProgram(
     [
@@ -382,6 +381,7 @@ export const velocityShader = (fused?: BlurVariant) => {
     [
       VELOCITY_HELPERS_WGSL,
       velocityTileWgsl(text.tile),
+      occluderWindowWgsl(text.tile),
       MARKED_RESPONSIVE_WGSL,
       PIXEL_FLAGS_WGSL,
       ...(fused

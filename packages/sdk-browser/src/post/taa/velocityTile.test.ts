@@ -1,13 +1,17 @@
-// The nearest velocity reads its 3×3s from the workgroup's tile (`velocityTileWgsl`): each texel of
-// the tile and of its ring loaded once and, with the reprojection field, its motion made once,
+// The nearest velocity reads its 3×3s from the workgroup's tile (`velocityTileWgsl`): each texel
+// of the tile and of its ring loaded once and, with the reprojection field, its motion made once,
 // where each texel loaded nine depths and eleven words of the velocity stage and made nine camera
-// motions — and every word it writes is the one the direct reads wrote, bit for bit: the closest
-// depth, the marks, the field's jacobian and boundary and the occluders scattered. The pass runs in
+// motions; and it gathers its occluders in the workgroup's window first (`occluderWindowWgsl`),
+// given to the buffer once a texel, where each texel made its four atomics on the buffer — and
+// every word it writes is the one the direct reads and scatter wrote, bit for bit: the closest
+// depth, the marks, the field's jacobian and boundary and the occluders. The pass runs in
 // JavaScript from the shipped text over an image of 13 × 11 render texels, four workgroups, the
 // right and bottom ones cut by the image's edge, a near block standing across a workgroup's border
-// and moving by itself, under a camera whose motion follows the depth.
-// Mutants, each red here: the tile without its ring (`tileOrigin` the workgroup's first texel); the
-// tile's reads replaced by the direct ones they stand for is the reference itself.
+// and moving by itself five pixels an image — its last place past its workgroup's window —, under
+// a camera whose motion follows the depth.
+// Mutants, each red here: the tile without its ring (`tileOrigin` the workgroup's first texel);
+// the window never given to the buffer, or a word past it dropped; the tile's reads and the scatter
+// made direct is the reference itself.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
@@ -18,6 +22,7 @@ import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
 import { SURFACE_VELOCITY_WGSL } from './surfaceVelocityWgsl.ts'
 import { PIXEL_ANIMATED, TEXEL_TILE } from './velocityWgsl.ts'
+import { occluderWindowSide } from './occluderWindowWgsl.ts'
 
 type Texel = number[]
 const WIDTH = 13,
@@ -36,7 +41,7 @@ const depthAt = (x: number, y: number) =>
   inBlock(x, y) ? 0.9 : (x < 4 ? 0.6 : 0.2 + 0.015 * x) + 0.01 * y
 /** The velocity stage's two words: the block moves by itself, a pixel of it animates. */
 const wordsAt = (x: number, y: number) => [
-  encodeOwnVector(inBlock(x, y) ? [0.04, -0.01] : [0, 0], inBlock(x, y)),
+  encodeOwnVector(inBlock(x, y) ? [-0.8, 0.3] : [0, 0], inBlock(x, y)),
   withDepthStep(x === 7 && y === 6 ? PIXEL_ANIMATED : 0, inBlock(x, y) ? 0.01 : 0),
 ]
 
@@ -73,9 +78,15 @@ type Pass = {
   loadTile: (wg: number[], lane: number) => void
   nearestVelocity: (gid: number[], wg: number[], lane: number) => void
 }
+type Flush = {
+  loadTile: (wg: number[], lane: number) => void
+  placeOccluderWindow: () => void
+  flushOccluders: (lane: number) => void
+}
 
-/** One image of `program`: every word it wrote. Each workgroup's lanes load its tile first, as its
- *  barrier holds them, then run. */
+/** One image of `program`: every word it wrote, and whether a workgroup's window held a word.
+ *  Each workgroup's lanes load its tile first, as its barrier holds them, then run to the window's
+ *  flush, then flush it, as its barrier holds them. */
 function run(program: string) {
   const out = {
     closest: image(() => [0, 0, 0, 0]),
@@ -84,7 +95,8 @@ function run(program: string) {
     boundary: image(() => [0, 0, 0, 0]),
   }
   const occluders = new Array<number>(WIDTH * HEIGHT).fill(0)
-  const { loadTile, nearestVelocity } = shaderRun<Pass>(program, ['loadTile', 'nearestVelocity'], {
+  const windowWords = new Array<number>(occluderWindowSide(TEXEL_TILE) ** 2).fill(0)
+  const scope = {
     view: VIEW,
     depth: image(depthAt),
     vectors: image((x, y) => [...wordsAt(x, y), 0, 0]),
@@ -98,17 +110,36 @@ function run(program: string) {
     tileWord: [],
     tileMotion: [],
     tileOrigin: [0, 0],
+    occluderWindow: windowWords,
+    windowOrigin: [0, 0],
     workgroupBarrier: () => {},
+  }
+  const { loadTile, nearestVelocity } = shaderRun<Pass>(program, ['loadTile', 'nearestVelocity'], {
+    ...scope,
+    flushOccluders: () => {},
   })
+  const flush = shaderRun<Flush>(
+    program,
+    ['loadTile', 'placeOccluderWindow', 'flushOccluders'],
+    scope,
+  )
   const lanes = TEXEL_TILE * TEXEL_TILE
+  let windowed = false
   for (let wy = 0; wy < Math.ceil(HEIGHT / TEXEL_TILE); wy++)
     for (let wx = 0; wx < Math.ceil(WIDTH / TEXEL_TILE); wx++) {
       const wg = [wx, wy, 0]
+      windowWords.fill(0)
       for (let lane = 0; lane < lanes; lane++) loadTile(wg, lane)
       for (let lane = 0; lane < lanes; lane++) {
         const x = wx * TEXEL_TILE + (lane % TEXEL_TILE),
           y = wy * TEXEL_TILE + Math.floor(lane / TEXEL_TILE)
         nearestVelocity([x, y, 0], wg, lane)
+      }
+      windowed ||= windowWords.some((word) => word !== 0)
+      for (let lane = 0; lane < lanes; lane++) {
+        flush.loadTile(wg, lane)
+        flush.placeOccluderWindow()
+        flush.flushOccluders(lane)
       }
     }
   return {
@@ -117,6 +148,7 @@ function run(program: string) {
     jacobian: out.jacobian.texels,
     boundary: out.boundary.texels,
     occluders,
+    windowed,
   }
 }
 
@@ -137,6 +169,10 @@ const DIRECT = [
     'fn tileWordAt(c:vec2i)->vec2u{return textureLoad(vectors,clampTexel(c),0).rg;}',
   ],
   [
+    /fn scatterWord\(at:vec2i,index:u32,word:u32\)\{[^}]*\}[^}]*\}\n\}/.exec(SHIPPED)![0],
+    'fn scatterWord(at:vec2i,index:u32,word:u32){atomicMax(&occluders[index],word);}',
+  ],
+  [
     'fn tileMotionAt(c:vec2i)->vec2f{return tileMotion[tileSlot(c)];}',
     'fn tileMotionAt(c:vec2i)->vec2f{let n=clampTexel(c);let word=textureLoad(vectors,n,0).r;return pixelVelocity(select(cameraOnlyMotion(screenOfTexel(n),textureLoad(depth,n,0)),decodeVector(word),hasOwnMotion(word)));}',
   ],
@@ -145,10 +181,11 @@ const DIRECT = [
   return text.replace(from, to)
 }, SHIPPED)
 
-test("the tile's reads are the direct ones, every word the pass writes the same bit for bit", () => {
-  const shipped = run(SHIPPED),
-    direct = run(DIRECT)
+test("the tile's reads and the window's scatter are the direct ones, every word the pass writes the same bit for bit", () => {
+  const { windowed, ...shipped } = run(SHIPPED)
+  const { windowed: none, ...direct } = run(DIRECT)
   assert.deepEqual(shipped, direct)
+  assert.ok(windowed && !none, 'the window holds words the direct scatter does not')
   // The scene asks what the tile holds: a dilation across the workgroups' border, a jacobian, a
   // boundary browsed and occluders scattered.
   assert.ok(
@@ -161,6 +198,16 @@ test("the tile's reads are the direct ones, every word the pass writes the same 
     shipped.occluders.some((w) => w !== 0),
     'occluders are scattered',
   )
+})
+
+test('the window given to the buffer and the words past it both reach it', () => {
+  const shipped = run(SHIPPED).occluders
+  // The window's words never given to the buffer: they are lost.
+  const unflushed = replaced('{atomicMax(&occluders[u32(at.y)*u32(size.x)+u32(at.x)],word);}', '{}')
+  assert.notDeepEqual(run(unflushed).occluders, shipped)
+  // The block's last place lies past its workgroup's window: its words go to the buffer at once.
+  const unscattered = replaced('else{atomicMax(&occluders[index],word);}', 'else{}')
+  assert.notDeepEqual(run(unscattered).occluders, shipped)
 })
 
 test('a tile without its ring reads its neighbours wrong', () => {
