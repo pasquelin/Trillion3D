@@ -38,9 +38,9 @@ const TEXTURED = 'textured' as unknown as GPURenderPipeline,
   FRONT = 'front' as unknown as GPURenderPipeline,
   BACK = 'back' as unknown as GPURenderPipeline
 /** The pipeline the stood-in motion stage draws every rank with. */
-export const MOVED = 'moved' as unknown as GPURenderPipeline
+const MOVED = 'moved' as unknown as GPURenderPipeline
 /** The motion's pipelines, ready: every rank's `MOVED`. */
-export const READY: RankedPipelines = { at: () => MOVED }
+const READY: RankedPipelines = { at: () => MOVED }
 
 /** A blend item seen from its front, at `x` along the world's x axis. */
 export const layerAt = (x: number) => {

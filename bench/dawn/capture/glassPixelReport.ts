@@ -34,7 +34,7 @@ const note = (gates: Gate[], on: string) =>
 
 /** The lines of `temporalPixel` the notes are written by: those that decide the hit's motion, read its history, keep the histories,
  *  and settle. */
-export const ANCHOR = {
+const ANCHOR = {
   motion: 'let motion=temporalHitMotion(',
   read: 'held=read.images;',
   kept: 'if(fromSurface.mover){',
@@ -129,7 +129,7 @@ const texelOf = (words: Uint32Array, at: number) => ({
   depth: f32(words[at + 2]),
   luminance: f32(words[at + 3]),
 })
-export type Texel = ReturnType<typeof texelOf>
+type Texel = ReturnType<typeof texelOf>
 
 /** One surface's words from `base`: none where the entry's pixel thread ran on neither group. */
 export function glassOf(words: Uint32Array, base: number) {

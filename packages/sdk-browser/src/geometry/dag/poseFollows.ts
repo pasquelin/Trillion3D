@@ -21,7 +21,7 @@ import { copyPoses, submitCopies } from './poseCopies.ts'
 
 /** What a follow names for an instance new to its slot: no placement, its previous pose its own as
  *  the frame that draws it first posed it. */
-export const NEWCOMER = -1
+const NEWCOMER = -1
 
 /**
  * The follows named since the last drawn frame: per placement, the placement whose pose at that

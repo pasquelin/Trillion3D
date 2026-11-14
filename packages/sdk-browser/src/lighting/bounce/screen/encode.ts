@@ -416,7 +416,7 @@ export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ScreenProb
 
 /** @internal The words the last image's young history's filter set aside, laid back over the history this image's temporal pass reads, for every
  *  closure, over the list of the last image's young tiles (emptied after, before this image's temporal passes fill it again). */
-export function restoreSetAside(pass: GPUComputePassEncoder, run: ScreenProbeRun) {
+function restoreSetAside(pass: GPUComputePassEncoder, run: ScreenProbeRun) {
   const { youngCopy } = run.kernels
   const lists = [
     run.resources.young,

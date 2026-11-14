@@ -19,7 +19,7 @@ import {
 } from '../ghost/anchorGrid.ts'
 import { censusMoves, refuseNewRefusals, type Census } from '../ghost/census.ts'
 
-export const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
+const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
 
 /** Where a path's anchor is kept: beside its thresholds (`keptFile`). */
 export const anchorFile = (page: string, path: string) => keptFile('anchor', page, path)
@@ -135,7 +135,7 @@ export function holdToAnchor(
 
 /** The verdict line of `held` against `file`, or the refusal by name where it found a look that is
  *  not the anchor's (`BENCH_GHOST_ANCHOR`). `what` names the images held. */
-export function anchorVerdict(file: string, what: string, held: ReturnType<typeof holdToAnchor>) {
+function anchorVerdict(file: string, what: string, held: ReturnType<typeof holdToAnchor>) {
   if (held.findings.length)
     throw new Error(
       `BENCH_GHOST_ANCHOR: ${what} do not look like the anchor ${file} at ${held.findings.length} of ${held.compared} instants:\n${held.findings.join('\n')}`,

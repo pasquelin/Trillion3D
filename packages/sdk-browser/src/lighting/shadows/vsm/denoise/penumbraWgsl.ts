@@ -33,8 +33,8 @@ import {
 } from './denoiseWgsl.ts'
 
 /** The blocker search's taps beyond the pixel's own, and the filter's. */
-export const PN_SEARCH = 16
-export const PN_TAPS = 16
+const PN_SEARCH = 16
+const PN_TAPS = 16
 /** The most pixels the penumbra reaches from a pixel: a tile, the marks' reach (`dn.phase.w`, one tile). */
 export const PN_REACH = DENOISE_GROUP
 

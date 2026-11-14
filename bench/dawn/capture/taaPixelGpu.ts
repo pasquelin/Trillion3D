@@ -16,7 +16,7 @@ import {
 
 const LABEL = 'bench taa-pixel'
 /** The programs in the order of their words. */
-export const TAA_KINDS: TaaKind[] = ['update', 'reject']
+const TAA_KINDS: TaaKind[] = ['update', 'reject']
 const BYTES = (UPDATE_WORDS + REJECT_WORDS) * 4
 
 /** A program's pipeline made for the engine's one it was rewritten from, or why there is none. */

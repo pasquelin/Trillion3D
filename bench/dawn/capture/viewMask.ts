@@ -79,7 +79,7 @@ export function boxSilhouette(
 
 /** Gives the samples of `grid` that `hull` covers to mesh `k`, where `near` is nearer than what
  *  holds them. */
-export function fillHull(grid: OwnerGrid, hull: readonly Point[], near: number, k: number) {
+function fillHull(grid: OwnerGrid, hull: readonly Point[], near: number, k: number) {
   const { stride, columns, rows, owner, depth } = grid
   const ys = hull.map((p) => p[1])
   const first = Math.max(0, ceilDiv(minOf(ys) - 0.5, stride))
@@ -141,7 +141,7 @@ export function ownerGrid(
 
 /** The red at which a sample reads full (0–255): in the motion view (`taa-motion`), a motion of
  *  16 render pixels an image or more (`MOTION_SHOWN_FULL`, `post/taa/rejectionWgsl.ts`). */
-export const FULL_RED = 250
+const FULL_RED = 250
 
 /** Per mesh of `grid`, then the rest: the samples it owns, their mean red, green and blue (0–255)
  *  in `rgba` (the grid's samples, RGBA, rows top first), and the share whose red is full. */

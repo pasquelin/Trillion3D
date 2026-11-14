@@ -109,7 +109,7 @@ export function texture(base: (t: number[]) => number[] = () => [0, 0, 0, 0]) {
 export type Texture = ReturnType<typeof texture>
 
 /** The loads and stores of a run, on the textures it names. */
-export const texels = {
+const texels = {
   textureLoad: (texture: Texture, t: number[]) => texture.load(t),
   textureStore: (texture: Texture, t: number[], value: number[]) => texture.store(t, value),
 }

@@ -10,7 +10,7 @@ import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 export const GHOST_DIR = join(REPOSITORY_ROOT, 'bench', 'dawn', 'runs', 'ghost')
 
 /** The kinds of file the bench keeps of a page's path beside the scenarios. */
-export const KEPT_KINDS = ['thresholds', 'anchor'] as const
+const KEPT_KINDS = ['thresholds', 'anchor'] as const
 export type KeptKind = (typeof KEPT_KINDS)[number]
 
 /** Where the file of `kind` of `page`'s path `path` is kept (`../report/ghostRun.ts`'s thresholds,
