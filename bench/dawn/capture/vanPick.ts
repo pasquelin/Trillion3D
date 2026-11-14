@@ -18,8 +18,9 @@ const LABEL = 'bench van-pose pick'
 const ENTRY = 'vanPick'
 
 /** The entry `vanPick`, appended to the integration's program: its group 2 holds the ask (the cell, the window's tiles) and the words. The
- *  probes are weighed as the program weighs them: with the image's normal where it reads one (`seen`, `spEyeNormal`, #1598). */
-const pickWgsl = (seen: boolean) => `struct VanAsk{cell:vec4u,window:vec4u}
+ *  probes are weighed as the program weighs them: with the image's normal where it reads one (`seen`, `spEyeNormal`, #1598), and the four
+ *  read as it reads them (`spReadsFour`, by their spread before round 15). */
+const pickWgsl = (seen: boolean, fourBySpread: boolean) => `struct VanAsk{cell:vec4u,window:vec4u}
 @group(2) @binding(0) var<uniform> vanAsk:VanAsk;
 @group(2) @binding(1) var<storage,read_write> vanPicked:array<u32>;
 fn vanF(i:u32,v:f32){vanPicked[i]=bitcast<u32>(v);}
@@ -58,7 +59,7 @@ ${seen ? ' var seen=vec3f(0.0);\n if(!s.foliage){seen=spEyeNormal(pixel,s.P,s.z,
  let spread=spProbesSpread(picked,s.N);
  vanF(54u,spread.x);vanF(55u,spread.y);
  vanPicked[56]=probeCounts[0];
- vanPicked[57]=select(0u,1u,spReadsFour(picked,spread));
+ vanPicked[57]=select(0u,1u,spReadsFour(picked${fourBySpread ? ',spread' : ''}));
  vanPicked[58]=sp.counts.y;vanPicked[59]=sp.grid.w;vanPicked[60]=sp.grid.x;vanPicked[61]=SP_SAMPLES;
  vanF(62u,spPickedExtraAo(picked,s.N));
  vanF(63u,dot(spPickedIrradiance(picked,s.N,1.0),vec3f(0.2126,0.7152,0.0722)));
@@ -143,7 +144,7 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
     entries: [computeBufferEntry(0, 'uniform'), computeBufferEntry(1, 'storage')],
   })
   const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
-  const pick = pickWgsl(code.includes('fn spEyeNormal('))
+  const pick = pickWgsl(code.includes('fn spEyeNormal('), code.includes('fn spReadsFour(picked:SpPicked,spread:vec2f)'))
   const pipeline = device.createComputePipeline({
     label: LABEL,
     layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),

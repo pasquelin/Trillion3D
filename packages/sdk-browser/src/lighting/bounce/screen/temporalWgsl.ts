@@ -466,8 +466,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  var framesFree=0.0;
  if(kept.held>0.0){
   let before=spHistoryKept(h);
-  fast=saturate(abs(freshLight.a)*sp.motion.y);
-  fast=saturate(min((fast-0.2)/0.8,sp.motion.z));
+  fast=spFastAmount(abs(freshLight.a));
   amount=fast;
   fast=max(fast,min(before.y,sp.motion.z));
   changed=spLightChanged(luminance(kept.light),kept.memory,freshLuminance,integrated.noise,freshLight.a>0.0&&fresh.valid&&!estimated,sp.motion.z>0.0);
