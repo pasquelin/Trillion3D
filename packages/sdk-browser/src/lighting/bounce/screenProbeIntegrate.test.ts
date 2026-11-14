@@ -90,9 +90,16 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
       integrate.code,
       new RegExp(`fn ${point}\\(.*\\)\\{\\n spIntegrateTile\\(group,local\\.xy,${mode}u\\);`),
     )
-  assert.match(integrate.code, /let index=group\.y\*SP_TILE_ROW\+group\.x;\n if\(index>=tileCounts/)
-  assert.match(integrate.code, /if\(index>=tileCounts\[9u\+mode\]\)\{return;\}/)
-  assert.match(integrate.code, /let tile=tileList\[mode\*spTileCount\(\)\+index\];/)
+  // A workgroup past its mode's count fills its share of the probes' tile and meets the barrier before it leaves (`spIntegrateTile`).
+  assert.match(
+    integrate.code,
+    /let index=group\.y\*SP_TILE_ROW\+group\.x;\n let listed=index<tileCounts\[9u\+mode\];/,
+  )
+  assert.match(integrate.code, /if\(listed\)\{tile=tileList\[mode\*spTileCount\(\)\+index\];\}/)
+  assert.match(
+    integrate.code,
+    /spFillProbeTile\(first\*SP_INTEGRATE_DOWNSAMPLE,local\.y\*8u\+local\.x\);\n workgroupBarrier\(\);\n if\(!listed\)\{return;\}\n spIntegrateCell\(first\+local,mode\);/,
+  )
   assert.equal(INTEGRATE_TILE_SIDE, 8)
   assert.equal(INTEGRATE_TILE_ARGS_WORDS, 12, 'three modes, three words each, then their counts')
   assert.deepEqual(
