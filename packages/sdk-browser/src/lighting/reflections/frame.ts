@@ -111,6 +111,8 @@ function writeFrame(
   frame.still = !!velocity?.measured && velocity.still
   // Whether something in the image moves by itself (`imageMovers`): none measured, it may.
   frame.movers = !velocity?.measured || velocity.movers
+  // Whether a see-through surface moves by itself (`layerMovers`): none measured, one may.
+  frame.layerMovers = !velocity?.measured || velocity.layerMovers
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.

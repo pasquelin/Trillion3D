@@ -24,7 +24,7 @@ function lastView(moved: boolean) {
 
 /** How the pixel (20, 10) runs: its view `moved` half a texel since the last image, its surface moving by itself (`own`), whether it
  *  reflects at all, whether the history is read (`traced`), on the surface `layer`, on an image where something moves by itself
- *  (`movers`, the default) or none does. */
+ *  (`movers`, the default) or none does, and where no see-through surface does (`layersStill`, the view's third bit). */
 interface Run {
   moved?: boolean
   own?: boolean
@@ -32,11 +32,13 @@ interface Run {
   traced?: boolean
   layer?: number
   movers?: boolean
+  layersStill?: boolean
 }
 
 /** What the pixel writes, a resolve that gave it nothing (its lobe traces no ray this image), and the history texels it loaded. */
 function written(run: Run = {}) {
   const { moved = false, own = false, reflects = true, traced = true, layer = 0, movers = true } = run
+  const word = (movers ? 0 : 2) | (run.layersStill ? 4 : 0)
   const HISTORY = {}
   const loads: number[][] = []
   const out = shaderRun<{ temporalPixel: (coord: number[], local: number[], layer: number) => number[] }>(
@@ -45,7 +47,7 @@ function written(run: Run = {}) {
     {
       reflectionView: {
         traced: [traced ? 1 : 0, 0, 0, 0],
-        temporal: [0, 0, 0, movers ? 0 : 2],
+        temporal: [0, 0, 0, word],
         radiance: [...SIZE, 0, 0],
         jitter: [0, 0, 0, 0],
         radianceViewProj: lastView(moved),
@@ -82,6 +84,13 @@ test('in motion, on a surface that moves by itself, on a pixel that reflects not
 test('the transparents’ front surface, which has no vector to tell its motion, hands on its history only where nothing in the image moves by itself', () => {
   assert.deepEqual(written({ layer: 1 }).out, NONE)
   assert.deepEqual(written({ layer: 1, movers: false }).out, TEXEL)
+})
+
+test('the front surface hands on its history where no see-through surface moves by itself, though something else in the image does (#1598)', () => {
+  // A car driving below a glass tower: the tower's panes stand.
+  assert.deepEqual(written({ layer: 1, layersStill: true }).out, TEXEL)
+  // The opaque surface reads its own vector, which the image's word for the see-through ones overrules nowhere.
+  assert.deepEqual(written({ own: true, layersStill: true }).out, NONE)
 })
 
 test('the last pass reflects a history handed on by a pixel no ray answers as it reflects none: the environment, no filter run', () => {

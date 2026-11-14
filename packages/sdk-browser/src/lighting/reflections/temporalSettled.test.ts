@@ -51,19 +51,23 @@ function lastView(moved: boolean) {
 type Motion = { known: boolean; shift: number[]; moves: boolean }
 const STILL: Motion = { known: true, shift: [0, 0, 0], moves: false }
 
-/** How the images run: the lobe's roughness, the view `moved` half a texel since each last image, the hit's motion, and the light every
- *  answer is scaled by at image `k`. */
+/** How the images run: the lobe's roughness, the view `moved` half a texel since each last image, the hit's motion, the light every
+ *  answer is scaled by at image `k`, the surface (`layer`, the opaque one by default) and the view's stillness bits
+ *  (`ReflectionView.temporal.w`: none by default, something in the image moving by itself). */
 interface Run {
   rough: number
   images: number
   moved?: boolean
   motion?: Motion
   light?: (k: number) => number
+  layer?: number
+  word?: number
 }
 
 /** What the pixel stores image after image, its history the one it stored the image before; its window, the pixels round it whose rays
  *  turn as its own: the 3 × 3 holds both answers, its mean between them, its extent theirs apart (the light's scale applied). */
-function images({ rough, images: count, moved = false, motion = STILL, light = () => 1 }: Run): Stored[] {
+function images(run: Run): Stored[] {
+  const { rough, images: count, moved = false, motion = STILL, light = () => 1 } = run
   const stored: Stored[] = []
   let held: Stored | null = null
   for (let k = 0; k < count; k++) {
@@ -71,10 +75,10 @@ function images({ rough, images: count, moved = false, motion = STILL, light = (
     const last = held
     const texel = last ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover] : [0, 0, 0, 0, 0, false]
     const scale = light(k)
-    held = temporalPixelOf(rough, {
+    const scope = {
       reflectionView: {
         traced: [1, 0, 0, 0],
-        temporal: [0, 0, 0, 0],
+        temporal: [0, 0, 0, run.word ?? 0],
         denoise: [12, 1, 0.03, 10],
         radiance: [...SIZE, 0, 0],
         jitter: [0, 0, 0, 0],
@@ -109,7 +113,8 @@ function images({ rough, images: count, moved = false, motion = STILL, light = (
         low: [DARK * scale, -0.1, -0.1],
         high: [BRIGHT * scale, 0.1, 0.1],
       }),
-    })
+    }
+    held = temporalPixelOf(rough, scope, run.layer)
     stored.push(held)
   }
   return stored
@@ -144,6 +149,13 @@ test('at rest, a hit whose motion is not known settles as a still one; a hit fol
   assert.equal(images({ rough: 0, images: 120, motion: unknown }).at(-1)!.count, 96)
   const followed = { known: true, shift: [0, 0, 0], moves: true }
   assert.ok(images({ rough: 0, images: 60, motion: followed }).every((one) => one.count <= 2))
+})
+
+test('the front surface settles where no see-through surface moves by itself, though something else in the image does; where one may, it keeps its law (#1598)', () => {
+  // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand.
+  assert.equal(images({ rough: 0, images: 120, layer: 1, word: 4 }).at(-1)!.count, 96)
+  const unsaid = images({ rough: 0, images: 60, layer: 1 })
+  assert.ok(unsaid.every((one) => one.count <= 2), `${unsaid.map((one) => one.count)}`)
 })
 
 test('a light quartered under a settled mirror is held by the clamp at once: its count cut to the setting’s before its trust, then to its law, its light gone down', () => {

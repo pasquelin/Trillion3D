@@ -50,6 +50,8 @@ interface Scene {
    *  moves by itself (its second bit, `imageMovers`): neither by default. */
   still?: boolean
   noMovers?: boolean
+  /** Whether no see-through surface moves by itself (its third bit, `layerMovers`): not by default. */
+  layersStill?: boolean
 }
 const motion = (hit: number, scene: Scene = {}) => {
   const [jx, jy, lx, ly] = scene.jitter ?? [0, 0, 0, 0]
@@ -70,7 +72,12 @@ const motion = (hit: number, scene: Scene = {}) => {
       radianceInverse: new Mat([...invertMatrix4(new Float64Array(16), last)]),
       radiance: [...SIZE, 0, 0],
       jitter: [jx, jy, lx, ly],
-      temporal: [0, 0, 0, (scene.still ? 1 : 0) | (scene.noMovers ? 2 : 0)],
+      temporal: [
+        0,
+        0,
+        0,
+        (scene.still ? 1 : 0) | (scene.noMovers ? 2 : 0) | (scene.layersStill ? 4 : 0),
+      ],
       denoise: [12, 1, 0.03, 10],
       slab: [0.001, 0, 0, 0],
     },
@@ -143,6 +150,22 @@ test('on a still image every hit is known still — off the screen, behind somet
     assert.equal(still.known, true, `${hit} ${JSON.stringify(scene)}`)
     near(still.shift, [0, 0, 0], 'unshifted')
   }
+})
+
+test('on the front surface, where no see-through surface moves by itself though something else does, the hit is known as on the opaque one: still, followed, unknown off the screen (#1598)', () => {
+  const front = { layer: 1, layersStill: true }
+  const still = motion(0.25, front)
+  assert.deepEqual([still.known, still.moves], [true, false], 'still')
+  near(still.shift, [0, 0, 0], 'unshifted')
+  const moving = { words: [codec.encodeOwnVector([0.02, 0.01], true), 0, 0, 0] }
+  const followed = motion(0.25, { ...front, ...moving })
+  assert.deepEqual([followed.known, followed.moves], [true, true], 'followed')
+  assert.equal(motion(3, front).known, false, 'off the screen')
+  // The opaque surface's vector at the pane's pixel tells nothing of the front one: a moving opaque surface behind the glass leaves its
+  // hit known, which on the opaque surface it would not.
+  const behind = { mirror: codec.encodeOwnVector([0.01, 0], true) }
+  assert.equal(motion(0.25, { ...front, ...behind }).known, true, 'the front over a moving opaque')
+  assert.equal(motion(0.25, { ...behind, layersStill: true }).known, false, 'the opaque surface')
 })
 
 test('on an image where nothing moves by itself every hit moved by the camera alone: known still, no vector read', () => {

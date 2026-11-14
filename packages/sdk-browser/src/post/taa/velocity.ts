@@ -327,14 +327,17 @@ function velocityPass(
  *  and the stage wrote them (`measured`); its decisions, read by the temporal pass that follows: the
  *  scene compared with the last (`scan`), a placement moved (`moved`), something in the image moves by
  *  itself — a placement, a deformation, an offset that reads a clock (`movers`, `imageMovers`): where
- *  nothing does, every point moves by the camera alone —, and nothing moved since the last image
- *  (`still`, `imageStill`): its vectors are zero, a pass that blurs by them has nothing to do. */
+ *  nothing does, every point moves by the camera alone —, a see-through surface does (`layerMovers`:
+ *  where none does, the transparents' front surface moves by the camera alone, whatever else moves),
+ *  and nothing moved since the last image (`still`, `imageStill`): its vectors are zero, a pass that
+ *  blurs by them has nothing to do. */
 const imageDecisions = () => ({
   active: false,
   measured: false,
   scan: false,
   moved: false,
   movers: false,
+  layerMovers: false,
   still: true,
 })
 
