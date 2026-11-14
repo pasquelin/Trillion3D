@@ -413,7 +413,7 @@ export function createFrontLayer(
 }
 
 /** The stamps a front layer keeps of the images that drew it (`createFrontLayer`). */
-interface FrontStamps {
+export interface FrontStamps {
   drawn: number
   reflected: number
   surfaced: number
