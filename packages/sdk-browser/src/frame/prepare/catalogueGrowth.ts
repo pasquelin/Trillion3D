@@ -26,9 +26,9 @@ import {
 import {
   describePageSlots,
   pageAddress,
-  pageCorners,
   paddedPageBytes,
   pageUnit,
+  unaddressedPage,
 } from '../../geometry/rows/page/pageSlots.ts'
 import { indexSourceBytes, takeHeldBytes } from '../io/catalogue.ts'
 import { growCoverKeys } from '../../geometry/residency/coverKeys.ts'
@@ -36,25 +36,19 @@ import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { addRootUrls, coverPagesOf, rootRegionOf } from './rootCover.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { VIS_TRIANGLE_MASK } from '../../visibility/visWords.ts'
 
 /** What a collection of a source brings the catalogue (`createCollector`). */
 export type Brought = { allPages: PageRec[]; roots: ClusterRoot<PageRec>[] }
 
-/** The corners of the widest page a draw names every triangle of: the triangles a visibility
- *  identifier addresses (`VIS_TRIANGLE_BITS`), three each. */
-const ADDRESSED_CORNERS = 3 * (VIS_TRIANGLE_MASK + 1)
-
-/** Why the catalogue cannot take `pages` where it stands, said by name — a page too wide named,
- *  with its corners —; none when it can. A page wider than the draw batches is taken, the batches
+/** Why the catalogue cannot take `pages` where it stands, said by name — a page past what a
+ *  visibility identifier addresses named, with its corners (`unaddressedPage`) —; none when it can. A page wider than the draw batches is taken, the batches
  *  grown to it (`growCatalogue`). */
 export function catalogueRefusal(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
   const { census } = rt.setup
   for (const page of pages) {
-    const address = pageAddress(page),
-      corners = pageCorners(page)
-    if (corners > ADDRESSED_CORNERS)
-      return `a page wider than a visibility identifier addresses (${address}: ${corners} corners, ${ADDRESSED_CORNERS} at most)`
+    const unaddressed = unaddressedPage(page)
+    if (unaddressed) return unaddressed
+    const address = pageAddress(page)
     const home = census.homes.get(address)
     if (home === undefined) continue
     if (census.geometryUrls.get(address) !== page.geometryPage?.url)
