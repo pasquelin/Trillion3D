@@ -612,10 +612,18 @@ export class RagdollHandle implements Ragdoll {
     this._framer = null
     this.model._link?.collision?.(this.model)
   }
-  /** The simulation told `status`: the events of the bits that rose are told, in the order a fall
-   *  goes; settled once, asleep or at rest; each hand's grip that fell marked opened on its reach
-   *  (`ReachControl.opened`); a grip begun or the last one let go (`_regrip`). `broken`: its
-   *  parts whose joint is broken, a bit a part; `torn`: its parts torn off, each one newly torn
+  /** The simulation told `status` (`_told`'s): each hand's grip that fell is marked opened on its
+   *  reach — the module let go of it —, one that rose again opened no more (`ReachControl.opened`);
+   *  but while its new bodies reach for the grip a remake held (`_regrip`), which they have not
+   *  taken yet, none is. A status set on the page — given back to the animation, let go of for
+   *  good — opens no grip: its grabs are asked anew as they stand. */
+  _reported(status: number, broken: number, torn: number, heard: number) {
+    if (!this._regrip) this._reach.opened(this._status & ~status, status & ~this._status)
+    this._told(status, broken, torn, heard)
+  }
+  /** Its status is `status`: the events of the bits that rose are told, in the order a fall goes;
+   *  settled once, asleep or at rest; a grip begun or the last one let go (`_regrip`). `broken`:
+   *  its parts whose joint is broken, a bit a part; `torn`: its parts torn off, each one newly torn
    *  told by its part (`on('torn')`). What it was asked and written is answered (`_woken`) by a
    *  tick that had `heard` the page's waking message it went in (`PhysicsResults.heard`) — by
    *  default, told by the page itself, every one. */
@@ -631,7 +639,6 @@ export class RagdollHandle implements Ragdoll {
       if (bitAt(lost, k)) this._emit('torn', this.#parts[k])
     for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
     if (status & SETTLED && !(was & SETTLED) && this.#mode !== 'animated') this._emit('settled')
-    this._reach.opened(was & ~status)
     const grips = (status & RAGDOLL_STATUS.gripping) !== 0
     // Its new bodies grip, or reach for nothing: the grip a remake held is told as it stands.
     if (grips || !(status & RAGDOLL_STATUS.reaching)) this._regrip = false
