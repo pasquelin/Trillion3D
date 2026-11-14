@@ -200,23 +200,33 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
   LIGHT[0] = toLight[0]!
   LIGHT[1] = toLight[1]!
   LIGHT[2] = toLight[2]!
+  orientFaces()
+  let planes = 0
+  // The faces that turn their back to the light.
+  for (let face = 0; face < 6; face++)
+    if (backTo(FACES[face])) putPlane(planes++, FACES[face], CORNERS[FACE_CORNERS[3 * face]])
+  writeHull(into as Written, extrudeSilhouette(planes))
+  return into
+}
+
+/** The cube's middle (`MIDDLE`) and each face's plane through three of its corners, its normal turned away from the middle (`FACES`). */
+function orientFaces() {
   for (let k = 0; k < 3; k++) {
     let sum = 0
     for (let corner = 0; corner < 8; corner++) sum += CORNERS[corner][k]
     MIDDLE[k] = sum / 8
   }
-  // A face's plane through three of the corners, its normal turned away from the cube's middle.
   for (let face = 0; face < 6; face++) {
     const a = CORNERS[FACE_CORNERS[3 * face]]
     const b = CORNERS[FACE_CORNERS[3 * face + 1]]
     const c = CORNERS[FACE_CORNERS[3 * face + 2]]
     facingAway(FACES[face], sub(U, b, a), sub(V, c, a), a)
   }
-  let planes = 0
-  // The faces that turn their back to the light.
-  for (let face = 0; face < 6; face++)
-    if (backTo(FACES[face])) putPlane(planes++, FACES[face], CORNERS[FACE_CORNERS[3 * face]])
-  // The silhouette edges, where a face toward the light meets one away from it, extruded toward it.
+}
+
+/** The silhouette edges, where a face toward the light meets one away from it, extruded toward it: each a plane put after the first
+ *  `planes`; how many planes there are then. */
+function extrudeSilhouette(planes: number) {
   for (let edge = 0; edge < 12; edge++) {
     const a = ADJACENT[2 * edge],
       b = ADJACENT[2 * edge + 1]
@@ -233,7 +243,11 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
     facingAway(RIGHT, sub(U, second, first), sub(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
   }
-  const out = into as Written
+  return planes
+}
+
+/** The hull's first `planes` planes (`PLANES`, at most `DFSH_PLANES`), its bounding sphere and the light's right and up, into `out`. */
+function writeHull(out: Written, planes: number) {
   const hull = out.planes
   hull.fill(0)
   const count = Math.min(planes, DFSH_PLANES)
@@ -254,5 +268,4 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
     out.right[k] = RIGHT[k] * 1
     out.up[k] = UP[k] * 1
   }
-  return into
 }
