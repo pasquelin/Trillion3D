@@ -333,6 +333,13 @@ history, the young history's filter's words laid over it where the temporal pass
   them all. Weighed by depth alone, a moving car's rear face took the light of the road under its
   rear bumper, at its depth, in its shadow. A probe under that hundredth is filtered bit for bit as
   before. Cost: a probe's normal word and about 25 operations a neighbour, on moving probes only.
+  The moving probe's neighbour must also stand on its surface as the image shows it
+  (`spSeenOnSurface`, the way test of "Probe behind a step"). The plane test weighs a distance over
+  the depth. A van's wheel 47 cm behind its rear face at 47 m weighed a fifth of the face's own
+  light, at each of the three passes, so the face's probes kept 0.82 of their light a pass and
+  0.55 after three: dark slate where the truth is grey. The face's adaptive probes are no probe's
+  neighbours, so nothing offset it. Cost: one depth read a neighbour on the plane, and a 16-point
+  walk only for a neighbour off it by more than a step.
 
 - Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points turned by
   pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
@@ -371,7 +378,7 @@ history, the young history's filter's words laid over it where the temporal pass
   probe's point last (`spOnSurfaceOnScreen`). The probe stands on the pixel's surface only where
   that surface moves off the pixel's plane by at most two of the pixel's footprints per pixel of the
   way from one point to the next (a surface turned under some 63°), and the way crosses no sky. Any
-  pixel or sample whose probes all stand on its surface reads as before, bit for bit. Three places
+  pixel or sample whose probes all stand on its surface reads as before, bit for bit. Four places
   use it:
   - The one probe a pixel's weights rest on (`spPickProbes`; the others hold at most a 256th of the
     sum, and the pixel is not foliage). Behind a step it is no reading of the pixel: the pixel is
@@ -385,8 +392,10 @@ history, the young history's filter's words laid over it where the temporal pass
   - The adaptive placement (`spCoversSample`, `spCovered` in `placeWgsl.ts`; not foliage). A probe
     behind a step covers no sample, so a face only such a probe covered gets an adaptive probe of
     its own.
+  - The spatial filter of a moving probe (`spSeenOnSurface` in `spatialWgsl.ts`): a neighbour
+    behind a step of its surface gives none (see "Spatial filter").
 
-  In the last two, a way is read only for a probe off the pixel's plane by more than one step's
+  In the last three, a way is read only for a probe off the pixel's plane by more than one step's
   limit (`spWayCanFail`): a probe on the plane cannot fail. Cost: one walk per such probe of a
   disagreeing pixel or of a covered sample, and per lone pixel.
 
