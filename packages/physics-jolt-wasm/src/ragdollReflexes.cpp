@@ -354,6 +354,11 @@ bool ragdollReacts(uint32_t index, ObjectLayer by) {
   return rig && rig->controller && (rig->struckBy == ~uint64_t(0) || (rig->struckBy & filterOf(by).bit()) != 0);
 }
 
+float ragdollStruckMass(uint32_t index) {
+  const Rig *rig = rigOfSlot(index);
+  return rig ? hangingMass(rig->parts, rankOfSlot(*rig, index)) : 0.0f;
+}
+
 void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody, float striker, uint32_t by) {
   Rig *rig = rigOfSlot(index);
   if (!rig || !rig->controller) return;
@@ -363,9 +368,7 @@ void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody, float strik
   if (rig->parts[size_t(struck)].torn) return;
   // The part struck and every part hanging from it.
   std::vector<RagdollPartState> &parts = rig->parts;
-  float mass = 0;
-  for (int i = struck; i < int(parts.size()); ++i)
-    if (hangsFrom(parts, i, struck)) mass += parts[i].mass;
+  float mass = hangingMass(parts, struck);
   // A full yield's blow: `stagger.speed` given to the part and those hanging from it. A body
   // striking it moves it less than `stagger.struck` of it: a touch — a foot set on a crate, a hand
   // brushing a passing body —, no hit, nor a sweep.

@@ -42,6 +42,15 @@ inline bool hangsFrom(const std::vector<RagdollPartState> &parts, int j, int i) 
   return j == i;
 }
 
+/// The mass of part `i` of `parts` and of every part hanging from it, kg, as the module simulates
+/// them: what a blow on that part moves — a part torn off none of it.
+inline float hangingMass(const std::vector<RagdollPartState> &parts, int i) {
+  float mass = 0;
+  for (int j = i; j < int(parts.size()); ++j)
+    if (hangsFrom(parts, j, i)) mass += parts[size_t(j)].mass;
+  return mass;
+}
+
 /// The middle joint (knee, elbow) of a two-bone limb from `root` reaching for `goal`, its bones `a`
 /// and `b` long, bending toward `pole`: the law of cosines in the plane of the reach and the pole.
 inline JPH::Vec3 middleJoint(JPH::Vec3 root, JPH::Vec3 goal, float a, float b, JPH::Vec3 pole) {
