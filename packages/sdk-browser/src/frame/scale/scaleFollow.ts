@@ -46,7 +46,7 @@ export function createScaleFollow(
     /** Another frame cap, frames a second: another frame time budget. */
     capFrames(rate: number) {
       cap.maxFrameRate = rate
-      resetFrameCap(cap, refresh.display)
+      resetFrameCap(cap, refresh.display, refresh.settled)
       forgetHistory(w)
     },
   }

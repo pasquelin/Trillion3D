@@ -159,9 +159,31 @@ export const presentsAfter = (p: FramePace) => Math.ceil(p.spacing) - (p.late ? 
 const nextInterval = (p: FramePace) =>
   p.slotted ? Math.max(1, Math.floor(p.ahead + p.spacing + 0.5)) : Math.ceil(p.spacing)
 
-/** The pace back at every refresh, nothing measured: another display, another frame cap, a GPU
- *  timer gone silent, an image withheld from the page. */
+/** The pace back at every refresh, nothing measured: a GPU timer gone silent, an image withheld
+ *  from the page. */
 export function resetPace(p: FramePace) {
+  restart(p)
+  clearRing(p.costs)
+}
+
+/** The pace on a refresh of `period` ms another display or the browser gives, or another frame cap
+ *  (`cadence.ts` `resetFrameCap`): the frames judged anew from none, the costs kept — the device's,
+ *  whatever the display —, and where their work fits no refresh the schedule they hold at it taken
+ *  at once, the loop followed as the refresh is measured rather than a window of frames later. A
+ *  refresh not measured (NaN) is every refresh's: no frame is slotted on it. */
+export function refreshPace(p: FramePace, period: number) {
+  restart(p)
+  if (!p.costs.count || !(period > 0)) return
+  measure(p.costs, 0, p.reading)
+  if (p.reading.work <= period) return
+  const most = slowest(period),
+    held = p.slotted && p.alone
+  take(p, choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, held, most, p.fit), most, period)
+  p.interval = nextInterval(p)
+}
+
+/** The schedule back at every refresh and the frames' window emptied (`resetPace`, `refreshPace`). */
+function restart(p: FramePace) {
   p.spacing = p.interval = 1
   p.ahead = 0
   p.late = false
@@ -170,7 +192,6 @@ export function resetPace(p: FramePace) {
   p.stirred = -Infinity
   p.dense = false
   clearRing(p.frames)
-  clearRing(p.costs)
 }
 
 /** Whether the loop's images go on the canvas at their slot and whether the main view's is the only
@@ -208,7 +229,9 @@ export function paceTick(p: FramePace, now: number) {
  *  gives every other refresh (a battery saver's 30 a second) makes no frame late, a script that
  *  outlasts a refresh does. Begun at the pace's own interval, it carries what that left of the
  *  spacing to the next; else (late, capped) the spread starts again. A gap of a pause (`PAUSE_MS`)
- *  is no frame. Then the pace is judged again. */
+ *  is no frame, and the window starts again after it: the frames before it, seconds old, would
+ *  judge the first frames back alone — a hidden page's last before it, its pace slowed at its
+ *  return and turned back once its window filled. Then the pace is judged again. */
 export function paceFrame(
   p: FramePace,
   now: number,
@@ -217,6 +240,7 @@ export function paceFrame(
   spans: number,
   cpu = 0,
 ) {
+  if (gap >= PAUSE_MS) clearRing(p.frames)
   if (!(gap > 0 && gap < PAUSE_MS)) return
   const withheld = p.tickGap >= 1.5 * period && cpu <= gap - period
   push(p.frames, now, !withheld && gap >= (spans + 0.5) * period ? 1 : 0)
