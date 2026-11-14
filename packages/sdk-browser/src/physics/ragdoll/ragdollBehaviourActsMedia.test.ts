@@ -63,6 +63,22 @@ test('treading water, a swimmer keeps its head over the water; one that never le
   assert.ok(worn < swimmer - 0.15, `worn out, it kept up less: ${n(worn)} m`)
 })
 
+// The module evens its parts' masses along its chains — a forearm thrice its flesh, the chest half
+// —: borne by those, its head and arms sink like stone and it floats head down, legs up.
+test('the world’s water bears each part as its flesh: limp in water a little denser than it, it floats with its head over its feet', async () => {
+  const { world, ragdoll } = await staged(ragdollBehaviour('buoyancy'))
+  ragdoll.mode = 'limp'
+  world.run(frames(6))
+  const head = centreOf(ragdoll, rankOf(ragdoll, 'head')).y
+  const calves = ([-1, 1] as const).map(
+    (side) => centreOf(ragdoll, rankOf(ragdoll, 'calf', side)).y,
+  )
+  assert.ok(
+    head > maxOf(calves) + 0.3,
+    `its head ${n(head)} m up, its calves ${calves.map((y) => n(y)).join(', ')} m`,
+  )
+})
+
 test('an even stroke — a body that never learnt — carries it nowhere: what carries a swimmer is the drag of its own limbs, pulled fast and brought back slow', async (t) => {
   const [trained, even] = [await seen('swim', {}), await seen('swim', { skill: 0 })]
   const [went, stayed] = [goes('pelvis').of(trained), goes('pelvis').of(even)]
