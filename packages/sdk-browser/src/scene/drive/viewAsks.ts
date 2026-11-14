@@ -8,6 +8,9 @@ export type AskHeard = { land(url: string, bytes: Uint8Array): void; fail(error:
 /** What the asker reads with and holds by: the streamer's read and its counted pin. */
 type Io = Pick<PageQueue, 'readBytes'> & { pin(url: string): void; unpin(url: string): void }
 
+/** The reads an ask of no page hands back, held once: its callers only read them. */
+const NO_READS: readonly Promise<void>[] = []
+
 /** A read the view asks: what lets it go, its landing, and whether it settled. */
 type Ask = { url: string; stop: AbortController; read: Promise<void>; settled: boolean }
 
@@ -36,6 +39,7 @@ export function createViewAsks(io: Io) {
     /** Asks `urls` in the frame under way, by `priority`: their landings, settled either way;
      *  `heard` hears each read made now land or fail. */
     ask(urls: readonly string[], heard?: AskHeard, priority = PRIORITY_VISIBLE) {
+      if (!urls.length) return NO_READS
       const reads: Promise<void>[] = []
       for (const url of urls) {
         let own = asks.touch(url)
