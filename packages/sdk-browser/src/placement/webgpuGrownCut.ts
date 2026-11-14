@@ -7,7 +7,7 @@
  * in place —, a generation a class move brought replaces the one its rows drew
  * (`append/classMoveSettle.ts`), and the new placement rows follow their owner's writes.
  */
-import { blendedPagesOf } from '../frame/prepare/layout.ts'
+import { blendedPageCountOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
 import { rootMark } from '../deformation/halfFloat.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
@@ -117,7 +117,7 @@ function joinAdded(
 ) {
   const { layout } = rt
   joinRoots(rt, added)
-  for (const root of added) layout.blendedPageCount += blendedPagesOf(root)
+  layout.blendedPageCount += blendedPageCountOf(added)
   layout.clusters.addPages(first)
   // Their records join the deformation's, before the blended items name them; the pool lays its
   // tail out for them once these exist, and the placements' records are made for them.

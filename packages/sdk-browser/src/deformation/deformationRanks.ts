@@ -12,6 +12,7 @@
  */
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { holdRanks } from '../placement/ranks/rankMap.ts'
+import { partitionBy } from '../../../math/src/select.ts'
 
 /** The deformation of `rt` follows every compaction of its ranks (see the module's note). */
 export function holdDeformationRanks(
@@ -22,9 +23,7 @@ export function holdDeformationRanks(
     if (!deformation) return
     const letGo = new Set(deformation.renumber(rt.layout.selectionRoots, roots)),
       blocks = rt.setup.deformationBlocks
-    let kept = 0
-    for (const block of blocks) if (!letGo.has(block)) blocks[kept++] = block
-    blocks.length = kept
+    blocks.length = partitionBy(blocks, blocks.length, (block) => !letGo.has(block))
     if (concatPos)
       rt.gpu.device?.queue.writeBuffer(concatPos, deformation.base * 4, deformation.frame.block)
   })

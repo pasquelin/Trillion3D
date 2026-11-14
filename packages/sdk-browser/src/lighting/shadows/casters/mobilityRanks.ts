@@ -18,7 +18,7 @@ import {
   type Renumbering,
 } from '../../../placement/ranks/rankMap.ts'
 import type { ChangedRuns } from '../../../geometry/residency/ranges.ts'
-import { setBit } from '../../../../../math/src/scalar/bits.ts'
+import { lowestBit, setBit } from '../../../../../math/src/scalar/bits.ts'
 import { MOBILITY_WORLD_SPACE } from '../mobilityBits.ts'
 import type { MobilityState } from './mobilityState.ts'
 
@@ -27,7 +27,7 @@ function renumberBits(bits: Uint32Array, r: Renumbering) {
   const moved = new Uint32Array(bits.length)
   for (let word = 0; word < bits.length; word++)
     for (let set = bits[word]; set !== 0; set &= set - 1) {
-      const now = r.of(word * 32 + 31 - Math.clz32(set & -set))
+      const now = r.of(word * 32 + lowestBit(set))
       if (now >= 0) setBit(moved, now)
     }
   return moved

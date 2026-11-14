@@ -11,10 +11,17 @@ import { holdRanks } from '../../placement/ranks/rankMap.ts'
 
 export type WebgpuPagesLayout = ReturnType<typeof createWebgpuPagesLayout>
 
+/** A root as the transparent pass counts its pages. */
+type BlendedRoot = { pages: readonly { transparent?: boolean }[] }
+
 /** The pages of `root` the transparent pass draws: those whose page is blended (`PageRec.transparent`),
  *  wherever its root is filed. */
-export const blendedPagesOf = (root: { pages: readonly { transparent?: boolean }[] }) =>
+const blendedPagesOf = (root: BlendedRoot) =>
   root.pages.reduce((total, page) => total + (page.transparent ? 1 : 0), 0)
+
+/** The pages of `roots` the transparent pass draws (`blendedPagesOf`). */
+export const blendedPageCountOf = (roots: readonly BlendedRoot[]) =>
+  roots.reduce((total, root) => total + blendedPagesOf(root), 0)
 
 /** The roots of the cut in order, the packed pages they make, and the one catalogue over them. */
 function packedCatalogue(setup: WebgpuPagesSetup) {
@@ -38,7 +45,7 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
   const placement = postPackedBases(selectionRoots)
   const packedPages = createPackedPages(selectionRoots, placement)
   // Counted by their pages' own kind: the world DAG, an opaque root, holds blended pages too.
-  const blendedPageCount = selectionRoots.reduce((total, root) => total + blendedPagesOf(root), 0)
+  const blendedPageCount = blendedPageCountOf(selectionRoots)
   const worldUpdates = new Float32Array(Math.max(1, selectionRoots.length) * 16)
   const gpuWanted: PageRec[] = bootstrap
   const instances = createPackedInstances(selectionRoots, placement)
