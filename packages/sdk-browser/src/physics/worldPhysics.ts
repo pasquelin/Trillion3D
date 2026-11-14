@@ -29,6 +29,7 @@ import {
   setBudget,
   setFixedStep,
   setGravity,
+  setPenetrationSlop,
   setRestitutionThreshold,
   stands,
   type PhysicsState,
@@ -112,6 +113,16 @@ const sessionOptions = (s: PhysicsState) => ({
   },
   set restitutionThreshold(acceleration: number) {
     setRestitutionThreshold(s, acceleration)
+  },
+  /** How far bodies sink into each other before their contacts push them apart, m
+   *  (`WorldPhysicsOptions.penetrationSlop`): a body at rest pressed on the floor stands this deep
+   *  in it. Written live, the next step reads it, no body made again. @defaultValue 0.02
+   *  @unit metres */
+  get penetrationSlop() {
+    return s.timing.penetrationSlop
+  },
+  set penetrationSlop(metres: number) {
+    setPenetrationSlop(s, metres)
   },
   /** The fixed envelopes, live (`world.budget.physics`, the same object), each bounded
    *  (`PHYSICS_BUDGET_RULES`, a `RangeError` past them — `memoryBytes` from the module's own 32

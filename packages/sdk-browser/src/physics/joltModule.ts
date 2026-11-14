@@ -14,7 +14,11 @@ import {
   WATER_PIECE_WORDS,
   POSE_WORDS,
 } from '../../../sdk-core/src/physics/layout.ts'
-import { PHYSICS_MODULE_BYTES, type PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
+import {
+  DEFAULT_PENETRATION_SLOP,
+  PHYSICS_MODULE_BYTES,
+  type PhysicsBudget,
+} from '../../../sdk-core/src/physics/options.ts'
 import { PHYSICS_LAYOUT_DIGEST, sameLayout } from '../../../sdk-core/src/physics/layoutDigest.ts'
 import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/fluids/waves.ts'
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
@@ -66,6 +70,7 @@ interface JoltExports {
   jolt_ragdoll_words(): number
   jolt_concurrency(count: number): number
   jolt_restitution(restitutionThreshold: number): number
+  jolt_penetration_slop(slop: number): number
   jolt_fixed_step(step: number): number
   jolt_carry_ids(bodies: number, vehicles: number): number
   jolt_carry_save(): number
@@ -266,8 +271,8 @@ function initJolt(
 }
 
 /** The settings a running module takes from its next step on, nothing made again: the
- *  restitution threshold and the fixed step, each checked by the page first, so one the module
- *  refuses is a fault. */
+ *  restitution threshold, the penetration slop and the fixed step, each checked by the page first,
+ *  so one the module refuses is a fault. */
 const liveSettings = (jolt: JoltExports) => ({
   /** The restitution threshold, m/s², from the next step on (`jolt_restitution`); the page checks
    *  it first (`restitutionThresholdOf`), so one the module refuses is a fault. */
@@ -277,6 +282,12 @@ const liveSettings = (jolt: JoltExports) => ({
         'PHYSICS_FAILED',
         `Physics: restitution threshold ${threshold} refused.`,
       )
+  },
+  /** The penetration slop, m, from the next step on (`jolt_penetration_slop`); the page checks it
+   *  first (`penetrationSlopOf`), so one the module refuses is a fault. */
+  penetrationSlop(slop: number) {
+    if (jolt.jolt_penetration_slop(slop) !== 0)
+      throw new EngineError('PHYSICS_FAILED', `Physics: penetration slop ${slop} refused.`)
   },
   /** The fixed step, s, from the next step on (`jolt_fixed_step`), every body moving on as it
    *  moved; the page checks it first (`physicsStepOf`), so one the module refuses is a fault. */
@@ -322,8 +333,9 @@ function createCarry(jolt: JoltExports, memory: WebAssembly.Memory) {
 /**
  * Starts an opened module for a budget's bodies, pairs and contacts, stepped by `threads` threads
  * (those it was opened with) in fixed steps of `step` seconds, the page's (`start.step`): what a
- * soft body's bend floor and calm are reckoned with (`soft.cpp`). A step that would need more
- * than `budget.memoryBytes` fails.
+ * soft body's bend floor and calm are reckoned with (`soft.cpp`), its contacts letting bodies
+ * sink `penetrationSlop` metres into each other (the module's own by default). A step that would
+ * need more than `budget.memoryBytes` fails.
  */
 export function startJolt(
   { exports, memory }: OpenedJolt,
@@ -331,12 +343,15 @@ export function startJolt(
   threads: number,
   step: number,
   restitutionThreshold: number,
+  penetrationSlop = DEFAULT_PENETRATION_SLOP,
 ) {
   const jolt = exports as unknown as JoltExports
   const { poses, events, ...first } = initJolt(jolt, budget, threads, {
     step,
     restitutionThreshold,
   })
+  const live = liveSettings(jolt)
+  live.penetrationSlop(penetrationSlop)
   let commands = first.commands,
     commandWords = 1024
   const queries = { ...createJoltQueries(jolt, memory), ...createIgnoreSets(jolt, memory) }
@@ -376,7 +391,7 @@ export function startJolt(
     active: () => jolt.jolt_active_count(),
     /** Bounds the jobs a step splits its work into (`createThreadTuner`); returns the bound. */
     concurrency: (count: number) => jolt.jolt_concurrency(count),
-    ...liveSettings(jolt),
+    ...live,
     ...createCarry(jolt, memory),
     ...queries,
     /** Leaves a full event buffer held back: the next step sends them first. */

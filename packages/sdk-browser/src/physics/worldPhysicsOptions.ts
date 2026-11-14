@@ -1,11 +1,14 @@
 import {
+  DEFAULT_PENETRATION_SLOP,
   DEFAULT_RESTITUTION_THRESHOLD,
+  MAX_PENETRATION_SLOP,
   PHYSICS_STEP,
   type GravityPreset,
   type PhysicsBudget,
 } from '../../../sdk-core/src/physics/options.ts'
 import {
   nonNegativeSetting,
+  numberSetting,
   positiveSetting,
   rulesOf,
   settingFits,
@@ -37,6 +40,11 @@ export interface WorldPhysicsOptions {
    *  step. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`). @defaultValue 10
    *  @unit metresPerSecondSquared */
   restitutionThreshold?: number
+  /** How far bodies sink into each other before their contacts push them apart, m: a body at rest
+   *  pressed on the floor — a ragdoll's foot, a crate — stands this deep in it. Live as
+   *  `world.physics.penetrationSlop`, read by the next step. 0.02 by default, the module's own
+   *  (`DEFAULT_PENETRATION_SLOP`). @defaultValue 0.02 @unit metres */
+  penetrationSlop?: number
 }
 
 /** The rules of the physics world's numbers whose bounds are fixed, as Unreal declares a
@@ -53,6 +61,12 @@ export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
     /** The acceleration below which a contact does not bounce, m/s²: a landing slower than it times
      *  the step rebounds not at all. Takes a finite number of at least 0. @defaultValue 10 */
     restitutionThreshold: nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
+    /** How far bodies sink into each other before their contacts push them apart, m. Takes a
+     *  finite number from 0 to 0.1. @defaultValue 0.02 */
+    penetrationSlop: numberSetting('penetrationSlop', DEFAULT_PENETRATION_SLOP, [
+      0,
+      MAX_PENETRATION_SLOP,
+    ]),
     /** Simulated seconds per real second: 0.25 is slow motion, 0 stands still like `paused`. Takes
      *  a finite number of at least 0. @defaultValue 1 */
     timeScale: nonNegativeSetting('timeScale', 1),
@@ -77,9 +91,25 @@ export const physicsStepOf = (seconds: number) => ruled('step', seconds)
 export const restitutionThresholdOf = (acceleration: number) =>
   ruled('restitutionThreshold', acceleration)
 
+/** `metres` as a penetration slop: a finite number from 0 to `MAX_PENETRATION_SLOP`. */
+export const penetrationSlopOf = (metres: number) => ruled('penetrationSlop', metres)
+
 /** `scale` as a time scale: a finite number, 0 and up. */
 export const timeScaleOf = (scale: number) => ruled('timeScale', scale)
 
 /** `metres` as a simulation range: a finite distance above 0, or `null` for the camera's. */
 export const simulationRangeOf = (metres: number | null) =>
   metres === null ? null : ruled('simulationRange', metres)
+
+/** The fixed step, the restitution threshold and the penetration slop a world's `settings` start
+ *  its physics with, each its default where left out, each checked by its rule: what a session is
+ *  started on, written live since (`world.physics.fixedStep`…). */
+export const timingOf = (settings: WorldPhysicsOptions) => ({
+  step: physicsStepOf(settings.step ?? PHYSICS_STEP),
+  restitutionThreshold: restitutionThresholdOf(
+    settings.restitutionThreshold ?? DEFAULT_RESTITUTION_THRESHOLD,
+  ),
+  penetrationSlop: penetrationSlopOf(settings.penetrationSlop ?? DEFAULT_PENETRATION_SLOP),
+})
+/** A world's physics' start settings (`timingOf`). */
+export type PhysicsTiming = ReturnType<typeof timingOf>
