@@ -61,7 +61,9 @@ export type ParityFile = {
   far: number
   fov: number
   warmup: number
-  paths: Record<string, { rows: readonly ParityRow[]; shots: readonly number[] }>
+  /** Each path's images and the captures of the list `PARITY_SHOTS` names: none where it holds no such
+   *  list, which only a play of that path refuses. */
+  paths: Record<string, { rows: readonly ParityRow[]; shots: readonly number[] | undefined }>
   /** The run groups: each a list of the file's paths, played in that order. */
   groups: Record<string, readonly string[]>
 }
@@ -74,8 +76,8 @@ function fail(message: string): never {
 const shotList = () => process.env.PARITY_SHOTS || 'shots'
 
 /** The parity file at `file`, checked: its schema, its columns, every row nine numbers, the images to
- *  capture inside their path — those of the list `PARITY_SHOTS` names, which every path must hold
- *  where it is not `shots` —, every group a list of its paths. */
+ *  capture inside their path — those of the list `PARITY_SHOTS` names, where the path holds it (a path
+ *  played must: `pathSegments`) —, every group a list of its paths. */
 export function readParityFile(file = process.env.PARITY_PATHS): ParityFile {
   if (!file || !existsSync(file)) fail(`no parity file: PARITY_PATHS names ${file ?? 'none'}`)
   const json = readJson(file)
@@ -90,12 +92,11 @@ export function readParityFile(file = process.env.PARITY_PATHS): ParityFile {
     const { rows } = path
     const shots = (path[list] ?? (list === 'shots' ? [] : undefined)) as number[] | undefined
     if (!rows.length) fail(`path ${name} has no image`)
-    if (!Array.isArray(shots)) fail(`path ${name} has no list ${list} (PARITY_SHOTS)`)
     rows.forEach((row, at) => {
       if (row.length !== PARITY_COLUMNS.length || !row.every(Number.isFinite) || row[0] !== at)
         fail(`path ${name}, image ${at}: not ${PARITY_COLUMNS.length} numbers numbered ${at}`)
     })
-    for (const shot of shots)
+    for (const shot of shots ?? [])
       if (!Number.isInteger(shot) || shot < 0 || shot >= rows.length)
         fail(`path ${name}: the capture of image ${shot} lies outside its ${rows.length} images`)
     paths[name] = { rows, shots }
@@ -154,6 +155,7 @@ function parityNames(file: ParityFile, name: string): string[] {
 function pathSegments(file: ParityFile, name: string): Segment[] {
   const path = file.paths[name]
   if (!path) fail(`no path ${name}; one of ${Object.keys(file.paths).join(', ')}`)
+  const shots = path.shots ?? fail(`path ${name} has no list ${shotList()} (PARITY_SHOTS)`)
   const { fps, fov, near, far } = file
   const track = (rows: readonly ParityRow[], shots: readonly number[]): ParityTrack => ({
     rows,
@@ -179,7 +181,7 @@ function pathSegments(file: ParityFile, name: string): Segment[] {
       name,
       frames: path.rows.length,
       capture: true,
-      track: track(path.rows, path.shots),
+      track: track(path.rows, shots),
     },
   ]
 }
