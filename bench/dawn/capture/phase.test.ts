@@ -3,13 +3,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { firstDiffering, phaseMismatches, phaseOf, refuseOtherPhases } from './phase.ts'
+import type { ImageSequences } from '../../../packages/sdk-browser/src/frame/render/imageSequences.ts'
 
-const world = (read: Record<string, number> | null) => ({ diagnostic: { sequences: () => read } })
+const world = (read: ImageSequences | null) => ({ diagnostic: { sequences: () => read } })
 
 test("a capture's phase is the engine's indices in its order; none before its session opened", () => {
+  const read = {
+    pages: 12,
+    tiles: 800,
+    image: 40,
+    real: 4.1666666,
+    world: 2,
+    noise: 3,
+    jitter: 5,
+    history: 6,
+    feedback: 1,
+  }
   assert.equal(
-    phaseOf(world({ pages: 12, tiles: 800, real: 4.1666666, noise: 3 })),
-    'pages=12 tiles=800 real=4.166667 noise=3',
+    phaseOf(world(read)),
+    'pages=12 tiles=800 image=40 real=4.166667 world=2 noise=3 jitter=5 history=6 feedback=1',
   )
   assert.equal(phaseOf(world(null)), undefined)
   assert.equal(phaseOf({ diagnostic: {} } as never), undefined, 'an engine that reads none')
