@@ -146,12 +146,20 @@ test('at rest, a hit whose motion is not known settles as a still one; a hit fol
   assert.ok(images({ rough: 0, images: 60, motion: followed }).every((one) => one.count <= 2))
 })
 
-test('a light halved under a settled mirror is held by the clamp at once: its count cut back to the short law, its light gone down', () => {
-  const run = images({ rough: 0, images: 400, light: (k) => (k < 399 ? 1 : 0.5) })
-  const [before, after] = run.slice(-2)
-  assert.equal(before!.count, 96)
-  assert.equal(after!.count, 2)
-  assert.ok(after!.light[0]! < 0.6, `${after!.light[0]} from ${before!.light[0]}`)
+test('a light quartered under a settled mirror is held by the clamp at once: its count cut to the setting’s before its trust, then to its law, its light gone down', () => {
+  const quartered = (rough: number) =>
+    images({ rough, images: 400, light: (k) => (k < 399 ? 1 : 0.25) }).slice(-2)
+  // A true mirror settled at 96: the short law, two.
+  const [mirror, mirrorNow] = quartered(0)
+  assert.equal(mirror!.count, 96)
+  assert.equal(mirrorNow!.count, 2)
+  assert.ok(mirrorNow!.light[0]! < 0.4, `${mirrorNow!.light[0]} from ${mirror!.light[0]}`)
+  // Half a mirror settled at 54: cut to the setting's twelve, trusted at a quarter — the clamp moved it past the window's extent —,
+  // four images, where 54 trusted at a quarter would have kept the law's twelve.
+  const [glass, glassNow] = quartered(0.025)
+  near(glass!.count, 54, 'settled', 1e-5)
+  near(glassNow!.count, 4, 'cut', 1e-9)
+  assert.ok(glassNow!.light[0]! < 0.4, `${glassNow!.light[0]} from ${glass!.light[0]}`)
 })
 
 test('the last filter reads a history settled past the setting’s images by its mean’s noise: a spread of 0.8 of its light, noisy over twelve images, quiet over 96', () => {
