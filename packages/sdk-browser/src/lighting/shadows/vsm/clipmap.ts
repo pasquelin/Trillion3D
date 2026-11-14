@@ -269,13 +269,13 @@ function firstLevelOf(config: VsmClipmapConfig, isOrthographic: boolean, viewHal
 }
 
 /** The light's cache entry told this frame's key — its first level and its own shadow settings —,
- *  whether it is drawn `uncached`, whether its setup keeps no page (`keepsNothing`) and whether it
- *  draws for the receivers' cover (`useCover`). */
+ *  whether the frame `moved` what its kept maps show, whether its setup keeps no page
+ *  (`keepsNothing`) and whether it draws for the receivers' cover (`useCover`). */
 function updateEntry(
   cacheEntry: VsmLightCache,
   light: VsmDirectionalLightInput,
   firstLevel: number,
-  uncached: boolean,
+  moved: boolean,
   keepsNothing: boolean,
   useCover: boolean,
 ) {
@@ -283,7 +283,7 @@ function updateEntry(
   const own = light.shadow ?? DEFAULT_LIGHT_SHADOW
   for (let k = 0; k < LIGHT_SHADOW_FIELDS.length; k++)
     cacheKey.shadow[k] = Number(own[LIGHT_SHADOW_FIELDS[k]!])
-  cacheEntry.updateClipmap(cacheKey, uncached, keepsNothing, useCover)
+  cacheEntry.updateClipmap(cacheKey, moved, keepsNothing, useCover)
 }
 
 /** The eye's place at the last level's snap, into `lastLevelSnap`: the origin the levels' corners
@@ -550,7 +550,7 @@ export function createVsmClipmap(
   const keepsNothing = !cache.cacheEnabled || (config.forceInvalidate && !config.keepsStill)
   const moved =
     config.keepsStill && classicSunMoved(cacheEntry, camera, viewport, edge, levelBias, maps)
-  updateEntry(cacheEntry, light, firstLevel, keepsNothing || moved, keepsNothing, config.useCover)
+  updateEntry(cacheEntry, light, firstLevel, moved, keepsNothing, config.useCover)
 
   const clipmap = fillClipmap(cacheEntry, light, lightDirection, origin, firstLevel, levelBias)
   buildLevels(
