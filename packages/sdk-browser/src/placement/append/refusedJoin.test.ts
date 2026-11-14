@@ -48,3 +48,44 @@ test('a join refused once the catalogue took its records lets them go, their sur
     world.dispose()
   }
 })
+
+// The pages the refused join brought leave the cover, its list, the pool and the streamer's
+// catalogue as a released source's do (`letRefusedPagesGo`): the cover it grew took no holder, and
+// what the session opened with stays as it was.
+test('a join refused once the catalogue took its records lets the pages it brought go', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    const { setup } = rt
+    rt.services.hasBytes = () => false
+    const forgotten: string[] = []
+    rt.context.forgetPages = (urls) => void forgotten.push(...urls)
+    const [opened] = rt.layout.selectionRoots[0].pages
+    const holders = (rec: typeof opened) => setup.bootstrapKey[setup.tracking.keyOf(rec)]
+    const rows = createPlacementRows(1)
+    rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    rows.live[0] = 1
+    const surface = G.basicSurface({ color: 0x00ffff, side: G.DOUBLE_SIDE })
+    const source = drawSourceOf(G.mesh(triangleGeometry(), surface), {
+      meshes: 8,
+      primitives: 0,
+      placements: rows,
+    })
+    const refused = await addWebgpuPlacements(rt, source, primitive(8, 'fresh'))
+    assert.equal(refused, 'the host gave no bytes for the pages of its cover')
+    const [page] = setup.allPages.filter((rec) => rec.url === 'fresh')
+    assert.ok(!setup.coverUrls.has('fresh') && !setup.rootUrls.has('fresh'), 'out of the cover')
+    assert.ok(
+      !setup.bootstrap.some((rec) => rec.url === 'fresh'),
+      "out of the cover's list, which the host retains",
+    )
+    assert.equal(holders(page), 0, 'no holder taken where none was given')
+    assert.deepEqual(forgotten, ['fresh'], "out of the streamer's catalogue")
+    assert.ok(!setup.sourceBytes.has('fresh') && !page.array, 'no byte of it held')
+    // What the session opened with draws as before.
+    assert.ok(setup.coverUrls.has(opened.url) && holders(opened) === 1)
+    assert.ok(setup.bootstrap.includes(opened))
+  } finally {
+    world.dispose()
+  }
+})

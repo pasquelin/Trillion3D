@@ -17,7 +17,7 @@
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { coverPagesOf } from '../../frame/prepare/rootCover.ts'
+import { coverPagesOf, leaveRootCover } from '../../frame/prepare/rootCover.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
@@ -43,12 +43,13 @@ function recordsOf(roots: readonly ClusterRoot<PageRec>[]) {
   return records
 }
 
-/** `roots`' covered pages leave the cover: one holder each, the one their open or join gave. */
-function uncover(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[]) {
+/** `roots`' covered pages leave the cover and its list (`leaveRootCover`): one holder each, the
+ *  one their open or join gave, where they took one (`held`). */
+function uncover(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[], held: boolean) {
   const { coverUrls } = rt.setup
   const cover = coverPagesOf(roots).filter((page) => coverUrls.has(pageAddress(page)))
   if (!cover.length) return
-  rt.services.residencySets.holdCover(cover, false)
+  leaveRootCover(rt.setup, rt.services.residencySets, cover, held)
   rt.run.gate.resourcesChanged(CAUSE.catalogueCover)
 }
 
@@ -75,12 +76,11 @@ function primitiveShared(rt: WebgpuPagesRuntime, source: DrawSource) {
   return false
 }
 
-/** The pages the roots of `ranked` read let go: out of the cover, the pool, the streamer's
- *  catalogue with their cached bytes, and the host's tables with their index bytes (see the
- *  module's note). */
-function letPagesGo(rt: WebgpuPagesRuntime, ranked: readonly Ranked[]) {
-  const roots = ranked.map(({ root }) => root)
-  uncover(rt, roots)
+/** The pages `roots` read let go: out of the cover — their holder let go where they took one
+ *  (`held`) — and its list, the pool, the streamer's catalogue with their cached bytes, and the
+ *  host's tables with their index bytes (see the module's note). */
+function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[], held: boolean) {
+  uncover(rt, roots, held)
   const requests = new Set<string>(),
     urls = new Set<string>()
   const { sourceBytes } = rt.setup
@@ -119,5 +119,23 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
   // the transparent pass no more — the pass off with the last —, nothing walked of it each frame,
   // its records out of the residency and the census (`letGoForGood`).
   retire(rt, [{ roots: ranked }])
-  if (!primitiveShared(rt, source)) letPagesGo(rt, ranked)
+  const roots = ranked.map(({ root }) => root)
+  if (!primitiveShared(rt, source)) letPagesGo(rt, roots, true)
+}
+
+/**
+ * A join the catalogue took and then refused (`webgpuAppend.ts`, `leftRefused`) lets go of the
+ * pages its `roots` brought as a released source does (`letPagesGo`): out of the cover and its
+ * list, the pool, the streamer's catalogue and the host's tables — its cover took no holder, being
+ * refused before it was held —; unless the session draws its primitive still, from `source` itself
+ * — the generation a class move asked of a source it draws — or from another source, drawn or on
+ * its way (`primitiveShared`). `source` none: the world DAG's records, its own pages.
+ */
+export function letRefusedPagesGo(
+  rt: WebgpuPagesRuntime,
+  roots: readonly ClusterRoot<PageRec>[],
+  source: DrawSource | undefined,
+) {
+  if (source && (rt.context.draws.includes(source) || primitiveShared(rt, source))) return
+  letPagesGo(rt, roots, false)
 }
