@@ -188,7 +188,8 @@ function recordOcclusionViews(
     for (let index = 0; index < maps.length; index++) maps[index].projectionData.prevMapId = -1
   }
   if (!occlusion) return
-  for (const light of lights) {
+  for (let l = 0; l < lights.length; l++) {
+    const light = lights[l]
     const maps = light.entry.mapCaches
     for (let index = 0; index < maps.length; index++) {
       const map = maps[index]
