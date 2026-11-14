@@ -36,7 +36,7 @@ import {
   type FieldCascadeInput,
 } from './fieldCascade.ts'
 import { FIELD_SHADOW_BINDINGS as B } from './fieldShadowWgsl.ts'
-import type { FieldWaterSource } from './fieldShadowWater.ts'
+import type { FieldWaterSource, ForwardFieldSun } from './fieldShadowWater.ts'
 import { viewKey } from '../../../../frame/backend/state/viewKey.ts'
 
 export const FIELD_SHADOW_LABEL = 'Trillion3D sun distance-field cascade'
@@ -178,6 +178,8 @@ export interface FieldView {
   /** The image the cascade last ran in: a view that stops running it lets it go after `IDLE_KEEP_IMAGES`. */
   lastRun: number
   prepared?: PreparedField
+  /** The forward sun's field shadow the water reads (`forwardFieldSun`), written again at each image. */
+  forward?: ForwardFieldSun
   /** The groups of the trace and the upsample, the opaque's and the water's, written in place by each run. */
   readonly bindings: Record<'trace' | 'upsample' | 'traceWater' | 'upsampleWater', FieldBinding>
   waterMask?: { device: GPUDevice; texture: GPUTexture; view: GPUTextureView }

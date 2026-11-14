@@ -10,6 +10,8 @@ import {
   kitOf,
   peekFieldView,
   tracedImage,
+  type CascadeSun,
+  type FieldKit,
   type FieldView,
   type PreparedField,
 } from './fieldShadowKit.ts'
@@ -64,7 +66,14 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   )
   const trace = kit.traceWater.get(),
     upsample = kit.upsampleWater.get()
-  return trace && upsample ? { kit, mine, prepared, entry, trace, upsample } : undefined
+  if (!trace || !upsample) return undefined
+  const sun = (mine.forward ??= { kit, mine, prepared, entry, trace, upsample })
+  sun.kit = kit
+  sun.prepared = prepared
+  sun.entry = entry
+  sun.trace = trace
+  sun.upsample = upsample
+  return sun
 }
 
 /** The sun of the run `prepared` the forward pass shades the water with (`SceneLightStore.forwardDirectionalSlot`), none where the run has none. */
@@ -83,8 +92,16 @@ function forwardEntry(
   return undefined
 }
 
-/** The forward sun's field shadow of this image, resolved once (`forwardFieldSun`), its entry's layer the layer of the water's sun mask it is laid in. */
-export type ForwardFieldSun = NonNullable<ReturnType<typeof forwardFieldSun>>
+/** The forward sun's field shadow of this image, resolved once (`forwardFieldSun`), its entry's layer the layer of the water's sun mask it is
+ *  laid in: one record a view, written again at each image (`FieldView.forward`). */
+export interface ForwardFieldSun {
+  kit: FieldKit
+  readonly mine: FieldView
+  prepared: PreparedField
+  entry: CascadeSun
+  trace: GPUComputePipeline
+  upsample: GPUComputePipeline
+}
 
 /** The water's sun mask of `layers` layers at `size`, made again when the size moved. */
 function waterMaskOf(
