@@ -1,5 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
+import { createFrameCap, frameTimeBudget, skipsDisplayFrame } from '../cadence.ts'
 import {
   createFlight,
   paceTick,
@@ -94,10 +94,17 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   get pace() {
     return cap.pace
   },
-  /** Whether a display frame `skips` leaves out is left out by the pace's interval, not the page's
-   *  frame cap: the interval spans more refreshes than the cap (`../cadence.ts` `spans`). */
+  /** Whether a display frame `skips` leaves out is left out by the pace's interval or the render
+   *  scale's aim, not the page's frame cap: either spans more refreshes than the cap
+   *  (`../cadence.ts` `spans`). */
   get spacedByPace() {
-    return cap.pace.interval > cap.floor
+    return Math.max(cap.pace.interval, cap.aim) > cap.floor
+  },
+  /** The frame time the loop aims each image at, ms: the page's frame cap interval or the render
+   *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`), the display's refresh where
+   *  neither spans more; null before the refresh is measured. */
+  get budgetMs() {
+    return refresh.settled ? frameTimeBudget(cap, refresh.display) : null
   },
   get pacing() {
     return wantsCosts(cap.pace)
@@ -123,7 +130,10 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  *   the canvas at their slot where `slotted`), whose frame interval is the frame time budget, and
  *   the frame pace by the frames' cost beside it (`../framePace.ts`).
  * - Each drawn image's GPU busy time, as the timer gives it, with the scale it was drawn at: one
- *   frame of the history, then the fraction refreshed (`observe`).
+ *   frame of the history, then the aim judged — the display's refresh while a scale within the
+ *   bounds holds it, else the best whole divisor of it the floor holds, 30 images a second at least
+ *   (`scaleAim.ts`), which spaces the frames and is the budget where slower than the cap's —, and
+ *   the fraction refreshed (`observe`).
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
  *   maximum (`scaleTick.ts`).
  * - The cut's edge scale, one more budget of the same heuristic: a fraction of its screen error
@@ -163,8 +173,10 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
  * (`../framePace.ts` `createFlight`); `tally`, the loop's cadence counted at each display frame,
- * `pace` and `spacedByPace`, the pace as it stands and whether its interval leaves out the ticks
- * `skips` does (`../loop/cadenceTally.ts`).
+ * `pace` and `spacedByPace`, the pace as it stands and whether its interval or the aim leaves out
+ * the ticks `skips` does (`../loop/cadenceTally.ts`); `budgetMs`, the frame time the loop aims
+ * each image at — the cap's interval or the render scale's aim (`scaleAim.ts`) —, which a frame's
+ * row files for the panel's budget.
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
