@@ -134,7 +134,8 @@ test("the budget is the frame time the loop aimed at, the screen line the displa
   panel.windows.time = { ...ragdoll(), budgetMs: 4 * HZ120 }
   await opening()
   panel.tick(1000)
-  const legend = panel.byClass('t3s-legend').find((one) => one.textContent.includes('budget'))!
+  // The sparkline's legend, whose budget carries its time (the History tab's names it alone).
+  const legend = panel.byClass('t3s-legend').find((one) => /budget \d/.test(one.textContent))!
   assert.match(legend.textContent, /budget 33\.33 ms/)
   const screen = panel
     .byClass('t3s-line')
