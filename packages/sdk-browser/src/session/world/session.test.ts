@@ -18,7 +18,8 @@ test('world.awaitPages says the view opens, waits for it, then for pages alone, 
   const runtime = {
     drawable: async () => void steps.push('drawable'),
     handing: () => false,
-    ended: () => new Promise<void>(() => {}), // the session stays
+    // The session stays: the wait settles as the pages do.
+    untilEnded: (_: unknown, waited: Promise<unknown>) => waited.then(() => {}),
     models: [],
   }
   const onProgress = (event: JobProgress) => void steps.push(event.phase)
@@ -39,7 +40,7 @@ test('world.awaitPages passes again while a mesh waits on its hand-over, then en
   const runtime = {
     drawable: async (wait: ImageWait) => void (waits.add(wait), steps.push('drawable')),
     handing: (wait: ImageWait) => (waits.add(wait), handing-- > 0),
-    ended: () => new Promise<void>(() => {}),
+    untilEnded: (_: unknown, waited: Promise<unknown>) => waited.then(() => {}),
     models: [],
   }
   await awaitViewPages(runtime, () => session)
