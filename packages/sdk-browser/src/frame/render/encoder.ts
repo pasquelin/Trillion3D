@@ -364,6 +364,7 @@ export function sampleSubmitted(
       drawCalls: run.gpuDrawCalls,
       renderScale: rt.views.active.scale.drawn,
       scaleSteered: rt.views.active.scale.steered,
+      scalePaced: rt.views.active.scale.paced,
       transparentDrawCalls: run.blendDrawCalls,
       transparentSubmittedTriangles: run.blendSubmittedTriangles,
     })

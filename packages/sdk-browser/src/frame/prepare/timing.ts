@@ -107,7 +107,8 @@ const vsmMsOf = (sample: GpuTimingSample) => vsmRenderMs(sample) ?? NO_TIMING
  *  since the frame's GPU time holds all of its GPU work; an image a pass's pair could not be read
  *  in holds no whole time: none, as a frame with no GPU timing yet is skipped — and the time of
  *  the cut and its raster, and the time of the shadow raster's passes, measured whether or not a
- *  budget asks for them (`recordFrame` keeps 0 for one that does not). */
+ *  budget asks for them (`recordFrame` keeps 0 for one that does not) —, and whether the image
+ *  was drawn as one of the frame pace's paced frames, recorded with it (`scalePaced`). */
 function feedScale(rt: WebgpuPagesRuntime, sample: GpuTimingSample) {
   const { scale } = rt.views.main,
     busy = sample.pairs.invalid === 0 ? sample.submittedMs : null
@@ -118,6 +119,7 @@ function feedScale(rt: WebgpuPagesRuntime, sample: GpuTimingSample) {
     sample.scaleSteered !== false,
     edgeMsOf(sample),
     vsmMsOf(sample),
+    sample.scalePaced !== false,
   )
 }
 

@@ -145,8 +145,10 @@ export function createFramePace() {
 
 export type FramePace = ReturnType<typeof createFramePace>
 
-/** Whether the pace judges its frames' costs: it paces, or a frame of its window came late. */
-const paced = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+/** Whether the pace judges its frames' costs: it paces, or a frame of its window came late. An
+ *  image drawn so is one of its paced frames: its cost, read a few frames on, is the pace's
+ *  (`paceCost`). */
+export const paced = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
 
 /** Whether the pace wants its frames' cost: it paces, a frame of its window came late, or the loop
  *  drew at every refresh for the sample time — its images may end on either side of a refresh,
@@ -226,15 +228,23 @@ export function slotPace(p: FramePace, slotted: boolean, alone: boolean) {
   p.interval = nextInterval(p)
 }
 
-/** The cost of a frame read at `now`, ms: its GPU busy time and the CPU time of the engine's image. */
-export function paceCost(p: FramePace, now: number, gpuMs: number, cpuMs: number) {
+/** The cost of a frame read at `now`, ms: its GPU busy time and the CPU time of the engine's image;
+ *  whether that image was drawn as one of the pace's paced frames (`paced` as it was drawn, the
+ *  pace's state now where none says). */
+export function paceCost(
+  p: FramePace,
+  now: number,
+  gpuMs: number,
+  cpuMs: number,
+  drawnPaced = paced(p),
+) {
   // Before the first frame drawn there is no time to file it at.
   if (!Number.isFinite(now)) return
-  // A loop on time at every refresh files its own apart: the pace's costs stay its paced frames',
-  // and its first ends the loop's sample on time.
-  const pacing = paced(p),
-    ring = pacing ? p.costs : p.steady
-  if (pacing) clearRing(p.steady)
+  // A loop on time at every refresh files its own apart, even read once its successor came late:
+  // the pace's costs stay its paced frames' — one heavy image that began the pace is never one of
+  // its first, read alone. Their first ends the loop's sample on time.
+  const ring = drawnPaced ? p.costs : p.steady
+  if (drawnPaced) clearRing(p.steady)
   push(ring, now, Math.max(gpuMs, cpuMs), gpuMs, cpuMs)
   slide(ring, now)
 }
