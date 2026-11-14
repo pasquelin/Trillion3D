@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
-import { choose, delayOf, FRAME_MARGIN_MS, holds } from './framePaceLaw.ts'
+import { choose, delayOf, FRAME_MARGIN_MS, holds, stay } from './framePaceLaw.ts'
 
 /** Images a GPU time is filed after its frame's begin, as the engine's timer files them. */
 const LAG = 2
@@ -144,4 +144,15 @@ test('a schedule holds a cost with no margin only where each interval holds its 
     held = { spacing: 1.305, late: true }
   assert.equal(holds(held, reading(8.6), 1000 / 144, true, true), true, '8.6 ms with room')
   assert.equal(holds(held, reading(8.9), 1000 / 144, true, true), false, '8.9 ms and its present')
+})
+
+test('a run of frames read high sums its spread once, its last frame among them: 9.6 ms read 10 high at 144 Hz, no script, is held 1.53 refreshes at delay 2, not whole 2', () => {
+  // Two frames a refresh apart read high are 19.2 ms and the spread of one grown √2, 19.77, and
+  // 20.77 with the margin, within the 20.83 the second's image is shown by — where each was read
+  // at its high, 21 with the margin.
+  const r = { work: 9.6, gpuMean: 9.6, gpu: 10, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 },
+    period = 1000 / 144,
+    out = stay(2, r, period, FRAME_MARGIN_MS, true, false, { spacing: 1, late: false })
+  assert.equal(delayOf(out), 2)
+  assert.ok(Math.abs(out.spacing - 10.6 / period) < 0.001, `${out.spacing}: its work and margin`)
 })
