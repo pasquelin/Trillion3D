@@ -13,7 +13,7 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
   // structure it names.
   assert.ok(
     wgslSource(BLEND_VIEW_WGSL).endsWith(
-      'struct BlendView{viewProj:mat4x4f,camPos:vec4f,viewRight:vec4f,viewUp:vec4f,clipW:vec4f,lightTiles:vec2f,viewFlags:u32,vertexShift:u32,feedback:u32,roughDiffuse:u32,shadingAccurate:u32,viewport:vec2f,eye:vec3f,pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,}',
+      'struct BlendView{viewProj:mat4x4f,camPos:vec4f,viewRight:vec4f,viewUp:vec4f,clipW:vec4f,lightTiles:vec2f,viewFlags:u32,vertexShift:u32,feedback:u32,roughDiffuse:u32,shadingAccurate:u32,viewport:vec2f,eye:vec3f,pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,}',
     ),
   )
   assert.equal(BLEND_VIEW_SIZE, 240 + BAKE_BYTES + 10 * 16)
@@ -36,6 +36,8 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
   assert.equal(VIEW.normalCurvature, VIEW.holdout + 4)
   // The ratio of the size a pass draws at over the image's, a vec2f on an even word past the curve, the struct rounded to four words.
   assert.equal(VIEW.reduced, VIEW.normalCurvature + 4)
+  // The view of the lit image the layers show a term of takes the word the pair leaves: the size does not move.
+  assert.equal(VIEW.lightView, VIEW.reduced + 2)
   assert.deepEqual(
     [VIEW.viewProj, VIEW.camPos, VIEW.viewRight, VIEW.viewUp, VIEW.clipW],
     [0, 16, 20, 24, 28],

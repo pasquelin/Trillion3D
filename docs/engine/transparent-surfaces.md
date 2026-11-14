@@ -134,6 +134,11 @@ takes its direct light from a volume built each image (`lighting/translucency/`)
   `TRANSLUCENCY_LIGHTING_MODEL_SHIFT`), then of the item's flags (`translucencyLightingFlags`,
   `lighting/translucency/modeWgsl.ts`), read by the fragment (`translucencyLightingOf`).
 - Pipeline by lighting program (`blendLightingOf`: forward, volume, lightless, unlit; `BLEND_LIGHTING`).
+- Under a view of the lit image (`BlendView.lightView`, [Direct lighting](direct-lighting.md)) a lit
+  layer shows the view's term at its coverage by the opaque passes' rules (`blendViewLight`,
+  `blend/litViewWgsl.ts`): in the shadows' view a forward layer walks its lights as a catcher, a
+  volume-lit one shows white; its light in the lighting view comes from its own program (forward,
+  volume or the sampled front layer's).
 - A layer its own stage lights, a transmissive one or the single-layer water (`blendLightSource`'s
   `own`), reads no mode: whatever mode its material names, the front pass writes it reflecting and the
   radiance mark marks the cache cells it reads (`ownLayerText`, `blend/frontStageWgsl.ts`; on the CPU
