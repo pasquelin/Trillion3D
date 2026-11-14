@@ -1,5 +1,6 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
-import { length3, NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import type { VolumeBounds } from './bounds.ts'
 import {
@@ -109,7 +110,8 @@ function putToShadow(
 /**
  * Writes at `out` of `m` the radius the cones are widened by, `DFSH_MAX_CONE_RADIUS` times the longest of the three rows of the matrix at
  * `at` (`largestAxisScale`'s rule: each row's length by `length3`'s, the largest by `Math.max`), worked in this one function and written
- * here: a length a call returns is boxed where the optimiser leaves the call in place; the far branch of `length3` alone goes through it.
+ * here: a length a call returns is boxed where the optimiser leaves the call in place; the far branch of `length3` alone goes through a
+ * call, `hypot3`'s.
  */
 function writeConeRadius(m: Float32Array, out: number, at: number) {
   let most = 0
@@ -118,7 +120,7 @@ function writeConeRadius(m: Float32Array, out: number, at: number) {
       y = m[row + 1]!,
       z = m[row + 2]!
     const sq = x * x + y * y + z * z
-    const length = sq < NORMAL_SQUARES || sq === Infinity ? +length3(x, y, z) : Math.sqrt(sq)
+    const length = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(x, y, z) : Math.sqrt(sq)
     most = Math.max(most, length)
   }
   m[out] = DFSH_MAX_CONE_RADIUS * most
