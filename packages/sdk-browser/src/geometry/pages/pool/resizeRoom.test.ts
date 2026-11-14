@@ -48,3 +48,23 @@ test('pages joining a pool that holds the catalogue land in the room its last gr
   await cache.resize(slots, undefined, undefined, 8 * slots)
   assert.equal(cache.buffer.size, 8 * slots, 'the homes alone')
 })
+
+// A layout that falls keeps the buffer while it fills more than a quarter of it — a release followed
+// by a join of as many bytes, a cell merged again, copies nothing —, and gives the room back at a
+// quarter, to twice itself: a demand must fall to a quarter, or double, between two buffers.
+test('a falling layout keeps its buffer above a quarter of it, and gives the room back at a quarter', async () => {
+  const { device } = fakeDevice({ limits: LIMITS })
+  const units = Array.from({ length: 16 }, (_, k) => `u${k}`)
+  const homes = pageHomes(new Map(units.map((unit) => [unit, 8])))
+  const cache = createGpuPageCache(device, source, { pageBytes: WIDE, slots: 16, homes })
+  const opened = cache.buffer
+  assert.equal(opened.size, 128, 'the homes of sixteen pages of 8 bytes')
+  // Ten let go, the last ones: the homes span 48 bytes, more than a quarter of the buffer.
+  cache.letGo(units.slice(6))
+  assert.deepEqual(await cache.resize(6, undefined, undefined, MOST), [])
+  assert.equal(cache.buffer, opened, 'the buffer kept: nothing copied')
+  // Four more: 16 bytes, a quarter of the buffer or less — the room given back, twice the homes.
+  cache.letGo(units.slice(2, 6))
+  assert.deepEqual(await cache.resize(2, undefined, undefined, MOST), [])
+  assert.equal(cache.buffer.size, 32)
+})
