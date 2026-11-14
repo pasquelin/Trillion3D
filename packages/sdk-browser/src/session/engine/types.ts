@@ -178,6 +178,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  frame cap (`../../frame/cadence.ts`) — nothing drawn, no frame counted; an explicit render never
    *  is. */
   skipsFrame(): boolean
+  /** Whether the frame the interactive loop draws at the display frame `skipsFrame` let through goes
+   *  in a task of its own, after that frame's callback: the tick put a paced image on the canvas,
+   *  which the browser shows only once the callback is over (`../../frame/loop/interactiveFrame.ts`
+   *  `drawsApartWebgpuFrame`). */
+  drawsApart(): boolean
   /** Whether the session still runs its initial load: its first image not shown yet
    *  (`../../frame/loop/firstImage.ts`). Meanwhile a partition holds no cell back from loading. */
   initialLoad(): boolean

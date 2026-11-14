@@ -13,7 +13,11 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createGpuPresenter } from '../gpu/core/presentation.ts'
 import { pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { settledRt } from './loop/hold.fixture.ts'
-import { holdsWebgpuFrame, skipsWebgpuFrame } from './loop/interactiveFrame.ts'
+import {
+  drawsApartWebgpuFrame,
+  holdsWebgpuFrame,
+  skipsWebgpuFrame,
+} from './loop/interactiveFrame.ts'
 import { holdsImage, sendImage } from './loop/slot.ts'
 import { waitsForSlot } from './render/encoder.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
@@ -238,9 +242,18 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   rt.run.gpuFramesInFlight = inFlight(s.shots, now)
   s.owed = owedDue(rt)
   s.inFrame = false
-  if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) frame(s, k, ts, now)
-  for (const shot of s.handed) shot.end = Math.max(shot.end, clock.busy)
-  s.handed.length = 0
+  if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) {
+    // The tick put a paced image on the canvas: its frame drawn in a task of its own, after it.
+    if (drawsApartWebgpuFrame(rt)) handOver(s)
+    frame(s, k, ts, now)
+  }
+  handOver(s)
+}
+
+/** What the task put on the canvas handed over as it ends (`clock.busy`), shown from then. */
+function handOver({ handed, clock }: Sim) {
+  for (const shot of handed) shot.end = Math.max(shot.end, clock.busy)
+  handed.length = 0
 }
 
 /** A frame drawn at refresh `k`, timestamp `ts`, begun at `now` ms on the main thread. */

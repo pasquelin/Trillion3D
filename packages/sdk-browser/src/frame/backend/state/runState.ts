@@ -207,6 +207,7 @@ function runFlight(): Pick<
     // No image waits for its slot: the pace is at every refresh (`../../loop/slot.ts` `presentAtSlot`).
     presentFrom: NaN,
     presentDue: NaN,
+    slotPut: false,
     gpuFramesInFlight: 0,
     submittedDone: undefined,
     submittedAt: undefined,

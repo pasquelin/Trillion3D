@@ -53,6 +53,7 @@ export function start(
     engine: {
       holdsFrame: holds,
       skipsFrame: () => false,
+      drawsApart: () => false,
     },
   }
   const invalidate = startInteractiveExplorer(

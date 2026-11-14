@@ -59,6 +59,7 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
     engine: {
       holdsFrame: () => false,
       skipsFrame: () => false,
+      drawsApart: () => false,
     },
     // As the host runtime answers (`sessionRuntime.ts`): the frame that waited draws on arrival.
     pendingFrame: async () => !!(await frameWaits(held)?.then(() => true)),

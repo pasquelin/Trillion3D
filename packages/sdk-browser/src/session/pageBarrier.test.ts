@@ -88,7 +88,7 @@ function loop(
     ownedControls: [],
     state: { disposed: false },
     frameWaits: waits,
-    engine: { holdsFrame: () => false, skipsFrame: () => false },
+    engine: { holdsFrame: () => false, skipsFrame: () => false, drawsApart: () => false },
     pendingFrame: async () => true,
   }
   const explorer = { render: () => (draw(), {}), resize() {} }

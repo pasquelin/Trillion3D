@@ -112,6 +112,8 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
     // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
     // would not draw anyway — a capture, a family on its way — is not the engine's to leave out.
     skip: () => !held(runtime, captures) && runtime.engine.skipsFrame(),
+    // A tick that put a paced image on the canvas: the frame drawn after the browser shows it.
+    apart: () => runtime.engine.drawsApart(),
     pending: () => (captures.count ? Promise.resolve(false) : runtime.pendingFrame()),
     error: fail,
     whole,
