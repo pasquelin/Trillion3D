@@ -81,6 +81,30 @@ test('the roots let go outnumbering those that stay, and 64 at least, ask a cut 
   }
 })
 
+// A cut the device refused waits for more roots let go before one is asked again
+// (`GrowthInFlight.refusedLeft`); one it made since lifts that wait.
+test('a cut the device made lifts the wait a refused one left', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    assert.equal((await world.join(64)).refused, undefined)
+    // A cut beside refused at 64 roots let go, before.
+    rt.growth!.refusedLeft = 64
+    // One the device makes, asked as a cut short of a node asks one.
+    askNodeRoom(rt)
+    assert.equal(startGrownCut(rt), false, 'made beside')
+    await rt.growth!.making
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    assert.equal(rt.layout.rootsLeft, 64)
+    assert.equal(startGrownCut(rt), false)
+    assert.ok(rt.growth!.making, 'a cut asked beside the running one')
+    await rt.growth!.making
+  } finally {
+    await world.dispose()
+  }
+})
+
 test('the roots’ offset rows, the streaming’s readbacks and the descents’ requests follow every compaction', async () => {
   const world = await session(1)
   try {
