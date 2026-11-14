@@ -4,9 +4,9 @@
 // grain, whose pattern changes from image to image — has its own rule, RA (`judgeAnimated`): while
 // on, every view is drawn at every tick, past K for the term the engine declares of it alone
 // (`EVERY_IMAGE_TERMS`). A setting whose meaning bounds what its image takes to settle once it is
-// written — the light shapes' fade, the path tracer's samples, the classic shadows' compile — raises
-// K by that bound. Any other write rests within K (R2), and a view drawn at every tick past it is
-// noted undeclared. Each declaration quotes the words of the meanings it stands on: a quote a
+// written — the light shapes' fade, the path tracer's samples, the classic shadows' programs
+// compiling together — raises K by that bound. Any other write rests within K (R2), and a view
+// drawn at every tick past it is noted undeclared. Each declaration quotes the words of the meanings it stands on: a quote a
 // meaning no longer holds is a red row (`declaredRow`), the table to be read again.
 import { settingRuleProperties } from '../../../sdk-core/src/llm/settingProperties.ts'
 import type { EveryImageTerm } from '../diagnostic/why/names.ts'
@@ -76,15 +76,14 @@ const SETTLING: Readonly<Record<string, Settling>> = {
       ['visualizeLightShapeMaxDelay', 'the fade out is never delayed'],
     ],
   },
-  // Switched off, the classic maps' programs compile in two steps, the second asked once the first
-  // ran: the shadows' settle starts that many compiles later than another write's. Switched on, the
-  // virtual maps' programs are those the world opened with.
+  // Switched off, the classic maps' programs compile together, the atlas's raster asked beside the
+  // dense pass: the shadows settle one compile on, as another write's. Switched on, the virtual
+  // maps' programs are those the world opened with.
   'shadows.shadowVirtualEnable': {
-    images: (held) => (held('shadowVirtualEnable') ? 0 : 2 * COMPILE_IMAGES),
+    images: (held) => (held('shadowVirtualEnable') ? 0 : COMPILE_IMAGES),
     says: [
-      ['shadowVirtualEnable', 'switched off, its programs compile off the image in two steps'],
-      ['shadowVirtualEnable', 'each asked once the one before ran'],
-      ['shadowVirtualEnable', 'the shadows settle once both have compiled'],
+      ['shadowVirtualEnable', 'switched off, its programs compile off the image, together'],
+      ['shadowVirtualEnable', 'the shadows settle once they have compiled'],
     ],
   },
   // On, the samples of each image added to those before until the count, then the image that
