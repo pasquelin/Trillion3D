@@ -9,7 +9,16 @@ import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metr
 import type { WhyWindow } from '../../../packages/sdk-browser/src/diagnostic/why/types.ts'
 import { channelDifference, locateDiffering } from '../../kit/device/differingPixels.ts'
 import type { Pose } from './animatedCasterLamp.ts'
-import type { apartOnLamp, atReadOf, masksApart, WorldRead } from './animatedCasterWorld.ts'
+import type {
+  apartOnLamp,
+  atReadOf,
+  MaskRead,
+  masksApart,
+  WorldRead,
+} from './animatedCasterWorld.ts'
+
+/** The texels of a world's local lights' shadow mask apart from another's (`masksApart`). */
+type MasksApart = ReturnType<typeof masksApart>
 
 /** A channel difference of up to this many levels is no difference: the images are 8-bit. */
 export const TOLERANCE = 3
@@ -82,8 +91,16 @@ export function followOpening(world: {
 
 /** One world of a way or of the fresh lamp: the image read once its view held, what the hold drew for (`Tail`), the world
  *  as its view held (`read`, `animatedCasterWorld.ts`), what it drew before and as its lamp first moved (`Opening`), and,
- *  where the world drew on past its hold, the image read once it held again (`late`). */
-export type Case = { image: Image; tail: Tail; read: WorldRead; opening?: Opening; late?: Image }
+ *  where the world drew on past its hold, the image and the local lights' shadow mask read once it held again (`late`,
+ *  `lateMasks`). */
+export type Case = {
+  image: Image
+  tail: Tail
+  read: WorldRead
+  opening?: Opening
+  late?: Image
+  lateMasks?: MaskRead
+}
 
 /** The worlds of one play: each way's, the fresh lamp's, a second fresh lamp's where the worlds draw on past their hold. */
 export type Played = { trajectory: Pose[]; cases: Partial<Record<Way | 'fresh' | 'fresh2', Case>> }
@@ -91,18 +108,27 @@ export type Played = { trajectory: Pose[]; cases: Partial<Record<Way | 'fresh' |
 /** A way played under one cut (`CUTS`) against its own fresh lamp: how many pixels differ and where. */
 type Located = Against & Where
 /** The ways a cut replayed — the mixer, and each other way that differed in the first play —, each located, with what
- *  its world drew as its lamp first moved. */
-export type CutReading = Partial<Record<Way, Located & { opening?: Opening }>>
+ *  its world drew as its lamp first moved and the texels of its local lights' shadow mask apart from the cut's fresh
+ *  lamp's (`masks`): an image apart over a mask that is not is apart by what no shadow map holds. */
+export type CutReading = Partial<Record<Way, Located & { opening?: Opening; masks: MasksApart }>>
 
 /** The ways replayed and the fresh lamp each drawn on past their hold and held again: a second fresh lamp against the
  *  first (the floor two worlds of one history differ by), each way against the fresh lamp at the hold (`held`) and after
- *  (`after`), and how far the mixer's and the fresh lamp's images moved past their own hold. */
+ *  (`after`), and how far the mixer's and the fresh lamp's images moved past their own hold. `masks` reads the shadow
+ *  masks alike: how far the fresh lamp's and the mixer's moved past their hold, and each way's apart from the fresh
+ *  lamp's once both drew on. A fresh mask that moves is a fresh world held on a shadow it had not finished; a way's that
+ *  stays apart while neither moves is a state the engine never draws again. */
 export type Late = {
   freshAgainstFresh: Against
   held: Partial<Record<Way, number>>
   after: Partial<Record<Way, Against>>
   mixerMoved: Against
   freshMoved: Against
+  masks: {
+    freshMoved: MasksApart
+    mixerMoved: MasksApart
+    after: Partial<Record<Way, MasksApart>>
+  }
 }
 
 export type Reading = {
@@ -117,7 +143,11 @@ export type Reading = {
   against: Record<Way, ReturnType<typeof apartOnLamp>>
   /** The texels of each world's local lights' shadow mask apart from the fresh lamp's, word for word, with their box (row
    *  from the top): none apart, the images differ by what no shadow map holds. */
-  masks: Record<Way, ReturnType<typeof masksApart>>
+  masks: Record<Way, MasksApart>
+  /** The mixer's shadow mask against the script's and the jump's: none apart, every way the lamp reached its pose by
+   *  holds one shadow and the fresh lamp another — a state the lamp's place at the world's opening leaves, whatever path
+   *  it took after. */
+  movedMasks: { script: MasksApart; jump: MasksApart }
   /** Each world as its view held: the lamp's pose, the words of its world matrices apart from the fresh lamp's (bit for
    *  bit), the pixels it covers and the calls of `render` the hold took; the fresh lamp's matrices, a mesh each. */
   atRead: Record<Way | 'fresh', ReturnType<typeof atReadOf>> & { freshMatrices: number[][] }

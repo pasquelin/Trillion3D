@@ -20,6 +20,7 @@ import {
   type Way,
   type Where,
 } from './animatedCasterReading.ts'
+import { masksApart } from './animatedCasterWorld.ts'
 
 /** What a world leaves out: settings of its own (`world`), the room spot's shadow (`roomShadow` false). */
 export type SceneCut = { world?: Record<string, unknown>; roomShadow?: boolean }
@@ -45,7 +46,12 @@ const INDIRECT_OFF = { screenProbes: false, reflectionQuality: 'off', ambientOcc
  * - the field every trace of the indirect light marches — the global distance field and its object grid,
  *   composited region by region as placements move — composited whole at every image (`fieldFullUpdate`): a
  *   residue it takes away (all but the cached shadow's, `indirect`'s box) is a region of the field composited
- *   for a pose the lamp left; one it leaves is the cards' own state (their pages, their resolutions).
+ *   for a pose the lamp left; one it leaves is the cards' own state (their pages, their resolutions);
+ * - with the indirect light cut, the room spot's shadow's own mechanisms one at a time, where the residue left is
+ *   that shadow's (`indirectRoomShadow` leaves none) and the cache off does not take it away
+ *   (`indirectShadowCache`): the maps' two-pass occlusion culling (`indirectShadowOcclusion`), the software raster
+ *   of the small clusters (`indirectSoftwareRaster`), the stale of a box hidden in the last depth pyramid
+ *   (`indirectStaleHiddenBox`). The cut that leaves no residue, and no mask apart, holds what the lamp left.
  */
 const CUTS: Record<string, SceneCut> = {
   shadowCache: { world: { shadowCache: false } },
@@ -59,8 +65,11 @@ const CUTS: Record<string, SceneCut> = {
   cacheFullUpdate: { world: { surfaceCacheLightingForceFullUpdate: true } },
   indirectShadowCache: { world: { ...INDIRECT_OFF, shadowCache: false } },
   indirectRoomShadow: { world: INDIRECT_OFF, roomShadow: false },
-  // Last, so that the cuts before it keep the worlds' order they were read in.
+  // After the cuts before it, so that they keep the worlds' order they were read in.
   fieldFullUpdate: { world: { globalDistanceFieldForceFullUpdate: true } },
+  indirectShadowOcclusion: { world: { ...INDIRECT_OFF, shadowOcclusionCulling: false } },
+  indirectSoftwareRaster: { world: { ...INDIRECT_OFF, softwareRaster: false } },
+  indirectStaleHiddenBox: { world: { ...INDIRECT_OFF, shadowCacheInvalidateUseHzb: false } },
 }
 
 /** The ways a play holds, in their order. */
@@ -69,10 +78,14 @@ const playedWays = ({ cases }: Played) => WAYS.filter((way) => cases[way])
 /** Each way of a play under a cut, against that play's fresh lamp, with what its world drew as its lamp first moved. */
 function cutReading(played: Played): CutReading {
   const reading: CutReading = {}
-  const fresh = played.cases.fresh!.image.pixels
+  const fresh = played.cases.fresh!
   for (const way of playedWays(played)) {
-    const { image, opening } = played.cases[way]!
-    reading[way] = { ...located(image, fresh), opening }
+    const { image, opening, read } = played.cases[way]!
+    reading[way] = {
+      ...located(image, fresh.image.pixels),
+      opening,
+      masks: masksApart(read.masks, fresh.read.masks),
+    }
   }
   return reading
 }
@@ -86,11 +99,17 @@ function lateOf(played: Played): Late {
     after: {},
     mixerMoved: against(mixer!.late!.pixels, mixer!.image.pixels),
     freshMoved: against(fresh!.late!.pixels, fresh!.image.pixels),
+    masks: {
+      freshMoved: masksApart(fresh!.lateMasks!, fresh!.read.masks),
+      mixerMoved: masksApart(mixer!.lateMasks!, mixer!.read.masks),
+      after: {},
+    },
   }
   for (const way of playedWays(played)) {
-    const { image, late: after } = played.cases[way]!
+    const { image, late: after, lateMasks } = played.cases[way]!
     late.held[way] = against(image.pixels, fresh!.image.pixels).differing
     late.after[way] = against(after!.pixels, fresh!.late!.pixels)
+    late.masks.after[way] = masksApart(lateMasks!, fresh!.lateMasks!)
   }
   return late
 }
