@@ -87,6 +87,7 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(image.exactLight, F.exactLight) |
     flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving) |
     flagIf(!!image.historyView, F.historyView) |
-    flagIf(!!image.youngHistory, F.youngHistory)
+    flagIf(!!image.youngHistory, F.youngHistory) |
+    flagIf(image.history, F.movingHistory)
   )
 }

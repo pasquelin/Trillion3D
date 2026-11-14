@@ -205,14 +205,7 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   dispatchOver(pass, kernels.traceScreen.pipelines.traceScreen, groups.traceScreen, args, PROBES_AT)
   traceScene(pass, run)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
-  if (kernels.probeFilter && groups.probeFilter)
-    dispatchOver(
-      pass,
-      kernels.probeFilter.pipelines.probeFilter,
-      groups.probeFilter,
-      args,
-      TEXELS_AT,
-    )
+  dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
   for (let k = 0; k < settings.spatialFilterPasses; k++)
     dispatchOver(pass, kernels.spatial.pipelines.spatialFilter, groups.spatial[k], args, TEXELS_AT)
   dispatchOver(pass, kernels.convert.pipelines.convert, groups.convert, args, PROBES_AT)
