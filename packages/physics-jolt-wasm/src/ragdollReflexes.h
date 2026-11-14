@@ -1045,11 +1045,13 @@ JPH::Vec3 gripsPull(const Targets &t, uint32_t hands);
 /// leaves it (`strengthOf`, its arm's own).
 float bearsAtMost(const Rig &rig, int s, JPH::Vec3 up);
 /// Bears what `rig` carries (`Rig::carried`: what its hands hold fast, a body a joint of the page
-/// holds to a part, another ragdoll its grip bears) on its trunk: each joint of its trunk a load
-/// hangs from is given ahead of its motor the moment of the load's weight about it — from the joint
-/// to the load's centre —, every load summed, no more than its muscle gives (`torqueAt`), the part
-/// turned against it and its parent with it (`RagdollPartState::borne`): its motor's spring corrects
-/// what is left, as stiff as ever, and a crate held before the chest leans no trunk over.
+/// holds to a part, another ragdoll its grip bears) on its trunk and its planted legs: each joint
+/// of its trunk a load hangs from, and each joint of a planted leg — its share of what stands above
+/// it — is given ahead of its motor the moment of the load's weight about it — from the joint to the
+/// load's centre —, every load summed, no more than its muscle gives (`torqueAt`), the part and its
+/// parent turned each their way (`RagdollPartState::borne`): its motor's spring corrects what is
+/// left, as stiff as ever, and a crate held before the chest leans no trunk over, nor pitches its
+/// pelvis on its hips.
 void bearOnTrunk(Rig &rig);
 /// The body hand `s`'s grip holds fast — what moves with the hand —; none (invalid) for none.
 JPH::BodyID heldFast(const Rig &rig, int s);
