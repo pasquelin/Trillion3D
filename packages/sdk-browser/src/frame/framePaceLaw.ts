@@ -18,10 +18,11 @@ const lacks = (room: number, need: number) => room + ROUNDING_MS < need
 /** The images a second a later delay must show over an earlier one, both holding, to be taken: a
  *  refresh of latency for 3 % more, whatever the display's rate. */
 const LATER_GAIN = 1.03
-/** The images a second an earlier delay must show over the schedule in force to be taken while the
- *  costs move (`better`): 1 % more, as two schedules at one delay are told apart; under it, a refresh
- *  of latency its only gain, the pace waits for costs that hold (`framePace.ts` `turned`). */
-const EARLIER_GAIN = 1.01
+/** The images a second an earlier delay must show over the schedule in force for the pace to turn
+ *  down to it while the costs move (`framePace.ts` `turned`): 1 % more, as two schedules at one
+ *  delay are told apart; under it, a refresh of latency its only gain, the pace waits for costs
+ *  that hold. Only that turn asks it: `better` takes an earlier delay for as many images. */
+export const EARLIER_GAIN = 1.01
 
 /** Frames begun `spacing` refreshes apart on average, each image shown `ceil(spacing)` refreshes
  *  after its frame began, or a refresh later (`late`). */
@@ -251,12 +252,12 @@ export function stay(
 }
 
 /** Whether `next` is a better schedule than `now`: at one delay, more images; a later delay,
- *  `LATER_GAIN` more at least; an earlier one, `EARLIER_GAIN` more at least — a refresh of latency
- *  saved and more images. Never both ways, and a band between: where the earlier delay shows fewer
- *  images than the later by less than `LATER_GAIN`, or more by less than `EARLIER_GAIN`, the delay
- *  in force stays, so a cost drifting across that edge turns nothing. */
+ *  `LATER_GAIN` more at least; an earlier one, as many at least — a refresh of latency saved, no
+ *  image lost. Never both ways, and a band between: where the earlier delay shows fewer images
+ *  than the later, by less than `LATER_GAIN`, the delay in force stays, so a cost drifting across
+ *  that edge turns nothing. */
 export function better(next: Schedule, now: Schedule) {
   const turn = delayOf(next) - delayOf(now)
   if (turn > 0) return next.spacing * LATER_GAIN <= now.spacing
-  return turn < 0 ? next.spacing * EARLIER_GAIN <= now.spacing : next.spacing < now.spacing - 1e-9
+  return turn < 0 ? next.spacing <= now.spacing + 1e-9 : next.spacing < now.spacing - 1e-9
 }
