@@ -12,11 +12,12 @@ import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
 import { SP_OCCLUSION_CELLS, type OcclusionShape } from './occlusionWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
+import { SCREEN_PROBE_FORMATS as F, bindingTable, occlusionFormat } from './screenProbeLayout.ts'
 import { SP_FIXED_CAST } from './traceWgsl.ts'
 
 /** The bindings of the occlusion cast through the scene's triangles in group 0, clear of the cut's tables (1, 6, 7, 9): the screen probes' parameters, the image's
- *  normals and flags, the blue noise and the occlusion written (as `F.occlusion` says; with the bent normal, as `F.bentOcclusion`). */
+ *  normals and flags, the blue noise and the occlusion written (in the format of the screen probes' own occlusion, `occlusionFormat`: its
+ *  occluders' motion beside it, none written here). */
 export const OCCLUSION_TRIANGLES_BINDINGS = bindingTable({
   params: [20, 'uniform'],
   normals: [21, 'float'],
@@ -35,8 +36,11 @@ export const OCCLUSION_TRIANGLES_ENTRY = 'occlusionTriangles'
 /** The layout of the group 0 of the pass: its bindings, with the bent normal's word where the occlusion keeps it, and the cut's tables. */
 export const occlusionTrianglesEntries = (bentNormal: boolean, overflow = false) => [
   ...OCCLUSION_TRIANGLES_BINDINGS.entries.map((entry) =>
-    entry.binding === B.occlusion && bentNormal
-      ? { ...entry, storageTexture: { ...entry.storageTexture!, format: F.bentOcclusion } }
+    entry.binding === B.occlusion
+      ? {
+          ...entry,
+          storageTexture: { ...entry.storageTexture!, format: occlusionFormat(bentNormal, true) },
+        }
       : entry,
   ),
   ...dagReadLayoutEntries(),

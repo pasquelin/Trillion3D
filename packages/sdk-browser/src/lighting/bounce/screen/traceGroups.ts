@@ -275,8 +275,9 @@ function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       ...surface,
       occlusion: r.occlusion,
       blue: inputs.blue,
+      // The motion of the occluders the pass keeps beside the occlusion (`OcclusionShape.moving`) reads the surfaces' vectors.
+      vectors: inputs.vectors,
       ...(features.shortRangeGi && {
-        vectors: inputs.vectors,
         keptDepth: r.keptDepth[last],
         shortRangeGi: r.shortRangeGi,
       }),

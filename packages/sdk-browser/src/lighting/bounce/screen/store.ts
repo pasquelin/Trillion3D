@@ -333,7 +333,9 @@ export function createScreenProbeStore(
     ...sceneKernels(own, shapeOf, caches),
     occlusionFor(device, wanted) {
       own(device)
-      const source = occlusionSource(shapeOf(wanted).shape)
+      const { shape } = shapeOf(wanted)
+      // The field's occlusion is blended in no time: its texture holds no motion of its occluders (`ensureFieldOcclusion`).
+      const source = occlusionSource({ ...shape, occlusion: { ...shape.occlusion, moving: false } })
       const key = `occlusion|${source.key}`
       if (!kernels.has(key))
         startKernels(device, kernels, [['occlusion', source]], askedBy(device))
