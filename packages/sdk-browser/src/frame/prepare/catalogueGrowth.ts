@@ -10,6 +10,10 @@
  * homes of the new streaming pages behind the others, a slot widened where a page asks it.
  */
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
+import { surfaceOf } from '../../geometry/pages/surface.ts'
+
+/** What a record let go for good wears: the surface of no material, one record never written. */
+const NO_SURFACE = surfaceOf([])
 import {
   indexPageRequests,
   indexPagesByUrl,
@@ -110,8 +114,10 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
 /** `pages`, which the catalogue took (`growCatalogue`), leave the session for good
  *  (`PageRec.left`) — their join refused once it took them, or their source or generation let go
  *  (`../../placement/append/classMoveParked.ts`) —: the census counts out the surfaces they wore
- *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go. Their ranks
- *  stay: the tables a rank names only grow. */
+ *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go, and each
+ *  wears the surface of no material from then on (`surfaceOf([])`), letting go of its own — its
+ *  material's copy, its graph —, which the world dropped with the entry no batch wears. Their
+ *  ranks stay: the tables a rank names only grow. */
 export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
   const left: PageRec[] = []
   for (const rec of pages) {
@@ -119,7 +125,9 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
     rec.left = true
     left.push(rec)
   }
-  if (left.length) rt.vis.shadeCensus?.count(left, -1)
+  if (!left.length) return
+  rt.vis.shadeCensus?.count(left, -1)
+  for (const rec of left) rec.material = NO_SURFACE
 }
 
 /** The cover the roots added hold whatever the view, listed by the catalogue: the pool holds it
