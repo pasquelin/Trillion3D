@@ -18,7 +18,7 @@ import {
 export type Picture = { width: number; height: number; rgba: Uint8Array }
 
 /** What one shot comes to, LDR-FLIP errors in [0, 1]. */
-export interface ShotNumbers {
+interface ShotNumbers {
   /** The mean, nearest-rank 95th percentile and largest error of the live picture's pixels. */
   mean: number
   p95: number
@@ -81,7 +81,7 @@ export function judgeRead(
 }
 
 /** A number's mean, nearest-rank 95th percentile and largest value over a path's frames. */
-export interface FrameSpread {
+interface FrameSpread {
   mean: number
   p95: number
   worst: number

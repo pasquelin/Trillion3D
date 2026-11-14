@@ -26,7 +26,7 @@ export interface CaptureJob {
 
 /** What a play past the first differs from the first's by: its pixels, the image error's mean and
  *  95th percentile (0 where no pixel differs). */
-export type AaHeld = { differing: number; mean: number; p95: number }
+type AaHeld = { differing: number; mean: number; p95: number }
 
 /** A capture judged: each play held to the reference (none without one) and the mask; each play
  *  past the first held to the first; the first play's picture and the reference where held to one

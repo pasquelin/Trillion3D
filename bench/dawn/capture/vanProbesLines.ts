@@ -45,7 +45,7 @@ const marchWord = (m: Block['marches'][number]) => {
 export const offFace = (face: Face, b: { P: readonly number[] }) =>
   b.P.map((v, k) => (v - face.point[k]) * 100)
 /** The weight the integration's plane test gives the probe `b` for the face pixel, at the scale `scale` (`sp.weights.x`). */
-export const planeWeight = (face: Face, b: Pick<Block, 'P' | 'depth'>, scale: number) =>
+const planeWeight = (face: Face, b: Pick<Block, 'P' | 'depth'>, scale: number) =>
   b.depth > 0 ? 2 ** (scale * (dot(offFace(face, b), face.normal) / 100 / face.depth) ** 2) : 0
 
 /** The head of the table of probes, and a probe's row in it, under the label `label` (its tile). */
