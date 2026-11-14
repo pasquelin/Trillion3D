@@ -1,8 +1,10 @@
 import { workgroupCount } from '../../../../../math/src/scalar/integers.ts'
 import { FRAME_FLOATS, writeAirFrame } from '../../../lighting/atmosphere/frame.ts'
 import {
+  CLOUD_FACES_LAYOUT,
   CLOUD_TRACE_LAYOUT,
   markCloudTraceCapture,
+  writeCloudFaces,
   writeCloudTrace,
 } from '../clouds/traceLayout.ts'
 import type { CloudFramePlan } from '../clouds/reconstruct.ts'
@@ -27,10 +29,12 @@ const SKY_TABLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light 
 /**
  * THE CAPTURE'S FACES: the sky — the air's, the sky meshes' image, or the sky module's backdrop's
  * picture where the frame hands one — and the distant fog drawn into the faces of the cube by render
- * passes, and the clouds traced into the cloud texture, one dispatch a face, by the clouds part's
- * own tracing (`clouds/trace.ts`) and laid over the face with the lower hemisphere's colour. A
- * face's passes follow each other in the command stream, so the one texture of clouds is shared by
- * the faces.
+ * passes, and the clouds traced by the clouds part's own tracing (`clouds/trace.ts`), then laid over
+ * each face with the lower hemisphere's colour. The clouds of every face a frame draws are traced in
+ * one dispatch, a slice of threads a face, each into its own layer of the cloud texture
+ * (`CloudTraceKey.faces`), before the faces' passes lay them: a face's trace is a few thousand long
+ * marches that leave most of the device idle, and the faces of one dispatch run beside each other,
+ * where a trace a face, into one texture its composition read, waited for the face before it.
  */
 
 /** The words the blocks are written from; each is uploaded as soon as it is filled. */
@@ -40,6 +44,7 @@ const faceUints = new Uint32Array(faceWords)
 const frameFloats = new Float32Array(FRAME_FLOATS)
 const traceFloats = new Float32Array(CLOUD_TRACE_LAYOUT.words)
 const traceWords = new Uint32Array(traceFloats.buffer)
+const facesFloats = new Float32Array(CLOUD_FACES_LAYOUT.words)
 
 type Clouds = NonNullable<SkyLightInputs['clouds']>
 
@@ -70,13 +75,12 @@ function writeFace(
   writeBlock(device, t.blocks.face, face * BLOCK_STRIDE, faceFloats)
 }
 
-/** Face `face`'s trace block, written: the camera of the face over the cloud texture, as a
+/** The faces' trace block, written: the camera of a face over its layer of the cloud texture, as a
  *  reflection with no late fog and no scene depth, its light written multiplied by the capture's
- *  pre-exposure. */
+ *  pre-exposure — the same for every face but its matrix, which the faces' block gives each. */
 function writeFaceTrace(
   device: GPUDevice,
   t: SkyLightTargets,
-  face: number,
   input: SkyLightInputs,
   clouds: Clouds,
   inverseViewProj: ArrayLike<number>,
@@ -115,21 +119,28 @@ function writeFaceTrace(
   markCloudTraceCapture(traceWords, clouds.part, clouds.air.airPresent)
   traceFloats[at.samples] = gpu.reflectionSamplesMost
   traceFloats[at.samples + 1] = gpu.reflectionShadowSamplesMost
-  writeBlock(device, t.blocks.trace, face * BLOCK_STRIDE, traceFloats)
+  writeBlock(device, t.blocks.trace, 0, traceFloats)
 }
 
-/** The clouds of face `face` traced into the cloud texture. */
-function traceFace(
+/** The clouds of faces `first` to `end` traced in one dispatch, a slice of threads a face, each into
+ *  its layer of the cloud texture. The air's frame and the trace block are the first face's: the
+ *  faces' rays differ by their matrices alone, each read from the faces' block, and the trace reads
+ *  none of the frame's that a face turns (its matrices and its axes). */
+function traceFaces(
   device: GPUDevice,
   made: SkyLightPipelines,
   holds: FaceHolds,
   encoder: GPUCommandEncoder,
   t: SkyLightTargets,
-  face: number,
+  first: number,
+  end: number,
   input: SkyLightInputs,
   { air, clouds, key }: CapturedClouds,
 ) {
-  const camera = faceCamera(face, input.position)
+  const cameras = Array.from({ length: end - first }, (_, slice) =>
+    faceCamera(first + slice, input.position),
+  )
+  const [camera] = cameras
   const side = t.cloudSide
   writeAirFrame(
     frameFloats,
@@ -140,18 +151,20 @@ function traceFace(
     side,
     side,
   )
-  writeBlock(device, t.blocks.frame, face * BLOCK_STRIDE, frameFloats)
-  writeFaceTrace(device, t, face, input, clouds, camera.inverseViewProj)
+  writeBlock(device, t.blocks.frame, 0, frameFloats)
+  writeFaceTrace(device, t, input, clouds, camera.inverseViewProj)
+  writeCloudFaces(facesFloats, first, cameras.map((each) => each.inverseViewProj))
+  writeBlock(device, t.blocks.faces, 0, facesFloats)
   const traced = made.cloudTrace(key)
   const pipeline = traced.pipeline.get()
   if (!pipeline) return
   const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(pipeline)
-  pass.setBindGroup(0, holds.traceGroups[face].air)
-  pass.setBindGroup(1, holds.traceGroups[face].cloud)
+  pass.setBindGroup(0, holds.trace!.air)
+  pass.setBindGroup(1, holds.trace!.cloud)
   if (traced.extra) pass.setBindGroup(2, holds.extraGroup!)
   const groups = workgroupCount(side, CLOUD_TRACE_GROUP_SIZE)
-  pass.dispatchWorkgroups(groups, groups, 1)
+  pass.dispatchWorkgroups(groups, groups, end - first)
   pass.end()
 }
 
@@ -272,7 +285,7 @@ function facePass(
   const compose = work.composing ? pipelines.compose.get() : undefined
   if (compose) {
     pass.setPipeline(compose)
-    pass.setBindGroup(0, t.groups.clouds)
+    pass.setBindGroup(0, t.groups.clouds[face])
     pass.setBindGroup(1, holds.faceGroup!.group, offset)
     pass.draw(3)
   }
@@ -330,17 +343,16 @@ function drawFaces(
   groupsFor(device, made, holds, t, input)
   if (work.atmosphereDrawn) buildSkyTable(device, made, holds, encoder, t, input)
   const traced = withClouds ? capturedClouds(input) : undefined
-  for (let face = first; face < end; face++) {
-    writeFace(device, t, face, input, !!traced)
-    if (traced) traceFace(device, made, holds, encoder, t, face, input, traced)
-    facePass(made, holds, encoder, t, face, work, input)
-  }
+  for (let face = first; face < end; face++) writeFace(device, t, face, input, !!traced)
+  // The clouds of every face traced at once, each into its layer, before the faces lay them.
+  if (traced) traceFaces(device, made, holds, encoder, t, first, end, input, traced)
+  for (let face = first; face < end; face++) facePass(made, holds, encoder, t, face, work, input)
 }
 
 /** The capture's faces: `draw` encodes the sky (`withSky`) and the clouds (`withClouds`) of faces
  *  `first` to `end`. */
 export function createFaceDrawer(device: GPUDevice, made: SkyLightPipelines) {
-  const holds: FaceHolds = { traceGroups: [] }
+  const holds: FaceHolds = {}
   return {
     draw: (
       encoder: GPUCommandEncoder,

@@ -1,4 +1,4 @@
-import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../../math/src/wgsl/projection.ts'
 import { ATMOSPHERE_SLOT } from '../../../../../sdk-core/src/scene/core/atmospherePack.ts'
 
@@ -7,18 +7,28 @@ import { ATMOSPHERE_SLOT } from '../../../../../sdk-core/src/scene/core/atmosphe
  * march with the finish of a ray's colour.
  */
 
+/** The inverse view-projection a traced texel's ray is unprojected through: the trace block's, a
+ *  default that a trace over the faces of a cube replaces with its face's own
+ *  (`CloudTraceKey.faces`, `traceWgsl.ts`). */
+const CLOUD_INVERSE_VIEW = wgslFn(
+  'cloudInverseView',
+  [],
+  'fn cloudInverseView()->mat4x4f{return cloudTrace.inverseView;}',
+  { weak: true },
+)
+
 /** The traced texel's ray: its centre in normalised device coordinates, shifted by the jitter, and
  *  the point at a device depth on it. */
 export const CLOUD_RAY_WGSL = wgslBlock(
   'CLOUD_RAY_WGSL',
-  [pixelToNdc, unprojectPoint],
+  [pixelToNdc, unprojectPoint, CLOUD_INVERSE_VIEW],
   `/** The traced texel's ray, shifted to pass through the centre of the pixel it traces. */
 fn cloudNdc(p:vec2u)->vec2f{
  return pixelToNdc(vec2f(p)+0.5,vec2f(cloudTrace.traced.xy))-cloudTrace.jitter.xy;
 }
 /** The point at device depth \`z\` on the ray of \`ndc\`. */
 fn cloudUnproject(ndc:vec2f,z:f32)->vec3f{
- return unprojectPoint(cloudTrace.inverseView,vec3f(ndc,z));
+ return unprojectPoint(cloudInverseView(),vec3f(ndc,z));
 }
 /** A ray in the scene: its origin in metres and its unit direction. */
 struct CloudViewRay{origin:vec3f,dir:vec3f,}

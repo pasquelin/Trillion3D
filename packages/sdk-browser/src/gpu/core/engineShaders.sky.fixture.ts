@@ -6,6 +6,7 @@ import { emptySpaceProgram } from '../../modules/sky/clouds/emptySpaceWgsl.ts'
 import { LIGHTNING_CODE } from '../../modules/sky/clouds/lightningWgsl.ts'
 import { cloudHazeProgram } from '../../modules/sky/clouds/traceHazeProgram.ts'
 import { cloudTraceProgram } from '../../modules/sky/clouds/traceWgsl.ts'
+import { captureCloudKey } from '../../modules/sky/clouds/traceExtraLayout.ts'
 import { reconstructProgram } from '../../modules/sky/clouds/reconstructWgsl.ts'
 import { composeProgram } from '../../modules/sky/clouds/composeWgsl.ts'
 import { depthRangeProgram } from '../../modules/sky/clouds/depthRangeWgsl.ts'
@@ -136,6 +137,10 @@ function cloudViewTexts() {
     // The debug views: the share of the samples of a ray with conservative density, and the empty-space output with the table's start.
     // The alpha holdout's coverage written beside the colours.
     CLOUD_TRACE_HOLDOUT: cloudTraceProgram({ ...scene, holdout: true }),
+    // The sky light's capture: its faces in one dispatch, the sun's opaque shadow on them.
+    CLOUD_TRACE_CAPTURE_FACES: cloudTraceProgram(
+      captureCloudKey(quality, true, false, { rayMarchVolumeShadow: true }),
+    ),
     CLOUD_TRACE_DEBUG_DENSITY: cloudTraceProgram({ ...scene, debugView: 1 }),
     CLOUD_TRACE_DEBUG_EMPTY_SPACE: cloudTraceProgram({ ...scene, emptySpace: true, debugView: 2 }),
     CLOUD_HAZE: cloudHazeProgram(DEFAULT_AIR_SHAPE).code,

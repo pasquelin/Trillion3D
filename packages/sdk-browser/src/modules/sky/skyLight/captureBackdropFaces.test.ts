@@ -41,7 +41,8 @@ function setUp() {
     // The sky table is written by its builder, then read by the faces, as the capture's own (`createSkyView`).
     skyViewView: view(GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING),
     faceTargets: Array.from({ length: CUBE_FACES }, () => view()),
-    groups: { clouds: {} },
+    // The group of each face's clouds, its layer, which the lower hemisphere's composition binds.
+    groups: { clouds: Array.from({ length: CUBE_FACES }, () => ({})) },
   } as unknown as SkyLightTargets
   const base = skyLightInput(device, {})
   const light = { ...base.part.light, lowerHemisphereIsSolidColor: true }
@@ -144,7 +145,7 @@ test('the sky meshes are laid over the backdrop in each face, letting through wh
 
 test('the faces let go of the group of a picture taken back, holding none of a picture freed', () => {
   const { kit, made, t, input, picture } = setUp()
-  const holds: FaceHolds = { traceGroups: [] }
+  const holds: FaceHolds = {}
   const shown = picture()
   groupsFor(kit.device, made, holds, t, input(shown))
   assert.equal(holds.backdropGroup?.for, shown.view)
