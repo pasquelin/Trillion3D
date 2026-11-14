@@ -62,11 +62,11 @@ test('changes are averaged by the pixels each read', () => {
 })
 
 test('a shrink averages each block; the last ones take what is left', () => {
-  const picture = paint(grey(5, 2, 0), 1, 1, [80, 40, 0])
+  const picture = paint(paint(grey(5, 2, 0), 1, 1, [80, 40, 0]), 4, 1, [60, 0, 0])
   const small = shrink(picture, 2)
   assert.deepEqual([small.width, small.height], [2, 1])
   assert.deepEqual([...small.rgba.subarray(0, 4)], [20, 10, 0, 255])
-  assert.deepEqual([...small.rgba.subarray(4, 8)], [0, 0, 0, 255])
+  assert.deepEqual([...small.rgba.subarray(4, 8)], [10, 0, 0, 255], 'the last block: 3 × 2 pixels')
 })
 
 test('a cut keeps its pixels; a crop round a share stays inside the image', () => {
