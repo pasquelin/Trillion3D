@@ -21,7 +21,8 @@ import { createPhysicsPoses } from '../poses.ts'
 import { createPhysicsVehicles } from '../vehicles/vehicles.ts'
 
 /** A scene, its bodies, joints and vehicles as a session keeps them, stepped on the committed
- *  module in place of the worker: commands, poses, broken joints, wheels drawn at each step. */
+ *  module in place of the worker: commands, poses, broken joints, vehicles drawn and read at each
+ *  step. */
 export async function jointRig(
   gravity: [number, number, number] = [0, -9.81, 0],
   step = PHYSICS_STEP,
@@ -84,7 +85,10 @@ export async function jointRig(
         }
         const broken = jolt.broken()
         if (broken.length) joints.broke(broken)
-        vehicles.receive({ words: jolt.vehicles().slice(), befores: null }, 1)
+        const records = jolt.vehicles().slice()
+        vehicles.receive({ words: records, befores: null }, 1)
+        // What the page reads of them, as a session reads a tick (`../step/stepReads.ts`).
+        vehicles.note(records, new Float32Array(records.buffer), records.length)
         vehicles.apply(1, live)
       }
     },
