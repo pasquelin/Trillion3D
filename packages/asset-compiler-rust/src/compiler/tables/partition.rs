@@ -5,9 +5,11 @@
 //! stream, how their cells draw them, and the batches the objects attached under one another
 //! stream in are `candidates.rs`'s.
 //!
-//! An object that moves, itself or through a node above it, takes no HLOD layer — past its cell's
-//! range nothing stands for it —, nor does an instanced skinned object its mobility lets move. What
-//! stays in the core — every node a cell does not place, the ranks renumbered without the placed
+//! An object that moves, itself or through a node above it — an instanced skinned object its
+//! mobility lets move among them — takes its layer as any: nothing is built of it, it stands as
+//! itself in every actor of its chain, its row hanging where its cell row does (`Follow`), so that
+//! past its cell's range it is drawn where it stands now, as the static objects' actors stand for
+//! them. What stays in the core — every node a cell does not place, the ranks renumbered without the placed
 //! ones (`kept.rs`) — is always there; an instanced skinned object the core keeps hangs under its
 //! skin's frame at no pose, naming its item (`"bank"`, `hang_banks`).
 //!
@@ -34,6 +36,8 @@ use crate::compiler::source::node_transform::Mat4;
 
 pub(crate) mod boxes;
 mod candidates;
+#[cfg(test)]
+mod follow_tests;
 pub(crate) mod grid;
 mod kept;
 pub(crate) mod loose;
@@ -51,7 +55,7 @@ pub(crate) use crate::hlod::grids::Grids;
 use candidates::{gather, Candidate, Gathered, Row};
 use grid::Coord;
 use kept::{core_nodes, core_ranks, hang_banks};
-pub(crate) use members::CellMembers;
+pub(crate) use members::{CellMembers, Follow};
 use pages::MeshSlots;
 use scene::hierarchy;
 pub(crate) use split::{grid_cells, main_cells, GridCell, Placed, Region};
@@ -66,7 +70,7 @@ type InputScene<'a> = (&'a Value, &'a [u8], &'a [Option<Box6>]);
 
 /// Version of a page and of the root the core carries, one more with several main grids
 /// (`pages::GRIDS_CELL_PAGES`); `docs/FORMAT.md` (World partition) tells what each changed.
-const PARTITION_VERSION: u32 = 15;
+const PARTITION_VERSION: u32 = 17;
 /// Version of a cell file; what each version changed is told in `docs/FORMAT.md` (World partition).
 const CELL_VERSION: u32 = 4;
 
@@ -99,8 +103,8 @@ pub(crate) struct Partitioned {
 
 /// The core and the cells of `table`, or `None` when it places no node, and the published nodes
 /// each cell places with their HLOD cells (`CellMembers`), each node in the cells of the HLOD layer
-/// `hlod` assigns it (`assignments`, read once for the job: `Hlod::assignments`), none for one that
-/// moves (`Candidate::still`). `objects` says which objects are spatially loaded
+/// `hlod` assigns it (`assignments`, read once for the job: `Hlod::assignments`), one that moves
+/// standing as itself in its actors on what its row follows (`CellMembers::follows`). `objects` says which objects are spatially loaded
 /// (`ObjectSettings`); `banks`, the instanced skinned objects and the items they play
 /// (`motion/bank.rs`); `source`, its binary and its meshes' boxes, the input scene a plain skinned
 /// object's bounds are sampled from (`gather`). The grids — the job's main `grid`, then the HLOD
@@ -137,9 +141,9 @@ pub(crate) fn partition(
         (&parent, &reached),
     )?;
     // An instanced layer's size filter turns away an object whose world box falls short of it —
-    // never an instanced skinned object, which the filter does not see —, and an object that moves
-    // takes no layer: neither enters an HLOD (`HlodSizeFilter`). Each object's settings were read
-    // with its assignment, its `hlodInstance` among them.
+    // never an instanced skinned object, which the filter does not see —: it enters no HLOD
+    // (`HlodSizeFilter`). Each object's settings were read with its assignment, its `hlodInstance`
+    // among them.
     let mut turned = BTreeSet::new();
     let assigned: Vec<Assigned> = (candidates.iter())
         .map(|candidate| {
@@ -148,10 +152,10 @@ pub(crate) fn partition(
             let world = ([b[0], b[1], b[2]], [b[3], b[4], b[5]]);
             let skinned = matches!(candidate.row, Row::Track { .. });
             let admits = |l: &usize| skinned || hlod.layers[*l].size_filter.admits(world);
-            if candidate.still && assigned.layer.is_some_and(|l| !admits(&l)) {
+            if assigned.layer.is_some_and(|l| !admits(&l)) {
                 turned.insert(candidate.node);
             }
-            assigned.layer = assigned.layer.filter(|l| candidate.still && admits(l));
+            assigned.layer = assigned.layer.filter(|l| admits(l));
             assigned
         })
         .collect();
@@ -189,9 +193,9 @@ pub(crate) fn partition(
     let rank = core_ranks(table.len(), &drawn);
     // Every mark was read when the job opened, a placed node's or not: one naming no layer of the
     // job was dropped, told (`Hlod::dropped_layers`). A marked node no HLOD takes — the core keeps
-    // it, it moves, or its layer's size filter turns it away — is told.
+    // it, or its layer's size filter turns it away — is told.
     let mut unplaced = Vec::new();
-    let untaken = |id: &usize| drawn.get(id).is_none_or(|c| !c.still) || turned.contains(id);
+    let untaken = |id: &usize| !drawn.contains_key(id) || turned.contains(id);
     for id in (0..table.len()).filter(untaken) {
         if crate::compiler::args::marked(g, id) {
             unplaced.push(id);
@@ -219,9 +223,13 @@ pub(crate) fn partition(
             bytes,
         });
     }
-    // Only an object that may take a layer tells an HLOD that names none.
-    let layered = placed_ids.iter().any(|&k| candidates[k].still);
-    if !hlod.layers.is_empty() && layered && placed.iter().all(|p| p.layer.is_none()) {
+    // A moving object in a layer stands as itself in every actor of its chain, its row hanging
+    // where its cell row does (`Candidate::follow`).
+    let follows = (placed_ids.iter())
+        .filter(|&&k| !candidates[k].still && assigned[k].layer.is_some())
+        .map(|&k| Ok((candidates[k].node, candidates[k].follow(table, &parent, &rank)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    if !hlod.layers.is_empty() && !placed.is_empty() && placed.iter().all(|p| p.layer.is_none()) {
         return Err(crate::compiler::validate::OPTIONS.bad(format!(
             "{HLOD_FIELD} assigns no placed object a layer: mark objects (extras.{HLOD_MARK}), \
              name them by groups or rules, or give a world's actors a layer (settings.{HLOD_MARK})"
@@ -247,6 +255,7 @@ pub(crate) fn partition(
     }
     let mut members = CellMembers {
         banked,
+        follows,
         overruled,
         unplaced,
         bank_warnings,
