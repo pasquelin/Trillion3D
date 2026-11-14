@@ -5,22 +5,27 @@
  */
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { Cut } from '../cuts.ts'
 import type { Batch, createWorldBatches } from '../batches.ts'
 import type { Cell, Group, Joined } from './cells.ts'
-import { asMerged, writeParents, type Merged } from './merged.ts'
+import { writeParents, type Merged } from './merged.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { later, quietNow, type QuietTimer } from '../quietWindow.ts'
+import { createAssemblyView, type AssemblyView } from './ahead.ts'
 
 /** What the runtime lends the assemblies at their making (`../runtime.ts`): the frame they ask —
- *  `seat`, its seat pass too, a merged mesh landed — and the objects the world names one by one (an
- *  outline's, a camera's hidden or only shown ones), read each step: they draw themselves. Given at
- *  the making, never set on what `createWorldAssemblies` returns: an object literal holding an
- *  accessor is made a dictionary, and every call the frame makes on it looks its member up by name. */
+ *  `seat`, its seat pass too, a merged mesh landed —, the objects the world names one by one (an
+ *  outline's, a camera's hidden or only shown ones), read each step: they draw themselves, and the
+ *  camera the world draws from, its cells merged ahead of it (`ahead.ts`; none, each once quiet).
+ *  Given at the making, never set on what `createWorldAssemblies` returns: an object literal
+ *  holding an accessor is made a dictionary, and every call the frame makes on it looks its member
+ *  up by name. */
 export type AssemblyHooks = {
   wake?: (seat: boolean) => void
   named?: () => readonly Object3D[]
+  camera?: Camera
 }
 
 /** What the assemblies read of the world: its batches, whether a mesh is shown, the rows they
@@ -68,6 +73,13 @@ export type AssemblyState = QuietTimer & {
   writesRead: number
   /** Each placement seated, by its node's slot (`Mesh.index`): a node written names it. */
   bySlot: Map<number, Mesh>
+  /** Each placement that keeps changing, by the cell it is volatile in: it draws itself, left out
+   *  of that cell's merges (`leftAside`). */
+  volatile: Map<Mesh, Cell>
+  /** The view the cells merge ahead of (`ahead.ts`), none for a world without a camera, and the
+   *  cells a step found ready to merge, merged nearer it first. */
+  view: AssemblyView | undefined
+  ready: Cell[]
   /** The world is gone: a build that lands is let go. */
   disposed: boolean
   /** A frame asked; `seat`, its seat pass too (a merged mesh landed). */
@@ -101,33 +113,34 @@ function undo(state: AssemblyState, cell: Cell) {
   state.orphans.add(merged.cut)
 }
 
-/** Whether merged `cell` keeps its merge as `mesh` leaves it: one it never merged leaves nothing of
- *  its own in the merged mesh; one it merged that is still in the world (`inPlace`) and stands as
- *  merged — hidden, in another material, with other switches or casting, its resource and its world
- *  those merged (`asMerged`) — stands apart in place: the merged mesh gives way to its placements
- *  till it is back (`backInPlace`), the rows of its parents written, nothing merged again. False,
- *  nothing done, where it was merged and is gone, moved or drawn from another resource: its
- *  triangles in the merged mesh are no longer its, and the cell changes. */
-export function keepsMerge(state: AssemblyState, cell: Cell, mesh: Mesh, inPlace: boolean) {
-  const { merged } = cell
-  if (!merged) return false
-  if (!merged.as.has(mesh)) return true
-  if (!inPlace || !asMerged(merged, mesh, state.parts.batches.seats)) return false
-  merged.apart.add(mesh)
-  if (merged.live) goLive(state, merged, false)
-  return true
+/** Whether `joined`'s placement stands as it was placed: drawing the resource it drew, at the world
+ *  it stood at — hidden, in another material, with other switches or casting, still in place. */
+export const standsAsPlaced = ({ parts }: AssemblyState, { mesh, batch, world }: Joined) =>
+  parts.batches.seats.get(mesh)?.batch.cut === batch.cut && mesh._worldVersion === world
+
+/** Whether `cell` stays as it is as `joined`'s placement leaves it: one volatile in it, drawn by
+ *  itself, or one its merged mesh does not hold (`Merged.holds`), which leaves nothing of its own in
+ *  it. False, the cell changing, for any other. One that leaves it in place, still in the world
+ *  (`inPlace`, `standsAsPlaced`), once a merge of it landed (`Cell.landed`), turns volatile in it:
+ *  its next merges leave it out. */
+export function leftAside(state: AssemblyState, cell: Cell, joined: Joined, inPlace: boolean) {
+  const { mesh } = joined,
+    { merged } = cell
+  if (state.volatile.get(mesh) === cell) return true
+  if (inPlace && cell.landed && standsAsPlaced(state, joined)) state.volatile.set(mesh, cell)
+  return !!merged && !merged.holds.has(mesh)
 }
 
-/** `mesh`, placed in merged `cell` again, back in place where it stood apart as merged still: the
- *  merged mesh drawn again once none stands apart and it is resident (`stepCell`); a placement the
- *  cell never merged draws itself beside it. False where it was merged and stands otherwise now:
- *  the cell changes. */
-export function backInPlace(state: AssemblyState, cell: Cell, mesh: Mesh) {
-  const merged = cell.merged!
-  if (!merged.as.has(mesh)) return true
-  if (!merged.apart.delete(mesh) || !asMerged(merged, mesh, state.parts.batches.seats)) return false
-  if (!merged.apart.size) state.pending.add(cell)
-  return true
+/** Whether `cell` stays as it is as `joined`'s placement is placed in it: one volatile in it, one
+ *  that joined by a change in place (`Joined.changing`) once a merge of it landed — volatile in it
+ *  from now on —, or one its merged mesh never held, drawing itself beside it till the cell changes.
+ *  One volatile in another cell is so no more. */
+export function placedAside(state: AssemblyState, cell: Cell, { mesh, changing }: Joined) {
+  const volatileIn = state.volatile.get(mesh)
+  if (volatileIn === cell) return true
+  if (volatileIn) state.volatile.delete(mesh)
+  if (changing && cell.landed) return (state.volatile.set(mesh, cell), true)
+  return !!cell.merged
 }
 
 /** `cell` is undone and merges no more until it changes. */
@@ -163,6 +176,9 @@ export const newAssemblyState = (parts: Parts): AssemblyState => ({
   switchEdits: offsetSwitchEdits(),
   writesRead: nodeWrites(),
   bySlot: new Map(),
+  volatile: new Map(),
+  view: parts.camera && createAssemblyView(parts.camera),
+  ready: [],
   disposed: false,
   timer: undefined,
   timerAt: 0,
