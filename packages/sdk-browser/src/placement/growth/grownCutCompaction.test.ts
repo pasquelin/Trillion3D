@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { session } from '../append/appendSession.fixture.ts'
 import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
 import { askNodeRoom } from './growthOf.ts'
-import { startGrownCut } from './grownCutStart.ts'
+import { compactionDue, startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { ranksHeldBy, type Renumbering } from '../ranks/rankMap.ts'
@@ -132,6 +132,17 @@ test('a cut the device made lifts the wait a refused one left', async () => {
   } finally {
     await world.dispose()
   }
+})
+
+// After a refusal, roots let go one at a time ask no whole cut each: one is asked again once 64
+// more are let go than the refused one was asked at.
+test('a refused cut is asked again 64 roots let go later, not at each one', () => {
+  const layout = { rootsLeft: 100, selectionRoots: { length: 120 } }
+  const due = (refusedLeft?: number) => compactionDue({ layout, growth: { refusedLeft } } as never)
+  assert.equal(due(), true, 'none refused: asked')
+  assert.equal(due(99), false, 'one more let go since the refusal')
+  assert.equal(due(37), false, '63 more')
+  assert.equal(due(36), true, '64 more')
 })
 
 test('the roots’ offset rows, the streaming’s readbacks and the descents’ requests follow every compaction', async () => {
