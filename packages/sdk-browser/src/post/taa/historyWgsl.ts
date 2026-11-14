@@ -141,11 +141,31 @@ export const historyReadWgsl = (p: Precision) =>
   p === HALF_PRECISION ? HISTORY_READ_HALF_WGSL : HISTORY_READ_WGSL
 
 /**
+ * The most whole histories a still pixel's history weighs once its view has stood long enough
+ * (`stillReach`): four, sixty-four samples of a display pixel at the default sixteen. A history of
+ * sixteen spans under two cycles of the jitter's phases at half the display's side (37 phases, each
+ * reaching a display pixel with a quarter of a sample on average), so a still pixel's colour follows
+ * the cycle: every well aligned sample moves it by up to a sixteenth of the contrast it meets, image
+ * after image — the shimmer of thin edges, mullions and wires at a still view. Four histories span
+ * six cycles and move it four times less.
+ */
+export const STILL_HISTORIES = 4
+/** The slide, in history pixels an image, under which a pixel stands still for the history's reach
+ *  (`stillReach`): a 1024th, past the rounding of a still camera's reprojection and short of any
+ *  motion the eye follows. Each read of a moving history softens it in proportion to its slide, and
+ *  a history four times longer would compound four times more of that. */
+export const STILL_SLIDE = 1 / 1024
+
+/**
  * The weight laws of the history update, in whole histories (`historyHysteresis` an image of full
  * alignment), the history's laws as the pass's uniform holds them (`view.history`, `view.fraction`,
  * `historySampleLaws` of the history's size over the display's): `prevMultiplier`, the history's
  * weight per unit of the image's at blend factor `b`, `(1 − b) / b` (`prevMultiplierH` in 16 bits);
- * and `safeRcp`.
+ * `stillReach`, the most whole histories a pixel's history weighs — one, and, on an image whose view
+ * stood and where something moves, as far as the view's word allows (`view.layers.w`, the histories
+ * beyond one, `stillReachOf`), more where the pixel is still — its `speed` (the update's, twice the
+ * history pixels slid) under `STILL_SLIDE`, no pixel animation (`animated`) — and its history whole,
+ * its validity `held` in its last sample; and `safeRcp`.
  */
 export const HISTORY_WEIGHTS_WGSL = wgslBlock(
   'HISTORY_WEIGHTS_WGSL',
@@ -156,7 +176,12 @@ fn historyHysteresis()->f32{return view.history.y;}
 fn rejectedValidityDrop()->f32{return view.history.z;}
 fn movingValidityDrop()->f32{return view.history.w;}
 fn movingSpeedInverse()->f32{return view.fraction.x;}
-fn prevMultiplier(b:f32)->f32{return (1.0-b)/max(b,1e-30);}`,
+fn prevMultiplier(b:f32)->f32{return (1.0-b)/max(b,1e-30);}
+fn stillReach(speed:f32,held:f32,animated:bool)->f32{
+ let still=select(saturate(1.0-speed*${wgslF32(1 / (2 * STILL_SLIDE))}),0.0,animated);
+ let whole=saturate(held*historySamples()-(historySamples()-1.0));
+ return 1.0+view.layers.w*still*whole;
+}`,
 )
 const HISTORY_WEIGHTS_HALF_WGSL = wgslBlock(
   'HISTORY_WEIGHTS_HALF_WGSL',
