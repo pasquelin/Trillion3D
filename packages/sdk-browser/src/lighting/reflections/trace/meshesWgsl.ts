@@ -83,7 +83,7 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
 /** How far a ray traces the meshes: the cards' interpolation radius, a point's distance from the
  *  camera, the field's band over a surface (`reflectionFieldBand`) and the reach it gives the trace
  *  (`reflectionMeshReach`). */
-const MESH_REACH_WGSL = `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
+const MESH_REACH_TEXT = `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
 /** The distance from the camera of the point P (centimetres): its depth under an orthographic view. */
 fn reflectionMeshEyeDistance(P:vec3f,depth:f32)->f32{
  return 100.0*select(depth,length(view.camera.xyz-P),view.camera.w!=0.0);
@@ -108,7 +108,7 @@ fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
 /** The meshes' trace kernel (`traceReflectionMeshes`): each ray listed traced from where the
  *  screen stopped knowing it, its hit lit by its mesh's cards and answered, or handed to the scene
  *  stage. */
-const TRACE_MESHES_WGSL = `@compute @workgroup_size(${THREADS})
+const TRACE_MESHES_TEXT = `@compute @workgroup_size(${THREADS})
 fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let rank=flatIndex(thread,groups,${THREADS}u);
  if(rank>=meshRaysIn.count){return;}
@@ -181,7 +181,7 @@ const traceBlock = () =>
       interleavedGradientNoise,
       REFLECTION_CONSTANTS_WGSL,
     ],
-    MESH_REACH_WGSL + TRACE_MESHES_WGSL,
+    MESH_REACH_TEXT + TRACE_MESHES_TEXT,
   )
 
 /** The kernels of the meshes' fields stage — the first compaction and the trace — as the reflection's program lists them (`reflectionTraceShader`). */

@@ -132,7 +132,7 @@ fn oitDebugAt()->u32{return oitParams.pixels*(oitParams.samples-oitParams.low)*$
 
 /** The collection's storage and parameters, and the insertion of a fragment (`oitAdd`): in the
  *  pixel's slots or the pool's nodes (`oitPut`), or summed into the pixel's spill (`oitSpill`). */
-const OIT_ADD_WGSL = `@group(${OIT_GROUP}) @binding(0) var<storage,read_write> oit:array<atomic<u32>>;
+const OIT_ADD_TEXT = `@group(${OIT_GROUP}) @binding(0) var<storage,read_write> oit:array<atomic<u32>>;
 @group(${OIT_GROUP}) @binding(1) var<uniform> oitParams:OitParams;
 @group(${OIT_GROUP}) @binding(3) var<storage,read_write> oitB:array<atomic<u32>>;
 // The fragments below this opacity add nothing.
@@ -186,7 +186,7 @@ fn oitAdd(pixel:vec2u,f:OitFrag,key:vec2u){
 
 /** The sorted layers' fragment stage (`fsBlendOit`) over the blend stage's fragment, `shade.entry`
  *  opening it. */
-const oitFragmentWgsl = (shade: { readonly entry: string }) =>
+const oitFragmentText = (shade: { readonly entry: string }) =>
   `// The sorted layers' stage: the blend stage's fragment, its light and its transmittance collected, nothing written to the targets. The
 // depth stored is the fragment's negated (the depth is reversed: the larger is the nearer), so that the smaller is the nearer.
 @fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool)->BlendOut{${shade.entry}
@@ -229,7 +229,7 @@ export const oitCollectWgsl = (
   wgslBlock(
     `oitCollectWgsl(${depthRead.name})`,
     [OIT_PACK_WGSL, ADDRESS, depthRead],
-    OIT_ADD_WGSL + oitFragmentWgsl(shade),
+    OIT_ADD_TEXT + oitFragmentText(shade),
   )
 
 /**

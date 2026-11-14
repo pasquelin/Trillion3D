@@ -71,7 +71,7 @@ const STEP = 1 / (2 * INFLUENCE_VOXELS)
 /** What the propagation reads: its clipmaps' blocks, the page table, the atlas (a texture where
  *  `textured`, else a buffer), the level before and the one written, and the distance a voxel's
  *  neighbours give it (`previousDistance`, `eikonal2`, `eikonal3`). */
-const mipDistanceWgsl = (textured: boolean) =>
+const mipDistanceText = (textured: boolean) =>
   `${MIP_BLOCK.wgsl}
 @group(0) @binding(0) var<uniform> mips:array<DfMip,${MAX}>;
 var<private> mip:DfMip;
@@ -111,7 +111,7 @@ fn eikonal3(x:f32,y:f32,z:f32)->f32{
 `
 
 /** The propagation's kernel (`propagateMipDistance`): a voxel's distance from its neighbours'. */
-const MIP_PROPAGATE_WGSL = `@compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.propagate}(@builtin(global_invocation_id) id:vec3u){
+const MIP_PROPAGATE_TEXT = `@compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.propagate}(@builtin(global_invocation_id) id:vec3u){
  // The clipmap whose box holds the row: the last one starting at or under it.
  var plan=0u;
  for(var k=1u;k<mips[0].plans;k++){if(id.z>=mips[k].zFirst){plan=k;}}
@@ -136,7 +136,7 @@ const MIP_PROPAGATE_WGSL = `@compute @workgroup_size(4,4,4) fn ${MIP_ENTRIES.pro
 /** `propagateMipDistance`, bindings 0 to 4 of group 0 (`mipLayoutEntries`), the atlas at 2 and, as a texture,
  *  its sampler at 5. */
 export function mipShader(textured: boolean) {
-  return wgslProgram(mipDistanceWgsl(textured) + MIP_PROPAGATE_WGSL, [
+  return wgslProgram(mipDistanceText(textured) + MIP_PROPAGATE_TEXT, [
     textured ? ATLAS_TEXTURE_WGSL : ATLAS_BUFFER_WGSL,
   ])
 }

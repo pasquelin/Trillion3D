@@ -116,7 +116,7 @@ fn spTileCount()->u32{return ((sp.size.x+${SIDE - 1}u)/${SIDE}u)*((sp.size.y+${S
 
 /** The classification's words and targets, and its first entry (`tileInit`): the workgroups of
  *  each mode's integration emptied and their counts zeroed. */
-const TILE_INIT_WGSL = `const SP_ARGS_WORDS:u32=${INTEGRATE_TILE_ARGS_WORDS}u;
+const TILE_INIT_TEXT = `const SP_ARGS_WORDS:u32=${INTEGRATE_TILE_ARGS_WORDS}u;
 const SP_COUNTS_AT:u32=${INTEGRATE_TILE_COUNTS_AT}u;
 @group(0) @binding(${T.integrated}) var integratedOut:texture_storage_2d<${F.integrated},write>;
 @group(0) @binding(${T.tiles}) var<storage,read_write> tileList:array<u32>;
@@ -131,7 +131,7 @@ fn tileInit(){
 /** The classification's second entry (`tileClassify`): each lit pixel of a tile marked with the bit
  *  of the mode it needs, the tile listed in the most complete one; over the tiles of a closure past
  *  the first where `overflow`. */
-const tileClassifyWgsl = (overflow: boolean) =>
+const tileClassifyText = (overflow: boolean) =>
   `@compute @workgroup_size(${SIDE},${SIDE})
 fn tileClassify(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
 ${overflow ? ' let entry=overflowTileAt(group);\n' : ''} if(lane==0u){atomicStore(&tileModes,0u);}
@@ -176,7 +176,7 @@ ${
 
 /** The classification's last entry (`tileFinish`): each count turned into the workgroups of its
  *  dispatch. */
-const TILE_FINISH_WGSL = `@compute @workgroup_size(1)
+const TILE_FINISH_TEXT = `@compute @workgroup_size(1)
 fn tileFinish(){
  for(var mode=0u;mode<${INTEGRATE_TILE_MODE_COUNT}u;mode++){
   let tiles=atomicLoad(&tileArgs[SP_COUNTS_AT+mode]);
@@ -203,7 +203,7 @@ const tileClassification = (overflow: boolean) =>
       overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT,
       ...(overflow ? [overflowTilesBlock(T.overflow)] : []),
     ],
-    TILE_INIT_WGSL + tileClassifyWgsl(overflow) + TILE_FINISH_WGSL,
+    TILE_INIT_TEXT + tileClassifyText(overflow) + TILE_FINISH_TEXT,
   )
 
 const TILE_CLASSIFICATION = tileClassification(false)
