@@ -159,6 +159,17 @@ const SOLVE = [
   RAGDOLL_TUNING.muscle.positionSteps.default,
 ] as const
 
+/** The solves a body hung by its hands is shown at beside its own, velocity then position steps:
+ *  its island's position steps the most of its joints' and the page's holds' (`joints.cpp`
+ *  HOLD_POSITION_STEPS, 10), and more velocity steps. */
+const HOLDS = [
+  [20, 10],
+  [20, 20],
+  [20, 40],
+  [40, 10],
+  [40, 40],
+] as const
+
 /** Jolt's own evening of the parts' masses (`RagdollSettings::Stabilize`), kg by part: what the
  *  engine ran at the world's solve till its masses were the page's, the strain it is held to. */
 const JOLT = (asset: RagdollAsset) => chainMasses(asset, 0.8, 1.2)
@@ -262,6 +273,9 @@ for (const scene of Object.keys(SCENES) as (keyof typeof SCENES)[])
   test(`limp, ${scene}: no part flies, its joints strain no more than under Jolt's evening, and at rest each is within its limits and on its place — its masses within ${MASS_RATIO} of their parents'`, async (t) => {
     const jolt = await shaken(scene, [0, 0], JOLT)
     t.diagnostic(`${scene}, Jolt's evening at the world's solve: ${told(jolt)}`)
+    if (scene === 'hung')
+      for (const solve of HOLDS)
+        t.diagnostic(`${scene}, solved ${solve.join('/')}: ${told(await shaken(scene, solve))}`)
     const asked = await shaken(scene, SOLVE)
     t.diagnostic(
       `${scene}, as the page makes it (within ${MASS_RATIO}, solved ${SOLVE.join('/')}): ${told(asked)}`,
