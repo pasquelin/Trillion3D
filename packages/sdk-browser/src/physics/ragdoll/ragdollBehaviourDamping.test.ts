@@ -10,7 +10,7 @@ import { centreOf, made, minus, STEP, type World } from './ragdollBehaviour.fixt
 import { setMotion } from './ragdollBehaviourBody.fixture.ts'
 import { even } from './ragdollBehaviourShot.fixture.ts'
 import { massCentre, NO_REFLEXES, plainActiveDigest } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import type { Ragdoll, RagdollDamping } from './ragdollTypes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 
 /** A limp humanoid of even parts (`even`, its own joints: the centre the page measures is the
@@ -79,15 +79,22 @@ test('a tumble damped past 1 rad/s: spun at 6 rad/s, it turns below 2 rad/s with
   )
 })
 
-test("the defaults written (0.05, 0.05, 0, 0) drive a ragdoll bit for bit as before its damping was the page's", async () => {
-  // `ragdollReflexCost.test.ts`'s scene and its digest, recorded before RAGDOLL_DAMPING.
+/** `ragdollReflexCost.test.ts`'s scene — two active ragdolls, every reflex off, hit, one let go
+ *  limp —, `damping` written to both when given: its digest (`plainActiveDigest`). */
+async function plainDigest(damping?: RagdollDamping) {
   const world = await ragdollWorld()
   const a = world.place(0, 0).ragdoll,
     b = world.place(2, 0).ragdoll
   for (const r of [a, b]) {
     r.reflexes = NO_REFLEXES
-    r.damping = { linear: 0.05, angular: 0.05, tumble: 0, tumbleAbove: 0 }
+    if (damping) r.damping = damping
   }
-  const hash = plainActiveDigest(world, a, b)
-  assert.equal(hash, 'ea1c6066')
+  return plainActiveDigest(world, a, b)
+}
+
+test("the defaults written (0.05, 0.05, 0, 0) drive a ragdoll bit for bit as before its damping was the page's", async () => {
+  // The ragdoll left as made: the plain active drive, whose digest `ragdollReflexCost.test.ts`
+  // records (`PLAIN_ACTIVE`) as the module before RAGDOLL_DAMPING drew it.
+  const written = await plainDigest({ linear: 0.05, angular: 0.05, tumble: 0, tumbleAbove: 0 })
+  assert.equal(written, await plainDigest())
 })
