@@ -42,7 +42,6 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
     let gate = |actor: usize| WorldGate {
         actor,
         cell: cells[actor],
-        level: 1,
         flags: flags[actor],
     };
     let gates = [
@@ -52,7 +51,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
         Some(gate(1)),
         None,
     ];
-    let trees = world_trees((&positions, &[]), &dag, &gates)
+    let trees = world_trees((&positions, &[]), &dag, &gates, |_| 1)
         .expect("trees")
         .expect("triangles");
     assert_eq!(trees.actors.len(), 2);
@@ -114,7 +113,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
 fn a_world_of_voxel_pages_alone_has_no_trees() {
     let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0];
     let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
-    assert!(world_trees((&positions, &[]), &dag, &[None])
+    assert!(world_trees((&positions, &[]), &dag, &[None], |_| 1)
         .unwrap()
         .is_none());
 }
@@ -139,7 +138,6 @@ fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_s
         Some(WorldGate {
             actor: 4,
             cell: 2,
-            level: 1,
             flags,
         })
     };
@@ -147,6 +145,7 @@ fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_s
         (&positions, &carried),
         &dag,
         &[gate(RAY_TRACING_FLAG_MASKED | set)],
+        |_| 1,
     )
     .expect("trees")
     .expect("triangles");
@@ -163,6 +162,7 @@ fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_s
         (&positions, &only_first),
         &dag,
         &[gate(RAY_TRACING_FLAG_MASKED | set)],
+        |_| 1,
     )
     .expect("trees")
     .expect("triangles");
@@ -180,10 +180,11 @@ fn an_actor_whose_tree_is_refused_is_named_by_its_rank_its_cell_and_its_level() 
     let gate = WorldGate {
         actor: 4,
         cell,
-        level: 3,
         flags: 0,
     };
-    let refused = world_trees((&positions, &[]), &dag, &[Some(gate)])
+    // The level of its cell, as the chain's tree gives it.
+    let level_of = |at| if at == cell { 3 } else { 0 };
+    let refused = world_trees((&positions, &[]), &dag, &[Some(gate)], level_of)
         .err()
         .expect("refused");
     assert_eq!(refused.code, "RAY_TRACING_TOO_LARGE");
