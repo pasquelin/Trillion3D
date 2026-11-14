@@ -85,6 +85,11 @@ export function createWebgpuPagesLayout(
     selectionRoots,
     /** The roots' index by node, its slots made at its first read (`../render/movedNode.ts`). */
     rootIndex: { revision: 0 } as NodeIndex,
+    /** The compactions of the roots' ranks so far (`../../placement/ranks/compactSession.ts`): what
+     *  a reader that keeps what it read of the roots by their list and its length reads them again
+     *  at — the ranks name other roots then. A row re-seated moves `rootIndex` alone: its rank
+     *  names the same root. */
+    ranksEpoch: 0,
     /** The roots the views may not draw, kept where a root is shown, hidden or marked (`hiddenFromViews`). */
     viewHidden: createViewHidden(),
     packedPages,

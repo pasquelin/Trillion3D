@@ -124,12 +124,12 @@ const local = new Float64Array(BOX_VALUES)
 /** What a session holds of each attributes rewritten: the ranks of the roots drawing them, found by
  *  a pass over the first `length` roots — a root's pages and their attributes are written once,
  *  when the root is made, and `roots` grows (`adoptGrownCut`), so only the roots since are read,
- *  unless its ranks name other roots (`index`, the roots' index revision, which a compaction of the
+ *  unless its ranks name other roots (`epoch`, the layout's `ranksEpoch`, which a compaction of the
  *  ranks moves): all of them then —, and the last rewrite's `reach` and page `boxes`, which roots
  *  joining later take (`replayRewrites`). */
 type Rewritten = {
   length: number
-  index: number
+  epoch: number
   ranks: number[]
   reach: number
   boxes?: Float64Array
@@ -142,16 +142,15 @@ function rewrittenOf(rt: WebgpuPagesRuntime, attributes: object) {
   let rewritten = rootsRewritten.get(roots)
   if (!rewritten) rootsRewritten.set(roots, (rewritten = new WeakMap()))
   let held = rewritten.get(attributes)
-  if (!held) rewritten.set(attributes, (held = { length: 0, index: -1, ranks: [], reach: 0 }))
+  if (!held) rewritten.set(attributes, (held = { length: 0, epoch: -1, ranks: [], reach: 0 }))
   return held
 }
 
 /** The ranks of the roots of `rt` drawing what `held` names, increasing. */
 function rootsDrawing(rt: WebgpuPagesRuntime, attributes: object, held: Rewritten) {
-  const roots = rt.layout.selectionRoots,
-    { revision } = rt.layout.rootIndex
-  if (held.index !== revision) {
-    held.index = revision
+  const { selectionRoots: roots, ranksEpoch: epoch } = rt.layout
+  if (held.epoch !== epoch) {
+    held.epoch = epoch
     held.length = held.ranks.length = 0
   }
   for (; held.length < roots.length; held.length++)

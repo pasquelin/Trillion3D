@@ -15,12 +15,12 @@ export type FarField = {
   count: number
 }
 
-/** What a set was read under: the roots held and the roots their ranks name (`rootIndex.revision`,
- *  which a compaction of the ranks moves), the node fields written, the scene's revision, the rows'
- *  flags moved. */
+/** What a set was read under: the roots held and the roots their ranks name (`ranksEpoch`, which
+ *  a compaction of the ranks moves), the node fields written, the scene's revision, the rows' flags
+ *  moved. */
 type Read = {
   roots: number
-  index: number
+  epoch: number
   writes: number
   revision: number
   rows: number
@@ -38,7 +38,7 @@ const reads = new WeakMap<object, Read>()
  */
 export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
   const roots = rt.layout.selectionRoots,
-    index = rt.layout.rootIndex.revision,
+    epoch = rt.layout.ranksEpoch,
     writes = nodeWrites(),
     revision = rt.run.gate.revisions.scene,
     rows = rowFarFieldMoves()
@@ -46,7 +46,7 @@ export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
   if (
     read &&
     read.roots === roots.length &&
-    read.index === index &&
+    read.epoch === epoch &&
     read.writes === writes &&
     read.revision === revision &&
     read.rows === rows
@@ -67,7 +67,7 @@ export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
   const same =
     before && before.count === count && sameBits(before.bits, count > 0 ? bits : undefined)
   const held: FarField = same ? before : { bits: count > 0 ? bits : undefined, count }
-  reads.set(rt, { roots: roots.length, index, writes, revision, rows, held })
+  reads.set(rt, { roots: roots.length, epoch, writes, revision, rows, held })
   return held
 }
 
