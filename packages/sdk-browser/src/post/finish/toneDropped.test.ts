@@ -29,7 +29,7 @@ const graded = (kelvins: number) =>
 /** Writes `settings` into `context`, as a page's write does. */
 function write(context: Context, settings: object) {
   Object.assign(context, settings)
-  settingsWritten()
+  settingsWritten(context)
 }
 
 /** A lit view whose tone table is the engine's own on a fake device, its baking compiled: `bakes`
