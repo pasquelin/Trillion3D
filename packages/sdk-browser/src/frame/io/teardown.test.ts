@@ -23,19 +23,23 @@ import { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import { families } from '../../session/host/families.ts'
+import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
+import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
+import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { applySkyToRuntime } from '../render/encodeCloudsSky.ts'
+import { word } from '../render/skyFollow.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 installGpuGlobals()
 
-/** A session of the quad scene on `device`, `context` over its own, prepared and drawn `frames`
- *  times. */
+/** A session of `scene` on `device`, `context` over its own, prepared and drawn `frames` times. */
 async function drawnSession(
   device: GPUDevice,
   frames: number,
   context: Partial<EngineContext> = {},
+  scene = quadScene(),
 ) {
-  const scene = quadScene()
   const rt = createWebgpuPagesRuntime({
     textureCaches: createTextureCaches(createPageCache()),
     ...scene,
@@ -114,31 +118,87 @@ test('a session drawn then torn down leaves nothing its teardown forgot', async 
   scene.material.dispose()
 })
 
-// Behaviour: a session whose image goes through a bloom (`EffectChain`) leaves nothing its teardown
-// forgot either: the bloom's composite gives its look back with the bloom (`createComposite`'s
-// `release`), where the uniform it blends the glow by stayed for the handle's sweep at every close.
-// The image shows its chain once lit and finished — a lamp in the scene (`effectsShown`) — and the
-// chain's code arrived, which a frame that draws it waits for; its kinds are asked at prepare.
-test('a session drawn through a bloom then torn down leaves nothing its teardown forgot', async () => {
+/** What a lit session draws besides the quad: `context` over its own, the `scene` it draws, the
+ *  `environment` it is lit in, and what is `given` it once prepared — its sky. */
+type Lit = {
+  context?: Partial<EngineContext>
+  scene?: ReturnType<typeof quadScene>
+  environment?: SceneEnvironment
+  given?: (rt: WebgpuPagesRuntime) => void
+}
+
+/**
+ * What a lit session leaves once torn down: the sun over its scene — the image lit and finished,
+ * so it shows its chain (`effectsShown`), its air and its fog —, drawn until each of `kinds`, a
+ * resource named by its label, is made (sixteen images at most, once what the first bound
+ * settled), then torn down on the world's device, which holds its tenure across. The kinds it never
+ * made, and what the sweep finds its teardown forgot. The effect chain's code, which a frame that
+ * draws one waits for, has arrived before prepare asks its kinds.
+ */
+async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
+  const { context = {}, scene = quadScene(), environment = {}, given } = lit
   await families.effects.load()
   const gpu = fakeDevice({ limits: SHADOW_LIMITS })
   const ledger = installGpuDeviceLedger(gpu.device)
   const tenure = holdDeviceTenure(gpu.device)
   const sceneLights = createSceneLightStore()
   sceneLights.add(SUN)
-  const effects = new EffectChain().add(new Bloom())
-  const { rt, scene } = await drawnSession(gpu.device, 1, { effects, sceneLights })
-  const drew = () => 'Trillion3D bloom' in ledger.snapshot().byLabel
+  sceneLights.setEnvironment({ exposure: 1, ...environment })
+  const { rt } = await drawnSession(gpu.device, 1, { ...context, sceneLights }, scene)
+  given?.(rt)
   await rt.gpu.effects?.settled()
-  // Its kind landed, the next images draw it: a few, at most, while what they bind lands.
-  for (let k = 0; k < 16 && !drew(); k++) await drawFrames(rt, 1)
-  assert.ok(drew(), 'the bloom drew')
+  const unmade = () => {
+    const made = ledger.snapshot().byLabel
+    return kinds.filter((kind) => !(kind in made))
+  }
+  for (let k = 0; k < 16 && unmade().length; k++) await drawFrames(rt, 1)
+  const never = unmade()
   await disposeWebgpuPages(rt)
   tenure()
-  assert.deepEqual(
-    ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label)),
-    [],
-  )
+  const forgotten = ledger.sweep().filter((label) => !SWEPT_BY_DESIGN.has(label))
   scene.geometry.dispose()
   scene.material.dispose()
+  return { never, forgotten }
+}
+
+/** Nothing a kind never made, nothing a teardown forgot. */
+const CLEAN = { never: [], forgotten: [] }
+
+// Behaviour: a session whose image goes through a bloom (`EffectChain`) leaves nothing its teardown
+// forgot either: the bloom's composite gives its look back with the bloom (`createComposite`'s
+// `release`), where the uniform it blends the glow by stayed for the handle's sweep at every close.
+test('a session drawn through a bloom then torn down leaves nothing its teardown forgot', async () => {
+  const effects = new EffectChain().add(new Bloom())
+  assert.deepEqual(await litTeardown(['Trillion3D bloom'], { context: { effects } }), CLEAN)
+})
+
+/** A clear glass: fully transmissive, index 1.5, half a unit thick (the dispose proof's). */
+const glass = () =>
+  G.physicalSurface({
+    ...{ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5 },
+    ...{ thickness: 0.5, transparent: true, side: G.DOUBLE_SIDE },
+  })
+
+// A glass is a blended item, drawn through the transmission's stages: its records and its view's
+// uniform go with the session.
+test('a session drawn through a glass then torn down leaves nothing its teardown forgot', async () => {
+  const kinds = ['Trillion3D blend item records', 'Trillion3D blend view uniform']
+  assert.deepEqual(await litTeardown(kinds, { scene: quadScene(glass()) }), CLEAN)
+})
+
+// A sky: the scene's air — its tables — and the sky module's clouds — their material —, given as
+// the host gives the module's word (`applySkyToRuntime`).
+test('a session under a sky then torn down leaves nothing its teardown forgot', async () => {
+  const kinds = ['Trillion3D air transmittance', 'Trillion3D cloud material']
+  const sky = {
+    environment: { atmosphere: validateSceneAtmosphere(true) },
+    given: (rt: WebgpuPagesRuntime) => applySkyToRuntime(rt, word({ clouds: true }), {} as never),
+  }
+  assert.deepEqual(await litTeardown(kinds, sky), CLEAN)
+})
+
+// A volumetric fog: its volume's frame and grid, built between the light lists and the lighting.
+test('a session in a volumetric fog then torn down leaves nothing its teardown forgot', async () => {
+  const fog = { environment: { fog: { baseDensity: 0.01, volumetric: true } } }
+  assert.deepEqual(await litTeardown(['Trillion3D fog frame'], fog), CLEAN)
 })
