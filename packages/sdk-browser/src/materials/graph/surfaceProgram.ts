@@ -6,7 +6,8 @@ import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { compileGraph, readingKey, type CompileOptions, type CompiledGraph } from './compile.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import { compileKept, isRefusal, type GraphRefusal } from './kept.ts'
-import type { Uses } from './state.ts'
+import { COMPILES_KEPT } from './compileOnce.ts'
+import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 
 /**
  * A SURFACE'S GRAPH COMPILED for the pass that shades it: the opaque resolve (`resolve`; its mask is
@@ -25,7 +26,7 @@ export interface SurfaceProgram {
   readonly kind: ProgramKind
   readonly compiled: CompiledGraph
   readonly graph: MaterialGraph
-  /** Tells the program from another of its kind, from 1: kept for as long as the page lives. */
+  /** Tells the program from another of its kind, from 1, never taken by another (`idOf`). */
   readonly id: number
 }
 
@@ -46,11 +47,17 @@ export interface GraphSurface {
 }
 
 type Entry = SurfaceProgram | GraphRefusal
-/** The distinct programs of each kind, by the whole text they compile to (`CompiledGraph.key`: no
- *  collision of a hash can make two of one), the first of each kept by its id: what its text uses
- *  alone — never its graph nor its values, which name a world's textures for as long as the page. */
+/** The ids of the programs of each kind asked last, by the whole text they compile to
+ *  (`CompiledGraph.key`: no collision of a hash can make two of one), `IDS_KEPT` at most: a text asked
+ *  longest ago takes an id of its own again at its next ask, never one another program took — ids
+ *  only grow —, where the page kept every text it ever compiled. */
 const ids = { resolve: new Map<string, number>(), blend: new Map<string, number>() }
-const known = { resolve: [] as Uses[], blend: [] as Uses[] }
+const nextIds = { resolve: 1, blend: 1 }
+/** The texts each kind keeps the id of: as many as the programs compiled are kept
+ *  (`COMPILES_KEPT`), whose texts these share; past them, a shape edited away long ago, given back,
+ *  makes the modules that choose by id again.
+ *  @internal */
+export const IDS_KEPT = COMPILES_KEPT
 
 /** Whether `entry` is a program, not a refusal. */
 export const isProgram = (entry: Entry | undefined): entry is SurfaceProgram =>
@@ -82,15 +89,10 @@ const blendOf = (surface: GraphSurface, kind: ProgramKind): GraphBlend => {
   return surface.graph?.outputs.opacityMask ? 'mask' : 'opaque'
 }
 
-/** The id of the program `compiled` compiles to of `kind`, taken at the first ask. */
-function idOf(kind: ProgramKind, { key, uses }: CompiledGraph) {
-  let id = ids[kind].get(key)
-  if (id) return id
-  id = known[kind].length + 1
-  ids[kind].set(key, id)
-  known[kind].push(uses)
-  return id
-}
+/** The id of the program `compiled` compiles to of `kind`, taken at the first ask, or again once
+ *  its text was asked longest ago of `IDS_KEPT` (`askedLast`). */
+const idOf = (kind: ProgramKind, { key }: CompiledGraph) =>
+  askedLast(ids[kind], key, ids[kind].get(key) ?? nextIds[kind]++, IDS_KEPT)
 
 /** How a surface's graph is compiled besides the pass: what its surface says (`GraphSurface`). */
 type Reading = Required<
@@ -147,7 +149,3 @@ export function programOf(
   const key = `${kind}:${reading.blend}:${readingKey(reading)}${tree}`
   return compileKept(graph, key, () => compileFor(graph, kind, reading, closures))
 }
-
-/** What the program `id` of `kind` uses, none where no program is: what a module of the
- *  transparent pass holds the functions of. */
-export const usesOf = (kind: ProgramKind, id: number): Uses | undefined => known[kind][id - 1]

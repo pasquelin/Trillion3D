@@ -17,7 +17,6 @@ import { cloudsMoved } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
-import { blendGraphsAnimated } from '../../blend/graphWgsl.ts'
 import { decalsWaiting } from '../../decals/decalFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
@@ -60,7 +59,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,
   graphsAnimated: (rt) => clockMoves(rt, rt.vis.graphsAnimated),
-  blendGraphsAnimated: (rt) => clockMoves(rt, blendGraphsAnimated(rt.vis.blendPipelines?.graphs)),
+  blendGraphsAnimated: (rt) => clockMoves(rt, rt.vis.blendPipelines?.graphClocks ?? 0),
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
   heterogeneousVolumesPlaying,
   decals: decalsWaiting,
