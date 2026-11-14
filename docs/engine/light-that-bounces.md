@@ -281,10 +281,18 @@ history, the young history's filter's words laid over it where the temporal pass
     luminance is read at every pixel for the noise.
 - The stochastic interpolation (the `high` level) draws one probe of the four by the pixel's blue
   noise, which the history averages over its images. Where the fast update cuts that history (the
-  four's moving share past the fifth it takes for nothing) and the four disagree (their luminance
-  along the normal spread past an eighth of its mean: an octahedral texel or the constant harmonic
-  each), the four are read: drawn there, a pixel between the dark probes under a moving car and the
-  lit ones round it showed either at a half, a speckle along every border. Elsewhere one is drawn.
+  four's moving share past the fifth it takes for nothing, `spFastAmount`), the four are read,
+  whatever they give (`spReadsFour`). Drawn there, a pixel between the dark probes under a moving car
+  and the lit ones round it showed either at a half, a speckle along every border. Four that agreed
+  within an eighth drew a grain of that eighth over the road round a moving car. Elsewhere one is
+  drawn.
+- Interpolation jitter near what moves, no setting (`spJitterOffset`, #1598). The jitter of the
+  point a pixel reads its probes from (a tile at 5 units of depth, half from 10) blurs the probes'
+  footprints over the images a history averages. Where the fast update may cut that history it is
+  noise, and it gives way as far as the fast update may run there: the fast update's amount for the
+  most share of moving rays the four uniform probes round the pixel hold (`spNearMoving`), over its
+  most. At its most there is no jitter. A pixel no moving probe stands round is jittered as before,
+  bit for bit. Cost: four reads of the probes' moving share a pixel.
 - Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
   occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
   for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
@@ -333,6 +341,22 @@ history, the young history's filter's words laid over it where the temporal pass
   images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
   (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
   image's probes it reads.
+- The moving probes' history, without that setting, no setting of its own (`spMovingHistory` in
+  `probeFilterWgsl.ts`, #1598). A probe some of whose rays meet what moves against it (`probeMoving`
+  above none: on the road beside a car, or on the car) keeps a history of its texels. Round a moving
+  car the fast update cut the history of every pixel such a probe stands for to a few images,
+  because some of its rays met the car: the probe's few rays of each image showed as a grain over
+  the road that followed the car. A texel blends the history of the last image's probes round where
+  it stood, on its plane as the setting's. Each is read only where its texel's nearest hit lay as
+  far as this image's (`spHitsAgree`: a step of the code apart, or a quarter of the farther's
+  distance). A direction where the car came or went takes this image's rays whole, and the others
+  keep theirs: the rejection is by direction, not by probe. Up to 7 images, each weighing as much:
+  the light of what moves is 7 images old at most, and gone at once from a direction it leaves. The
+  history's alpha holds the code of the nearest hit beside the images (`code · 8 + images`, exact in
+  a half float). These are written as the composite left them, bit for bit: a still probe, a texel
+  no ray fell in, a texel with no history, an image with none. The temporal filter of the probes
+  therefore runs at every level that casts, with its two history textures. Cost: one pass over the
+  probes' texels, four history reads per moving probe's texel.
 - Spatial filter (`spatialWgsl.ts`, `screenProbeSpatialFilterPasses` passes): a probe's texel
   averages the same texel of the four probes beside it, each by its depth and by the angle of its
   hit seen from the probe. A disoccluded probe drops the angle test. A probe over a hundredth of its

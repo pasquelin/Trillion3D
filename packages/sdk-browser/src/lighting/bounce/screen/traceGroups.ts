@@ -152,11 +152,10 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   }
 }
 
-/** The composite into the octahedron (with the temporal filter of the probes, into the second gathered texture, free until the spatial passes, which the filter reads
- *  beside the last turn's radiance history, writing the first and this turn's history). */
+/** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
+ *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
 function compositeGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, turn, common, records } = g
-  const composited = features.filterProbes ? r.gather[1] : r.gather[0]
   return {
     composite: groupOf(
       device,
@@ -167,28 +166,27 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         ray: r.ray,
         radiance: r.radiance,
         hit: r.hit,
-        gather: composited,
+        gather: r.gather[1],
         blue: inputs.blue,
         ...(features.extraAo && { ao: r.extraAo[0] }),
         ...buffers({ moving: r.moving }),
       }),
     ),
-    probeFilter:
-      kernels.probeFilter &&
-      groupOf(
-        device,
-        kernels.probeFilter,
-        namedEntries(PROBE_FILTER_BINDINGS.at, {
-          ...common,
-          ...records,
-          historyInfo: r.info[last],
-          history: r.probeHistory[last],
-          composite: r.gather[1],
-          filtered: r.gather[0],
-          historyOut: r.probeHistory[turn],
-          vectors: inputs.vectors,
-        }),
-      ),
+    probeFilter: groupOf(
+      device,
+      kernels.probeFilter,
+      namedEntries(PROBE_FILTER_BINDINGS.at, {
+        ...common,
+        ...records,
+        historyInfo: r.info[last],
+        history: r.probeHistory[last],
+        composite: r.gather[1],
+        filtered: r.gather[0],
+        historyOut: r.probeHistory[turn],
+        vectors: inputs.vectors,
+        ...buffers({ moving: r.moving }),
+      }),
+    ),
   }
 }
 

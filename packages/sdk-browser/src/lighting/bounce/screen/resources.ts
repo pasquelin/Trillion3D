@@ -29,19 +29,16 @@ function irradianceSize(geometry: ScreenProbeGeometry, bordered: boolean): [numb
     : [geometry.tilesX * 9, geometry.rows]
 }
 
-/** The settings that shape the probes' textures: the irradiance's format, the texture of what the temporal filter of the probes keeps, of the extra ambient
- *  occlusion and the levels of detail the gather holds. */
-type ProbeSettings = Pick<
-  ScreenProbeSettings,
-  'irradianceFormat' | 'temporalFilterProbes' | 'extraAo' | 'gatherMips'
->
+/** The settings that shape the probes' textures: the irradiance's format, the texture of the extra ambient occlusion and the levels of detail the gather
+ *  holds. */
+type ProbeSettings = Pick<ScreenProbeSettings, 'irradianceFormat' | 'extraAo' | 'gatherMips'>
 
 /** The textures of the probes: their records (this image's and the last's, whose depths and light the importance
  *  sampling reads), the rays, the trace's radiance and ends (read and written in place, stage after stage), the
  *  gathered radiance — the filter's passes taking turns, the last image's final one kept —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha where
- *  the probes keep one), and, where the settings ask them,
- *  the radiance history this image and the last (the temporal filter of the probes: its radiance, with the images it holds in alpha) and the extra ambient occlusion by direction (the filter's passes
- *  taking turns). What a setting leaves off is a texel. */
+ *  the probes keep one), the radiance history this image and the last (the temporal filter of the probes: its radiance, with the images it
+ *  holds in alpha, and the moving probes' code of the nearest hit beside them), and, where the settings ask it, the extra ambient occlusion
+ *  by direction (the filter's passes taking turns). What a setting leaves off is a texel. */
 function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
   const traced: [number, number] = [g.tilesX * g.tracing, g.rows * g.tracing]
@@ -54,13 +51,8 @@ function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: P
     ray: a.texture('rays', traced, F.ray),
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
-    probeHistory: pair((side) =>
-      a.texture(
-        `probe radiance history ${side}`,
-        where(settings.temporalFilterProbes, gathered),
-        F.gather,
-      ),
-    ),
+    // Every probe's history where the setting asks it, else the moving probes' own (`spMovingHistory`): kept at every image.
+    probeHistory: pair((side) => a.texture(`probe radiance history ${side}`, gathered, F.gather)),
     gather: pair((side) => a.texture(`gather ${side}`, gathered, F.gather)),
     extraAo: pair((side) =>
       a.texture(`extra ambient occlusion ${side}`, where(settings.extraAo, gathered), F.extraAo),
