@@ -130,8 +130,9 @@ fn drawn(t: u32, at: vec2f, ray: vec3f) -> bool {
 
 // What a surface shows at a point: its linear base colour, shading normal, roughness and metallic,
 // the share of what lies behind it its own layer covers (`covers`), its linear emission, its
-// specular, its base colour's alpha (factor, texture and vertex colour) and, drawn by a graph, its
-// occlusion (one for any other surface, whose occlusion map a tile reads apart, `occlusion_of`).
+// specular, its base colour's alpha (factor, texture and vertex colour), drawn by a graph, its
+// occlusion (one for any other surface, whose occlusion map a tile reads apart, `occlusion_of`),
+// and the tint it lays on the light it lets through (`passes`).
 struct Shade {
     colour: vec3f,
     normal: vec3f,
@@ -141,14 +142,17 @@ struct Shade {
     specular: f32,
     alpha: f32,
     occlusion: f32,
+    passes: vec3f,
 }
 
 // The share of a texel surface `s` covers with its own layer, the rest showing what lies behind
-// it, `alpha` the base colour's alpha there (factor, texture and vertex colour) and `metal` its
-// metallic there (`../seen.rs`'s `covers`): all of it for a surface neither blended nor
-// transmitting; else its opacity where it draws blended, times, where it transmits, the larger of
-// the share it does not transmit and its metallic.
-fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
+// it, `alpha` the base colour's alpha there (factor, texture and vertex colour) and `rough_metal`
+// its roughness and metallic there (`../seen.rs`): all of it for a surface neither blended nor
+// transmitting; else its opacity where it draws blended, times, where it transmits, the largest of
+// the share it does not transmit, its metallic and its roughness — a metal transmits nothing, a
+// rough surface scatters what it does —, as the engine's thin layer covers (sdk-browser
+// `layerCover`).
+fn covers(s: u32, alpha: f32, rough_metal: vec2f) -> f32 {
     let misc = bitcast<vec4f>(materials[s + 1u]);
     let cut = bitcast<vec4f>(materials[s + 2u]);
     var opacity = 1.0;
@@ -158,8 +162,116 @@ fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
     if misc.w <= 0.0 {
         return opacity;
     }
-    let lit = max(1.0 - misc.w, metal);
+    let lit = max(1.0 - misc.w, max(rough_metal.y, rough_metal.x));
     return opacity * clamp(lit, 0.0, 1.0);
+}
+
+// The specular reflectance of a surface of colour `colour`, metallic `metal` and specular
+// `specular`: the dielectric's 0.08 × its specular, its colour where it is metal, as the engine
+// reads it (sdk-browser `surfaceF0`).
+fn reflectance(colour: vec3f, metal: f32, specular: f32) -> vec3f {
+    return mix(vec3f(0.08 * specular), colour, metal);
+}
+
+// The tint a texel of surface `s`, of colour `colour`, metallic `metal` and specular `specular`,
+// lays on the light its layer lets through (`../seen.rs`): none where it does not transmit — a
+// blended surface lets through what it does not cover, as it is —; where it does, its colour
+// through both faces' Fresnel at its reflectance, as the engine's thin layer tints it at normal
+// incidence (sdk-browser `thinLayerOf`).
+fn passes(s: u32, colour: vec3f, metal: f32, specular: f32) -> vec3f {
+    if bitcast<vec4f>(materials[s + 1u]).w <= 0.0 {
+        return vec3f(1.0);
+    }
+    let kept = vec3f(1.0) - reflectance(colour, metal, specular);
+    return clamp(colour, vec3f(0.0), vec3f(1.0)) * kept * kept;
+}
+
+// The luminance of a linear colour's channels (Rec. 709).
+const LUMINANCE: vec3f = vec3f(0.2126, 0.7152, 0.0722);
+
+// What the layers a translucent texel or pixel meets send back, composed front to back
+// (`../seen.rs`): per channel, the diffuse albedo and the specular reflectance each lit layer adds
+// at the share of the light the layers before it let reach it; its roughness weighed by that
+// reflectance (`rough` over `weight`), its emission, and its specular at that share's luminance;
+// the share of the light the layers let through still, tinted as each tints it (`through`), and the
+// share of the pixel no layer covered yet (`left`), which the last layer stands for where nothing
+// opaque lies behind.
+struct Layers {
+    diffuse: vec3f,
+    reflect: vec3f,
+    rough: f32,
+    weight: f32,
+    emission: vec3f,
+    specular: f32,
+    through: vec3f,
+    left: f32,
+}
+
+// No layer met yet: all the light and all the pixel still to be had.
+fn no_layers() -> Layers {
+    return Layers(vec3f(0.0), vec3f(0.0), 0.0, 0.0, vec3f(0.0), 0.0, vec3f(1.0), 1.0);
+}
+
+// `l` with the lit layer of `s` added at `share` of the light, per channel.
+fn lit_at(l: Layers, s: Shade, share: vec3f) -> Layers {
+    var out = l;
+    let metal = s.rough_metal.y;
+    let f0 = reflectance(s.colour, metal, s.specular);
+    let weight = dot(share * f0, LUMINANCE);
+    out.diffuse = l.diffuse + share * s.colour * (1.0 - metal);
+    out.reflect = l.reflect + share * f0;
+    out.rough = l.rough + weight * s.rough_metal.x;
+    out.weight = l.weight + weight;
+    out.emission = l.emission + share * s.emission;
+    out.specular = l.specular + dot(share, LUMINANCE) * s.specular;
+    return out;
+}
+
+// `l` with the layer of `s` met behind the layers so far: lit at the share of the light they let
+// through, it passes on what it does not cover, tinted as it tints it (`passes`).
+fn laid_behind(l: Layers, s: Shade) -> Layers {
+    var out = lit_at(l, s, l.through * s.covers);
+    out.through = l.through * (1.0 - s.covers) * s.passes;
+    out.left = l.left * (1.0 - s.covers);
+    return out;
+}
+
+// `l` closed by `last`, the last layer met, standing for the share of the pixel no layer covered
+// where nothing opaque lies behind: a pane against the sky keeps its own colour.
+fn stood_for(l: Layers, last: Shade) -> Layers {
+    var out = lit_at(l, last, vec3f(l.left));
+    out.through = vec3f(0.0);
+    out.left = 0.0;
+    return out;
+}
+
+// The base colour and the roughness and metallic of a translucent texel composed over what lies
+// behind it.
+struct Seen {
+    colour: vec3f,
+    rough_metal: vec2f,
+}
+
+// The one opaque surface of specular `specular` that sends back what the layers `l` do
+// (`../seen.rs`): base colour `b` and metallic `m` such that its diffuse albedo `(1 − m)·b` is
+// theirs and, at its luminance, its specular reflectance `k·(1 − m) + m·b` too, `k` the
+// dielectric's `0.08 × specular` — `u = 1 − m` the smaller root of `k·u² − (r + d)·u + d = 0`,
+// written `2d / (r + d + √((r + d)² − 4kd))`, which holds as `k` nears 0 —; where nothing is
+// diffuse, a metal whose colour is their reflectance. Its roughness is theirs weighed by
+// reflectance: the outermost glossy layer's reflection keeps its own, never blurred by what lies
+// behind it.
+fn resolved(l: Layers, specular: f32) -> Seen {
+    let d = dot(l.diffuse, LUMINANCE);
+    let r = dot(l.reflect, LUMINANCE);
+    let k = 0.08 * specular;
+    let sum = r + d;
+    let root = sqrt(max(sum * sum - 4.0 * k * d, 0.0));
+    let u = clamp(2.0 * d / max(sum + root, 1e-12), 0.0, 1.0);
+    let rough = l.rough / max(l.weight, 1e-12);
+    if u <= 1e-6 {
+        return Seen(clamp(l.reflect, vec3f(0.0), vec3f(1.0)), vec2f(rough, 1.0));
+    }
+    return Seen(clamp(l.diffuse / u, vec3f(0.0), vec3f(1.0)), vec2f(rough, 1.0 - u));
 }
 
 // Whether source triangle `t`'s surface draws both faces (the surface's maps record's fourth word).
@@ -233,8 +345,9 @@ fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
         let r = read_uv(t, at, s, 4u, steps);
         specular = specular * filtered(more.y, wraps(s, 4u), r.uv, r.across).w;
     }
-    let cover = covers(s, base.w, rough_metal.y);
-    return Shade(colour, normal, rough_metal, cover, emission, specular, base.w, 1.0);
+    let cover = covers(s, base.w, rough_metal);
+    let through = passes(s, colour, rough_metal.y, specular);
+    return Shade(colour, normal, rough_metal, cover, emission, specular, base.w, 1.0, through);
 }
 
 // Whether `x` is a NaN, tested on its bits, which no compiler folds away.
