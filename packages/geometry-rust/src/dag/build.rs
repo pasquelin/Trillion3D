@@ -64,7 +64,7 @@ pub fn build_dag(
     positions: &[f32],
     attributes: DagAttributes,
     indices: &[u32],
-    settings: impl Into<DagSettings>,
+    settings: impl Into<DagSettings<'_>>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     let mut build = build_levels(positions, attributes, indices, settings.into(), checkpoint)?;
@@ -80,7 +80,7 @@ pub(super) fn build_levels(
     positions: &[f32],
     attributes: DagAttributes,
     indices: &[u32],
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     checkpoint()?;
@@ -118,9 +118,15 @@ pub(super) fn build_levels(
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let welds = {
         let _t = Timer::new(Phase::Weld);
+        // Each triangle's piece, by its rank among the source's (`DagSettings::pieces`).
+        let piece = |&t: &u32| settings.pieces.partition_point(|&end| end <= t) as u32;
+        let pieces: Vec<u32> = match settings.pieces.is_empty() {
+            true => Vec::new(),
+            false => triangle_source.iter().map(piece).collect(),
+        };
         welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices).cutting(
             drawn,
-            &indices,
+            (&indices, &pieces),
             settings.cut_border,
         )
     };

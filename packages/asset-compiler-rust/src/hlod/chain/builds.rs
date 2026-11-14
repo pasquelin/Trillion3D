@@ -101,24 +101,23 @@ pub(crate) struct Builder<'a> {
 /// mesh drawn whole at every distance. `shaping` is how the mesh keeps its shape and what its
 /// finest level keeps — its layer's `meshBuild` (`HlodLayer::mesh_build`) —, kept as a primitive's
 /// is (`compiler/primitive/dag.rs`): the rules every solve keeps, the near-collapsed triangles
-/// dropped or not, then the finest detail cut away (`dag::cut_finest`). Its frames are kept as
-/// made (`InputRules::as_made`): an HLOD builder's mesh, or an object's own level 0, already built.
+/// dropped or not, the finest detail cut away (`dag::cut_finest`), the border a cut made of each
+/// source it merges kept on its own box (`pieces`, `dag::cut_border`). Its frames are kept as made
+/// (`InputRules::as_made`): an HLOD builder's mesh, or an object's own level 0, already built.
 fn build(
-    (positions, carried, indices): (Vec<f32>, Vec<Attribute>, Vec<u32>),
+    ((positions, carried, indices), pieces): ((Vec<f32>, Vec<Attribute>, Vec<u32>), &[u32]),
     (builder, dag, shaping): (&Builder, bool, &MeshShaping),
 ) -> Result<Built> {
     let strategy = match dag {
         true => DagStrategy::QemEndpoints,
         false => DagStrategy::ExactClusters,
     };
-    // The border a cut made of the actor's mesh — its cell's, where the far field's tiles meet the
-    // next cell's — kept at every level, as a primitive's is (`dag::cut_border`).
     let settings = DagSettings {
-        strategy,
         rules: shaping.rules(),
         drop_near_collapsed: shaping.drop_near_collapsed,
         input: InputRules::as_made(),
-        cut_border: true,
+        pieces,
+        ..DagSettings::from(strategy)
     };
     let refs: Vec<&Attribute> = carried.iter().collect();
     let attributes = DagAttributes { carried: &refs };
@@ -172,8 +171,7 @@ pub(crate) struct Actor {
     /// The distance field of its cell's actors, on the first of them, when its layer allows one
     /// (`allowDistanceField`, `fields.rs`); `stage_world_roots` hands it on.
     pub field: Option<crate::distance_field::Placed>,
-    /// The cards of its cell's actors, on the first of them, built with the field
-    /// (`fields.rs`); `stage_world_roots` hands them on.
+    /// Its cell's actors' cards, on the first, built with the field; handed on alike.
     pub cards: Option<crate::card_representation::PlacedCards>,
 }
 
@@ -272,11 +270,11 @@ fn actor(
             values: flat.colours,
         });
     }
-    let geometry = (flat.positions, carried, flat.indices);
+    let (geometry, pieces) = ((flat.positions, carried, flat.indices), flat.pieces);
     let flat_mesh = (&geometry.0[..], &geometry.2[..], atlas.double_sided);
     let (field, cards) = fields::mesh_fields((cell, hlod), flat_mesh, (builder, &mut *spent))?;
     let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
-    let built = timed(&mut spent.ms[DAG], || build(geometry, shaping))?;
+    let built = timed(&mut spent.ms[DAG], || build((geometry, &pieces), shaping))?;
     spent.tone_gap = Some(crate::hlod::flatten::tone_gap(atlas.tone));
     let double_sided = atlas.double_sided;
     let images = timed(&mut spent.ms[COOK], || images(builder.o, atlas))?;

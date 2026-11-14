@@ -160,8 +160,8 @@ fn split((points, triangles, normals): CornerMesh<'_>, corners: Vec<[f64; 2]>) -
         normals: Vec::with_capacity(vertices.len() * 3),
         uvs: Vec::with_capacity(vertices.len() * 2),
         tangents: Vec::with_capacity(vertices.len() * 4),
-        colours: Vec::new(),
         indices,
+        ..Flat::default()
     };
     for (w, tangent) in vertices {
         let (v, n, uv) = wedges[w as usize];

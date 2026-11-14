@@ -75,7 +75,7 @@ pub(super) fn of(
     let weighted = group_weighted(&weighted, &welded, rules);
     // The border of the source's own level 0, as every level of its DAG keeps it.
     let source: Vec<u32> = level0().flat_map(|c| c.indices.iter().copied()).collect();
-    let border = cut_border(pos, &source);
+    let border = cut_border(pos, &source, &[]);
     let locked = |v: u32| border.contains(&position_key(pos, v));
     let region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
     let solved = region.solve_to((triangles, error), triangles.min(LIMIT));
