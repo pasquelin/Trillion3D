@@ -99,6 +99,24 @@ function bench() {
   return { packedPages, run, aside, persistent, layout, publication, adopt, left, cut, rt }
 }
 
+/** A view's lists after the first root was let go: the second root's pages asked at their new ranks,
+ *  its last drawn. */
+function keptAtNewRanks(lists: {
+  desired: PageRec[]
+  desiredPacked: RankList
+  shown: PageRec[]
+  shownPacked: RankList
+}) {
+  assert.deepEqual(
+    [ranksOf(lists.desiredPacked), urlsOf(lists.desired)],
+    [
+      [0, 1],
+      ['p2', 'p3'],
+    ],
+  )
+  assert.deepEqual([ranksOf(lists.shownPacked), urlsOf(lists.shown)], [[1], ['p3']])
+}
+
 /** The first root let go: its pages 0 and 1 leave, the second root's 2 and 3 take 0 and 1. */
 function firstRootLetGo() {
   const roots = renumberingOf(2, (old) => old === 1)
@@ -119,22 +137,8 @@ test('every view keeps its pages at their new ranks, the pages let go leaving as
   // The catalogue follows, as the layout's lists do (`compactSession`).
   packedPages.splice(0, 2)
   assert.deepEqual([left.cut, left.drawn], [[0], [0]], 'the page let go left, at its old rank')
-  assert.deepEqual(
-    [ranksOf(run.desiredPacked), urlsOf(run.desired)],
-    [
-      [0, 1],
-      ['p2', 'p3'],
-    ],
-  )
-  assert.deepEqual([ranksOf(run.shownPacked), urlsOf(run.shown)], [[1], ['p3']])
-  assert.deepEqual(
-    [ranksOf(aside.desiredPacked), urlsOf(aside.desired)],
-    [
-      [0, 1],
-      ['p2', 'p3'],
-    ],
-  )
-  assert.deepEqual([ranksOf(aside.shownPacked), urlsOf(aside.shown)], [[1], ['p3']])
+  keptAtNewRanks(run)
+  keptAtNewRanks(aside)
   // The awaited page is named at its new rank: its bytes arriving there settle it.
   packedPages[1].array = new Uint32Array(3)
   publication.cutPending.touch(1)
@@ -178,13 +182,6 @@ test('the cut of a capture under way follows a compaction as every view’s does
   persistent.cut.adopted = readback([2, 3], [3])
   renumberHeld(layout, firstRootLetGo())
   packedPages.splice(0, 2)
-  assert.deepEqual(
-    [ranksOf(aside.desiredPacked), urlsOf(aside.desired)],
-    [
-      [0, 1],
-      ['p2', 'p3'],
-    ],
-  )
-  assert.deepEqual([ranksOf(aside.shownPacked), urlsOf(aside.shown)], [[1], ['p3']])
+  keptAtNewRanks(aside)
   assert.equal(persistent.cut.adopted, undefined, 'its readback at the ranks before let go')
 })
