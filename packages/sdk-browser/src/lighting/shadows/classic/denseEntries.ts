@@ -5,6 +5,7 @@ import {
   VSM_PAGE_TEXELS,
 } from '../vsm/constants.ts'
 import {
+  CascadeSphere,
   DEFAULT_SUN_CASCADES,
   cascadeCount,
   cascadeSphereAt,
@@ -122,7 +123,7 @@ function entryWords(words: Uint32Array, count: number, kind: number, mapId: numb
 }
 
 /** The sphere, the range and the bias a cascade is worked out with (`cascadeSphereAt`, `cascadeDrawBias`). */
-const sphere = { depth: 0, radius: 0 }
+const sphere = new CascadeSphere()
 const range = createCascadeRange()
 const drawn = { constant: 0, slope: 0, maxSlope: 0 }
 

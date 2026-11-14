@@ -1,4 +1,5 @@
 import {
+  CascadeSphere,
   cascadeCount,
   cascadeRange,
   cascadeSphereIn,
@@ -54,7 +55,7 @@ export const createFieldCascade = (): Written<FieldCascade> => ({
 const last = createCascadeRange()
 const slice = { near: 0, far: 0 }
 const sliceTan = { tanX: 0, tanY: 0 }
-const sphere = { depth: 0, radius: 0 }
+const sphere = new CascadeSphere()
 
 /** The cascade of the sun, written into `into`, or none where its reach does not pass the end of the shadow-mapped cascades (or there are none and the reach is 0). */
 export function fieldCascade(
