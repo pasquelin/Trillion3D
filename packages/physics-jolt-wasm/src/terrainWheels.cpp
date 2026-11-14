@@ -1,14 +1,16 @@
 // The wheels' collision testers (`terrain.h`): Jolt's own ray and cylinder cast
-// (`VehicleCollisionTester.cpp`), their hits on a height field's holes passed as every ray's are
-// (`castRayPastHoles`) — the reference's hole material, which a wheel's trace passes as any scene
-// query does. Jolt's testers take no shape filter and keep their collectors to themselves: their
-// query alone is made here again, as theirs but for the holes; the prediction between two
-// collisions is theirs.
+// (`VehicleCollisionTester.cpp`), and a sphere cast of each wheel's own radius, their hits on a
+// height field's holes passed as every ray's are (`castRayPastHoles`) — the reference's hole
+// material, which a wheel's trace passes as any scene query does. Jolt's testers take no shape
+// filter and keep their collectors to themselves: their query alone is made here again, as theirs
+// but for the holes; the prediction between two collisions is theirs, the sphere's of the wheel's
+// radius.
 #include "terrain.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
@@ -20,9 +22,6 @@ using namespace JPH;
 namespace trillion {
 
 namespace {
-
-/// The steepest ground a wheel's ray stands on, past it a wall: Jolt's testers' own, 80°.
-constexpr float MAX_SLOPE = DegreesToRadians(80.0f);
 
 /// What a wheel's cast meets, as Jolt's testers ask it: a tester's own filters where it has them,
 /// else its layer's and every body but the vehicle's.
@@ -84,17 +83,21 @@ private:
   const float cosSlope;
 };
 
-/// The closest, else deepest, ground of a wheel's cylinder cast (Jolt's cylinder tester's).
+/// The closest, else deepest, ground of a wheel's shape cast (Jolt's cylinder and sphere
+/// testers'), no wall steeper than its slope (the sphere's; a cylinder stands on any).
 class CastGround final : public CastShapeCollector {
 public:
-  CastGround(const PhysicsSystem &system, RVec3 start) : system(system), start(start) {}
+  CastGround(const PhysicsSystem &system, RVec3 start, Vec3 up = Vec3::sAxisY(), float cosSlope = -FLT_MAX)
+      : system(system), start(start), up(up), cosSlope(cosSlope) {}
   void AddHit(const ShapeCastResult &hit) override {
     const float early = hit.GetEarlyOutFraction();
     if (early >= GetEarlyOutFraction()) return;
     const Body *body = standable(system, hit.mBodyID2, hit.mSubShapeID2);
     if (body == nullptr) return;
+    const Vec3 normal = -hit.mPenetrationAxis.Normalized();
+    if (normal.Dot(up) <= cosSlope) return;
     UpdateEarlyOutFraction(early);
-    found = {body, hit.mSubShapeID2, start + hit.mContactPointOn2, -hit.mPenetrationAxis.Normalized()};
+    found = {body, hit.mSubShapeID2, start + hit.mContactPointOn2, normal};
     fraction = hit.mFraction;
   }
   Ground found;
@@ -103,12 +106,14 @@ public:
 private:
   const PhysicsSystem &system;
   const RVec3 start;
+  const Vec3 up;
+  const float cosSlope;
 };
 
 }  // namespace
 
-WheelRay::WheelRay(ObjectLayer layer, Vec3Arg up)
-    : VehicleCollisionTesterRay(layer, up, MAX_SLOPE), up(up), cosSlope(Cos(MAX_SLOPE)) {}
+WheelRay::WheelRay(ObjectLayer layer, Vec3Arg up, float maxSlope)
+    : VehicleCollisionTesterRay(layer, up, maxSlope), up(up), cosSlope(Cos(maxSlope)) {}
 
 bool WheelRay::Collide(PhysicsSystem &system, const VehicleConstraint &vehicle, uint wheel, RVec3Arg origin,
                        Vec3Arg direction, const BodyID &self, Body *&body, SubShapeID &part, RVec3 &contact,
@@ -124,6 +129,47 @@ bool WheelRay::Collide(PhysicsSystem &system, const VehicleConstraint &vehicle, 
   ground.found.give(body, part, contact, normal);
   length = std::max(0.0f, reach * ground.GetEarlyOutFraction() - settings->mRadius);
   return true;
+}
+
+WheelSphere::WheelSphere(ObjectLayer layer, Vec3Arg up, float maxSlope)
+    : VehicleCollisionTester(layer), up(up), cosSlope(Cos(maxSlope)) {}
+
+bool WheelSphere::Collide(PhysicsSystem &system, const VehicleConstraint &vehicle, uint wheel, RVec3Arg origin,
+                          Vec3Arg direction, const BodyID &self, Body *&body, SubShapeID &part, RVec3 &contact,
+                          Vec3 &normal, float &length) const {
+  const WheelFilters filters(system, mObjectLayer, self, mBroadPhaseLayerFilter, mObjectLayerFilter, mBodyFilter);
+  const WheelSettings *settings = vehicle.GetWheel(wheel)->GetSettings();
+  // The sphere is the wheel's own: its centre is the wheel's at every length of the suspension.
+  const float travel = settings->mSuspensionMaxLength;
+  SphereShape sphere(settings->mRadius);
+  sphere.SetEmbedded();
+  const RShapeCast cast(&sphere, Vec3::sOne(), RMat44::sTranslation(origin), direction * travel);
+  ShapeCastSettings how;
+  how.mUseShrunkenShapeAndConvexRadius = true;
+  how.mReturnDeepestPoint = true;
+  CastGround ground(system, cast.mCenterOfMassStart.GetTranslation(), up, cosSlope);
+  system.GetNarrowPhaseQueryNoLock().CastShape(cast, how, cast.mCenterOfMassStart.GetTranslation(), ground,
+                                               filters.broad, filters.layers, filters.others);
+  if (ground.found.body == nullptr) return false;
+  ground.found.give(body, part, contact, normal);
+  length = std::max(0.0f, travel * ground.fraction);
+  return true;
+}
+
+void WheelSphere::PredictContactProperties(PhysicsSystem &, const VehicleConstraint &vehicle, uint wheel,
+                                           RVec3Arg origin, Vec3Arg direction, const BodyID &, Body *&,
+                                           SubShapeID &, RVec3 &contact, Vec3 &normal, float &length) const {
+  // The contact taken on the plane of the last one, as Jolt's sphere tester does with its radius:
+  // the wheel's own here.
+  const WheelSettings *settings = vehicle.GetWheel(wheel)->GetSettings();
+  const float radius = settings->mRadius, along = direction.Dot(normal);
+  if (along >= -1.0e-6f) {
+    length = settings->mSuspensionMaxLength;  // a ground facing away is left
+    return;
+  }
+  const float fraction = (radius + Vec3(contact - origin).Dot(normal)) / along;
+  contact = origin + fraction * direction - radius * normal;
+  length = Clamp(fraction, 0.0f, settings->mSuspensionMaxLength);
 }
 
 WheelCylinder::WheelCylinder(ObjectLayer layer, float convexFraction)
