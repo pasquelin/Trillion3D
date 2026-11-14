@@ -3,8 +3,7 @@
 // limit springs and motors. A joint past its break force is taken out after the step and
 // reported. Word layouts: layout.ts (JOINT, UNJOINT, MOTOR).
 #include "binding.h"
-#include "joints.h"
-#include "slotLists.h"
+#include "jointTable.h"
 #include "words.h"
 
 #include <algorithm>
@@ -13,6 +12,11 @@
 using namespace JPH;
 
 namespace trillion {
+
+std::vector<Joint> joints;
+std::vector<uint32_t> apartOn;
+uint32_t apartJoints = 0;
+SlotLists<uint32_t> ends;
 
 namespace {
 
@@ -23,32 +27,6 @@ bool bounded(float bound) { return bound > 0 && std::isfinite(bound); }
 /// it is measured only where the bound is set.
 template <class Measure> bool exceeds(float limit, Measure measure, float dt) { return bounded(limit) && measure() > limit * dt; }
 
-struct Joint {
-  Ref<TwoBodyConstraint> constraint;
-  /** The page's joint id (slot and generation), and the body slots it connects. */
-  uint32_t id = 0, a = MISS, b = MISS, kind = 0;
-  /** Newtons of pull, and newton-metres of torque, past which it breaks; 0 never. */
-  float breakForce = 0, breakTorque = 0;
-  /** Its axis on `a` and on `b`, in each body's frame: what matches a gear to its wheels' hinges. */
-  Vec3 axisA = Vec3::sZero(), axisB = Vec3::sZero();
-  /** A gear's or a rack and pinion's body order and phase correction. */
-  GearOrder order;
-  /** Whether its two bodies pass through each other while it holds (JOINT's `apart`). */
-  bool apart = false;
-  /** Its position in the lists of its ends' slots (`a`, `b`), and in the BREAKABLE list: each is
-   *  taken out where it stands (`SlotLists::removeAt`). */
-  uint32_t at[2] = {0, 0}, listed = 0;
-};
-
-std::vector<Joint> joints;
-/** Each body slot's count of the joints that keep it apart from what they join: a pair of bodies
- *  with none is let through by `jointedApart` at once; another walks its few joints. */
-std::vector<uint32_t> apartOn;
-/** The joints that keep their bodies apart: with none, `jointedApart` answers at once. */
-uint32_t apartJoints = 0;
-/** Each joint under its body ends' slots (the world's none), by index, in no order: what `link`
- *  and `dropJoints` walk — a body's few joints, filtered by kind. */
-SlotLists<uint32_t> ends;
 /** Every breakable joint, the step's breaking walk (one list, its key 0). */
 SlotLists<uint32_t> breakable;
 /** This step's broken joints, by id. */
@@ -125,26 +103,6 @@ void countApart(const Joint &joint, bool on) {
     if (slot >= apartOn.size()) apartOn.resize(slot + 1, 0);
     apartOn[slot] = on ? apartOn[slot] + 1 : apartOn[slot] - 1;
   }
-}
-
-/// Whether one of the joints that keep the body in `slot` (`body`) apart holds it off `other`: a
-/// joint to `other` itself, or to a part of the ragdoll `other` is a part of (slot `otherSlot`) —
-/// a body hung from a ragdoll's part so passes through its whole skeleton, as Unreal's attached
-/// object ignores every body of the one it is attached to.
-bool keptOff(uint32_t slot, const Body &body, uint32_t otherSlot, const Body &other) {
-  const std::vector<Slot> &slots = world().slots;
-  const Slot &held = slots[otherSlot];
-  bool part = held.part && held.used && held.id == other.GetID() && !(slots[slot].part && slots[slot].rig == held.rig);
-  for (uint32_t i : ends.at(slot)) {
-    const Joint &joint = joints[i];
-    if (!joint.apart) continue;
-    const TwoBodyConstraint &constraint = *joint.constraint;
-    if ((constraint.GetBody1() == &body && constraint.GetBody2() == &other) || (constraint.GetBody1() == &other && constraint.GetBody2() == &body))
-      return true;
-    uint32_t end = joint.a == slot ? joint.b : joint.a;
-    if (part && end != MISS && slots[end].part && slots[end].rig == held.rig) return true;
-  }
-  return false;
 }
 
 /// Takes out the joint at `index`, if any, and relinks the gears it held.
@@ -235,17 +193,6 @@ uint32_t jointCommand(const uint32_t *w) {
   if (joint) driveJoint(joint->constraint, joint->kind, w[2], f32(w + 4), f32(w + 5), w[3]);
   return MOTOR_WORDS;
 }
-
-bool jointedApart(const Body &a, const Body &b) {
-  // Read during the step on every thread: the joints and their counts change between steps only.
-  if (!apartJoints) return false;
-  const std::vector<uint32_t> &engineOf = world().engineOf;
-  uint32_t sa = engineOf[a.GetID().GetIndex()] & INDEX_MASK, sb = engineOf[b.GetID().GetIndex()] & INDEX_MASK;
-  bool onA = sa < apartOn.size() && apartOn[sa], onB = sb < apartOn.size() && apartOn[sb];
-  return (onA && keptOff(sa, a, sb, b)) || (onB && keptOff(sb, b, sa, a));
-}
-
-bool jointHolds(uint32_t slot) { return !ends.at(slot).empty(); }
 
 void pauseJointsOn(uint32_t slot) {
   for (uint32_t i : ends.at(slot)) {
