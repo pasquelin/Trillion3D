@@ -104,3 +104,25 @@ test('a variable-refresh display presenting off its grid never reads a finer ref
     assert.ok(nearly(clock.display, 8.33, 0.02), `after ${gap} ms: ${clock.display}`)
   }
 })
+
+test('a browser that gives every other refresh keeps the display’s own refresh beside the cadence it gives, till its ticks come at that refresh again', () => {
+  const clock = createRefreshClock(1000 / 60),
+    period = 1000 / 120
+  let now = 0
+  const ticks = (count: number, gap: number) => {
+    for (let k = 0; k < count; k++) {
+      clock.tick((now += gap))
+      clock.given(now, 0)
+    }
+  }
+  ticks(120, period)
+  assert.ok(nearly(clock.display, period, 0.01) && Number.isNaN(clock.vsync), 'the display’s own')
+  ticks(60, 2 * period)
+  assert.ok(nearly(clock.display, 2 * period, 0.01), `the cadence given: ${clock.display}`)
+  assert.ok(nearly(clock.vsync, period, 0.01), `the display’s beside it: ${clock.vsync}`)
+  ticks(120, period)
+  assert.ok(nearly(clock.display, period, 0.01) && Number.isNaN(clock.vsync), 'its own again')
+  ticks(60, 2 * period)
+  clock.reset()
+  assert.ok(Number.isNaN(clock.vsync), 'another display: none known')
+})

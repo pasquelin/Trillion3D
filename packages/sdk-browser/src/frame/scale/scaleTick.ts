@@ -34,6 +34,9 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   }
   refresh.tick(now)
   const period = refresh.display
+  // The display's own refresh where the browser gives the page fewer ticks: an image put on the
+  // canvas at a tick is shown at it (`../framePace.ts` `vsync`).
+  cap.pace.vsync = refresh.vsync
   if (moved || (refresh.settled && !samePeriod(period, w.at))) {
     // Measured, from a refresh measured before on this display: the costs follow it.
     const followed = refresh.settled && Number.isFinite(w.at)
