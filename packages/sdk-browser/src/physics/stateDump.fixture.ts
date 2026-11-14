@@ -24,7 +24,7 @@ const softHeads = (words: Uint32Array) =>
  *  order-independent by design. Sorted for hashing alone — the accepted route: these states match
  *  the reference's poses, soft words and event set, not its event order,
  *  which the module's own callback order decided and no public API exposes. */
-function sortedEvents(words: Uint32Array) {
+export function sortedEvents(words: Uint32Array) {
   const rows = Array.from({ length: words.length / EVENT_WORDS }, (_, r) =>
     words.subarray(r * EVENT_WORDS, (r + 1) * EVENT_WORDS),
   )
