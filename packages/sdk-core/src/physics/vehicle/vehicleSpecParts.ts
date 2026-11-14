@@ -36,7 +36,8 @@ export interface VehicleAntiRollBar {
 /** How the module holds and solves a vehicle, and how its wheels find their ground. */
 export interface VehicleChassisSpec {
   /** The most the body's up may lean from the world's, radians, in (0, π]: past it the vehicle
-   *  holds it there, never on its roof; π holds it nowhere. @defaultValue π @unit radians */
+   *  holds it there, never on its roof; π, the default, holds it nowhere.
+   *  @defaultValue 3.141592653589793 @unit radians */
   maxPitchRollAngle: number
   /** Whether the vehicle acts: `false` leaves its body a plain body, wheels and engine idle.
    *  @defaultValue true */
@@ -53,14 +54,15 @@ export interface VehicleChassisSpec {
    *  never casts again. @defaultValue 1 */
   wheelTestInterval: number
   /** What finds each wheel's ground: a ray down its spring (the cheapest; it drops into a gap a
-   *  tyre spans), a sphere of the wheel's radius, or a cylinder of its radius and width.
-   *  @defaultValue 'cylinder' ('ray' on a tracked vehicle) */
+   *  tyre spans), a sphere of the wheel's radius, or a cylinder of its radius and width; a
+   *  tracked vehicle's is a ray. @defaultValue "cylinder" */
   wheelCast: 'ray' | 'sphere' | 'cylinder'
   /** A cylinder cast's rounding across the tyre, a share of the lesser of its half width and its
-   *  radius, 0 to 1; refused beside another cast. @defaultValue 0.1 (1 on a motorcycle) */
+   *  radius, 0 to 1; refused beside another cast. A motorcycle's is 1. @defaultValue 0.1 */
   wheelCastRounding: number
   /** The steepest ground a ray or sphere cast stands a wheel on, radians, in (0, π/2]: steeper is
-   *  a wall. Refused beside a cylinder cast. @defaultValue 80° @unit radians */
+   *  a wall: 80° by default. Refused beside a cylinder cast.
+   *  @defaultValue 1.3962634015954636 @unit radians */
   maxWheelSlope: number
   /** The vehicle's own gravity, m/s² along the world's axes, in place of the world's; `null` takes
    *  the world's. @defaultValue null @unit metresPerSecondSquared */
@@ -76,7 +78,7 @@ export interface VehicleDrivelineSpec {
    *  @defaultValue 0.2 */
   engineDamping: number
   /** An automatic gearbox shifts at `shiftUpRPM` and `shiftDownRPM`; a manual one stays in the
-   *  gear the driver puts it in (`drive({ gear, clutch })`). @defaultValue 'automatic' */
+   *  gear the driver puts it in (`drive({ gear, clutch })`). @defaultValue "automatic" */
   gearbox: 'automatic' | 'manual'
   /** The reverse gears' ratios, positive, the first the driver's −1, in place of `reverse`, which
    *  may not be given beside them; `null` is the one of `reverse`. @defaultValue null */
@@ -99,7 +101,7 @@ export interface VehicleDrivelineSpec {
 /** A motorcycle's lean controller, which keeps it up and leans it into its turns. */
 export interface VehicleLeanSpec {
   /** The lean controller's natural frequency, Hz, whatever the body's roll inertia; refused beside
-   *  `leanStiffness`. @defaultValue 12.5 / 2π @unit hertz */
+   *  `leanStiffness`; 12.5 / 2π by default. @defaultValue 1.9894367886486917 @unit hertz */
   leanFrequency: number
   /** Its damping ratio, 0 and up. @defaultValue 1.25 */
   leanDamping: number
