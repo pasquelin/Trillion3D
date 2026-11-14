@@ -8,11 +8,16 @@ import { blendShader } from './shader.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
 import { blendFrontShader } from './frontStageWgsl.ts'
 
-/** The fragment entries that take the vertex struct, each with whether the pixel test opens it. */
+/** The pixel test that opens a fragment entry: of the vertex struct, or of the stage's input the layers' motion
+ *  pass builds of its own interpolants (`VSMoved`, `vsOutOfMoved`, `cutBlendByPixel`). */
+const GUARD = String.raw`if\(blendClipped\((?:in|vsOutOfMoved\(in\))\)\)\{discard;\}`
+
+/** The fragment entries that take the vertex struct or the layers' motion pass's, each with whether the pixel
+ *  test opens it. */
 const fragmentEntries = (code: string) =>
   [
     ...code.matchAll(
-      /@fragment fn (\w+)\(in:VSOut\b[^{]*\{(\s*if\(blendClipped\(in\)\)\{discard;\})?/g,
+      new RegExp(String.raw`@fragment fn (\w+)\(in:VS(?:Out|Moved)\b[^{]*\{(\s*${GUARD})?`, 'g'),
     ),
   ].map(([, name, guard]) => [name, !!guard] as const)
 
@@ -41,7 +46,7 @@ test('the module of a view without a plane holds none of the clipping code, what
 
 test('a device without clip distances tests the pixel against the plane in each fragment entry, and only there', () => {
   const stage = transmitWgsl({}, false)
-  const guard = /\n if\(blendClipped\(in\)\)\{discard;\}/g,
+  const guard = new RegExp(String.raw`\n ${GUARD}`, 'g'),
     clipFn = /\nfn blendClipped\(in:VSOut\)->bool\{[^}]*\}\n/,
     distanceFn = /fn planeDistance\([^}]*\}\n/
   for (const [plain, code] of [
