@@ -7,13 +7,13 @@ import {
 import {
   DEFAULT_SUN_CASCADES,
   cascadeCount,
-  cascadeSphereOf,
+  cascadeSphereAt,
   createCascadeRange,
   type SunCascadeSettings,
   type ViewCascadeSettings,
   type Written,
 } from './cascadeSplits.ts'
-import { localMip, sunLevelIndex } from './denseLevels.ts'
+import { localMip, sunLevelIndexOf } from './denseLevels.ts'
 import { localTileSide, tileSide, type AtlasMap, type DrawBias } from './atlas/atlasPlan.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import {
@@ -121,7 +121,7 @@ function entryWords(words: Uint32Array, count: number, kind: number, mapId: numb
   return at
 }
 
-/** The sphere, the range and the bias a cascade is worked out with (`cascadeSphereOf`, `cascadeDrawBias`). */
+/** The sphere, the range and the bias a cascade is worked out with (`cascadeSphereAt`, `cascadeDrawBias`). */
 const sphere = { depth: 0, radius: 0 }
 const range = createCascadeRange()
 const drawn = { constant: 0, slope: 0, maxSlope: 0 }
@@ -228,8 +228,8 @@ function workSunCascades(
   }
   held.count = n
   for (let k = 0; k < n; k++) {
-    cascadeSphereOf(settings, view, k, camera.tanX, camera.tanY, sphere, range)
-    const level = sunLevelIndex(sphere.radius, maxCascadeResolution, sun.firstLevel, sun.levelCount)
+    cascadeSphereAt(settings, view, k, camera, sphere, range)
+    const level = sunLevelIndexOf(sphere, maxCascadeResolution, sun.firstLevel, sun.levelCount)
     // A texel of the level spans 2^(absolute level + 2) centimetres over the map's texels; the tile holds the sphere's square and a page more for the page grid, at most the map.
     const texelCm = 2 ** (sun.firstLevel + level + 2) / VSM_LEVEL0_TEXELS
     held.depth[k] = sphere.depth
