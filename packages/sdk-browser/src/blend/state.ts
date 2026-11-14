@@ -2,6 +2,7 @@ import { BLEND_ITEM_WORDS } from './items.ts'
 import { transparentOcclusionState } from './transparent/entryCorners.ts'
 import { createChangedRuns } from '../geometry/residency/ranges.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
+import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import type { PageSurface } from '../geometry/pages/surface.ts'
 import type { MatrixElements } from '../session/host/matrixElements.ts'
 import type { PlacementOf } from '../placement/rows/rows.ts'
@@ -53,6 +54,8 @@ export type BlendGpuItem = {
   /** True once its root is let go for good (`ClusterRoot.left`): never drawn again, dropped with
    *  its root by the next cut made beside (`../placement/ranks/compactSession.ts`). */
   left?: true
+  /** The copy it was made of (`setup.blendCopies`), which leaves the session's list with it. */
+  copy?: BlendCopy
   drawSource?: DrawSource
   sourceGeometry: Geometry
   /** Its local box, six bounds flat: what its pages lie in (`BlendCopy.localBox`), read

@@ -41,6 +41,7 @@ function blendItemOf(copy: BlendCopy) {
   const mat = copy.surface
   const transmits = mat.transmission > 0
   return {
+    copy,
     transmissive: transmits,
     water: mat.water === true,
     surface: mat,

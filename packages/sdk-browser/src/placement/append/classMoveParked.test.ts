@@ -9,6 +9,7 @@ import {
   census,
   imagesUntil,
   movingSession,
+  oneImage,
   retiresHeard,
   rowSource,
   still,
@@ -24,6 +25,7 @@ import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { compactSession, compactionOf } from '../ranks/compactSession.ts'
 
 test('the move back draws the parked generation again in the write itself, no join', async () => {
   const surface = surfaceOf()
@@ -188,4 +190,27 @@ test('the last blended source let go leaves the transparent pass: its items draw
     rt.layout.selectionRoots[0].left && rt.blendState.blendGpu[0].left,
     'its root and item let go',
   )
+})
+
+test('a compaction of the ranks keeps a parked generation at its roots’ and items’ new ranks: the move back draws it again', async () => {
+  const gone = rowSource(surfaceOf(0.5)),
+    surface = surfaceOf(),
+    source = rowSource(surface)
+  const { rt } = await movingSession([gone, source])
+  writeMode(rt, [surface], 'blend', 0.5)
+  await imagesUntil(rt, () => still(rt))
+  // The blended generation parked, its root third, its item second; then the first source let go.
+  assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'taken')
+  const roots = rt.layout.selectionRoots,
+    blended = roots[2],
+    [, item] = rt.blendState.blendGpu
+  gone.rows!.live[0] = 0
+  releaseWebgpuPlacements(rt, gone)
+  const stay = roots.filter((root) => !root.left)
+  compactSession(rt, compactionOf(rt, stay))
+  assert.deepEqual([roots.indexOf(blended), rt.blendState.blendGpu.indexOf(item)], [1, 0])
+  assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'drawn again, in the write')
+  assert.ok(!blended.retired && !item.retired, 'the parked generation and its item drawn again')
+  assert.equal(drawnBlendItems(rt.blendState), 1)
+  await oneImage(rt)
 })

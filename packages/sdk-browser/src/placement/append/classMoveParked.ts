@@ -31,6 +31,7 @@ import { readsVolume } from '../../materials/surface/blendLightSource.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
 import { leaveCatalogue } from '../../frame/prepare/catalogueGrowth.ts'
+import { holdRanks, renumberRanks, type RankMap } from '../ranks/rankMap.ts'
 
 /** A root and its rank among the roots the cut walks. */
 export type Ranked = { root: ClusterRoot<PageRec>; rank: number }
@@ -45,10 +46,34 @@ type Parked = { roots: readonly Ranked[]; items: readonly number[]; readers: num
 
 const parked = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, Parked[]>>()
 
-/** The generations `source` parked, the table made at the first. */
+/** The generations parked at the ranks a compaction of the session's gives their roots and items
+ *  (`../ranks/rankMap.ts`): a parked generation is retired, never let go, so each stays whole — a
+ *  root or an item the map would let go leaves its generation all the same, which then never comes
+ *  back (`comesBack`). */
+function renumberParked(bySource: Map<DrawSource, Parked[]>, { roots, items }: RankMap) {
+  for (const list of bySource.values())
+    list.forEach(({ roots: ranked, items: drawn, readers }, k) => {
+      const held = [...drawn]
+      held.length = renumberRanks(held, items)
+      list[k] = {
+        roots: ranked.flatMap(({ root, rank }) =>
+          roots.of(rank) < 0 ? [] : [{ root, rank: roots.of(rank) }],
+        ),
+        items: held,
+        readers,
+      }
+    })
+}
+
+/** The generations `source` parked, the table made at the first, which follows every compaction of
+ *  the session's ranks (`renumberParked`). */
 function parkedOf(rt: WebgpuPagesRuntime, source: DrawSource) {
   let bySource = parked.get(rt)
-  if (!bySource) parked.set(rt, (bySource = new Map()))
+  if (!bySource) {
+    const made = new Map<DrawSource, Parked[]>()
+    parked.set(rt, (bySource = made))
+    holdRanks(rt.layout, 'classMoveParked', (map) => renumberParked(made, map))
+  }
   let list = bySource.get(source)
   if (!list) bySource.set(source, (list = []))
   return list
@@ -139,9 +164,9 @@ function comesBack({ roots, items }: Parked) {
 
 /** `generation` kept by `source` for the move back, unless none can draw it again; those it kept
  *  that none can draw again any more — parked before its rows grew — are let go for good
- *  (`letGoForGood`) and kept no more. What a parked generation holds besides — its roots, records, items and
- *  transparent entries — stays at its ranks: the tables a rank names only grow, as a released
- *  source's roots stay (`webgpuRelease.ts`). */
+ *  (`letGoForGood`) and kept no more. What a generation let go holds besides — its roots, records,
+ *  items and transparent entries — stays at its ranks until the next cut made beside packs the
+ *  session's without them, as a released source's do (`../ranks/compactSession.ts`). */
 function keep(rt: WebgpuPagesRuntime, source: DrawSource, generation: Parked) {
   const list = parkedOf(rt, source)
   let kept = 0
