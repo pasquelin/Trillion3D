@@ -1,10 +1,4 @@
-import {
-  copyScaledVector3,
-  crossVector3,
-  dotVector3 as dot,
-  length3,
-  subVector3,
-} from '../../../../../math/src/vector/vector.ts'
+import { length3, NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { DFSH_PLANES } from './layout.ts'
 
@@ -58,15 +52,67 @@ const AXIS_Y = new Float64Array([0, 1, 0])
 const AXIS_X = new Float64Array([1, 0, 0])
 const PLANES = new Float64Array(4 * 18)
 
+// The vector arithmetic of the hull, worked here on this file's own vectors and handed back in place or as a boolean: the shared vector
+// helpers read and write any caller's arrays, each double read or written so boxed, and a length or a dot handed back from a call the
+// optimiser leaves in place is boxed too. Their terms and orders are the shared ones (`subVector3`, `writeCrossVector3`, `dotVector3`,
+// `length3`).
+
+/** `out = a - b`. */
+function sub(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<number>) {
+  out[0] = a[0] - b[0]
+  out[1] = a[1] - b[1]
+  out[2] = a[2] - b[2]
+  return out
+}
+
+/** `out = a × b`, the six read before the first write. */
+function cross(out: { [index: number]: number }, a: ArrayLike<number>, b: ArrayLike<number>) {
+  const ax = a[0],
+    ay = a[1],
+    az = a[2],
+    bx = b[0],
+    by = b[1],
+    bz = b[2]
+  out[0] = ay * bz - az * by
+  out[1] = az * bx - ax * bz
+  out[2] = ax * by - ay * bx
+}
+
 /** `v` scaled to unit length in place; unchanged in direction where it has no length. */
-const normalise = (v: Float64Array) => copyScaledVector3(v, v, 1 / (length3(v[0], v[1], v[2]) || 1))
+function normalise(v: Float64Array) {
+  const x = v[0],
+    y = v[1],
+    z = v[2]
+  const sq = x * x + y * y + z * z
+  const length = sq < NORMAL_SQUARES || sq === Infinity ? +length3(x, y, z) : Math.sqrt(sq)
+  const s = 1 / (length || 1)
+  v[0] = x * s
+  v[1] = y * s
+  v[2] = z * s
+}
+
+/** Whether the face of normal `n` turns its back to the light (`dot(n, toLight) < 0`). */
+const backTo = (n: Float64Array, toLight: readonly number[]) =>
+  n[0] * toLight[0]! + n[1] * toLight[1]! + n[2] * toLight[2]! < 0
+
+/** Whether the faces of normals `a` and `b` lie on two sides of the light: an edge between them is of the silhouette. */
+function silhouette(a: Float64Array, b: Float64Array, toLight: readonly number[]) {
+  const toA = a[0] * toLight[0]! + a[1] * toLight[1]! + a[2] * toLight[2]!
+  const toB = b[0] * toLight[0]! + b[1] * toLight[1]! + b[2] * toLight[2]!
+  return !(toA * toB >= 0)
+}
 
 /** The unit normal of the plane of the edges `u` and `v` written into `out`, turned to face away from
  *  the cube's middle as seen from the point `through`. */
 function facingAway(out: Float64Array, u: Float64Array, v: Float64Array, through: Float64Array) {
-  normalise(crossVector3(N, u, v))
-  subVector3(W, MIDDLE, through)
-  return copyScaledVector3(out, N, dot(N, W) > 0 ? -1 : 1)
+  cross(N, u, v)
+  normalise(N)
+  sub(W, MIDDLE, through)
+  const s = N[0] * W[0] + N[1] * W[1] + N[2] * W[2] > 0 ? -1 : 1
+  out[0] = N[0] * s
+  out[1] = N[1] * s
+  out[2] = N[2] * s
+  return out
 }
 
 /** The plane `(n, dot(n, through))` kept as the hull's plane number `at`. */
@@ -74,7 +120,7 @@ function putPlane(at: number, n: Float64Array, through: Float64Array) {
   PLANES[4 * at] = n[0]
   PLANES[4 * at + 1] = n[1]
   PLANES[4 * at + 2] = n[2]
-  PLANES[4 * at + 3] = dot(n, through)
+  PLANES[4 * at + 3] = n[0] * through[0] + n[1] * through[1] + n[2] * through[2]
 }
 
 /** The faces that meet at each of the cube's twelve edges, two face indices each (near, left, right,
@@ -107,7 +153,9 @@ export function boxBounds(
     CORNERS[corner][2] = centre[2] + (corner < 4 ? half : -half)
   }
   for (let k = 0; k < 3; k++) SPHERE[k] = centre[k]
-  return hullOfCorners(toLight, half * Math.sqrt(3) * CM, into)
+  // The radius written before the hull reads it: handed as a number, it would be boxed.
+  ;(into as Written).radius = half * Math.sqrt(3) * CM
+  return hullOfCorners(toLight, into)
 }
 
 /** The slice of a view's frustum between depths `near` and `far` (metres), seen from the eye along `forward`, `right` and `up` (unit) with the half-field tangents `tan`, and the sphere that holds it: the centre at depth `centre`, radius `radius` (metres). */
@@ -141,16 +189,13 @@ export function sliceBounds(
         forward[k] * depth + right[k] * sx * depth * tan[0] + up[k] * sy * depth * tan[1]
   }
   for (let k = 0; k < 3; k++) SPHERE[k] = forward[k] * slice.centre
-  return hullOfCorners(toLight, slice.radius * CM, into)
+  ;(into as Written).radius = slice.radius * CM
+  return hullOfCorners(toLight, into)
 }
 
-/** The hull of the eight `CORNERS` (a cube's) and what they sweep toward the light, the bounding sphere `SPHERE` of radius `radius` (centimetres),
- *  written into `into`, which it returns. */
-function hullOfCorners(
-  toLight: readonly number[],
-  radius: number,
-  into: VolumeBounds,
-): VolumeBounds {
+/** The hull of the eight `CORNERS` (a cube's) and what they sweep toward the light, the bounding sphere `SPHERE` of the radius `into.radius`
+ *  holds (centimetres, written by the caller), written into `into`, which it returns. */
+function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBounds {
   for (let k = 0; k < 3; k++) {
     let sum = 0
     for (let corner = 0; corner < 8; corner++) sum += CORNERS[corner][k]
@@ -161,24 +206,28 @@ function hullOfCorners(
     const a = CORNERS[FACE_CORNERS[3 * face]]
     const b = CORNERS[FACE_CORNERS[3 * face + 1]]
     const c = CORNERS[FACE_CORNERS[3 * face + 2]]
-    facingAway(FACES[face], subVector3(U, b, a), subVector3(V, c, a), a)
+    facingAway(FACES[face], sub(U, b, a), sub(V, c, a), a)
   }
   let planes = 0
   // The faces that turn their back to the light.
   for (let face = 0; face < 6; face++)
-    if (dot(FACES[face], toLight) < 0)
+    if (backTo(FACES[face], toLight))
       putPlane(planes++, FACES[face], CORNERS[FACE_CORNERS[3 * face]])
   // The silhouette edges, where a face toward the light meets one away from it, extruded toward it.
   for (let edge = 0; edge < 12; edge++) {
     const a = ADJACENT[2 * edge],
       b = ADJACENT[2 * edge + 1]
-    if (dot(FACES[a], toLight) * dot(FACES[b], toLight) >= 0) continue
+    if (!silhouette(FACES[a], FACES[b], toLight)) continue
     const first = CORNERS[EDGE_CORNERS[2 * edge]],
       second = CORNERS[EDGE_CORNERS[2 * edge + 1]]
-    subVector3(U, first, second)
-    const reach = length3(U[0], U[1], U[2])
+    sub(U, first, second)
+    const ux = U[0],
+      uy = U[1],
+      uz = U[2]
+    const sq = ux * ux + uy * uy + uz * uz
+    const reach = sq < NORMAL_SQUARES || sq === Infinity ? +length3(ux, uy, uz) : Math.sqrt(sq)
     for (let k = 0; k < 3; k++) EDGE[k] = first[k] + toLight[k] * reach
-    facingAway(RIGHT, subVector3(U, second, first), subVector3(V, EDGE, first), first)
+    facingAway(RIGHT, sub(U, second, first), sub(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
   }
   const out = into as Written
@@ -191,13 +240,13 @@ function hullOfCorners(
     hull[4 * k + 2] = PLANES[4 * k + 2]
     hull[4 * k + 3] = PLANES[4 * k + 3] * CM
   }
-  out.planeCount = count
-  copyScaledVector3(out.centre, SPHERE, CM)
-  out.radius = radius
-  out.roundedRadius = Math.ceil(radius)
+  out.planeCount = count | 0
+  for (let k = 0; k < 3; k++) out.centre[k] = SPHERE[k] * CM
+  out.roundedRadius = Math.ceil(out.radius)
   // The light's right and up: any pair across it, stable while the light is.
-  normalise(crossVector3(RIGHT, Math.abs(toLight[1]) < 0.999 ? AXIS_Y : AXIS_X, toLight))
-  copyScaledVector3(out.right, RIGHT, 1)
-  crossVector3(out.up, toLight, out.right)
+  cross(RIGHT, Math.abs(toLight[1]!) < 0.999 ? AXIS_Y : AXIS_X, toLight)
+  normalise(RIGHT)
+  for (let k = 0; k < 3; k++) out.right[k] = RIGHT[k] * 1
+  cross(out.up, toLight, out.right)
   return into
 }
