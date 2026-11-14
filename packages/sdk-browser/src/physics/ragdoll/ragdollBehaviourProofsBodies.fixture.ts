@@ -4,13 +4,26 @@
  * crowd — each shown beside the same body in its scene, left alone. Run by
  * `ragdollBehaviourActsBodies.test.ts`. Lengths in metres, measured on the test humanoid.
  */
-import { closes, goes, is, proof, theirs, type Proofs } from './ragdollBehaviourProof.fixture.ts'
+import { tuned } from './ragdollBehaviourBody.fixture.ts'
+import {
+  closes,
+  goes,
+  is,
+  legsFolded,
+  proof,
+  theirs,
+  type Proofs,
+} from './ragdollBehaviourProof.fixture.ts'
+
+/** The gather a carried awake body's act asks of its legs (`carried.hips`, `carried.knees`), rad. */
+export const GATHER = legsFolded(tuned('carried.hips'), tuned('carried.knees'))
 
 /** Each row's proof, by its id. */
 export const BODIES_PROOFS: Proofs = {
-  // Borne by the platform that sets off under it, awake, it gathers its legs as it is carried — its
-  // calves nearer its pelvis —; left alone, it lies on it as it fell, its legs out.
-  carried: proof(closes('calf', 'pelvis'), 0.05),
+  // Borne by the platform that sets off under it, awake, it gathers its legs as its act asks, its
+  // hips and knees each within some 0.3 rad of the gather on the mean; left alone, it lies on it as
+  // it fell — its knees crumpled some 2.2 rad under it, its hips straight.
+  carried: proof(GATHER, 0.3),
   // The other's hand taken and held; left alone, it holds nothing.
   holdHands: proof(is('gripping'), 1),
   // The other dragged by its wrists across the ground — 0.3 legs a second backwards once it holds
