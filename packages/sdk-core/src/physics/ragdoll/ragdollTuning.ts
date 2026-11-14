@@ -1381,6 +1381,11 @@ export const RAGDOLL_TUNING = {
     inside: ratio(0.5, 0, 2),
     /** How far ahead it reads where what comes meets it. */
     ahead: seconds(1.5, 0.3, 5),
+    /** The fastest its arms sweep to meet what comes, and how long they take to come up to that
+     *  speed and to slow from it: a catch's quick reach, a quarter turn of its arm in some 0.3 s —
+     *  where an aim's deliberate one takes twice that (`aim.speed`, `aim.rise`). */
+    speed: perSecond(10, 0.1, 40),
+    rise: seconds(0.15, 0.02, 2),
   },
   /** `act('swing')`: what a hand holds swung at a point — a bat, a sword (with `strike`'s tone and
    *  lean, and `throwing`'s whip: `twistLead`, `elbowFrom`, `wristFrom`, `driveMost`). */

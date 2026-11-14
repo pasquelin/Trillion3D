@@ -11,6 +11,9 @@
 
 #include <Jolt/Physics/Body/BodyLock.h>
 
+#include <cmath>
+#include <limits>
+
 using namespace JPH;
 
 namespace trillion {
@@ -182,7 +185,13 @@ void supportWeapon(Rig &rig, int s, const Weapon &weapon, Vec3 held, Quat heldTu
 
 }  // namespace
 
-bool sweepArm(Rig &rig, int s, Vec3 want, float dt) {
+float sweepTime(float angle, float fastest, float rise) {
+  // Up to its speed and down again within the turn when it is short; else at that speed between.
+  if (fastest <= 0) return std::numeric_limits<float>::infinity();
+  return angle <= fastest * rise ? 2 * std::sqrt(angle * rise / fastest) : angle / fastest + rise;
+}
+
+bool sweepArm(Rig &rig, int s, Vec3 want, float dt, float fastest, float rising) {
   Targets &t = rig.reflexes.targets;
   if (!t.aiming[s]) {
     const Arm &arm = rig.reflexes.arms[s];
@@ -191,8 +200,10 @@ bool sweepArm(Rig &rig, int s, Vec3 want, float dt) {
     t.aimSpeed[s] = 0;
     t.aimWay[s] = (wristNow(rig, arm) - nowAt(upper, upper.joint)).NormalizedOr(want);
   }
+  if (fastest <= 0) fastest = rig.tuned[TUNE_AIM_SPEED];
+  if (rising <= 0) rising = rig.tuned[TUNE_AIM_RISE];
   Vec3 axis;
-  float left, fastest = rig.tuned[TUNE_AIM_SPEED], rise = fastest / rig.tuned[TUNE_AIM_RISE];
+  float left, rise = fastest / rising;
   Quat::sFromTo(t.aimWay[s], want).GetAxisAngle(axis, left);
   t.aimSpeed[s] = std::min({fastest, t.aimSpeed[s] + rise * dt, std::sqrt(2 * rise * left)});
   float most = t.aimSpeed[s] * dt;
