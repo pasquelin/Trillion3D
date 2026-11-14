@@ -659,7 +659,11 @@ void mapMoments(Rig &rig) {
     auto limb = [&](int i) { return ofArm(arm, i); };
     r.armsInertia += turnedInertia(rig, limb, shoulder, across);
   }
-  r.chestHeight = rig.parts[size_t(r.chest)].restAt.GetY() - rig.low;
+  // Its centre's, as what reads it reads the chest now — its centre's path cast to the ground
+  // (`impactOf`): its bone's origin stands a half chest lower, which read a drop's feet 0.15 m
+  // higher than they were.
+  const RagdollPartState &chest = rig.parts[size_t(r.chest)];
+  r.chestHeight = (chest.restAt + chest.restTurn * chest.centre).GetY() - rig.low;
 }
 
 void loseBalance(Rig &rig) {
