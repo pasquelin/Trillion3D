@@ -33,14 +33,23 @@ export function capResolutionChanges(
   limitSpot: number,
   waits: HeldWaits = new Map(),
 ) {
-  const changing = lights.filter((light) => {
+  let count = 0
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i]!
     const before = held.get(light.key)
-    return before !== undefined && before !== localMip(light.resolution)
-  })
-  changing.sort((a, b) => (waits.get(b.key) ?? 0) - (waits.get(a.key) ?? 0))
+    if (before === undefined || before === localMip(light.resolution)) continue
+    // Placed among the changing ones, the longest waiting first, of two as long the first in `lights`.
+    const wait = waits.get(light.key) ?? 0
+    let j = count - 1
+    for (; j >= 0 && (waits.get(changing[j]!.key) ?? 0) < wait; j--) changing[j + 1] = changing[j]
+    changing[j + 1] = light
+    count++
+  }
   let points = 0
   let spots = 0
-  for (const light of changing) {
+  for (let i = 0; i < count; i++) {
+    const light = changing[i]!
+    changing[i] = undefined
     const before = held.get(light.key)!
     const used = light.spot ? ++spots : ++points
     const limit = light.spot ? limitSpot : limitPoint
@@ -56,11 +65,30 @@ export function capResolutionChanges(
       if (over) waits.set(light.key, (waits.get(light.key) ?? 0) + 1)
     } else waits.delete(light.key)
   }
-  const seen = new Set<LightKey>()
-  for (const light of lights) {
-    seen.add(light.key)
+  // The lights gone are forgotten: every entry marked unseen, those of `lights` seen again, the others dropped.
+  held.forEach(markUnseen)
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i]!
     held.set(light.key, localMip(light.resolution))
   }
-  for (const id of held.keys()) if (!seen.has(id)) held.delete(id)
-  for (const id of waits.keys()) if (!seen.has(id)) waits.delete(id)
+  held.forEach(dropUnseen)
+  waits.forEach(markUnseen)
+  for (let i = 0; i < lights.length; i++) {
+    const wait = waits.get(lights[i]!.key)
+    if (wait !== undefined && wait < 0) waits.set(lights[i]!.key, -1 - wait)
+  }
+  waits.forEach(dropUnseen)
+}
+
+/** The lights of a call that move to another mip (`capResolutionChanges`), the longest waiting first; emptied as they are read. */
+const changing: (BudgetedLight | undefined)[] = []
+
+/** Marks an entry of `table` unseen: its value as `-1 - value`, the values never negative between calls. */
+function markUnseen(value: number, key: LightKey, table: Map<LightKey, number>) {
+  table.set(key, -1 - value)
+}
+
+/** Drops an entry of `table` no light saw again (`markUnseen`). */
+function dropUnseen(value: number, key: LightKey, table: Map<LightKey, number>) {
+  if (value < 0) table.delete(key)
 }
