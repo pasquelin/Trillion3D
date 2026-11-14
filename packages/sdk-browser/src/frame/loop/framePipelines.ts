@@ -40,7 +40,7 @@ import { startWaterWaved } from '../../blend/water/waterFrame.ts'
 import { askDecalPrograms } from '../../decals/decalFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
-import { censusesTaken, releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
+import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { pruneHitShades } from '../../lighting/pathTracing/shadeHitPipelines.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
@@ -99,17 +99,11 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
-/** The census each set of classes was last pruned at (`censusesTaken`). */
-const prunedAt = new WeakMap<ShadeClasses, number>()
-
 /** The classes let go since `classes` was last pruned (`classLetGo`) leave its sets and those of the
  *  path tracer's shade on `device` (`pruneHitShades`), whichever session's census let them go: the
- *  last set that held one drops its pipelines, which the device keeps a while. Read once a census
- *  was taken since, nothing walked meanwhile. */
+ *  last set that held one drops its pipelines, which the device keeps a while. Each is read once a
+ *  census was taken since its last prune (`censusGate`), nothing walked meanwhile. */
 function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
-  const taken = censusesTaken()
-  if (prunedAt.get(classes) === taken) return
-  prunedAt.set(classes, taken)
   classes.prune()
   pruneHitShades(device)
 }
