@@ -202,20 +202,32 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
       const skeleton = entry.mesh.skeleton!
       skeleton.palette(frameOf(entry), kept, at)
       overran ||= skeleton.bones.length * PALETTE_FLOATS > floats
-      const own = held[i]
-      own.stretch = -1
-      own.reach = paletteReach(kept, at, entry.shape.joints, entry.reach.joints)
-      holdPose(
-        own,
-        !overran && posedSkinBox(kept, at, entry.shape.joints, entry.reach, fresh),
-        cold,
-      )
-      if (cold) keepPrevious(kept, at, floats)
-      else if (moved || !sameRange(kept, kept, floats, at, at + floats)) {
-        own.settled = false
-        return true
-      }
-      return moved
+      return holdPalette(held[i], entry, kept, at, floats, cold, moved, overran)
     },
   }
+}
+
+/** Placement `own`'s palette just written into `block`, `floats` long from `at`: its reach and
+ *  its pose's box held, no stretch kept, none of the box where a record was written over
+ *  (`overran`), the last frame's taken for it when `cold`; returns whether the record moved:
+ *  `moved`, or the palette did. */
+function holdPalette(
+  own: Held,
+  entry: Deformed,
+  block: Float32Array,
+  at: number,
+  floats: number,
+  cold: boolean,
+  moved: boolean,
+  overran: boolean,
+) {
+  own.stretch = -1
+  own.reach = paletteReach(block, at, entry.shape.joints, entry.reach.joints)
+  holdPose(own, !overran && posedSkinBox(block, at, entry.shape.joints, entry.reach, fresh), cold)
+  if (cold) keepPrevious(block, at, floats)
+  else if (moved || !sameRange(block, block, floats, at, at + floats)) {
+    own.settled = false
+    return true
+  }
+  return moved
 }
