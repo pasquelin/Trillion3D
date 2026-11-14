@@ -1,6 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { WORLD_SPACE_ROOT } from '../../visibility/shader/castingMark.ts'
 import { castsWhileHidden } from '../../placement/hidden.ts'
+import { renumberKeys, type Renumbering } from '../../placement/ranks/rankMap.ts'
 
 /** What of a root the views' rule reads (`ClusterRoot`). */
 type ViewRoot = { hidden?: boolean; mark?: number }
@@ -17,8 +18,9 @@ const CASTER = 1,
  * its owner or from all but its owner (`VIEWED`, the bits `OBJECT_OWNER_NO_SEE` and `OBJECT_ONLY_OWNER_SEE` of its row, written by
  * `offsetReach.ts`). The first two are kept where a root is shown, hidden or marked (`note`, from `settleRoot`: every change of a root's
  * mark or visibility passes there), the third where its row is read (`setViewed`); the roots past the session's count are forgotten
- * (`sync`). A change drops the lists derived from them (`lists`, per owner), as does a move of what they are derived with — the
- * scene (a node re-parented puts a root under another owner, whatever the facts say) and the roots' index by node (`sync`).
+ * (`sync`), and a compaction of the roots' ranks moves each root's facts to its new rank (`renumber`). A change drops the lists
+ * derived from them (`lists`, per owner), as does a move of what they are derived with — the scene (a node re-parented puts a
+ * root under another owner, whatever the facts say) and the roots' index by node (`sync`).
  */
 export function createViewHidden() {
   const facts = new Map<number, number>()
@@ -66,6 +68,12 @@ export function createViewHidden() {
     /** Whether root `rank` hides from some view whatever its lists say (`VIEWED`), or not: its bits changed. */
     setViewed: (rank: number, on: boolean) => toggle(rank, VIEWED, on),
     trim,
+    /** The facts of the roots `r` keeps at their new ranks, those of the roots it lets go dropped: a compaction of the ranks
+     *  (`../../placement/ranks/rankMap.ts`). */
+    renumber(r: Renumbering) {
+      renumberKeys(facts, r)
+      changed()
+    },
     /** The session holds `count` roots, indexed by node at `index` (`NodeIndex.revision`), under the scene's `sceneRevision`: the roots
      *  past `count` are forgotten, and the lists are dropped once any of the three moved from the last call. */
     sync(count: number, index: number, sceneRevision: number) {
