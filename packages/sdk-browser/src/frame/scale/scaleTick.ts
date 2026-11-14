@@ -13,7 +13,7 @@ import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { newestCosts, recordFrame, refreshFraction, weighCosts } from './dynamicResolution.ts'
 import { aimAfter, slowestOf } from './scaleAim.ts'
-import { judgeGuard, resetGuard } from './scaleGuard.ts'
+import { guardTimed, judgeGuard, resetGuard } from './scaleGuard.ts'
 import { readBeside } from '../framePaceLaw.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
@@ -160,6 +160,7 @@ function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number,
     { guard: g, aimed } = w
   if (!g.on || g.withheld) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
+  guardTimed(g)
   if (!refresh.settled) return
   readBeside(cap.pace.reading, aimed)
   readRefresh(p, aimed)

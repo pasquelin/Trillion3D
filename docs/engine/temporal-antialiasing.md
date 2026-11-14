@@ -489,9 +489,10 @@ percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmo
 Bounds: the page's `renderScale`. Absent, the scale is the display's default fraction
 (`displayResolutionFraction`), as the reference's screen percentage, whose dynamic resolution is off
 by default; under 30 images a second a guard steps it down by whole sixteenths of it
-(`frame/scale/scaleGuard.ts`: the fewest that bring the middle of the newest GPU times, every image
-timed while it holds the scale down, brought to each rung by the power the history's times go as,
-under 30 a second's target, as soon as that middle passes it; back up, in one step, once the cost
+(`frame/scale/scaleGuard.ts`: the fewest that bring the middle of the newest GPU times since its
+last step, five at least, every image timed while it holds the scale down, brought to each rung by
+the power its nine newest times go as, under 30 a second's target, as soon as that middle passes
+it; back up, in one step, once the cost
 left a tenth of a higher rung's target free for 4 s; the frames begun that interval apart at the
 least while it holds the scale down, the pace begun again at it by a step down), never where the
 world's clock is its own (a fixed time step, a reference). The history at the drawn size — the screen probes' —
