@@ -298,7 +298,10 @@ void PushOff::give(int i, Vec3 accel, Vec3 spin) {
   if (part.driveKinematic || part.torn) return;
   BodyID id = rig.ragdoll->GetBodyID(i);
   bool turns = spin != Vec3::sZero(), still = (accel * step).IsNearZero() && (!turns || (spin * step).IsNearZero());
-  EActivation wakes = still ? EActivation::DontActivate : EActivation::Activate;
+  // Asleep, a push that moves it wakes it; awake, Jolt sleeps it by how far the push moves it, as
+  // any body: woken again, its sleep's clock went back at each step — a body balanced still on its
+  // feet, its stance pushing it a hair each step, never slept.
+  EActivation wakes = still || bodies.IsActive(id) ? EActivation::DontActivate : EActivation::Activate;
   Vec3 pushed = accel * part.mass;
   force += pushed;
   if (!turns) return bodies.AddForce(id, pushed, wakes);
