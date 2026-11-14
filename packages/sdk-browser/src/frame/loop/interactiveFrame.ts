@@ -3,7 +3,8 @@ import { deviceAnswer } from './deviceAnswer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameStart } from '../scheduling.ts'
 import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
-import { overdue } from '../framePace.ts'
+import { overdue, paced, unread, type FramePace } from '../framePace.ts'
+import { measure, SAMPLE_MS, timeOf } from '../framePaceWindow.ts'
 import { PAUSE_MS } from '../refreshClock.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { presentAtSlot, presentWhileHeld } from './slot.ts'
@@ -84,11 +85,39 @@ function leftOutBy(
   return scale.spacedByPace ? CADENCE.paceTicks : CADENCE.capTicks
 }
 
+/** The reading of a loop's own ring the device account places its images on (`ownCosts`), measured
+ *  in place: a tick makes no object. */
+const steadyRead = unread()
+
+/**
+ * The pace's reading of the loop's own images, which the device account places them on
+ * (`readDevice`), or null where it holds none: the paced costs' (`reading`) where the pace judges
+ * them (`paced`); for a loop on time at every refresh, those of its own ring (`steady`, one image
+ * in twelve timed) as soon as it holds one — the pace reads them only once they span the sample
+ * time —, beside what the device runs each frame as the pace reads it; before that, the paced
+ * costs while the newest is no older than the sample time, a loop back at every refresh timing its
+ * first own image a few frames on. Where the account knew no end, two answers awaited behind one
+ * that came 20 ms late read as two images on the device: a tick left out on a device that idled,
+ * a frame late, the pace judging its costs again with its images spaced by nothing — 60 Hz 16.1 ms
+ * behind 1.7 and 90 Hz 10 behind 2 showed an interval in eighteen of two refreshes.
+ */
+function ownCosts(p: FramePace, at: number) {
+  const { steady, costs, reading } = p
+  if (paced(p) && costs.count > 0) return reading
+  if (steady.count > 0) {
+    measure(steady, 0, steadyRead)
+    steadyRead.untimed = reading.untimed
+    steadyRead.between = reading.between
+    return steadyRead
+  }
+  return costs.count > 0 && at - timeOf(costs, costs.count - 1) <= SAMPLE_MS ? reading : null
+}
+
 /**
  * Whether the interactive loop leaves out the display frame that began: while it waits for the
  * device to run out (`waitsForDevice`) or the device is saturated (`deviceAccount.ts` `saturated`),
  * both on the loop's account of the device read at this tick (`readDevice`: the device's answers so
- * far, the pace's costs where it spaces its images); and under the frame cap and the pace
+ * far, the pace's costs of the loop's own images, `ownCosts`); and under the frame cap and the pace
  * (`ScaleControl.skips`, `../cadence.ts`), told whether its images wait for their slot — none under
  * a view placed over the main canvas (`placedOver`) — and whether the main view's is the only image
  * it draws — no view drawn beside it. Only the main view's loop frames: an explicit render, a
@@ -106,14 +135,15 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main) return false
   const at = frameStart(),
     { scale } = rt.views.main,
-    device = accountOf(rt.run)
+    device = accountOf(rt.run),
+    own = ownCosts(scale.pace, at)
   readDevice(
     device,
     rt.run.gpuFramesInFlight,
     at,
     scale.refreshMs ?? Number.NaN,
-    scale.presentsAfter > 0,
-    scale.pace.reading,
+    own !== null,
+    own ?? scale.pace.reading,
   )
   // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
   scale.ticked(at)
