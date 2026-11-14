@@ -33,9 +33,21 @@ export function shapeView<S, V extends HeldAllocation>(
     holder.why = undefined
     return held
   }
+  return admitView(holder, device, shape, maker)
+}
+
+/** The view of `shape` made where the budget admits it, the held one given back (`shapeView`). A function of its own: the closure
+ *  that makes the view reads the call's arguments, which would put them in a context `shapeView` made at every call, the held
+ *  view's too. */
+function admitView<S, V extends HeldAllocation>(
+  holder: ShapeHolder<V>,
+  device: GPUDevice,
+  shape: S,
+  maker: ShapeMaker<S, V>,
+) {
   const asked = maker.bytes(shape)
   const { value, why } = ledgerAdmitted(device, {
-    held,
+    held: holder.view,
     asked,
     what: maker.what,
     make: () => maker.make(device, shape, asked),
