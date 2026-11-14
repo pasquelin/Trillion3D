@@ -89,10 +89,7 @@ export function presentAtSlot(
   const { run, gpu } = rt,
     { owed } = run
   let put = false
-  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) {
-    release(rt, owed)
-    put = true
-  }
+  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) put = release(rt, owed)
   if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
     if (!skips && run.presentDue > at && slot && alone) {
       const owing = owedOf(run)
@@ -125,16 +122,18 @@ export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
 
 /** The owed image put on the canvas, then the frame held for it sent behind it, each whatever the
  *  other threw; both taken off the record first, so that a read the present makes finds nothing
- *  held. On a lost device the held frame is dropped (`dropOwed`). Under the main view's state. */
+ *  held. On a lost device the held frame is dropped (`dropOwed`). Under the main view's state.
+ *  Whether the image went on the canvas. */
 function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { gpu, run } = rt
-  if (run.lost || !gpu.device) return dropOwed(rt)
+  if (run.lost || !gpu.device) return (dropOwed(rt), false)
   const { kept, display, drawnAside, part, selection, then } = owed
   clearOwed(owed)
   try {
     // The owed image drawn aside goes on the canvas from there, as the display colour would.
-    if (drawnAside) presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
-    else presentOwed(rt, kept, display, part !== undefined)
+    return drawnAside
+      ? presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
+      : presentOwed(rt, kept, display, part !== undefined)
   } finally {
     if (part) sendPart(rt, part, selection, owed, then)
   }
@@ -171,7 +170,7 @@ function presentOwed(
   gpu.canvasOnly = kept
   gpu.composedDisplay = display
   try {
-    presentHeld(rt, gpu.device!, frameTargetsAwaited(rt))
+    return presentHeld(rt, gpu.device!, frameTargetsAwaited(rt))
   } finally {
     gpu.canvasOnly = canvasOnly
     gpu.composedDisplay = composedDisplay

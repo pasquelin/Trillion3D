@@ -53,3 +53,16 @@ test('a frame held still between a paced image and the loop’s next tick puts n
   presentAtSlot(rt, 2 * HZ120, true, true, true)
   assert.equal(taken(), 1, 'put on the canvas at refresh 2')
 })
+
+// Behaviour: a tick that reaches the owed image's slot on a lost device drops the image: nothing
+// goes on the canvas, and the tick says so — its frame is not drawn apart for an image never put
+// there (`drawsApartWebgpuFrame`). Mutant: `put = true` after the release whatever it put.
+test('an owed image its slot finds on a lost device is dropped, and the tick puts nothing on the canvas', async () => {
+  const { rt, taken, draw } = await paced(2)
+  assert.equal(draw(0), 0, 'drawn at refresh 0, due at refresh 2')
+  presentAtSlot(rt, HZ120, false, true, true)
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'the tick of refresh 1 owes it at its slot')
+  rt.run.lost = true
+  assert.equal(presentAtSlot(rt, 2 * HZ120, true, true, true), false, 'nothing put')
+  assert.equal(taken(), 0)
+})
