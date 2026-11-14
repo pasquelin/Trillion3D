@@ -62,7 +62,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   // A display frame began: another call in the same frame (gap 0) moves nothing.
   if (!(refresh.gap > 0)) return
   w.holding = false
-  if (refresh.settled) paceDrawn(p, now, period, withheld)
+  if (refresh.settled) paceDrawn(p, now, withheld)
   cap.drawnAt = now
 }
 
@@ -74,18 +74,20 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
 const paces = ({ w, cap }: ScaleParts, above: boolean) =>
   !w.bounds.auto || !above || budgetRefreshes(cap) > 1
 
-/** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
- *  loop's to set (`paces`), at the render scale's aim at the least (`paceAtLeast`): a scale the
- *  dynamic resolution can still lower to fit the refresh is fitted by it, the pace at every refresh
+/** A frame drawn at `now` on the display's refresh, one of the pace's where the pace is the loop's
+ *  to set (`paces`), at the render scale's aim at the least (`paceAtLeast`): a scale the dynamic
+ *  resolution can still lower to fit the refresh is fitted by it, the pace at every refresh
  *  meanwhile. Nor is a frame whose image is `withheld` while the view loads
  *  (`../loop/firstImage.ts`): the page sees no cadence of it, and its images — streaming,
  *  compiling, filling caches — are the opening's, not the cost of the play the pace is for; the
- *  load runs unpaced, the window starts at its end. */
-function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
+ *  load runs unpaced, the window starts at its end. The clock's interval and refresh and the
+ *  script's time are read by the pace where they lie (`refresh`, `w`): a frame passes the pace no
+ *  fraction, which a call boxes. */
+function paceDrawn(p: ScaleParts, now: number, withheld: boolean) {
   const { w, cap, refresh } = p
   if (withheld || !paces(p, Math.min(w.s, w.max) > w.bounds.min)) return resetPace(cap.pace)
-  paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
-  paceAtLeast(cap.pace, cap.aim, period)
+  paceFrame(cap.pace, now, refresh, spans(cap), w)
+  paceAtLeast(cap.pace, cap.aim)
 }
 
 /** The aim the render scale is fitted to (`scaleAim.ts`), judged on the history's cost at the
@@ -167,7 +169,7 @@ export function observeFrame(
   // costlier than they are — a time of the full scale filed as the pace begins beside an aim, the
   // pace would space its frames past the aim till that time left its window.
   const above = w.bounds.auto ? scale > Math.min(w.s, w.max) : w.guard.on && scale > w.guard.scale
-  if (paces(p, scale > w.bounds.min) && !above) paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
+  if (paces(p, scale > w.bounds.min) && !above) paceCost(cap.pace, cap, gpuMs, w)
   if (!steered || !w.timed || !(scale > 0)) return
   if (!w.bounds.auto) return guardFrame(p, gpuMs, scale, edgeMs, vsmMs)
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
