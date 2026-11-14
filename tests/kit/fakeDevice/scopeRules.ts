@@ -30,6 +30,63 @@ export function writableBuffers(group: unknown) {
   return out
 }
 
+/** A bound view of a texture (`fakeResources.ts`, `createView`): the levels and layers it names. */
+type View = {
+  texture?: { label?: string; mipLevelCount?: number; depthOrArrayLayers?: number }
+  baseMipLevel?: number
+  mipLevelCount?: number
+  baseArrayLayer?: number
+  arrayLayerCount?: number
+}
+type Bound = { view: View; written: boolean }
+type TextureEntry = { binding: number; texture?: object; storageTexture?: { access?: string } }
+
+/** The texture views `group` binds, each whether written: a storage texture's entry but a
+ *  read-only one. */
+function boundViews(group: unknown): Bound[] {
+  const { layout, entries = [] } = (group ?? {}) as Group
+  const out: Bound[] = []
+  for (const entry of entries) {
+    const view = entry.resource as View | undefined
+    const kind = (layout?.entries as TextureEntry[] | undefined)?.find(
+      (e) => e.binding === entry.binding,
+    )
+    if (!view?.texture || !kind || !(kind.texture || kind.storageTexture)) continue
+    out.push({ view, written: !!kind.storageTexture && kind.storageTexture.access !== 'read-only' })
+  }
+  return out
+}
+
+/** Whether ranges `[a, a + n)` and `[b, b + m)` meet. */
+const meet = (a: number, n: number, b: number, m: number) => a < b + m && b < a + n
+/** Whether two views name one subresource of one texture: a level and a layer both name. */
+function overlap(a: View, b: View) {
+  if (a.texture !== b.texture) return false
+  const levels = a.texture?.mipLevelCount ?? 1,
+    layers = a.texture?.depthOrArrayLayers ?? 1
+  const [la, lb] = [a.baseMipLevel ?? 0, b.baseMipLevel ?? 0],
+    [ya, yb] = [a.baseArrayLayer ?? 0, b.baseArrayLayer ?? 0]
+  return (
+    meet(la, a.mipLevelCount ?? levels - la, lb, b.mipLevelCount ?? levels - lb) &&
+    meet(ya, a.arrayLayerCount ?? layers - ya, yb, b.arrayLayerCount ?? layers - yb)
+  )
+}
+
+/** A texture written as storage in `groups` and bound again in them, the same level and layer:
+ *  the device refuses the dispatch ("usage (TextureBinding|Storage(write-only)) includes writable
+ *  usage and another usage in the same synchronization scope"). */
+function textureRefused(groups: readonly unknown[], where: string) {
+  const bound = groups.flatMap(boundViews)
+  for (const [i, a] of bound.entries())
+    for (const b of bound.slice(i + 1))
+      if ((a.written || b.written) && overlap(a.view, b.view))
+        return new Error(
+          `[Texture "${a.view.texture?.label ?? ''}"] usage (TextureBinding|Storage(write-only)) ` +
+            `includes writable usage and another usage in the same synchronization scope (${where})`,
+        )
+  return undefined
+}
+
 const refused = (buffer: unknown, where: string) =>
   new Error(
     `[Buffer "${(buffer as { label?: string }).label ?? ''}"] usage (Indirect|Storage(read-write)) ` +
@@ -79,8 +136,12 @@ export function createUsageScope(kind: 'compute' | 'render') {
       const layout = (p as { layout?: { bindGroupLayouts?: Layout[] } } | undefined)?.layout
       layouts = layout?.bindGroupLayouts && [...layout.bindGroupLayouts]
     },
-    /** A dispatch or draw runs: every group its pipeline layout names is set, with that layout. */
+    /** A dispatch or draw runs: every group its pipeline layout names is set, with that layout; a
+     *  dispatch writes no texture its groups bind again. */
     dispatch(what: string) {
+      const texture =
+        kind === 'compute' && textureRefused(set.slice(0, layouts?.length ?? set.length), what)
+      if (texture) throw texture
       if (!layouts) return
       layouts.forEach((layout, k) => {
         const group = set[k] as Group | undefined
