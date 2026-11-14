@@ -196,13 +196,22 @@ export type {
   VehicleKind,
   VehicleOptions,
 } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
-export {
-  VEHICLE_SPECS,
-  VEHICLE_UNREAD_OPTIONS,
-} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+export { VEHICLE_SPECS } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+export type { VehicleSpec, VehicleSpecs } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+export { VEHICLE_UNREAD_OPTIONS } from '../../sdk-core/src/physics/vehicle/vehicleUnread.ts'
+export type { VehicleUnreadOptions } from '../../sdk-core/src/physics/vehicle/vehicleUnread.ts'
 export type {
-  VehicleSpec,
-  VehicleSpecs,
-  VehicleUnreadOptions,
-} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+  VehicleAntiRollBar,
+  VehicleChassisSpec,
+  VehicleDifferential,
+  VehicleDrivelineSpec,
+  VehicleLeanSpec,
+  VehicleTrackSpec,
+} from '../../sdk-core/src/physics/vehicle/vehicleSpecParts.ts'
+export type {
+  VehicleCurve,
+  VehicleVector,
+  VehicleWheelsSpec,
+  WheelSpec,
+} from '../../sdk-core/src/physics/vehicle/vehicleWheelSpec.ts'
 export type { WorldPhysics } from '../../sdk-browser/src/physics/worldPhysics.ts'
