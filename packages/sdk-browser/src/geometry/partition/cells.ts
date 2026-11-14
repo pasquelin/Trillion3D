@@ -143,6 +143,9 @@ interface CellsState extends ReturnType<typeof streamingParts> {
   cells: WorldCells | undefined
   /** Cells waiting for rows. */
   waiting: number
+  /** Whether the camera was put elsewhere and the place it was put in has not yet started every
+   *  cell it wishes (`admitCells`). */
+  jumpLoad: boolean
   /** Where the camera stands in the cells' frame, and the rung its view asks. */
   view: ReturnType<typeof createCellView>
   /** The rows this placement asks of the meshes, its view's and its actors' (`sizing.ts`). */
@@ -240,6 +243,7 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
     }),
     cells: undefined,
     waiting: 0,
+    jumpLoad: false,
     view: createCellView(root, frame, boxes, partition, source, pulls),
     sizing: createRowSizing(partition, meshes, [share, self], actors),
     catalogues: new WeakMap(),
@@ -280,7 +284,7 @@ function planFrame(
   axis?: ArrayLike<number>,
   up?: ArrayLike<number>,
 ) {
-  const { at, frame, streaming, planning, slow, slots, hlod, source } = s
+  const { at, frame, streaming, planning, slow, hlod, source } = s
   lend(s, io, budget)
   // Framed, it holds what it places again: a close lets that go.
   s.closed = false
@@ -306,16 +310,31 @@ function planFrame(
   const { hlodOn } = planning
   const waits = slow.weigh(planning.stood, planning.activated(planned.activated), !!io.initialLoad)
   tellBlocking(s, waits)
-  // The cells wished and not loaded take their turn: so many load at once at most, none held
-  // back during the initial load, while a load blocks, nor at the frame the camera was put
-  // elsewhere (`jumped`): the cells of the view it was put in all start at once, as at an opening,
-  // where four at a time left its far ones — what moves, which no HLOD actor stands for — out of
-  // its first images, a turn of loads at a time. No image is held for them.
   if (hlodOn) hlod.waiting(planned.waiting, planned.ranker)
-  slots.admit(planned.waiting, !!io.initialLoad || waits.size > 0 || local.jumped)
+  admitCells(s, planned, local.jumped, !!io.initialLoad || waits.size > 0)
   if (hlodOn) hlod.start()
   s.planned = planned
   s.waits = waits
+}
+
+/**
+ * The cells wished and not loaded take their turn (`LoadSlots.admit`): so many load at once at
+ * most, none held back during the initial load or while a load blocks (`unbounded`), nor from the
+ * frame the camera was put elsewhere (`jumped`) till the place it was put in has started every
+ * cell it wishes — the index's pages within its reach read, which name those cells a frame or more
+ * after the jump, and none left waiting for a slot —, as at an opening: four at a time left its far
+ * cells — what moves, which no HLOD actor stands for — out of its first images, a turn of loads at
+ * a time. No image is held for them.
+ */
+function admitCells(
+  s: CellsState,
+  planned: CellsState['planned'],
+  jumped: boolean,
+  unbounded: boolean,
+) {
+  if (jumped) s.jumpLoad = true
+  s.slots.admit(planned.waiting, unbounded || s.jumpLoad)
+  if (s.jumpLoad && !planned.pages.length && !s.slots.queued()) s.jumpLoad = false
 }
 
 /** Whether this placement's load blocks, told to the cut lent; one told before and lent no more
