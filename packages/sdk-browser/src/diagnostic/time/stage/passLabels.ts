@@ -204,8 +204,10 @@ export const RESPONSIVE_CLEAR_PASS = 'Trillion3D responsiveness clear'
 /** The velocity stage: the motion of every render texel, drawn before the lighting for the passes
  *  that read it (`../../../post/taa/velocity.ts`). */
 export const VELOCITY_PASS = 'Trillion3D velocity'
-/** The temporal resolve's passes, in their order (`../../../post/taa/`), each its own compute pass so
- *  each is timed: the velocity dilated to each texel's closest surface; the render-resolution
+/** The temporal resolve's passes, in their order (`../../../post/taa/`), the steps of one compute run
+ *  (`../../../gpu/core/lazyComputePass.ts`): one compute pass, timed as one under the first's label —
+ *  the dilated velocity's holds the chain's time — unless the image times the steps apart
+ *  (`gpuTimingDetail`): the velocity dilated to each texel's closest surface; the render-resolution
  *  histories reprojected (the last image's frame and the frame a pixel may be resurrected from);
  *  the thin geometry detection; the shading rejection (the flicker measure first) and the merge of
  *  the frames; the spatial anti-aliaser; the history update; the history brought down to the display;
