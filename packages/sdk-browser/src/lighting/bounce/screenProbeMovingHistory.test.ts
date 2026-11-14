@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { historyReads } from './probeHistory.fixture.ts'
 import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 
@@ -135,28 +136,13 @@ test('the history of a moving texel is the mean of the probes on its plane whose
     '1,2': [100, 0],
     '2,2': [100, 2],
   }
-  const historyInfo = {},
-    historyRadiance = {}
+  const wordAt = (probe: number[]) => {
+    const [code, images] = words[String(probe)]!
+    return code! * 8 + images!
+  }
   const { spMovingHistory } = shaderRun<{
     spMovingHistory: (probe: object, pixel: number[], t: number[], code: number) => History
-  }>(program, ['spMovingHistory'], {
-    sp: { grid: [4, 4, 4, 0], mode: [0, 0, 0, 0], size: [64, 64, 16, 0], screen: [0, 10, 0, 0] },
-    reflectionView: {
-      radianceViewProj: builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
-      radiance: [64, 64, 0, 0],
-    },
-    historyInfo,
-    historyRadiance,
-    spMotionOf: () => ({ ndc: [0, 0], speed: 0 }),
-    stillPast: () => [0, 0],
-    spTileJitter: () => [0, 0],
-    textureLoad: (texture: object, at: number[]) => {
-      if (texture === historyInfo) return [0, 0, at[0] === 2 && at[1] === 2 ? 0.6 : 0.5, 1]
-      const probe = at.map((x) => Math.floor(x / 8))
-      const [code, images] = words[String(probe)]!
-      return [probe[0], probe[1], 0, code! * 8 + images!]
-    },
-  })
+  }>(program, ['spMovingHistory'], historyReads(wordAt))
   const kept = spMovingHistory({ P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }, [0, 0], [0, 0], 100)
   assert.equal(kept.found, 1, 'the one on its plane whose hit lay as far, with a history')
   assert.equal(kept.held, 5)
