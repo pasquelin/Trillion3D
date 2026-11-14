@@ -121,6 +121,22 @@ export const folds = (role: RagdollRole): Measure => ({
     return angleOf(lineOf(s.ragdoll, k), lineOf(s.ragdoll, s.ragdoll.asset.parts[k].parent))
   },
 })
+/** How near its legs end to a fold of `hip` at the hips and `knee` at the knees from standing, rad:
+ *  minus the mean, over both legs, of how far each hip's fold — its thigh's line off straight down
+ *  its pelvis's — and each knee's — its calf's line off its thigh's — ends from them. */
+export const legsFolded = (hip: number, knee: number): Measure => ({
+  what: `its legs end folded ${hip} at the hips and ${knee} at the knees`,
+  of(s) {
+    const r = s.ragdoll
+    let off = 0
+    for (const side of [-1, 1] as const) {
+      const [thigh, calf] = [rankOf(r, 'thigh', side), rankOf(r, 'calf', side)]
+      off += Math.abs(Math.PI - angleOf(lineOf(r, 0), lineOf(r, thigh)) - hip)
+      off += Math.abs(angleOf(lineOf(r, thigh), lineOf(r, calf)) - knee)
+    }
+    return -off / 4
+  },
+})
 /** How far its soles end tilted off level, rad: the mean of both (`tiltOf`). */
 export const solesTilt: Measure = {
   what: 'its soles end tilted',
