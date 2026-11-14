@@ -14,6 +14,7 @@ import {
   type FrameRig,
 } from './frames.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
+import { idleGpu } from './idleGpu.fixture.ts'
 
 /** A rig whose world draws a quiet image at each frame — the k-th held empty on `heldOn[k]` when
  *  given, its metrics carrying `shown[k]` besides —, the calls its readers of the frame time
@@ -35,14 +36,7 @@ function quietRig(heldOn: (string | null)[] = [], shown: Record<string, unknown>
     ),
     diagnostic: { time: { open: async () => (heard.push('open'), reader) } },
   }
-  const gpu = {
-    held: { device: { queue: { onSubmittedWorkDone: async () => {} } } },
-    counts: {},
-    take: () => ({}),
-    takeAsked: () => [],
-    answers: { owed: () => 0 },
-    timer: { open() {}, close: async () => null },
-  }
+  const gpu = idleGpu()
   const browser = {
     frame: () => {
       began.push(performance.now())

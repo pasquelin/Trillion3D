@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { createClock, runFrames, type FrameRig } from '../capture/frames.ts'
+import { idleGpu } from '../capture/idleGpu.fixture.ts'
 import { finishScript, startScript, untilStands } from './pageScript.ts'
 
 type Hook = (frame: { time: number; metrics: Record<string, unknown> }) => void
@@ -24,14 +25,7 @@ function scriptRig() {
     onFrame,
     diagnostic: { time: { open: async () => (readers.push('open'), reader) } },
   }
-  const gpu = {
-    held: { device: { queue: { onSubmittedWorkDone: async () => {} } } },
-    counts: {},
-    take: () => ({}),
-    takeAsked: () => [],
-    answers: { owed: () => 0 },
-    timer: { open() {}, close: async () => null },
-  }
+  const gpu = idleGpu()
   const browser = {
     frame: (time: number) => {
       drawn++
