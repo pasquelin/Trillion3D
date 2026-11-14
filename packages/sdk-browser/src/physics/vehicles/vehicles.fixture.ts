@@ -50,19 +50,12 @@ const MACHINES: Record<
 export const RELEASED: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: false }
 
 /**
- * A vehicle of `kind` on `rig`, facing −z, its body placed at `x, z` resting on its wheels on
- * flat ground at `y`. `options` goes over its spec.
+ * The meshes of a vehicle of `kind` as its machine is made (`MACHINES`): its body, of no physics
+ * yet, its wheels on it, and how high its centre rests above the ground its wheels stand on.
  */
-export function placeVehicle(
-  rig: Rig,
-  kind: VehicleKind,
-  options: Partial<VehicleOptions> = {},
-  [x, y, z] = [0, 0, 0],
-) {
+export function machineOf(kind: VehicleKind) {
   const machine = MACHINES[kind]
   const body = new Mesh(box(...machine.size), new Material('meshStandard'))
-  body.physics = { mass: machine.mass }
-  body.position.set(x, y + machine.radius - machine.wheels[0][1], z)
   const wheels = machine.wheels.map(([x, y, z]) => {
     const wheel = new Mesh(
       cylinder(machine.radius, machine.radius, machine.width),
@@ -73,6 +66,22 @@ export function placeVehicle(
     body.add(wheel)
     return wheel
   })
+  return { body, wheels, machine, height: machine.radius - machine.wheels[0][1] }
+}
+
+/**
+ * A vehicle of `kind` on `rig`, facing −z, its body placed at `x, z` resting on its wheels on
+ * flat ground at `y`. `options` goes over its spec.
+ */
+export function placeVehicle(
+  rig: Rig,
+  kind: VehicleKind,
+  options: Partial<VehicleOptions> = {},
+  [x, y, z] = [0, 0, 0],
+) {
+  const { body, wheels, machine, height } = machineOf(kind)
+  body.physics = { mass: machine.mass }
+  body.position.set(x, y + height, z)
   rig.scene.add(body)
   const driven = vehicle[kind](body, { wheels, ...options })
   rig.driven.add(driven)
