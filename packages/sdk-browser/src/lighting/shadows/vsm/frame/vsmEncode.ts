@@ -111,20 +111,46 @@ export interface VsmFrameScratch {
   /** A classic frame's atlas (`atlasFrameOf`), its fields set each frame. */
   atlas: NonNullable<VsmFrame['atlas']>
 }
+/** The projection's context before its first frame writes it (`projectionContext`). */
+const restingContext = (): VsmFrameScratch['context'] => ({
+  device: undefined as never,
+  hizDepth: undefined as never,
+  width: 0,
+  height: 0,
+  camera: { view: undefined as never, projection: undefined as never, perspective: true },
+  frameIndex: 0,
+  integrates: false,
+  lights: [],
+})
+
+/** The marking's view of the engine's frame before its first frame writes it. */
+const restingMarkingView = (): VsmFrameScratch['markingView'] => ({
+  depth: undefined as never,
+  normalRough: undefined as never,
+  flags: undefined as never,
+  view: undefined as never,
+  directLights: undefined as never,
+  tileLights: undefined as never,
+  lightGrid: undefined as never,
+  gridCells: 0,
+  lightVsmIds: undefined as never,
+  sunMapIds: undefined as never,
+  sunMapCount: 0,
+  viewRectMin: [0, 0],
+  viewSize: [0, 0],
+  viewToClip: forwardZViewToClip,
+  viewToShifted: new Float32Array(16),
+  originShift: [0, 0, 0],
+  front: undefined,
+  water: undefined,
+  hair: undefined,
+})
+
 const frameScratch = (vsm: EngineVsm) =>
   (vsm.frameScratch ??= {
     perPage: vsmPerPageFrame(),
     suns: new Uint32Array(vsm.directionalIds.size / 4),
-    context: {
-      device: undefined as never,
-      hizDepth: undefined as never,
-      width: 0,
-      height: 0,
-      camera: { view: undefined as never, projection: undefined as never, perspective: true },
-      frameIndex: 0,
-      integrates: false,
-      lights: [],
-    },
+    context: restingContext(),
     lightRecords: [],
     projecting: false,
     opaque: {
@@ -144,27 +170,7 @@ const frameScratch = (vsm: EngineVsm) =>
       perspective: true,
       view: undefined,
     },
-    markingView: {
-      depth: undefined as never,
-      normalRough: undefined as never,
-      flags: undefined as never,
-      view: undefined as never,
-      directLights: undefined as never,
-      tileLights: undefined as never,
-      lightGrid: undefined as never,
-      gridCells: 0,
-      lightVsmIds: undefined as never,
-      sunMapIds: undefined as never,
-      sunMapCount: 0,
-      viewRectMin: [0, 0],
-      viewSize: [0, 0],
-      viewToClip: forwardZViewToClip,
-      viewToShifted: new Float32Array(16),
-      originShift: [0, 0, 0],
-      front: undefined,
-      water: undefined,
-      hair: undefined,
-    },
+    markingView: restingMarkingView(),
     markingFront: newMarkingFront(),
     frontSeen: newFrontSeen(),
     raster: [],
