@@ -124,14 +124,26 @@ test('where the display refreshes between the ticks the page is given, each imag
   assert.ok(Math.abs(out.spacing - 4 / 3) < 1e-9, `${out.spacing}`)
 })
 
-test('in a held band a frame begun after a long interval waits for the run behind it over its own interval: 10 ms swaying 5 % behind 6 ms at 144 Hz is held 1.58 at delay 3, not whole 2', () => {
-  // Read high, two frames a refresh apart end 0.15 ms past the slot; but the second holds its
-  // submit (`heldFrom`), and a frame that does not began two refreshes after the one before.
+test('in a held band two frames a refresh apart read high sum their spread once: 10 ms swaying 5 % behind 6 ms at 144 Hz is held 1.58 at delay 3, not whole 2', () => {
+  // Each read at its high, the two end 0.15 ms past the second's slot with the margin; their sum
+  // read high, the spread of one grown √2, ends within it.
   const r = { work: 10, gpuMean: 10, gpu: 10.46, cpuMean: 6, cpu: 6, gpuAt: 0, gpuHighAt: 0 },
     out = { spacing: 1, late: false }
   choose(r, 1000 / 144, FRAME_MARGIN_MS, true, true, MOST, out)
   assert.equal(delayOf(out), 3)
   assert.ok(Math.abs(out.spacing - 1.584) < 0.001, `${out.spacing}: its work and margin`)
+})
+
+test('in a held band a frame begun after a short interval waits for the run behind it from a frame begun on an idle device: 1.584 refreshes at delay 3 hold 10.3 ms behind 6 ms at 144 Hz, not 10.4', () => {
+  // Five intervals that end in a short one span 7 refreshes at 1.584: six frames of 10.4 ms and
+  // their presents behind 6 ms of script end 0.46 ms past the sixth's slot, though it held its
+  // submit, where the first began its work as its script ended.
+  const reading = (gpu: number) => ({
+      ...{ work: gpu, gpuMean: gpu, gpu, cpuMean: 6, cpu: 6, gpuAt: 0, gpuHighAt: 0 },
+    }),
+    held = { spacing: 1.584, late: true }
+  assert.equal(holds(held, reading(10.3), 1000 / 144, true, true), true, '10.3 ms with room')
+  assert.equal(holds(held, reading(10.4), 1000 / 144, true, true), false, '10.4 ms after 7')
 })
 
 test('a schedule holds a cost with no margin only where each interval holds its work and its present: 1.305 refreshes at 144 Hz holds 8.6 ms, not 8.9', () => {
