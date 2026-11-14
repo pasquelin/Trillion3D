@@ -82,7 +82,9 @@ test('a setting above the scene is brought back to its pages, and the cache resi
   const rt = {
     setup,
     gpu: {
+      // The buffer a pool of 4 slots of 8 bytes, one the root's, lays the cache out in.
       cache: {
+        buffer: { size: 32 },
         resize: async (n: number) => (resized.push(n), ['p']),
         stats: () => ({ residentPages: 3 }),
       },

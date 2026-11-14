@@ -15,14 +15,13 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     const rootBytes = rt.setup.geometryPool.allocatedBytes
     const report = await setWebgpuMemoryBudgets(rt, { geometryPoolBytes: 1 << 20 })
     assert.deepEqual([report.geometryPool.slots, report.geometryPool.clamp], [4, 'scene'])
-    // The whole catalogue now fits: the new pool holds each page at its own size.
-    assert.equal(report.geometryPool.allocatedBytes, rt.setup.homes!.bytes)
+    // The whole catalogue now fits: the new pool holds each page at its own size, in a buffer of
+    // twice the old one at least, within the room the budget gives it (`geometryRoomBytes`).
+    const held = cache.buffer.size
     assert.ok(rt.setup.homes!.bytes < 4 * rt.setup.pageBytes)
-    assert.equal(
-      report.transientBytes,
-      rootBytes + rt.setup.homes!.bytes,
-      'the old pool beside the new',
-    )
+    assert.equal(held, Math.max(rt.setup.homes!.bytes, 2 * rootBytes))
+    assert.equal(report.geometryPool.allocatedBytes, held, 'what the pool holds: its buffer')
+    assert.equal(report.transientBytes, rootBytes + held, 'the old pool beside the new')
     // The same session: its pool resized, nothing prepared again.
     assert.equal(rt.gpu.cache, cache)
     await draw(4)
