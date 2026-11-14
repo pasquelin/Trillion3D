@@ -27,8 +27,9 @@ const unit = (v: number[]) => {
 }
 
 /** The pixel (10, 8) on the screen `screen`, its shading normal `N`, reading the probe of its own surface at pixel (12, 8) at 0.6 and the
- *  probe at pixel (25, 8) at 0.4: what `spLeaveBehind` keeps of them, and the depths it read. */
-function leave(screen: Screen, N: number[]) {
+ *  probe at pixel (25, 8) at 0.4: what `spLeaveBehind` keeps of them, the depths it read, and the image's own normal at the pixel `x` of
+ *  row 8 (`spDepthNormal`, its reads not counted). */
+function leave(screen: Screen, N: number[], x = 10) {
   const reads: number[][] = []
   const z = (x: number) => (screen(x) > 0 ? 1 / screen(x) : 0)
   const at = [[12, 8], [25, 8]]
@@ -52,7 +53,8 @@ function leave(screen: Screen, N: number[]) {
   const s = { lit: true, P: point([10, 8]), N, z: z(10), hair: false, foliage: false, backface: false }
   const picked = { atlas: [[0, 0], [1, 0], [0, 1], [1, 1]], weights: [0.6, 0.4, 0, 0], valid: true, estimated: false }
   const kept = run.spLeaveBehind(picked, [10, 8], s).weights
-  return { kept, reads, normal: run.spDepthNormal([10, 8], s.P, s.z, N) }
+  const walked = reads.length
+  return { kept, reads: reads.slice(0, walked), normal: run.spDepthNormal([x, 8], point([x, 8]), z(x), N) }
 }
 
 const close = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-6)
@@ -62,10 +64,16 @@ const RELIEF = unit([Math.sin(0.44), 0, Math.cos(0.44)])
 
 test('the image’s own normal: the depth’s tangents, each toward the neighbour on the pixel’s surface', () => {
   assert.ok(close(leave(flat, RELIEF).normal, FACING), 'the face’s, whatever the relief')
-  // Across the step the pixel's own side is taken: the face's.
-  assert.ok(close(leave(step, FACING).normal, FACING))
+  // Beside the step, on either side of it, the pixel's own side is taken: the face's, the wheel's, never the step's slope.
+  assert.ok(close(leave(step, FACING, 19).normal, FACING), `${leave(step, FACING, 19).normal}`)
+  assert.ok(close(leave(step, FACING, 20).normal, FACING), `${leave(step, FACING, 20).normal}`)
   const tilted = leave(slant, FACING).normal
   assert.ok(tilted[0]! > 0.9 && tilted[2]! > 0, `${tilted}`)
+  // Turned to the shading normal's side.
+  assert.ok(close(leave(flat, [0, 0, -1]).normal, [0, 0, -1]))
+  // A pixel with the sky on every side gives no plane: the shading normal stands for it.
+  const alone: Screen = (x) => (x === 10 ? 10 : 0)
+  assert.deepEqual(leave(alone, RELIEF).normal, RELIEF)
 })
 
 test('a probe on the surface the depth shows is not walked, whatever the shading normal: the same probes kept', () => {
