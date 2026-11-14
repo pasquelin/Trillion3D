@@ -258,9 +258,8 @@ export function paceTick(p: FramePace, now: number) {
  *  gives every other refresh (a battery saver's 30 a second) makes no frame late, a script that
  *  outlasts a refresh does. Begun at the pace's own interval, it carries what that left of the
  *  spacing to the next; else (late, capped) the spread starts again. A gap of a pause (`PAUSE_MS`)
- *  is no frame; one past the sample time starts the window again: the frames before it, older than
- *  any it spans, would judge the first frames back alone — a hidden page's last before it, its pace
- *  slowed at its return and turned back once its window filled. Then the pace is judged again. */
+ *  is no frame; the first frame filed the sample time or more after the last starts the window
+ *  again (`push`). Then the pace is judged again. */
 export function paceFrame(
   p: FramePace,
   now: number,
@@ -269,7 +268,6 @@ export function paceFrame(
   spans: number,
   cpu = 0,
 ) {
-  if (gap >= SAMPLE_MS) clearRing(p.frames)
   if (!(gap > 0 && gap < PAUSE_MS)) return
   const withheld = p.tickGap >= 1.5 * period && cpu <= gap - period
   push(p.frames, now, !withheld && gap >= (spans + 0.5) * period ? 1 : 0)
