@@ -38,7 +38,7 @@ import type { Seat } from '../batches.ts'
  */
 
 /** The slot a move names for an instance new to its slot: its previous pose is its own. */
-export const NEWCOMER = -1
+const NEWCOMER = -1
 
 /** The words of a local its hash reads: the diagonal and the translation. Equality reads all
  *  sixteen. */

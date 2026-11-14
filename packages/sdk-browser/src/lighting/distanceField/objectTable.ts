@@ -54,7 +54,7 @@ export interface TrackedRoot {
 export interface TrackedObject {
   root: TrackedRoot
   rank: number
-  /** The instance its records name (`ObjectSource.instance`, `instanceOf`), as they last took it: the
+  /** The instance its records name (`ObjectSource.instance`), as they last took it: the
    *  object grid of the global field names the placement by it. */
   instance: number
   readonly field: MeshDistanceField
@@ -103,10 +103,6 @@ export const keyAt = (placed: Placed, root: TrackedRoot, m: ArrayLike<number>) =
 export const keyOf = (placed: Placed, root: TrackedRoot) => keyAt(placed, root, root.world.elements)
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
-
-/** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
- *  the stand-in of an HLOD cell's actors the rank of the world DAG's root it stands for. */
-export const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
   !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)

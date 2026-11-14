@@ -21,7 +21,7 @@ export interface FlatFaces {
 }
 
 /** Groups a table keeps at most, the largest by area. */
-export const FLAT_FACES_MAX = 64
+const FLAT_FACES_MAX = 64
 /** Cells of a mask's side, and its words. */
 export const MASK_SIDE = 16,
   MASK_WORDS = (MASK_SIDE * MASK_SIDE) / 32

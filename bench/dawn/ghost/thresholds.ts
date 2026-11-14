@@ -43,7 +43,7 @@ export function ghostNumbers(parts: {
 }
 
 /** The format word of a thresholds file. */
-export const THRESHOLDS_FORMAT = 'trillion3d-ghost-thresholds/1'
+const THRESHOLDS_FORMAT = 'trillion3d-ghost-thresholds/1'
 
 /** The file of one page and path: a limit by number name; a number above its limit fails. */
 export interface Thresholds {

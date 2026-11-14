@@ -28,7 +28,7 @@ const declaredIn = (text: string) => [...text.matchAll(DECLARED)].map((m) => m[1
 /** What is open at line `line` of `code`: the names in scope there — the module's, the parameters
  *  and the declarations of the blocks still open — and whether the innermost function gives a value
  *  (`returns`, undefined outside any function). A `for`'s own variable counts from its line on. */
-export function scopeAt(code: string, line: number) {
+function scopeAt(code: string, line: number) {
   const before = withoutComments(code.split('\n').slice(0, line).join('\n')).replace(
     /@\w+(?:\([^()]*\))?/g,
     ' ',
@@ -140,7 +140,7 @@ function closesBranchesOnly(text: string, from: number, to: number) {
  * kernel: its variant would return to work the cut does not stop, and the dissection's steps, each
  * a cut less the one before, would book that work to the wrong one or twice.
  */
-export function endsKernel(code: string, name: string, seen = new Set<string>()): boolean {
+function endsKernel(code: string, name: string, seen = new Set<string>()): boolean {
   const text = withoutComments(code)
   const functions = functionsOf(text)
   const own = functions.get(name)

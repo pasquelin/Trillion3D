@@ -16,7 +16,7 @@ export const kindOfCode = (code: string): TaaKind | null =>
       : null
 
 /** A program as a pipeline was made of it. */
-export interface TaaProgram {
+interface TaaProgram {
   kind: TaaKind
   code: string
   constants: Record<string, number>

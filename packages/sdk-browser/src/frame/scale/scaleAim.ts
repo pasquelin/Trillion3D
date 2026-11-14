@@ -11,7 +11,7 @@ import { SECOND_MS } from './scaleTargets.ts'
 
 /** The fewest images a second the controller aims at while a scale within its bounds holds them:
  *  under it a view no longer reads as motion. */
-export const LEAST_IMAGE_RATE = 30
+const LEAST_IMAGE_RATE = 30
 /** The share of a faster aim's target the cost must leave free for the aim to take it: a cost that
  *  sways about a target turns the aim once, never to and fro (on a 120 Hz display, 7.6 ms at the
  *  floor passes one refresh's 7.5-ms target and aims at two; it comes back to one under 6.75 ms

@@ -23,7 +23,7 @@ const messageOf = (error: unknown) =>
     : String((error as { message?: unknown })?.message ?? error)
 
 /** Files a validation or out-of-memory error a test's device raised. */
-export function gpuErrorRaised(error: unknown) {
+function gpuErrorRaised(error: unknown) {
   if (watching) raised.push(messageOf(error))
 }
 

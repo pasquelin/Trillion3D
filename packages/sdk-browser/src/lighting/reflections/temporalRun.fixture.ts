@@ -3,7 +3,7 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 
 const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 /** The last image's drawn size. */
-export const SIZE = [64, 32]
+const SIZE = [64, 32]
 
 /** The last view, orthographic, looking along −z as this one: a world point (x, y, z) at device (x / 4 + bx, y / 4 + by), its
  *  depth `depth` − z, so that the pixel's point, the origin, stands at the centre of texel (20, 10) — a still view's read, at rest —,

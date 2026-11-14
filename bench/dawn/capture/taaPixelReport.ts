@@ -29,7 +29,7 @@ function viewOf(words: Uint32Array, at: number) {
 }
 
 /** The names of a reprojection word's bits. */
-export const wordBits = (word: number) =>
+const wordBits = (word: number) =>
   Object.entries(REPROJECT_BITS).flatMap(([name, bit]) => ((word & bit) !== 0 ? [name] : []))
 
 /** The update's words, none where its entry ran no pixel. */

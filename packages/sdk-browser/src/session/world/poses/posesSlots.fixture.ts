@@ -35,7 +35,7 @@ export const box = (b: number) =>
 export const PARKED = new Matrix4().makeScale(0, 0, 0)
 
 /** One pose as numbers: sixteen single-precision words, as the worlds' table holds it. */
-export const asPose = (values: ArrayLike<number>) => Array.from(Float32Array.from(values))
+const asPose = (values: ArrayLike<number>) => Array.from(Float32Array.from(values))
 
 /** A seat on rows of its own, `capacity` of them. */
 const seatOn = (capacity: number) =>

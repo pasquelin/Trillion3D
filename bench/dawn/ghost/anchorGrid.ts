@@ -27,9 +27,9 @@ export const ANCHOR_GRID = [48, 32] as const
 /** Levels a cell's channel may move by and still be the same look. */
 export const CELL_LEVELS = 8
 /** The share of the cells that may move. */
-export const MOVED_SHARE = 0.02
+const MOVED_SHARE = 0.02
 /** The share of its mean the image's mean may shift by. */
-export const SHIFT_SHARE = 0.025
+const SHIFT_SHARE = 0.025
 
 /** An image as decoded: RGBA8 rows, top first. */
 export type Rgba = { width: number; height: number; rgba: Uint8Array }
