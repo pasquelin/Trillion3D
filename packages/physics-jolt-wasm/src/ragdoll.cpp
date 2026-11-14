@@ -206,9 +206,10 @@ bool settle(Rig &rig, const uint32_t *w) {
     rest[i] = frameAt(p + RAGDOLL_AT_REST);
     RagdollPartState &state = rig.parts[i];
     state.parent = parent;
-    // Its mass over its capsule's volume: what its bone's thickness is read by
+    // Its flesh's own mass over its capsule's volume — the asset's, never the one it is simulated
+    // at, held near its parent's along its chain —: what its bone's thickness is read by
     // (`ragdollFracture.cpp`).
-    state.density = part.mMassPropertiesOverride.mMass / part.GetShape()->GetVolume();
+    state.density = std::max(f32(p + RAGDOLL_AT_FLESH), 1e-3f) / part.GetShape()->GetVolume();
     // Its targets where the animation holds it, its body where it stands: apart for a ragdoll made
     // again where its bodies stood, whose fall is measured from them all the same.
     state.to = state.at = state.before = vec3(p + RAGDOLL_AT_TARGET);

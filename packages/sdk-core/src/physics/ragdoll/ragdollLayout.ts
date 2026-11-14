@@ -60,10 +60,12 @@ export const RAGDOLL_WORDS = 5
  * from — its bone's in the ragdoll the same commands let go of to make this one again where its
  * bodies stood (`setAsset`): its motion, and that ragdoll's mode, status and reflexes' phase, carried
  * on —, `NO_INDEX` for none: a first make, a bone that ragdoll had no body at, a part torn off — made
- * whole again, it moves as its parent does there. A part's frame is its bone's without its scale;
+ * whole again, it moves as its parent does there; then its flesh's own mass, kg — the asset's, where
+ * `mass` is what it is simulated at, held near its parent's along its chain (`partMasses`) —: what its
+ * bone's thickness is read by (`fracture.density`). A part's frame is its bone's without its scale;
  * lengths in metres, angles in radians.
  */
-export const RAGDOLL_PART_WORDS = 61
+export const RAGDOLL_PART_WORDS = 62
 /** The word each field of a RAGDOLL part is at: `capsule` its radius, then its half height, centre
  *  and rotation; each joint frame its position, then its two axes. */
 export const RAGDOLL_PART_AT = {
@@ -81,6 +83,7 @@ export const RAGDOLL_PART_AT = {
   side: 56,
   soft: 57,
   was: 60,
+  flesh: 61,
 } as const
 
 /**
