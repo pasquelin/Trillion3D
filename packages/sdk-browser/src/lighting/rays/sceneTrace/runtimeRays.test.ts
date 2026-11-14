@@ -137,6 +137,24 @@ test('the roots read once are never walked again: a scene asked at each image re
   assert.equal(reads, 5)
 })
 
+// A compaction moves the roots down over those let go, in place, a grown cut appended in the same
+// step: the list fell below the roots read, which named other roots than it holds now.
+test('a list compacted in place is read again from its first root: a tree moved below the roots read is seen, one let go is not', () => {
+  const rt = scene([root(4, undefined), root(5, undefined), root(6, undefined)])
+  const layout = rt.layout as { selectionRoots: object[]; ranksEpoch: number }
+  layout.ranksEpoch = 0
+  assert.equal(hasRayTracing(rt), false)
+  // Two roots let go, a root of the grown cut that places a tree appended: two roots where three were read.
+  layout.selectionRoots.splice(0, 2)
+  layout.selectionRoots.push(root(7, tree))
+  layout.ranksEpoch++
+  assert.equal(hasRayTracing(rt), true, 'the tree landed below the roots read')
+  // The root that placed it let go in turn: none places one.
+  layout.selectionRoots.splice(1, 1)
+  layout.ranksEpoch++
+  assert.equal(hasRayTracing(rt), false, 'the tree let go')
+})
+
 type Asked = Parameters<typeof askRayTracing>[0] & Parameters<typeof rayTracingOf>[0]
 
 /** A runtime whose file `read` reads, placing `roots`, and what it was told. */
