@@ -1,0 +1,88 @@
+// What a vehicle's grip does to how it drives, read through the page (`vehicle.grip`,
+// `vehicle.wheelStates`): a lower grip scale lowers the hardest turn a car takes in proportion, a
+// tyre that grips little along itself spins its driven wheel, and a track's wheels tell no slip.
+// Needs the module built with the vehicle sources (layout 33).
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type {
+  VehicleInput,
+  VehicleOptions,
+} from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+
+/** The steps the car's body is read apart, to measure its acceleration: a twentieth of a second,
+ *  so that no single step's jolt of its springs reads as a turn. */
+const SPAN = 3
+
+/** The car's greatest acceleration across its path over `seconds` of `input`, m/s²: from the
+ *  ground positions of its body `SPAN` steps apart, the change of its velocity across it. */
+function peakAcross(rig: VehicleRig, input: Partial<VehicleInput>, seconds: number) {
+  const span = SPAN / 60,
+    path: number[][] = []
+  let peak = 0
+  for (let s = 0; s < seconds * 60; s++) {
+    rig.hold(input, 1 / 60)
+    const [x, , z] = rig.at(rig.body)
+    path.push([x, z])
+    if (path.length <= 2 * SPAN) continue
+    const [a, b, c] = [path.at(-1 - 2 * SPAN)!, path.at(-1 - SPAN)!, path.at(-1)!]
+    const before = [(b[0] - a[0]) / span, (b[1] - a[1]) / span]
+    const after = [(c[0] - b[0]) / span, (c[1] - b[1]) / span]
+    const velocity = [(before[0] + after[0]) / 2, (before[1] + after[1]) / 2]
+    const change = [(after[0] - before[0]) / span, (after[1] - before[1]) / span]
+    // Its part across the velocity: |change × velocity| / |velocity|.
+    const cross = change[0] * velocity[1] - change[1] * velocity[0]
+    peak = Math.max(peak, Math.abs(cross) / Math.hypot(velocity[0], velocity[1]))
+  }
+  return peak
+}
+
+test('half the grip, about half the hardest turn: a car at full lock slides at its grip', async () => {
+  const peaks: number[] = []
+  for (const grip of [1, 0.5]) {
+    const rig = await vehicleRig('car')
+    rig.hold({ throttle: 1 }, 2.5)
+    // Set on both, so that both turn from the same tune: its value alone differs.
+    rig.vehicle.grip = grip
+    peaks.push(peakAcross(rig, { steer: 1 }, 1.5))
+  }
+  const [dry, wet] = peaks
+  // Its tyres' lateral friction peaks at 1.2 (`lateralGrip`): far past it, the car slides at 1 g
+  // or so, where the friction met is the grip's scale times the tyre's (`vehicleWheelsTune.cpp`).
+  assert.ok(dry > 6, `the car turns hard on its full grip: ${dry} m/s²`)
+  assert.ok(wet > 0.38 * dry && wet < 0.62 * dry, `${wet} m/s² on half its grip, ${dry} on all`)
+})
+
+test('a tyre that grips little along itself spins its driven wheel, where the default one rolls', async () => {
+  const ice: Partial<VehicleOptions> = {
+    longitudinalGrip: [
+      [0, 0],
+      [0.06, 0.15],
+      [0.2, 0.12],
+    ],
+  }
+  const rearLeft = async (options: Partial<VehicleOptions>) => {
+    const rig = await vehicleRig('car', options)
+    // A third of its torque: the default tyre carries it, on its rising slope.
+    rig.hold({ throttle: 0.3 }, 1)
+    return { speed: rig.vehicle.speed, wheel: rig.vehicle.wheelStates[2] }
+  }
+  const [rolling, spinning] = [await rearLeft({}), await rearLeft(ice)]
+  const slip = (side: typeof rolling) => side.wheel.longitudinalSlip
+  assert.ok(slip(rolling) < 0.15, `the default tyre rolls: a slip of ${slip(rolling)}`)
+  assert.ok(slip(spinning) > 0.5, `the icy tyre spins: a slip of ${slip(spinning)}`)
+  const rim = spinning.wheel.angularVelocity * 0.33
+  assert.ok(rim > spinning.speed + 2, `its rim at ${rim} m/s, the car at ${spinning.speed}`)
+  assert.ok(spinning.speed < rolling.speed, `${spinning.speed} m/s against ${rolling.speed}`)
+})
+
+test('a tracked vehicle’s wheels tell their ground and their spin, and no slip: tracks have none', async () => {
+  const rig = await vehicleRig('tracked')
+  rig.hold({ throttle: 1 }, 1)
+  const wheels = rig.vehicle.wheelStates
+  for (const wheel of wheels) {
+    assert.ok(wheel.onGround && wheel.compression > 0, `on its ground: ${wheel.compression}`)
+    assert.deepEqual([wheel.longitudinalSlip, wheel.lateralSlip], [0, 0])
+  }
+  assert.ok(wheels.every((wheel) => wheel.angularVelocity > 1), 'every wheel rolls on')
+})
