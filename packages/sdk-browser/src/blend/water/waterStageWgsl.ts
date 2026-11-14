@@ -53,11 +53,8 @@ fn waterReflection(f0:vec3f,rough:f32,N:vec3f,V:vec3f,P:vec3f,position:vec4f)->v
  if(mode==${WATER_REFLECTION_CODE.captures}u){return reflectionShare(forwardTrace(P,N,V,rough,position,false),f0,rough,N,V);}
  return surfaceReflection(f0,rough,N,V,P,position);
 }
-struct WaterOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) normal:vec4f,@location(3) specular:vec4u,@location(4) sun:vec4f,}
-const WATER_NONE=WaterOut(vec4f(0.0),0u,vec4f(0.0),vec4u(0u),vec4f(0.0));
-// The reflectance and the water flag as the surface's integer target holds them (\`WATER_SPECULAR_FORMAT\`): the bytes a
-// normalized target would store, read back over 255 (\`fsWaterComposite\`, the clouds' \`isWaterPixel\`).
-fn waterSpecularBytes(specular:vec4f)->vec4u{return vec4u(round(saturate(specular)*255.0));}
+struct WaterOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) normal:vec4f,@location(3) specular:vec4f,@location(4) sun:vec4f,}
+const WATER_NONE=WaterOut(vec4f(0.0),0u,vec4f(0.0),vec4f(0.0),vec4f(0.0));
 // The forward directional light alone, lit as the walk of the lights lights it (\`sliceLightingSplit\`), for the
 // water that keeps its sun apart: the walk's sum less this, and this written beside.
 fn waterSunSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f)->LightSplit{
@@ -94,7 +91,7 @@ const WATER_FRAGMENT_HEAD_TEXT = `fn waterFragment(in:VSOut,front:bool)->WaterOu
  let base=blendBase(in,g);
  if(!waterKeeps(in,base,front)){discard;return WATER_NONE;}
  var s=blendLayerBegin(in,front,g,base);
- if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4u(0u),vec4f(0.0));}
+ if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4f(0.0),vec4f(0.0));}
  let V=blendToEye(in);
  let unlit=(flags&${FLAG_UNLIT_VIEW}u)!=0u;
  let coverage=clamp(s.alpha,0.0,1.0);
@@ -154,7 +151,7 @@ ${waterSurfaceText(o)}
   let indirect=translucentGiIrradiance(in.view,s.N,false);
 ${waterVolumeText(o, 'WATER_NO_SUN', 'false')}  shown=preExposedClipped(coverage*(lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+volume.luminance);
   }else{discard;return WATER_NONE;}
-  return WaterOut(vec4f(shown,0.0),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(surfaceF0(s.rgb,s.metal),reflects)),vec4f(0.0,0.0,0.0,1.0));
+  return WaterOut(vec4f(shown,0.0),s.request,vec4f(s.N,s.rough),vec4f(surfaceF0(s.rgb,s.metal),reflects),vec4f(0.0,0.0,0.0,1.0));
  }
 `
 
@@ -188,7 +185,7 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  // is an opaque surface of the image: its alpha, the share of the background it leaves visible, is 0 — 1 and
  // black where its object is held out (\`holdoutPrimitive\`), where it is no water for the composite either.
  let f0=surfaceF0(s.rgb,s.metal);
- return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(1.0,0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
+ return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),vec4f(f0,select(1.0,0.0,unlit||held)),vec4f(preExposed(sunLuminance),1.0));
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
  return waterFragment(in,front);
@@ -208,7 +205,7 @@ const waterCompositeWgsl =
  let z=textureLoad(waterDepthTexture,at,0);
  let surfaceDepth=waterLinearDepth(position.xy,size,z);
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
- let specular=vec4f(textureLoad(waterSpecular,at,0))/255.0;
+ let specular=textureLoad(waterSpecular,at,0);
  if(specular.a<0.5||(uni.viewFlags&${FLAG_UNLIT_VIEW | FLAG_DIAGNOSTIC_VIEW}u)!=0u){discard;}
  let surface=textureLoad(waterNormals,at,0);
  let P=waterWorldAt(position.xy,size,surfaceDepth);

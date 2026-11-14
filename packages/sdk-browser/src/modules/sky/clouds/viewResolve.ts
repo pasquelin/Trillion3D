@@ -14,7 +14,6 @@ import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { cloudPass, cloudSteps, encodeDepthRange, encodeHaze, encodeTrace } from './viewFrame.ts'
 import type { CloudDepthRange, CloudImages } from './viewTargets.ts'
 import { cloudShownOf } from './cloudShown.ts'
-import { WATER_SPECULAR_FORMAT } from '../../../blend/water/waterLayout.ts'
 
 /**
  * THE SECOND HALF OF AN IMAGE OF A VIEW'S CLOUDS, and the whole of it (`encodeCloudView`): the
@@ -23,9 +22,9 @@ import { WATER_SPECULAR_FORMAT } from '../../../blend/water/waterLayout.ts'
  * (`viewFrame.ts`).
  */
 
-/** The water's surface a composition binds where no water was shaded over the image: one texel of its format, no water. */
+/** The water's surface a composition binds where no water was shaded over the image: one texel, no water. */
 const noWater = oncePerDevice((device) =>
-  standInTexture(device, 'Trillion3D cloud no water', WATER_SPECULAR_FORMAT).createView(),
+  standInTexture(device, 'Trillion3D cloud no water', 'rgba8unorm').createView(),
 )
 
 const reconstructWords = new Float32Array(new ArrayBuffer(RECONSTRUCT_VIEW.words * 4))

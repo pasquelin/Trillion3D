@@ -391,20 +391,14 @@ export const RAGDOLL_SCHEMA = {
         "A part's own pose over what drives it, null for none: its joint turned so much more than its animation and acts turn it, every part below carried along, turned to at tuning.pose.speed and held within its joint's limits. A simulated part's; the root, which no joint holds, takes none.",
       properties: {
         plane: {
-          ...control(
-            'pose',
-            "Its turn about its joint's planeAxis, radians: a compiled asset's flexion.",
-          ),
+          ...control('pose', "Its turn about its joint's planeAxis: a compiled asset's flexion."),
           unit: 'radians',
         },
         normal: {
-          ...control('pose', "Its turn about its joint's normal, twistAxis × planeAxis, radians."),
+          ...control('pose', "Its turn about its joint's normal, twistAxis × planeAxis."),
           unit: 'radians',
         },
-        twist: {
-          ...control('pose', "Its turn about its joint's twistAxis, radians."),
-          unit: 'radians',
-        },
+        twist: { ...control('pose', "Its turn about its joint's twistAxis."), unit: 'radians' },
       },
     },
     collision: {
