@@ -100,12 +100,24 @@ for (const held of [100, 20_000]) {
   })
 }
 
-test('a page the catalogue cannot hold is refused by name', () => {
+test('a page past what a visibility identifier addresses is refused by name, with its corners', () => {
   const { rt } = session(2)
-  const [wide] = primitive(9)
-  ;(wide.geometryPage as { indexCount: number }).indexCount = 4000
-  assert.match(catalogueRefusal(rt, [wide])!, /wider than the draw/)
+  const [past] = primitive(9)
+  ;(past.geometryPage as { indexCount: number }).indexCount = 4000
+  assert.match(
+    catalogueRefusal(rt, [past])!,
+    /visibility identifier addresses \(g9\/0: 4000 corners/,
+  )
   assert.equal(catalogueRefusal(rt, [primitive(10)[0]]), undefined)
+})
+
+test('a page wider than the draw batches, within what an identifier addresses, is taken, the batches grown to it', () => {
+  const { setup, rt } = session(2)
+  const pages = primitive(11)
+  ;(pages[0].geometryPage as { indexCount: number }).indexCount = 600
+  assert.equal(catalogueRefusal(rt, pages), undefined, 'past a DAG cluster’s 384 corners: taken')
+  growCatalogue(rt, { allPages: pages, roots: [rootOf(pages)] })
+  assert.equal(setup.census.maxCorners, 600, 'the widest page the batches are drawn for')
 })
 
 test('a page read as floats joins the catalogue by its index bytes, as a quantized one does', () => {
