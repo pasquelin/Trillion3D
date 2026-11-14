@@ -47,17 +47,19 @@ function sessionCadence(rt: WebgpuPagesRuntime) {
  * after the session opened). Every main image it measures — its `steered`, which `drawFrameAt` wrote
  * before that submission —, `UNMEASURED_EVERY` one it does not (a texture convergence's); every
  * image of a view drawn beside the main one (`beside`), its time read by the next measured one
- * (`besideMs`). At a fixed render scale, one in `READER_EVERY` and its neighbour while the frame
- * pace wants its frames' cost (`ScaleControl.pacing`) or the default fraction's guard holds the
- * scale under it (`ScaleControl.guarding`), which steps back up on them — every one while the
- * pace's schedule has less room than its margin and the reading's noise (`ScaleControl.timesEvery`),
- * so that a rise is read before it takes that room —, else none (`NEVER`). It alone consumes these
- * samples (`feedScale`); the readers' cadence (`readersEvery`) only adds samples of their own.
+ * (`besideMs`). At a fixed render scale, every one while the default fraction's guard holds the
+ * scale under it (`ScaleControl.guarding`), as the controller's own: it steps down as soon as the
+ * middle of its nine newest times passes its target, five images on, where one in twelve and its
+ * neighbour read that middle a second late; one in `READER_EVERY` and its neighbour while the frame
+ * pace wants its frames' cost (`ScaleControl.pacing`) — every one while the pace's schedule has
+ * less room than its margin and the reading's noise (`ScaleControl.timesEvery`), so that a rise is
+ * read before it takes that room —, else none (`NEVER`). It alone consumes these samples
+ * (`feedScale`); the readers' cadence (`readersEvery`) only adds samples of their own.
  */
 const controllerEvery = (rt: WebgpuPagesRuntime, beside: boolean) => () => {
   const { scale } = rt.views.main
   if (!scale.bounds.auto)
-    return scale.pacing || scale.guarding ? (scale.timesEvery ? 1 : READER_EVERY) : NEVER
+    return scale.guarding || scale.timesEvery ? 1 : scale.pacing ? READER_EVERY : NEVER
   return beside || scale.steered ? 1 : UNMEASURED_EVERY
 }
 

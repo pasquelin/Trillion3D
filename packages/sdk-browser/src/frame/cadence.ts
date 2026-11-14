@@ -27,8 +27,9 @@ export function createFrameCap(maxFrameRate = Infinity) {
     maxFrameRate,
     /** The fewest display frames a drawn frame spans under the cap (`capFloor`). */
     floor: 1,
-    /** The display frames the render scale's controller fits each image to (`scale/scaleAim.ts`):
-     *  1 where none aims past the refresh. */
+    /** The display frames the render scale's controller fits each image to (`scale/scaleAim.ts`),
+     *  or the default fraction's guard while it holds the scale under the fraction
+     *  (`scale/scaleTick.ts` `guardAim`): 1 where none aims past the refresh. */
     aim: 1,
     /** The fewest display frames a drawn frame spans by the frames' cost (`framePace.ts`). */
     pace: createFramePace(),

@@ -1,7 +1,8 @@
 // THE DEFAULT FRACTION'S GUARD (`scaleTick.ts` `guardFrame`): the render scale a page leaves unset
 // is the display's default fraction (`renderScaleOption.ts`), the image the same moving or still;
 // where it no longer shows `LEAST_IMAGE_RATE` images a second, the controller lowers it by whole
-// sixteenths of it, a step a second at the soonest, and gives them back four seconds at the soonest
+// sixteenths of it, as soon as the middle of its newest times passes the target — before an image
+// is lost, the target a tenth under the interval —, and gives them back four seconds at the soonest
 // after the cost left room for them, the floor of `'auto'` its least (`autoFloor`). A step is
 // seldom and whole, never a drift: the histories kept at the drawn size — the screen probes' —
 // start over at each one, the indirect light gathering again from its first image, while the
@@ -20,22 +21,24 @@ import { AIM_BAND } from './scaleAim.ts'
  *  of its pixels at its top. */
 const RUNGS = 16
 /** The newest GPU times the guard reads, and the fewest it judges on: their middle one is past a
- *  lone hitch, which a weighed mean carries for the whole ring. */
+ *  lone hitch, which a weighed mean carries for the whole ring — four heavy images of nine move
+ *  nothing, a fifth does. */
 const GUARD_SAMPLES = 9,
   LEAST_SAMPLES = 5
-/** How long the guard's reading must ask a lower rung, or a higher one, before it steps, ms: a
- *  rate under 30 a second is short-lived, a step back up waits for a cost that stayed down. */
-const DOWN_MS = 1000,
-  UP_MS = 4000
+/** How long the guard's reading must ask a higher rung before it steps back up, ms: a cost that
+ *  stayed down. A lower rung is taken at once: the reading's middle is past a hitch already, and a
+ *  second's wait was a second of images over the interval — at the boss's strafe, 20 a second. */
+const UP_MS = 4000
 
 /**
  * The guard's state, fields of one object stored in place: whether the controller may govern the
  * default fraction (`governs`) and does (`on`: the default asked, below the display's own size,
  * where the targets are apart and an image is drawn in their corner); the fraction (`max`), its
- * floor and the rung of the floor (`last`); the rung in force and its scale; the way the reading
- * asks (1 down, −1 up, 0 none) and since when, ms; the time and the image's target the reading is
- * judged at (`now`, `target`), written by the frame; whether the session withholds its image while
- * its view loads (`withheld`), whose frames it does not read; what it read (`newestCosts`).
+ * floor and the rung of the floor (`last`); the rung in force and its scale; whether the reading
+ * asks a higher rung (−1, 0 none: a lower one is taken at once) and since when, ms; the time and
+ * the image's target the reading is judged at (`now`, `target`), written by the frame; whether the
+ * session withholds its image while its view loads (`withheld`), whose frames it does not read;
+ * what it read (`newestCosts`).
  */
 export const createScaleGuard = (governs: boolean) => ({
   governs,
@@ -86,11 +89,10 @@ export function armGuard(
 /**
  * The rung after the guard's reading — the middle of its newest times, brought to its scale
  * (`reading`), against the image's target (`target`), at `now`: where the middle time passes the
- * target, the fewest rungs below that hold it, the last at most; where it holds it, the most rungs
- * above whose time holds it with `AIM_BAND` of it free; the guard steps once its reading asked that
- * way for `DOWN_MS`, or `UP_MS` up, the rungs it asks then. Between the two a cost that sways
- * moves nothing. Fewer than `LEAST_SAMPLES` times judge nothing. Fields only: a frame boxes no
- * number.
+ * target, the fewest rungs below that hold it, the last at most, taken at once; where it holds it,
+ * the most rungs above whose time holds it with `AIM_BAND` of it free, taken once its reading asked
+ * them for `UP_MS`. Between the two a cost that sways moves nothing. Fewer than `LEAST_SAMPLES`
+ * times judge nothing. Fields only: a frame boxes no number.
  */
 export function judgeGuard(g: ScaleGuard) {
   const { reading: r, max, floor } = g
@@ -112,12 +114,12 @@ export function judgeGuard(g: ScaleGuard) {
     )
       rung--
   const asks = Math.sign(rung - g.rung)
-  if (asks !== g.asks) {
+  if (asks <= 0 && asks !== g.asks) {
     g.asks = asks
     g.since = g.now
     return
   }
-  if (asks === 0 || g.now - g.since < (asks > 0 ? DOWN_MS : UP_MS)) return
+  if (asks === 0 || (asks < 0 && g.now - g.since < UP_MS)) return
   stepGuard(g, rung)
   g.since = g.now
 }

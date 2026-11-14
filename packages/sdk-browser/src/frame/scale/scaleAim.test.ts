@@ -4,7 +4,7 @@
 // 22 ms at the floor of a 120 Hz display was begun 2 and 3 refreshes apart at the floor's scale.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aimAfter, createAimReading, slowestAim } from './scaleAim.ts'
+import { aimAfter, createAimReading, slowestOf } from './scaleAim.ts'
 import { HZ120, HZ60, refreshControl } from './scaleFit.fixture.ts'
 import { delaysOf, intervals, run } from '../cadence.fixture.ts'
 import { createDynamicResolution, recordFrame, weighCosts } from './dynamicResolution.ts'
@@ -19,7 +19,7 @@ function aimOf(floorMs: number, aim: number, period = HZ120, beside = 0) {
 }
 
 test('the slowest aim is the slowest whole divisor of the refresh at 30 images a second or more', () => {
-  const at = (hz: number) => slowestAim(1000 / hz)
+  const at = (hz: number) => slowestOf({ period: 1000 / hz })
   assert.deepEqual(
     [120, 60, 144, 165, 90, 240, 59.94, 50].map(at),
     [4, 2, 4, 5, 3, 8, 2, 1],
