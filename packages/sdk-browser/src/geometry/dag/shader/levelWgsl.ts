@@ -102,17 +102,21 @@ fn rootOf(w:u32)->u32{return framesWord(w,${ROOT_WORD}u);}
 fn levelStep(src:u32,thread:u32,lid:u32){
  let dst=(src+1u)%${LEVEL_QUEUES}u;
  let s=thread/LEVEL_LANES;let lane=thread%LEVEL_LANES;
+ // Its own slot's words, where its entries start and how many, read once and side by side: the
+ // level before it wrote them and no kernel of this one does, so the guard, the start of the level
+ // it fills and the entry's rank wait on one round trip to memory, not two.
+ let start=queueStart(src);let count=atomicLoad(&work[queueCounter(src)]);
  // The slot the level after next will fill resets to zero here: this level neither reads nor
  // writes it. The level this one fills starts behind its entries. Its first thread always runs: a
  // level past the first dispatches one workgroup at least.
  if(thread==0u){
   let q=(src+2u)%${LEVEL_QUEUES}u;atomicStore(&work[queueCounter(q)],0u);resetGrid(queueGroups(q));
-  atomicStore(&work[queueStartWord(dst)],queueAfter(src));
+  atomicStore(&work[queueStartWord(dst)],start+count);
  }
- if(s>=queueHeld(src)){return;}
+ if(s>=queueHeld(start,count)){return;}
 ${cameraCut(shape, 'levels')} // What no kernel of a level writes, held for the thread's boxes and appends (\`heldWordsWgsl.ts\`).
- heldPass=atomicLoad(&work[passWord()]);heldDst=dst;heldAfter=queueAfter(src);
- let at=queueEntry(src,s);
+ heldPass=atomicLoad(&work[passWord()]);heldDst=dst;heldAfter=start+count;
+ let at=queueEntry(start,s);
  let entry=flagAt(at);
  if(entry==NO_INDEX){return;}
  let w=${shape.asking ? 'readAsking(flagAt(at+1u))' : 'flagAt(at+1u)'};${shape.views ? '\n descentView=flagAt(at+2u);' : ''}
@@ -202,10 +206,12 @@ const levelNodeWgsl = (shape: DescentShape) =>
  *  error it replaces seen at the threshold (\`subtreeNeeded\`) —, a leaf not too coarse — its floor within the threshold, unless it is open
  *  (\`floorPrunes\`) —, then under the pyramid: seen, it is accepted. Whether the previous pyramid
  *  alone hides it and it waits for the post pass (\`heldBack\`). The trunk-reject count moves for the
- *  frustum and the ceiling, never for the floor nor an actor not drawn. */
+ *  frustum and the ceiling, never for the floor nor an actor not drawn. Its record is asked before
+ *  the gate, a read whatever the gate answers: the two are in flight together, where the record
+ *  waited behind the gate's own reads of a world placement's words. */
 fn testNode(dst:u32,c:u32,w:u32)->bool{
- if(worldNodeHides(c,w)){return false;}
  let node=nodeAt(c);
+ if(worldNodeHides(c,w)){return false;}
  if(outsideClipPlane(w,node.minimum,node.maximum)){return false;}
 ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&out.frustumRejected,1u);return false;}
 ${shape.views ? '' : ' let e=viewWorld(w);\n'} if(!${shape.subtreeNeeded}){atomicAdd(&out.frustumRejected,1u);return false;}

@@ -22,13 +22,11 @@ fn queueStart(q:u32)->u32{return atomicLoad(&work[queueStartWord(q)]);}
 /** Where the level after the one slot \`q\` counts starts: behind its entries, every one appended
  *  before that level runs. */
 fn queueAfter(q:u32)->u32{return queueStart(q)+atomicLoad(&work[queueCounter(q)]);}
-/** Of the entries slot \`q\` counts, those the array held: past its room, none was written. */
-fn queueHeld(q:u32)->u32{
- let start=queueStart(q);
- return select(0u,min(atomicLoad(&work[queueCounter(q)]),queueEntries()-start),start<queueEntries());
-}
-/** The first word of entry \`s\` of the level slot \`q\` counts. */
-fn queueEntry(q:u32,s:u32)->u32{return ${E}u*(queueStart(q)+s);}
+/** Of the \`count\` entries a slot counts from \`start\`, those the array held: past its room, none
+ *  was written. */
+fn queueHeld(start:u32,count:u32)->u32{return select(0u,min(count,queueEntries()-start),start<queueEntries());}
+/** The first word of entry \`s\` of a slot whose entries start at \`start\`. */
+fn queueEntry(start:u32,s:u32)->u32{return ${E}u*(start+s);}
 /** The candidates behind the descent array, two words each, the page then its placement:
  *  \`candCap\` of them, the descent's from the first, both passes', and from the last those the
  *  previous pyramid hid (\`postClusterAt\`), the one budget all of them share keeping them apart
