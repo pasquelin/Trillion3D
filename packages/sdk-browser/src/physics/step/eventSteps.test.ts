@@ -1,6 +1,6 @@
-// Each contact event reaches the page with the fixed step whose run found it (`tickResults.gather`),
-// whatever the steps a tick holds: the worker's own code (`physicsWorker.ts`) run on the committed
-// module, against the same steps taken straight on the module.
+// Each contact event reaches the page with the fixed step whose run found it
+// (`tickResults.gather`), whatever the steps a tick holds: the worker's own code
+// (`physicsWorker.ts`) run on the committed module, against the same steps taken straight on it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'

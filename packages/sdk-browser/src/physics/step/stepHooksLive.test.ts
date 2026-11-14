@@ -51,7 +51,7 @@ test('a hook runs once a step in order, its writes land on its step, and it read
   assert.equal(at60.stepDelay, 5)
   const g = -at60.gravity.y,
     dt = PHYSICS_STEP
-  /** The crate's velocity after step `n`: at rest before the first, pushed at 30, launched at 60. */
+  /** The crate's velocity after step `n`: still before the first, pushed at 30, launched at 60. */
   const after = (n: number) =>
     n <= 0 ? 0 : n < 30 ? -g * n * dt : n < 60 ? 20 - g * n * dt : 5 - g * (n - 59) * dt
   at60.read.forEach((v, i) => {
