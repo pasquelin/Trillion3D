@@ -4,17 +4,21 @@
 // cap on the lights' changes sorts and forgets in place, and the atlas's plan is made again only once
 // its tiles move — where each frame made the lanes' records and their biases, a map of tiles and a
 // list of it, a plan's words, its order and its record, the cap's lists and set, and the frame's
-// record. Measured as the optimiser compiles it, escape analysis off, on a process of its own
-// (`heapGrowth.fixture.ts`, imported first): an object made a frame weighs sixteen bytes at least.
+// record. Nor is a number boxed: the plan's and the cascades' asks are compared as doubles written
+// where they are read, a sun's cascades are worked out again only once what they come of moves, and
+// a light's resolution is worked out in one function and written into its record. Measured as the
+// optimiser compiles it, escape analysis off, on a process of its own (`heapGrowth.fixture.ts`,
+// imported first): an object made a frame weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { capResolutionChanges } from '../../classic/atlas/resolutionBudget.ts'
-import { planAtlas } from '../../classic/atlas/atlasPlan.ts'
+import { planAtlasIn } from '../../classic/atlas/atlasPlan.ts'
 import { writeDenseEntries } from '../../classic/denseEntries.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
+import { writeLocalShadowResolution } from '../localGate.ts'
 import { VSM_DEFAULT_SHADOWS } from '../mapSettings.ts'
 import { denseOf } from './vsmDense.ts'
 
@@ -79,7 +83,7 @@ test('a classic frame lists its maps and finds its atlas again with nothing allo
     run.frame++
     const dense = frame()
     if (dense !== first || dense.atlas !== atlas) other++
-  }, [denseOf, capResolutionChanges, writeDenseEntries, planAtlas])
+  }, [denseOf, capResolutionChanges, writeDenseEntries, planAtlasIn, writeLocalShadowResolution])
   assert.equal(other, 0, 'the same record and plan at every frame')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
 })

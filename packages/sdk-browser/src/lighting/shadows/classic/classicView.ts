@@ -1,6 +1,6 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
+import { VSM_CM_PER_UNIT, VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import {
   DEFAULT_SUN_CASCADES,
@@ -96,6 +96,18 @@ export function viewCascadesOf(
   into.maxCascades = shadows.shadowCsmMaxCascades
   into.transitionScale = shadows.shadowCsmTransitionScale
   into.near = nearCentimetres
+  return into
+}
+
+/** `viewCascadesOf` of a camera, its near plane read here and brought to centimetres (`nearInCentimetres`'s unit): a frame hands the
+ *  camera, no near plane, which a call boxes where the optimiser leaves it in place. */
+export function viewCascadesAt(
+  shadows: ClassicSettings,
+  cam: { readonly near: number },
+  into: Written<ViewCascadeSettings>,
+): ViewCascadeSettings {
+  viewCascadesOf(shadows, 0, into)
+  into.near = cam.near * VSM_CM_PER_UNIT
   return into
 }
 

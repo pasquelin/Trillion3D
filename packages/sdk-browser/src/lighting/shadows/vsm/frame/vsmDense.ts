@@ -1,6 +1,7 @@
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
+import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import { VSM_CM_PER_UNIT } from '../constants.ts'
 import {
   cascadeCount,
@@ -8,14 +9,13 @@ import {
   type ViewCascadeSettings,
   type Written,
 } from '../../classic/cascadeSplits.ts'
-import { viewCascadesOf } from '../../classic/classicView.ts'
+import { viewCascadesAt, viewCascadesOf } from '../../classic/classicView.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   DENSE_ENTRY_WORDS,
   DENSE_MAX_ENTRIES,
   createDenseTiles,
-  nearInCentimetres,
   writeDenseEntries,
   type DenseCamera,
   type DenseLocal,
@@ -26,7 +26,8 @@ import {
   atlasBudget,
   cascadeResolutionIn,
   createAtlasPlan,
-  planAtlas,
+  planAtlasIn,
+  type AtlasLimits,
   type AtlasPlan,
   type HeldAtlasPlan,
 } from '../../classic/atlas/atlasPlan.ts'
@@ -37,7 +38,7 @@ import {
   type HeldWaits,
 } from '../../classic/atlas/resolutionBudget.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
-import { vsmLocalShadowResolution, type VsmGateView } from '../localGate.ts'
+import { writeLocalShadowResolution, type VsmGateView } from '../localGate.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)
@@ -123,7 +124,9 @@ const viewCascades: Written<ViewCascadeSettings> = {
   transitionScale: 0,
   near: 0,
 }
-const budget = { side: 0, pages: 0 }
+const budget: Written<AtlasLimits> = { side: 0, pages: 0 }
+/** What `budget` was made from (`atlasBudget`), made again only once one moves: the device's side, the memory and whether the static depths are kept. */
+const budgetAsked = { side: -1, megabytes: -1, cached: false }
 
 /** The suns and the local lights of the plan's lanes, into `suns` and `locals`: a sun by the cascades its light names, a local light by the resolution its view asks. Their
  *  records are held (`sunRecords`, `localRecords`). */
@@ -151,15 +154,16 @@ function collectDenseLanes(
       const held = (sunRecords[sunCount] ??= {
         sun: { firstId: 0, firstLevel: 0, levelCount: 0, settings: undefined, user: undefined },
         settings: createSunCascades(),
-        user: { bias: undefined, slope: undefined },
+        user: { bias: DEFAULT_SHADOW_BIAS, slope: DEFAULT_SHADOW_BIAS },
       })
       const { sun, user } = held
       sun.firstId = lane.firstId
       sun.firstLevel = clipmap.firstLevel
       sun.levelCount = clipmap.levels.length
       sun.settings = light && sunCascadesOf(light, held.settings)
-      user.bias = light?.shadowBias
-      user.slope = light?.shadowSlopeBias
+      // A factor the light names none of is the default it is drawn with: the record holds numbers alone, written in place.
+      user.bias = light?.shadowBias ?? DEFAULT_SHADOW_BIAS
+      user.slope = light?.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS
       sun.user = light && user
       suns[sunCount++] = sun
       continue
@@ -175,17 +179,17 @@ function collectDenseLanes(
         noDynamic: false,
         user: undefined,
       },
-      user: { bias: undefined, slope: undefined },
+      user: { bias: DEFAULT_SHADOW_BIAS, slope: DEFAULT_SHADOW_BIAS },
     })
     const { local, user } = held
     local.key = lane.id
     local.spot = light.kind === 'spot'
     local.firstId = lane.firstId
     local.mapCount = lane.count
-    local.resolution = vsmLocalShadowResolution(light, gateView, shadows)
+    writeLocalShadowResolution(light, gateView, shadows, local)
     local.noDynamic = !shadows.shadowCachedCastFromMovable
-    user.bias = light.shadowBias
-    user.slope = light.shadowSlopeBias
+    user.bias = light.shadowBias ?? DEFAULT_SHADOW_BIAS
+    user.slope = light.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS
     local.user = user
     locals[localCount++] = local
   }
@@ -259,12 +263,16 @@ export function denseOf(
     if (held.keys.length !== locals.length)
       held.keys.length = held.resolutions.length = locals.length
   }
-  atlasBudget(
-    maxTextureSide,
-    shadows.shadowWholeSceneCacheMb,
-    shadows.shadowCacheWholeScene,
-    budget,
-  )
+  if (
+    budgetAsked.side !== maxTextureSide ||
+    budgetAsked.megabytes !== shadows.shadowWholeSceneCacheMb ||
+    budgetAsked.cached !== shadows.shadowCacheWholeScene
+  ) {
+    budgetAsked.side = maxTextureSide
+    budgetAsked.megabytes = shadows.shadowWholeSceneCacheMb
+    budgetAsked.cached = shadows.shadowCacheWholeScene
+    atlasBudget(maxTextureSide, budgetAsked.megabytes, budgetAsked.cached, budget)
+  }
   // The camera looks down its world matrix's −Z.
   forward[0] = -cam.world[8]!
   forward[1] = -cam.world[9]!
@@ -279,18 +287,11 @@ export function denseOf(
     suns,
     locals,
     camera,
-    viewCascadesOf(shadows, nearInCentimetres(cam.near), viewCascades),
+    viewCascadesAt(shadows, cam, viewCascades),
     shadows,
     tiles,
     cascadeResolutionIn(shadows.shadowMaxCsmResolution, budget.side),
   )
-  dense.atlas = planAtlas(
-    tiles.maps,
-    plan.projectionCount,
-    budget.side,
-    budget.pages,
-    tiles.count,
-    held.plan,
-  )
+  dense.atlas = planAtlasIn(tiles.maps, tiles.count, plan.projectionCount, budget, held.plan)
   return dense
 }
