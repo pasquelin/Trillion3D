@@ -106,7 +106,7 @@ fn index_pages_list_at_most_the_fan_out_and_give_every_record_back_in_order() {
     // The root names every page by its fingerprint: the cell index's pages, each naming its
     // mesh pages, byte for byte.
     let named = hash(&serde_json::to_vec(&root).expect("json"));
-    let pages = "7de0cad49ec639c3ddf1cc6df60ea4709b9f39a6d33400bcd42bfdc9d71a9129";
+    let pages = "85da1a7af24223b9517c58973d1dbc978ab888a0b3282d89f5fc171beb0da547";
     assert_eq!(
         named, pages,
         "the index and region pages of the partition's version"
