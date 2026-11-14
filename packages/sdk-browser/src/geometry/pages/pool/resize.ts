@@ -240,7 +240,9 @@ export function resizeGpuPages(
 
 /** The pool's `homes` with those of the streaming pages `released` names holes (`freeHomes`) and
  *  the homes of those `widths` names in them or behind (`extendHomes`), as a copy: `homes` itself is
- *  the held layout's, handed back as it is where neither changes it. */
+ *  the held layout's, handed back as it is where neither changes it. None where they span no byte —
+ *  every page let go —, as `pageHomes` makes none: slots of the widest hold such a catalogue, never
+ *  a buffer of no bytes, which no storage binding takes. */
 function joinedHomes(
   homes: PageHomes | undefined,
   widths: ReadonlyMap<string, number> | undefined,
@@ -251,11 +253,12 @@ function joinedHomes(
   const joined = copyHomes(homes)
   freeHomes(joined, released)
   if (widths) extendHomes(joined, widths)
-  return joined
+  return joined.bytes > 0 ? joined : undefined
 }
 
 /** The bytes the homes of the pool `context` holds would span with those `widths` names joined, the
  *  streaming pages the catalogue let go freed first: what the pool's rule holds a pool holding the
- *  catalogue to (`GeometryPool.allocatedBytes`, `homeBytes`). */
+ *  catalogue to (`GeometryPool.allocatedBytes`, `homeBytes`); none where they would hold none, the
+ *  rule then holding it in slots as the layout does (`joinedHomes`). */
 export const joinedHomeBytes = (context: GpuPageContext, widths: ReadonlyMap<string, number>) =>
-  joinedHomes(context.homes, widths, context.released)?.bytes ?? 0
+  joinedHomes(context.homes, widths, context.released)?.bytes

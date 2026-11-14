@@ -68,3 +68,21 @@ test('a falling layout keeps its buffer above a quarter of it, and gives the roo
   assert.deepEqual(await cache.resize(2, undefined, undefined, MOST), [])
   assert.equal(cache.buffer.size, 32)
 })
+
+// Every page let go — a page that emptied its scene —: the catalogue spans no byte, and the pool is
+// laid out in slots of the widest page as one opened on nothing is (`pageHomes`), never in a buffer
+// of no bytes, which no storage binding takes.
+test('a pool whose every page was let go is laid out in a slot of the widest, never a buffer of no bytes', async () => {
+  const { device } = fakeDevice({ limits: LIMITS })
+  const homes = pageHomes(
+    new Map([
+      ['a', 8],
+      ['b', 8],
+    ]),
+  )
+  const cache = createGpuPageCache(device, source, { pageBytes: WIDE, slots: 2, homes })
+  cache.letGo(['a', 'b'])
+  assert.equal(cache.joinedHomeBytes(new Map()), undefined, 'no homes: the rule holds it in slots')
+  assert.deepEqual(await cache.resize(1, undefined, undefined, MOST), [])
+  assert.equal(cache.buffer.size, WIDE, 'one slot of the widest page')
+})
