@@ -9,7 +9,7 @@
  * What the pool must hold for them is drawn again from the catalogue (`growWebgpuPagePool`): the
  * homes of the new streaming pages behind the others, a slot widened where a page asks it. The draw
  * batches grow to the widest page the catalogue holds, as the open sizes them for its own
- * (`setup.maxCorners`): a session opened on less — on nothing, a world whose model joins later —
+ * (`../render/visibleTables.ts` `drawCorners`): a session opened on less — on nothing, a world whose model joins later —
  * takes a page of every cluster the format holds, its bins made again for it
  * (`../render/visibleTables.ts`).
  */
@@ -97,9 +97,8 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
     const { unit } = pageUnit(page)
     if (!census.unitWidths.has(unit)) fresh.add(unit)
   }
+  // The draw batches hold the widest page from now on (`drawCorners`): the bins made again for it.
   describePageSlots(allPages, census)
-  // The draw batches hold the widest page from now on: the bins are made again for it.
-  setup.maxCorners = Math.max(setup.maxCorners, census.maxCorners)
   const widths = new Map<string, number>()
   let added = 0
   for (const unit of fresh) {

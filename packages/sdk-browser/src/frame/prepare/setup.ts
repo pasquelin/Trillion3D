@@ -18,7 +18,6 @@ import {
 import { sessionGeometryPool } from '../../session/memory/sessionPool.ts'
 import { DEFAULT_PIXEL_RATIO } from '../../session/engine/common.ts'
 import { bootstrapFields, setupPages } from './setupCatalogue.ts'
-import { DAG_CLUSTER_TRIANGLES } from '../../../../sdk-core/src/page/format.ts'
 import { clippingFor } from '../../gpu/core/clipDistances.ts'
 import { grantsStageStorage } from '../../gpu/core/stageStorage.ts'
 import { REFLECTION_COUNTED_STORAGE } from '../../lighting/reflections/constants.ts'
@@ -27,8 +26,6 @@ import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.t
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { readAtOpen } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
-/** The corners of a DAG cache's widest cluster: the least the draw batches are opened for. */
-const CLUSTER_MAX_CORNERS = 3 * DAG_CLUSTER_TRIANGLES
 export type WebgpuDiagnostics = WebgpuDiagnosticChannel & {
   traceEnabled: boolean
 }
@@ -191,10 +188,7 @@ function setupSlots(
     },
     context.geometryPoolBytes,
   )
-  return {
-    ...{ census, geometryUrls, pageBytes, homes, sourceBytes, geometry, rootRegion },
-    maxCorners: Math.max(maxCorners, CLUSTER_MAX_CORNERS),
-  }
+  return { census, geometryUrls, pageBytes, homes, sourceBytes, geometry, rootRegion }
 }
 
 /** The setup's fields of the page slots and the transfer budgets. */
@@ -210,10 +204,6 @@ function slotFields(slots: ReturnType<typeof setupSlots>, context: EngineContext
      *  (`../io/memory.ts`, `growWebgpuRootRegion`). */
     rootRegion: slots.rootRegion,
     rootGrowth: undefined as Promise<void> | undefined,
-    // The ceiling of every page draw: the widest page the catalogue holds — at the open its own,
-    // a DAG cache's widest cluster at least —, raised by a wider page joining the session
-    // (`growCatalogue`), its bins made again for it (`../render/visibleTables.ts`).
-    maxCorners: slots.maxCorners,
     sourceBytes: slots.sourceBytes,
     // Geometry page url of every cluster drawn from one, by cluster address: what the pool reads
     // for that slot. A cluster absent from this table is uploaded from `sourceBytes`.
