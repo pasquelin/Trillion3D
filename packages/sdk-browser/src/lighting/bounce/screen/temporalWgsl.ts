@@ -219,8 +219,10 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // filter off) too: settled at rest, young where the light is cut.
  let clamps=occluded&&spFlag(SP_FLAG_OCCLUSION_TEMPORAL)&&sp.occlusion.w>0.0;
  // THE WORKGROUP'S OCCLUSION CELLS (\`spFillCells\`), read once for its pixels where a pick weighs them (a downsampled occlusion) or a
- // neighbourhood is taken (the clamp, the young history's words), every thread its share — those past the image's edge too — before any reads.
- if(occluded&&(SP_OCCLUSION_DOWNSAMPLE>1u||clamps||spFlag(SP_FLAG_YOUNG_HISTORY))){spFillCells(id.xy,lane);}
+ // neighbourhood is taken (the clamp, the young history's words), every thread its share — those past the image's edge too — before any reads;
+ // the pre-blurs read their taps there where they fall in the tile (\`spPreTap\`).
+ let cells=occluded&&(SP_OCCLUSION_DOWNSAMPLE>1u||clamps||spFlag(SP_FLAG_YOUNG_HISTORY));
+ if(cells){spFillCells(id.xy,lane);}
  if(lane==0u){atomicStore(&spTileMarked,0u);}
  workgroupBarrier();
  if(any(id.xy>=sp.size.xy)){return;}
@@ -342,7 +344,7 @@ const spTemporalTaken = (bentNormal: boolean, gi: boolean) =>
   // it holds, the fast update's cut gives way to its box, and the fresh light is its mean: the history accumulates it.
   let ownOcclusion=occlusion;
   var pre=SpPreBlurred(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0),vec4f(0.0),vec4f(0.0),0.0,0.0);
-  if(near){pre=spPreBlur(at,s,integrated,ownOcclusion,occluded,stop,0.25*f32(sp.size.z),SP_PRE_TAPS,dither);}
+  if(near){pre=spPreBlur(at,s,integrated,ownOcclusion,occluded,stop,0.25*f32(sp.size.z),SP_PRE_TAPS,dither,cells);}
   let blurred=pre.support>=SP_PRE_SUPPORT;
   if(blurred){
    frames=framesFree;
@@ -428,7 +430,7 @@ const spTemporalShown = (bentNormal: boolean, gi: boolean) =>
   var weight=1.0;
   var occlusionWeight=1.0;
   if(blurred&&cut<SP_WIDE_BELOW){
-   let wide=spPreBlur(at,s,integrated,ownOcclusion,occluded,stop,f32(sp.size.z)/sqrt(cut+1.0),SP_WIDE_TAPS,fract(dither+0.5));
+   let wide=spPreBlur(at,s,integrated,ownOcclusion,occluded,stop,f32(sp.size.z)/sqrt(cut+1.0),SP_WIDE_TAPS,fract(dither+0.5),cells);
    if(wide.support>=SP_PRE_SUPPORT){
     if(frames<SP_WIDE_BELOW){
      light=wide.light;
@@ -456,7 +458,7 @@ ${gi ? '  gathered=mix(spKeptGi(h),gathered,spShareOf(frames,1.0,longest,measure
   // settled pixel's noise and it settles in a few. Started from its one draw, the road behind every car showed one image's probes and
   // jitter at a pixel, half of it at the next, a third at the one after, young for eight images. Where no neighbour on its surface weighs,
   // its own sample, counting none.
-  let seed=spPreBlur(at,s,integrated,occlusion,occluded,stop,f32(sp.size.z),SP_WIDE_TAPS,fract(dither+0.5));
+  let seed=spPreBlur(at,s,integrated,occlusion,occluded,stop,f32(sp.size.z),SP_WIDE_TAPS,fract(dither+0.5),cells);
   if(seed.support>=SP_PRE_SUPPORT){
    light=seed.light;
    rough=seed.rough;
