@@ -1,6 +1,7 @@
 // What a vehicle's grip does to how it drives, read through the page (`vehicle.grip`,
 // `vehicle.wheelStates`): a lower grip scale lowers the hardest turn a car takes in proportion, a
-// tyre that grips little along itself spins its driven wheel, and a track's wheels tell no slip.
+// tyre that grips little along itself spins its driven wheel where the default one rolls at every
+// step, and a track's wheels tell no slip.
 // Needs the module built with the vehicle sources (layout 33).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -53,7 +54,7 @@ test('half the grip, about half the hardest turn: a car at full lock slides at i
   assert.ok(wet > 0.38 * dry && wet < 0.62 * dry, `${wet} m/s² on half its grip, ${dry} on all`)
 })
 
-test('a tyre that grips little along itself spins its driven wheel, where the default one rolls', async () => {
+test('a tyre that grips little along itself spins its driven wheel, where the default one rolls at every step', async () => {
   const ice: Partial<VehicleOptions> = {
     longitudinalGrip: [
       [0, 0],
@@ -61,16 +62,23 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
       [0.2, 0.12],
     ],
   }
+  /** The car of `options` after a second and a half at a third of its torque — the default tyre
+   *  carries it —, its rear left wheel's slip at each step of the last half second. */
   const rearLeft = async (options: Partial<VehicleOptions>) => {
     const rig = await vehicleRig('car', options)
-    // A third of its torque: the default tyre carries it, on its rising slope.
-    rig.hold({ throttle: 0.3 }, 1)
-    return { speed: rig.vehicle.speed, wheel: rig.vehicle.wheelStates[2] }
+    const slips: number[] = []
+    for (let s = 0; s < 90; s++) {
+      rig.hold({ throttle: 0.3 }, 1 / 60)
+      if (s >= 60) slips.push(rig.vehicle.wheelStates[2].longitudinalSlip)
+    }
+    return { speed: rig.vehicle.speed, wheel: rig.vehicle.wheelStates[2], slips }
   }
   const [rolling, spinning] = [await rearLeft({}), await rearLeft(ice)]
-  const slip = (side: typeof rolling) => side.wheel.longitudinalSlip
-  assert.ok(slip(rolling) < 0.15, `the default tyre rolls: a slip of ${slip(rolling)}`)
-  assert.ok(slip(spinning) > 0.5, `the icy tyre spins: a slip of ${slip(spinning)}`)
+  // Every step read: a wheel gripping at one and sliding at the next is no rolling tyre.
+  const most = Math.max(...rolling.slips),
+    least = Math.min(...spinning.slips)
+  assert.ok(most < 0.15, `the default tyre rolls: slips up to ${most}, ${rolling.slips}`)
+  assert.ok(least > 0.5, `the icy tyre spins: slips from ${least}`)
   const rim = spinning.wheel.angularVelocity * 0.33
   assert.ok(rim > spinning.speed + 2, `its rim at ${rim} m/s, the car at ${spinning.speed}`)
   assert.ok(spinning.speed < rolling.speed, `${spinning.speed} m/s against ${rolling.speed}`)
