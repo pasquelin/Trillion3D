@@ -1,15 +1,21 @@
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
 import {
   VEHICLE_STATE_WORDS,
+  WHEEL_POSE_WORDS,
   WHEEL_STATE_WORDS,
+  WHEEL_TYRE_AT,
+  WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import {
   writeDrive,
   writeUnvehicle,
   writeVehicle,
+  writeVehicleTune,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleCommands.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { slerpArc } from '../../../../math/src/quaternion/quaternion.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
@@ -23,7 +29,8 @@ import { createTwoSteps, drawEach, eachRecord } from '../step/twoSteps.ts'
 type Rest = { position: Vector3; quaternion: Quaternion }[]
 
 /** A made vehicle: its body's engine id, its wheels at rest, and its wheels' two states
- *  (`../step/twoSteps.ts`, 7 numbers a wheel) with the arc between their turns (`slerpArc`, 3 a wheel). */
+ *  (`../step/twoSteps.ts`, `WHEEL_POSE_WORDS` a wheel) with the arc between their turns
+ *  (`slerpArc`, 3 a wheel). */
 type Made = {
   vehicle: Vehicle
   body: number
@@ -86,12 +93,43 @@ function madeOf(vehicle: Vehicle, body: number): Made {
     quaternion: w.quaternion.clone(),
   }))
   const count = rest.length
-  const [from, to] = [new Float32Array(count * 7), new Float32Array(count * 7)]
+  const [from, to] = [
+    new Float32Array(count * WHEEL_POSE_WORDS),
+    new Float32Array(count * WHEEL_POSE_WORDS),
+  ]
   return { vehicle, body, rest, from, to, arcs: new Float64Array(count * 3) }
 }
 
-/** A tick's vehicle states, after `steps` fixed steps: speed, engine and gear read, each wheel's
- *  two states kept. */
+/** Each wheel of `vehicle` as its record tells it after the last step: its tyre's words follow
+ *  its poses' in `newest`, read in place in `words` (`WHEEL_TYRE_AT`), the body it touches the
+ *  page's mesh `meshOf` names. */
+function readTyres(
+  vehicle: Vehicle,
+  words: Uint32Array,
+  newest: Float32Array,
+  meshOf: (id: number) => Object3D | null,
+) {
+  const count = vehicle._tyres.length,
+    first = count * WHEEL_POSE_WORDS,
+    at = (newest.byteOffset - words.byteOffset) / 4 + first
+  for (let i = 0; i < count; i++) {
+    const tyre = vehicle._tyres[i],
+      t = first + i * WHEEL_TYRE_WORDS
+    tyre.onGround = newest[t + WHEEL_TYRE_AT.onGround] === 1
+    tyre.compression = newest[t + WHEEL_TYRE_AT.compression]
+    tyre.longitudinalSlip = newest[t + WHEEL_TYRE_AT.longitudinalSlip]
+    tyre.lateralSlip = newest[t + WHEEL_TYRE_AT.lateralSlip]
+    tyre.angularVelocity = newest[t + WHEEL_TYRE_AT.angularVelocity]
+    const p = t + WHEEL_TYRE_AT.contactPoint
+    tyre.contactPoint.set(newest[p], newest[p + 1], newest[p + 2])
+    // An engine id is a whole word, never read as a float.
+    const body = words[at + i * WHEEL_TYRE_WORDS + WHEEL_TYRE_AT.contactBody]
+    tyre.contactBody = body === NO_INDEX ? null : meshOf(body)
+  }
+}
+
+/** A tick's vehicle states, after `steps` fixed steps: speed, engine, gear and tyres read, each
+ *  wheel's two states kept. */
 function receiveStates(
   live: {
     ids: ReturnType<typeof createSimulatedIds<Vehicle>>
@@ -99,35 +137,43 @@ function receiveStates(
     steps2: ReturnType<typeof createTwoSteps>
     byKey: (Made | undefined)[]
     draw: (key: number, t: number) => void
+    meshOf: (id: number) => Object3D | null
   },
   records: TickRecords | null,
   steps: number,
 ) {
-  const { ids, made, steps2, byKey, draw } = live
+  const { ids, made, steps2, byKey, draw, meshOf } = live
   steps2.begin(steps)
-  if (records)
+  if (records) {
+    const { words } = records
     eachRecord(records, VEHICLE_STATE_WORDS, WHEEL_STATE_WORDS, (id, newest, before, f) => {
       const vehicle = ids.of(id),
         own = vehicle && made.get(vehicle)
       if (!own) return
       vehicle._state(f[2], f[3], f[4])
+      readTyres(vehicle, words, newest, meshOf)
       const key = id & BODY_INDEX
       if (!steps2.record(key, own, newest, before, byKey[key] !== own)) return
       byKey[key] = own
-      for (let i = 0; i < own.rest.length; i++)
-        slerpArc(own.arcs, i * 3, own.from, i * 7 + 3, own.to, i * 7 + 3)
+      for (let i = 0; i < own.rest.length; i++) {
+        const turn = i * WHEEL_POSE_WORDS + 3
+        slerpArc(own.arcs, i * 3, own.from, turn, own.to, turn)
+      }
     })
+  }
   steps2.end((key) => byKey[key] && draw(key, 1))
 }
 
 /**
  * The vehicles of a session: which are made in the simulation, under which id (a slot and its
  * generation). A vehicle is made once its body is simulated, and taken out when the body leaves
- * or is rebuilt, or the vehicle is removed. Its speed, engine and gear are read from each tick's
- * state; its wheels are drawn at the bodies' time between their two states (`../step/twoSteps.ts`), a
- * wheel's place on their line and its turn on their arc, as a body is (`interpolateAll`); past the
- * newest, while the next tick is late, on along that line and arc: their last step continued, the
- * law of everything the simulation gives no velocity (soft vertices and feet too, `lerpArray`).
+ * or is rebuilt, or the vehicle is removed; a spec set (`vehicle.set`) is sent once a tick, in
+ * place (VEHICLE_TUNE), or by making the vehicle again where it asks. Its speed, engine, gear and
+ * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state; its wheels are drawn at
+ * the bodies' time between their two states (`../step/twoSteps.ts`), a wheel's place on their
+ * line and its turn on their arc, as a body is (`interpolateAll`); past the newest, while the next
+ * tick is late, on along that line and arc: their last step continued, the law of everything the
+ * simulation gives no velocity (soft vertices and feet too, `lerpArray`).
  */
 export function createPhysicsVehicles(
   writer: CommandWriter,
@@ -137,10 +183,16 @@ export function createPhysicsVehicles(
   const made = new Map<Vehicle, Made>()
   const ids = createSimulatedIds<Vehicle>()
   const { steps2, byKey, draw, drawAll, alive } = createVehicleDrawing(bodies.generation.length)
-  const live = { ids, made, steps2, byKey, draw }
+  const live = { ids, made, steps2, byKey, draw, meshOf: bodies.meshOf }
+  /** The vehicles whose spec was set since the last tick, each whether it is made again. */
+  const tuned = new Map<Vehicle, boolean>()
   const host: NonNullable<Vehicle['_host']> = {
     drive(vehicle) {
       writeDrive(writer, vehicle._id, vehicle)
+      invalidate()
+    },
+    tune(vehicle, rebuild) {
+      tuned.set(vehicle, rebuild || (tuned.get(vehicle) ?? false))
       invalidate()
     },
   }
@@ -156,7 +208,7 @@ export function createPhysicsVehicles(
       wheel.quaternion.copy(quaternion)
     })
     made.delete(vehicle)
-    vehicle._state(0, 0, 0)
+    vehicle._rest()
     vehicle._host = null
     vehicle._id = -1
   }
@@ -178,12 +230,26 @@ export function createPhysicsVehicles(
         if (!vehicles.has(vehicle) || engineIdOf(bodies, vehicle.body) !== body) drop(vehicle)
       for (const vehicle of vehicles) if (!made.has(vehicle)) connect(vehicle)
     },
+    /** Sends each spec set since the last tick: in place, or by making the vehicle again. */
+    flush() {
+      for (const [vehicle, rebuild] of tuned) {
+        const own = made.get(vehicle)
+        if (!own) continue
+        if (!rebuild) writeVehicleTune(writer, vehicle._id, own.body, vehicle)
+        else {
+          drop(vehicle)
+          connect(vehicle)
+        }
+      }
+      tuned.clear()
+    },
     receive: (records: TickRecords | null, steps: number) => receiveStates(live, records, steps),
     /** Draws every moving vehicle's wheels at `t` of their step (`along`), `waiting` while the
      *  page waits for the worker's next state; whether any is still on its way. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),
     clear() {
       for (const vehicle of [...made.keys()]) drop(vehicle)
+      tuned.clear()
     },
   }
 }

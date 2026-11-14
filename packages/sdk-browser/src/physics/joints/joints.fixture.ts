@@ -70,6 +70,7 @@ export async function jointRig(
       })
       joints.reconcile(wanted)
       vehicles.reconcile(driven)
+      vehicles.flush()
       for (let s = 0; s < steps; s++) {
         const count = jolt.step(writer.length ? writer.take() : null, 1 / 60)
         const words = jolt.poses(count)
