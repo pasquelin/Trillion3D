@@ -74,7 +74,9 @@ export interface VehicleWheelsSpec {
   wheelDamping: number
   /** Each tyre's friction along it by its slip ratio (0 rolling, 1 locked): 1 to 8 points
    *  `[slip, friction]`, slips from 0 rising, frictions 0 and up; the physics module's 1.2 at
-   *  0.06 and 1 from 0.2 by default. Refused on a tracked vehicle. */
+   *  0.06 and 1 from 0.2 by default. Below the slip of its highest friction the tyre grips up to
+   *  it — the module holds its wheel rolling —, past it it slides as the curve falls. Refused on a
+   *  tracked vehicle. */
   longitudinalGrip: VehicleCurve
   /** Each tyre's friction across it by its slip angle: 1 to 8 points `[angle, friction]`, angles
    *  in radians from 0 rising; the physics module's 1.2 at 3° and 1 from 20° by default. Refused
