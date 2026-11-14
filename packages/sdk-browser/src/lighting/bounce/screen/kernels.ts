@@ -28,12 +28,7 @@ import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
 import { spatialEntries, spatialFilterShader } from './spatialWgsl.ts'
 import { temporalEntries, temporalShader } from './temporalWgsl.ts'
-import {
-  YOUNG_BINDINGS,
-  YOUNG_COPY_BINDINGS,
-  youngCopyShader,
-  youngShader,
-} from './youngWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS, youngCopyShader, youngShader } from './youngWgsl.ts'
 import { traceSceneEntries, traceSceneShader } from './traceSceneWgsl.ts'
 import {
   traceTracedEntries,

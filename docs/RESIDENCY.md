@@ -7,13 +7,13 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 
 ## One cut rule per cluster
 
-| Mechanism | Where |
-| - | - |
-| Predicate drawing a cluster | `geometry/cut/rule.ts:drawsCluster` |
-| Residency by group, closed upward | `geometry/cut/readiness.ts` |
-| GPU kernel's copy, its CPU model | `geometry/dag/readiness.ts`, `geometry/dag/oracle/oracle.fixture.ts` |
-| Whole groups asked | `geometry/cut/groupClosure.ts` |
-| CPU cut, kernel's test oracle | `geometry/cut/take.fixture.ts`, `geometry/cut/held.fixture.ts` |
+| Mechanism                         | Where                                                                |
+| --------------------------------- | -------------------------------------------------------------------- |
+| Predicate drawing a cluster       | `geometry/cut/rule.ts:drawsCluster`                                  |
+| Residency by group, closed upward | `geometry/cut/readiness.ts`                                          |
+| GPU kernel's copy, its CPU model  | `geometry/dag/readiness.ts`, `geometry/dag/oracle/oracle.fixture.ts` |
+| Whole groups asked                | `geometry/cut/groupClosure.ts`                                       |
+| CPU cut, kernel's test oracle     | `geometry/cut/take.fixture.ts`, `geometry/cut/held.fixture.ts`       |
 
 - One predicate on one readiness; threshold is the host's. GPU cut is every view's
   (`geometry/dag/aside.ts`); CPU cut is the test reference. Views share cut tables and re-cut each
@@ -32,13 +32,13 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 
 ## The geometry pool
 
-| Mechanism | Where |
-| - | - |
-| Split of GPU and CPU totals | `memory/memoryBudget.ts`, `memory/pools.ts` |
-| Root cover | `frame/prepare/rootCover.ts`, `geometry/residency/coverHolders.ts` |
-| WebGPU slots; resize | `src/frame/io/memory.ts`, `pages/pool/resize.ts`, `src/frame/render/visibleTables.ts` |
-| World HLOD table, DAG, bundles, actors | `hlod/worldRoots.ts`, `hlod/worldBundles.ts`, `hlod/worldHlod.ts` |
-| LRU eviction | `geometry/residency/streamedPages.ts`, `geometry/residency/queue.ts` |
+| Mechanism                              | Where                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| Split of GPU and CPU totals            | `memory/memoryBudget.ts`, `memory/pools.ts`                                           |
+| Root cover                             | `frame/prepare/rootCover.ts`, `geometry/residency/coverHolders.ts`                    |
+| WebGPU slots; resize                   | `src/frame/io/memory.ts`, `pages/pool/resize.ts`, `src/frame/render/visibleTables.ts` |
+| World HLOD table, DAG, bundles, actors | `hlod/worldRoots.ts`, `hlod/worldBundles.ts`, `hlod/worldHlod.ts`                     |
+| LRU eviction                           | `geometry/residency/streamedPages.ts`, `geometry/residency/queue.ts`                  |
 
 - Unit: the STREAMING PAGE, a compiled page of 128 KiB resident, 256 clusters at most
   ([FORMAT.md](format/clustersjson.md#cluster-dag)); a run-time cut's page alone where the cache
@@ -81,18 +81,18 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 
 ### WebGPU: streaming and eviction
 
-| Mechanism | Where |
-| - | - |
-| Requests per view, GPU priorities | `dag/request/request.ts`, `gpu/core/selection.ts` |
-| Requests, dependencies | `geometry/residency/pageRequests.ts`, `requestedUnits.ts`, `requestReach.ts` |
-| Update: pages, victims, installs | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts` |
-| Pool-pressure quality | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts` |
-| Nine settings | `packages/sdk-core/src/contracts/streamingOptions.ts` |
-| Pacing installs | `geometry/integration/frameBudget.ts` (`createFrameGate`) |
-| Cluster records; visible list | `geometry/clusters/clusterResidency.ts`, `geometry/clusters/infoWrite.ts`,
-`geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
-| Root cover pins | `geometry/residency/pinUpdater.ts`, `pages/pool/eviction.ts` |
-| What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts` |
+| Mechanism                                                                 | Where                                                                                              |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Requests per view, GPU priorities                                         | `dag/request/request.ts`, `gpu/core/selection.ts`                                                  |
+| Requests, dependencies                                                    | `geometry/residency/pageRequests.ts`, `requestedUnits.ts`, `requestReach.ts`                       |
+| Update: pages, victims, installs                                          | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts`                                |
+| Pool-pressure quality                                                     | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts`                                     |
+| Nine settings                                                             | `packages/sdk-core/src/contracts/streamingOptions.ts`                                              |
+| Pacing installs                                                           | `geometry/integration/frameBudget.ts` (`createFrameGate`)                                          |
+| Cluster records; visible list                                             | `geometry/clusters/clusterResidency.ts`, `geometry/clusters/infoWrite.ts`,                         |
+| `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
+| Root cover pins                                                           | `geometry/residency/pinUpdater.ts`, `pages/pool/eviction.ts`                                       |
+| What the host keeps, by request rank                                      | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts` |
 
 - A view asks for a LEAF of the culling tree (clusters of one group; consecutive packed pages) in one
   three-word request: first page, page count, priority. Readout holds one request per leaf; its two
@@ -147,6 +147,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   const world = createWorld(canvas, { streamingNumRetries: 5 }) // pages and texture levels
   explorer.setStreaming('streamingNumRetries', -1) // without end, from the next failure
   ```
+
 - Simulated bandwidth: `streamingBandwidthLimit` in MB/s, negative (`-1`, default) = none. With one,
   each frame gives each page whose bytes are in `seconds · limit · 1 048 576` whole bytes (seconds
   since the previous frame), counted against the page's stored size, before install; a page with
@@ -158,6 +159,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   const world = createWorld(canvas, { streamingBandwidthLimit: 2 }) // 2 MB/s
   explorer.setStreaming('streamingBandwidthLimit', -1) // unlimited again, from the next update
   ```
+
 - `DEFAULT_PAGE_WORKERS` 128 reads; `DEFAULT_PAGE_TRANSFER_BYTES` 16 MiB (`session/engine/common.ts`).
 - A page made at run time (a mesh's cut, a merged cell, a voxel level's bundle) is no file: the
   worker answers a cut as views on the one buffer it was cut in, transferred, and the pages stay
@@ -203,14 +205,14 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 A partitioned scene ([FORMAT.md](format/prepared-scene-tables.md#world-partition)) is read as the
 camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 
-| Mechanism | Where |
-| - | - |
-| Reach and margin (`KEEP`) | `partition/reach.ts:placedReach`, `partition/reach.ts:keepRadius` |
-| Cell index walk, decode | `partition/cellIndex.ts`, `partition/cellDecode.ts` |
-| Rows sized, grown in place | `partition/sizing.ts`, `growth/growth.ts` |
-| Bundles HLOD cells hold | `partition/cellHolds.ts` |
-| HLOD cell wished, held, told | `hlod/hlodCells.ts`, `dag/worlds/worldFollow.ts` |
-| Instanced HLOD actor placements | `hlod/hlodRows.ts`, `partition/placements.ts:placeActor` |
+| Mechanism                       | Where                                                             |
+| ------------------------------- | ----------------------------------------------------------------- |
+| Reach and margin (`KEEP`)       | `partition/reach.ts:placedReach`, `partition/reach.ts:keepRadius` |
+| Cell index walk, decode         | `partition/cellIndex.ts`, `partition/cellDecode.ts`               |
+| Rows sized, grown in place      | `partition/sizing.ts`, `growth/growth.ts`                         |
+| Bundles HLOD cells hold         | `partition/cellHolds.ts`                                          |
+| HLOD cell wished, held, told    | `hlod/hlodCells.ts`, `dag/worlds/worldFollow.ts`                  |
+| Instanced HLOD actor placements | `hlod/hlodRows.ts`, `partition/placements.ts:placeActor`          |
 
 - Error target never shortens reach: a cell left unread would be missing, not coarser.
 - A cell's HLOD actor stays drawn until its replacement is ready (`dag/worlds/worldFollow.ts`).
@@ -269,17 +271,17 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 
 ## Virtual textures
 
-| Mechanism | Where |
-| - | - |
-| Tile geometry, layer size, pinned tail | `texture/tiles.ts` |
-| Image feedback | `materials/virtual/feedback.ts`, `materials/virtual/reduce.ts` |
-| Request priority, prefetch | `materials/virtual/requests.ts` |
-| Victim queue, exact LRU | `materials/virtual/evictSortWgsl.ts` |
-| Residency bias | `materials/virtual/residencyBias.ts` |
-| Streamer | `virtual/streamer/streamer.ts` |
-| Lanes and pools | `geometry/residency/memoryBudgets.ts` |
-| Pool growth | `frame/io/memory.ts` (`followTexturePressure`) |
-| `flush()` pose | `materials/virtual/converge.ts` |
+| Mechanism                              | Where                                                          |
+| -------------------------------------- | -------------------------------------------------------------- |
+| Tile geometry, layer size, pinned tail | `texture/tiles.ts`                                             |
+| Image feedback                         | `materials/virtual/feedback.ts`, `materials/virtual/reduce.ts` |
+| Request priority, prefetch             | `materials/virtual/requests.ts`                                |
+| Victim queue, exact LRU                | `materials/virtual/evictSortWgsl.ts`                           |
+| Residency bias                         | `materials/virtual/residencyBias.ts`                           |
+| Streamer                               | `virtual/streamer/streamer.ts`                                 |
+| Lanes and pools                        | `geometry/residency/memoryBudgets.ts`                          |
+| Pool growth                            | `frame/io/memory.ts` (`followTexturePressure`)                 |
+| `flush()` pose                         | `materials/virtual/converge.ts`                                |
 
 - Only layer count follows budget. Every texture's tail is resident from `prepare()`; a missing tile
   uses its finest resident ancestor.

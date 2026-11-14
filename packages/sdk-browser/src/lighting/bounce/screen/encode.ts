@@ -418,9 +418,14 @@ export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ScreenProb
  *  closure, over the list of the last image's young tiles (emptied after, before this image's temporal passes fill it again). */
 export function restoreSetAside(pass: GPUComputePassEncoder, run: ScreenProbeRun) {
   const { youngCopy } = run.kernels
-  const lists = [run.resources.young, ...(run.resources.closures?.sets ?? []).map((set) => set.young)]
+  const lists = [
+    run.resources.young,
+    ...(run.resources.closures?.sets ?? []).map((set) => set.young),
+  ]
   const groups = [run.groups.restore, ...run.groups.closures.map((closure) => closure.restore)]
-  lists.forEach((list, at) => dispatchOver(pass, youngCopy.pipelines.youngCopy, groups[at]!, list, 0))
+  lists.forEach((list, at) =>
+    dispatchOver(pass, youngCopy.pipelines.youngCopy, groups[at]!, list, 0),
+  )
 }
 
 /**

@@ -140,17 +140,17 @@ world.shadows = { shadowPrefilteredDistant: null } // back to the default: off
 pixels a screen-traced shadow (`lighting/shadows/firstPerson/selfShadow.ts`) after the suns' masks
 are projected. Four kernels:
 
-- *downsample*: per half-resolution pixel, keeps the first-person pixel of its four with the
+- _downsample_: per half-resolution pixel, keeps the first-person pixel of its four with the
   closest or farthest depth
   (`shadowFirstPersonSelfShadowDownsampleCheckerboardMode`: 0 closest, 1 farthest, 2 alternately);
-- *trace*: marches the depth pyramid toward the sun up to
+- _trace_: marches the depth pyramid toward the sun up to
   `shadowFirstPersonSelfShadowMaxTraceDistance` metres (1) in at most
   `shadowFirstPersonSelfShadowMaxHzbTraceIterations` steps (512); a hit less far behind a tile than
   `shadowFirstPersonSelfShadowRelativeDepthThickness` (0.2) of its depth counts; gives up when
   `shadowFirstPersonSelfShadowMinimumHzbTraceOccupancy` lanes or fewer still walk (0, never);
-- *blur*: 3 x 3, depth weights (`shadowFirstPersonSelfShadowBilateralFilterDepthThreshold`, 1),
+- _blur_: 3 x 3, depth weights (`shadowFirstPersonSelfShadowBilateralFilterDepthThreshold`, 1),
   contact hardening by the neighbours' mean distance to the hit;
-- *upsample*: four grid pixels around each first-person pixel; minimum of the sun's mask and the
+- _upsample_: four grid pixels around each first-person pixel; minimum of the sun's mask and the
   shadow.
 
 `shadowFirstPersonSelfShadowRawFullResolution` (false): every pixel, unfiltered.

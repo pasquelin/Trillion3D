@@ -199,7 +199,11 @@ export function ensureScreenProbeView(
  * bounced light meanwhile, the refusal said once
  * (`say`), and they are asked again at the next image: granted later, they come in with no cut of the history. Answers whether they are held.
  */
-export function admitYoungWords(view: ScreenProbeView, device: GPUDevice, say: (why: string) => void) {
+export function admitYoungWords(
+  view: ScreenProbeView,
+  device: GPUDevice,
+  say: (why: string) => void,
+) {
   if (view.young) return true
   const { width, height } = view.resources.geometry
   const { value, why } = ledgerAdmitted(device, {
@@ -211,7 +215,8 @@ export function admitYoungWords(view: ScreenProbeView, device: GPUDevice, say: (
     },
   })
   if (!value) {
-    if (!view.youngSaid) say(`${why}: the screen probes are drawn without their young history's filter`)
+    if (!view.youngSaid)
+      say(`${why}: the screen probes are drawn without their young history's filter`)
     view.youngSaid = true
     return false
   }

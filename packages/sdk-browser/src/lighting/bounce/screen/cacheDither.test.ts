@@ -16,14 +16,30 @@ test('a probe’s rays trace and read the radiance cache in the one level its nu
   // both, the probes took the finer level to its very edge, a line of light round the eye at each level's edge.
   const asked: { reach: number[]; read: number[] } = { reach: [], read: [] }
   const { spSceneRay } = shaderRun<{
-    spSceneRay: (probe: object, d: Vec3, missed: number, coord: number[], side: number, dither: number) => object
+    spSceneRay: (
+      probe: object,
+      d: Vec3,
+      missed: number,
+      coord: number[],
+      side: number,
+      dither: number,
+    ) => object
   }>(traceSceneShader(8, [4, 4], false, [], undefined, false), ['spSceneRay'], {
     sp: { motion: [0.005, 0, 0, 0.0001], scene: [0.05, 0.01] },
     SP_FLAG_SCENE_TRACES: 1,
     SP_FLAG_CACHE: 4,
     spFlag: (bit: number) => bit === 1 || bit === 4,
-    spLocalReachBiased: (_P: Vec3, bias: number, random: number) => (asked.reach.push(bias, random), 20),
-    spMarch: () => ({ lighting: [0, 0, 0], hit: false, distance: 0, point: [0, 0, 0], instance: 0xffffffff }),
+    spLocalReachBiased: (_P: Vec3, bias: number, random: number) => (
+      asked.reach.push(bias, random),
+      20
+    ),
+    spMarch: () => ({
+      lighting: [0, 0, 0],
+      hit: false,
+      distance: 0,
+      point: [0, 0, 0],
+      instance: 0xffffffff,
+    }),
     spCacheGatherFacing: (_P: Vec3, _N: Vec3, random: number) => void asked.read.push(random),
     spLeavingNormal: () => [0, 1, 0],
     spFarOf: () => ({ radiance: [1, 1, 1], distance: 12, stored: 12 }),
@@ -50,11 +66,23 @@ test('a probe’s number is its tile’s blue noise at the image, held under the
   assert.equal(spCacheDither(3), CACHE_DITHER_MOST, 'a mask of one held under the most')
   assert.deepEqual(seen, [[[3, 7], 13]], 'the tile of the probe, the frame of its rays')
   assert.match(program, /spRayCone\(ray\.atlas,t\),spCacheDither\(index\)\);/)
-  assert.match(program, /let far=spFarRay\(ray\.probe,direction,spRayCone\(ray\.atlas,t\),spCacheDither\(index\)\);/)
-  assert.match(traceMeshShader(8, [4, 4], false), /spLocalReachBiased\(probe\.P,0u,spCacheDither\(index\)\)/)
-  assert.match(traceTracedShader(8, [4, 4], false), /let reach=spLocalReachBiased\(probe\.P,0u,spCacheDither\(index\)\);/)
+  assert.match(
+    program,
+    /let far=spFarRay\(ray\.probe,direction,spRayCone\(ray\.atlas,t\),spCacheDither\(index\)\);/,
+  )
+  assert.match(
+    traceMeshShader(8, [4, 4], false),
+    /spLocalReachBiased\(probe\.P,0u,spCacheDither\(index\)\)/,
+  )
+  assert.match(
+    traceTracedShader(8, [4, 4], false),
+    /let reach=spLocalReachBiased\(probe\.P,0u,spCacheDither\(index\)\);/,
+  )
   const rays = raysShader(8, 8, [4, 4])
   assert.match(rays, /if\(cached\)\{spCacheGather\(under,lane,spCacheDither\(index\)\);\}/)
   assert.match(rays, /let cover=cacheCoverage\(probe\.P,spCacheDither\(index\)\);/)
-  assert.match(MARK_PROBES_SHADER, /markPoint\(record\.xyz\);\n markPointBiased\(record\.xyz,0\.99,0u\);/)
+  assert.match(
+    MARK_PROBES_SHADER,
+    /markPoint\(record\.xyz\);\n markPointBiased\(record\.xyz,0\.99,0u\);/,
+  )
 })
