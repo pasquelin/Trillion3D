@@ -417,6 +417,12 @@ function readMotion(rt: WebgpuPagesRuntime, temporal: Temporal | undefined): tem
   return true
 }
 
+/** Whether the pass writes the half-size image the scene's chain reads, beside the resolved
+ *  colour: nothing then draws it — unless the quality asks the chain's own pass for it, or the
+ *  motion blur, which draws after and writes its own, does (`temporalDownsampleQuality`). */
+const writesHalf = (rt: WebgpuPagesRuntime) =>
+  settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
+
 /**
  * Encodes this image's temporal pass and its display layers; returns the accumulated image
  * composition reads, `undefined` when none. Writes the uniform, advances the jitter, keeps the
@@ -453,10 +459,7 @@ export function encodeTaaPass(
   // The frames this image reads and writes in the history, which starts again with the analysis.
   const holds = state.hasHistory && !restart
   const slices = planFrame(state.ring, holds)
-  // The half-size image the scene's chain reads, written beside the resolved colour: nothing
-  // then draws it — unless the quality asks the chain's own pass for it, or the motion blur,
-  // which draws after and writes its own, does (`temporalDownsampleQuality`).
-  const half = settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
+  const half = writesHalf(rt)
   const execution = executionOf(rt, device),
     // A diagnostic view of the pass is stored to its own target, the frames written as the beauty
     // writes them (`viewOut`, `resolveWgsl.ts`).

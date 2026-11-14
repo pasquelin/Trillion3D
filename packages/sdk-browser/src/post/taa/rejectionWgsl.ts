@@ -243,11 +243,12 @@ const MOTION_SHOWN_FULL = 16
  *  move on screen (`nearerMoves`): a still image's vectors are none. */
 const NEARER_MOVES_PX = 1 / 64
 
-/** The thin geometry detection's history relaxation weight, which the
- *  shading rejection and the flicker measure (`flickerMeasureWgsl.ts`) read from a texture `thin`,
- *  the resurrection switch and the helpers the stages share. */
-const rejectionHelpersText =
-  () => `/** The thin geometry detection's history relaxation weight of texel \`c\`, in 127ths. */
+/** The thin geometry detection's relaxation weight of a texel (`relaxationOf`), and what holds a
+ *  quad's history where it moves or stands: a depth edge whose nearer surface moves
+ *  (`nearerMoves`), a quad that shows what the last image showed there (`standsStill`) under
+ *  layers that stand (`layersStandOver`). */
+const stillQuadsText = () =>
+  `/** The thin geometry detection's history relaxation weight of texel \`c\`, in 127ths. */
 fn relaxationOf(c:vec2i)->f32{return f32(measureByte(textureLoad(thin,c,0).r)>>${THIN_MASK_BITS.shift}u)/${THIN_MASK_BITS.most}.0;}
 /** Whether a texel of reprojection word \`word\`, whose history follows \`vector\`, lies at a depth
  *  edge whose nearer surface moves on screen — beside a nearer surface whose velocity it took
@@ -291,7 +292,11 @@ fn layersStandOver(q:vec2i)->bool{
  }
  return known;
 }
-override RESURRECTION:bool=false;
+`
+
+/** The resurrection switch, and the words of the analysis views of a texel (`analysisView`). */
+const analysisViewText = () =>
+  `override RESURRECTION:bool=false;
 /** The words of analysis view \`mode\` (\`FIRST_ANALYSIS_VIEW\`) of texel \`c\`, its reprojection word
  *  \`word\`, its flicker error and count, and its rejection's three stages; the motion's, in red how far
  *  the vector its history follows moves it (\`followedVector\`, the one the history update reads), in
@@ -311,6 +316,11 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
  }
  return vec3f(saturate(length(pixelVelocity(followedVector(quadClosest(c)).vector))/${MOTION_SHOWN_FULL}.0),select(0.0,1.0,isAnimated(word)),reprojectionEdge(word));
 }`
+
+/** The thin geometry detection's history relaxation weight, which the
+ *  shading rejection and the flicker measure (`flickerMeasureWgsl.ts`) read from a texture `thin`,
+ *  the resurrection switch and the helpers the stages share. */
+const rejectionHelpersText = () => stillQuadsText() + analysisViewText()
 
 /** What the rejection does where the layers over a texel drew a motion apart from the one its
  *  history follows (`followedVector`, `astray`), by the share of its light they add (`share`):

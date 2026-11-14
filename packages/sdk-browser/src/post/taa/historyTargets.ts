@@ -63,6 +63,38 @@ function makeHistoryFrames(device: GPUDevice, textures: GPUTexture[], shape: His
   return { frames, half }
 }
 
+/** What `allocateFrames` writes of the history's targets (`createTaaHistoryTargets`). */
+interface FrameFields {
+  shape: HistoryShape | undefined
+  frames: HistoryFrame[]
+  half: GPUTextureView | undefined
+  width: number
+  height: number
+  bytes: number
+  drop(): void
+}
+
+/** The frames of `shape` made into `targets`, their textures kept in `textures`, the former ones
+ *  dropped (`drop`). */
+function allocateFrames(
+  device: GPUDevice,
+  textures: GPUTexture[],
+  targets: FrameFields,
+  shape: HistoryShape,
+) {
+  targets.drop()
+  targets.shape = shape
+  const { frames, half } = makeHistoryFrames(device, textures, shape)
+  appendAll(targets.frames, frames)
+  targets.half = half
+  targets.width = shape.width
+  targets.height = shape.height
+  targets.bytes = textures.length
+    ? shape.width * shape.height * historyBytesPerPixel(shape) +
+      halfImageBytes(shape.displayWidth, shape.displayHeight, shape.formats.color)
+    : 0
+}
+
 /** The temporal pass's history frames (`historyFrames.ts`) at the history's size, each a colour and
  *  its validity, and the half-size image of the display's the update or the resolve writes beside
  *  the colour: none until `allocate`. The image a diagnostic view shows (`view`) is made beside
@@ -116,19 +148,9 @@ export function createTaaHistoryTargets(device: GPUDevice) {
     },
     /** The bytes the view's target made since last asked: what the frame's target bytes add. */
     uncounted: () => -counted + (counted = shownBytes),
-    /** Makes the frames of `shape`, the former ones dropped (`drop`). */
+    /** Makes the frames of `shape`, the former ones dropped (`allocateFrames`). */
     allocate(shape: HistoryShape) {
-      targets.drop()
-      targets.shape = shape
-      const { frames, half } = makeHistoryFrames(device, textures, shape)
-      appendAll(targets.frames, frames)
-      targets.half = half
-      targets.width = shape.width
-      targets.height = shape.height
-      targets.bytes = textures.length
-        ? shape.width * shape.height * historyBytesPerPixel(shape) +
-          halfImageBytes(shape.displayWidth, shape.displayHeight, shape.formats.color)
-        : 0
+      allocateFrames(device, textures, targets, shape)
     },
   }
   return targets

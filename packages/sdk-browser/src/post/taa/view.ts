@@ -278,6 +278,32 @@ function writeShadingGrid(
   packed[T.shadingStep + 3] = gridSideOf(render[1], step)
 }
 
+/** The frame's jitter, its noise and its stochastic slot, then the shading history's draw index. */
+function writeJitter(state: TaaFrameState) {
+  packed[T.jitter] = state.jitter[0]
+  packed[T.jitter + 1] = state.jitter[1]
+  packed[T.jitter + 2] = state.noise
+  packed[T.jitter + 3] = stochasticSlot(state)
+  packedWords[T.draws] = state.guideDraw
+}
+
+/** The rates: the flicker rates for a frame `frameIntervalMs` long, whether the shading rejection
+ *  is responsive and the thin geometry kept from flickering, and the blend factor a whole shading
+ *  history takes the image at (`temporalHistorySampleCount`) on the `render` grid of `display`. */
+function writeRates(
+  render: readonly number[],
+  display: readonly number[],
+  frameIntervalMs: number | null,
+  settings: TemporalValues,
+) {
+  packed[T.rates] = flickerParallaxInverse(render[0], frameIntervalMs, settings)
+  packed[T.rates + 2] = settings.temporalShadingRejectionMode === 'responsive' ? 1 : 0
+  packed[T.rates + 3] = settings.temporalThinGeometryAntiFlickering ? 1 : 0
+  // The blend factor of a render pixel's history holding the image's samples, at this render scale.
+  packed[T.rates + 1] =
+    1 / (1 + settings.temporalHistorySampleCount / (render[0] / display[0]) ** 2)
+}
+
 /** What the level runs: the flicker measure, the anti-aliaser's iterations, the far neighbour's
  *  move, and the thin geometry detection. */
 function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: TemporalValues) {
@@ -338,23 +364,14 @@ export function writeTaaView(
   packed[T.params + 2] = moved ? 1 : 0
   packed[T.params + 3] = output
   writeGrid(packed, T.render, render)
-  packed[T.jitter] = state.jitter[0]
-  packed[T.jitter + 1] = state.jitter[1]
-  packed[T.jitter + 2] = state.noise
-  packed[T.jitter + 3] = stochasticSlot(state)
-  packedWords[T.draws] = state.guideDraw
+  writeJitter(state)
   packed.set(cam.eye, T.eye)
   packed[T.eye + 3] = deformed ? 1 : 0
   packDoubles(packedWords, T.exactEye, cam.eye, 0, 3)
   const settings = history?.settings ?? TEMPORAL_DEFAULTS
   writePreExposure(state, preExposureRatio, frameIntervalMs, settings)
   writeParallax(state, cam)
-  packed[T.rates] = flickerParallaxInverse(render[0], frameIntervalMs, settings)
-  packed[T.rates + 2] = settings.temporalShadingRejectionMode === 'responsive' ? 1 : 0
-  packed[T.rates + 3] = settings.temporalThinGeometryAntiFlickering ? 1 : 0
-  // The blend factor of a render pixel's history holding the image's samples, at this render scale.
-  packed[T.rates + 1] =
-    1 / (1 + settings.temporalHistorySampleCount / (render[0] / display[0]) ** 2)
+  writeRates(render, display, frameIntervalMs, settings)
   writeThin(knobs, settings)
   writeDepthTerms(packed, cam.projection, cam.perspective !== 0, render[0])
   writeGrid(packed, T.prevRender, state.previousRender[0] > 0 ? state.previousRender : render)
