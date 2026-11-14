@@ -440,8 +440,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   the hold springs each part toward the clip's frame in the world (3 Hz, critically damped, its
   motion followed, its weight carried by its share). Each part keeps its own mass, a parent's
   inertia raised to its children's (`stiffen`); its joints hold by the solver's steps
-  (`muscle.velocitySteps`, `positionSteps`). The module's per-step controller (`RagdollController`, `ragdoll.h`)
-  reads the parts and writes motor targets and strengths: the reflexes are controllers of their own.
+  (`muscle.velocitySteps`, `positionSteps`). The module's per-step controller
+  (`RagdollController`, `ragdoll.h`) reads the parts and writes motor targets and strengths: the
+  reflexes are controllers of their own.
 - **Reflexes** (`ragdollReflexes.h`, each control law written there; behaviours Unreal
   lacks). The module's controller of the rig runs them each step, before the bodies move,
   deterministic and allocating nothing; all at 0, the pose follower runs alone, bit for bit and at

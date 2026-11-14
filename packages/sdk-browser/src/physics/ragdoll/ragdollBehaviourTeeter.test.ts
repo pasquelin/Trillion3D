@@ -25,7 +25,7 @@ import { at, n, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { edgeBody, edgeStepsOff, edgeWindow, heldShove } from './ragdollEdgeWindow.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { ledge, motionOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
-import { evenedMasses } from './ragdollMeasures.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { massCentre, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
@@ -68,7 +68,7 @@ async function atEdge(
   const calves = [-1, 1].map((side) => ragdoll.part('calf', side as -1 | 1).index)
   const hands = [-1, 1].map((side) => ragdoll.part('lowerArm', side as -1 | 1).index)
   const trunk = (['pelvis', 'chest'] as const).map((role) => ragdoll.part(role).index)
-  const masses = evenedMasses(ragdoll.asset),
+  const masses = partMasses(ragdoll.asset),
     down = solesHeight(ragdoll) + 0.02,
     impulse = push(ragdoll)
   let [past, fastest, bent, leant] = [-Infinity, 0, 0, NaN]

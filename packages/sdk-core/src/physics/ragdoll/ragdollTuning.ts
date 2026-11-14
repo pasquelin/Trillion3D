@@ -616,6 +616,14 @@ export const RAGDOLL_TUNING = {
     /** The friction a joint with no motor turns against, a share of that same load: a plain
      *  ragdoll's limbs come to rest rather than swinging on. */
     friction: ratio(0.02, 0, 1),
+    /** How many times each step the solver works its joints' and its parts' contacts' speeds — 0
+     *  the world's own, 10 —: its parts keep their own masses, a hand of 0.4 kg on an arm hung
+     *  from a chest of 12, and its joints hold them together by this — fewer gives under a hard
+     *  blow or a hang, more costs each step. */
+    velocitySteps: count(20, 0, 64),
+    /** How many times each step the solver puts its joints' and contacts' places right — 0 the
+     *  world's own, 2 —: what keeps a part on its joint under a load its own mass is small for. */
+    positionSteps: count(4, 0, 32),
   },
   /** `reflexes.balance`: the step that catches it. */
   step: {

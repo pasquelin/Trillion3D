@@ -7,7 +7,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf as partCentre, lowestOf, tipOf } from './ragdollBehaviour.fixture.ts'
-import { evenedMasses } from './ragdollMeasures.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import type { Ragdoll, RagdollReflexes } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -27,14 +27,14 @@ export const NO_REFLEXES: RagdollReflexes = {
 type World = Awaited<ReturnType<typeof ragdollWorld>>
 
 /** Each part's mass as the module runs it: the runtime's own (`ragdollMeasures.ts`). */
-export { evenedMasses }
+export { partMasses }
 
 /** `ragdoll`'s centre of mass now: its parts' capsule centres, weighed by `masses` — by default
- *  their masses as the module runs them (`evenedMasses`), its velocity times its mass then the
+ *  their masses as the module runs them (`partMasses`), its velocity times its mass then the
  *  body's momentum. */
 export function massCentre(
   ragdoll: Ragdoll,
-  masses: readonly number[] = evenedMasses(ragdoll.asset),
+  masses: readonly number[] = partMasses(ragdoll.asset),
 ) {
   const sum = new Vector3()
   let mass = 0
@@ -109,8 +109,8 @@ export async function standing(
 }
 
 /** Asserts that the humanoid placed in `world`, animated two frames then active, stands as it was
- *  animated, every part within 2 cm; that a punch at its left elbow — 20 N·s on a forearm whose
- *  chain the module evened to a few kilograms — moves the forearm and turns its bone with it; and
+ *  animated, every part within 2 cm; that a punch at its left elbow — 20 N·s on a forearm of
+ *  1.5 kg, its own — moves the forearm and turns its bone with it; and
  *  that it comes back to its animated pose. Returns the forearm and the part the punch struck. */
 export function holdsAndRecovers(world: World, placed: { ragdoll: Ragdoll; model: LoadedModel }) {
   const { ragdoll, model } = placed

@@ -1,6 +1,6 @@
 /**
  * The standing body as its module reads it (`ragdollReflexes.h` law 1): its centre of mass from
- * its parts' masses as Jolt runs them (`evenedMasses`), its velocity and its capture point from
+ * its parts' own masses, as Jolt runs them (`partMasses`), its velocity and its capture point from
  * it, and its soles' steps: when one leaves the ground and when it comes back down; and the
  * humanoid staged in the scene a row of the catalogue is shown in by the engine's own staging
  * (`staged`, `stageBehaviour`), and that showing frame by frame (`seen`).
@@ -34,7 +34,7 @@ import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
 import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
 import { quadruped } from './ragdollCreature.fixture.ts'
-import { evenedMasses } from './ragdollMeasures.ts'
+import { partMasses } from './ragdollMeasures.ts'
 import { heard, massCentre } from './ragdollReflexes.fixture.ts'
 import { stageBehaviour } from './ragdollStage.ts'
 import type { Ragdoll, RagdollPerformParams, RagdollStageWorld } from './ragdollTypes.ts'
@@ -44,12 +44,12 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
 const LEAST_HEIGHT = 0.05
 
 /**
- * Follows `ragdoll`'s centre of mass as its module weighs it (`evenedMasses`): `read()` after each
+ * Follows `ragdoll`'s centre of mass as its module weighs it (`partMasses`): `read()` after each
  * frame takes the centre and its velocity over that frame; `capture(ground)` is the capture point
  * across up, ξ = c + v / ω with ω = √(G / h), h the centre's height over `ground`.
  */
 export function motionOf(ragdoll: Ragdoll) {
-  const masses = evenedMasses(ragdoll.asset)
+  const masses = partMasses(ragdoll.asset)
   const centre = massCentre(ragdoll, masses),
     velocity = new Vector3()
   return {
