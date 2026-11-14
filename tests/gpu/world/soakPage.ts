@@ -24,7 +24,8 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { gcOf } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
+import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
+import { collectedHeapBytes } from '../../kit/device/objectHeap.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
@@ -50,10 +51,10 @@ const SIZES = [
   [480, 360],
 ] as const
 /** The resizes read, one box to the other and back, after one that warms both. */
-const RESIZES = 10
+const RESIZES = 20
 const FRAMES_PER_SIZE = 30
 /** The times the page is hidden and shown, read, after one that warms the reopening. */
-const HIDES = 5
+const HIDES = 10
 const SHOWN_FRAMES = 60
 /** Past the page's hidden delay, the time the session's release takes to land. */
 const RELEASE_GRACE_MS = 1000
@@ -78,18 +79,23 @@ type Soaked = {
 }
 
 /** What a phase's start or end reads: the session ledger's bytes and allocations, the device's
- *  live resources by kind and by label, the heap in use after a collection, the retire list. */
+ *  live resources by kind and by label, the destroyed ones something still reaches once the
+ *  collector ran (`countLive().reached`), the heap in use after a collection — its objects,
+ *  compiled code left out, and in all (`heapBytes`) —, the retire list. */
 export type Reading = {
   bytes: number
   allocations: number
   kinds: Record<string, number>
   labels: Record<string, number>
+  reached: Record<string, number>
+  objects: number
   heap: number
   backlog: ReturnType<typeof retireBacklog>
 }
-/** A phase read at its start and its end, with the heap's noise at its start and the heap,
+/** A phase read at its start and its end, with the objects' noise at its start and the heap,
  *  collected, after each of its cycles. */
-export type Phase = { name: string; noise: number; cycles: number[]; start: Reading; end: Reading }
+type Cycle = Awaited<ReturnType<typeof collectedHeapBytes>>
+export type Phase = { name: string; noise: number; cycles: Cycle[]; start: Reading; end: Reading }
 /** What the page reads: the phases, the 95th percentile of the play's first and last turns'
  *  frame times (ms), the live resources while each hide held the page hidden, the canvas widths
  *  the resizes reached, and the mutant run. */
@@ -146,27 +152,21 @@ async function frameAt(soaked: Soaked, at: number, play = false) {
   return performance.now() - start
 }
 
-/** The heap in use once the collector ran, four turns of the event loop apart. */
-async function collectedHeap() {
-  const gc = gcOf()
-  for (let turn = 0; turn < 4; turn++) {
-    await new Promise((done) => setTimeout(done, 30))
-    gc()
-  }
-  return process.memoryUsage().heapUsed
-}
-
-/** What the world holds now, read once it rested and the device's queue drained. */
+/** What the world holds now, read once it rested and the device's queue drained: the destroyed
+ *  resources the collector let go are dropped from the count's watch (`reachable`) before the heap
+ *  is read, so the proof's own instrument keeps none of them. */
 async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
   await new Promise((done) => setTimeout(done, REST_MS))
   await counter.settled()
+  await collectUntil(() => counter.reachable() === 0)
   const ledger = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot()
   return {
     bytes: ledger?.bytes ?? 0,
     allocations: ledger?.live ?? 0,
     kinds: counter.kinds(),
     labels: counter.labels(),
-    heap: await collectedHeap(),
+    reached: counter.reached(),
+    ...(await collectedHeapBytes()),
     backlog: retireBacklog(device),
   }
 }
@@ -187,13 +187,14 @@ type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean 
  *  collected and read after each, then read again. */
 async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
   const start = await reading(soaked)
-  const heaps = [start.heap]
-  while (heaps.length < NOISE_READS) heaps.push(await collectedHeap())
+  const heaps = [start.objects]
+  while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).objects)
   if (run.snapshots) snapshot(name, 'start')
-  const cycles: number[] = []
+  const cycles: Cycle[] = []
   for (let at = 0; at < run.cycles; at++) {
     await run.cycle()
-    cycles.push(await collectedHeap())
+    await collectUntil(() => soaked.counter.reachable() === 0)
+    cycles.push(await collectedHeapBytes())
   }
   const end = await reading(soaked)
   if (run.snapshots) snapshot(name, 'end')

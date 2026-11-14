@@ -19,9 +19,10 @@ import {
 } from '../../kit/device/enginePageProof.ts'
 import { CYCLES, SETTLED_CYCLE, type Disposals } from './disposePage.ts'
 
-/** The heap the cycles after `SETTLED_CYCLE` may leave over it: four times the spread of the heap
- *  read back to back, collected, at its end — a move of that size is the collector's, not the
- *  code's —, and no less than 128 KB for reads that did not move: under the 170 KB a disposed world
+/** The heap's objects the cycles after `SETTLED_CYCLE` may leave over it, compiled code left out
+ *  (`heapBytes`: the JIT tiering a function up grows the heap with no object kept): four times the
+ *  spread of the objects read back to back, collected, at its end — a move of that size is the
+ *  collector's, not the code's —, and no less than 128 KB for reads that did not move: under the 170 KB a disposed world
  *  something kept holds, so one world kept over the cycles after is caught. */
 const NOISE_TIMES = 4
 const HEAP_FLOOR = 128 << 10
@@ -41,8 +42,10 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   console.log(
     JSON.stringify({
       bytes: rounds.map((round) => round.bytes),
-      ...{ noise: result.noise, bound, heap: ends.map((round) => round.heap) },
-      grown: ends.map((round) => round.heap - settled.heap),
+      ...{ noise: result.noise, bound, objects: ends.map((round) => round.objects) },
+      grown: ends.map((round) => round.objects - settled.objects),
+      heap: ends.map((round) => round.heap),
+      grownHeap: ends.map((round) => round.heap - settled.heap),
       rss: ends.map((round) => round.rss),
       gpu: ends.map((round) => round.gpu),
     }),
@@ -57,9 +60,9 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   // The heap after the collector, from the second cycle on: the first compiles the code the worlds
   // run; the proof keeps no log that grows (`disposePage.ts`), so what grows after is held by the
   // engine, cycle after cycle.
-  const grown = ends.at(-1)!.heap - settled.heap
+  const grown = ends.at(-1)!.objects - settled.objects
   assert.ok(
     grown <= bound,
-    `the heap grew ${grown} bytes over the cycles after the second, past ${bound}: ${ends.map((round) => round.heap)}`,
+    `the heap's objects grew ${grown} bytes after the second cycle, past ${bound}: ${ends.map((round) => round.objects)}`,
   )
 })
