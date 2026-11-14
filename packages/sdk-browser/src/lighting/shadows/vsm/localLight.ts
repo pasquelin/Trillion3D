@@ -165,16 +165,13 @@ const worldToLight = pose.subarray(0, 16),
   preShadow = pose.subarray(16, 19),
   shape: VsmLocalShape = pose.subarray(19)
 
-/** The light's rotation and its maps' projection into the scratch, and the outer cone of a spot's
- *  map (0 for the cube of a point light or a rectangle). */
+/** The light's rotation and its maps' projection into the scratch: a spot's one map as wide as its
+ *  outer cone, the cube of a point light or a rectangle. */
 function localProjection(light: VsmLocalLightInput) {
   localWorldToLight(worldToLight, direction, light)
-  if (light.kind !== 'spot') {
-    cubeFaceProjection(viewToClip, light.range)
-    return 0
-  }
-  spotMapProjection(spotView, viewToClip, worldToLight, direction, light.range, light.outerCone)
-  return light.outerCone
+  if (light.kind !== 'spot') cubeFaceProjection(viewToClip, light.range)
+  else
+    spotMapProjection(spotView, viewToClip, worldToLight, direction, light.range, light.outerCone)
 }
 
 /** The flags of a local light's maps: uncached, covered, its last mip's page marked unless the view
@@ -229,11 +226,12 @@ function writeMapRecords(entry: VsmLightCache, light: VsmLocalLightInput, fields
   }
 }
 
-/** The light's shape words: its kind, range, cones and source. */
-function writeLocalShape(light: VsmLocalLightInput, radius: number, outerCone: number) {
+/** The light's shape words: its kind, range, cones (none but a spot's) and source, read off the
+ *  light here — a double a call the optimiser leaves in place is handed is boxed. */
+function writeLocalShape(light: VsmLocalLightInput) {
   shape[LOCAL_SHAPE_AT.type] = light.kind === 'spot' ? 1 : 0
-  shape[LOCAL_SHAPE_AT.range] = radius
-  shape[LOCAL_SHAPE_AT.outerCone] = outerCone
+  shape[LOCAL_SHAPE_AT.range] = light.range
+  shape[LOCAL_SHAPE_AT.outerCone] = light.kind === 'spot' ? light.outerCone : 0
   shape[LOCAL_SHAPE_AT.innerCone] = light.kind === 'spot' ? (light.innerCone ?? 0) : 0
   shape[LOCAL_SHAPE_AT.sourceRadius] = light.sourceRadius ?? 0
   shape[LOCAL_SHAPE_AT.softSourceRadius] = light.softSourceRadius ?? 0
@@ -258,11 +256,11 @@ export function addVsmLocalLightShadow(
   const radius = light.range
   const origin = light.position
   for (let k = 0; k < 3; k++) preShadow[k] = -origin[k]
-  const outerCone = localProjection(light)
+  localProjection(light)
   const numMaps = vsmMapsOf(light.kind)
   const cacheEntry = cache.lightEntryFor(light.id, numMaps)
 
-  writeLocalShape(light, radius, outerCone)
+  writeLocalShape(light)
   // The light's bias: the view's, coarser while the light moves (`vsmMobilityAt`), its own added.
   const { shadows } = maps
   const frame = maps.frame
