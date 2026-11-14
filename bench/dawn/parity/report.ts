@@ -78,7 +78,12 @@ export type CellReport = {
   description: string
   timing: {
     ours: CellTiming | null
+    /** The reference's fastest quality level on this cell, the one ours is judged against. */
     reference: CellTiming | null
+    /** Its level (`sg3` Epic, `sg4` Cinematic; empty where a run named none). */
+    referenceQuality: string | null
+    /** Every level the reference was timed at on this cell: its mean GPU time, ms. */
+    referenceLevels: Record<string, number>
     mean: Judged
     p95: Judged
   }
@@ -89,11 +94,21 @@ export type CellReport = {
   >
 }
 
-/** The timing of a cell judged. */
-export function judgeTiming(ours: CellTiming | null, reference: CellTiming | null) {
+/** The timing of a cell judged: ours against the reference at its FASTEST quality level timed on the
+ *  cell (the lower mean GPU time of its levels, `levels` by name: Epic and Cinematic), its p95 that
+ *  same level's. */
+export function judgeTiming(ours: CellTiming | null, levels: Record<string, CellTiming>) {
+  const timed = Object.entries(levels).filter(([, t]) => t.gpuMs)
+  const fastest = timed.reduce<[string, CellTiming] | null>(
+    (best, entry) => (!best || entry[1].gpuMs!.mean < best[1].gpuMs!.mean ? entry : best),
+    null,
+  )
+  const reference = fastest?.[1] ?? null
   return {
     ours,
     reference,
+    referenceQuality: fastest?.[0] ?? null,
+    referenceLevels: Object.fromEntries(timed.map(([level, t]) => [level, t.gpuMs!.mean])),
     mean: judgeLower(ours?.gpuMs?.mean, reference?.gpuMs?.mean, TOLERANCES.frameMs),
     p95: judgeLower(ours?.gpuMs?.p95, reference?.gpuMs?.p95, TOLERANCES.frameMs),
   }
@@ -152,8 +167,11 @@ export function reportMarkdown(cells: readonly CellReport[]) {
   for (const c of cells) {
     lines.push('', `## ${c.name} (tier ${c.tier}, group ${c.group})`, '', c.description, '')
     const [o, r] = [c.timing.ours?.families ?? {}, c.timing.reference?.families ?? {}]
+    const levels = Object.entries(c.timing.referenceLevels)
+      .map(([level, mean]) => `${level || 'unnamed'} ${mean.toFixed(2)}`)
+      .join(', ')
     lines.push(
-      `- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}`,
+      `- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}; against the reference's fastest level, ${c.timing.referenceQuality || 'unnamed'} (its levels, ms mean: ${levels || 'none'})`,
     )
     lines.push(
       `- families, ms ours / ref: ${FAMILIES.map((f) => `${f} ${(o[f] ?? 0).toFixed(2)} / ${(r[f] ?? 0).toFixed(2)}`).join(', ')}`,

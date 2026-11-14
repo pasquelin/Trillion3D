@@ -3,7 +3,24 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
-import { familyCosts, familyOf, oursTiming, referenceTiming } from './timing.ts'
+import {
+  familyCosts,
+  familyOf,
+  levelOfFile,
+  oursTiming,
+  referenceTiming,
+  timingFile,
+  timingLevel,
+} from './timing.ts'
+
+test('a reference timing is kept a file a quality level, read back by its group and level only', () => {
+  assert.deepEqual([timingLevel(3), timingLevel(4), timingLevel(undefined)], ['sg3', 'sg4', ''])
+  assert.deepEqual([timingFile('t1a', 'sg3'), timingFile('t1a', '')], ['t1a-sg3.json', 't1a.json'])
+  assert.equal(levelOfFile('t1a', 't1a-sg4.json'), 'sg4')
+  assert.equal(levelOfFile('t1a', 't1a.json'), '')
+  assert.equal(levelOfFile('t1a', 't1ab.json'), null, 'another group')
+  assert.equal(levelOfFile('t1a', 't1a-sg4.json.tmp'), null)
+})
 
 const made: string[] = []
 afterEach(() => {
