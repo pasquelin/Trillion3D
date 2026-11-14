@@ -79,11 +79,9 @@ const headOf = (hz: number, cost: number, { mean, sway }: Lead, variant: Variant
 const said = (failures: readonly string[]) =>
   failures.length ? [`engine said ${failures.join(' ')}`] : []
 
-/** Rule (g): every refresh a new image, at the unpaced loop's delay where it keeps one — every image
- *  shown at it: one it leaves unseen ended past it, its delay the later one. */
+/** Rule (g): every refresh a new image, at the unpaced loop's delay where it keeps one. */
 function paysNothing(j: Judged, unpacedRun: Judged, hz: number) {
-  const kept = unpacedRun.delays.size === 1 && unpacedRun.skipped === 0,
-    delay = !kept || keysOf(unpacedRun.delays) === keysOf(j.delays)
+  const delay = unpacedRun.delays.size !== 1 || keysOf(unpacedRun.delays) === keysOf(j.delays)
   return j.rate >= ALL * hz && keysOf(j.intervals) === '1' && delay
 }
 
