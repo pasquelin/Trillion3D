@@ -106,7 +106,7 @@ function readImage(run: GlassRun, head: string, now: CpuSide, last: CpuSide | nu
     if (error) lines.push(`${head}: the read's error: ${error}`)
     if (words)
       SURFACES.forEach((name, k) =>
-        lines.push(...surfaceLines(name, glassOf(words, k * SURFACE_WORDS), run.apart)),
+        lines.push(...surfaceLines(name, glassOf(words, k * SURFACE_WORDS), run.apart, missing)),
       )
     console.error(lines.join('\n'))
   }
