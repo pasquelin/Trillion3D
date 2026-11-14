@@ -13,8 +13,9 @@ import { vsmShadowMatrices } from './projection/projectionData.ts'
 import {
   VSM_DEFAULT_MAPS,
   vsmLightPose,
-  vsmMobilityAt,
-  vsmLocalBias,
+  writeLocalBias,
+  writeMobility,
+  type VsmBiasTerms,
   type VsmMapSettings,
 } from './mapSettings.ts'
 import { vsmMapsOf } from './mapViews.ts'
@@ -49,7 +50,7 @@ interface VsmLocalLightCommon {
    *  The maps are cut by neither, and a change of either remakes the light's entry all the same. */
   softSourceRadius?: number
   sourceLength?: number
-  /** Whether the light is `movable`: only a movable light takes the moving bias (`vsmMobilityAt`);
+  /** Whether the light is `movable`: only a movable light takes the moving bias (`writeMobility`);
    *  a static or stationary light never moves, so its maps rest at the still bias from its first frame. */
   movable?: boolean
 }
@@ -193,8 +194,9 @@ interface MapFields {
   finestMip: number
 }
 
-/** The fields of the light being set up, rewritten by each. */
-const mapFields: MapFields = { radius: 0, levelBias: 0, flags: 0, finestMip: 0 }
+/** The fields of the light being set up, rewritten by each, and its bias's terms. */
+const mapFields: MapFields = { radius: 0, levelBias: 0, flags: 0, finestMip: 0 },
+  localBias: VsmBiasTerms = { mobility: 0, screen: 0, bias: 0 }
 
 /** Each map's record of a light: its projection matrices, rewritten only when something
  *  invalidated the light, then the fields of the light, its source's size the one its shape words
@@ -261,17 +263,17 @@ export function addVsmLocalLightShadow(
   const cacheEntry = cache.lightEntryFor(light.id, numMaps)
 
   writeLocalShape(light)
-  // The light's bias: the view's, coarser while the light moves (`vsmMobilityAt`), its own added.
+  // The light's bias: the view's, coarser while the light moves (`writeMobility`), its own added.
   const { shadows } = maps
   const frame = maps.frame
   // Moving: the light's pose or shape changed since it was last asked, as an updated light is
   // marked moving, whether or not its cache entry stood in between. The same ask says whether the
   // entry's pages are stale.
   const move = vsmLightPose(cache.lightMoves, light.id, pose, frame)
-  const mobility = light.movable
-    ? vsmMobilityAt(move, frame, shadows.shadowLightActiveFrameCount)
-    : 0
-  mapFields.levelBias = vsmLocalBias(shadows, mobility, VSM_LIGHT_SHADOW.levelBias)
+  if (light.movable) writeMobility(localBias, move, frame, shadows.shadowLightActiveFrameCount)
+  else localBias.mobility = 0
+  writeLocalBias(localBias, shadows, VSM_LIGHT_SHADOW.levelBias)
+  mapFields.levelBias = localBias.bias
   const needed = finestMipNeeded(views, origin, cache, shadows.shadowMarkPixelPagesMipModeLocal)
   const distant = vsmDistantOf(shadows.shadowDistantLightMode, needed)
   const finestMip = distant ? VSM_MIPS - 1 : needed
