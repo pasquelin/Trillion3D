@@ -207,6 +207,11 @@ export type ClusterRoot<T> = {
   /** True on a generation a class move replaced (`placement/append/classMoveSettle.ts`): parked
    *  for good, whatever its row says, read by no row's follow, cloned for no new row. */
   retired?: boolean
+  /** True once let go for good — its source left the session, or a class move left its generation
+   *  where no move back can take it again (`placement/append/classMoveParked.ts`, `letGoForGood`):
+   *  never drawn again, its records out of the catalogue. Its rank stays until the next cut made
+   *  beside the running one, which packs the roots without it (`placement/ranks/compactSession.ts`). */
+  left?: true
   /** Its mark, absent when 0: its surface's sprite bits (`spriteMark`), set at collection, and its
    *  casting bits (`castingMark.ts`) while its mesh or row casts no shadow or casts far ones
    *  (`followPlacementRows`, `followHostVisibility`). */

@@ -184,4 +184,8 @@ test('the last blended source let go leaves the transparent pass: its items draw
   releaseWebgpuPlacements(rt, source)
   assert.equal(drawnBlendItems(rt.blendState), 0, 'let go for good: the pass prepares nothing')
   assert.ok(rt.layout.selectionRoots[0].retired, 'its root parked for good')
+  assert.ok(
+    rt.layout.selectionRoots[0].left && rt.blendState.blendGpu[0].left,
+    'its root and item let go',
+  )
 })

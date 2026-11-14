@@ -131,6 +131,10 @@ test('a source whose primitive another draws lets its records go and leaves the 
     assert.ok(setup.coverUrls.has(page.url) && setup.sourceBytes.has(page.url), 'still pooled')
     assert.deepEqual(forgotten, [], 'nothing out of the catalogue')
     assert.ok(page.left && !shared.left, 'the old records alone leave')
+    assert.ok(
+      root.left && !rt.layout.selectionRoots.at(-1)!.left,
+      'its root let go for good, the one drawn not',
+    )
     const surfaces = [...census.surfaces]
     assert.ok(!surfaces.includes(worn) && surfaces.includes(shared.material))
     assert.ok(
