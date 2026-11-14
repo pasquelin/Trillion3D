@@ -46,8 +46,8 @@ const wordsAt = (x: number, y: number) => [
 ]
 
 /** A texture of the image, its texels `fill(x, y)`: a load held to the image and a store. */
-function image(fill: (x: number, y: number) => Texel | number) {
-  const texels = Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
+function image<T extends Texel | number>(fill: (x: number, y: number) => T) {
+  const texels: T[] = Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
     fill(i % WIDTH, Math.floor(i / WIDTH)),
   )
   const at = ([x, y]: number[]) =>
@@ -56,7 +56,7 @@ function image(fill: (x: number, y: number) => Texel | number) {
     texels,
     size: [WIDTH, HEIGHT],
     load: (p: number[]) => at(p),
-    store: (p: number[], value: Texel) => void (texels[p[1] * WIDTH + p[0]] = [...value]),
+    store: (p: number[], value: Texel) => void (texels[p[1] * WIDTH + p[0]] = [...value] as T),
   }
 }
 

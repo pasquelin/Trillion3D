@@ -20,6 +20,7 @@ import {
 } from '../../../packages/sdk-browser/src/post/taa/bindingsWgsl.ts'
 import { namedEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { taaResolveShader } from '../../../packages/sdk-browser/src/post/taa/resolveWgsl.ts'
+import { SCENE_TEXEL_WORDS } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
 import { writeTaaView } from '../../../packages/sdk-browser/src/post/taa/view.ts'
 import { createTaaFrameState } from '../../../packages/sdk-browser/src/post/taa/frameState.ts'
 import {
@@ -120,8 +121,10 @@ async function update(
   const grid = Math.ceil(RENDER / step)
   const halves = (r: number, g: number, b: number, a: number) =>
     new Uint32Array([r | (g << 16), b | (a << 16)])
-  const scene = new Uint32Array(RENDER * RENDER * 2)
-  for (let i = 0; i < RENDER * RENDER; i++) scene.set(halves(0x3400, 0x3800, 0x3a00, 0x3c00), i * 2)
+  // Each texel's colour, then its reprojection word beside it (`SCENE_TEXEL_WORDS`).
+  const scene = new Uint32Array(RENDER * RENDER * SCENE_TEXEL_WORDS)
+  for (let i = 0; i < RENDER * RENDER; i++)
+    scene.set([...halves(0x3400, 0x3800, 0x3a00, 0x3c00), words[i]], i * SCENE_TEXEL_WORDS)
   const sceneColor = device.createBuffer({
     size: scene.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -185,7 +188,6 @@ async function update(
     history: history.createView(),
     historySampler: postSamplers(device).clamped,
     rejection: rejection.createView(),
-    reprojected: filledTexture(device, 'r32uint', RENDER, RENDER, bytes(words), 4).createView(),
     vectors: render(ZERO_VECTOR),
     antiAliasing: render(0, 'rgba8uint'),
     view: { buffer: uniformOf(device, step, field) },
