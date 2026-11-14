@@ -7,7 +7,9 @@
 // made again only once it or the reach moved; and the parameters' words worked out of no small
 // integer are written where they are worked, none boxed at a call; a sun's length is compared, and
 // its direction made unit, where the reads see a sun's direction alone (`castingSun`, `towardSun`):
-// the shared vector helpers' reads are any caller's, each double boxed, 64 bytes an image with two
+// the shared vector helpers' reads are any caller's, each double boxed; and the cones' radius and a
+// volume's tiles are worked where they are written, handed no radius (`writeConeRadius`,
+// `shadowTileSide`), where a radius and the rows' lengths crossed calls, 64 bytes an image with two
 // suns. Measured as the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first): the image's writes and commands dropped, an object made
 // an image weighs sixteen bytes at least.

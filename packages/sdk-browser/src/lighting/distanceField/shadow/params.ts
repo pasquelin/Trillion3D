@@ -1,5 +1,5 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
-import { largestAxisScale } from '../../../../../math/src/vector/vector.ts'
+import { length3, NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
 import { writeSplitDouble } from '../../../../../math/src/float/splitDouble.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
@@ -43,7 +43,7 @@ interface DfshScene {
 
 /** The tiles along a side of the grid the meshes of a volume of bounds `bounds` are listed in. */
 export const tilesOf = (bounds: VolumeBounds, settings: Pick<DfshSettings, 'tileSize'>) =>
-  shadowTileSide(bounds.radius, settings.tileSize * CM)
+  shadowTileSide(bounds, settings.tileSize * CM)
 
 /**
  * Writes the matrix that takes a position from the eye to the shadow space: the light's
@@ -109,6 +109,24 @@ function putToShadow(
 }
 
 /**
+ * Writes at `out` of `m` the radius the cones are widened by, `DFSH_MAX_CONE_RADIUS` times the longest of the three rows of the matrix at
+ * `at` (`largestAxisScale`'s rule: each row's length by `length3`'s, the largest by `Math.max`), worked in this one function and written
+ * here: a length a call returns is boxed where the optimiser leaves the call in place; the far branch of `length3` alone goes through it.
+ */
+function writeConeRadius(m: Float32Array, out: number, at: number) {
+  let most = 0
+  for (let row = at; row < at + 12; row += 4) {
+    const x = m[row]!,
+      y = m[row + 1]!,
+      z = m[row + 2]!
+    const sq = x * x + y * y + z * z
+    const length = sq < NORMAL_SQUARES || sq === Infinity ? +length3(x, y, z) : Math.sqrt(sq)
+    most = Math.max(most, length)
+  }
+  m[out] = DFSH_MAX_CONE_RADIUS * most
+}
+
+/**
  * Writes the uniform of sun number `index` of the frame (`DFSH_PARAMS`) into `floats` and `words`,
  * two views of the same buffer, at its stride: everything the passes of its lists read of the
  * settings, the eye, the scene and the sun's direction. `bounds` are the volume's (`boxBounds`).
@@ -144,7 +162,7 @@ export function writeDfshParams(
   const expand = base + at.expand
   putVec4(floats, expand, 0, 0, 0, 0)
   floats[expand] = (1.414 * bounds.radius) / side
-  floats[expand + 1] = DFSH_MAX_CONE_RADIUS * largestAxisScale(floats, base + at.toShadow)
+  writeConeRadius(floats, expand + 1, base + at.toShadow)
   putVec4(words, base + at.lists, 0, 0, 0, 0)
   const room = settings.perTile * side * side
   putVec4(words, base + at.tiles, side, room, scene.objects, settings.perTile)
