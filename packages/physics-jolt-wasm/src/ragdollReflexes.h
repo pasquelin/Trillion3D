@@ -984,10 +984,14 @@ bool lookAt(Rig &rig, JPH::Vec3 point, float weight, float dt, Pose pose);
 void poseTargets(Rig &rig, float dt, Pose pose);
 /// Sweeps the way arm `s`'s wrist points from its shoulder toward `want` over a step of `dt`, from
 /// where the arm points as it starts — its wrist from its shoulder, both where they stand —, its
-/// speed coming up to the arm's (`aim.speed`) over `aim.rise` and slowing as fast to stop there
-/// (`Targets::aimWay`); whether it is there. One sweep an arm: its aim's, or its reach for what it
-/// grabs, each going on from where the other left it.
-bool sweepArm(Rig &rig, int s, JPH::Vec3 want, float dt);
+/// speed coming up to `fastest` (rad/s: the arm's, `aim.speed`, as given none) over `rise` seconds
+/// (`aim.rise`, as given none) and slowing as fast to stop there (`Targets::aimWay`); whether it is
+/// there. One sweep an arm: its aim's, its reach for what it grabs, a catch's, each going on from
+/// where the other left it.
+bool sweepArm(Rig &rig, int s, JPH::Vec3 want, float dt, float fastest = 0, float rise = 0);
+/// The seconds such a sweep (`sweepArm`) takes to turn an arm at rest through `angle` radians,
+/// coming up to `fastest` rad/s over `rise` seconds and slowing as fast to stop there.
+float sweepTime(float angle, float fastest, float rise);
 /// Points arm `s` at `point`, its weapon's line through it, a step of `dt` at the arm's speed —
 /// drawn in for a point nearer than its hand, no further round than its shoulder points —, `up`
 /// against gravity; whether it has reached it.
