@@ -5,6 +5,9 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { freshDisplay, placedOver, recomposeGraded } from '../io/displayRead.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 
+/** A held present's commands: no image's, work outside the images, timed under its own label. */
+const HELD_PRESENT: GPUCommandEncoderDescriptor = { label: 'Trillion3D held present' }
+
 /** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
  *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
  *  (`firstImage.ts`); nor while its canvas still shows it as it was presented, whole or at its rectangle (`holds`) — a view placed on the main canvas holds
@@ -25,7 +28,7 @@ export function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: 
   const kept =
     !at && !run.lost && gpu.composedDisplay === displayTexture ? gpu.canvasOnly : undefined
   if (!kept) return freshDisplay(rt) && presentTexture(rt, device, displayTexture, awaited)
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
+  const encoder = device.createCommandEncoder(HELD_PRESENT)
   composeKept(rt, encoder, kept)
   submitPresent(rt, device, encoder)
   return true
@@ -58,7 +61,7 @@ export function presentTexture(
   const { gpu } = rt,
     [width, height] = gpu.displaySize,
     { active, main } = rt.views
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
+  const encoder = device.createCommandEncoder(HELD_PRESENT)
   const owns = active === main || active.ownsCanvas
   const presented = gpu.presenter!.present(
     encoder,
