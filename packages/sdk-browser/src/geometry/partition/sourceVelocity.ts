@@ -26,11 +26,19 @@ export function createSourceVelocity() {
     last = [0, 0, 0]
   /** The time of the last step in seconds, none yet while it is not positive. */
   let at = -1
+  /** Whether the last step was a jump: the view put farther than `CAMERA_JUMP_METRES` away. */
+  let jumped = false
   return {
+    /** Whether the view's last step (`update`) put it farther than `CAMERA_JUMP_METRES` from where
+     *  the step before left it: a cut of the view, whose cells all start at once (`cells.ts`). */
+    get jumped() {
+      return jumped
+    },
     /** The view stands at `eye` at `time` seconds: the average velocity now, its array kept. */
     update(eye: ArrayLike<number>, time: number) {
       const fresh = at <= 0,
         dt = fresh ? 1 : time - at
+      jumped = false
       if (dt <= 0) return average.fill(0)
       at = time
       const mx = eye[0] - last[0],
@@ -39,7 +47,8 @@ export function createSourceVelocity() {
       last[0] = eye[0]
       last[1] = eye[1]
       last[2] = eye[2]
-      if (fresh || length3(mx, my, mz) > CAMERA_JUMP_METRES || dt > IDLE) return average.fill(0)
+      jumped = !fresh && length3(mx, my, mz) > CAMERA_JUMP_METRES
+      if (fresh || jumped || dt > IDLE) return average.fill(0)
       const weight = clamp(dt * AVERAGE_RATE, 0, 1)
       average[0] = mix(average[0], mx / dt, weight)
       average[1] = mix(average[1], my / dt, weight)
