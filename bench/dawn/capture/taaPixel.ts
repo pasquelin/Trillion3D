@@ -13,6 +13,7 @@ import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { STILL_SLIDE } from '../../../packages/sdk-browser/src/post/taa/historyWgsl.ts'
 import { imageNumber } from './imageNumbers.ts'
+import { segmentsOf } from './instrumentSegments.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
 import { engineModule } from './vanPoseProbe.ts'
@@ -55,16 +56,16 @@ export async function openTaaPixel(ask: InstrumentAsk, root: string, rig: Instru
   const slot = await engineModule<typeof Slot>(root, 'packages/sdk-browser/src/frame/loop/slot.ts')
   const io = { gpu: rig.gpu, device: rig.device }
   const pending: Promise<void>[] = []
-  let label: string | null = null,
-    index = 0
+  const segments = segmentsOf(ask.at)
+  const { playing } = segments
   const stop = rig.world.onFrame(({ metrics }) => {
     const frame = imageNumber(metrics)
-    const head = `[bench] taa-pixel ${label} image ${label === null ? '-' : ++index} (frame ${frame ?? 'held'})`
+    const head = `[bench] taa-pixel ${playing.label} image ${playing.label === null ? '-' : ++playing.index} (frame ${frame ?? 'held'})`
     // An error of the instrument is said, never thrown into the engine's frame.
     try {
       // The programs are made off the frame from the first image they are dispatched in.
       prepareTaa(rig.device)
-      if (label === null) return
+      if (playing.label === null) return
       if (frame === null) return void console.error(`${head}: held, nothing read`)
       const canvas = rig.canvas()
       if (!canvas) return void console.error(`${head}: no image drawn yet`)
@@ -81,15 +82,5 @@ export async function openTaaPixel(ask: InstrumentAsk, root: string, rig: Instru
       console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
     }
   })
-  return {
-    /** The segment playing now, by its label and its name, `null` between two. */
-    segment(playing: string | null, name = playing) {
-      label = playing !== null && ask.at.includes(name!) ? playing : null
-      index = 0
-    },
-    async done() {
-      stop()
-      await Promise.all(pending)
-    },
-  }
+  return segments.handle(stop, pending)
 }
