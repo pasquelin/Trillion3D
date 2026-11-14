@@ -219,9 +219,21 @@ async function content(
   const { models, write, settle } = ctx
   const opening = ctx.openings,
     joining = [model, entry] as const
+  let primed = false
+  /** Refused whole (`refuse`): the cells it primed handed back to the session, once — their rows
+   *  parked, their reads let go —, never left placed and followed by none. A hand-back that throws
+   *  is said as the refusal is; the fates give them back again once it is destroyed
+   *  (`modelFates.ts`), a closed placement closing nothing twice. */
+  const refuseWhole = (reason: string) => {
+    refuse(reason)
+    if (!primed || entry.state !== 'refused') return false
+    primed = false
+    session.leavePartitions?.(partitions)
+    return false
+  }
   try {
     const why = unfit(model, session)
-    if (why) return (refuse(why), false)
+    if (why) return refuseWhole(why)
     const { primitives, draws } = models.drawsOf(model)
     const roots = models.rootsOf(model) // its world DAG's pose is written with its meshes'
     write(model)
@@ -230,10 +242,11 @@ async function content(
     const find = primitiveFinder(primitives)
     if (partitions.length) {
       await session.preparePartitions!(partitions, roots)
+      primed = true
       // Primed for this session alone: one opened meanwhile holds the model by its own open.
       if (ctx.openings === opening) ctx.primed.add(model.record)
     }
-    if (!(await joinSources(ctx, joining, session, [draws, find], refuse))) return false
+    if (!(await joinSources(ctx, joining, session, [draws, find], refuseWhole))) return false
     // Its world DAG, once its sources wear its pages: the session draws it by the cut made over
     // every root. Refused, the cells are drawn by their objects alone, and it is said.
     for (const hold of roots) {
@@ -241,7 +254,7 @@ async function content(
       if (reason && !leftOut(ctx, joining, session, 'the world DAG', reason)) return false
     }
   } catch (error) {
-    return (refuse(String(error)), false)
+    return refuseWhole(String(error))
   }
   settle(model, entry, session, members)
   return true
