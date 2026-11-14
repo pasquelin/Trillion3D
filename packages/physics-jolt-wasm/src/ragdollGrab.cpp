@@ -254,11 +254,8 @@ bool laidAt(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius, Vec3
 /// and the hand reach as one bone, the wrist on the way from the elbow to the point; aimed, the
 /// hand is turned from the wrist onto the point.
 void reachTip(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 point, Vec3 pole, Pose pose, float back) {
-  float hand = arm.handLength;
-  Vec3 elbow = middleJoint(shoulder, point, arm.upperLength, arm.lowerLength + hand - back, pole);
-  Vec3 way = (point - elbow).NormalizedOr(Vec3::sAxisY());
-  Vec3 wrist = wristFrom(rig, arm, shoulder, elbow + way * arm.lowerLength, pole, pose, rig.tuned[TUNE_AIM_STRAIGHT]);
-  if (hand <= 0 || pose != Pose::Aimed) return;
+  Vec3 wrist = wristFrom(rig, arm, shoulder, wristFor(arm, shoulder, point, pole, back), pole, pose, rig.tuned[TUNE_AIM_STRAIGHT]);
+  if (arm.handLength <= 0 || pose != Pose::Aimed) return;
   RagdollPartState &part = rig.parts[arm.hand];
   aimAt(part, wrist, pointed(part, part.aimTurn, point - wrist));
 }
