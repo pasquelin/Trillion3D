@@ -30,10 +30,11 @@ export type Schedule = { spacing: number; late: boolean }
 /** The refreshes each image of `schedule` is shown after its frame began. */
 export const delayOf = ({ spacing, late }: Schedule) => Math.ceil(spacing) + (late ? 1 : 0)
 
-/** The GPU time of `j` frames in a row read high: `j` means and the spread of one grown as `√j`,
- *  as the spread of a sum is — not `j` frames each at its high. */
+/** The GPU time the `j` frames in a row before one add to it read high: the run's `j + 1` means
+ *  and the spread of one grown as `√(j + 1)`, as the spread of a sum is — not each frame at its
+ *  high —, less that one's own high, which its room holds. */
 const chained = ({ gpu, gpuMean }: Reading, j: number) =>
-  j * gpuMean + Math.sqrt(j) * (gpu - gpuMean)
+  j * gpuMean + (Math.sqrt(j + 1) - 1) * (gpu - gpuMean)
 
 /** What the image of a frame `j` intervals into a run queued on one another is given beyond the
  *  run's work and its own: `margin`, or the run's `j + 1` presents where they pass it — the queue
