@@ -5,6 +5,7 @@ import { fillScratch, scratchFloats } from './geometryPoolScratch.ts'
 import { writeFloatAtlas } from '../../../gpu/core/floatAtlas.ts'
 import { UV1_FLOATS, writeUv1Tail } from '../../../gpu/core/uv1Tail.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
+import type { createSpanAllocator } from '../../../../../math/src/sequence/spanAllocator.ts'
 
 /** What the vertex pool's methods share (`geometryPool.ts`): its options, its blocks, the room
  *  used, given back and held, the floats of each store, the stores. */
@@ -15,10 +16,9 @@ export type Pool = {
   tailFloats: number
   grown: ((capacity: number) => void) | undefined
   blocks: Map<Geometry['attributes'], GeometryBlock>
-  used: number
-  /** The runs of vertices below `used` the blocks given back left (`releaseBlock`), two numbers a
-   *  run — its first vertex, its count —, by their first, none touching another. */
-  free: number[]
+  /** The vertices' room: the runs the blocks hold, those given back (`releaseBlock`) taken first,
+   *  the room left past `extent`. */
+  spans: ReturnType<typeof createSpanAllocator>
   size: number
   floats: ReturnType<typeof poolFloats>
   stores: ReturnType<typeof createPoolStores>
