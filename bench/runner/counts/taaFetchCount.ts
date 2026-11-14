@@ -96,7 +96,9 @@ export const TAA_PASS_FETCHES = {
   // by four loads (the image is bound unfiltered), the translucency by one bilinear tap and the
   // quad's closest texel by one gather of its depths; then the closest texel's dilated vector (its
   // offset's code in the marks and the vector it names) and the last image's shading history at the
-  // point it names, five Catmull-Rom taps (`bicubicRead`'s site besides); the thin geometry mask,
+  // point it names, five Catmull-Rom taps (`bicubicRead`'s site besides); a still quad — every quad
+  // of a still image (`standsStill`) — the colour history where each of its texels sampled
+  // (`phaseColorAt`, dbc9b49973), a load a render texel, four on the 2×2; the thin geometry mask,
   // read once for the flicker measure's relaxation and the rejection's, where the detection runs;
   // where the level resurrects, the resurrected frame's shading history at the point the closest
   // surface falls at there (the marks and the depth of that surface, a bilinear read); the flicker
@@ -105,13 +107,19 @@ export const TAA_PASS_FETCHES = {
   // gather on the 2×2) — it takes the word, the colour and the translucency from the rejection's own
   // loads, and passes its error and count in registers. Its text also holds both steps' reads, the
   // resurrected pixels' field (on the 2×2 the word of each texel of the quad, then the marks and the
-  // depth of those it restarts) and the analysis views' reads.
+  // depth of those it restarts), the analysis views' reads, and the three reads of the vector a
+  // pixel's history follows past the dilated one's (`followedVector`, fb9f11a270: the distortion's
+  // offsets, the layers' motion and the image's colour beside the translucency), loaded only on an
+  // image whose layers move or refract — none on a still one, nor here.
   reject: {
-    perTexel: { 1: perRejectTexel(1 + 1 + 1 + 2 + 5), 2: perRejectTexel(1 + 4 + 1 + 1 + 2 + 5) },
+    perTexel: {
+      1: perRejectTexel(1 + 1 + 1 + 2 + 5 + 1),
+      2: perRejectTexel(1 + 4 + 1 + 1 + 2 + 5 + 4),
+    },
     flicker: perRejectTexel(3),
     thin: perRejectTexel(1),
     resurrection: perRejectTexel(3),
-    sites: 28,
+    sites: 31,
   },
   // Where the level runs it, the rejection's bits and the reprojection's word; where they ask for it —
   // a rejected or disoccluded edge, none in a still, kept image — its 3×3 lumas and the samples a
