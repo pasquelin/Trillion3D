@@ -110,7 +110,7 @@ export function createOutsideTimer(
   options: Pick<TimingOptions, 'onSample' | 'grid' | 'timeline'>,
 ): OutsideTimer {
   const timer: OutsideTimer = {
-    state: createTimingState(device, { ...options, between: true }),
+    state: createTimingState(device, { ...options, between: true, outside: true }),
     round: Number.NaN,
     admitted: false,
     whole: true,

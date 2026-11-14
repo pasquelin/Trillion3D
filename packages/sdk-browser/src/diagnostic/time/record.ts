@@ -58,8 +58,9 @@ export const CADENCE_WORDS = [
  * differences it sums, the image timer's tallies of sampled and dropped images, then what its
  * samples bring when they land: its image's GPU time, its work outside the images' and the
  * device's idle before its image at most, with the spans of the work timed taken off it
- * (`Timeline`), and that idle again where its image was queued behind the one before
- * (`untimedMs`: the device's own time beyond the timed spans); the time from its main image's
+ * (`Timeline`), and the gap before it where its image was queued behind the one before, the work
+ * outside the images kept in it (`untimedMs`: the device's own time beyond the timed spans,
+ * `Timeline.own`); the time from its main image's
  * submit to the device's work-done answer, as it lands; the loop's cadence totals at its end
  * (`CADENCE_WORDS`), and its pace as it stood: the spacing, the delay, the share of its window's
  * frames late, its reading (the GPU's mean and high, the CPU's, the frames' mean work, the

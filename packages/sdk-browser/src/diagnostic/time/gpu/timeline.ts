@@ -63,7 +63,8 @@ type IdleHeard = (frame: number, round: number, idleMs: number, spans: number) =
 /** What a timeline keeps (`createTimeline`): the last image read, its round, its span and when the
  *  queue took it (`submittedAt`); the last gap read and its idle before the work between the images
  *  was taken off (`raw`, NaN for none) and after (`idle`), the spans it took off, and whether its
- *  image was queued behind the one before (`chained`); the spans of that work told. */
+ *  image was queued behind the one before (`chained`); the spans of that work told, and of them
+ *  those of the views drawn beside the main images (`views`). */
 type TimelineState = {
   frame: number
   round: number
@@ -76,6 +77,7 @@ type TimelineState = {
   idle: number
   taken: number
   busy: ImageSpan[]
+  views: ImageSpan[]
   onIdle?: IdleHeard
 }
 
@@ -84,6 +86,24 @@ function corrected(state: TimelineState) {
   const within = state.busy.length ? busyWithin(state.busy, state.gapBegin, state.gapEnd) : []
   state.taken = within.length
   return Math.max(0, state.raw - coveredMs(within))
+}
+
+/** The last gap, ms, the views drawn beside the main images within it left out — each the image of
+ *  a view, whose time a frame's cost counts with the main one's (`besideMs`,
+ *  `frame/prepare/timing.ts`) —, every other work kept: the presents, the queue's writes and
+ *  copies, the work outside the images, timed or not. NaN for no gap read. */
+function ownOf(state: TimelineState) {
+  if (Number.isNaN(state.raw)) return Number.NaN
+  const within = state.views.length ? busyWithin(state.views, state.gapBegin, state.gapEnd) : []
+  return Math.max(0, state.raw - coveredMs(within))
+}
+
+/** `spans` kept at the end of `list`, the oldest let go past `BUSY`. */
+function keep(list: ImageSpan[], spans: readonly ImageSpan[]) {
+  for (const span of spans) {
+    if (list.length === BUSY) list.shift()
+    list.push(span)
+  }
 }
 
 /**
@@ -127,12 +147,11 @@ function readIdle(
   return Number.isNaN(state.raw) ? null : state.idle
 }
 
-/** The work between the images ran over `spans` (`Timeline.between`). */
-function tellBetween(state: TimelineState, spans: readonly ImageSpan[]) {
-  for (const span of spans) {
-    if (state.busy.length === BUSY) state.busy.shift()
-    state.busy.push(span)
-  }
+/** The work between the images ran over `spans`, the work outside the images or a view's image
+ *  (`Timeline.between`). */
+function tellBetween(state: TimelineState, spans: readonly ImageSpan[], outside: boolean) {
+  keep(state.busy, spans)
+  if (!outside) keep(state.views, spans)
   if (Number.isNaN(state.raw)) return
   const idle = corrected(state)
   if (idle === state.idle) return
@@ -159,6 +178,7 @@ export function createTimeline(onIdle?: IdleHeard) {
     idle: Number.NaN,
     taken: 0,
     busy: [],
+    views: [],
     onIdle,
   }
   return {
@@ -168,9 +188,15 @@ export function createTimeline(onIdle?: IdleHeard) {
       return state.taken
     },
     /** Whether the last gap read was before an image queued behind the one before it
-     *  (`queuedBehind`): its idle is then the device's own work beyond the timed spans. */
+     *  (`queuedBehind`): its gap is then the device's own work beyond the timed spans (`own`). */
     get chained() {
       return state.chained
+    },
+    /** The last gap read, the views drawn beside the main images left out of it (`ownOf`): before
+     *  a chained image, the device's own time beside the main image, whether a reader times the
+     *  work outside the images or not. NaN for no gap read. */
+    get own() {
+      return ownOf(state)
     },
     /**
      * Image `at`, opened in round `round` (`at` by default), resolved `span` (`null` when not
@@ -181,8 +207,9 @@ export function createTimeline(onIdle?: IdleHeard) {
      */
     read: (at: number, span: ImageSpan | null, round = at, submittedAt = Number.NaN) =>
       readIdle(state, at, span, round, submittedAt),
-    /** The work between the images ran over `spans`: kept for the gaps still to read, and taken
-     *  off the last gap read, whose image hears its idle corrected when it falls in it. */
-    between: (spans: readonly ImageSpan[]) => tellBetween(state, spans),
+    /** The work between the images ran over `spans` — the work outside the images (`outside`), else
+     *  a view's image —: kept for the gaps still to read, and taken off the last gap read, whose
+     *  image hears its idle corrected when it falls in it. */
+    between: (spans: readonly ImageSpan[], outside = false) => tellBetween(state, spans, outside),
   }
 }
