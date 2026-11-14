@@ -24,9 +24,12 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
 const structure = { version: 1, roots: [0], groups: [] }
-/** A primitive of one page, `layer` coplanar layers deep. */
-export const primitive = (mesh: number, url: string, layer = 0): Primitive => {
-  const { pages } = dagRoots([{ ...rootPage(url, [-1, -1, 0], [1, 1, 0]), depthLayer: layer }])
+/** A primitive of one page of `triangles`, `layer` coplanar layers deep. */
+export const primitive = (mesh: number, url: string, layer = 0, triangles = 1): Primitive => {
+  const page = rootPage(url, [-1, -1, 0], [1, 1, 0])
+  const { pages } = dagRoots([
+    { ...page, count: 3 * triangles, bytes: page.bytes * triangles, depthLayer: layer },
+  ])
   return {
     mesh,
     primitive: 0,
