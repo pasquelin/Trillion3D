@@ -28,15 +28,11 @@ type Layer = Record<string, number[] | number>
 /** The transmissive layer's record (`thinLayerOf`) under the view `code`, of a clear dielectric with the colour `surface()` tints it with. */
 function thinLayer(code: number) {
   const { watched, count } = watcher()
-  const run = shaderRun<{ thinLayerOf: (...args: unknown[]) => Layer }>(
-    TRANSMIT,
-    ['thinLayerOf'],
-    {
-      uni: { lightView: code },
-      blendToEye: () => [0, 0, 1],
-      blendFog: watched('blendFog', () => [0.1, 0.1, 0.1, 0.5]),
-    },
-  )
+  const run = shaderRun<{ thinLayerOf: (...args: unknown[]) => Layer }>(TRANSMIT, ['thinLayerOf'], {
+    uni: { lightView: code },
+    blendToEye: () => [0, 0, 1],
+    blendFog: watched('blendFog', () => [0.1, 0.1, 0.1, 0.5]),
+  })
   const material = { transmission: 1, model: 0, thickness: 0, attenuation: NONE, invIor: 1 / 1.5 }
   const kept = { kept: true, s: surface(), g: {}, mapAlpha: 1 }
   const layer = run.thinLayerOf(fragment(), kept, material, 3.4e38)

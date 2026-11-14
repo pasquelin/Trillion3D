@@ -16,23 +16,26 @@ const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
  *  (48, 32); and the texels the lit image was read at. */
 function holds(shown: { texel: number[]; shown: boolean }) {
   const read: number[][] = []
-  const light = shaderRun<{ reflectionLitHolds: (at: number[], N: number[], noise: number) => number[] }>(
-    wgslModule(reflectionRayLightWgsl(1)),
-    ['reflectionLitHolds'],
-    {
-      reflectionView: { traced: [1, 0, 0, 0], viewProj: IDENTITY, light: [0, 0.01, 0, 0], radiance: [...SIZE, 0, 1] },
-      view: { viewport: [...SIZE, 0, 0] },
-      hizOpaqueDepth: () => 0.5,
-      worldAt: () => [0, 0, 0.5],
-      surfaceLinearDepth: () => 1,
-      reflectionLinearDepth: () => 1,
-      viewToEye: () => [0, 0, 1],
-      reflectionPast: () => ({ pixel: [48.5, 32.5], z: 0.5, valid: true }),
-      reflectionHitVignette: () => 1,
-      reflectionPastShown: () => shown,
-      reflectionLitAt: (texel: number[]) => (read.push(texel), [2, 2, 2]),
+  const light = shaderRun<{
+    reflectionLitHolds: (at: number[], N: number[], noise: number) => number[]
+  }>(wgslModule(reflectionRayLightWgsl(1)), ['reflectionLitHolds'], {
+    reflectionView: {
+      traced: [1, 0, 0, 0],
+      viewProj: IDENTITY,
+      light: [0, 0.01, 0, 0],
+      radiance: [...SIZE, 0, 1],
     },
-  ).reflectionLitHolds([0, 0, 0.5], [0, 0, 1], 0.5)
+    view: { viewport: [...SIZE, 0, 0] },
+    hizOpaqueDepth: () => 0.5,
+    worldAt: () => [0, 0, 0.5],
+    surfaceLinearDepth: () => 1,
+    reflectionLinearDepth: () => 1,
+    viewToEye: () => [0, 0, 1],
+    reflectionPast: () => ({ pixel: [48.5, 32.5], z: 0.5, valid: true }),
+    reflectionHitVignette: () => 1,
+    reflectionPastShown: () => shown,
+    reflectionLitAt: (texel: number[]) => (read.push(texel), [2, 2, 2]),
+  }).reflectionLitHolds([0, 0, 0.5], [0, 0, 1], 0.5)
   return { light, read }
 }
 

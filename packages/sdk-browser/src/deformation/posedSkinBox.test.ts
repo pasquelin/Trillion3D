@@ -16,8 +16,7 @@ const joints = [0, 0, 0, 1]
 const vertex = [0.5, 0.25, -3]
 const still = [...vertex, ...vertex]
 
-const holds = (box: Float32Array, p: number[]) =>
-  p.every((x, a) => box[a] <= x && x <= box[a + 3])
+const holds = (box: Float32Array, p: number[]) => p.every((x, a) => box[a] <= x && x <= box[a + 3])
 
 test('the posed box of a skin holds the vertices no joint moves where they lie', () => {
   const balls = new Float32Array(6),

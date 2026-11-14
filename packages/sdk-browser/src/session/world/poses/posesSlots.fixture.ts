@@ -117,12 +117,7 @@ export function lookout(capacity: number, moving = false, stale = false) {
   } as unknown as WebgpuPagesRuntime
   /** The row pairs each frame's write told, as `[to, from]`. */
   const told: number[][] = []
-  const follow = (
-    on: PlacementRows,
-    pairs: ArrayLike<number>,
-    n: number,
-    from?: PlacementRows,
-  ) => {
+  const follow = (on: PlacementRows, pairs: ArrayLike<number>, n: number, from?: PlacementRows) => {
     for (let i = 0; i < n; i++) told.push([pairs[2 * i], pairs[2 * i + 1]])
     followWebgpuPlacements(rt, on, pairs, n, from)
   }
@@ -168,8 +163,7 @@ export function lookout(capacity: number, moving = false, stale = false) {
       seats.set(mesh, seat)
       poses.writeSeat(mesh, seat, true, lent ? { from, follow } : undefined)
     },
-    poseAt: (slot: number) =>
-      asPose(seat.batch.rows!.matrices.subarray(slot * 16, slot * 16 + 16)),
+    poseAt: (slot: number) => asPose(seat.batch.rows!.matrices.subarray(slot * 16, slot * 16 + 16)),
     previousAt: (slot: number) => {
       const texture = previous.table.texture as unknown as FakeTexture
       const at = recordWordAt(WORLD_TABLE, texture, 'Matrix', rankOf(seat, slot))

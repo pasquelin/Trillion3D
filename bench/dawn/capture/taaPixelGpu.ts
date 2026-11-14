@@ -20,7 +20,12 @@ export const TAA_KINDS: TaaKind[] = ['update', 'reject']
 const BYTES = (UPDATE_WORDS + REJECT_WORDS) * 4
 
 /** A program's pipeline made for the engine's one it was rewritten from, or why there is none. */
-type Made = { from: object; pipeline: GPUComputePipeline; own: GPUBindGroupLayout; missing: string[] }
+type Made = {
+  from: object
+  pipeline: GPUComputePipeline
+  own: GPUBindGroupLayout
+  missing: string[]
+}
 const made: Partial<Record<TaaKind, Made | { from: object; refused: string }>> = {}
 
 /** Makes the pipeline of each program the engine dispatched and none is made for, off the frame: its text rewritten
@@ -32,7 +37,10 @@ export function prepareTaa(device: GPUDevice) {
     const from = dispatch.pipeline
     const rewritten = (kind === 'update' ? rewriteUpdate : rewriteRejection)(dispatch.program.code)
     if (!rewritten.entry) {
-      made[kind] = { from, refused: `its entry is not the one read: ${rewritten.missing.join(', ')}` }
+      made[kind] = {
+        from,
+        refused: `its entry is not the one read: ${rewritten.missing.join(', ')}`,
+      }
       continue
     }
     if (dispatch.groups.length !== OWN_GROUP) {

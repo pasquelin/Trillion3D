@@ -18,7 +18,9 @@ const raised: string[] = []
 const expected: { pattern: RegExp; met: boolean }[] = []
 
 const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error)
+  error instanceof Error
+    ? error.message
+    : String((error as { message?: unknown })?.message ?? error)
 
 /** Files a validation or out-of-memory error a test's device raised. */
 export function gpuErrorRaised(error: unknown) {
@@ -89,7 +91,11 @@ if (watching)
   afterEach((t) => {
     const { left, unmet } = unasked()
     if (left.length)
-      throw new Error(`${t.name}: its device refused what it did not ask for:\n  ${left.join('\n  ')}`)
+      throw new Error(
+        `${t.name}: its device refused what it did not ask for:\n  ${left.join('\n  ')}`,
+      )
     if (unmet.length)
-      throw new Error(`${t.name}: a refusal it says it provokes was not raised: ${unmet.join(', ')}`)
+      throw new Error(
+        `${t.name}: a refusal it says it provokes was not raised: ${unmet.join(', ')}`,
+      )
   })

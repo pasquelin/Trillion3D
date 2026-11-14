@@ -26,7 +26,10 @@ test('the scenario is written once and every play reads it from there, whatever 
   const { file, line } = frozenScenario(readScenario(source), source, join(dir, 'run'))
   writeFileSync(source, JSON.stringify({ name: 'walk', segments: [{ name: 'a', frames: 9 }] }))
   assert.equal(readScenario(file).segments[0].frames, 4, 'the scenario as the run read it')
-  assert.match(line, /^scenario walk: from .*walk\.json, read once, played from .*run-scenario\.json$/)
+  assert.match(
+    line,
+    /^scenario walk: from .*walk\.json, read once, played from .*run-scenario\.json$/,
+  )
   assert.deepEqual(withScenario(['walk', '--scenario', 'world', '--repeat', '3'], file), [
     'walk',
     '--repeat',

@@ -3,7 +3,10 @@
 // line a play says it in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { familyOfSetting, memberOf } from '../../../packages/sdk-core/src/runtime/settingFamilies.ts'
+import {
+  familyOfSetting,
+  memberOf,
+} from '../../../packages/sdk-core/src/runtime/settingFamilies.ts'
 import { applyOverride, namesOverride, readOverride } from './worldOverride.ts'
 import { abSides } from '../report/abSides.ts'
 
@@ -32,7 +35,10 @@ test('an A/B is of two engines or two overrides, never a mix played otherwise on
     ['{}', 'HEAD~1'],
     ['HEAD~1', '{"indirectLight":{}}'],
   ] as const)
-    assert.throws(() => abSides(options, sides, '/nowhere'), /^Error: BENCH_AB: an A\/B is of two engines or of two overrides/)
+    assert.throws(
+      () => abSides(options, sides, '/nowhere'),
+      /^Error: BENCH_AB: an A\/B is of two engines or of two overrides/,
+    )
 })
 
 test('a setting the session reads as it opens, or a member that is no family, is refused by name (#1598)', () => {
@@ -52,7 +58,11 @@ test('an override is written through the world’s accessors and read back; one 
       return held
     },
     set [probes](value: Partial<typeof held>) {
-      held = { ...held, ...value, screenProbeRange: Math.min(4, value.screenProbeRange ?? held.screenProbeRange) }
+      held = {
+        ...held,
+        ...value,
+        screenProbeRange: Math.min(4, value.screenProbeRange ?? held.screenProbeRange),
+      }
     },
   }
   const asked = { [probes]: { screenProbeShortRangeOcclusion: false } }

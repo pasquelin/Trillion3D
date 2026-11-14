@@ -35,7 +35,8 @@ function emitRow(tight: number[], throttled = false) {
     vsmTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
     vsmPageMarkWord: () => 0xffffffff,
     vsmTableEntryAtOffset: (page: number[]) => ({ page, thisLevelDrawable: true }),
-    vsmMarkDrawnPage: (entry: { page: number[] }, bits: number) => marks.push([entry.page[0], bits]),
+    vsmMarkDrawnPage: (entry: { page: number[] }, bits: number) =>
+      marks.push([entry.page[0], bits]),
   })
   run.vsmRenderEmit(9, DEFORMS, 0, { id: 3 }, 0, [0, 0, 7, 0], 0xffffffff, 4, tight)
   const feedback = counts.slice(VSM_RENDER_COUNT_WORDS, VSM_RENDER_COUNT_WORDS + 2)

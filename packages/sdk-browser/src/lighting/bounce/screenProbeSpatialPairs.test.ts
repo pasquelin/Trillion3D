@@ -37,7 +37,10 @@ const SIDE = 4
 const program = `${spatialFilterShader(SIDE, [4, 2])}\n${AT_THE_TEXEL}`
 /** The offsets of the neighbours the shipped filter reads, in its order (`SP_NEIGHBOUR_OFFSETS`). */
 const declared = /SP_NEIGHBOUR_OFFSETS:[^=]+=array<vec2i,12>\(([^;]*)\);/.exec(program)![1]!
-const OFFSETS = [...declared.matchAll(/vec2i\((-?\d+),(-?\d+)\)/g)].map((m) => [Number(m[1]), Number(m[2])])
+const OFFSETS = [...declared.matchAll(/vec2i\((-?\d+),(-?\d+)\)/g)].map((m) => [
+  Number(m[1]),
+  Number(m[2]),
+])
 
 /** The point of the screen at pixel `at` and device depth `z`: a pixel's footprint 5 cm at 10 m (`screenProbeSpatialStep.test.ts`). */
 const pointAt = (at: number[], z: number) => [(at[0]! * 0.005) / z, (at[1]! * 0.005) / z, -1 / z]
@@ -49,7 +52,8 @@ const depthAt = (x: number) => (x >= 12 && x < 14 ? 0 : x < 30 ? 10 : 10.15)
 const pixelOf = (tile: number[]) => [20 + 15 * (tile[0]! - 1), 20 + 15 * (tile[1]! - 1)]
 const probeOf = (tile: number[], foliage: boolean) => {
   const at = pixelOf(tile)
-  const depth = tile[0] === 2 && tile[1] === 0 ? 11.5 : tile[0] === 0 && tile[1] === 2 ? -1 : depthAt(at[0]!)
+  const depth =
+    tile[0] === 2 && tile[1] === 0 ? 11.5 : tile[0] === 0 && tile[1] === 2 ? -1 : depthAt(at[0]!)
   return {
     P: pointAt([at[0]! + 0.5, at[1]! + 0.5], 1 / Math.abs(depth)),
     depth,
@@ -80,7 +84,11 @@ test('each texel reads from its pair what the filter made at the texel, bit for 
               spGatherNeighbourAtTexel: (...args: unknown[]) => { light: number[]; ao: number }
             }>(program, ['spPairOf', 'spGatherNeighbour', 'spGatherNeighbourAtTexel'], {
               SP_NEIGHBOUR_OFFSETS: OFFSETS,
-              sp: { grid: [4, 4, 4, 0], spatial: [1000, (10 * Math.PI) / 180, 0, 0], size: [80, 80, 16, 0] },
+              sp: {
+                grid: [4, 4, 4, 0],
+                spatial: [1000, (10 * Math.PI) / 180, 0, 0],
+                size: [80, 80, 16, 0],
+              },
               spProbeOrDead: (atlas: number[]) => probeOf(atlas, foliage),
               spReadProbe: (atlas: number[]) => probeOf(atlas, foliage),
               spProbeTile: (index: number) => [index % 4, Math.floor(index / 4)],
@@ -89,11 +97,13 @@ test('each texel reads from its pair what the filter made at the texel, bit for 
               disocclusion: new Array(16).fill(0).map((_, i) => (i === 5 ? disoccluded : 0)),
               gatherIn: {},
               textureLoad: (_texture: object, texel: number[]) => {
-                const light = 0.05 * (1 + Math.floor(texel[0]! / SIDE) + 4 * Math.floor(texel[1]! / SIDE))
+                const light =
+                  0.05 * (1 + Math.floor(texel[0]! / SIDE) + 4 * Math.floor(texel[1]! / SIDE))
                 return [light, light * 0.5, light * 0.25, code]
               },
               spHitFromCode: (c: number) => (c > 0 ? 40 : -1),
-              hizOpaqueDepth: (texel: number[]) => (depthAt(texel[0]!) > 0 ? 1 / depthAt(texel[0]!) : 0),
+              hizOpaqueDepth: (texel: number[]) =>
+                depthAt(texel[0]!) > 0 ? 1 / depthAt(texel[0]!) : 0,
               worldAt: pointAt,
             })
             const own = probeOf(OWN, foliage)
@@ -101,12 +111,28 @@ test('each texel reads from its pair what the filter made at the texel, bit for 
             const surface = moving > 0.01 && !own.foliage
             for (let k = 0; k < (moving > 0.01 ? 12 : 4); k++) {
               const tile = [OWN[0]! + OFFSETS[k]![0]!, OWN[1]! + OFFSETS[k]![1]!]
-              for (const t of [[0, 0], [3, 2]]) {
+              for (const t of [
+                [0, 0],
+                [3, 2],
+              ]) {
                 const direction = [0.3, 0.2, Math.sqrt(1 - 0.13)]
                 const pair = run.spPairOf(OWN, k)
                 const read = run.spGatherNeighbour(tile, t, own, direction, hit, relax, pair)
-                const made = run.spGatherNeighbourAtTexel(tile, t, own, pixelOf(OWN), direction, hit, relax, surface)
-                assert.deepEqual(read, made, `moving ${moving}, disoccluded ${disoccluded}, foliage ${foliage}, code ${code}, k ${k}`)
+                const made = run.spGatherNeighbourAtTexel(
+                  tile,
+                  t,
+                  own,
+                  pixelOf(OWN),
+                  direction,
+                  hit,
+                  relax,
+                  surface,
+                )
+                assert.deepEqual(
+                  read,
+                  made,
+                  `moving ${moving}, disoccluded ${disoccluded}, foliage ${foliage}, code ${code}, k ${k}`,
+                )
                 differ.add(made.light.join(','))
                 compared++
               }
@@ -128,23 +154,43 @@ test('the way on the screen reads each texel it crosses once: a short way, the s
   const walk = (behindFrom: number) => {
     const reads: number[][] = []
     const depth = (x: number) => (x < behindFrom ? 10 : 10.15)
-    const { spOnSurfaceOnScreen } = shaderRun<{ spOnSurfaceOnScreen: (...args: unknown[]) => boolean }>(
-      program,
-      ['spOnSurfaceOnScreen'],
-      {
-        hizOpaqueDepth: (texel: number[]) => {
-          reads.push([...texel])
-          return 1 / depth(texel[0]!)
-        },
-        worldAt: pointAt,
+    const { spOnSurfaceOnScreen } = shaderRun<{
+      spOnSurfaceOnScreen: (...args: unknown[]) => boolean
+    }>(program, ['spOnSurfaceOnScreen'], {
+      hizOpaqueDepth: (texel: number[]) => {
+        reads.push([...texel])
+        return 1 / depth(texel[0]!)
       },
-    )
+      worldAt: pointAt,
+    })
     const to = [14, 8]
-    const seen = spOnSurfaceOnScreen([10, 8], pointAt([10.5, 8.5], 0.1), [0, 0, 1], 0.1, to, pointAt([14.5, 8.5], 1 / depth(14)))
+    const seen = spOnSurfaceOnScreen(
+      [10, 8],
+      pointAt([10.5, 8.5], 0.1),
+      [0, 0, 1],
+      0.1,
+      to,
+      pointAt([14.5, 8.5], 1 / depth(14)),
+    )
     return { seen, reads }
   }
   // Four pixels in sixteen points: the texels 10 to 13, read once each where the fifteen points read fifteen.
-  assert.deepEqual(walk(100), { seen: true, reads: [[10, 8], [11, 8], [12, 8], [13, 8]] })
+  assert.deepEqual(walk(100), {
+    seen: true,
+    reads: [
+      [10, 8],
+      [11, 8],
+      [12, 8],
+      [13, 8],
+    ],
+  })
   // A step at pixel 12: met at its first point, as before.
-  assert.deepEqual(walk(12), { seen: false, reads: [[10, 8], [11, 8], [12, 8]] })
+  assert.deepEqual(walk(12), {
+    seen: false,
+    reads: [
+      [10, 8],
+      [11, 8],
+      [12, 8],
+    ],
+  })
 })

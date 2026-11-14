@@ -4,7 +4,11 @@ import { createLayerMotionTarget, heldLayerMotion } from './layerMotionHeld.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
 import { packDoubles } from '../../../math/src/float/splitDouble.ts'
-import { LAYER_MOTION_BINDINGS, LAYER_MOTION_VIEW_BYTES, layerMotionLayout } from './layerMotionWgsl.ts'
+import {
+  LAYER_MOTION_BINDINGS,
+  LAYER_MOTION_VIEW_BYTES,
+  layerMotionLayout,
+} from './layerMotionWgsl.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
 /*
@@ -99,7 +103,8 @@ export function layerMotionPass(rt: WebgpuPagesRuntime, device: GPUDevice) {
     velocity = gpu.velocity,
     selection = run.gpuSelection,
     cam = run.gate.cam
-  if (!taaWanted(gpu) || !state?.hasHistory || !velocity?.measured || velocity.still) return undefined
+  if (!taaWanted(gpu) || !state?.hasHistory || !velocity?.measured || velocity.still)
+    return undefined
   // The frame's targets hold none — their plan did not count it (`programsMoved`): the budget refused
   // it at this size (`dropLayerMotion`), or the set in place was built before the need, which the
   // next frame's entry asks again (`targetsFit`) —: the image follows no layer's motion.

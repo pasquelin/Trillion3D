@@ -22,7 +22,9 @@ import { graphRefracts, thinLayerWgsl } from './transmitThinWgsl.ts'
 import { COVERED, coverageStageText, marked, responsiveStageText } from '../layerStagesWgsl.ts'
 
 /** What a transmissive layer adds under a view of the lit image (`thinViewAdd`), the prologue of the stage of options `o` run before it lights. */
-const thinViewText = (o: StageOptions) => `// THE LAYER UNDER A VIEW OF THE LIT IMAGE (\`uni.lightView\`): what it adds, its term of the view laid as its light is — its diffuse layer under
+const thinViewText = (
+  o: StageOptions,
+) => `// THE LAYER UNDER A VIEW OF THE LIT IMAGE (\`uni.lightView\`): what it adds, its term of the view laid as its light is — its diffuse layer under
 // its cover, its specular over it, at its coverage — on the surface the view lights it as (\`blendViewSurface\`), its multiply its own
 // (\`thinLayerOf\` gives it no fog, and under the lighting view no Fresnel): 1 its reflection alone; 3 its whole light; 5 its diffuse
 // layer's indirect light alone; 2 the share of its lights' light its shadows let through (\`litViewVisibility\`), raw, laid where the layer

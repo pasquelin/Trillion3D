@@ -39,7 +39,10 @@ function captures(t: TestContext) {
     return file
   }
   const depth = (name: string, near: number) =>
-    writeDepth(join(dir, name), Float32Array.from({ length: 64 }, (_, i) => (i < 9 ? near : 5)))
+    writeDepth(
+      join(dir, name),
+      Float32Array.from({ length: 64 }, (_, i) => (i < 9 ? near : 5)),
+    )
   return Array.from({ length: 6 }, (_, k): CaptureJob => {
     const side = k === 0 ? 32 : 8
     const shot = `walk-f0000${k}`
@@ -77,17 +80,22 @@ test('one thread and three judge alike, bit for bit, as in place, handed on in o
   assert.deepEqual(one.results, jobs.map(judgeCapture), 'a thread’s numbers are the capture’s own')
   const [, windowed] = one.results
   assert.ok(windowed.mask?.some(Boolean), 'the second capture opens a window')
-  assert.ok(one.results[0].judged.every(({ mean }) => mean > 0), 'each play apart from the reference')
+  assert.ok(
+    one.results[0].judged.every(({ mean }) => mean > 0),
+    'each play apart from the reference',
+  )
   assert.equal(one.results[5].pictures?.length, 3, 'a still view’s pictures handed back')
 })
 
 test('a capture that fails ends the whole by its name', async (t) => {
   const [first, second] = captures(t)
   const wrong = { ...second, lives: [second.lives[0], first.lives[1]] }
-  await assert.rejects(judgeInOrder([first, wrong], 2, () => {}), (error: Error) =>
-    error.message.startsWith(
-      `${wrong.shot}: BENCH_GHOST_SIZE: a live picture of 32×32 against a reference of 8×8`,
-    ),
+  await assert.rejects(
+    judgeInOrder([first, wrong], 2, () => {}),
+    (error: Error) =>
+      error.message.startsWith(
+        `${wrong.shot}: BENCH_GHOST_SIZE: a live picture of 32×32 against a reference of 8×8`,
+      ),
   )
 })
 

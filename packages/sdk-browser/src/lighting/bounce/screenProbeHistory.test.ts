@@ -61,7 +61,12 @@ function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0
       const at = String(texel)
       // A texel the test sets no depth keeps none: a device depth of zero.
       if (texture === depthIn) return [depths.has(at) ? A + B / depths.get(at)! : 0, 0, 0, 0]
-      return [run.spShadingPack(normals.get(at) ?? [0, 0, 1], foliages.get(at) ?? false), 0x2b, 0, 0]
+      return [
+        run.spShadingPack(normals.get(at) ?? [0, 0, 1], foliages.get(at) ?? false),
+        0x2b,
+        0,
+        0,
+      ]
     },
   })
   return {

@@ -9,7 +9,10 @@ test('the census follows the engine at hand: the behind weight here, the walk’
   assert.equal(kindOf(code), 'weighed')
   // What the weighed census calls, as this engine writes it.
   assert.match(code, /fn spEyeNormal\(pixel:vec2u,P:vec3f,z:f32,N:vec3f\)->vec3f\{/)
-  assert.match(code, /fn spInterpolation\(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool,seen:vec3f\)->SpWeights\{/)
+  assert.match(
+    code,
+    /fn spInterpolation\(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool,seen:vec3f\)->SpWeights\{/,
+  )
   assert.equal(kindOf('fn spBehindCorners(read:SpPick,pixel:vec2u,s:SpSurface)->u32{'), 'walked')
   assert.equal(kindOf('fn spIntegrate('), undefined)
 })

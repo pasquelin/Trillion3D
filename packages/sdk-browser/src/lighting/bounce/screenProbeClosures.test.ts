@@ -6,7 +6,11 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
-import { createScreenProbeResources, screenProbeBytes, youngWordsBytes } from './screen/resources.ts'
+import {
+  createScreenProbeResources,
+  screenProbeBytes,
+  youngWordsBytes,
+} from './screen/resources.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { SCREEN_CLOSURES_GATHERED, screenProbeGeometry } from './screen/screenProbeLayout.ts'
 import { admitYoungWords, ensureScreenProbeView } from './screen/view.ts'
@@ -104,7 +108,9 @@ test('a budget that holds the probes but not their young history draws the probe
   limit = used + asked
   assert.equal(admitYoungWords(view, device, say), true, 'room come: taken in')
   assert.notEqual(view.resources.youngWords, standIn)
-  assert.ok(view.resources.closures!.sets.every((set) => set.youngWords === view.resources.youngWords))
+  assert.ok(
+    view.resources.closures!.sets.every((set) => set.youngWords === view.resources.youngWords),
+  )
   assert.equal(view.bytes, bytes + asked)
   assert.equal(view.groups, undefined, 'the groups made again over them')
   // Given back with the view (a resize, another setting): its 16 bytes a pixel are not left held.

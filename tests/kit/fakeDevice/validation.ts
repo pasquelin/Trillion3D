@@ -118,7 +118,9 @@ function guardEncoder(encoder: Owner, features: Features, limits: () => Limits) 
       if (info) checkAttachment(info, features)
     }
     // A view the kit did not make holds no format it knows: no byte of it is counted.
-    const formats = colours.map((view) => known(views, view)?.format as GPUTextureFormat | undefined)
+    const formats = colours.map(
+      (view) => known(views, view)?.format as GPUTextureFormat | undefined,
+    )
     checkColorTargets('[RenderPass]', formats, limits())
   })
   taking(encoder)

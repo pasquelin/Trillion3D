@@ -93,7 +93,12 @@ const HISTORY_WGSL = `struct BounceAt{pixel:vec4u,cell:vec4u}
 }`
 
 /** The two pipelines over the view's integration as it stands (`of`, its group 0's layout): made again where the view's kernels were. */
-type Made = { of: GPUBindGroupLayout; pick: GPUComputePipeline; own: GPUBindGroupLayout; history: GPUComputePipeline }
+type Made = {
+  of: GPUBindGroupLayout
+  pick: GPUComputePipeline
+  own: GPUBindGroupLayout
+  history: GPUComputePipeline
+}
 let made: Made | undefined
 
 function pipelines(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime): Made | string {
@@ -158,12 +163,21 @@ function readBounce(
     device.createBuffer({ size: bytes, usage: usage.STORAGE | usage.COPY_SRC }),
     device.createBuffer({ size: bytes, usage: usage.COPY_DST | usage.MAP_READ }),
   ]
-  const [pickAsk, historyAsk, out, staging] = buffers as [GPUBuffer, GPUBuffer, GPUBuffer, GPUBuffer]
+  const [pickAsk, historyAsk, out, staging] = buffers as [
+    GPUBuffer,
+    GPUBuffer,
+    GPUBuffer,
+    GPUBuffer,
+  ]
   let scope!: Promise<GPUError | null>
   io.gpu.quiet(() => {
     const temporal = engine.screen.SCREEN_PROBE_FLAGS.probeTemporal
     device.queue.writeBuffer(pickAsk, 0, new Uint32Array([cell[0]!, cell[1]!, 0, 0]))
-    device.queue.writeBuffer(historyAsk, 0, new Uint32Array([pixel[0]!, pixel[1]!, g.gather, 0, cell[0]!, cell[1]!, temporal, 0]))
+    device.queue.writeBuffer(
+      historyAsk,
+      0,
+      new Uint32Array([pixel[0]!, pixel[1]!, g.gather, 0, cell[0]!, cell[1]!, temporal, 0]),
+    )
     const own = device.createBindGroup({
       label: LABEL,
       layout: made.own,
@@ -172,7 +186,15 @@ function readBounce(
         { binding: 1, resource: { buffer: out } },
       ],
     })
-    const textures = [r.shading[now], r.shading[last], r.short[now], r.short[last], r.integrated, r.history[now], r.probeHistory[now]]
+    const textures = [
+      r.shading[now],
+      r.shading[last],
+      r.short[now],
+      r.short[last],
+      r.integrated,
+      r.history[now],
+      r.probeHistory[now],
+    ]
     const history = device.createBindGroup({
       label: LABEL,
       layout: made.history.getBindGroupLayout(0),

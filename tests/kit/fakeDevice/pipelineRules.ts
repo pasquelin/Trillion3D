@@ -31,7 +31,13 @@ export function checkColorTargets(
 ) {
   within(where, 'the color attachments', formats.length, 'maxColorAttachments', limits)
   const bytes = colorBytesPerSample(formats.map((format) => format ?? undefined))
-  within(where, 'the color attachment bytes per sample', bytes, 'maxColorAttachmentBytesPerSample', limits)
+  within(
+    where,
+    'the color attachment bytes per sample',
+    bytes,
+    'maxColorAttachmentBytesPerSample',
+    limits,
+  )
 }
 
 /** The code and entry point of a stage whose text the kit holds, none else. */
@@ -53,14 +59,24 @@ export function checkRenderPipelineLimits(
 ) {
   const where = `[RenderPipeline "${d.label ?? ''}"]`
   if (d.fragment?.targets)
-    checkColorTargets(where, [...d.fragment.targets].map((target) => target?.format), limits)
+    checkColorTargets(
+      where,
+      [...d.fragment.targets].map((target) => target?.format),
+      limits,
+    )
   const buffers = [...(d.vertex?.buffers ?? [])]
   within(where, 'the vertex buffers', buffers.length, 'maxVertexBuffers', limits)
   let attributes = 0
   for (const buffer of buffers) {
     if (!buffer) continue
     attributes += [...buffer.attributes].length
-    within(where, 'a vertex buffer stride', buffer.arrayStride, 'maxVertexBufferArrayStride', limits)
+    within(
+      where,
+      'a vertex buffer stride',
+      buffer.arrayStride,
+      'maxVertexBufferArrayStride',
+      limits,
+    )
   }
   within(where, 'the vertex attributes', attributes, 'maxVertexAttributes', limits)
   const vertex = textOf(d.vertex),
@@ -68,11 +84,23 @@ export function checkRenderPipelineLimits(
   const points = d.primitive?.topology === 'point-list' ? 1 : 0
   if (vertex) {
     const handed = vertexOutputs(vertex.code, vertex.entryPoint) + points
-    within(where, 'the vertex stage inter-stage variables', handed, 'maxInterStageShaderVariables', limits)
+    within(
+      where,
+      'the vertex stage inter-stage variables',
+      handed,
+      'maxInterStageShaderVariables',
+      limits,
+    )
   }
   if (fragment) {
     const taken = fragmentInputs(fragment.code, fragment.entryPoint)
-    within(where, 'the fragment stage inter-stage variables', taken, 'maxInterStageShaderVariables', limits)
+    within(
+      where,
+      'the fragment stage inter-stage variables',
+      taken,
+      'maxInterStageShaderVariables',
+      limits,
+    )
   }
 }
 
@@ -95,5 +123,11 @@ export function checkComputePipelineLimits(d: { label?: string; compute?: Stage 
   })
   const [x, y, z] = size
   if (x !== undefined && y !== undefined && z !== undefined)
-    within(where, 'the workgroup invocations', x * y * z, 'maxComputeInvocationsPerWorkgroup', limits)
+    within(
+      where,
+      'the workgroup invocations',
+      x * y * z,
+      'maxComputeInvocationsPerWorkgroup',
+      limits,
+    )
 }

@@ -5,7 +5,11 @@ import { radianceMarkBlendLayout, readByRadianceMark } from './radianceMarkStage
 
 /** What a runtime keeps of its items group: the device it was made on, the identity of the resources each group was made over — two, as
  *  the resources may take turns —, and the groups by the identity's slot. */
-type Kept = { device: GPUDevice; identity: WebgpuBindIdentity; groups: (GPUBindGroup | undefined)[] }
+type Kept = {
+  device: GPUDevice
+  identity: WebgpuBindIdentity
+  groups: (GPUBindGroup | undefined)[]
+}
 const kept = new WeakMap<WebgpuPagesRuntime, Kept>()
 
 /**

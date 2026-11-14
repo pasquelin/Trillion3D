@@ -98,7 +98,10 @@ test("a still wire under the jitter settles: its pixels' swing two fifths of a h
     assert.ok(Math.abs(mean - one[p].mean) < 0.04 * CONTRAST, `${p}: ${mean} ${one[p].mean}`)
   assert.ok(Math.min(...one.map((p) => p.mean)) < BACKGROUND[0] - 0.25 * CONTRAST)
   // The validity counts one whole history: a history that reaches further is whole.
-  assert.ok(run.validities.flat().every((v) => v === 1), 'validity one')
+  assert.ok(
+    run.validities.flat().every((v) => v === 1),
+    'validity one',
+  )
 })
 
 test('a history the reach does not reach is updated as it was, bit for bit', () => {
@@ -137,7 +140,10 @@ test('a history the reach does not reach is updated as it was, bit for bit', () 
   }
   // Still filling: no pixel's history in its last sample yet.
   const filling = runImages(cases['a history still filling'], SHIPPED)
-  assert.ok(filling.validities.at(-1)!.every((v) => v < 15 / 16), 'filling')
+  assert.ok(
+    filling.validities.at(-1)!.every((v) => v < 15 / 16),
+    'filling',
+  )
 })
 
 test("a still pixel's history that reaches four takes the image at least by the rejection's share", () => {

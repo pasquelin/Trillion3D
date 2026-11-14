@@ -19,7 +19,10 @@ const PAGE = 'an-open-world-of-every-cost'
 test('a run names one view; several views are several runs', () => {
   assert.equal(readView(undefined), null)
   assert.equal(readView('indirect-diffuse'), 'indirect-diffuse')
-  assert.throws(() => readView('beauty,indirect-diffuse'), /^Error: BENCH_VIEW: --view names one view/)
+  assert.throws(
+    () => readView('beauty,indirect-diffuse'),
+    /^Error: BENCH_VIEW: --view names one view/,
+  )
   assert.throws(() => readView(''), /BENCH_VIEW/)
 })
 

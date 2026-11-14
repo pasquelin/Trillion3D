@@ -107,7 +107,14 @@ function findVan(
   if (!best) {
     const at = placements
       .filter((p) => p.moving)
-      .map((p) => pixelOf(camera, image.width, image.height, centreOf(p.box).map((v) => v / CM)))
+      .map((p) =>
+        pixelOf(
+          camera,
+          image.width,
+          image.height,
+          centreOf(p.box).map((v) => v / CM),
+        ),
+      )
       .flatMap((xy) => (xy ? [`(${xy.map(Math.round).join(', ')})`] : []))
     const size = `${image.width}×${image.height}`
     const named = at.slice(0, 12).join(' ') || 'none'
@@ -122,7 +129,10 @@ function findVan(
   const centre = centreOf(p.box)
   const half = (k: number) => (p.box[3 + k] - p.box[k]) / 2
   const rel = point.map((v, k) => (k === axis ? normal[k] * half(k) : v - centre[k]))
-  const name = nearestNode(rig.world, centre.map((v) => v / CM))
+  const name = nearestNode(
+    rig.world,
+    centre.map((v) => v / CM),
+  )
   const lock: Lock = { root: p.root, rel, normal, name, cache: null }
   return lock
 }
@@ -234,8 +244,12 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
   const engine = await loadEngine(root)
   const probe = await openProbe(engine, rig.device, rt)
   const screen = await openScreenKernel(engine, rig.device, rt)
-  for (const [name, kernel] of [['probe', probe], ['screen kernel', screen]] as const)
-    if ('refused' in kernel) console.error(`[bench] van-pose: the ${name} refused: ${kernel.refused}`)
+  for (const [name, kernel] of [
+    ['probe', probe],
+    ['screen kernel', screen],
+  ] as const)
+    if ('refused' in kernel)
+      console.error(`[bench] van-pose: the ${name} refused: ${kernel.refused}`)
   const io = { gpu: rig.gpu, device: rig.device }
   let label: string | null = null,
     index = 0,

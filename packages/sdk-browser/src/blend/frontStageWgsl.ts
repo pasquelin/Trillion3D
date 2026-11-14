@@ -25,11 +25,7 @@ import {
   FRONT_TILE_GROUP,
   FRONT_TILE_SIZE,
 } from '../lighting/reflections/frontTiles.ts'
-import {
-  fragmentMembers,
-  fragmentZeros,
-  type FragmentField,
-} from '../gpu/core/fragmentOutputs.ts'
+import { fragmentMembers, fragmentZeros, type FragmentField } from '../gpu/core/fragmentOutputs.ts'
 import type { VisMaterial } from '../visibility/materialType.ts'
 import { NO_VERTEX_WORDS, type CloudVertexText } from './cloudVertexText.ts'
 import { withWaterBody } from './water/waterBodyLane.ts'

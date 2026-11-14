@@ -125,7 +125,8 @@ const anchorRun = options.ghost
       commit: [...(truths?.values() ?? [])][0]?.commit ?? options.engine.commit,
       live: options.ghost === 'aa',
       setsThresholds:
-        options.ghost === 'judged' && !existsSync(thresholdsFile(options.name, options.scenario.name)),
+        options.ghost === 'judged' &&
+        !existsSync(thresholdsFile(options.name, options.scenario.name)),
     }
   : null
 if (anchorRun && options.ghostAnchorWrite) {
@@ -168,7 +169,10 @@ if (anchorRun)
     `[bench] anchor: ${existsSync(anchorRun.file) ? anchorRun.file : `none for this path (${anchorRun.file}): its images will be held to nothing`}`,
   )
 const args = withScenario(
-  withEngine(process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'), options.engine.root),
+  withEngine(
+    process.argv.slice(2).filter((arg) => arg !== '--cpu-profile'),
+    options.engine.root,
+  ),
   scenario.file,
 )
 /** Plays play `k` with `argv` in a process of its own (`runs/playChild.ts`, its file removed once
@@ -206,11 +210,7 @@ const firstPlay = () =>
     })),
   )
 const anchorLine = anchorRun
-  ? holdRunToAnchor(
-      anchorRun,
-      truths ? seenOf(truths.values()) : firstPlay(),
-      `${stem}-anchor`,
-    )
+  ? holdRunToAnchor(anchorRun, truths ? seenOf(truths.values()) : firstPlay(), `${stem}-anchor`)
   : null
 if (anchorLine) console.error(`[bench] ${anchorLine}`)
 // A ghost run's plays held to their references, or to each other; its kept frames beside the report.
@@ -246,7 +246,10 @@ releaseLock()
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
 // One JSON and one Markdown a run: the plays' own files were its intermediates.
-writeFileSync(`${stem}.json`, JSON.stringify({ ...merged, ghost, anchor: anchorLine, insights, inputs }, null, 1))
+writeFileSync(
+  `${stem}.json`,
+  JSON.stringify({ ...merged, ghost, anchor: anchorLine, insights, inputs }, null, 1),
+)
 const text = [
   reportText({ ...merged, ghost, anchor: anchorLine }, insights),
   '## What the plays read',

@@ -146,9 +146,7 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     posedBoxOf(rank: number, out: Float32Array, o = 0) {
       const entry = rankEntry[rank] ?? -1,
         named = tracks.named(rank)
-      return (
-        entry >= 0 && (named === undefined || named === entry) && frame.posedBox(entry, out, o)
-      )
+      return entry >= 0 && (named === undefined || named === entry) && frame.posedBox(entry, out, o)
     },
     /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
     retire: (rank: number, retired: boolean) => restRank(held, rank, retired),

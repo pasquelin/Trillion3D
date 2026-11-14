@@ -24,12 +24,7 @@ import {
   type RowsOwner,
 } from './poseState.ts'
 import { writeHidden, writeSeat } from './poseSeat.ts'
-import {
-  markInstances,
-  sendHeldMoves,
-  writeInstanced,
-  writeInstanceRuns,
-} from './poseInstances.ts'
+import { markInstances, sendHeldMoves, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
   composeEnded,

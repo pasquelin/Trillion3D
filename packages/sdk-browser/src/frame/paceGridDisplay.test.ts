@@ -119,8 +119,7 @@ for (const change of CHANGES)
     () =>
       change.costs.flatMap((cost) =>
         LEADS.map(
-          (lead) =>
-            [headOf(change, cost, lead), () => changeRow(change, cost, lead)] as const,
+          (lead) => [headOf(change, cost, lead), () => changeRow(change, cost, lead)] as const,
         ),
       ),
   )

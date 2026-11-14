@@ -32,8 +32,7 @@ export const imageTimeMs = ({
   context,
 }: {
   context: { worldImageClock?: boolean; realClock?: Float64Array }
-}) =>
-  context.worldImageClock && context.realClock ? context.realClock[0] * 1000 : frameStart()
+}) => (context.worldImageClock && context.realClock ? context.realClock[0] * 1000 : frameStart())
 
 /** The clocks before any image took them. */
 export const newGraphClocks = (): GraphClocks => ({ time: 0, realTime: 0 })

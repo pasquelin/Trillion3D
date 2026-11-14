@@ -112,7 +112,11 @@ const WATER_GRAPH_VOLUME_WGSL = ` if((g.graph.flags&${GRAPH_FLAG.water}u)!=0u){s
 
 /** The water's volume (`waterVolume`) under its surface, lit by the sun `sun` and the ambient light, its sun kept apart where `separate` says,
  *  its scattering the graph's where a graph wires it: the lit section's, and the view of the indirect light's with no sun. */
-const waterVolumeText = (o: StageOptions, sun: string, separate: string) => `  let ambient=indirect+environmentIrradiance(s.N);
+const waterVolumeText = (
+  o: StageOptions,
+  sun: string,
+  separate: string,
+) => `  let ambient=indirect+environmentIrradiance(s.N);
   let fresnel=environmentBrdf(f0,envBrdfF90(f0),s.rough,max(0.0,dot(s.N,V)));
   var scatter=vec3f(0.0);var absorb=vec3f(0.0);var phaseG=0.0;var colorScale=vec3f(1.0);var graphIor=0.0;
 ${o.graphs ? WATER_GRAPH_VOLUME_WGSL : ''}  let volume=waterVolume(in,surfaceDepth,slope,s.N,V,${o.graphs ? 's.specular' : '0.5'},graphIor,scatter,absorb,phaseG,colorScale,${sun},ambient,fresnel,1.0-coverage,${separate});
@@ -130,7 +134,9 @@ const waterSurfaceText = (o: StageOptions) => `  surfaceModel=modelFlag(flags);
  * on the view's grey and its volume lit by the ambient light alone; 4, the probes' irradiance, which no water holds, nothing. Under 2 and 5
  * the composite adds nothing (no reflectance) and no sun is kept apart.
  */
-const waterViewText = (o: StageOptions) => ` if(lightView!=0u&&lightView!=${LIT_VIEW.lighting}u&&!unlit&&!held){
+const waterViewText = (
+  o: StageOptions,
+) => ` if(lightView!=0u&&lightView!=${LIT_VIEW.lighting}u&&!unlit&&!held){
 ${waterSurfaceText(o)}
   ${o.graphs ? 'surfaceSpecular=s.specular;' : ''}
   var shown=vec3f(0.0);
@@ -240,7 +246,7 @@ const waterDepthWgsl = (
  * lit image the water is lit as the view lights an opaque surface (`blendViewSurface`: the lighting view's grey, no specular, no
  * emission), and every view but the lighting one writes its term in place of the lit water (`waterViewText`).
  */
-const waterStage =(o: StageOptions, exclusion: boolean) =>
+const waterStage = (o: StageOptions, exclusion: boolean) =>
   wgslBlock(
     `WATER_STAGE_WGSL(${stageLabel(o)})`,
     [

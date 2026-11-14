@@ -66,7 +66,8 @@ export const words = shaderRun<{
 )
 
 /** Whether the temporal pass sets the words of a pixel of `frames` and `occlusionFrames` aside: one of them under eight frames. */
-export const asideOf = (frames: number, occlusionFrames: number) => Math.min(frames, occlusionFrames) < 8
+export const asideOf = (frames: number, occlusionFrames: number) =>
+  Math.min(frames, occlusionFrames) < 8
 
 /** The words and shading the temporal pass writes of `p`. */
 export const written = (p: Pixel) => ({
@@ -159,7 +160,13 @@ export function filterOf(
   const { youngFilter } = shaderRun<{
     youngFilter: (wg: number[], groups: number[], local: number[]) => void
   }>(youngShader(bentNormal), ['youngFilter'], {
-    sp: { size: [64, 64, tile, 0], counts: [LONGEST, 0, 0, 0], mode: [0, 0, flags, 0], frames: [0, 0, 0, 0], foliage: [0.7, 1, 0, 1] },
+    sp: {
+      size: [64, 64, tile, 0],
+      counts: [LONGEST, 0, 0, 0],
+      mode: [0, 0, flags, 0],
+      frames: [0, 0, 0, 0],
+      foliage: [0.7, 1, 0, 1],
+    },
     view: { preExposure: [preExposure, 0, 0, 0], lightParams: [0, 0, 0, exposure] },
     youngTiles: { x: 1, y: 1, one: 1, count: 1, entries: [2 | (2 << 16)] },
     youngMarks,
@@ -217,12 +224,24 @@ export function filterField(
 
 /** The copy of the words set aside (`youngCopy`) of `source` into `target` where `shading` says, over the listed tiles `tiles` of textures
  *  of `size`: every workgroup the list's dispatch runs, and one past its count. */
-export function copyOver(shading: Texture, source: Texture, target: Texture, tiles: number[][], size = [64, 64]) {
+export function copyOver(
+  shading: Texture,
+  source: Texture,
+  target: Texture,
+  tiles: number[][],
+  size = [64, 64],
+) {
   const { youngCopy } = shaderRun<{
     youngCopy: (wg: number[], groups: number[], local: number[]) => void
   }>(youngCopyShader(), ['youngCopy'], {
     sp: { size: [64, 64, 16, 0], counts: [LONGEST, 0, 0, 0] },
-    youngTiles: { x: tiles.length, y: 1, one: 1, count: tiles.length, entries: tiles.map(([x, y]) => x | (y << 16)) },
+    youngTiles: {
+      x: tiles.length,
+      y: 1,
+      one: 1,
+      count: tiles.length,
+      entries: tiles.map(([x, y]) => x | (y << 16)),
+    },
     shadingIn: shading,
     copyIn: source,
     copyOut: target,

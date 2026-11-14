@@ -110,13 +110,17 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
     `${PREFIX} pick: the best adaptive probe of each corner's tile: ` +
       pick.best
         .map((b, k) =>
-          b.found ? `${k} ${probe(b.place)} ${b.weight.map((v) => v.toFixed(3)).join('/')}` : `${k} none`,
+          b.found
+            ? `${k} ${probe(b.place)} ${b.weight.map((v) => v.toFixed(3)).join('/')}`
+            : `${k} none`,
         )
         .join('; '),
     `${PREFIX} pick: reads ${state}: ` +
       pick.picked
         .map((p, k) =>
-          p.weight > 0 ? `${k} ${probe(p.place)} ×${p.weight.toFixed(3)}, light ${p.light.toFixed(3)}` : `${k} -`,
+          p.weight > 0
+            ? `${k} ${probe(p.place)} ×${p.weight.toFixed(3)}, light ${p.light.toFixed(3)}`
+            : `${k} -`,
         )
         .join('; ') +
       `; Σ ${sum.toFixed(3)}, spread ${fixed(pick.spread, 4)},` +
@@ -158,7 +162,8 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
     const b = blockOf(t)
     return b && 'P' in b ? [{ t, b }] : []
   })
-  if (rows.length) lines.push(probeHead(), ...rows.map(({ t, b }) => probeRow(face, b, name(t), scale)))
+  if (rows.length)
+    lines.push(probeHead(), ...rows.map(({ t, b }) => probeRow(face, b, name(t), scale)))
   // The marches of the adaptive probes the face pixel reads.
   for (const { t, b } of rows)
     if (read.some((p) => same(p.place, t.place))) lines.push(marchesLine(face, b, name(t)))

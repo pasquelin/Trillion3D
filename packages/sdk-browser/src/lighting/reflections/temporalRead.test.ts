@@ -108,15 +108,33 @@ test('a point a third of a pixel off a texel’s centre reads its four texels, w
 })
 
 test('a texel is kept where it holds the surface the read expects: none of an occluder’s, the others weighed as they lie, renormalised', () => {
-  const occluder = (occluded: (at: number[]) => boolean) => (at: number[]): Texel =>
-    occluded(at) ? ([...field(at).slice(0, 4), DEPTH / 2] as Texel) : field(at)
-  for (const S of [[20.5, 10.5], [33, 10.5], [33.3, 10.8]] as Vec2[])
-    assert.equal(readAt(S, DEPTH, occluder(() => true)).read.valid, false, `${S}`)
+  const occluder =
+    (occluded: (at: number[]) => boolean) =>
+    (at: number[]): Texel =>
+      occluded(at) ? ([...field(at).slice(0, 4), DEPTH / 2] as Texel) : field(at)
+  for (const S of [
+    [20.5, 10.5],
+    [33, 10.5],
+    [33.3, 10.8],
+  ] as Vec2[])
+    assert.equal(
+      readAt(
+        S,
+        DEPTH,
+        occluder(() => true),
+      ).read.valid,
+      false,
+      `${S}`,
+    )
   // Within the threshold, 3 %: kept.
   assert.equal(readAt([33, 10.5], DEPTH * 1.02).read.valid, true)
   // Read at (32.8, 10.3) of the texels' grid, (33, 10) an occluder's, the heaviest (0.8 · 0.7): the three others kept — (32, 10)
   // 0.2 · 0.7, (32, 11) 0.2 · 0.3, (33, 11) 0.8 · 0.3, of radiance 33.1, 33.11 and 34.11.
-  const edge = readAt([33.3, 10.8], DEPTH, occluder((at) => at[0] === 33 && at[1] === 10))
+  const edge = readAt(
+    [33.3, 10.8],
+    DEPTH,
+    occluder((at) => at[0] === 33 && at[1] === 10),
+  )
   const kept = (0.14 * 33.1 + 0.06 * 33.11 + 0.24 * 34.11) / 0.44
   assert.ok(Math.abs(edge.read.radiance[0]! - kept) < 1e-9, `${edge.read.radiance}`)
   // None expected (a depth of zero): nothing kept.
@@ -129,25 +147,44 @@ const dot = (a: number[], b: number[]) => a.reduce((sum, v, k) => sum + v * b[k]
  *  `N`: built from the projection's slopes, apart from the shipped algebra. */
 function crossingDepth(eye: number[], at: number[], P: number[], N: number[]) {
   const direction = [at[0]! * SLOPE * 2, at[1]! * SLOPE, -1]
-  const t = dot(N, P.map((p, k) => p - eye[k]!)) / dot(N, direction)
+  const t =
+    dot(
+      N,
+      P.map((p, k) => p - eye[k]!),
+    ) / dot(N, direction)
   return t > 0 ? t : 0
 }
 
 test('the depth the last eye saw a mirror’s plane at, at any texel of its raster: the crossing of its line of sight there, under a perspective', () => {
   const N = [0, 0.6, 0.8]
   const P = [0.5, 0.2, -0.15]
-  for (const eye of [[0, 3, 10], [1.5, 3.5, 10]]) {
+  for (const eye of [
+    [0, 3, 10],
+    [1.5, 3.5, 10],
+  ]) {
     const run = shipped(field, lastViewAt(eye))
     const plane = run.temporalPlaneOf(P, N)
-    for (const at of [[0, 0], [0.31, -0.12], [-0.6, 0.45]]) {
+    for (const at of [
+      [0, 0],
+      [0.31, -0.12],
+      [-0.6, 0.45],
+    ]) {
       const depth = run.temporalPlaneDepth(plane, at)
       assert.ok(Math.abs(depth - crossingDepth(eye, at, P, N)) < 1e-6, `${eye} ${at}: ${depth}`)
     }
   }
   // A line of sight along the plane, and a plane the line meets behind the eye: none.
   const run = shipped(field, lastViewAt([0, 0, 10]))
-  assert.equal(run.temporalPlaneDepth(run.temporalPlaneOf([0, 0, 0], [0, 1, 0]), [0, 0]), 0, 'along the plane')
-  assert.equal(run.temporalPlaneDepth(run.temporalPlaneOf([0, 0, 20], [0, 0, 1]), [0, 0]), 0, 'behind the eye')
+  assert.equal(
+    run.temporalPlaneDepth(run.temporalPlaneOf([0, 0, 0], [0, 1, 0]), [0, 0]),
+    0,
+    'along the plane',
+  )
+  assert.equal(
+    run.temporalPlaneDepth(run.temporalPlaneOf([0, 0, 20], [0, 0, 1]), [0, 0]),
+    0,
+    'behind the eye',
+  )
 })
 
 test('a hit’s history keeps a texel where its depth is the mirror’s plane’s at that texel: an occluder standing on the plane is refused at a grazing view, the mirror kept', () => {
@@ -162,20 +199,20 @@ test('a hit’s history keeps a texel where its depth is the mirror’s plane’
     const device = [((at[0]! + 0.5) / SIZE[0]) * 2 - 1, 1 - ((at[1]! + 0.5) / SIZE[1]) * 2]
     return crossingDepth(eye, device, [0, 0, 0], [0, 1, 0])
   }
-  const texel = (sill: (at: number[]) => boolean) => (at: number[]): Texel => [
-    1,
-    1,
-    0,
-    7,
-    floor(at) * (sill(at) ? 0.8 : 1),
-  ]
+  const texel =
+    (sill: (at: number[]) => boolean) =>
+    (at: number[]): Texel => [1, 1, 0, 7, floor(at) * (sill(at) ? 0.8 : 1)]
   const read = (sill: (at: number[]) => boolean) => {
     const run = shipped(texel(sill), view)
     const plane = run.temporalPlaneOf([0, 0, 0], [0, 1, 0])
     return run.temporalHistory(AT, AT, { depth: 0, plane, mirror: true, threshold: 0.03 })
   }
   // The floor's four texels kept, though its depth changes by a third from one row to the next.
-  assert.deepEqual([read(() => false).valid, read(() => false).count], [true, 7], 'the floor at a grazing view')
+  assert.deepEqual(
+    [read(() => false).valid, read(() => false).count],
+    [true, 7],
+    'the floor at a grazing view',
+  )
   assert.equal(read(() => true).valid, false, 'the sill refused')
   // One texel of the four the sill's, the heaviest: the floor's three kept.
   assert.equal(read((at) => at[0] === 32 && at[1] === 18).valid, true)

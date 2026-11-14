@@ -17,29 +17,39 @@ type History = { radiance: number[]; found: number; held: number }
 /** The filter of the texel (0, 0) of a probe holding the share `moving` of moving rays, over a fresh radiance of one whose nearest hit's code
  *  is `code`, its history `kept` (`spMovingHistory`), under the flags `flags`: what it writes for the spatial filter and for the next
  *  image, and the codes it asked the history at. */
-function filtered(moving: number, code: number, kept: History, flags = F.movingHistory | F.exactLight) {
+function filtered(
+  moving: number,
+  code: number,
+  kept: History,
+  flags = F.movingHistory | F.exactLight,
+) {
   const stores = new Map<object, number[]>()
   const asked: number[] = []
   const out = {},
     historyOut = {}
-  const { probeFilter } = shaderRun<{ probeFilter: (id: number[]) => void }>(program, ['probeFilter'], {
-    sp: { grid: [4, 4, 4, 0], mode: [0, 0, flags, 0], screen: [0, 10, 0, 0] },
-    filtered: out,
-    historyOut,
-    composite: {},
-    probePixels: [0],
-    probeMoving: [moving],
-    spProbeOrDead: () => ({ P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }),
-    spMovingHistory: (_probe: object, _pixel: number[], _t: number[], at: number) => {
-      asked.push(at)
-      return kept
+  const { probeFilter } = shaderRun<{ probeFilter: (id: number[]) => void }>(
+    program,
+    ['probeFilter'],
+    {
+      sp: { grid: [4, 4, 4, 0], mode: [0, 0, flags, 0], screen: [0, 10, 0, 0] },
+      filtered: out,
+      historyOut,
+      composite: {},
+      probePixels: [0],
+      probeMoving: [moving],
+      spProbeOrDead: () => ({ P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }),
+      spMovingHistory: (_probe: object, _pixel: number[], _t: number[], at: number) => {
+        asked.push(at)
+        return kept
+      },
+      // The setting's history of every probe, read the same.
+      spHistoryRadiance: () => kept,
+      spTargetDither: () => 0.5,
+      textureLoad: () => [1, 1, 1, code],
+      textureStore: (texture: object, _at: number[], value: number[]) =>
+        void stores.set(texture, value),
     },
-    // The setting's history of every probe, read the same.
-    spHistoryRadiance: () => kept,
-    spTargetDither: () => 0.5,
-    textureLoad: () => [1, 1, 1, code],
-    textureStore: (texture: object, _at: number[], value: number[]) => void stores.set(texture, value),
-  })
+  )
   probeFilter([0, 0, 0])
   return { filtered: stores.get(out)!, history: stores.get(historyOut)!, asked }
 }
@@ -48,8 +58,16 @@ const HELD: History = { radiance: [0, 0, 0], found: 4, held: 2 }
 
 test('a moving probe’s texel takes the mean of its history and this image, each image weighing as much, up to seven, the code kept beside', () => {
   const young = filtered(0.2, 100, HELD)
-  assert.deepEqual(young.filtered, [1 / 3, 1 / 3, 1 / 3, 100], 'two images held: a third of this one')
-  assert.deepEqual(young.history, [1 / 3, 1 / 3, 1 / 3, 100 * 8 + 3], 'three images, beside the code of its nearest hit')
+  assert.deepEqual(
+    young.filtered,
+    [1 / 3, 1 / 3, 1 / 3, 100],
+    'two images held: a third of this one',
+  )
+  assert.deepEqual(
+    young.history,
+    [1 / 3, 1 / 3, 1 / 3, 100 * 8 + 3],
+    'three images, beside the code of its nearest hit',
+  )
   assert.deepEqual(young.asked, [100], 'the history asked at this image’s hit')
   const settled = filtered(0.2, 100, { ...HELD, held: 7 })
   assert.ok(Math.abs(settled.filtered[0]! - 1 / 7) < 1e-9, 'held to seven images')
@@ -59,7 +77,11 @@ test('a moving probe’s texel takes the mean of its history and this image, eac
 test('a still probe, a texel no ray fell in, one with no history or an image with none are written as the composite left them', () => {
   const still = filtered(0, 100, HELD)
   assert.deepEqual(still.filtered, [1, 1, 1, 100], 'no ray meets a mover: as before')
-  assert.deepEqual(still.history, [1, 1, 1, 100 * 8 + 1], 'a history of this image, for the image it moves')
+  assert.deepEqual(
+    still.history,
+    [1, 1, 1, 100 * 8 + 1],
+    'a history of this image, for the image it moves',
+  )
   assert.deepEqual(still.asked, [], 'no history asked')
   const empty = filtered(0.2, 0, HELD)
   assert.deepEqual(empty.filtered, [1, 1, 1, 0], 'no ray fell in it')
@@ -84,18 +106,35 @@ test('two hits lie as far a step of the code apart, or a quarter of the farther�
   }>(program, ['spHitsAgree', 'spHitCode'], { sp: { mode: [0, 0, 0, 0] } })
   assert.equal(spHitsAgree(100, 100), true)
   assert.equal(spHitsAgree(100, 101), true, 'a step of the code')
-  assert.equal(spHitsAgree(spHitCode(10), spHitCode(11)), true, 'a tenth: a probe a tile from the last image’s')
+  assert.equal(
+    spHitsAgree(spHitCode(10), spHitCode(11)),
+    true,
+    'a tenth: a probe a tile from the last image’s',
+  )
   assert.equal(spHitsAgree(spHitCode(10), spHitCode(14)), false, 'four tenths')
-  assert.equal(spHitsAgree(spHitCode(20), spHitCode(5)), false, 'a car come into the direction, or gone')
+  assert.equal(
+    spHitsAgree(spHitCode(20), spHitCode(5)),
+    false,
+    'a car come into the direction, or gone',
+  )
   assert.equal(spHitsAgree(0, 50), false, 'no ray then')
   assert.equal(spHitsAgree(50, 0), false, 'no ray now')
-  assert.equal(spHitsAgree(0, 1), false, 'no ray then, the nearest hit now: a step of the code, but no hit')
+  assert.equal(
+    spHitsAgree(0, 1),
+    false,
+    'no ray then, the nearest hit now: a step of the code, but no hit',
+  )
   assert.equal(spHitsAgree(0, 0), true)
 })
 
 test('the history of a moving texel is the mean of the probes on its plane whose hit lay as far, as young as the youngest of them', () => {
   // The probes (1, 1) to (2, 2) round the point: (2, 2) off its plane, (2, 1) its hit at another distance, (1, 2) no history of it.
-  const words: Record<string, number[]> = { '1,1': [100, 5], '2,1': [140, 3], '1,2': [100, 0], '2,2': [100, 2] }
+  const words: Record<string, number[]> = {
+    '1,1': [100, 5],
+    '2,1': [140, 3],
+    '1,2': [100, 0],
+    '2,2': [100, 2],
+  }
   const historyInfo = {},
     historyRadiance = {}
   const { spMovingHistory } = shaderRun<{
@@ -146,10 +185,14 @@ test('a probe whose point stood off the last image, or behind its eye, reads no 
       spMotionOf: () => ({ ndc, speed: 0 }),
       stillPast: () => [0, 0],
       spTileJitter: () => [0, 0],
-      textureLoad: (texture: object) => (texture === historyInfo ? [0, 0, 0.5, 1] : [1, 1, 1, 100 * 8 + 3]),
+      textureLoad: (texture: object) =>
+        texture === historyInfo ? [0, 0, 0.5, 1] : [1, 1, 1, 100 * 8 + 3],
     })
     const probe = { P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }
-    return [run.spHistoryRadiance(probe, [0, 0], [0, 0]).found, run.spMovingHistory(probe, [0, 0], [0, 0], 100).found]
+    return [
+      run.spHistoryRadiance(probe, [0, 0], [0, 0]).found,
+      run.spMovingHistory(probe, [0, 0], [0, 0], 100).found,
+    ]
   }
   assert.deepEqual(read([0, 0]), [4, 4], 'on the image: the four round it')
   assert.deepEqual(read([2, 0]), [0, 0], 'past its right edge')

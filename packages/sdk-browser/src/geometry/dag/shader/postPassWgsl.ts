@@ -18,7 +18,9 @@ const SPLIT_VISIBLE = ` // The main pass's visible clusters as asked, past the c
 
 /** The camera cut's post pass also judges the clusters it held, each by the pyramid (`drawCluster`);
  *  the camera's text alone carries its cut line (`cameraCut`). */
-const postClusters = (shape: DescentShape) => `/** Held cluster \`s\` judged by this pyramid: seen, drawn. */
+const postClusters = (
+  shape: DescentShape,
+) => `/** Held cluster \`s\` judged by this pyramid: seen, drawn. */
 fn postClusterStep(s:u32){
  let at=postClusterAt(s);
  let i=flagAt(at);let w=flagAt(at+1u);

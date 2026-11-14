@@ -30,7 +30,8 @@ test('each side’s census is said by segment; sides that drew two scenes end by
   const half = sideCensus(drew(9000), drew(4000))
   assert.deepEqual(half.moved, ['walk: clusters 9000→4000'])
   assert.throws(() => refuseAbCensus(half.moved), {
-    message: 'BENCH_AB_CENSUS: the two sides drew two scenes in 1 segments:\nwalk: clusters 9000→4000',
+    message:
+      'BENCH_AB_CENSUS: the two sides drew two scenes in 1 segments:\nwalk: clusters 9000→4000',
   })
   // What a side could not draw is said, and ends the run by name: no A/B has an anchor to excuse it.
   const refusing = drew(9000)
@@ -63,11 +64,19 @@ test('two images are apart by their pixels with a colour channel apart, past 3 l
   alpha.rgba[3] = 0
   assert.equal(pixelsApart(alpha, image([0, 0, 0, 0])).differing, 0, 'alpha is no colour')
   const wide = { ...image([0, 0, 0, 0]), width: 4, height: 1 }
-  assert.throws(() => pixelsApart(wide, image([0, 0, 0, 0])), /^Error: BENCH_AB_SIZE: 4×1 against 2×2/)
+  assert.throws(
+    () => pixelsApart(wide, image([0, 0, 0, 0])),
+    /^Error: BENCH_AB_SIZE: 4×1 against 2×2/,
+  )
 })
 
 test('each image is held to the other side’s of its name, with both phases; two phases end by name', () => {
-  const files: Record<string, number[]> = { a1: [0, 0, 0, 0], b1: [0, 0, 0, 4], a2: [1, 1, 1, 1], b2: [1, 1, 1, 1] }
+  const files: Record<string, number[]> = {
+    a1: [0, 0, 0, 0],
+    b1: [0, 0, 0, 4],
+    a2: [1, 1, 1, 1],
+    b2: [1, 1, 1, 1],
+  }
   const read = (path: string) => image(files[path])
   const a = [
     { shot: 's-f0', path: 'a1', phase: 'pages=3 noise=0' },
@@ -78,15 +87,13 @@ test('each image is held to the other side’s of its name, with both phases; tw
     { shot: 's-f0', path: 'b1', phase: 'pages=4 noise=0' },
   ]
   const pairs = abPairs(a, b, read)
-  assert.deepEqual(
-    pairRows(pairs),
-    [
-      ['s-f0', '1 (25.00 %)', '1', '4', 'pages=3 noise=0', 'pages=4 noise=0'],
-      ['s-f1', '0 (0.00 %)', '0', '0', 'pages=3 noise=1', '='],
-    ],
-  )
+  assert.deepEqual(pairRows(pairs), [
+    ['s-f0', '1 (25.00 %)', '1', '4', 'pages=3 noise=0', 'pages=4 noise=0'],
+    ['s-f1', '0 (0.00 %)', '0', '0', 'pages=3 noise=1', '='],
+  ])
   assert.throws(() => refuseAbPhases(pairs), {
-    message: 'BENCH_AB_PHASE: 1 of 2 images drawn at two phases; the first, s-f0: pages 3 on A, 4 on B',
+    message:
+      'BENCH_AB_PHASE: 1 of 2 images drawn at two phases; the first, s-f0: pages 3 on A, 4 on B',
   })
   assert.doesNotThrow(() => refuseAbPhases(abPairs(a.slice(1), b, read)))
 })

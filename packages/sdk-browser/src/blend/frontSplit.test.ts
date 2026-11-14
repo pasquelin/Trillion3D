@@ -82,8 +82,14 @@ test("at WebGPU's default 32 colour bytes the lit layer's stage is two sets of o
       cull: d.primitive!.cullMode,
     })
   // Each cull of the one has its twin in the other: a rank draws the same side in both passes.
-  assert.deepEqual(surface.map(described).map(({ cull }) => cull), [...CULL_MODES])
-  assert.deepEqual(base.map(described).map(({ cull }) => cull), [...CULL_MODES])
+  assert.deepEqual(
+    surface.map(described).map(({ cull }) => cull),
+    [...CULL_MODES],
+  )
+  assert.deepEqual(
+    base.map(described).map(({ cull }) => cull),
+    [...CULL_MODES],
+  )
   // The five targets of the one pass, each written by one of the two, each pass within the 32.
   assert.deepEqual([...described(surface[0]).formats, ...described(base[0]).formats], LIT)
   assert.equal(colorBytesPerSample(described(surface[0]).formats), 32)
@@ -162,10 +168,7 @@ test("the water's cut set of the lit layer splits alike, both passes on the volu
     waterTableLayout(device),
   ]
   for (const d of renderPipelines)
-    assert.deepEqual(
-      (d.layout as unknown as GPUPipelineLayoutDescriptor).bindGroupLayouts,
-      layouts,
-    )
+    assert.deepEqual((d.layout as unknown as GPUPipelineLayoutDescriptor).bindGroupLayouts, layouts)
   const code = (renderPipelines[0].fragment!.module as unknown as { code: string }).code
   assert.equal(code.match(/\|\|waterCut\(in\)\)\{discard;/g)?.length, 2, 'both entries cut it')
 })

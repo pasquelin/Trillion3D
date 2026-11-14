@@ -153,11 +153,9 @@ test("a dark box moving over a light background keeps no light rim on its border
   assert.ok(before[BOX][0] > 0.2, `the border without the rule: ${before[BOX][0]}`)
   assert.ok(after[BOX][0] < rim, `the border: ${after[BOX][0]}, under ${rim}`)
   // The box's inside and the background, the far texel's pixels among them, are as they were.
-  for (let x = 0; x < SIDE; x++)
-    if (x !== BOX) assert.deepEqual(after[x], before[x], `column ${x}`)
+  for (let x = 0; x < SIDE; x++) if (x !== BOX) assert.deepEqual(after[x], before[x], `column ${x}`)
 })
 
 test('where nothing moves apart the update is the one it was, bit for bit', () => {
-  for (const motion of [ALIKE, NONE])
-    assert.deepEqual(image(motion, 1), image(motion, 0))
+  for (const motion of [ALIKE, NONE]) assert.deepEqual(image(motion, 1), image(motion, 0))
 })

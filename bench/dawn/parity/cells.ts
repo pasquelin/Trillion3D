@@ -10,7 +10,7 @@ import type { Share } from './regions.ts'
 export type Window = readonly [number, number]
 
 /** A box of a moving object at an image, as shares of it, and its name. */
-type ObjectBox =readonly [number, number, number, number, string]
+type ObjectBox = readonly [number, number, number, number, string]
 
 /** A cell of the matrix as the report reads it. */
 export type MatrixCell = {
@@ -48,7 +48,8 @@ function fail(message: string): never {
 export function readMatrix(file: string): Matrix {
   if (!existsSync(file)) fail(`no parity file ${file}`)
   const json = JSON.parse(readFileSync(file, 'utf8'))
-  if (json.matrixSchema !== 'parity-matrix/1') fail(`${file} holds no matrix (matrixSchema ${json.matrixSchema})`)
+  if (json.matrixSchema !== 'parity-matrix/1')
+    fail(`${file} holds no matrix (matrixSchema ${json.matrixSchema})`)
   const cells: Record<string, MatrixCell> = {}
   for (const [name, path] of Object.entries<Record<string, unknown>>(json.paths))
     if (path.matrix) cells[name] = { name, ...(path as Omit<MatrixCell, 'name'>) }

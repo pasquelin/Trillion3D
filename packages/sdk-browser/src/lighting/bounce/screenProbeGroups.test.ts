@@ -189,7 +189,9 @@ test("the pixels of each closure past the first have groups of their own over th
       'the filter',
     )
     assert.ok(
-      entriesOf(closure.young).some((entry) => (entry.resource as GPUBufferBinding)?.buffer === young),
+      entriesOf(closure.young).some(
+        (entry) => (entry.resource as GPUBufferBinding)?.buffer === young,
+      ),
     )
     const copy = YOUNG_COPY_BINDINGS.at
     const copied = [copy.shading, copy.source, copy.target]

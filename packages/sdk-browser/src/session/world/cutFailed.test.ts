@@ -41,7 +41,10 @@ test('a mesh whose cut fails is said by name and kept in the census', async () =
   cuts.dispose()
   notices.close()
   const what = 'the geometry of mesh "banner"'
-  assert.deepEqual(heard.map((context) => context.what), [what])
+  assert.deepEqual(
+    heard.map((context) => context.what),
+    [what],
+  )
   assert.match(String(heard[0].reason), /^its cut failed: PAGE_SKIN_ATTRIBUTES/)
   assert.deepEqual(refused, [{ what, reason: heard[0].reason }])
 })

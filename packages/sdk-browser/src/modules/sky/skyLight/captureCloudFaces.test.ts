@@ -170,6 +170,9 @@ test('the faces’ block holds the dispatch’s first face and each of its faces
   assert.equal(new Uint32Array(out.buffer)[at.first], 2)
   assert.deepEqual([...out.subarray(at.inverseView + 32, at.inverseView + 48)], two)
   assert.deepEqual([...out.subarray(at.inverseView + 48, at.inverseView + 64)], three)
-  assert.ok(out.subarray(at.inverseView, at.inverseView + 32).every((x) => x === -1), 'faces 0, 1')
+  assert.ok(
+    out.subarray(at.inverseView, at.inverseView + 32).every((x) => x === -1),
+    'faces 0, 1',
+  )
   assert.equal(CLOUD_FACES_LAYOUT.words, 16 * CUBE_FACES + 4)
 })

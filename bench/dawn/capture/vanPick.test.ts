@@ -67,13 +67,22 @@ const block = (tile: number[], rank: number, index: number, P: number[]): Adapti
 
 test('the pick decodes where the entry writes it: the pixel, its corners, what it reads, the ranks listed', () => {
   const pick = pickOf(pickWordsOf(), WINDOW)
-  assert.deepEqual([pick.pixel, pick.tile, pick.valid, pick.estimated], [[352, 170], [25, 16], true, false])
+  assert.deepEqual(
+    [pick.pixel, pick.tile, pick.valid, pick.estimated],
+    [[352, 170], [25, 16], true, false],
+  )
   assert.deepEqual(pick.picked[0].place, [3, 32])
-  assert.ok(Math.abs(pick.picked[1].weight - 0.2) < 1e-6 && pick.best[0].found && !pick.best[1].found)
+  assert.ok(
+    Math.abs(pick.picked[1].weight - 0.2) < 1e-6 && pick.best[0].found && !pick.best[1].found,
+  )
   assert.deepEqual([pick.placed, pick.uniform, pick.most, pick.gridX], [120, 1504, 451, 47])
   assert.deepEqual(
     pick.slots.map((s) => [s.tile, s.rank, s.beyond, s.number]),
-    [[[10, 5], 0, false, 3], [[11, 5], 0, false, 5], [[11, 5], 1, true, 999]],
+    [
+      [[10, 5], 0, false, 3],
+      [[11, 5], 0, false, 5],
+      [[11, 5], 1, true, 999],
+    ],
   )
 })
 
@@ -81,9 +90,15 @@ test('the lines name what the pixel reads, uniform or adaptive, and the indexing
   const blocks = [block([10, 5], 0, 1507, [0.1, 0, -47]), block([11, 5], 0, 1510, [0.5, 0, -47.5])]
   const lines = pickLines(FACE, pickOf(pickWordsOf(), WINDOW), blocks, -10000)
   const read = lines.find((l) => l.includes('pick: reads'))!
-  assert.match(read, /reads a measure: 0 adaptive #3 at \(3,32\) ×0\.800, light 0\.040; 1 uniform \(26,16\) ×0\.200,/)
+  assert.match(
+    read,
+    /reads a measure: 0 adaptive #3 at \(3,32\) ×0\.800, light 0\.040; 1 uniform \(26,16\) ×0\.200,/,
+  )
   assert.match(read, /2 -; 3 -; Σ 0\.034,/)
-  assert.match(read, /irradiance along it 0\.110, extra occlusion 0\.50; adaptive probes placed 120 of 451$/)
+  assert.match(
+    read,
+    /irradiance along it 0\.110, extra occlusion 0\.50; adaptive probes placed 120 of 451$/,
+  )
   const indexing = lines.find((l) => l.includes('indexing:'))!
   assert.match(indexing, /2 adaptive probes listed in the window's tiles, 1 past the atlas;/)
   // The second tile's probe: its pixel not its sample's, its record not the surface there, its block read at another index.
@@ -91,7 +106,10 @@ test('the lines name what the pixel reads, uniform or adaptive, and the indexing
   assert.match(indexing, /a record not the surface at its pixel \(> 1 cm\): \(11,5\)#0;/)
   assert.match(indexing, /a block read elsewhere than the integration's record: \(11,5\)#0$/)
   const first = lines.find((l) => l.includes('adaptive (10,5)#0:'))!
-  assert.match(first, /number 3, index 1507 at \(3,32\); pixel \(330,170\); record 0\.0 cm along n,/)
+  assert.match(
+    first,
+    /number 3, index 1507 at \(3,32\); pixel \(330,170\); record 0\.0 cm along n,/,
+  )
   assert.match(first, /now 0\.0 cm from it, N·n 1\.00; weight for the face pixel 0\.900\/0\.950;/)
   const second = lines.find((l) => l.includes('adaptive (11,5)#0:'))!
   assert.match(second, /pixel \(360,170\) \(its sample \(361,170\)\); record -50\.0 cm along n,/)
@@ -110,6 +128,8 @@ test('a pick whose probes are listed where they stand flags nothing', () => {
   words[o + 5] = pack(360, 170)
   floats.set([0.5, 0, -47.5], o + 14)
   const blocks = [block([10, 5], 0, 1507, [0.1, 0, -47]), block([11, 5], 0, 1509, [0.5, 0, -47.5])]
-  const indexing = pickLines(FACE, pickOf(words, WINDOW), blocks, -10000).find((l) => l.includes('indexing:'))!
+  const indexing = pickLines(FACE, pickOf(words, WINDOW), blocks, -10000).find((l) =>
+    l.includes('indexing:'),
+  )!
   assert.match(indexing, /its sample's: none; .*\(> 1 cm\): none; .*integration's record: none$/)
 })

@@ -51,9 +51,15 @@ const WEIGHED = ` if(s.foliage){return;}
 
 /** What the engine's program holds of the two: the walk's list, the behind weight, or neither. */
 export const kindOf = (code: string) =>
-  code.includes('fn spBehindCorners(') ? 'walked' : code.includes('fn spEyeNormal(') ? 'weighed' : undefined
+  code.includes('fn spBehindCorners(')
+    ? 'walked'
+    : code.includes('fn spEyeNormal(')
+      ? 'weighed'
+      : undefined
 
-const censusWgsl = (body: string) => `@group(2) @binding(0) var<storage,read_write> census:array<atomic<u32>,${COUNTS}>;
+const censusWgsl = (
+  body: string,
+) => `@group(2) @binding(0) var<storage,read_write> census:array<atomic<u32>,${COUNTS}>;
 @compute @workgroup_size(8,8) fn ${ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(any(id.xy>=spIntegrateSize())){return;}
  let pixel=spIntegratePixel(id.xy);
@@ -67,7 +73,9 @@ ${body}
 export function censusLine(kind: 'walked' | 'weighed', c: readonly number[]) {
   const say = (what: string) => `[bench] van-pose   (s) census: ${c[0]} lit cells; ${what}`
   if (kind === 'weighed')
-    return say(`${c[1]} lose more than a 256th of their corners' weight to the term behind the surface, ${c[2]} more than an eighth`)
+    return say(
+      `${c[1]} lose more than a 256th of their corners' weight to the term behind the surface, ${c[2]} more than an eighth`,
+    )
   return say(
     `${c[1]} with probes that disagree; ${c[2]} listed for the walk (${c[3]} with a probe listed behind the surface, ${c[4]} in front only); ` +
       `${c[5] + c[6]} written again (${c[5]} a probe behind left out, ${c[6]} in front only)`,
@@ -75,7 +83,14 @@ export function censusLine(kind: 'walked' | 'weighed', c: readonly number[]) {
 }
 
 /** The census pipeline, made for the integration kernel `of`: made again where the view's kernels were. */
-let made: { of: GPUBindGroupLayout; pipeline: GPUComputePipeline; own: GPUBindGroupLayout; kind: 'walked' | 'weighed' } | undefined
+let made:
+  | {
+      of: GPUBindGroupLayout
+      pipeline: GPUComputePipeline
+      own: GPUBindGroupLayout
+      kind: 'walked' | 'weighed'
+    }
+  | undefined
 
 /** Counts the image's cells (`censusWgsl`) from what it left, in one submit after its work, uncounted: its line, or why it counted none. */
 export async function readCensus(
@@ -89,11 +104,17 @@ export async function readCensus(
   const groups = imageGroupsOf(engine, rt)
   if (!groups) return say('the image left no integration group or no reflection group')
   const kind = kindOf(integration.code)
-  if (!kind) return say('the engine’s integration has neither the walk’s list nor the weight behind the surface')
+  if (!kind)
+    return say(
+      'the engine’s integration has neither the walk’s list nor the weight behind the surface',
+    )
   const { device } = io
   device.pushErrorScope('validation')
   if (made?.of !== integration.layout) {
-    const own = device.createBindGroupLayout({ label: LABEL, entries: [engine.bindings.computeBufferEntry(0, 'storage')] })
+    const own = device.createBindGroupLayout({
+      label: LABEL,
+      entries: [engine.bindings.computeBufferEntry(0, 'storage')],
+    })
     const layouts = [integration.layout, engine.reflections.reflectionLayout(device), own]
     const code = `${integration.code}\n${censusWgsl(kind === 'walked' ? WALKED : WEIGHED)}`
     const pipeline = device.createComputePipeline({
@@ -106,16 +127,25 @@ export async function readCensus(
   const census = made
   const usage = GPUBufferUsage
   const bytes = COUNTS * 4
-  const out = device.createBuffer({ size: bytes, usage: usage.STORAGE | usage.COPY_SRC | usage.COPY_DST })
+  const out = device.createBuffer({
+    size: bytes,
+    usage: usage.STORAGE | usage.COPY_SRC | usage.COPY_DST,
+  })
   const staging = device.createBuffer({ size: bytes, usage: usage.COPY_DST | usage.MAP_READ })
   let scope!: Promise<GPUError | null>
   io.gpu.quiet(() => {
-    const group = device.createBindGroup({ label: LABEL, layout: census.own, entries: [{ binding: 0, resource: { buffer: out } }] })
+    const group = device.createBindGroup({
+      label: LABEL,
+      layout: census.own,
+      entries: [{ binding: 0, resource: { buffer: out } }],
+    })
     const encoder = device.createCommandEncoder({ label: LABEL })
     const pass = encoder.beginComputePass({ label: LABEL })
     pass.setPipeline(census.pipeline)
     for (const [at, bound] of [...groups, group].entries()) pass.setBindGroup(at, bound)
-    const cells = integration.size.map((side) => Math.ceil(Math.ceil(side / integration.integrate) / 8))
+    const cells = integration.size.map((side) =>
+      Math.ceil(Math.ceil(side / integration.integrate) / 8),
+    )
     pass.dispatchWorkgroups(cells[0]!, cells[1]!)
     pass.end()
     encoder.copyBufferToBuffer(out, 0, staging, 0, bytes)

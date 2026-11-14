@@ -52,7 +52,8 @@ export const luminanceOf = (c: number[]) =>
 const half = (bits: number) => {
   const exponent = (bits >> 10) & 31,
     mantissa = bits & 1023
-  const magnitude = exponent === 0 ? mantissa * 2 ** -24 : (1 + mantissa / 1024) * 2 ** (exponent - 15)
+  const magnitude =
+    exponent === 0 ? mantissa * 2 ** -24 : (1 + mantissa / 1024) * 2 ** (exponent - 15)
   return bits & 0x8000 ? -magnitude : magnitude
 }
 
@@ -120,7 +121,11 @@ export function temporalPixel(
       spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
       spOcclusionTexel: () => pixel.occlusion,
       spOcclusionHood: () => pixel.hood,
-      spReproject: () => ({ texel: [10, 10], weights: [kept ? 1 : 0, 0, 0, 0], codes: [0, 0, 0, 0] }),
+      spReproject: () => ({
+        texel: [10, 10],
+        weights: [kept ? 1 : 0, 0, 0, 0],
+        codes: [0, 0, 0, 0],
+      }),
       spKeptOf: () => ({
         light: kept?.light ?? [0, 0, 0],
         rough: [0, 0, 0],

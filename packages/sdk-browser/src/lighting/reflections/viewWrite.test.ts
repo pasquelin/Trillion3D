@@ -195,7 +195,11 @@ test('the view says whether the layers’ motion the last image drew is their ow
   frame.layerMovers = true
   frame.layersOwn = true
   write(frame, held)
-  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 8, 'a car’s window drives, the camera stands')
+  assert.equal(
+    sent.bits[REFLECTION_VIEW_AT.temporal + 3],
+    8,
+    'a car’s window drives, the camera stands',
+  )
   frame.layerMovers = false
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 12, 'and no pane moves')

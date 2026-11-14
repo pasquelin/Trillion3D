@@ -55,7 +55,10 @@ export function refuseOtherPhases(plays: readonly (readonly Phased[] | undefined
   const keys = [...byKey].map(([key, count]) => `${key} (${count})`).join(', ')
   const lines = differ
     .slice(0, 12)
-    .map(({ play, shot, key, value, other }) => `play ${play}, ${shot}: ${key} ${value}, play 1 ${other}`)
+    .map(
+      ({ play, shot, key, value, other }) =>
+        `play ${play}, ${shot}: ${key} ${value}, play 1 ${other}`,
+    )
   throw new Error(
     `BENCH_GHOST_PHASE: ${differ.length} captures drawn at another phase than play 1's; the first index that differs: ${keys}\n${lines.join('\n')}`,
   )

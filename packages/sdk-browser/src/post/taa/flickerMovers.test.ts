@@ -36,7 +36,8 @@ type Flickers = {
 
 /** The cure's two gates taken out of `program`: the measure as it was. */
 function ungated(program: string) {
-  const swing = /(swing\[r\]=\w+\(min\(abs\(pg\),abs\(g\)\)\*flickered\[r\],flickered\[r\]\))\*still\[r\];/
+  const swing =
+    /(swing\[r\]=\w+\(min\(abs\(pg\),abs\(g\)\)\*flickered\[r\],flickered\[r\]\))\*still\[r\];/
   const gradient = /var newGradient=\((prevGradient\[r\]\*[^;]*\+gradient\[r\])\)\*still\[r\];/
   assert.match(program, swing)
   assert.match(program, gradient)
@@ -120,5 +121,8 @@ test('where every texel is still the measure is the one it was, bit for bit', ()
   assert.deepEqual([...is.stored], [...was.stored])
   assert.deepEqual(is.errors, was.errors)
   // A still surface whose gradient flips flickers as it did.
-  assert.ok(inside.some(({ key }) => is.stored.get(key)![3] > 0), 'the flicker is still counted')
+  assert.ok(
+    inside.some(({ key }) => is.stored.get(key)![3] > 0),
+    'the flicker is still counted',
+  )
 })

@@ -111,7 +111,10 @@ export async function readPoseGpu(
     // The cut's record of the root (`WORLD_TABLE`): its four texels of matrix, its two of origin.
     if (tableAt >= 0) {
       const { WORLD_TABLE } = engine.table
-      for (const [field, texels, at] of [['Matrix', 4, 0], ['Origin', 2, 256]] as const) {
+      for (const [field, texels, at] of [
+        ['Matrix', 4, 0],
+        ['Origin', 2, 256],
+      ] as const) {
         const origin = [0, 0, 0]
         engine.records.placeTexelAt(WORLD_TABLE, field, ask.rank * texels, origin)
         encoder.copyTextureToBuffer(

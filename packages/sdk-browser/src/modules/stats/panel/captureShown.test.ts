@@ -18,10 +18,14 @@ import { snap } from './snap.ts'
 const BOUNDED = { timeout: 2_000 }
 
 /** A capture's zip as text: its files are stored as they are, each name followed by its bytes. */
-const textOf = async (zip: Blob) => new TextDecoder().decode(new Uint8Array(await zip.arrayBuffer()))
+const textOf = async (zip: Blob) =>
+  new TextDecoder().decode(new Uint8Array(await zip.arrayBuffer()))
 
 /** Whether the zip's text `bytes` holds, under each picture's file, the image its record names. */
-const ownPictures = (bytes: string, images: readonly { image: number | null; picture: unknown }[]) =>
+const ownPictures = (
+  bytes: string,
+  images: readonly { image: number | null; picture: unknown }[],
+) =>
   images.every(
     ({ image, picture }) =>
       picture === null || bytes.includes(`${(picture as { file: string }).file}canvas ${image}`),
@@ -130,7 +134,11 @@ test('a snap whose image never goes on the canvas within its wait takes the next
 test('a capture taking its last image again keeps of those before it only the one that may still go on the canvas', async (t) => {
   pictureStandIns(t)
   const { world, draw, present, nextTask } = drawnWorld()
-  const running = capture(world, () => 'last', (_, canvas) => pictureOf(canvas, 720))
+  const running = capture(
+    world,
+    () => 'last',
+    (_, canvas) => pictureOf(canvas, 720),
+  )
   await settle()
   // None goes on the canvas before the next is drawn: each taken again.
   for (const image of [7, 8, 9]) {

@@ -99,8 +99,7 @@ export function sideCensus(a: Drawn, b: Drawn) {
 /** Refuses by name sides one of which could not draw what the other drew (`BENCH_WORLD_REFUSED`),
  *  their report written first. */
 export function refuseSideRefusals(refused: readonly string[]) {
-  if (refused.length)
-    throw new Error(`BENCH_WORLD_REFUSED: ${refused.slice(0, 4).join('\n')}`)
+  if (refused.length) throw new Error(`BENCH_WORLD_REFUSED: ${refused.slice(0, 4).join('\n')}`)
 }
 
 /** Refuses by name sides that drew two scenes (`BENCH_AB_CENSUS`), their report written first. */

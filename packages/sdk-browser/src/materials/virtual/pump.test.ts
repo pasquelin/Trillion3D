@@ -19,7 +19,7 @@ test('a pass lands 32 tiles at most, the rest waiting for the next', () => {
 test("a pass is timed on the CPU's clock, though the frame's clock that admits its tiles stands (#1598)", () => {
   // The fixture's frame clock stands, as a session's on a fixed time step does: each tile takes 1 ms.
   const { pump, counters } = pumpOf(3, (tx, _atlas, landed) => {
-    for (const end = performance.now() + 1; performance.now() < end; );
+    for (const end = performance.now() + 1; performance.now() < end;);
     landed.add(tx)
     return 'served'
   })

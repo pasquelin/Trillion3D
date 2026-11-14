@@ -125,7 +125,13 @@ test('a hit followed onto texels that reflected no mover keeps them; one whose m
 
 test('a history texel holds whether what it reflected moves by itself in its count’s sign bit, the count read whole beside it', () => {
   const texels = shaderRun<{
-    historyPack: (r: number[], depth: number, moment: number, count: number, mover: boolean) => number[]
+    historyPack: (
+      r: number[],
+      depth: number,
+      moment: number,
+      count: number,
+      mover: boolean,
+    ) => number[]
     historyCount: (t: number[]) => number
     historyMover: (t: number[]) => boolean
   }>(wgslModule(REFLECTION_TEXEL_WGSL), ['historyPack', 'historyCount', 'historyMover'], {})

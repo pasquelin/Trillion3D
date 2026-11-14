@@ -12,11 +12,7 @@ import {
   cloudTraceExtraHeld,
   cloudTraceKeyText,
 } from '../clouds/traceExtraLayout.ts'
-import {
-  CLOUD_FACES_LAYOUT,
-  CLOUD_TRACE_LAYOUT,
-  cloudTraceEntries,
-} from '../clouds/traceLayout.ts'
+import { CLOUD_FACES_LAYOUT, CLOUD_TRACE_LAYOUT, cloudTraceEntries } from '../clouds/traceLayout.ts'
 import { CLOUD_TRACE_AIR } from '../clouds/traceWgsl.ts'
 import { capturedClouds, type CapturedClouds } from './captureClouds.ts'
 import { sameHeld, type Held, type SkyLightInputs } from './captureInputs.ts'

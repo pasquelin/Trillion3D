@@ -24,15 +24,7 @@ import { dagSelectionShader } from './shader.ts'
  *  level's entries (`levelStep`, every level of both passes) before their words are read, then once
  *  read, an accepted node's children (`openNode`, the last call of its branch) before they are
  *  tested, the post pass's held entries (`dagPostNodes`) and its held clusters (`dagPostClusters`). */
-const SELECTION_CUTS = [
-  'drawn',
-  'wanted',
-  'levels',
-  'entry',
-  'open',
-  'post-nodes',
-  'post-clusters',
-]
+const SELECTION_CUTS = ['drawn', 'wanted', 'levels', 'entry', 'open', 'post-nodes', 'post-clusters']
 
 const PROGRAMS = [false, true].flatMap((clipPlane) =>
   [false, true].map((copies) => ({

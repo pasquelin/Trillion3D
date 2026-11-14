@@ -14,7 +14,16 @@ const grey = (c: number) => [c, c, c]
 /** A road pixel of settled occlusion whose history kept the light `light` over `frames` images (the fast update `fast` held, `hold` images
  *  still held after it), under the fresh light `fresh` (a share `moving` of it moving), with the box's pre-blur `pre` (its light and
  *  deviation, six of weight) or none, and the value's `wide` where the history is cut (twelve of weight; the box's unless named). */
-type Road = { light: number; frames: number; fast: number; hold?: number; fresh: number; moving: number; pre?: number; wide?: number }
+type Road = {
+  light: number
+  frames: number
+  fast: number
+  hold?: number
+  fresh: number
+  moving: number
+  pre?: number
+  wide?: number
+}
 const road = (o: Road) =>
   temporalPixel({
     fresh: [...grey(o.fresh), o.moving],
@@ -24,9 +33,16 @@ const road = (o: Road) =>
       [0, 1, 0, 0.6],
       [0.05, 0.05, 0.05, 0.05],
     ],
-    kept: { light: grey(o.light), occlusion: [0, 1, 0, 0.6], counts: [o.frames, o.fast, LONGEST], hold: o.hold ?? 0 },
+    kept: {
+      light: grey(o.light),
+      occlusion: [0, 1, 0, 0.6],
+      counts: [o.frames, o.fast, LONGEST],
+      hold: o.hold ?? 0,
+    },
     ...(o.pre !== undefined && { pre: { light: grey(o.pre), deviation: grey(0.02), support: 6 } }),
-    ...(o.wide !== undefined && { wide: { light: grey(o.wide), deviation: grey(0.01), support: 12 } }),
+    ...(o.wide !== undefined && {
+      wide: { light: grey(o.wide), deviation: grey(0.01), support: 12 },
+    }),
   })
 
 test('under a moving body the wheel’s place of the last image is not kept at a half: the box of this image’s road rejects it', () => {
@@ -40,13 +56,38 @@ test('under a moving body the wheel’s place of the last image is not kept at a
 test('where the box cuts the history to an image the value shown is the wide pre-blur, the box still the narrow one', () => {
   // As above, the wide pre-blur 0.86: the history held to the narrow box's edge, 0.7, cut to an image, then half of the wide value —
   // 0.78 —, where the narrow one's half, 0.75, showed the grain of a quarter tile at the edges of the dark band under the body.
-  const pixel = road({ light: 0.3, frames: 1, fast: 0.9, fresh: 0.25, moving: 0.5, pre: 0.8, wide: 0.86 })
-  assert.ok(Math.abs(pixel.light[0]! - 0.78) < 0.01, `half the wide value over the narrow box's edge: ${pixel.light}`)
+  const pixel = road({
+    light: 0.3,
+    frames: 1,
+    fast: 0.9,
+    fresh: 0.25,
+    moving: 0.5,
+    pre: 0.8,
+    wide: 0.86,
+  })
+  assert.ok(
+    Math.abs(pixel.light[0]! - 0.78) < 0.01,
+    `half the wide value over the narrow box's edge: ${pixel.light}`,
+  )
   const [box, wide] = pixel.asked
-  assert.deepEqual([box!.radius, box!.taps, pixel.asked.length], [4, 8, 2], 'the box’s: a quarter of the tile of 16, eight taps')
-  assert.ok(Math.abs(wide!.radius - 16 / Math.SQRT2) < 1e-6, `the tile over the root of its one image plus one: ${wide!.radius}`)
+  assert.deepEqual(
+    [box!.radius, box!.taps, pixel.asked.length],
+    [4, 8, 2],
+    'the box’s: a quarter of the tile of 16, eight taps',
+  )
+  assert.ok(
+    Math.abs(wide!.radius - 16 / Math.SQRT2) < 1e-6,
+    `the tile over the root of its one image plus one: ${wide!.radius}`,
+  )
   assert.equal(wide!.taps, 16)
-  assert.deepEqual([box!.stop, wide!.stop], [[0.6, 0.05], [0.6, 0.05]], 'both stopped at the 3 × 3 mean and its deviation')
+  assert.deepEqual(
+    [box!.stop, wide!.stop],
+    [
+      [0.6, 0.05],
+      [0.6, 0.05],
+    ],
+    'both stopped at the 3 × 3 mean and its deviation',
+  )
 })
 
 test('under a moving body a history the box holds keeps its images: no draw of a probe shown at a half', () => {
@@ -54,13 +95,24 @@ test('under a moving body a history the box holds keeps its images: no draw of a
   // image and showed 0.55: the speckle round every car.
   const pixel = road({ light: 0.8, frames: LONGEST, fast: 0.9, fresh: 0.3, moving: 0.5, pre: 0.81 })
   assert.equal(pixel.frames, LONGEST, 'its ten images')
-  assert.ok(Math.abs(pixel.light[0]! - (0.8 + 0.01 / 11)) < 0.01, `an eleventh of the pre-blurred light: ${pixel.light}`)
+  assert.ok(
+    Math.abs(pixel.light[0]! - (0.8 + 0.01 / 11)) < 0.01,
+    `an eleventh of the pre-blurred light: ${pixel.light}`,
+  )
 })
 
 test('behind the car, in the images held after it, the raw draw is never shown: the history goes to the pre-blurred road', () => {
   // The darkness the car left, 0.3, three images still held; this image's draws round the pixel all dark, 0.4; the road pre-blurred
   // 0.8. Held to the draws' range and cut whole, the history showed the raw 0.4: blotches a probe tile wide.
-  const pixel = road({ light: 0.3, frames: 2, fast: 0, hold: 3, fresh: 0.4, moving: 0.004, pre: 0.8 })
+  const pixel = road({
+    light: 0.3,
+    frames: 2,
+    fast: 0,
+    hold: 3,
+    fresh: 0.4,
+    moving: 0.004,
+    pre: 0.8,
+  })
   assert.ok(Math.abs(pixel.light[0]! - 0.8) < 0.06, `the pre-blurred road: ${pixel.light}`)
 })
 
@@ -95,9 +147,16 @@ const contact = (held: number, pre?: number, wide?: number) =>
     ],
     kept: { light: [1, 1, 1], occlusion: [0, 1, 0, held], counts: [1, 0.9, LONGEST] },
     ...(pre !== undefined && {
-      pre: { light: grey(1), occlusion: [0, 1, 0, pre], occlusionDeviation: [0.02, 0.02, 0.02, 0.02], support: 6 },
+      pre: {
+        light: grey(1),
+        occlusion: [0, 1, 0, pre],
+        occlusionDeviation: [0.02, 0.02, 0.02, 0.02],
+        support: 6,
+      },
     }),
-    ...(wide !== undefined && { wide: { light: grey(1), occlusion: [0, 1, 0, wide], support: 12 } }),
+    ...(wide !== undefined && {
+      wide: { light: grey(1), occlusion: [0, 1, 0, wide], support: 12 },
+    }),
   })
 
 test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth, following the wheel, not the 3 × 3 box’s nor the raw rays', () => {
@@ -105,21 +164,37 @@ test('at a wheel’s contact the occlusion goes to its pre-blur’s box: smooth,
   // 0.35 with its images, this image's 0.2 an eleventh: the dark speckle round the contact.
   const left = contact(0.35, 0.6)
   assert.ok(Math.abs(left.occlusion - 0.6) < 0.04, `the road's occlusion now: ${left.occlusion}`)
-  assert.ok(left.occlusionFrames < 1, `its images cut by how far it lay outside: ${left.occlusionFrames}`)
+  assert.ok(
+    left.occlusionFrames < 1,
+    `its images cut by how far it lay outside: ${left.occlusionFrames}`,
+  )
   const agreed = contact(0.6, 0.61)
   assert.equal(agreed.occlusionFrames, LONGEST, 'a history the box holds keeps its images')
-  assert.ok(Math.abs(agreed.occlusion - (0.6 + 0.01 / 11)) < 3e-3, `an eleventh of the pre-blur: ${agreed.occlusion}`)
+  assert.ok(
+    Math.abs(agreed.occlusion - (0.6 + 0.01 / 11)) < 3e-3,
+    `an eleventh of the pre-blur: ${agreed.occlusion}`,
+  )
   // Where no pre-blur holds, the 3 × 3 clamp's law: the floor.
   const floor = contact(0.35)
-  assert.ok(Math.abs(floor.occlusion - (0.35 + (0.2 - 0.35) / 11)) < 3e-3, `the 3 × 3 box's law: ${floor.occlusion}`)
+  assert.ok(
+    Math.abs(floor.occlusion - (0.35 + (0.2 - 0.35) / 11)) < 3e-3,
+    `the 3 × 3 box's law: ${floor.occlusion}`,
+  )
 })
 
 test('where the box cuts the occlusion’s history to an image its value shown is the wide pre-blur; the light’s, uncut, keeps the box’s', () => {
   // The history held to the box's edge, 0.5375, cut to an image, then half of the wide occlusion 0.66: 0.59875, where the box's half,
   // 0.56875, showed the grain of a quarter tile.
   const pixel = contact(0.35, 0.6, 0.66)
-  assert.ok(Math.abs(pixel.occlusion - 0.59875) < 3e-3, `half the wide occlusion over the box's edge: ${pixel.occlusion}`)
-  assert.equal(pixel.frames, 2, 'the light kept its images: the wide value is shown for the occlusion alone')
+  assert.ok(
+    Math.abs(pixel.occlusion - 0.59875) < 3e-3,
+    `half the wide occlusion over the box's edge: ${pixel.occlusion}`,
+  )
+  assert.equal(
+    pixel.frames,
+    2,
+    'the light kept its images: the wide value is shown for the occlusion alone',
+  )
   const kept = contact(0.6, 0.61, 0.66)
   assert.equal(kept.asked.length, 1, 'a history the box holds asks no wide pre-blur')
 })
@@ -182,9 +257,16 @@ test('the pre-blur: the pixel and its eight neighbours on its surface, their mea
   const mean = (0.5 + 8) / 9
   assert.ok(Math.abs(plane.light[0]! - mean) < 1e-9, `${plane.light}`)
   const deviation = Math.sqrt(((0.25 + 8) / 9 - mean * mean) / 9)
-  assert.ok(Math.abs(plane.deviation[0]! - deviation) < 1e-9, `${plane.deviation}, not ${deviation}`)
+  assert.ok(
+    Math.abs(plane.deviation[0]! - deviation) < 1e-9,
+    `${plane.deviation}, not ${deviation}`,
+  )
   const off = preBlur(5, 1)
-  assert.deepEqual([off.support, off.light[0], off.deviation[0]], [1, 0.5, 0], 'half a depth off the plane: none, the pixel alone')
+  assert.deepEqual(
+    [off.support, off.light[0], off.deviation[0]],
+    [1, 0.5, 0],
+    'half a depth off the plane: none, the pixel alone',
+  )
   assert.equal(preBlur(0, 1, 0).support, 1, 'a neighbour that read no probe gives nothing')
 })
 
@@ -205,7 +287,10 @@ test('the pre-blur of the occlusion: the pixel’s and its neighbours’ by the 
   const mean = (0.5 + 8 * 0.8) / 9
   assert.ok(Math.abs(plane.occlusion[3]! - mean) < 1e-9, `${plane.occlusion}`)
   const deviation = Math.sqrt(((0.25 + 8 * 0.64) / 9 - mean * mean) / 9)
-  assert.ok(Math.abs(plane.occlusionDeviation[3]! - deviation) < 1e-9, `${plane.occlusionDeviation}, not ${deviation}`)
+  assert.ok(
+    Math.abs(plane.occlusionDeviation[3]! - deviation) < 1e-9,
+    `${plane.occlusionDeviation}, not ${deviation}`,
+  )
   assert.equal(preBlur(5, 1).occlusion[3], 0.5, 'off the plane: the pixel’s own')
 })
 
@@ -214,10 +299,27 @@ test('the pre-blur weighs its neighbours on the pixel’s side of an occluder’
   // just left, stopped at its 3 × 3 mean 0.8, took the darkness eight pixels away into its box's centre: the smear behind the wheel.
   const road = preBlur(0, 1, 1, Infinity, 0, { stop: [0.8, 0.05], left: 0.2 })
   const wheel = preBlur(0, 1, 1, Infinity, 0, { stop: [0.2, 0.05], left: 0.2 })
-  assert.equal(preBlur(0, 1, 1, Infinity, 0, { stop: [0, 0], left: 0.2 }).support, 9, 'no deviation, no stop: every neighbour weighs')
-  assert.ok(road.support > 1 && wheel.support > 1, `taps on either side: ${road.support}, ${wheel.support}`)
-  assert.equal(road.support + wheel.support, 10, 'each neighbour weighs on its own side alone, the brighter and the darker')
+  assert.equal(
+    preBlur(0, 1, 1, Infinity, 0, { stop: [0, 0], left: 0.2 }).support,
+    9,
+    'no deviation, no stop: every neighbour weighs',
+  )
+  assert.ok(
+    road.support > 1 && wheel.support > 1,
+    `taps on either side: ${road.support}, ${wheel.support}`,
+  )
+  assert.equal(
+    road.support + wheel.support,
+    10,
+    'each neighbour weighs on its own side alone, the brighter and the darker',
+  )
   const share = (road.support - 1) / road.support
-  assert.ok(Math.abs(road.light[0]! - (0.5 + 0.5 * share)) < 1e-9, `the road's light alone: ${road.light}`)
-  assert.ok(Math.abs(road.occlusion[3]! - (0.5 + 0.3 * share)) < 1e-9, `the road's occlusion alone: ${road.occlusion}`)
+  assert.ok(
+    Math.abs(road.light[0]! - (0.5 + 0.5 * share)) < 1e-9,
+    `the road's light alone: ${road.light}`,
+  )
+  assert.ok(
+    Math.abs(road.occlusion[3]! - (0.5 + 0.3 * share)) < 1e-9,
+    `the road's occlusion alone: ${road.occlusion}`,
+  )
 })

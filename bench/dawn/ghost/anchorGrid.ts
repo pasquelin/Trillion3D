@@ -53,7 +53,9 @@ export function coarseGrid({ width, height, rgba }: Rgba, [across, down] = ANCHO
  *  anchor's, and whether the look holds. */
 export function holdCells(anchor: Uint8Array, cells: Uint8Array, [across] = ANCHOR_GRID) {
   if (anchor.length !== cells.length)
-    throw new Error(`BENCH_GHOST_ANCHOR: a grid of ${cells.length / 3} cells against ${anchor.length / 3}`)
+    throw new Error(
+      `BENCH_GHOST_ANCHOR: a grid of ${cells.length / 3} cells against ${anchor.length / 3}`,
+    )
   let moved = 0,
     worst = { cell: 0, levels: 0 },
     before = 0,
@@ -81,7 +83,12 @@ export function holdCells(anchor: Uint8Array, cells: Uint8Array, [across] = ANCH
 
 /** The anchor's cells, the cells now and their difference four times over, side by side, each cell
  *  `scale` pixels wide: the picture a refusal writes. */
-export function sideBySide(anchor: Uint8Array, cells: Uint8Array, [across, down] = ANCHOR_GRID, scale = 8) {
+export function sideBySide(
+  anchor: Uint8Array,
+  cells: Uint8Array,
+  [across, down] = ANCHOR_GRID,
+  scale = 8,
+) {
   const width = across * scale * 3 + scale * 2,
     height = down * scale
   const rgba = new Uint8Array(width * height * 4).fill(255)

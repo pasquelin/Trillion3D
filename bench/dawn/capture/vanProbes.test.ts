@@ -56,7 +56,13 @@ test('the face pixel in the image drawn, and five by three tiles about it held i
   assert.deepEqual(probeWindow(GEOMETRY, SIDES, [0, 0], 1).tiles, [0, 0, 5, 3])
   assert.deepEqual(probeWindow(GEOMETRY, SIDES, [1316, 885], 1).tiles, [78, 53, 5, 3])
   const halved = probeWindow(GEOMETRY, SIDES, [727, 465], 2)
-  assert.deepEqual([halved.pixel, halved.bounds], [[727, 465, 363, 232], [1317, 886, 659, 443]])
+  assert.deepEqual(
+    [halved.pixel, halved.bounds],
+    [
+      [727, 465, 363, 232],
+      [1317, 886, 659, 443],
+    ],
+  )
 })
 
 test("a probe's normal word unfolds to its normal, on either half of the octahedron", () => {
@@ -124,7 +130,10 @@ test('the adaptive probes the tiles list: one numbered past the atlas, one read 
   const [beyond, adaptive, ...rest] = adaptiveBlocks(words, window)
   assert.deepEqual([beyond, rest], [{ tile: [0, 0], rank: 0, beyond: 77 }, []])
   assert.ok('P' in adaptive, 'a probe the second tile lists')
-  assert.deepEqual([adaptive.tile, adaptive.rank, adaptive.index, adaptive.pixel], [[1, 0], 0, 9, [20, 6]])
+  assert.deepEqual(
+    [adaptive.tile, adaptive.rank, adaptive.index, adaptive.pixel],
+    [[1, 0], 0, 9, [20, 6]],
+  )
   close([...adaptive.P, adaptive.depth, adaptive.speed], [3.2, 0.9, -31.75, 43.7, 0.5], 1e-5)
 })
 

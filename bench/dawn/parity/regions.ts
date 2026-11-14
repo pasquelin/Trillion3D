@@ -43,7 +43,8 @@ export function regionMask(
   const mask = new Uint8Array(width * height)
   const [x0, y0, x1, y1] = inside ?? [0, 0, width, height]
   for (let y = y0; y < y1; y++) mask.fill(1, y * width + x0, y * width + x1)
-  for (const [a, b, c, d] of outside) for (let y = b; y < d; y++) mask.fill(0, y * width + a, y * width + c)
+  for (const [a, b, c, d] of outside)
+    for (let y = b; y < d; y++) mask.fill(0, y * width + a, y * width + c)
   return mask
 }
 
@@ -81,7 +82,7 @@ export function change(a: Picture, b: Picture, mask: Uint8Array): Change {
 }
 
 /** The name of the tile at column `c`, row `r`. */
-const tileName =(r: number, c: number) => `r${r}c${c}`
+const tileName = (r: number, c: number) => `r${r}c${c}`
 
 /** What moved from `a` to `b` over the whole image (`all`) and each tile, only the pixels `read`
  *  marks (1) read in all of them, every one where it is `null`: one pass. */
@@ -103,7 +104,8 @@ export function changeByTile(a: Picture, b: Picture, read: Uint8Array | null) {
   }
   const out: Record<string, Change> = { all: changeOf(t, 0) }
   for (let r = 0; r < TILE_ROWS; r++)
-    for (let c = 0; c < TILE_COLUMNS; c++) out[tileName(r, c)] = changeOf(t, 4 * (1 + r * TILE_COLUMNS + c))
+    for (let c = 0; c < TILE_COLUMNS; c++)
+      out[tileName(r, c)] = changeOf(t, 4 * (1 + r * TILE_COLUMNS + c))
   return out
 }
 
@@ -145,7 +147,10 @@ export function cut(picture: Picture, [x0, y0, x1, y1]: Rect): Picture {
   const rgba = new Uint8Array(Math.max(0, width * height * 4))
   for (let y = 0; y < height; y++)
     rgba.set(
-      picture.rgba.subarray(((y0 + y) * picture.width + x0) * 4, ((y0 + y) * picture.width + x1) * 4),
+      picture.rgba.subarray(
+        ((y0 + y) * picture.width + x0) * 4,
+        ((y0 + y) * picture.width + x1) * 4,
+      ),
       y * width * 4,
     )
   for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255

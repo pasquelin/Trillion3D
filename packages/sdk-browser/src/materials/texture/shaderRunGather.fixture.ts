@@ -33,7 +33,9 @@ export function gatherOver(scope: TextureReads) {
     const [component, texture, sampler, coords, ...rest] = depth ? [0, ...args] : args
     if (rest.length) throw new Error('textureGather: an array layer or an offset is not ported')
     if (!scope.textureLoad || !scope.textureDimensions)
-      throw new Error('textureGather reads the scope: it needs its textureLoad and textureDimensions')
+      throw new Error(
+        'textureGather reads the scope: it needs its textureLoad and textureDimensions',
+      )
     const [width, height] = scope.textureDimensions(texture)
     const [u, v] = coords as number[]
     const i0 = Math.floor(u * width - 0.5),

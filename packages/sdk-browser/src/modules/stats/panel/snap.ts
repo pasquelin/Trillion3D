@@ -26,7 +26,10 @@ export async function snap(world: StatsSource, definition: Definition, report: (
     () => 'last',
     (_, canvas) => pictureOf(canvas, definition),
   )
-  const at = Math.max(0, taken.findIndex((kept) => kept.shown)),
+  const at = Math.max(
+      0,
+      taken.findIndex((kept) => kept.shown),
+    ),
     one = taken[at]
   const { made } = one
   const picture = made && pictured([one.metrics, 0], definition, made.size, await made.png)

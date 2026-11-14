@@ -58,9 +58,13 @@ test('the notes go where the accumulation decides, each before or after its one 
   const at = (start: string) => lines.findIndex((l) => l.trimStart().startsWith(start))
   const held = at('glassNote(1u,mine.w<0.5);')
   assert.equal(held, at('if(mine.w<0.5)') - 1, 'the held note before its line')
-  const motion = /^glassNote\(4u,true\);glassNote\(8u,motion\.known\);glassNote\(16u,motion\.moves\);/
+  const motion =
+    /^glassNote\(4u,true\);glassNote\(8u,motion\.known\);glassNote\(16u,motion\.moves\);/
   assert.match(lines[at('let motion=') + 1], motion)
-  assert.match(lines[at('let settled=atRest') + 1], /glassNote\(65536u,settled\);.*glassImages\.w=held;$/)
+  assert.match(
+    lines[at('let settled=atRest') + 1],
+    /glassNote\(65536u,settled\);.*glassImages\.w=held;$/,
+  )
   const reads = /^glassNote\(128u,fromHit\.valid\);.*glassImages\.y=fromSurface\.count;$/
   assert.match(lines[at('if(fromSurface.mover)') - 1], reads)
   // The function before it keeps its text: no note outside the accumulation.
@@ -98,7 +102,11 @@ function wordsOf(gates: Gate[], { base = 0, raw = [1, 2, 3, 4], read = true } = 
   words[base + AT.motionRead] = 1
   ;[3, 2, 2, 1e30].forEach((v, k) => put(AT.images + k, v))
   ;[0, 0.61, 41, 0].forEach((v, k) => put(AT.shares + k, v))
-  for (const [at, count] of [[AT.last, 3], [AT.replay, 2], [AT.written, 2]] as const) {
+  for (const [at, count] of [
+    [AT.last, 3],
+    [AT.replay, 2],
+    [AT.written, 2],
+  ] as const) {
     words[base + at] = 1
     ;[count, 9.5, 0.31].forEach((v, k) => put(at + 1 + k, v))
   }
@@ -145,10 +153,24 @@ test('the lines tell the gates that decided: an unknown hit clamped back to its 
   assert.match(text, /layers' own motion 1\)/)
   assert.match(text, /front still: the image/)
   assert.match(text, /hit 41\.00 m, motion UNKNOWN, neighbours not read, image before the last eye/)
-  assert.match(text, /chose the hit's \(alpha 0\.00\), at rest, CLAMPED \(trust 0\.61\), not settled/)
+  assert.match(
+    text,
+    /chose the hit's \(alpha 0\.00\), at rest, CLAMPED \(trust 0\.61\), not settled/,
+  )
   assert.match(text, /not settled; images: most 2\.00, the hit's read holds unbound/)
-  assert.match(text, /written: count 2\.00, depth 9\.50, luminance 0\.3100 \(the replay's, bit for bit\)/)
-  const settled = said('front', ['traced', 'lobeHit', 'known', 'hitValid', 'atRest', 'unclamped', 'settled'])
+  assert.match(
+    text,
+    /written: count 2\.00, depth 9\.50, luminance 0\.3100 \(the replay's, bit for bit\)/,
+  )
+  const settled = said('front', [
+    'traced',
+    'lobeHit',
+    'known',
+    'hitValid',
+    'atRest',
+    'unclamped',
+    'settled',
+  ])
   assert.match(settled, /motion known still/)
   assert.match(settled, /unclamped \(trust 0\.61\), SETTLED/)
   const held = said('opaque', ['held'])
@@ -160,7 +182,10 @@ test('the lines tell the gates that decided: an unknown hit clamped back to its 
 test('a line whose notes the engine found no line for says its gates unread, never their zeros: an engine with no settle (#1598)', () => {
   const read = glassOf(wordsOf(['traced', 'lobeHit', 'known', 'hitValid', 'hitStill']), 0)
   const text = surfaceLines('opaque', read, 1 / 64, ['let settled=']).join('\n')
-  assert.match(text, /the history chosen, its clamp and its settle: unread \(no single line «let settled=»/)
+  assert.match(
+    text,
+    /the history chosen, its clamp and its settle: unread \(no single line «let settled=»/,
+  )
   assert.doesNotMatch(text, /CLAMPED|most 0\.00/)
   assert.match(text, /hit history: kept, at rest, count 3\.00/, 'the notes found are said')
   const blind = surfaceLines('opaque', read, 1 / 64, ['let motion=temporalHitMotion(']).join('\n')

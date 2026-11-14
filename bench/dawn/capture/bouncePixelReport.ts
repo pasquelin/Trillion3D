@@ -74,13 +74,15 @@ const n = (v: number, digits = 3) => v.toFixed(digits)
  *  update's cap (one less its amount, this image's or the last's held, of the longest), and what it kept against them. */
 export function historyVerdict(now: FramesWord, last: FramesWord, longest: number, most: number) {
   if (now.none) return 'nothing kept: no history this image'
-  if (last.none) return 'the last image kept nothing at this pixel: a disocclusion, or its history stood elsewhere'
+  if (last.none)
+    return 'the last image kept nothing at this pixel: a disocclusion, or its history stood elsewhere'
   const free = Math.min(last.frames + 1, longest)
   const fast = Math.max(now.amount, Math.min(last.amount, most))
   const cap = (1 - fast) * longest
   const expected = codeOf(Math.min(free, cap), longest)
   const numbers = `free ${n(free, 1)}, the fast update's cap ${n(cap, 1)} (amount ${n(fast, 2)})`
-  if (now.code > expected + 1) return `${numbers}: THE PRE-BLUR held — the fast update's cut gave way to its box`
+  if (now.code > expected + 1)
+    return `${numbers}: THE PRE-BLUR held — the fast update's cut gave way to its box`
   if (now.code >= expected - 1)
     return `${numbers}: ${cap < free ? 'THE FAST UPDATE cut it' : 'kept whole'}`
   return `${numbers}: CUT PAST THE FAST UPDATE by ${expected - now.code} codes — the pre-blur's box, the light's change or the hold`
@@ -101,7 +103,12 @@ export type BounceRead = {
 }
 
 /** The lines of one image's read at display pixel `display`, `stochastic` the mode flag of the stochastic interpolation. */
-export function bounceLines(head: string, display: readonly number[], read: BounceRead, stochastic: number) {
+export function bounceLines(
+  head: string,
+  display: readonly number[],
+  read: BounceRead,
+  stochastic: number,
+) {
   const A = BOUNCE_AT
   const at = (k: number) => read.words[k]!
   const float = (k: number) => f32(at(k))
@@ -117,11 +124,14 @@ export function bounceLines(head: string, display: readonly number[], read: Boun
   const nearFast = near >= 0 ? fastAmount(near, inverse, most) : 0
   const bits = at(A.bits)
   const draws = (at(A.flags) & stochastic) !== 0 && (bits & 4) === 0
-  const kept = near >= 0 ? `, jitter kept ${n(100 * (1 - nearFast / Math.max(most, 1e-6)), 0)} %` : ''
+  const kept =
+    near >= 0 ? `, jitter kept ${n(100 * (1 - nearFast / Math.max(most, 1e-6)), 0)} %` : ''
   lines.push(
     say(
       `pick: jitter (${n(float(A.offset), 1)}, ${n(float(A.offset + 1), 1)}) px, tile ${at(A.tile)}; ` +
-        (near >= 0 ? `the four uniform probes' most moving share ${n(near)} (fast update there ${n(nearFast, 2)}${kept})` : 'no near share on this head') +
+        (near >= 0
+          ? `the four uniform probes' most moving share ${n(near)} (fast update there ${n(nearFast, 2)}${kept})`
+          : 'no near share on this head') +
         `; ${draws ? 'draws one probe' : 'reads the four'}; valid ${bits & 1}, estimated ${(bits >> 1) & 1}`,
     ),
   )

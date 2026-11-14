@@ -29,6 +29,10 @@ test('the committed kernels.wasm answers the layouts of the committed Rust sourc
     const [file, constant] = SOURCES[name]
     const written = rustConstant(file, constant, new Map())
     assert.equal(found, written, `${name}: kernels.wasm answers ${found}, ${file} says ${written}`)
-    assert.equal(expected, written, `${name}: the loader reads ${expected}, ${file} says ${written}`)
+    assert.equal(
+      expected,
+      written,
+      `${name}: the loader reads ${expected}, ${file} says ${written}`,
+    )
   }
 })

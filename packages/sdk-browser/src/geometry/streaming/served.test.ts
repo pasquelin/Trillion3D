@@ -66,7 +66,7 @@ test('while a session on a fixed time step is open, a read served from memory is
     setImmediate(tick)
     for (let i = 0; i < 10; i++) {
       await served.read(url)
-      for (const end = performance.now() + 1; performance.now() < end; );
+      for (const end = performance.now() + 1; performance.now() < end;);
     }
     reading = false
     return tasks

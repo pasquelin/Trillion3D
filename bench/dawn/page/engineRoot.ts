@@ -163,7 +163,9 @@ export function benchEngine(
     throw new Error(`BENCH_ENGINE: --engine ${choice}: no checkout nor commit`)
   const swept = sweepExports()
   if (swept.length)
-    console.error(`[bench] swept ${swept.length} exports of runs that are gone: ${swept.join(', ')}`)
+    console.error(
+      `[bench] swept ${swept.length} exports of runs that are gone: ${swept.join(', ')}`,
+    )
   const into = join(EXPORTS, `${process.pid}-${choice.replace(/[^\w.-]/g, '-')}`)
   const models = join(into, SCENE_MODELS)
   // A recursive removal takes the scenes' link away, never what it points at.

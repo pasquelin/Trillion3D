@@ -38,7 +38,8 @@ function cpuLine({ gpu }: WebgpuPagesRuntime) {
 function readLines(head: string, { words, said, error }: TaaWords) {
   const lines = said.map((s) => `${head}: ${s}`)
   if (error) lines.push(`${head}: the read's error: ${error}`)
-  if (words) lines.push(...rejectionLines(rejectionOf(words), STILL_SLIDE), ...updateLines(updateOf(words)))
+  if (words)
+    lines.push(...rejectionLines(rejectionOf(words), STILL_SLIDE), ...updateLines(updateOf(words)))
   return lines
 }
 

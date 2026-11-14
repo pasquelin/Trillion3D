@@ -124,8 +124,7 @@ function images(run: Run): Written[] {
 }
 
 /** The counts the pixel stores at the images it is on the pane. */
-const counts = (written: Written[]) =>
-  written.flatMap((w) => (w && 'count' in w ? [w.count] : []))
+const counts = (written: Written[]) => written.flatMap((w) => (w && 'count' in w ? [w.count] : []))
 
 test('a front pixel on the pane one image in two, at a standing view, hands its history on where it is absent and its count grows (#1598)', () => {
   // A still image: nothing moves (the bits 1 and 2).
@@ -140,10 +139,19 @@ test('under movers elsewhere, a front pixel whose layer drew no motion of its ow
   const still = images({ word: 8, images: 24 })
   assert.deepEqual(still, images({ word: 3, images: 24 }))
   // The pane drew a motion of its own, or an unknown one: none handed on, the history read back from none.
-  for (const drawn of [[0.5, 0], [NO_LAYER_MOTION, NO_LAYER_MOTION]]) {
+  for (const drawn of [
+    [0.5, 0],
+    [NO_LAYER_MOTION, NO_LAYER_MOTION],
+  ]) {
     const moving = images({ word: 8, images: 12, drawn })
-    assert.ok(moving.every((w, k) => (k % 2 === 1 ? w === null : true)), `${drawn}`)
-    assert.ok(counts(moving).every((c) => c === 0), `${drawn}: ${counts(moving)}`)
+    assert.ok(
+      moving.every((w, k) => (k % 2 === 1 ? w === null : true)),
+      `${drawn}`,
+    )
+    assert.ok(
+      counts(moving).every((c) => c === 0),
+      `${drawn}: ${counts(moving)}`,
+    )
   }
   // No bit: the image's stillness unsaid, the camera may have moved.
   assert.ok(images({ word: 0, images: 6 }).every((w, k) => (k % 2 === 1 ? w === null : true)))

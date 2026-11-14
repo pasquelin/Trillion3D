@@ -199,7 +199,9 @@ export function surfaceLines(
   const head = `[bench] glass-pixel   ${name}:`
   const unread = (anchors: string[], what: string) => {
     const lost = anchors.filter((a) => missing.includes(a))
-    return lost.length ? `${head}   ${what}: unread (no single line «${lost.join('», «')}» in the engine's temporalPixel)` : null
+    return lost.length
+      ? `${head}   ${what}: unread (no single line «${lost.join('», «')}» in the engine's temporalPixel)`
+      : null
   }
   if (!read) return [`${head} the entry ran no pixel (no group, or the pixel lies past the image)`]
   const { gates: g, counts } = read
@@ -209,8 +211,12 @@ export function surfaceLines(
     `${head} ${yes(read.reflects, 'reflects', 'reflects nothing')}, roughness ${n(read.rough, 4)}, view word ${wordLine(read.word)}, ` +
       `traced ${read.traced}, the setting's images ${n(read.setting, 0)}; layers' motion at the pixel ${motion} (front still: ${still ?? 'unread'})`,
   ]
-  if (g.held) lines.push(`${head}   resolved nothing this image: the history handed on at rest or none (temporalHeld)`)
-  else if (!g.traced) lines.push(`${head}   no history read this image (not traced, or the accumulation not done)`)
+  if (g.held)
+    lines.push(
+      `${head}   resolved nothing this image: the history handed on at rest or none (temporalHeld)`,
+    )
+  else if (!g.traced)
+    lines.push(`${head}   no history read this image (not traced, or the accumulation not done)`)
   else {
     const hit = g.lobeHit
       ? `hit ${n(read.hit)} m, motion ${yes(g.known, yes(g.moves, 'followed moving', 'known still'), 'UNKNOWN')}, ` +
@@ -228,7 +234,12 @@ export function surfaceLines(
           `images: most ${images(counts.most)}, the hit's read holds ${images(counts.held)}${g.reconstructed ? '; a reconstructed pixel' : ''}`,
     )
   }
-  const same = read.same === null ? '' : read.same ? ' (the replay\'s, bit for bit)' : ' (NOT the replay\'s: an input moved since the image)'
+  const same =
+    read.same === null
+      ? ''
+      : read.same
+        ? " (the replay's, bit for bit)"
+        : " (NOT the replay's: an input moved since the image)"
   lines.push(
     `${head}   last image's texel: ${texelLine(read.last)} | replay: ${texelLine(read.replay)} | written: ${read.written ? texelLine(read.written) : 'unread'}${same}`,
   )

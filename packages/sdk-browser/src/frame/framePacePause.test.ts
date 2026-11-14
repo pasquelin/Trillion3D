@@ -21,7 +21,7 @@ const HZ60 = 1000 / 60,
 /** `seconds` of frames of `cost` ms of GPU, begun at the pace's own intervals on a refresh of
  *  `period` ms after `at` ms: when the last began. */
 function draw(p: FramePace, period: number, cost: number, seconds: number, at: number) {
-  for (const end = at + seconds * 1000; at < end; ) {
+  for (const end = at + seconds * 1000; at < end;) {
     const gap = p.interval * period
     at += gap
     paceTick(p, at)

@@ -55,7 +55,13 @@ function templateEnds(found: readonly string[]) {
     else if (token === ')' || token === ']') {
       while (open.length && open[open.length - 1] >= depth) open.pop()
       depth = Math.max(0, depth - 1)
-    } else if (token === ';' || token === '{' || token === '}' || token === ':' || ASSIGNS.has(token))
+    } else if (
+      token === ';' ||
+      token === '{' ||
+      token === '}' ||
+      token === ':' ||
+      ASSIGNS.has(token)
+    )
       open.length = depth = 0
     else if (token === '&&' || token === '||')
       while (open.length && open[open.length - 1] === depth) open.pop()

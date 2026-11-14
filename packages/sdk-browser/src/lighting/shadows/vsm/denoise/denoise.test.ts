@@ -74,7 +74,10 @@ test('the pass parameters carry the projection, the rect, the step and the copy 
   assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the last copies')
   writeDenoiseParams(into, view, [0, 0, 8, 8], 2, 1)
   assert.deepEqual([into[24], into[25], into[26], into[27]], [2, 0, 1, 1])
-  assert.ok(into.subarray(32).every((v) => v === 0), 'no penumbra, no sun')
+  assert.ok(
+    into.subarray(32).every((v) => v === 0),
+    'no penumbra, no sun',
+  )
 })
 
 test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns and the layer of their occluders', () => {
@@ -86,7 +89,11 @@ test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns 
     occluders: 2,
   })
   assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, 1])
-  assert.deepEqual([...new Int32Array(into.buffer, 112, 2)], [2, 2], 'the layers, then the occluders')
+  assert.deepEqual(
+    [...new Int32Array(into.buffer, 112, 2)],
+    [2, 2],
+    'the layers, then the occluders',
+  )
   assert.deepEqual([...into.subarray(36, 40)], [...suns.subarray(4, 8)], 'the second sun')
   writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 1, 2, {
     suns,

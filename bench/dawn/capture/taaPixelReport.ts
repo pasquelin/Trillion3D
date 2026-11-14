@@ -41,7 +41,11 @@ export function updateOf(words: Uint32Array) {
     hp: xy(u(U.hp)),
     at: xy(u(U.at)),
     dilatedAt: xy(u(U.dilatedAt)),
-    rejection: { lowFrequency: f(U.lowFrequency), clampLift: f(U.clampLift), validityDrop: f(U.validityDrop) },
+    rejection: {
+      lowFrequency: f(U.lowFrequency),
+      clampLift: f(U.clampLift),
+      validityDrop: f(U.validityDrop),
+    },
     resurrectedBit: (u(U.bits) & REJECTION_BITS.resurrected) !== 0,
     word: u(U.word),
     restarted: b(U.restarted),
@@ -70,7 +74,13 @@ export function updateOf(words: Uint32Array) {
       previous: f(U.prevWeight),
       previousClamped: f(U.prevWeightClamped),
     },
-    box: { filtered: f(U.filtered), lo: f(U.lo), hi: f(U.hi), clamped: f(U.clamped), blended: f(U.blended) },
+    box: {
+      filtered: f(U.filtered),
+      lo: f(U.lo),
+      hi: f(U.hi),
+      clamped: f(U.clamped),
+      blended: f(U.blended),
+    },
     stable: f(U.stable),
     validity: f(U.validity),
     color: f(U.color),
@@ -103,7 +113,12 @@ export function rejectionOf(words: Uint32Array) {
     layerMotion: [f(R.layerMotion), f(R.layerMotion + 1)],
     astrayShare: f(R.astrayShare),
     nearMoves: b(R.nearMoves),
-    flicker: { measured: b(R.flickerMeasured), on: b(R.flickerOn), error: f(R.cellError), count: f(R.flickerCount) },
+    flicker: {
+      measured: b(R.flickerMeasured),
+      on: b(R.flickerOn),
+      error: f(R.cellError),
+      count: f(R.flickerCount),
+    },
     input: f(R.input),
     history: f(R.history),
     guide: f(R.guide),
@@ -143,7 +158,9 @@ export function stillWhy(read: RejectionRead, stillSlide: number) {
   if (read.view.layers[0] === 0) return 'moves: a layer over it, its motion not drawn this image'
   // The engine's own verdict on the layers over the quad where it tells one (`layersStandOver`), else its closest texel's.
   const stands = read.layersStand ?? read.layerKnown !== 0
-  return stands ? 'stands: its layer drew a known motion' : 'moves: a layer over it of no known motion'
+  return stands
+    ? 'stands: its layer drew a known motion'
+    : 'moves: a layer over it of no known motion'
 }
 
 /** The rejection's lines. */

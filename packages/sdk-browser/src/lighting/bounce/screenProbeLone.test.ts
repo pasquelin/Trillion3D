@@ -16,7 +16,7 @@ type Weights = { w: number[]; fallback: number[]; near: number[] }
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
  *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */
 const PIXEL = 0.005
-const pointAt = (at: number[], z: number) => [at[0]! * PIXEL / z, at[1]! * PIXEL / z, -1 / z]
+const pointAt = (at: number[], z: number) => [(at[0]! * PIXEL) / z, (at[1]! * PIXEL) / z, -1 / z]
 
 /** The face pixel (10, 8), at 10 m facing the eye along +z, and its one probe at pixel (25, 8) of corner 1 (tile (1, 0)). */
 const PIXEL_AT = [10, 8]

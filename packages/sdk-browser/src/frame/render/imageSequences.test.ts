@@ -69,11 +69,14 @@ test('a world on the wall clock is refused a restart by name, its view left uncu
   const { rt } = session()
   let cuts = 0
   ;(rt.run.gate as unknown as { cutView(): void }).cutView = () => cuts++
-  assert.throws(() => restartImageSequences(rt), { name: 'EngineError', code: 'SEQUENCES_NOT_FIXED' })
+  assert.throws(() => restartImageSequences(rt), {
+    name: 'EngineError',
+    code: 'SEQUENCES_NOT_FIXED',
+  })
   assert.equal(cuts, 0)
 })
 
-test("the indices an image draws from are read in place, −1 for what the session lacks", () => {
+test('the indices an image draws from are read in place, −1 for what the session lacks', () => {
   const { rt } = session()
   const real = Float64Array.of(2.5),
     world = Float64Array.of(1.25)

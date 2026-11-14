@@ -5,7 +5,10 @@
 // `BENCH_WORLD`), and each written is read back, one not taken refused by name; every setting of a
 // family checked to be that family's. One play, or a side of an A/B (`../report/abSides.ts`: a side
 // that is an object is an override of the run's engine).
-import { familyOfSetting, memberOf } from '../../../packages/sdk-core/src/runtime/settingFamilies.ts'
+import {
+  familyOfSetting,
+  memberOf,
+} from '../../../packages/sdk-core/src/runtime/settingFamilies.ts'
 import { applyVariant, baselineOf, checkVariants } from './variants.ts'
 
 /** The world's settings an override writes, by accessor. */

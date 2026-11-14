@@ -35,7 +35,8 @@ function interStage(text: string) {
     let count = 0
     for (const param of params.split(/,(?![^(]*\))/)) {
       const builtin = /@builtin\((\w+)\)/.exec(param)?.[1]
-      if (builtin) count += ['front_facing', 'sample_index', 'sample_mask'].includes(builtin) ? 1 : 0
+      if (builtin)
+        count += ['front_facing', 'sample_index', 'sample_mask'].includes(builtin) ? 1 : 0
       else if (param.includes('@location(')) count++
       else count += located(/:\s*(\w+)/.exec(param)?.[1] ?? '')
     }

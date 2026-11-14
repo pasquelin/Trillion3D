@@ -277,10 +277,7 @@ const engineOutsideEvery = ({ views }: WebgpuPagesRuntime) => {
 /** The cadence the work outside the images is admitted at: the engine's, or the readers' while one
  *  of them reads the frame's time (`samplesRead`), the denser. */
 const outsideEvery = (rt: WebgpuPagesRuntime) =>
-  Math.min(
-    engineOutsideEvery(rt),
-    samplesRead(rt.context.time) ? rt.timing.cadence!.every : NEVER,
-  )
+  Math.min(engineOutsideEvery(rt), samplesRead(rt.context.time) ? rt.timing.cadence!.every : NEVER)
 
 /**
  * The session times the work it submits outside its images from its first frame

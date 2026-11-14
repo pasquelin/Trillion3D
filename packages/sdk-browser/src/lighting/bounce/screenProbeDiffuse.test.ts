@@ -185,14 +185,24 @@ test('the temporal filter of the probes blends the last image’s probes on the 
     code,
     /fn spHistoryTile\(probe:SpProbe,pixel:vec2u\)->vec3f\{\n.*\n.*\n if\(clip\.w<=0\.0\)\{return vec3f\(0\.0\);\}\n.*\n if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return vec3f\(0\.0\);\}/,
   )
-  assert.equal(code.split('let tile=spHistoryTile(probe,pixel);\n if(tile.z<=0.0){return none;}').length - 1, 2, 'both readers')
+  assert.equal(
+    code.split('let tile=spHistoryTile(probe,pixel);\n if(tile.z<=0.0){return none;}').length - 1,
+    2,
+    'both readers',
+  )
   // The plane test is one function (`spHistoryOnPlane`), which both readers ask.
-  assert.match(code, /fn spHistoryOnPlane\(probe:SpProbe,neighbour:vec2u\)->bool\{[^}]*\}[^}]*return exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT;\n\}/)
+  assert.match(
+    code,
+    /fn spHistoryOnPlane\(probe:SpProbe,neighbour:vec2u\)->bool\{[^}]*\}[^}]*return exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT;\n\}/,
+  )
   assert.match(code, /if\(spHistoryOnPlane\(probe,neighbour\)\)\{/)
   assert.match(code, /if\(!spHistoryOnPlane\(probe,neighbour\)\)\{continue;\}/)
   assert.match(code, /const SP_FILTER_PLANE_SCALE:f32=-10000;/)
   assert.match(code, /const SP_FILTER_MIN_WEIGHT:f32=0\.1;/)
-  assert.match(code, /var out=fresh;\n.*\n var images=1\.0;\n let filtering=spFlag\(SP_FLAG_PROBE_TEMPORAL\);\n if\(probe\.depth>0\.0&&filtering\)\{/)
+  assert.match(
+    code,
+    /var out=fresh;\n.*\n var images=1\.0;\n let filtering=spFlag\(SP_FLAG_PROBE_TEMPORAL\);\n if\(probe\.depth>0\.0&&filtering\)\{/,
+  )
   assert.match(code, /let dither=spTargetDither\(id\.xy,10\);/)
   assert.match(code, /out=vec4f\(spQuantize\(mixed,dither\),fresh\.w\);/)
   // The composite goes into the second gathered texture, which the filter reads beside the last turn’s history; the spatial passes start from the filtered texture.
@@ -223,7 +233,10 @@ test('a pixel with backface diffuse light is told apart by what its material is,
     /spInterpolation\(pix,vec2f\(0\.0\),s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
   )
   assert.match(high.place!.code, /spAdaptiveWeight\(pix,s\.P,s\.N,depth,s\.foliage,other/)
-  assert.match(high.integrate!.code, /spInterpolation\(pixel,offset,s\.P,s\.N,depth,s\.foliage,seen\)/)
+  assert.match(
+    high.integrate!.code,
+    /spInterpolation\(pixel,offset,s\.P,s\.N,depth,s\.foliage,seen\)/,
+  )
   assert.match(high.screenData!.code, /spPdfLobe\(s\.N,s\.hair\|\|s\.foliage\)/)
   assert.match(high.screenData!.code, /spReproject\(pixel,s\.P,s\.N,s\.foliage,/)
   assert.match(high.temporal!.code, /spReproject\(id\.xy,s\.P,s\.N,s\.foliage,noise\)/)

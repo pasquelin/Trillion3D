@@ -225,9 +225,7 @@ export const packedStorageWgsl = (...formats: GPUTextureFormat[]) =>
 
 /** The history update's bindings (`resolveWgsl.ts`): the storage textures it writes in the
  *  formats of `shape`, the half-size image's where it writes one, the view's where `viewed`. */
-export const bindingsWgsl = (
-  shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed'>,
-) =>
+export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed'>) =>
   wgslBlock(
     `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''})`,
     [TAA_VIEW_WGSL, ...packedStorageWgsl(shape.color, shape.validity)],

@@ -118,7 +118,10 @@ test('the front surface hands on its history where its layer drew no motion of i
   const front = { layer: 1, layersOwn: true }
   assert.deepEqual(written(front).out, TEXEL, 'a pane that stands')
   assert.deepEqual(written({ ...front, drawn: [0.01, 0] }).out, TEXEL, 'within a 64th')
-  for (const drawn of [[0.5, 0], [NO_LAYER_MOTION, NO_LAYER_MOTION]]) {
+  for (const drawn of [
+    [0.5, 0],
+    [NO_LAYER_MOTION, NO_LAYER_MOTION],
+  ]) {
     const moving = written({ ...front, drawn })
     assert.deepEqual(moving.out, NONE, `drew ${drawn}`)
     assert.deepEqual(moving.loads, [], `drew ${drawn}`)

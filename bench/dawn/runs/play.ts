@@ -95,7 +95,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // `stride`-th frame of the scenario's, the same instants, and captures those of its plan that
     // fall on them, each named by its instant (`readStride`).
     const stride = track ? 1 : options.stride
-    const along = strided(shotFrames(segment, options.ghost !== null || options.view !== null), stride)
+    const along = strided(
+      shotFrames(segment, options.ghost !== null || options.view !== null),
+      stride,
+    )
     const played = imagesPlayed(segment.frames, stride)
     const captured = captures && !!segment.capture && !(options.truth && segment.stand)
     // The frames whose reference keeps its depth: a window's first and the one before it.
@@ -133,7 +136,15 @@ export async function playScenario(options: BenchOptions, stem: string) {
           })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
-      taken.push({ shot, path: capture.path, frame, poses, phase, census: drawn, refusals: refusals.first })
+      taken.push({
+        shot,
+        path: capture.path,
+        frame,
+        poses,
+        phase,
+        census: drawn,
+        refusals: refusals.first,
+      })
       return capture
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames; the

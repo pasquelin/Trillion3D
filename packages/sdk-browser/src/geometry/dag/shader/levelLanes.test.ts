@@ -64,8 +64,10 @@ function level(code: string, order: number[], budget = Infinity) {
   // What a budget past its cap leaves out: the runs that hold a child, less those posted.
   for (const [node, w] of ENTRIES.slice(0, CHILDREN.length)) {
     const first = 1000 + 100 * node
-    const mask = Array.from({ length: CHILDREN[node] }, (_, k) => held(first + k))
-      .reduce((m, h, k) => (h ? m | (1 << k) : m), 0)
+    const mask = Array.from({ length: CHILDREN[node] }, (_, k) => held(first + k)).reduce(
+      (m, h, k) => (h ? m | (1 << k) : m),
+      0,
+    )
     if (mask && !posted.some((p) => p[0] === first)) dropped.push([first, w, mask >>> 0])
   }
   const sorted = (list: number[]) => [...list].sort((a, b) => a - b)
@@ -104,7 +106,11 @@ test('the lanes test every child once and post the runs one thread posted, in an
     assert.deepEqual(is.tested, before.tested, 'each child tested once')
     assert.deepEqual(is.accepted, before.accepted, 'the same children kept')
     assert.deepEqual(is.posted, before.posted, 'the same runs, their whole masks')
-    assert.deepEqual(is.others, ['member 100', 'root 70'], 'a root, a member: their first lane alone')
+    assert.deepEqual(
+      is.others,
+      ['member 100', 'root 70'],
+      'a root, a member: their first lane alone',
+    )
   }
 })
 

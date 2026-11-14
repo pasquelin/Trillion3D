@@ -11,7 +11,7 @@ import { placeShader } from './screen/placeWgsl.ts'
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
  *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */
 const PIXEL = 0.005
-const pointAt = (at: number[], z: number) => [at[0]! * PIXEL / z, at[1]! * PIXEL / z, -1 / z]
+const pointAt = (at: number[], z: number) => [(at[0]! * PIXEL) / z, (at[1]! * PIXEL) / z, -1 / z]
 
 type Screen = (x: number) => number
 /** The face at 10 m to pixel 19, the wheel 0.5 m behind it from pixel 20 on: a step. */
@@ -21,7 +21,10 @@ const flat: Screen = () => 10
 /** A face that turns away to the same 0.5 m behind at pixel 25: 3.3 cm a pixel from pixel 10 on. */
 const ramp: Screen = (x) => 10 + Math.max(0, Math.min(x, 25) - 10) / 30
 /** The sky at pixels 15 and 16 of a screen. */
-const holed = (screen: Screen): Screen => (x) => (x >= 15 && x < 17 ? 0 : screen(x))
+const holed =
+  (screen: Screen): Screen =>
+  (x) =>
+    x >= 15 && x < 17 ? 0 : screen(x)
 
 /** The face pixel (10, 8), at 10 m facing the eye along +z; the face's probe at pixel (4, 8), the wheel's at (25, 8). */
 const PIXEL_AT = [10, 8]
@@ -41,10 +44,20 @@ function shown(screen: Screen) {
     foliage,
     backface: false,
   })
-  return { point, surface, scope: { hizOpaqueDepth: (texel: number[]) => z(texel[0]!), worldAt: pointAt } }
+  return {
+    point,
+    surface,
+    scope: { hizOpaqueDepth: (texel: number[]) => z(texel[0]!), worldAt: pointAt },
+  }
 }
 
-const SP = { size: [64, 64, 16, 0], grid: [4, 4, 4, 0], mode: [0, 0, 0, 0], motion: [0.005, 10, 0.9, 0], frames: [0, 0, 0, 0] }
+const SP = {
+  size: [64, 64, 16, 0],
+  grid: [4, 4, 4, 0],
+  mode: [0, 0, 0, 0],
+  motion: [0.005, 10, 0.9, 0],
+  frames: [0, 0, 0, 0],
+}
 
 // ---- The placement ----
 
@@ -56,13 +69,22 @@ const UNIFORM = [FACE, WHEEL, [4, 2], [6, 2]]
 /** Whether the uniform probes round the face's sample (10, 8) on the screen `screen`, weighing `w`, cover it (`spCoversSample`). */
 function covers(screen: Screen, w: number[], foliage = false) {
   const { point, surface, scope } = shown(screen)
-  const run = shaderRun<{ spCoversSample: (pix: number[], s: object, covered: object) => boolean }>(place, ['spCoversSample'], {
-    sp: SP,
-    spUniformPixel: (tile: number[]) => UNIFORM[tile[0]! + 2 * tile[1]!],
-    spCornerProbe: (tile: number[]) => ({ P: point(UNIFORM[tile[0]! + 2 * tile[1]!]!) }),
-    ...scope,
+  const run = shaderRun<{ spCoversSample: (pix: number[], s: object, covered: object) => boolean }>(
+    place,
+    ['spCoversSample'],
+    {
+      sp: SP,
+      spUniformPixel: (tile: number[]) => UNIFORM[tile[0]! + 2 * tile[1]!],
+      spCornerProbe: (tile: number[]) => ({ P: point(UNIFORM[tile[0]! + 2 * tile[1]!]!) }),
+      ...scope,
+    },
+  )
+  return run.spCoversSample(PIXEL_AT, surface(PIXEL_AT, foliage), {
+    w,
+    fallback: w,
+    near: w,
+    tile: [0, 0],
   })
-  return run.spCoversSample(PIXEL_AT, surface(PIXEL_AT, foliage), { w, fallback: w, near: w, tile: [0, 0] })
 }
 
 /** The wheel's probe alone weighs, half by its plane: 0.18 of the bilinear's. */
@@ -92,7 +114,9 @@ function coveredBy(screen: Screen, other: number[]) {
   const { surface, scope } = shown(screen)
   const mask = new Array(16).fill(0)
   mask[0] = 0b1
-  const run = shaderRun<{ spCovered: (pix: number[], rank: number, s: object, depth: number) => boolean }>(place, ['spCovered'], {
+  const run = shaderRun<{
+    spCovered: (pix: number[], rank: number, s: object, depth: number) => boolean
+  }>(place, ['spCovered'], {
     sp: SP,
     mask,
     spTileJitter: () => [0, 0],

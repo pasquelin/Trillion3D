@@ -13,7 +13,14 @@ import { rejectShadingShader } from '../../../packages/sdk-browser/src/post/taa/
 import { HDR_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
 import { readInstrument } from './vanPoseReport.ts'
 import { kindOfCode } from './taaPixelCapture.ts'
-import { R, rewriteRejection, rewriteUpdate, U, UPDATE_WORDS, REJECT_WORDS } from './taaPixelText.ts'
+import {
+  R,
+  rewriteRejection,
+  rewriteUpdate,
+  U,
+  UPDATE_WORDS,
+  REJECT_WORDS,
+} from './taaPixelText.ts'
 import { rejectionLines, rejectionOf, stillWhy, updateLines, updateOf } from './taaPixelReport.ts'
 
 const UPDATE = taaResolveShader(false, HDR_FORMAT, { half: true })
@@ -52,7 +59,10 @@ test('the update runs one lane for the display pixel, every cut noted before its
     assert.equal(lineOf(code, 'fn resolve('), -1)
     assert.ok(lineOf(code, 'let hp=taaHistoryPixel();') > at)
     // A note before its cut: the weights' before `// @cut weights`, the head's before `// @cut head`.
-    assert.equal(lineOf(code, `taaF(${U.hysteresis}u,f32(hysteresis))`), lineOf(code, '// @cut weights') - 1)
+    assert.equal(
+      lineOf(code, `taaF(${U.hysteresis}u,f32(hysteresis))`),
+      lineOf(code, '// @cut weights') - 1,
+    )
     assert.equal(lineOf(code, `taaP(${U.hp}u,hp)`), lineOf(code, '// @cut head') - 1)
     // Stopped at dither: its note, then a return, before any store of the frame.
     const stop = lines.indexOf(' return;}')
@@ -72,10 +82,16 @@ test('the rejection runs the one tile whose inner texels hold the pixel’s grid
   assert.match(code.split('\n')[head + 1], /^ let wg=vec3u\(vec2u\(taaCell\(\)\/26\),0u\);$/)
   assert.match(code, /fn taaCell\(\)->vec2i\{return taaRenderTexel\(\)\/STEP;\}/)
   const load = code.split('\n')[lineOf(code, '// @cut load') - 1]
-  assert.match(load, /^ for\(var r=0;r<\d+;r\+\+\)\{if\(all\(pixel\[r\]==taaCell\(\)\)&&inner\[r\]\)\{taaB\(64u,phased\[r\]\);/)
+  assert.match(
+    load,
+    /^ for\(var r=0;r<\d+;r\+\+\)\{if\(all\(pixel\[r\]==taaCell\(\)\)&&inner\[r\]\)\{taaB\(64u,phased\[r\]\);/,
+  )
   const stop = code.split('\n').indexOf(' return;}')
   assert.ok(stop > 0 && stop < lineOf(code, 'textureStore(guideOut'))
-  assert.match(code.split('\n')[stop - 1], new RegExp(`taaF\\(${UPDATE_WORDS + R.historyEdge}u,f32\\(historyEdge\\[r\\]\\)\\)`))
+  assert.match(
+    code.split('\n')[stop - 1],
+    new RegExp(`taaF\\(${UPDATE_WORDS + R.historyEdge}u,f32\\(historyEdge\\[r\\]\\)\\)`),
+  )
   assert.equal(lineOf(code, '// @cut edge'), -1)
 })
 
@@ -83,7 +99,8 @@ test('the rejection runs the one tile whose inner texels hold the pixel’s grid
 function wordsOf(update: Record<number, number>, reject: Record<number, number>) {
   const words = new Uint32Array(UPDATE_WORDS + REJECT_WORDS)
   const floats = new Float32Array(words.buffer)
-  const put = (at: number, v: number) => (Number.isInteger(v) && v >= 0 ? (words[at] = v) : (floats[at] = v))
+  const put = (at: number, v: number) =>
+    Number.isInteger(v) && v >= 0 ? (words[at] = v) : (floats[at] = v)
   for (const [slot, v] of Object.entries(update)) put(Number(slot), v)
   for (const [slot, v] of Object.entries(reject)) put(UPDATE_WORDS + Number(slot), v)
   return { words, floats }
@@ -92,7 +109,14 @@ function wordsOf(update: Record<number, number>, reject: Record<number, number>)
 test('the words decode into the update and the rejection the pixel ran; none where no entry ran it', () => {
   const pack = (x: number, y: number) => x | (y << 16)
   const { words, floats } = wordsOf(
-    { [U.hp]: pack(1565, 380), [U.at]: pack(782, 190), [U.word]: 4, [U.restarted]: 0, [U.animated]: 1, [U.ran]: 1 },
+    {
+      [U.hp]: pack(1565, 380),
+      [U.at]: pack(782, 190),
+      [U.word]: 4,
+      [U.restarted]: 0,
+      [U.animated]: 1,
+      [U.ran]: 1,
+    },
     { [R.cell]: pack(391, 95), [R.phased]: 1, [R.ran]: 1 },
   )
   floats[U.lowFrequency] = 0.5
@@ -115,21 +139,47 @@ test('the words decode into the update and the rejection the pixel ran; none whe
 test('why a grid texel stands still or not, from its inputs in the order the engine tests them', () => {
   const read = (over: object) => {
     const { words } = wordsOf({}, { [R.ran]: 1 })
-    return { ...rejectionOf(words)!, layers: [0, 0, 0, 1], ...over } as ReturnType<typeof rejectionOf> & object
+    return { ...rejectionOf(words)!, layers: [0, 0, 0, 1], ...over } as ReturnType<
+      typeof rejectionOf
+    > &
+      object
   }
-  const view = (layers: number[]) => ({ params: [0, 0, 0, 0], layers, rates: [0, 0], step: 2, field: 0, jitter: [0, 0] })
+  const view = (layers: number[]) => ({
+    params: [0, 0, 0, 0],
+    layers,
+    rates: [0, 0],
+    step: 2,
+    field: 0,
+    jitter: [0, 0],
+  })
   const moving = view([1, 0, 1, 2])
   assert.equal(stillWhy(read({ view: moving }), 1 / 1024), 'stands: no layer over it')
   assert.match(stillWhy(read({ view: moving, animated: true }), 1 / 1024), /moves: pixel animation/)
   assert.match(stillWhy(read({ view: moving, slid: [0.01, 0] }), 1 / 1024), /moves: slides 0\.010/)
   const covered = { layers: [0.1, 0.1, 0.1, 0.5] }
-  assert.equal(stillWhy(read({ ...covered, view: view([0, 0, 0, 0]) }), 1 / 1024), 'stands: a still image')
-  assert.match(stillWhy(read({ ...covered, view: view([0, 0, 1, 2]) }), 1 / 1024), /its motion not drawn/)
-  assert.match(stillWhy(read({ ...covered, view: moving, layerKnown: 1 }), 1 / 1024), /known motion/)
-  assert.match(stillWhy(read({ ...covered, view: moving, layerKnown: 0 }), 1 / 1024), /no known motion/)
+  assert.equal(
+    stillWhy(read({ ...covered, view: view([0, 0, 0, 0]) }), 1 / 1024),
+    'stands: a still image',
+  )
+  assert.match(
+    stillWhy(read({ ...covered, view: view([0, 0, 1, 2]) }), 1 / 1024),
+    /its motion not drawn/,
+  )
+  assert.match(
+    stillWhy(read({ ...covered, view: moving, layerKnown: 1 }), 1 / 1024),
+    /known motion/,
+  )
+  assert.match(
+    stillWhy(read({ ...covered, view: moving, layerKnown: 0 }), 1 / 1024),
+    /no known motion/,
+  )
   // The engine's verdict over the quad, where it tells one, before the closest texel's.
-  const over = (layersStand: boolean) => stillWhy(read({ ...covered, view: moving, layerKnown: 0, layersStand }), 1 / 1024)
+  const over = (layersStand: boolean) =>
+    stillWhy(read({ ...covered, view: moving, layerKnown: 0, layersStand }), 1 / 1024)
   assert.match(over(true), /known motion/)
   assert.match(over(false), /no known motion/)
-  assert.match(rewriteRejection(REJECTION).code, /taaB\(114u,layersStandOver\(pixel\[r\]\)\);taaU\(115u,1u\);/)
+  assert.match(
+    rewriteRejection(REJECTION).code,
+    /taaB\(114u,layersStandOver\(pixel\[r\]\)\);taaU\(115u,1u\);/,
+  )
 })

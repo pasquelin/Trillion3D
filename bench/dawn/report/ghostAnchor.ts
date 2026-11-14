@@ -8,7 +8,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keptFile } from '../runs/ghostFiles.ts'
 import { decodePng, encodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import { ANCHOR_GRID, CELL_LEVELS, coarseGrid, holdCells, sideBySide, type Rgba } from '../ghost/anchorGrid.ts'
+import {
+  ANCHOR_GRID,
+  CELL_LEVELS,
+  coarseGrid,
+  holdCells,
+  sideBySide,
+  type Rgba,
+} from '../ghost/anchorGrid.ts'
 import { censusMoves, refuseNewRefusals, type Census } from '../ghost/census.ts'
 
 export const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
@@ -105,8 +112,7 @@ export function holdToAnchor(
     const cells = coarseGrid(decode(now.image), anchor.grid)
     const held = holdCells(kept, cells, anchor.grid)
     // A live image is drawn at its own scale: its census is held by the words no scale moves.
-    const moved =
-      instant.census && now.census ? censusMoves(instant.census, now.census, live) : []
+    const moved = instant.census && now.census ? censusMoves(instant.census, now.census, live) : []
     if (held.holds && !moved.length) continue
     let picture = ''
     // No folder named, no picture: a write's diff or a test.
@@ -194,7 +200,9 @@ export function rewriteAnchor(
     )
   } else lines.push('anchor: the path had none')
   for (const { shot, census } of anchor.instants)
-    lines.push(`anchor: ${shot} census ${census ? JSON.stringify(census) : 'none (references older than the census)'}`)
+    lines.push(
+      `anchor: ${shot} census ${census ? JSON.stringify(census) : 'none (references older than the census)'}`,
+    )
   // An anchor written while the world refuses something says so: what it lets the runs refuse.
   const refused = refusalsIn(anchor.instants)
   lines.push(

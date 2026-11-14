@@ -115,7 +115,10 @@ test('a ghost run drawn or judged in silence is refused by name', (t) => {
     ['--view', 'indirect-diffuse'],
     ['--world', '{"indirectLight":{}}'],
   ])
-    assert.throws(run('--ghost-from', 'out', ...beside), /^Error: BENCH_GHOST: --ghost-from plays alone/)
+    assert.throws(
+      run('--ghost-from', 'out', ...beside),
+      /^Error: BENCH_GHOST: --ghost-from plays alone/,
+    )
   assert.throws(run('--ghost-windows', '20'), /^Error: BENCH_GHOST: --ghost-windows go with/)
   assert.throws(
     run('--ghost', '--ghost-tighten'),
@@ -152,7 +155,8 @@ test('a ghost run refuses a path drawn at another rate than the step its worlds 
   const scenario = (track: object) =>
     ({ name: 'walk', segments: [walk, { ...paced, track }] }) as unknown as Scenario
   assert.throws(() => ghostScenario(scenario({ fps: 60 }), 'aa', {}), {
-    message: /^BENCH_GHOST_STEP: a ghost run's world lives 8\.33 ms a frame; paced is drawn at 60 images a second$/,
+    message:
+      /^BENCH_GHOST_STEP: a ghost run's world lives 8\.33 ms a frame; paced is drawn at 60 images a second$/,
   })
   assert.equal(ghostScenario(scenario({ fps: 120 }), 'aa', {}).segments.length, 2)
   assert.equal(GHOST_STEP_MS, 1000 / 120)
@@ -173,7 +177,10 @@ test('a plain play lives several display intervals a frame as a live ghost play 
   assert.equal(ghost('--ghost-aa').stride, 3)
   assert.throws(() => ghost('--ghost'), /references are drawn at the display's step/)
   // A scenario counts the display's frames: a segment of 3 at 25 ms is one image.
-  assert.deepEqual([1, 3, 4, 40].map((frames) => imagesPlayed(frames, 3)), [1, 1, 2, 14])
+  assert.deepEqual(
+    [1, 3, 4, 40].map((frames) => imagesPlayed(frames, 3)),
+    [1, 1, 2, 14],
+  )
   assert.equal(imagesPlayed(40, 1), 40)
   const path = [{ name: 'still' }, { name: 'walk', track: {} }]
   assert.match(stridePathRefusal(3, path) ?? '', /^BENCH_GHOST_STEP: .* walk is a parity path/)

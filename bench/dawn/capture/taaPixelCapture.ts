@@ -31,7 +31,10 @@ export interface TaaDispatch {
 const codes = new WeakMap<object, string>()
 const programs = new WeakMap<object, TaaProgram>()
 /** What a compute pass encoder holds bound: its pipeline and its groups by index. */
-const passes = new WeakMap<object, { pipeline: object | null; groups: (GPUBindGroup | undefined)[] }>()
+const passes = new WeakMap<
+  object,
+  { pipeline: object | null; groups: (GPUBindGroup | undefined)[] }
+>()
 /** The last dispatch of each program. */
 export const taaDispatches: Partial<Record<TaaKind, TaaDispatch>> = {}
 let armed = false
@@ -43,7 +46,9 @@ const stateOf = (pass: object) => {
 }
 
 /** Hooks the WebGPU globals `g`: module and pipeline creation, a compute pass's pipeline, groups and dispatches. Once a process. */
-export function armTaaPixel(g = globalThis as unknown as Record<string, { prototype: Proto } | undefined>) {
+export function armTaaPixel(
+  g = globalThis as unknown as Record<string, { prototype: Proto } | undefined>,
+) {
   if (armed) return
   armed = true
   const device = g.GPUDevice?.prototype
@@ -72,6 +77,10 @@ export function armTaaPixel(g = globalThis as unknown as Record<string, { protot
       const program = state?.pipeline ? programs.get(state.pipeline) : undefined
       if (!program) return
       const groups = [...state!.groups]
-      taaDispatches[program.kind] = { pipeline: state!.pipeline as GPUComputePipeline, program, groups }
+      taaDispatches[program.kind] = {
+        pipeline: state!.pipeline as GPUComputePipeline,
+        program,
+        groups,
+      }
     })
 }

@@ -31,7 +31,7 @@ function scene({ shadow = true, box = true, scale = 1, dark = false } = {}) {
 function noisy(image: ReturnType<typeof scene>, amplitude: number, share: number) {
   const rgba = image.rgba.slice()
   let seed = 7
-  const next = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32)
+  const next = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32
   for (let at = 0; at < rgba.length; at += 4)
     if (next() < share)
       for (let c = 0; c < 3; c++) {
@@ -46,7 +46,11 @@ const hold = (image: ReturnType<typeof scene>) => holdCells(anchor, coarseGrid(i
 
 test('the grid is 48 × 32 cells of mean colour', () => {
   assert.equal(anchor.length, ANCHOR_GRID[0] * ANCHOR_GRID[1] * 3)
-  assert.deepEqual([...anchor.slice(0, 3)], [180, 180, 180], 'the sky’s first cell: 8 rows of 180, 2 of 179')
+  assert.deepEqual(
+    [...anchor.slice(0, 3)],
+    [180, 180, 180],
+    'the sky’s first cell: 8 rows of 180, 2 of 179',
+  )
 })
 
 test('the A/A floor and a 64-sample reference’s noise hold', () => {
@@ -58,14 +62,24 @@ test('the A/A floor and a 64-sample reference’s noise hold', () => {
 
 test('an object gone, an exposure 10 % off, the sun’s shadow gone, half the scene gone fail', () => {
   const box = hold(scene({ box: false }))
-  assert.ok(!box.holds && box.share > 0.02 && Math.abs(box.shift) < 0.025, `the box: ${JSON.stringify(box)}`)
+  assert.ok(
+    !box.holds && box.share > 0.02 && Math.abs(box.shift) < 0.025,
+    `the box: ${JSON.stringify(box)}`,
+  )
   const exposure = hold(scene({ scale: 1.1 ** (1 / 2.2) }))
-  assert.ok(!exposure.holds && exposure.share === 0, `the exposure, by its shift alone: ${JSON.stringify(exposure)}`)
+  assert.ok(
+    !exposure.holds && exposure.share === 0,
+    `the exposure, by its shift alone: ${JSON.stringify(exposure)}`,
+  )
   const sun = hold(scene({ shadow: false }))
   assert.ok(!sun.holds && sun.share > 0.1, `the shadow: ${JSON.stringify(sun)}`)
   const half = hold(scene({ dark: true }))
   assert.ok(!half.holds && half.share > 0.4, `half the scene: ${JSON.stringify(half)}`)
-  assert.deepEqual(half.worst, { x: 10, y: 16, levels: 140 }, 'the worst cell named: lit ground gone dark')
+  assert.deepEqual(
+    half.worst,
+    { x: 10, y: 16, levels: 140 },
+    'the worst cell named: lit ground gone dark',
+  )
 })
 
 test('the picture holds the anchor, the cells now and their difference side by side', () => {

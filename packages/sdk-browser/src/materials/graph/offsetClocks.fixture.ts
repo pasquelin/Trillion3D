@@ -8,9 +8,6 @@ import { graphClassKey } from './surfaceClasses.ts'
 export function classReadingTime(output: 'worldPositionOffset' | 'emissive', amplitude = 1) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(1, 0, 0))
-  g.output(
-    output,
-    g.add(g.multiply(g.time(), g.constant(amplitude, 0, 0)), g.constant(0, 0.5, 0)),
-  )
+  g.output(output, g.add(g.multiply(g.time(), g.constant(amplitude, 0, 0)), g.constant(0, 0.5, 0)))
   return graphClassKey(programOf({ graph: g }) as SurfaceProgram, 1)!
 }

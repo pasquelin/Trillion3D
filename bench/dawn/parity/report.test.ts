@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { CellMetrics } from './metrics.ts'
 import { block, cellOf, grey } from './parity.fixture.ts'
-import { judgeTiming, judgeView, reportMarkdown, smear, tally, viewLine, type CellReport } from './report.ts'
+import {
+  judgeTiming,
+  judgeView,
+  reportMarkdown,
+  smear,
+  tally,
+  viewLine,
+  type CellReport,
+} from './report.ts'
 import { judgeLower, TOLERANCES } from './verdict.ts'
 
 const change = (over8: number, mean = 1) => ({ pixels: 100, over8, over16: over8 / 2, mean })
@@ -11,7 +19,10 @@ const change = (over8: number, mean = 1) => ({ pixels: 100, over8, over16: over8
 function metrics(noise: number, trail: number, settle: number | null): CellMetrics {
   return {
     frames: 20,
-    still: { pairs: 11, tiles: { all: change(noise), r0c0: change(noise / 2), r1c2: change(noise * 3) } },
+    still: {
+      pairs: 11,
+      tiles: { all: change(noise), r0c0: change(noise / 2), r1c2: change(noise * 3) },
+    },
     moving: { pairs: 5, all: change(0.5, 12) },
     recover: { from: 120, curve: [[121, 0.1]], floor: 0.001, settleFrames: settle },
     trail: { pairs: 3, all: change(0.2, trail), worst: { frame: 100, mean: trail } },
@@ -31,7 +42,10 @@ test('a view is judged measure by measure, ours against the reference; the movin
   assert.equal(judgeView(none, metrics(0.05, 3, 4)).stillNoise.verdict, null)
   assert.equal(viewLine(judgeView(none, none)), 'pictures only')
   assert.equal(viewLine(null), 'not run on both')
-  assert.match(viewLine(judged), /^still noise >8: better \(0\.20×: 0\.010 against 0\.050\); trail: equal/)
+  assert.match(
+    viewLine(judged),
+    /^still noise >8: better \(0\.20×: 0\.010 against 0\.050\); trail: equal/,
+  )
 })
 
 test('the smear is read over the focus box where the cell has one there, else over the whole image', () => {
@@ -45,7 +59,11 @@ test('the smear is read over the focus box where the cell has one there, else ov
 })
 
 test('the tally counts every judged measure; the Markdown has one row a cell and its lines', () => {
-  const timing = (mean: number) => ({ gpuMs: { mean, median: mean, p95: mean + 5 }, families: { taa: 1 }, images: 100 })
+  const timing = (mean: number) => ({
+    gpuMs: { mean, median: mean, p95: mean + 5 },
+    families: { taa: 1 },
+    images: 100,
+  })
   const cell: CellReport = {
     name: 'home_carPass',
     tier: 1,
@@ -55,14 +73,21 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
     timing: judgeTiming(timing(20), timing(40)),
     smear: judgeLower(2, 2, TOLERANCES.levels),
     views: {
-      final: { judged: judgeView(metrics(0.01, 3, 4), metrics(0.05, 9, 4)), pictures: ['pictures/a.png'], ran: { ours: true, reference: true } },
+      final: {
+        judged: judgeView(metrics(0.01, 3, 4), metrics(0.05, 9, 4)),
+        pictures: ['pictures/a.png'],
+        ran: { ours: true, reference: true },
+      },
       notaa: { judged: null, pictures: [], ran: { ours: true, reference: false } },
     },
   }
   // timing better, smear equal, still noise better, trail better, settle equal
   assert.deepEqual(tally([cell]), { better: 3, equal: 2, worse: 0 })
   const text = reportMarkdown([cell])
-  assert.match(text, /\| 1 \| home_carPass \| 20\.00 \/ 40\.00 \| better 0\.50× \| 25\.00 \/ 45\.00 \| better 0\.20× \| better 0\.33× \| equal \| equal \|/)
+  assert.match(
+    text,
+    /\| 1 \| home_carPass \| 20\.00 \/ 40\.00 \| better 0\.50× \| 25\.00 \/ 45\.00 \| better 0\.20× \| better 0\.33× \| equal \| equal \|/,
+  )
   assert.match(text, /- notaa \(ran: ours true, reference false\): not run on both/)
   assert.match(text, /!\[home_carPass final\]\(pictures\/a\.png\)/)
   assert.match(text, /taa 1\.00 \/ 1\.00/)
