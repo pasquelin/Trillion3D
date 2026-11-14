@@ -83,6 +83,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   get presentsAfter() {
     return presentsAfter(cap.pace)
   },
+  get holdsSubmits() {
+    return cap.pace.late
+  },
 })
 
 /**
@@ -135,7 +138,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * image's rather than one in twelve (`../framePace.ts` `timesEvery`); `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
- * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `flight`, when each main image
+ * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `holdsSubmits`, whether its
+ * images go a refresh later (`late`), each frame drawn before the last image's slot holding its
+ * submit till it (`../loop/slot.ts` `sendImage`); `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
  * (`../framePace.ts` `createFlight`).
  */
