@@ -81,16 +81,11 @@ fn vsmDenoiseArgs(){
 `,
 )
 
-/** The bits one texel adds to its tile's stats, and the kernel that reduces them, for the mask `kind`. */
-const statsKernel = (kind: Exclude<DenoiseKind, 'penumbra'>) => {
-  const head = /* wgsl */ `
-@group(0) @binding(${TILE_BINDING.stats}) var<storage,read_write> dnStats:array<vec2u>;
-var<workgroup> wgNz:atomic<u32>;
-var<workgroup> wgNl:atomic<u32>;
-`
-  const bits =
-    kind === 'sun'
-      ? /* wgsl */ `
+/** The bits one texel of the mask `kind` adds to its tile's stats (`dnBits`): a bit a layer of
+ *  the suns' mask, one for the lighting's channel, a bit a lane of a packed mask. */
+const texelBitsWgsl = (kind: Exclude<DenoiseKind, 'penumbra'>) =>
+  kind === 'sun'
+    ? /* wgsl */ `
 @group(0) @binding(${TILE_BINDING.source}) var dnSrc:texture_2d_array<f32>;
 /** The bits of the texel p: a bit a layer, set in the first word for a value above 0, in the second for one below 1. */
 fn dnBits(p:vec2i)->vec2u{
@@ -103,15 +98,15 @@ fn dnBits(p:vec2i)->vec2u{
  }
  return vec2u(nz,nl);
 }`
-      : kind === 'light'
-        ? /* wgsl */ `
+    : kind === 'light'
+      ? /* wgsl */ `
 @group(0) @binding(${TILE_BINDING.source}) var dnSrc:texture_2d<f32>;
 /** The bits of the texel p: one, for the channel the lighting reads. */
 fn dnBits(p:vec2i)->vec2u{
  let v=textureLoad(dnSrc,p,0).b;
  return vec2u(select(0u,1u,v>0.0),select(0u,1u,v<1.0));
 }`
-        : /* wgsl */ `
+      : /* wgsl */ `
 @group(0) @binding(${TILE_BINDING.source}) var dnSrc:texture_2d<u32>;
 /** The bits of the texel p: a bit a lane, set in the first word for a share above 0, in the second for one below 15. */
 fn dnBits(p:vec2i)->vec2u{
@@ -127,6 +122,15 @@ fn dnBits(p:vec2i)->vec2u{
  }
  return vec2u(nz,nl);
 }`
+
+/** The bits one texel adds to its tile's stats, and the kernel that reduces them, for the mask `kind`. */
+const statsKernel = (kind: Exclude<DenoiseKind, 'penumbra'>) => {
+  const head = /* wgsl */ `
+@group(0) @binding(${TILE_BINDING.stats}) var<storage,read_write> dnStats:array<vec2u>;
+var<workgroup> wgNz:atomic<u32>;
+var<workgroup> wgNl:atomic<u32>;
+`
+  const bits = texelBitsWgsl(kind)
   return /* wgsl */ `${head}${bits}
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
 fn vsmDenoiseTiles(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid:vec3u){
