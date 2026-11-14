@@ -28,7 +28,8 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *   (`REFLECTION_HISTORY_DISTANCE`), zero where none, as the clear writes it: it carries the surface
  *   it was resolved on into the next image, whose depth no longer holds it —, `z` the second moment of
  *   its luminance in the denoiser's space (`historyMoment`), `w` how many images it averages, not
- *   rounded (`historyCount`, the history's images at most), each an `f32`'s bits — the count's sign bit, a count never negative,
+ *   rounded (`historyCount`, the history's images at most, a settled mirror's up to the setting's for each turn of the noise:
+ *   `temporalRestImages`), each an `f32`'s bits — the count's sign bit, a count never negative,
  *   whether what it reflected moved by itself (`historyMover`: its hit followed on the screen, `temporalHitMotion`).
  *
  * THE DENOISER'S SPACE: every mean of radiance — the resolve's, the accumulation's, the last pass's — is

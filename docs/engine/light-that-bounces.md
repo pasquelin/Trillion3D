@@ -475,7 +475,23 @@ still pixel was clamped, its count cut (7 of 12 for a swing of 0.8 deviation), a
 gone out, halved or raised past that noise is held, its count cut, at once. The second moment is carried
 with the light the clamp left the history at, its spread round its own luminance kept: a light that
 went down from 1 to 0.5 left a deviation of 0.72 where the noise was 0.1, which the last filter read as
-a noisy pixel to blur for a dozen images. The blend runs in light
+a noisy pixel to blur for a dozen images. A history SETTLED — read at rest, its hit not followed moving,
+its surface's stillness told (the front surface's only where nothing in the image moves), the clamp
+leaving it where it was — gains an image up to the setting's for each turn of the view's noise, a
+mirror's (`temporalRestImages`, `REFLECTION_NOISE_TURNS` = 8: 96 images of 12 for a true mirror, 54 for
+a lobe of 0.025 — long-district's glass of 0.05 traced at the bias —, the setting's from 0.05 on, whose
+rays the neighbours share and whose noise swings the box), and is never shortened while it stays so.
+A still mirror's ray turns between answers image after image — a hit at the border taken by chance, the
+depth it is held to, the march's step, the draw a still eye's jitter moves —, by cycles (8, and the
+jitter's prime: 37 at half scale) that never repeat in step, so twelve images kept a third of a toggle's
+swing, and the speckle of a grazing glass facade changed every image. Settled, its swing over twelve
+images is under 12 / count of the two answers apart, its mean theirs (`temporalSettled.test.ts`). Any
+clamp or motion cuts the count to the setting's before its trust, then to the law, as before: a light
+halved under a settled mirror is held, its count back at the short law, at once; a hit whose motion is
+not known (off the screen, behind something) settles at rest as a still one, the clamp alone holding a
+reflection that moves there. The last filter reads a settled history's spread over √(images / setting)
+less: its mean, not its samples, is shown, and a quiet settled pixel runs no filter whose taps turn
+every image. +0 bytes, about 10 ALU a pixel. The blend runs in light
 tonemapped by the denoiser's scale × r / 0.05 (`temporalBlend`): linear for a mirror — a highlight a
 jittered pixel sees one image in two keeps its energy where the denoiser's space darkened it (40 and 0
 held 6.7, not 20) —, the denoiser's space for r ≥ 0.05, bit for bit as before. Neither ever passes the
