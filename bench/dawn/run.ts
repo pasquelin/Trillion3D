@@ -10,7 +10,8 @@
 //     [--ghost [--truth-dir <dir>] | --ghost-from <dir> [--ghost-tighten] | --ghost-aa]
 //     [--ghost-windows 120,900] [--ghost-every 90]          (BENCH_QUALITY=<preset> set)
 //     [--view <mode> [--view-clock fixed|real] [--view-log <images>]] [--step-ms 25]
-//     [--instrument van-pose[:<x>,<y>] | glass-pixel:<x>,<y> | taa-pixel:<x>,<y> --instrument-at '<segment>[,<segment>]…']
+//     [--instrument van-pose[:<x>,<y>] | glass-pixel:<x>,<y> | taa-pixel:<x>,<y> | bounce-pixel:<x>,<y>
+//      --instrument-at '<segment>[,<segment>]…']
 // `--truth` plays the scenario once in the engine's reference mode at the truth's preset and maxima
 // (`truth/settings.ts`) and writes each captured camera's truth image and record under
 // `--truth-dir` (`.mesure/truth/<page>-<scenario>/<commit>` by default); `--truth-from` holds the

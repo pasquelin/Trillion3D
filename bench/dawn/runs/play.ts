@@ -20,6 +20,7 @@ import { readDepth } from '../capture/depth.ts'
 import { openInstrument } from '../capture/vanPose.ts'
 import { openGlassPixel } from '../capture/glassPixel.ts'
 import { openTaaPixel } from '../capture/taaPixel.ts'
+import { openBouncePixel } from '../capture/bouncePixel.ts'
 import { cameraRecord } from '../truth/depthView.ts'
 import { posesDigest } from '../capture/poses.ts'
 import { phaseOf } from '../capture/phase.ts'
@@ -55,7 +56,12 @@ export async function playScenario(options: BenchOptions, stem: string) {
     (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null }).current
   // What the play reads of the engine beside its images, at the segments it names (`--instrument`).
   const { instrument: asked } = options
-  const opens = { 'glass-pixel': openGlassPixel, 'taa-pixel': openTaaPixel, 'van-pose': openInstrument }
+  const opens = {
+    'bounce-pixel': openBouncePixel,
+    'glass-pixel': openGlassPixel,
+    'taa-pixel': openTaaPixel,
+    'van-pose': openInstrument,
+  }
   const open = opens[asked?.kind ?? 'van-pose']
   const instrument = asked
     ? await open(asked, options.engine.root, { world, gpu, device, canvas: canvasNow })
