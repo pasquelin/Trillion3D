@@ -40,6 +40,7 @@ fn lowest(cover: &SourceCover) -> crate::hlod::flatten::merge::Geometry {
         node: 0,
         mesh: 0,
         track: None,
+        follow: None,
         fallback: None,
     };
     let cut = (HlodLodSelection::Lowest, 0.25);

@@ -96,8 +96,10 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
   made when that cell is placed and let go when it leaves.
 - Every cell node names its source node (`"sourceNode"`, rank in eight lowercase hexadecimal digits,
   as in the node table of [`scene-tables.json`](#prepared-scene-tables)).
-- An object an animation moves (itself or through a parent) takes no HLOD layer, nor does an instanced
-  skinned object of `movable` mobility. Box: instanced skinned, its item's sampled bounds; plain
+- An object an animation moves (itself or through a parent), an instanced skinned object of `movable`
+  mobility among them, takes its HLOD layer as any: nothing is built of it, it stands as itself in
+  every actor of its chain, its row hanging where its cell row does (`Follow`, world roots 40), so past
+  its cell's range it is drawn where it stands now. Box: instanced skinned, its item's sampled bounds; plain
   skinned, the bounds of every clip moving its skin; morphed, its mesh's grown by its targets' extents.
 - A node whose object names a draw distance (`drawDistance` of `objectSettings`,
   [COMPILER.md](../compiler/the-partitions-grids.md#object-settings)) carries
@@ -117,7 +119,7 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
     `extras.assemblyPart`, the assembly mesh's rank, giving it that assembly's tangents, voxel settings
     and voxelization. A placeholder no instance can join builds no compiled primitive (`source.gltf`
     keeps it, the manifest does not list it).
-- Versions: `PARTITION_VERSION` 15, `CELL_VERSION` 4 (`rust/compiler/tables/partition.rs`,
+- Versions: `PARTITION_VERSION` 17, `CELL_VERSION` 4 (`rust/compiler/tables/partition.rs`,
   `core/scene/core/tablePartition.ts`, `core/scene/core/tableCell.ts`).
   - 6: a cell record adds `grid`, `bounds`, `hlod`; the root `hlod`.
   - 8: every grid is a square grid over the world. A cell's `bounds` is its grid cell's square on the
@@ -155,6 +157,9 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
     `HLOD<level>_<cell side>m_<loading range>m`, a fraction of a metre printed. A root of 15 or 16
     names every grid; one of 13 or 14, which a runtime reads too, names none.
   - Cell 4: every cell node names its `sourceNode`.
+  - 17 / 18 (several main grids): an object that moves takes its HLOD layer, its cell file then that
+    layer's in its main cell; its row stands in every actor of its chain following its node (world
+    roots 40). Laid out as 15 / 16, which a runtime still reads.
 - Writes `rust/compiler/tables/partition.rs:partition`,
   `rust/compiler/tables/partition/pages.rs:write_page`.
 - Reads `core/scene/core/tablePartition.ts:readCellPage`, `core/scene/core/tableCell.ts:assertCellNodes`.
@@ -214,7 +219,7 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   together: each cluster is a voxel page ([Voxels](pages.md#voxels)), its page facts' flags
   `GEOMETRY_VOXEL`, its triangles its bricks' boxes'. Levels double from the pixel where the cell is
   first seen; it wears the material of its first opaque object.
-- Table layout (little-endian, version 39): a 68-byte header (magic, version, bundle, page, HLOD
+- Table layout (little-endian, version 40): a 68-byte header (magic, version, bundle, page, HLOD
   cell and world actor counts, pool length, the binary's length as two words, its 32-byte digest),
   56-byte bundles, 24-byte pages, 140-byte HLOD cells (HLOD 0 first), 8-byte world actors, then a
   `u32` pool. An HLOD cell holds:
@@ -225,8 +230,10 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
     grid's rank in the partition's root in the high 16;
   - its actor's HLOD level (what the HLOD view paints its pages and rows with);
   - its actor's rows: the bundle holding them (`u32::MAX` for none) and their count. The bundle is one
-    of the bundles it holds, of no page, 136 bytes a row: its mesh's published rank and the animation
-    banks item it plays (`u32::MAX` for none), as `u32`s, then its world matrix as sixteen `f64`;
+    of the bundles it holds, of no page, 144 bytes a row: its mesh's published rank, the animation
+    banks item it plays and the core node it hangs under (`u32::MAX` for none: the scene root), and its
+    flags (bit 0: that node's host mesh is its animation source), as `u32`s, then its matrix as
+    sixteen `f64` — its world, or, under a node, its pose there;
   - the six `f64` bounds it streams by, and the six `f64` of its content (the union of its actors');
   - the objects it holds itself, in the pool: an HLOD 0 cell's are the placed objects whose HLOD 0
     cell it is (each object one cell's, one of whose primitives places a triangle), as their node
@@ -276,10 +283,15 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
     zero); the core's `meshPages` name its pages. Layout is 36's.
   - 38: the distances a cell's closing measures come from a triangle's normal packed in double
     precision, so a long thin triangle gives the CPU's. Layout is 36's.
-  - 39 (`WORLD_ROOTS_VERSION`): each HLOD cell names the objects it holds itself and their world
+  - 39: each HLOD cell names the objects it holds itself and their world
     actors, the header the world actors' count, each world actor its id: header 68 bytes, HLOD cell 140. A table of 36 to 38 still reads, its cells naming no object and no world actor. The DAG
     is laid out as 36's.
-- DAG layout (versions 36 to 39): a 24-byte header (magic, version, cluster count, group count, pool
+  - 40 (`WORLD_ROOTS_VERSION`): a row names the core node it hangs under and its flags, 144 bytes: an
+    object that moves stands as itself in every actor of its chain, its row hanging where its cell
+    row does, moving as its node does (`rust/compiler/tables/partition/members.rs`, `Follow`;
+    `browser/geometry/hlod/hlodRows.ts`). A table of 36 to 39 still reads, its rows of 136 bytes under
+    the scene root. The DAG is laid out as 36's.
+- DAG layout (versions 36 to 40): a 24-byte header (magic, version, cluster count, group count, pool
   length, node count), 188-byte clusters, 64-byte groups, 128-byte culling nodes, then a `u32` pool.
   - A cluster holds: level, triangles, its actor's rank (`hlodMaterials`), bundle, offset, HLOD cell
     (its level plus one is its HLOD layer); two zeros; `f64` error, parent error (NaN for a root),

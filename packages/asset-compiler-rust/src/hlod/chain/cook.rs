@@ -1,7 +1,7 @@
 //! An instance, what the merged layers take of its source and its cooking.
 use super::*;
 use crate::compiler::source::node_transform::Mat4;
-use crate::compiler::tables::partition::HlodNode;
+use crate::compiler::tables::partition::{Follow, HlodNode};
 use crate::hlod::flatten::merge::Taken;
 use crate::hlod::{chain::builds, chain::bundles, chain::SourceCover};
 
@@ -10,7 +10,8 @@ use crate::hlod::{chain::builds, chain::bundles, chain::SourceCover};
 /// (`HLOD_INSTANCE_MARK`, `builds::instanced`), the published node placing it — the primitives of
 /// one node one object, its mesh placed whole —, that node's mesh, by its published rank, and, for
 /// an instanced skinned object, the item of the animation banks it plays (`track`), its matrix
-/// then its skin frame's world.
+/// then its skin frame's world. An object that moves (`follow`) stands as itself in every actor,
+/// its row hanging where its cell row does, its matrix its world at rest, which bounds its cells.
 pub(crate) struct Instance<'a> {
     pub hlod: usize,
     pub material: Option<u64>,
@@ -20,6 +21,8 @@ pub(crate) struct Instance<'a> {
     pub node: usize,
     pub mesh: u64,
     pub track: Option<usize>,
+    /// What its row stands on when it moves (`Follow`): its actors' row follows that node.
+    pub follow: Option<Follow>,
     /// The fallback mesh of its mesh, by its published rank (`source/fallback.rs`), where it has
     /// one: what its row stands on in the actors of an instanced layer without a cluster DAG.
     pub fallback: Option<u64>,
