@@ -82,22 +82,9 @@ export const SCREEN_PROBE_FORMATS = {
   /** A pixel's short-range occlusion: its amount, or, with the bent normal, the direction of the open sky times the amount (`spBentPack`). */
   occlusion: 'r32float',
   bentOcclusion: 'r32uint',
-  /** The screen probes' own short-range occlusion, which their temporal pass blends in time, with the own motion of the occluders its search met
-   *  beside it (`spOccludersOf`): the amount, the motion's two numbers and one where any occluder set it; or, with the bent normal, the word of
-   *  `bentOcclusion` and the motion's (`spOccludersWord`, zero for none). */
-  movingOcclusion: 'rgba16float',
-  movingBentOcclusion: 'rg32uint',
   /** The short-range global illumination of a pixel, the light the near surfaces of the last image give it (`screenProbeShortRangeGI`): a colour, a texel for each of the occlusion's. */
   shortRangeGi: 'rgba16float',
 } as const satisfies Record<string, GPUTextureFormat>
-
-/** The format of a short-range occlusion: with its bent normal or its amount alone, and with its occluders' motion beside it (`moving`, the
- *  screen probes' own) or not (the irradiance field's). */
-export const occlusionFormat = (bentNormal: boolean, moving: boolean): GPUTextureFormat => {
-  const F = SCREEN_PROBE_FORMATS
-  if (moving) return bentNormal ? F.movingBentOcclusion : F.movingOcclusion
-  return bentNormal ? F.bentOcclusion : F.occlusion
-}
 
 /** What a kernel binds and how: a uniform, a read-only or writable storage buffer, a sampled float or
  *  unsigned texture, a texture written as storage in a format. */
