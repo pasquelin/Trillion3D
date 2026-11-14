@@ -14,7 +14,6 @@ export type ViewScale = Pick<
   | 'bounds'
   | 'drawn'
   | 'steered'
-  | 'paced'
   | 'wanted'
   | 'allocated'
   | 'capMemory'
@@ -50,8 +49,6 @@ export function createViewScale(
     },
     drawn: 1,
     steered: false,
-    /** A view beside the main one draws no frame of the pace's own (`ScaleControl.paced`). */
-    paced: false,
     wanted: () => (bounds.auto ? clamp(world.wanted(), bounds.min, bounds.max) : bounds.max),
     allocated: () => bounds.max,
     capMemory: () => false,

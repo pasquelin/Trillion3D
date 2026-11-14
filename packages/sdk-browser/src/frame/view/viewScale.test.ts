@@ -9,8 +9,6 @@ test('a fixed scale holds, whatever the world wants', () => {
   assert.equal(scale.wanted(), 0.5)
   assert.equal(scale.allocated(), 0.5)
   assert.equal(scale.capMemory(), false)
-  // Its images' costs are filed as the loop's on time, never as the pace's (`scalePaced`).
-  assert.equal(scale.paced, false)
 })
 
 test('an automatic scale follows the world within its bounds, and a new option applies at once', () => {
