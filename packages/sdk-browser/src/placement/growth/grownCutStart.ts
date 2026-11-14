@@ -208,6 +208,8 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   // on no compile — a group that widens the leaves of an awake tree included (`askNodeRoom`). The
   // running cut that took roots in place stays the session's until this one replaces it.
   dropLanded(rt, growth)
+  // The device holds a cut again: the roots let go are let go at the count that asks it.
+  growth.refusedLeft = undefined
   growth.ready = { cut, roots: roots.length, map: compactionFor(rt, roots) }
 }
 
