@@ -2,7 +2,8 @@
 // requests' lists, made again by the open's rule over those that stay; a request none of whose
 // records stays is dropped as any drop drops one — its epoch and its gate —, unless a record that
 // stays reads its address, or its drop waits; the cover's list names an address by a record that
-// stays; and the specs made of the lists are made again.
+// stays; the specs made of the lists are made again; and the float pool gives back the blocks no
+// record that stays nor a transparent copy reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../../geometry/selection/types.ts'
@@ -10,10 +11,12 @@ import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { compactCatalogue } from './compactCatalogue.ts'
 
-/** A record of request `url`, its bytes at hand; `geometry`, the address of its geometry page. */
-const rec = (url: string, left: boolean, geometry?: string) =>
+/** A record of request `url`, its bytes at hand; `geometry`, the address of its geometry page;
+ *  `attributes`, the geometry it reads. */
+const rec = (url: string, left: boolean, geometry?: string, attributes = {}) =>
   ({
     url,
+    attributes,
     triangles: 1,
     indexBytes: 12,
     array: new Uint32Array(3),
@@ -35,6 +38,7 @@ function catalogue(pages: PageRec[], kept: PageRec) {
       gate: { resourcesChanged: (cause: number) => void causes.push(cause) },
     },
     gpu: {},
+    vis: { geometryBlocks: new Map() },
     diag: { traceDiagnostic: () => {} },
     layout: { clusters: { touchPage: () => {}, instances: { each: () => false } } },
     setup: {
@@ -51,6 +55,7 @@ function catalogue(pages: PageRec[], kept: PageRec) {
       },
       bootstrapKey: new Uint8Array(4),
       requestsRevision: 0,
+      blendCopies: [],
     },
   } as unknown as WebgpuPagesCore
   return { rt, causes }
@@ -80,4 +85,25 @@ test('the records let go leave the lists, a request none stays in dropped unless
   assert.deepEqual(setup.allPages, [stays, reader], 'the records that stay, in order')
   assert.deepEqual(setup.bootstrap, [stays, reader], "the cover's list by a record that stays")
   assert.equal(setup.requestsRevision, 1, 'the specs made of the lists made again')
+})
+
+test('the float pool gives back the blocks no record that stays nor a transparent copy reads', () => {
+  const kept = {},
+    shared = {},
+    gone = {},
+    copied = {}
+  const stays = rec('p', false, undefined, kept),
+    left = rec('q', true, undefined, gone),
+    sharer = rec('r', true, undefined, shared),
+    reader = rec('s', false, undefined, shared)
+  const { rt } = catalogue([stays, left, sharer, reader], stays)
+  const released: object[] = []
+  rt.vis.vertexPool = {
+    release: (attributes: object) => void released.push(attributes),
+  } as unknown as typeof rt.vis.vertexPool
+  for (const attributes of [kept, shared, gone, copied])
+    rt.vis.geometryBlocks.set(attributes as never, {} as never)
+  rt.setup.blendCopies.push({ geometry: { attributes: copied } } as never)
+  compactCatalogue(rt)
+  assert.deepEqual(released, [gone], 'the geometry only a record let go read')
 })

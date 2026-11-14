@@ -12,8 +12,10 @@
  *   (`indexPagesByUrl`), and what was made of them is made again: the arrival specs, which name the
  *   page ranks the compaction renumbered (`requestsRevision`), and the cards the integration's
  *   runners keep of them (`forgetPageIntegrationCards`);
- * - the cover's list names an address by a record that stays where one does.
- * O(records + requests), once a compaction.
+ * - the cover's list names an address by a record that stays where one does;
+ * - the float pool gives back the blocks of the geometries no record that stays reads, nor a
+ *   transparent copy the session holds (`VertexPool.release`): their room is the next source's.
+ * O(records + requests + blocks), once a compaction.
  */
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
@@ -50,4 +52,17 @@ export function compactCatalogue(rt: WebgpuPagesCore) {
     if (bootstrap[k].left) bootstrap[k] = byAddress.get(pageAddress(bootstrap[k])) ?? bootstrap[k]
   setup.requestsRevision++
   forgetPageIntegrationCards()
+  releaseUnread(rt, stay)
+}
+
+/** The float pool's blocks of the geometries none of `stay` reads, nor a transparent copy of the
+ *  session's — of an item that stays or still to join (`setup.blendCopies`) —, given back. */
+function releaseUnread(rt: WebgpuPagesCore, stay: readonly PageRec[]) {
+  const { vertexPool, geometryBlocks } = rt.vis
+  if (!vertexPool) return
+  const read = new Set<object>()
+  for (const rec of stay) read.add(rec.attributes)
+  for (const copy of rt.setup.blendCopies) read.add(copy.geometry.attributes)
+  for (const attributes of [...geometryBlocks.keys()])
+    if (!read.has(attributes)) vertexPool.release(attributes)
 }
