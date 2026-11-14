@@ -1,6 +1,6 @@
 // The rise the pace reads of its costs (`framePaceTrend.ts` `trendOf`): none on costs that hold,
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
-// no rise —, none about one costlier or one cheaper among them, no fall where they step down,
+// no rise —, none about one costlier or one cheaper among them, a step where they step down,
 // none on a slope a spread hides, the slope of costs that rise, the slope of a rise that begins
 // after costs that held, read from where it began, no such slope at a step, and a fall where they
 // fall.
@@ -13,7 +13,7 @@ import { trendOf } from './framePaceTrend.ts'
  *  it reads. */
 function trendFrom(count: number, every: number, from: number, gpu: (j: number) => number) {
   const ring = createRing(),
-    trend = { slope: NaN, falls: false, every: 0 }
+    trend = { slope: NaN, falls: false, stepped: false, every: 0 }
   for (let j = 0; j < count; j++) push(ring, from + j * every, gpu(j), gpu(j), 0)
   trendOf(ring, trend)
   return trend
@@ -54,21 +54,25 @@ test('costs that hold read no rise nor fall about one cheaper among them, wherev
   assert.deepEqual(read, [], `${read.length} trends read:\n${read.slice(0, 8).join('\n')}`)
 })
 
-test('costs that step down read no fall while the step is in the window: 37 ms to 31.84, a cost filed every 25 ms', () => {
+test('costs that step down read a step, never a drift, while it is in the window: 37 ms to 31.84, a cost filed every 25 ms', () => {
   // An opening's costs, then the play's, lower: two levels, each held — the cost holds at the new
-  // one, no drift, whose turn to an earlier delay the pace would hold back (`framePace.ts` `turned`).
+  // one, no drift, whose turn to an earlier delay the pace would hold back (`framePace.ts` `turned`);
+  // a fall all the same, the reading mixing both levels (`upward`).
   const ring = createRing(),
-    trend = { slope: 0, falls: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0 },
     read: string[] = []
+  let steps = 0
   for (let at = 0; at <= 5000; at += 25) {
     const cost = at < 2010 ? 37 : 31.84
     push(ring, at, cost, cost, 0)
     slide(ring, at)
     trendOf(ring, trend)
-    if (trend.slope !== 0 || trend.falls)
+    if (trend.stepped) steps++
+    if (trend.slope !== 0 || (trend.falls && !trend.stepped))
       read.push(`${at} ms: ${trend.slope}, falls ${trend.falls}`)
   }
   assert.deepEqual(read, [], read.slice(0, 8).join('\n'))
+  assert.ok(steps > 0, 'read as a step')
 })
 
 test('a slope a spread hides reads no rise, and costs that rise read their slope', () => {
@@ -85,7 +89,7 @@ test('costs that fall after costs that held read a fall from its sixth cost on, 
   // The fall of framePaceDwell's 'a cost that falls never turns the delay later', begun between two
   // costs after two seconds that held: no turn to a later delay is taken while it is read.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0 },
     misread: string[] = []
   for (let at = 0; at <= 4000; at += 25) {
     const cost = 24 - Math.max(0, at - 2010) / 1000
@@ -103,7 +107,7 @@ test('a drift that begins at its steepest after costs that held reads its slope 
   // The pace grid's drift at 120 Hz, begun between two costs after two seconds of costs that held:
   // the line through the window, most of it before the rise, reads its slope some ten times low.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0 },
     begins = 2010,
     turn = (at: number) => (2 * Math.PI * Math.max(0, at - begins)) / 20000,
     misread: string[] = []
@@ -125,7 +129,7 @@ test('a step after costs that held reads no rise steeper than the step over half
   // left out as the costliest: a line from the costs before the step through the other would read
   // it a rise of 16 ms a second, which the costs to come would carry the 240 ms to the next pair.
   const ring = createRing(),
-    trend = { slope: 0, falls: false, every: 0 },
+    trend = { slope: 0, falls: false, stepped: false, every: 0 },
     steep: string[] = []
   for (let pair = 0; pair * 240 <= 3000; pair++)
     for (const at of [pair * 240, pair * 240 + 20]) {
