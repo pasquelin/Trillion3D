@@ -115,9 +115,10 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
  *  (`PageRec.left`) — their join refused once it took them, or their source or generation let go
  *  (`../../placement/append/classMoveParked.ts`) —: the census counts out the surfaces they wore
  *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go, and each
- *  wears the surface of no material from then on (`surfaceOf([])`), letting go of its own — its
- *  material's copy, its graph —, which the world dropped with the entry no batch wears. Their
- *  ranks stay: the tables a rank names only grow. */
+ *  wears the surface of no material from then on (`surfaceOf([])`) and names no source, letting go
+ *  of its own and of the source it was drawn from — a world's batch, its entry, its material's copy
+ *  and its graph —, which the world dropped with the entry no batch wears. Their ranks stay: the
+ *  tables a rank names only grow. */
 export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
   const left: PageRec[] = []
   for (const rec of pages) {
@@ -127,7 +128,10 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
   }
   if (!left.length) return
   rt.vis.shadeCensus?.count(left, -1)
-  for (const rec of left) rec.material = NO_SURFACE
+  for (const rec of left) {
+    rec.material = NO_SURFACE
+    rec.drawSource = undefined
+  }
 }
 
 /** The cover the roots added hold whatever the view, listed by the catalogue: the pool holds it

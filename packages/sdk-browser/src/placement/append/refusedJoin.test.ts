@@ -30,7 +30,7 @@ test('a join refused once the catalogue took its records lets them go, their sur
     })
     const refused = await addWebgpuPlacements(rt, source, primitive(8, 'fresh'))
     assert.equal(refused, 'the host gave no bytes for the pages of its cover')
-    const records = rt.setup.allPages.filter((rec) => rec.drawSource === source)
+    const records = rt.setup.allPages.filter((rec) => rec.url.includes('fresh'))
     assert.ok(records.length > 0, 'taken by the catalogue')
     assert.ok(
       records.every((rec) => rec.left),
@@ -41,8 +41,8 @@ test('a join refused once the catalogue took its records lets them go, their sur
       'their surface out of the census',
     )
     assert.ok(
-      records.every((rec) => rec.material === surfaceOf([])),
-      'each wears no material, its own let go',
+      records.every((rec) => rec.material === surfaceOf([]) && rec.drawSource === undefined),
+      'each wears no material and names no source, both let go',
     )
   } finally {
     world.dispose()
