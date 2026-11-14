@@ -13,8 +13,10 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import { pipelinesKept } from '../../../packages/sdk-browser/src/gpu/core/pipelineCache.ts'
-import { programModulesLive } from '../../../packages/sdk-browser/src/gpu/core/programModules.ts'
+import {
+  pipelinesKept,
+  programModulesLive,
+} from '../../../packages/sdk-browser/src/gpu/core/pipelineCache.ts'
 import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sessionHandle.ts'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
