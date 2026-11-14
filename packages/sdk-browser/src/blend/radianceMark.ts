@@ -44,6 +44,12 @@ export interface VolumeMarks {
  *  volume's marks of the image until the pass draws them (`holdVolumeMarks`) with the stand-ins the pass binds where it marks none, and the
  *  groups it made with the identity of the resources each was made over, two of each as the depth pyramid alternates (`GpuHiz.swap`). */
 function keep(device: GPUDevice) {
+  const noMarks = standInTexture(
+    device,
+    'Trillion3D translucent radiance mark no volume marks',
+    MARK_FORMAT,
+    { dimension: '3d', storage: true },
+  )
   const params = device.createBuffer({
     label: 'Trillion3D translucent radiance mark parameters',
     size: TRANSLUCENT_MARK_PARAMS_BYTES,
@@ -69,13 +75,9 @@ function keep(device: GPUDevice) {
         TRANSLUCENCY_FRAME_BYTES,
         GPUBufferUsage.UNIFORM,
       ),
-      view: standInTexture(
-        device,
-        'Trillion3D translucent radiance mark no volume marks',
-        MARK_FORMAT,
-        { dimension: '3d', storage: true },
-      ).createView({ dimension: '3d' }),
+      view: noMarks.createView({ dimension: '3d' }),
     } satisfies VolumeMarks,
+    noMarks,
     items: createWebgpuBindIdentity(2),
     itemGroups: [] as (GPUBindGroup | undefined)[],
     bound: createWebgpuBindIdentity(2),
@@ -83,6 +85,18 @@ function keep(device: GPUDevice) {
   }
 }
 const kept = new WeakMap<WebgpuPagesRuntime, ReturnType<typeof keep>>()
+
+/** What the mark keeps for `rt` given back, at its session's teardown (`disposeBlend`): the
+ *  parameters, the target and the stand-ins its pass binds where it marks none. */
+export function releaseRadianceMark(rt: WebgpuPagesRuntime) {
+  const state = kept.get(rt)
+  if (!state) return
+  kept.delete(rt)
+  state.params.destroy()
+  state.target.release()
+  state.noVolume.frame.destroy()
+  state.noMarks.destroy()
+}
 const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
   let state = kept.get(rt)
   if (state?.device !== device) kept.set(rt, (state = keep(device)))
