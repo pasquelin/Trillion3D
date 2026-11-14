@@ -141,8 +141,8 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   state.reshape = undefined
   state.growList = 0
   state.growVisible = 0
-  state.growing = true
-  void behind(state, async () => {
+  // Held as the cut's growth till it ends: a join that lands meanwhile waits for it (`cutAhead`).
+  state.growing = behind(state, async () => {
     try {
       // Every view's cut in hand stood on the old lists: each cuts again.
       if (reshape) {
@@ -158,7 +158,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
       if (await growDagList(resources, () => state.disposed, ranks)) return
       if (ranks > resources.listCap) state.refusedList = ranks
     } finally {
-      state.growing = false
+      state.growing = undefined
       recutMain(owner, state)
       if (reshape || visible > resources.visibleCap)
         owner.cuts.forEach((_, v) => recutView(owner, v + 1))
