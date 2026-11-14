@@ -23,6 +23,7 @@ import {
 } from '../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_VECTORS_WGSL } from './past.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
+import { LAYER_APART } from '../../post/taa/reprojectHelpersWgsl.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
  *  neighbourhood's reach (a 5 × 5 window's half), and the side of what it stages. */
@@ -71,11 +72,11 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   follows the surface, is never kept; the hit's only where this image's hit was followed too — where the mover's reflection left the
  *   pixel neither is, so no trail of it is left (a wheel's on a road). On an image where nothing moves by itself
  *   (`reflectionNoMovers`) no hit's motion is read: every one moved by the camera alone. The transparents' front surface, which has no
- *   vector, stands where no see-through surface moves by itself (`reflectionFrontStill`), whatever else does: its hit's motion is then
- *   read as the opaque surface's. A still image (`reflectionImageStill`, the
- *   engine's own stillness of the image) reads no neighbour, nor a mirror whose point and flat image the last eye saw along one line of
- *   sight (`temporalAligned`: an eye that stood still, though cars drive elsewhere in the image): its hit's image lies where its mirror's
- *   point does, whatever the curvature.
+ *   vector, stands where no see-through surface moves by itself (`reflectionFrontStill`), whatever else does, or where the layer that
+ *   covers the pixel drew no motion of its own (`frontStillAt`): its hit's motion is then read as the opaque surface's. A still image
+ *   (`reflectionImageStill`, the engine's own stillness of the image) reads no neighbour, nor a mirror whose point and flat image the
+ *   last eye saw along one line of sight (`temporalAligned`: an eye that stood still, though cars drive elsewhere in the image): its hit's
+ *   image lies where its mirror's point does, whatever the curvature.
  *   No history either where there is none to read (`reflectionView.traced`): an image whose screen is not traced, or whose history the
  *   settings turn off.
  * - CLAMP: each history, in YCoCg, held within the box of the neighbourhood: the centre ± the window's extent for a rough lobe, the
@@ -99,7 +100,7 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   (`reflectionHistoryLaw`), but for a near mirror's known hit's history read at rest, a still view's one texel, which softens nothing:
  *   the setting's —; a mirror's lobe's, whichever history it carries, no more than its hit's read can hold: within half a pixel of the
  *   curved image whose place the incidence leaves unknown (`temporalCurvedRead`). SETTLED — read at rest, its hit not followed moving,
- *   its surface's stillness told (the front surface's where no see-through surface moves, `reflectionFrontStill`), the clamp leaving it
+ *   its surface's stillness told (the front surface's where its layer moves by nothing of its own, `frontStillAt`), the clamp leaving it
  *   where it was —, a history gains an image up to the setting's for each turn of the view's noise, a mirror's (`temporalRestImages`,
  *   `REFLECTION_NOISE_TURNS`: 96 of 12 for a true mirror, 54 for a lobe of 0.025, the setting's from 0.05 on), and is never shortened
  *   while it stays so: a still mirror's rays turn between answers image after image, by draws whose cycle (8) and the jitter's (a prime)
@@ -139,6 +140,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     surfaceReflects,
   ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
+@group(0) @binding(${B.layerMotion}) var frontMotion:texture_2d<f32>;
 @group(0) @binding(${B.historyIn}) var historyIn:texture_2d<u32>;
 @group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${REFLECTION_HISTORY_FORMAT},write>;
 /** The tile's resolved pixels and their border, denoised, in YCoCg, their weight in \`w\`, as halves. */
@@ -224,10 +226,21 @@ fn reflectionImageStill()->bool{return (reflectionView.temporal.w&1u)!=0u;}
 /** Whether nothing in the image moves by itself (\`ReflectionView.temporal.w\`'s second bit, the velocity stage's \`imageMovers\`): every
  *  point of it moves by the camera alone. */
 fn reflectionNoMovers()->bool{return (reflectionView.temporal.w&2u)!=0u;}
-/** Whether the transparents' front surface moves by the camera alone: no see-through surface moves by itself
+/** Whether the transparents' front surface moves by the camera alone all over the image: no see-through surface moves by itself
  *  (\`ReflectionView.temporal.w\`'s third bit, the velocity stage's \`layerMovers\`), whatever else does, or nothing in the image does
- *  (\`reflectionNoMovers\`). The front surface has no vector to tell it pixel by pixel; the transparents' poses tell it for the image. */
+ *  (\`reflectionNoMovers\`). The transparents' poses tell it for the image. */
 fn reflectionFrontStill()->bool{return (reflectionView.temporal.w&6u)!=0u;}
+/** Whether the front surface at the pixel \`coord\` moves by the camera alone: all over the image (\`reflectionFrontStill\`), or, where the
+ *  view says the layers' motion the last image drew is their own at this image's pixels (\`ReflectionView.temporal.w\`'s fourth bit,
+ *  \`layersOwnMotion\`: drawn by the image before, the camera standing since, on this grid), where the layer covering the pixel there drew
+ *  none of its own, within \`LAYER_APART\` of a render pixel on each axis — an unknown motion or no layer, \`NO_LAYER_MOTION\`, lies past it.
+ *  A tower's pane stands beside a car's window that drives: the front surface has no vector, its layer's motion tells it pixel by pixel. A
+ *  layer that began to move this image, or stopped, is told so an image late, its history then held to the box as any other. */
+fn frontStillAt(coord:vec2i)->bool{
+ if(reflectionFrontStill()){return true;}
+ if((reflectionView.temporal.w&8u)==0u){return false;}
+ return all(abs(textureLoad(frontMotion,coord,0).rg)<=vec2f(${wgslF32(LAYER_APART)}));
+}
 /** A history: its radiance in the denoiser's space, its luminance's second moment there, its count,
  *  whether it holds, whether it was read at rest — a still view's one texel, which softens nothing —, and whether what it reflected
  *  moved by itself (\`historyMover\`, any texel it kept). */
@@ -417,7 +430,7 @@ struct TemporalHitMotion{known:bool,shift:vec3f,moves:bool,}
  *    by the camera alone, if at all, on the screen or off it, seen or hidden, on either surface — no vector is read;
  *  - unknown on a mirror that moves by itself (its vector says so: its reflection moves by the mirror's motion mirrored, which the
  *    surface's own motion follows only roughly) and on the transparents' front surface, which has no vector, but where no see-through
- *    surface moves by itself (\`reflectionFrontStill\`): it then stands, and its hit is read as below;
+ *    surface moves by itself, nor the layer covering the pixel (\`frontStillAt\`): it then stands, and its hit is read as below;
  *  - still for a ray that met nothing within the longest ray a texel holds (\`REFLECTION_DISTANCE_MAX\`, within a half's step there):
  *    the environment, which no object moves;
  *  - unknown where the hit is not on this image's screen — behind the eye, past its edge — or lies behind something there, the depth
@@ -431,7 +444,7 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  let unknown=TemporalHitMotion(false,vec3f(0.0),false);
  let still=TemporalHitMotion(true,vec3f(0.0),false);
  if(reflectionImageStill()||reflectionNoMovers()){return still;}
- if(REFLECTION_LAYER!=0u){if(!reflectionFrontStill()){return unknown;}}
+ if(REFLECTION_LAYER!=0u){if(!frontStillAt(coord)){return unknown;}}
  else if(hasOwnMotion(temporalVectorsAt(coord).r)){return unknown;}
  if(hit>=REFLECTION_DISTANCE_MAX-0.5){return still;}
  let H=P+reflect(-V,N)*hit;
@@ -492,13 +505,13 @@ fn temporalBlend(kept:vec3f,now:vec3f,share:f32,rough:f32)->vec3f{
  *  traces no ray this image — the jitter put it on a rough frame beside the glass it showed the image before — keeps, at rest, the history
  *  its texel holds as the last image left it, for the next image that resolves one there to read whole: its own point drawn at that
  *  texel's centre in the last image, within \`REFLECTION_STILL_READ\`, the change of jitter taken out, its surface moved by nothing of its
- *  own (the front surface has no vector to tell it: only where no see-through surface moves by itself, \`reflectionFrontStill\`). None
+ *  own (the front surface has no vector to tell it: only where its layer moves by nothing of its own, \`frontStillAt\`). None
  *  elsewhere, nor where no history is read. Such a pixel lost the glass's history at every image the jitter moved it onto the frame, and read it back young. */
 fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
  let none=vec4u(0u);
  if(reflectionView.traced.x==0u||!reflectionDone(REFLECTION_TEMPORAL)||!surfaceReflects(surfaceFlagsAt(coord))){return none;}
  if(layer==0u){if(hasOwnMotion(temporalVectorsAt(coord).r)){return none;}}
- else if(!reflectionFrontStill()){return none;}
+ else if(!frontStillAt(coord)){return none;}
  let camera=reflectionView.radianceViewProj*vec4f(surfacePointAt(layer,coord),1.0);
  if(!(camera.w>0.0)){return none;}
  let at=ndcToPixel(stillPast(camera),reflectionView.radiance.xy)-vec2f(0.5);
@@ -619,13 +632,13 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let chosen=select(fromHit.count,fromSurface.count,surfaceChosen);
    // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser.
    let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);
-   // Settled: read at rest, the hit not followed moving, the surface's own stillness told (the front surface's where no see-through
-   // surface moves, \`reflectionFrontStill\`), the clamp leaving it where it was. Its rays' answers turn image after image between what
+   // Settled: read at rest, the hit not followed moving, the surface's own stillness told (the front surface's where its layer moves
+   // by nothing of its own, \`frontStillAt\`), the clamp leaving it where it was. Its rays' answers turn image after image between what
    // the per-image draws pick — a hit or the next stage, the screen's light or the cache's, a step of the march — and a still eye's jitter, whose cycle is prime, never
    // repeats them in step: an average of twelve images keeps a third of a toggle's swing. Settled, a history gains an image up to the
    // setting's for each turn of the view's noise (\`temporalRestImages\`), never shortened while it stays so but to what its hit's read can
    // hold; any clamp, any motion, cuts it back to the setting's before its trust, as before.
-   let settled=atRest&&!moverHit&&(layer==0u||reflectionFrontStill())&&all(clamped==history);
+   let settled=atRest&&!moverHit&&(layer==0u||frontStillAt(coord))&&all(clamped==history);
    if(settled){count=min(min(chosen+1.0,max(temporalRestImages(most,mirrorShare),chosen)),held);}
    else{count=accumulationCount(min(chosen,reflectionView.denoise.x)*trust,1.0,most);}
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));

@@ -36,6 +36,7 @@ import { screenProbeVectors } from '../bounce/screen/vectorSource.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
 import { waterFrontOf } from '../../blend/water/waterReflection.ts'
+import { layerMotionTarget, layersOwnMotion, noLayerMotion } from '../../blend/layerMotionHeld.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -111,8 +112,10 @@ function writeFrame(
   frame.still = !!velocity?.measured && velocity.still
   // Whether something in the image moves by itself (`imageMovers`): none measured, it may.
   frame.movers = !velocity?.measured || velocity.movers
-  // Whether a see-through surface moves by itself (`layerMovers`): none measured, one may.
+  // Whether a see-through surface moves by itself (`layerMovers`): none measured, one may; and where one does, whether the
+  // layers' motion the last image drew tells each pixel's (`layersOwnMotion`).
   frame.layerMovers = !velocity?.measured || velocity.layerMovers
+  frame.layersOwn = layersOwnMotion(rt)
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
@@ -200,6 +203,7 @@ function bindTraceInputs(
   // The vectors are this image's motion since the image before: read only against that image's history.
   const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
   inputs.vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
+  inputs.layerMotion = layerMotionTarget(rt) ?? noLayerMotion(reflection.device)
   // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
   // the stand-in until its file lands.
   blueNoiseNow(reflection.device)

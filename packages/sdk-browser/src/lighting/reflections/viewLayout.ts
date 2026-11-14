@@ -36,7 +36,8 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *    pixels traces its ray from, `reflectionJitter`, whatever the period of the ray directions; `w`, the velocity stage's words, a
  *    bit each: one where the image is still (`imageStill`), which spares the accumulation its reading of a mirror's neighbours,
  *    `reflectionImageStill`; two where nothing in it moves by itself (`imageMovers`, `reflectionNoMovers`); four where no see-through
- *    surface does (`layerMovers`, `reflectionFrontStill`));
+ *    surface does (`layerMovers`, `reflectionFrontStill`); eight where the layers' motion the last image drew is their own at this
+ *    image's pixels (`layersOwnMotion`, `frontStillAt`));
  *  - `grid`, the grid's extent over the drawn size (`xy`, `gridExtent`, `grids.ts`), the blocks of pixels a texel
  *    traces one ray of, across (`z`) and down (`w`, the level's row: the same unless the checkerboard);
  *  - `scene`, what a ray may spend (`../../../../sdk-core/src/contracts/reflectionOptions.ts`): the iterations of
