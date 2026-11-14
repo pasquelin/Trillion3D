@@ -11,7 +11,7 @@ import { overflowTilesBlock } from '../../../visibility/closureTiles/closureTile
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_DIFFUSE_METHOD, SP_ROUGH_LERP, spIntegrate } from './integrateWgsl.ts'
 import { spOcclusionRead } from './occlusionReadWgsl.ts'
-import { spProbeTile } from './probeTileWgsl.ts'
+import { spCoefficientTile } from './probeTileWgsl.ts'
 import { spProbes, spSurface, spWeights } from './probesWgsl.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
@@ -267,7 +267,7 @@ const tileCells = (overflow: boolean) =>
   overflow ? `(${SIDE}u/SP_INTEGRATE_DOWNSAMPLE)` : `${SIDE}u`
 
 /** The tile of a mode's list a workgroup integrates (`spIntegrateTile`): every thread of the workgroup, those past the list's count too, fills
- *  its share of the workgroup's tile of the probes (`spProbeTile`, from the tile's first pixel) before the barrier, which no thread may leave
+ *  its share of the workgroup's tile of the probes (`spCoefficientTile`, from the tile's first pixel) before the barrier, which no thread may leave
  *  out; then the threads of a listed tile integrate their cells, the same cells as before. */
 const integrateTileText = (overflow: boolean) => `@group(0) @binding(${I.tiles}) var<storage,read> tileList:array<u32>;
 @group(0) @binding(${I.args}) var<storage,read> tileCounts:array<u32>;
@@ -277,7 +277,7 @@ fn spIntegrateTile(group:vec3u,local:vec2u,mode:u32){
  var tile=0u;
  if(listed){tile=tileList[mode*spTileCount()+index];}
  let first=vec2u(tile&0xffffu,tile>>16u)*${tileCells(overflow)};
- spFillProbeTile(first*SP_INTEGRATE_DOWNSAMPLE,local.y*${SIDE}u+local.x);
+ spFillCoefficientTile(first*SP_INTEGRATE_DOWNSAMPLE,local.y*${SIDE}u+local.x);
  workgroupBarrier();
  if(!listed){return;}
 ${
@@ -317,7 +317,7 @@ fn ${EVERY_POINT}(@builtin(global_invocation_id) id:vec3u){
  * setting applies the occlusion during the integration), written for the temporal pass to blend in one texel of four words at the cell's
  * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, as its 11-11-10 word, the
  * share of it that moves and the relative deviation of its four probes as half floats, the rough specular and the back, each an 11-11-10 word. A cell whose pixel is no lit surface is cleared.
- * The classified integration reads its probes' coefficients from the workgroup's tile of them (`spProbeTile`, of the probes' `extraAo` layout), the same texels bit for bit.
+ * The classified integration reads its probes' coefficients from the workgroup's tile of them (`spCoefficientTile`, of the probes' `extraAo` layout), the same texels bit for bit.
  */
 const integrateKernel = (classified: boolean, overflow: boolean, extraAo: boolean) =>
   wgslBlock(
@@ -326,7 +326,7 @@ const integrateKernel = (classified: boolean, overflow: boolean, extraAo: boolea
       overflow ? SP_TILE_COUNT_OVERFLOW : SP_TILE_COUNT,
       makeFinite3,
       packLight,
-      ...(classified ? [spProbeTile(extraAo)] : []),
+      ...(classified ? [spCoefficientTile(extraAo)] : []),
     ],
     [INTEGRATE_CELL_TEXT, classified ? classifiedText(overflow) : EVERY_TEXT].join('\n'),
   )
