@@ -12,7 +12,7 @@ import {
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
-import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL } from './clipmapBlock.ts'
+import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL, LISTED } from './clipmapBlock.ts'
 import type { ClipmapPlan } from './updateRegions.ts'
 import type { UpdateBound, Vec3 } from './regionBounds.ts'
 
@@ -116,8 +116,9 @@ function writeBlockPlace(
   putU3(ints, at, 'cullGrid', sizes.cells, sizes.cells, sizes.cells)
   ints[at + field.updateBounds] = plan.updates.length
   ints[at + field.boundsBase] = inputs.boundsBase
-  // The lists every clipmap of the pass shares, room for each clipmap's tiles in each.
-  putU3(ints, at, 'tiles', 0, MAX * sizes.pageGrid, 2 * MAX * sizes.pageGrid)
+  // The lists every clipmap of the pass shares, past their counts, room for each clipmap's tiles in each.
+  const lists = LISTED.words
+  putU3(ints, at, 'tiles', lists, lists + MAX * sizes.pageGrid, lists + 2 * MAX * sizes.pageGrid)
   const cull = rank * sizes.cull
   ints[at + field.cullHeader] = cull
   ints[at + field.cullArray] = cull + 2 * sizes.cullGrid
