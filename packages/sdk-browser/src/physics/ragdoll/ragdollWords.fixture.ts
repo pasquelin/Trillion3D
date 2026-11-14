@@ -32,8 +32,8 @@ export interface Written {
 }
 
 /** The length in words of each command a ragdoll's world writes, read from its words `w`: a body
- *  the page moves or pushes (the node follower's, the session host's) one of an opcode and a slot,
- *  then a vector and — moved — a turn. */
+ *  the page moves, pushes or sets (the node follower's, the session host's) one of an opcode and a
+ *  slot, then a vector and — moved — a turn, or its flags, its gravity's scale, its matter. */
 const LENGTHS: Record<number, (w: Uint32Array) => number> = {
   [OP.filter]: () => FILTER_WORDS,
   [OP.add]: (w) => ADD_WORDS + w[23] * 3 + w[24],
@@ -43,7 +43,11 @@ const LENGTHS: Record<number, (w: Uint32Array) => number> = {
   [OP.velocity]: () => 5,
   [OP.angularVelocity]: () => 5,
   [OP.impulse]: () => 5,
+  [OP.angularImpulse]: () => 5,
   [OP.wake]: () => 2,
+  [OP.flags]: () => 3,
+  [OP.gravityScale]: () => 3,
+  [OP.material]: () => 4,
   [OP.gravity]: () => 4,
   [OP.impulseAt]: () => 8,
   [OP.joint]: (w) => JOINT_WORDS + w[7],
