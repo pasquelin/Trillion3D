@@ -10,9 +10,10 @@ import type { ProbeRead } from './vanPoseProbe.ts'
 /** The centimetres of a metre: the field's and the cards' unit. */
 export const CM = 100
 
-/** The pixel the van is looked for under where none is named: its back in an image of
- *  long-district's far cars, drawn at 2634 × 1772. */
-const DEFAULT_PIXEL: [number, number] = [1440, 880]
+/** The pixel the van is looked for under where none is named: the dark lower part of its back in
+ *  the image of long-district's far cars at `far 005`, drawn at 2634 × 1772 (its top edge is at row
+ *  890: row 880 lies above it). */
+const DEFAULT_PIXEL: [number, number] = [1455, 930]
 
 /** What `--instrument` and `--instrument-at` ask, `null` where no instrument is: refused by name
  *  where they do not read as an instrument and the segments it reads at. */
