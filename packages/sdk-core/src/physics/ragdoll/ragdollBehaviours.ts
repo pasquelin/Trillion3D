@@ -98,15 +98,15 @@ export const RAGDOLL_STATES = [
 export type RagdollState = (typeof RAGDOLL_STATES)[number]
 
 /** The state a row's showing starts from: `'active'` and settled on its feet; lying at rest
- *  after a fall of its own; gripping what `grab` took; on its feet, its arm pointed where the row
- *  `aim` points it; `'active'` and let go in the air, its soles as high above the ground as its
- *  row's drop says (`needs`); hanging by both hands from its row's bar or platform's edge, its
- *  arms straight and its soles off the ground — stood under it, it took hold of it overhead, each
- *  hand under its shoulder (`grab`, one a side), and once both gripped the ground went a third of
- *  its height lower —; on its feet carrying its row's object in both hands before its chest, taken
- *  up by `act('carry')` until both hands hold it off the ground; seated in its row's vehicle,
- *  asked `act('ride')` about it — stood before its seat, it let itself down into it —, the
- *  vehicle then set off; or whatever it is in. */
+ *  after a fall of its own, `'active'` again where it lies, its get-up off; gripping what `grab`
+ *  took; on its feet, its arm pointed where the row `aim` points it; `'active'` and let go in the
+ *  air, its soles as high above the ground as its row's drop says (`needs`); hanging by both hands
+ *  from its row's bar or platform's edge, its arms straight and its soles off the ground — stood
+ *  under it, it took hold of it overhead, each hand under its shoulder (`grab`, one a side), and
+ *  once both gripped the ground went a third of its height lower —; on its feet carrying its row's
+ *  object in both hands before its chest, taken up by `act('carry')` until both hands hold it off
+ *  the ground; seated in its row's vehicle, asked `act('ride')` about it — stood before its seat,
+ *  it let itself down into it —, the vehicle then set off; or whatever it is in. */
 export const RAGDOLL_STARTS = [
   'standing',
   'lying',
