@@ -136,9 +136,12 @@ export function createFramePace() {
 
 export type FramePace = ReturnType<typeof createFramePace>
 
-/** Whether the pace wants its frames' cost: it paces, or a frame of its window came late. A loop
- *  on time at every refresh needs none, and the GPU times no image for it. */
-export const wantsCosts = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
+/** Whether the pace wants its frames' cost: it paces, a frame of its window came late, or the loop
+ *  drew at every refresh for the sample time — its frames begun on time, its images may yet come
+ *  late at the present where the GPU's work outlasts a refresh, which its costs alone show
+ *  (`repace`). A view that holds still draws none, and the GPU times no image for it. */
+export const wantsCosts = (p: FramePace) =>
+  p.spacing > 1 || p.late || p.frames.sums[WORK] > 0 || spansSample(p.frames)
 
 /** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
  *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
@@ -249,9 +252,11 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
   }
   measure(costs, 0, reading)
   choose(reading, period, FRAME_MARGIN_MS, p.slotted, held, most, fit)
-  // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
-  // refresh: its images keep the delay their work gives them, one spike moving nothing.
-  if (p.spacing === 1 && !p.late && (late === 0 || fit.spacing <= 1)) return
+  // A loop on time at every refresh whose costs fit a refresh is never turned: its images keep the
+  // delay their work gives them, one spike moving nothing — the reading leaves the costliest out
+  // (`robust`). Costs past a refresh slow it though each frame begins on time: its images would
+  // come late at the present, two ready by one refresh and one never seen.
+  if (p.spacing === 1 && !p.late && fit.spacing <= 1) return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
   if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
