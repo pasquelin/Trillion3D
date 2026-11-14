@@ -20,7 +20,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { viewTexture } from '../../../../../tests/kit/fakeDevice/fakeWorldPose.ts'
 
-test('an append sends the worlds it added, not the room’s', async () => {
+/** A room of 3200 worlds holding the field's first 1200 placements, its selection made over a fake device. */
+async function roomOf1200() {
   installGpuGlobals()
   const roots = placementField(40, 6),
     counts = dagRootCounts(roots)
@@ -30,6 +31,11 @@ test('an append sends the worlds it added, not the room’s', async () => {
   const selection = (await createGpuDagSelection(gpu.device, packed, {
     roots: hostStretches(packed),
   }))!
+  return { roots, capacity, packed, gpu, selection }
+}
+
+test('an append sends the worlds it added, not the room’s', async () => {
+  const { roots, capacity, packed, gpu, selection } = await roomOf1200()
   const before = gpu.textureWrites.length
   assert.equal(selection.appendRoots(roots.slice(1200)), true)
   const into = (label: string) =>
@@ -56,15 +62,7 @@ test('an append sends the worlds it added, not the room’s', async () => {
 // An appended placement a parent composes stands, at its first drawn frame, where that frame's
 // roots pass composed it, not at the pose the append sent (#1598).
 test('a placement appended in place takes as its previous pose the one its first drawn frame posed', async () => {
-  installGpuGlobals()
-  const roots = placementField(40, 6),
-    counts = dagRootCounts(roots)
-  const capacity = { pages: 2 * counts.pages, nodes: 2 * counts.nodes, worlds: 2 * roots.length }
-  const packed = packDagSelection(roots.slice(0, 1200), capacity)
-  const gpu = fakeDevice({ ...BACKEND, packed })
-  const selection = (await createGpuDagSelection(gpu.device, packed, {
-    roots: hostStretches(packed),
-  }))!
+  const { roots, capacity, packed, gpu, selection } = await roomOf1200()
   assert.equal(selection.appendRoots(roots.slice(1200)), true)
   selection.keepPoses()
   selection.posesDrawn()

@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SP_ASIDE } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
-import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
+import { LONGEST, settledPixel, temporalPixel } from './temporalPixel.fixture.ts'
 import { words, asideOf, written, filterField } from './screenProbeYoung.fixture.ts'
 
 test('a settled pixel pays nothing: the temporal pass stores its four textures alone, sets no word aside and lists no tile, and the filter stores nothing', () => {
@@ -15,15 +15,7 @@ test('a settled pixel pays nothing: the temporal pass stores its four textures a
   )
   assert.equal(seen.stored, undefined, 'nothing stored over the temporal pass’s words')
   assert.equal(seen.setAside, undefined, 'nor set aside')
-  const settled = temporalPixel({
-    fresh: [1, 1, 1, 0.01],
-    occlusion: [0, 1, 0, 0.6],
-    hood: [
-      [0, 1, 0, 0.6],
-      [0.2, 0.2, 0.2, 0.2],
-    ],
-    kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
-  })
+  const settled = settledPixel()
   assert.equal(settled.aside, false, 'its words are the history’s, which the lighting reads')
   assert.equal(
     settled.stores.size,
@@ -35,16 +27,7 @@ test('a settled pixel pays nothing: the temporal pass stores its four textures a
 })
 
 test('the temporal pass sets a pixel’s words aside where its light’s or its occlusion’s frames are under eight, never where both are settled', () => {
-  const pixelOf = (counts: number[]) =>
-    temporalPixel({
-      fresh: [1, 1, 1, 0.01],
-      occlusion: [0, 1, 0, 0.6],
-      hood: [
-        [0, 1, 0, 0.6],
-        [0.2, 0.2, 0.2, 0.2],
-      ],
-      kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts },
-    })
+  const pixelOf = (counts: number[]) => settledPixel(counts)
   const pixels = [
     [LONGEST, 0, LONGEST],
     [LONGEST, 0, 2],
@@ -66,19 +49,7 @@ test('the temporal pass sets a pixel’s words aside where its light’s or its 
 })
 
 test('an occlusion kept in no history counts as its light does: settled at rest, so a still view sets nothing aside', () => {
-  const pixelOf = (flags: number) =>
-    temporalPixel(
-      {
-        fresh: [1, 1, 1, 0.01],
-        occlusion: [0, 1, 0, 0.6],
-        hood: [
-          [0, 1, 0, 0.6],
-          [0.2, 0.2, 0.2, 0.2],
-        ],
-        kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
-      },
-      flags,
-    )
+  const pixelOf = (flags: number) => settledPixel(undefined, flags)
   const kept = pixelOf(F.temporal | F.occlusion | F.occlusionTemporal | F.youngHistory)
   assert.deepEqual([kept.occlusionFrames, kept.aside], [LONGEST, false], 'kept in time: settled')
   const raw = pixelOf(F.temporal | F.occlusion | F.youngHistory)

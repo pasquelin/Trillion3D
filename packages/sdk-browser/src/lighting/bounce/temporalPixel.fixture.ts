@@ -203,3 +203,20 @@ export function temporalPixel(
     memory: [half(memory & 0xffff), half(memory >>> 16)],
   }
 }
+
+/** The temporal pass of a settled pixel (a fresh light of one at a low weight, a hood that agrees with its occlusion, a history
+ *  of `counts` over a light of a half): `temporalPixel` under `flags`. */
+export function settledPixel(counts = [LONGEST, 0, LONGEST], flags?: number) {
+  return temporalPixel(
+    {
+      fresh: [1, 1, 1, 0.01],
+      occlusion: [0, 1, 0, 0.6],
+      hood: [
+        [0, 1, 0, 0.6],
+        [0.2, 0.2, 0.2, 0.2],
+      ],
+      kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts },
+    },
+    flags,
+  )
+}

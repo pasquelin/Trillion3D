@@ -8,7 +8,7 @@ import { screenProbeFlags } from './screen/modeFlags.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { DIAGNOSTICS } from '../../../../sdk-core/src/diagnostic/views.ts'
-import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
+import { LONGEST, settledPixel } from './temporalPixel.fixture.ts'
 import {
   BOUNCE_LIGHT_VIEW,
   keepsBeautyChain,
@@ -51,16 +51,8 @@ test('the view of the history’s frames is a raw view of the bounced light alon
 })
 
 test('while the view of the history’s frames is drawn, the temporal pass sets every lit pixel aside, a settled one too', () => {
-  const settled = temporalPixel(
-    {
-      fresh: [1, 1, 1, 0.01],
-      occlusion: [0, 1, 0, 0.6],
-      hood: [
-        [0, 1, 0, 0.6],
-        [0.2, 0.2, 0.2, 0.2],
-      ],
-      kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
-    },
+  const settled = settledPixel(
+    undefined,
     F.temporal | F.occlusion | F.occlusionTemporal | F.youngHistory | F.historyView,
   )
   assert.ok(settled.aside)

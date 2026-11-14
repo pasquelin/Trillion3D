@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { historyReads } from './probeHistory.fixture.ts'
 import { probeHistoryMost } from './screen/params.ts'
 import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
@@ -58,28 +58,13 @@ test('a matched probe texel takes the new radiance at one over the images its hi
 
 test('the history a texel reads is the mean of the probes on its plane, as young as the youngest of them', () => {
   const counts: Record<string, number> = { '1,1': 5, '2,1': 3, '1,2': 7, '2,2': 1 }
-  const historyInfo = {},
-    historyRadiance = {}
   const { spHistoryRadiance } = shaderRun<{
     spHistoryRadiance: (probe: object, pixel: number[], t: number[]) => History
-  }>(probeFilterShader(8, [4, 2]), ['spHistoryRadiance'], {
-    sp: { grid: [4, 4, 4, 0], mode: [0, 0, 0, 0], size: [64, 64, 16, 0], screen: [0, 10, 0, 0] },
-    reflectionView: {
-      radianceViewProj: builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
-      radiance: [64, 64, 0, 0],
-    },
-    historyInfo,
-    historyRadiance,
-    // The point stands at the middle of the last image: the probes (1, 1) to (2, 2) round it, (2, 2) off its plane.
-    spMotionOf: () => ({ ndc: [0, 0], speed: 0 }),
-    stillPast: () => [0, 0],
-    spTileJitter: () => [0, 0],
-    textureLoad: (texture: object, at: number[]) => {
-      if (texture === historyInfo) return [0, 0, at[0] === 2 && at[1] === 2 ? 0.6 : 0.5, 1]
-      const probe = at.map((x) => Math.floor(x / 8))
-      return [probe[0], probe[1], 0, counts[String(probe)]]
-    },
-  })
+  }>(
+    probeFilterShader(8, [4, 2]),
+    ['spHistoryRadiance'],
+    historyReads((probe) => counts[String(probe)]),
+  )
   const kept = spHistoryRadiance({ P: [0, 0, 0.5], depth: 1, N: [0, 0, 1] }, [0, 0], [0, 0])
   assert.equal(kept.found, 3, 'three on the plane')
   assert.equal(kept.held, 3, 'the youngest of them, the one off the plane left out')
