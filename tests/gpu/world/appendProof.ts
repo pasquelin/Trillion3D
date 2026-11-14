@@ -94,8 +94,8 @@ export async function changed(world: World, before: string, look = LOOK_DOWN) {
  *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat
  *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
  *  resolves, which the caller awaits in the `try` whose `finally` disposes of the world and removes
- *  the canvas. */
-export function flatWorld(background: string) {
+ *  the canvas. `settings` are the world's besides. */
+export function flatWorld(background: string, settings: Parameters<typeof createWorld>[1] = {}) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
@@ -104,6 +104,7 @@ export function flatWorld(background: string) {
     pixelRatio: 1,
     temporalAntialiasing: false,
     renderScale: 1,
+    ...settings,
   })
   const ready = world.ready.then(() => {
     world.exposure = 1
