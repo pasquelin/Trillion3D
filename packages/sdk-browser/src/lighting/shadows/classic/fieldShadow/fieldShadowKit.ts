@@ -1,6 +1,4 @@
 import { DEG2RAD } from '../../../../../../math/src/constants.ts'
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
-import { normalizeVector3OrZero } from '../../../../../../math/src/vector/vector.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import {
@@ -25,8 +23,8 @@ import {
 import { meshShadowLayoutEntries } from '../../../surfaceCache/lighting/meshShadowWgsl.ts'
 import { createSunCascades, sunCascadesOf } from '../../vsm/frame/vsmDense.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
-import { fieldReachOf, viewCascadesAt } from '../classicView.ts'
-import { shadowFadeout, type ViewCascadeSettings, type Written } from '../cascadeSplits.ts'
+import { viewCascadesAt, writeFieldReach } from '../classicView.ts'
+import { shadowFadeoutOf, type ViewCascadeSettings, type Written } from '../cascadeSplits.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import {
   createFieldCascade,
@@ -382,7 +380,30 @@ const cascadeInput: Written<FieldCascadeInput> = {
   tan: [0, 0],
 }
 const fadeout: [number, number] = [0, 0]
-const direction: [number, number, number] = [0, 0, 0]
+const direction = new Float64Array(3)
+
+/** The unit direction of `d` into `direction`, or zero where it is shorter than a millionth (`normalizeVector3OrZero`'s bits), worked
+ *  here: the shared helper reads any caller's vectors, and each double it reads or writes so is boxed. */
+function unitDirection(d: ArrayLike<number>) {
+  const x = d[0],
+    y = d[1],
+    z = d[2]
+  const sq = x * x + y * y + z * z
+  if (sq < 1e-12) {
+    direction[0] = direction[1] = direction[2] = 0
+    return
+  }
+  if (sq === 1) {
+    direction[0] = x
+    direction[1] = y
+    direction[2] = z
+    return
+  }
+  const s = 1 / Math.sqrt(sq)
+  direction[0] = x * s
+  direction[1] = y * s
+  direction[2] = z * s
+}
 
 /** The frame's suns that have the cascade (the first `DFSH_MAX_LIGHTS`), written into `into`: each light of the classic shadows with a distance-field reach past its last
  *  cascade, its block its place among them; how many. Asked at each image, it makes nothing. */
@@ -404,21 +425,21 @@ export function cascadeSuns(
     const light = rt.lights.store.light(projected.id)
     if (!sun || !sun.shadow || !light || light.kind !== 'directional') continue
     const own = shadowOfLight(light)
-    cascadeInput.reach = fieldReachOf(sunCascadesOf(light, sunCascades), shadows)
+    writeFieldReach(sunCascadesOf(light, sunCascades), shadows, cascadeInput)
     const entry = into[count]!
-    normalizeVector3OrZero(direction, sun.direction, 1e-12)
+    unitDirection(sun.direction)
     if (direction[0] === 0 && direction[1] === 0 && direction[2] === 0) continue
     if (!fieldCascade(cascadeInput, entry.cascade)) continue
     entry.layer = k
     entry.block = count++
     // The sun's angle, a full angle, is held to the reference's bounds before the tangent.
     entry.tanLight = Math.tan(
-      clamp(2 * (light.angularRadius ?? 0), MIN_ANGLE * DEG2RAD, MAX_ANGLE * DEG2RAD),
+      Math.min(MAX_ANGLE * DEG2RAD, Math.max(MIN_ANGLE * DEG2RAD, 2 * (light.angularRadius ?? 0))),
     )
     for (let c = 0; c < 3; c++) entry.toLight[c] = -direction[c]
     entry.traceDistance = own.distanceFieldShadowTraceDistance
     entry.startOffset = own.distanceFieldShadowRayStartOffsetDepthScale
-    entry.fadeNear = shadowFadeout(sunCascades, viewCascades, cascadeInput.reach, fadeout)[0]
+    entry.fadeNear = shadowFadeoutOf(sunCascades, viewCascades, cascadeInput, fadeout)[0]
   }
   return count
 }
