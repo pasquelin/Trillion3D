@@ -21,12 +21,13 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_FIXED_CAST, SP_HIT_HISTORY } from './traceWgsl.ts'
 import { SP_BENT_WGSL, spHistoryDepth } from './historyWgsl.ts'
-import { spVectors } from './vectorsWgsl.ts'
+import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
+import { SCREEN_PROBE_FORMATS as F, bindingTable, occlusionFormat } from './screenProbeLayout.ts'
 
-/** The occlusion's bindings: the image's normals and flags beside its depth, the occlusion written (as `F.occlusion` says; with the
- *  bent normal, `occlusionEntries` binds it as `F.bentOcclusion`). */
+/** The occlusion's bindings: the image's normals and flags beside its depth, the occlusion written (as `F.occlusion` says; `occlusionEntries`
+ *  binds it in the format of the shape, `occlusionFormat`), the surfaces' vectors where the pass keeps its occluders' motion or gathers the
+ *  short-range global illumination. */
 export const OCCLUSION_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   normals: [1, 'float'],
@@ -43,14 +44,18 @@ const B = OCCLUSION_BINDINGS.at
 /** The binding of the closure's region of the closure tiles' list (`closureRegionOf`) in the group of the occlusion over the overflow tiles of a closure past the first. */
 export const OCCLUSION_OVERFLOW_BINDING = 8
 
-/** The layout of the occlusion's group: its amount alone, or, with the bent normal, the word that holds the direction of the open sky too; with the short-range global illumination, the surfaces'
- *  vectors, the depth the last image kept and the colour written. */
-export const occlusionEntries = (bentNormal: boolean, shortRangeGi: boolean, overflow = false) => [
+/** The layout of the occlusion's group: its amount alone, or, with the bent normal, the word that holds the direction of the open sky too, with
+ *  its occluders' motion beside it where the shape keeps it (`moving`, `occlusionFormat`); the surfaces' vectors where it keeps that motion or
+ *  gathers the short-range global illumination, with the latter the depth the last image kept and the colour written. */
+export const occlusionEntries = (
+  { bentNormal, gi, moving }: Pick<OcclusionShape, 'bentNormal' | 'gi' | 'moving'>,
+  overflow = false,
+) => [
   ...OCCLUSION_BINDINGS.entries
-    .filter((entry) => shortRangeGi || entry.binding < B.vectors)
+    .filter((entry) => entry.binding < B.vectors || gi || (entry.binding === B.vectors && moving))
     .map((entry) =>
-      entry.binding === B.occlusion && bentNormal
-        ? computeStorageTextureEntry(B.occlusion, F.bentOcclusion)
+      entry.binding === B.occlusion
+        ? computeStorageTextureEntry(B.occlusion, occlusionFormat(bentNormal, moving))
         : entry,
     ),
   ...(overflow ? [computeBufferEntry(OCCLUSION_OVERFLOW_BINDING, 'read-only-storage')] : []),
@@ -74,6 +79,9 @@ export interface OcclusionShape {
   gi: boolean
   /** The scale of the slope tolerance of those rays (`screenProbeOcclusionSlopeCompareToleranceScale`). */
   slope: number
+  /** Whether the pass keeps, beside the occlusion, the own motion of the occluders its horizon search met (`spOccludersOf`): the screen probes'
+   *  occlusion, which their temporal pass reads its history by (`spOccluderPast`); the irradiance field's, blended in no time, keeps none. */
+  moving: boolean
 }
 
 /**
@@ -209,8 +217,8 @@ fn spStochasticAo(pixel:vec2u,s:SpSurface)->vec4f{
 }`,
   )
 
-/** The slice's amount by sectors: the sectors of the slice the samples occlude, both ways from the pixel. */
-const SP_SLICE_BITMASK_WGSL = ` // The sectors of the slice the samples occlude, both ways from the pixel: a sample's surface is half the foreground fraction of the pixel's depth thick.
+/** The slice's amount by sectors: the sectors of the slice the samples occlude, both ways from the pixel; no occluder's motion. */
+const spSliceBitmask = (shape: OcclusionShape) => ` // The sectors of the slice the samples occlude, both ways from the pixel: a sample's surface is half the foreground fraction of the pixel's depth thick.
  var occluded=0u;
  let thickness=depth*sp.occlusion.z*0.5;
  for(var n=0u;n<u32(sp.occlusion.y);n++){
@@ -220,15 +228,42 @@ const SP_SLICE_BITMASK_WGSL = ` // The sectors of the slice the samples occlude,
   occluded|=spOccludedSectors(centre-offset,s.P,V,thickness,-1.0,angle);
  }
  // The slice's visibility is the share of its sectors left open, one a slice in the weights; the direction of its open sky is not found.
- return SpSlice(vec2f(1.0-f32(countOneBits(occluded))/f32(SP_SECTOR_COUNT),1.0),vec3f(0.0),vec3f(0.0));
+ return SpSlice(vec2f(1.0-f32(countOneBits(occluded))/f32(SP_SECTOR_COUNT),1.0),vec3f(0.0),vec3f(0.0)${shape.moving ? ',vec3f(0.0)' : ''});
 }`
+
+/** A side's step of the horizon at the sample `at` (`spHorizonCos`; `side` 0 the samples past the offset, 1 those short of it): where the
+ *  shape keeps its occluders' motion, the sample that raised the horizon is kept as the side's setter. */
+const horizonStep = (shape: OcclusionShape, side: 0 | 1, at: string, indent: string) =>
+  shape.moving
+    ? `${indent}let raised${side}=spHorizonCos(${at},s.P,V,depth,invForeground,low${side},horizon${side});
+${indent}setter${side}=select(setter${side},${at},raised${side}>horizon${side});
+${indent}horizon${side}=raised${side};`
+    : `${indent}horizon${side}=spHorizonCos(${at},s.P,V,depth,invForeground,low${side},horizon${side});`
+
+/** The two sides' steps at the offset `offset`. */
+const horizonSteps = (shape: OcclusionShape, indent: string) =>
+  [
+    horizonStep(shape, 0, 'centre+offset', indent),
+    horizonStep(shape, 1, 'centre-offset', indent),
+  ].join('\n')
+
+/** The end of a slice by horizons: with the occluders' motion, the sky each side shut — from its lowest horizon, at the normal's right
+ *  angle, to the one found — weighs its setter's motion (`spOccludersOf`: the side short of the offset gives `h0`, the other `h1`). */
+const sliceEnd = (shape: OcclusionShape) => {
+  const bent = shape.bentNormal
+    ? 'spBentSlice(h0,h1,angle,sinNormal,cs,sn,span,V,right,up,back)'
+    : 'vec3f(0.0)'
+  if (!shape.moving) return ` return SpSlice(arcs,${bent},light);`
+  return ` let lost=max(span*(vec2f(2.0*cosNormal+(2.0*angle-PI)*sinNormal,2.0*cosNormal+(2.0*angle+PI)*sinNormal)*0.25-vec2f(arc0,arc1)),vec2f(0.0));
+ return SpSlice(arcs,${bent},light,spOccludersOf(lost,setter1,setter0));`
+}
 
 /** The slice's amount by horizons: the highest horizon each way along the slice (and, with the global illumination, the light gathered up to the screen fraction), integrated analytically. */
 const spSliceHorizons = (shape: OcclusionShape) => ` let low0=cos(angle+0.5*PI);
  let low1=cos(angle-0.5*PI);
  var horizon0=low0;
  var horizon1=low1;
- let invForeground=1.0/(depth*sp.occlusion.z);
+${shape.moving ? ' var setter0=vec2f(-1.0);\n var setter1=vec2f(-1.0);\n' : ''} let invForeground=1.0/(depth*sp.occlusion.z);
 ${
   shape.gi
     ? ` // With the global illumination the samples go on past the occlusion's reach, up to the screen fraction the light is gathered from: the horizon of the occlusion is updated by the first
@@ -248,16 +283,14 @@ ${
   lit0=up0.w;
   lit1=up1.w;
   if(n<stepsAo){
-   horizon0=spHorizonCos(centre+offset,s.P,V,depth,invForeground,low0,horizon0);
-   horizon1=spHorizonCos(centre-offset,s.P,V,depth,invForeground,low1,horizon1);
+${horizonSteps(shape, '   ')}
   }
  }`
     : ` var light=vec3f(0.0);
  for(var n=0u;n<u32(sp.occlusion.y);n++){
   let fraction=(f32(n)+noise.y)/sp.occlusion.y;
   let offset=vec2f(cs,-sn)*(fraction*fraction*f32(sp.size.z)*2.0+1.0);
-  horizon0=spHorizonCos(centre+offset,s.P,V,depth,invForeground,low0,horizon0);
-  horizon1=spHorizonCos(centre-offset,s.P,V,depth,invForeground,low1,horizon1);
+${horizonSteps(shape, '  ')}
  }`
 }
  let h0=-fastAcos(horizon1);
@@ -265,7 +298,7 @@ ${
  let arc0=(cosNormal+2.0*h0*sinNormal-cos(2.0*h0-angle))/4.0;
  let arc1=(cosNormal+2.0*h1*sinNormal-cos(2.0*h1-angle))/4.0;
  let arcs=span*vec2f(arc0+arc1,angle*sinNormal+cosNormal);
- ${shape.bentNormal ? 'return SpSlice(arcs,spBentSlice(h0,h1,angle,sinNormal,cs,sn,span,V,right,up,back),light);' : 'return SpSlice(arcs,vec3f(0.0),light);'}
+${sliceEnd(shape)}
 }`
 
 /**
@@ -293,13 +326,53 @@ fn spBentSlice(h0:f32,h1:f32,angle:f32,sinNormal:f32,cs:f32,sn:f32,span:f32,V:ve
 }`,
 )
 
+/**
+ * THE WORD OF THE OCCLUDERS' MOTION beside a bent normal (`spOccludersWord`, `spOccludersRead`): the motion of the occluders a pixel's search
+ * met (`spOccludersOf`, device coordinates) as two half floats, the least bit set where any occluder shut some sky, so that none is the word
+ * zero (a step of the last bit of a half float, as the vectors keep their own spare bit); read back as the motion with one in `z`, or none.
+ */
+export const SP_OCCLUDERS_WORD = wgslBlock(
+  'SP_OCCLUDERS_WORD',
+  [],
+  `fn spOccludersWord(occluders:vec3f)->u32{return select(0u,pack2x16float(occluders.xy)|1u,occluders.z>0.0);}
+fn spOccludersRead(word:u32)->vec3f{return select(vec3f(0.0),vec3f(unpack2x16float(word),1.0),word!=0u);}`,
+)
+
+/**
+ * THE OCCLUDERS' OWN MOTION (`spOccluderOwn`, `spOccludersOf`): the darkness an occluder casts moves with it, not with the surface it falls
+ * on — a van's flank over the still road. The own motion of the surface a sample of the search found at `at` (`spMotionOf`, device
+ * coordinates): where the camera alone carries its point less where it stood; none for a surface that did not move by itself, or that
+ * the last camera did not see. A slice's two sides, each by its setter — the sample that set the side's horizon (`minus` for the samples
+ * less the offset, `plus` for the others; none, below zero, where no sample raised it) — weighed by the sky the side shut (`lost`: the
+ * slice's integral from the side's lowest horizon to the one found, times the projected normal's length): the weighed motions in `xy`,
+ * the weights in `z`.
+ */
+const SP_OCCLUDERS = wgslBlock(
+  'SP_OCCLUDERS',
+  [STILL_PAST_WGSL],
+  `fn spOccluderOwn(at:vec2f)->vec2f{
+ let pix=vec2i(floor(at));
+ let Q=worldAt(at,spOcclusionDepth(pix));
+ let last=reflectionView.radianceViewProj*vec4f(Q,1.0);
+ if(last.w<=0.0){return vec2f(0.0);}
+ let camera=stillPast(last);
+ return camera-spMotionOf(pix,Q,camera).ndc;
+}
+fn spOccludersOf(lost:vec2f,minus:vec2f,plus:vec2f)->vec3f{
+ var moved=vec3f(0.0);
+ if(minus.x>=0.0&&lost.x>0.0){moved+=vec3f(spOccluderOwn(minus)*lost.x,lost.x);}
+ if(plus.x>=0.0&&lost.y>0.0){moved+=vec3f(spOccluderOwn(plus)*lost.y,lost.y);}
+ return moved;
+}`,
+)
+
 /** The slice's output binding and the amount of one slice of the short-range occlusion. */
 const spSliceWgsl = (
   shape: OcclusionShape,
-) => `@group(0) @binding(${B.occlusion}) var occlusionOut:texture_storage_2d<${shape.bentNormal ? F.bentOcclusion : F.occlusion},write>;
+) => `@group(0) @binding(${B.occlusion}) var occlusionOut:texture_storage_2d<${occlusionFormat(shape.bentNormal, shape.moving)},write>;
 ${shape.gi ? `@group(0) @binding(${B.shortRangeGi}) var giOut:texture_storage_2d<${F.shortRangeGi},write>;\n` : ''}
-/** The amount of one slice at angle \`phi\`: the weighted visibility (\`arcs.x\`) and what the normal's projection could have given (\`arcs.y\`), the direction of its open sky (\`bent\`). */
-struct SpSlice{arcs:vec2f,bent:vec3f,light:vec3f,}
+/** The amount of one slice at angle \`phi\`: the weighted visibility (\`arcs.x\`) and what the normal's projection could have given (\`arcs.y\`), the direction of its open sky (\`bent\`)${shape.moving ? ', its occluders\' weighed motion (`moved`, `spOccludersOf`)' : ''}. */
+struct SpSlice{arcs:vec2f,bent:vec3f,light:vec3f,${shape.moving ? 'moved:vec3f,' : ''}}
 fn spSliceArcs(phi:f32,centre:vec2f,s:SpSurface,V:vec3f,right:vec3f,up:vec3f,back:vec3f,depth:f32,noise:vec2f)->SpSlice{
  let cs=cos(phi);let sn=sin(phi);
  let direction=right*cs+up*sn;
@@ -310,7 +383,7 @@ fn spSliceArcs(phi:f32,centre:vec2f,s:SpSurface,V:vec3f,right:vec3f,up:vec3f,bac
  let cosNormal=saturate(dot(projected,V)/span);
  let angle=sign(dot(orthogonal,projected))*fastAcos(cosNormal);
  let sinNormal=sin(angle);
-${shape.bitmask ? SP_SLICE_BITMASK_WGSL : spSliceHorizons(shape)}`
+${shape.bitmask ? spSliceBitmask(shape) : spSliceHorizons(shape)}`
 
 /**
  * THE PIXEL A TEXEL OF THE OCCLUSION STANDS FOR (`spOcclusionPixel`): where the occlusion is downsampled, the texel is not the
@@ -331,7 +404,15 @@ fn spOcclusionPixel(cell:vec2u)->vec2u{
 }`,
 )
 
-/** The kernel of the short-range occlusion: the slices of the pixel a texel stands for (`spOcclusionPixel`) summed to its visibility. */
+/** The texel the pass writes: the occlusion's word or amount, with its occluders' motion beside it where the shape keeps it (`occluders`). */
+const occlusionStore = (shape: OcclusionShape) =>
+  shape.bentNormal
+    ? `textureStore(occlusionOut,vec2i(id.xy),vec4u(spBentPack(stored),${shape.moving ? 'spOccludersWord(occluders)' : '0u'},0u,0u));`
+    : `textureStore(occlusionOut,vec2i(id.xy),vec4f(round(saturate(visibility)*255.0)/255.0,${shape.moving ? 'occluders' : '0.0,0.0,0.0'}));`
+
+/** The kernel of the short-range occlusion: the slices of the pixel a texel stands for (`spOcclusionPixel`) summed to its visibility; where the
+ *  shape keeps its occluders' motion, their weighed mean (`spOccludersOf`) where they shut a step of the word of the sky the normal could see,
+ *  one in `z`, else none. */
 const spOcclusionKernel = (
   shape: OcclusionShape,
   overflow: boolean,
@@ -353,7 +434,7 @@ ${
  var stored=vec3f(0.0,0.0,1.0);
  var bent=vec3f(0.0);
  var gathered=vec3f(0.0);
- if(s.lit){
+${shape.moving ? ' var occluders=vec3f(0.0);\n' : ''} if(s.lit){
 ${
   shape.rays > 0
     ? '  let found=spStochasticAo(pixel,s);\n  visibility=found.w;\n  bent=found.xyz;'
@@ -370,16 +451,20 @@ ${
    let found=spSliceArcs((f32(slice)+noise.x)/sp.occlusion.x*PI,centre,s,V,right,up,back,depth,noise);
    arcs+=found.arcs;
    bent+=found.bent;
-   gathered+=found.light;
+   gathered+=found.light;${shape.moving ? '\n   occluders+=found.moved;' : ''}
   }
   // A slice whose geometry degenerates (a view vector along the slice) gives no number: that pixel is unoccluded, not black.
   let seen=arcs.x/max(arcs.y,1e-6);
-  visibility=select(1.0,max(seen,0.03),(bitcast<u32>(seen)&0x7f800000u)!=0x7f800000u);`
+  visibility=select(1.0,max(seen,0.03),(bitcast<u32>(seen)&0x7f800000u)!=0x7f800000u);${
+    shape.moving
+      ? '\n  occluders=select(vec3f(0.0),vec3f(occluders.xy/max(occluders.z,1e-30),1.0),occluders.z>arcs.y/255.0);'
+      : ''
+  }`
 }
   stored=select(s.N,normalize(bent),dot(bent,bent)>1e-12)*visibility;
  }
- // @cut searched keep: if(visibility+stored.x+bent.y+gathered.z<-1e30){textureStore(occlusionOut,vec2i(id.xy),${shape.bentNormal ? 'vec4u(1u)' : 'vec4f(1.0)'});}
- ${shape.gi ? 'textureStore(giOut,vec2i(id.xy),vec4f(gathered*(PI/sp.occlusion.x),0.0));\n ' : ''}${shape.bentNormal ? 'textureStore(occlusionOut,vec2i(id.xy),vec4u(spBentPack(stored),0u,0u,0u));' : 'textureStore(occlusionOut,vec2i(id.xy),vec4f(round(saturate(visibility)*255.0)/255.0,0.0,0.0,0.0));'}
+ // @cut searched keep: if(visibility+stored.x+bent.y+gathered.z${shape.moving ? '+occluders.z' : ''}<-1e30){textureStore(occlusionOut,vec2i(id.xy),${shape.bentNormal ? 'vec4u(1u)' : 'vec4f(1.0)'});}
+ ${shape.gi ? 'textureStore(giOut,vec2i(id.xy),vec4f(gathered*(PI/sp.occlusion.x),0.0));\n ' : ''}${occlusionStore(shape)}
 }`
 
 /**
@@ -393,11 +478,13 @@ ${
  * the world's displacement of one pixel at the pixel's own depth, the depth along the view the linear depth. With the bent normal
  * the pass also sums the slices' directions of open sky (`spBentSlice`), and writes the unit direction of the sum,
  * times the visibility, in one word (`spBentPack`): a pixel with no open sky keeps its normal as the direction. A pixel that is no lit surface
- * has no visibility (zero) and, in the word, the direction `(0, 0, 1)` at full length.
+ * has no visibility (zero) and, in the word, the direction `(0, 0, 1)` at full length. The screen probes' pass (`moving`) also keeps the own
+ * motion of the occluders its horizons met, beside the occlusion (`spOccludersOf`, `occlusionFormat`): what the darkness they cast moved by,
+ * which the temporal pass reads the occlusion's history by (`spOccluderPast`); the bitmask and the stochastic hemisphere keep none.
  */
 const SP_OCCLUSION = (shape: OcclusionShape, overflow: boolean) =>
   wgslBlock(
-    `SP_OCCLUSION(${shape.bentNormal}, ${shape.bitmask}, ${shape.rays}, ${shape.slope}${overflow ? ', overflow' : ''})`,
+    `SP_OCCLUSION(${shape.bentNormal}, ${shape.bitmask}, ${shape.rays}, ${shape.slope}, ${shape.moving}${overflow ? ', overflow' : ''})`,
     [
       ...(overflow ? [overflowTilesBlock(OCCLUSION_OVERFLOW_BINDING)] : []),
       PI,
@@ -407,6 +494,7 @@ const SP_OCCLUSION = (shape: OcclusionShape, overflow: boolean) =>
       ...(shape.bitmask ? [SP_SECTORS] : []),
       ...(shape.gi ? [SP_HORIZON_LIGHT] : []),
       ...(shape.rays > 0 ? [SP_STOCHASTIC_AO(shape)] : []),
+      ...(shape.moving ? [SP_OCCLUDERS, ...(shape.bentNormal ? [SP_OCCLUDERS_WORD] : [])] : []),
     ],
     [spSliceWgsl(shape), spOcclusionKernel(shape, overflow)].join('\n'),
   )
@@ -427,7 +515,8 @@ ${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: shape.downsample })}`,
       spSurface(B.normals, B.flags),
       blueNoiseWgsl(0, B.blue),
       SP_HORIZON(shape),
-      ...(shape.gi ? [spVectors(B.vectors), spHistoryDepth(B.keptDepth)] : []),
+      ...(shape.gi || shape.moving ? [spVectors(B.vectors)] : []),
+      ...(shape.gi ? [spHistoryDepth(B.keptDepth)] : []),
       SP_OCCLUSION(shape, overflow),
     ],
   )

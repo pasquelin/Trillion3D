@@ -135,7 +135,8 @@ export const spCoefficientTexel = (extraAo: boolean) =>
 /**
  * A POINT'S DEPTH as the weights measure it: its view depth, the engine's linear one (`surfaceLinearDepth`); under an orthographic camera,
  * where the clip depth is not a length, its distance from the eye's plane along the view (`viewEyeDistance`, metres), so that a plane's distance
- * is relative to a depth in both projections (`spDepthOf`). `spMaxRay` is the intensity a traced ray is held to (`screenProbeMaxRayIntensity`)
+ * is relative to a depth in both projections (`spDepthOf`; the projection's own measure alone is taken, the other never computed: the
+ * horizon search asks it of every sample). `spMaxRay` is the intensity a traced ray is held to (`screenProbeMaxRayIntensity`)
  * in the units of the light the probes trace, which is not pre-exposed: the setting is a number of the pre-exposed light, so it is divided by
  * the pre-exposure every light is written multiplied by (`view.preExposure`).
  */
@@ -143,7 +144,8 @@ const SP_DEPTHS = wgslBlock(
   'SP_DEPTHS',
   [SP_REFLECTION, slabPerspective, WORLD_AT_WGSL],
   `fn spDepthOf(p:vec3f)->f32{
- return max(select(viewEyeDistance(p),surfaceLinearDepth(p),slabPerspective(reflectionView.slab)),1e-3);
+ if(slabPerspective(reflectionView.slab)){return max(surfaceLinearDepth(p),1e-3);}
+ return max(viewEyeDistance(p),1e-3);
 }
 /** The furthest a ray looks for a surface, in metres (\`screenProbeMaxTraceDistance\`). */
 fn spMaxTrace()->f32{return sp.spatial.w;}

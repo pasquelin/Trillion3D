@@ -34,7 +34,7 @@ test('the occlusion is cast through the triangles only when asked, with four ray
   )
 })
 
-test('the program has its kernel, writes the bent normal word or the amount, and holds no backtick', () => {
+test('the program has its kernel, writes the bent normal word or the amount into the screen probes’ own occlusion, and holds no backtick', () => {
   const settings = settingsOf({ screenProbeShortRangeAOHardwareRayTracing: true })
   const { occlusion, samples } = kernelShapeOf(settings)
   for (const bentNormal of [false, true]) {
@@ -44,9 +44,10 @@ test('the program has its kernel, writes the bent normal word or the amount, and
     assert.equal(code.includes('spBentPack(stored)'), bentNormal)
     const bare = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
     assert.ok(!bare.includes('`'))
+    // The texture the horizon search writes too, its occluders' motion beside the occlusion: none written here.
     assert.ok(
       occlusionTrianglesEntries(bentNormal).some(
-        (entry) => entry.storageTexture?.format === (bentNormal ? 'r32uint' : 'r32float'),
+        (entry) => entry.storageTexture?.format === (bentNormal ? 'rg32uint' : 'rgba16float'),
       ),
     )
   }
