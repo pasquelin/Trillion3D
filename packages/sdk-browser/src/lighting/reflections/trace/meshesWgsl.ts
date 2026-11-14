@@ -80,36 +80,10 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
 }`,
   )
 
-/**
- * THE MESHES' FIELDS STAGE (`traceReflectionMeshes`), a thread a ray of the list the first compaction made, before the scene stage: the ray is marched through the meshes the cell of its pixel in
- * the view's grid lists (`msdfTraceCell`, the cell of the pixel and the depth of its surface), from where the screen stopped knowing it (the bias back) to the farthest a ray traces the meshes,
- * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). Past that a ray goes on for a hit while it stands in the global field's band over its
- * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
- * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
- * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray. The hit fades out with the pixel's distance from the
- * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
- * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
- * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
- * whose meshes it listed are the near ones alone.
- */
-const traceBlock = () =>
-  wgslBlock(
-    'REFLECTION_TRACE_MESHES',
-    [
-      meshTraceWgsl(TRACE_MESH_GROUP, 0),
-      PENDING_WRITTEN,
-      listWgsl({
-        name: 'meshRaysIn',
-        group: TRACE_MESH_LIST,
-        binding: 0,
-        entry: 'u32',
-        append: false,
-      }),
-      FLAT_INDEX_WGSL,
-      interleavedGradientNoise,
-      REFLECTION_CONSTANTS_WGSL,
-    ],
-    `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
+/** How far a ray traces the meshes: the cards' interpolation radius, a point's distance from the
+ *  camera, the field's band over a surface (`reflectionFieldBand`) and the reach it gives the trace
+ *  (`reflectionMeshReach`). */
+const MESH_REACH_WGSL = `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
 /** The distance from the camera of the point P (centimetres): its depth under an orthographic view. */
 fn reflectionMeshEyeDistance(P:vec3f,depth:f32)->f32{
  return 100.0*select(depth,length(view.camera.xyz-P),view.camera.w!=0.0);
@@ -129,7 +103,12 @@ fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
 fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
 }
-@compute @workgroup_size(${THREADS})
+`
+
+/** The meshes' trace kernel (`traceReflectionMeshes`): each ray listed traced from where the
+ *  screen stopped knowing it, its hit lit by its mesh's cards and answered, or handed to the scene
+ *  stage. */
+const TRACE_MESHES_WGSL = `@compute @workgroup_size(${THREADS})
 fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let rank=flatIndex(thread,groups,${THREADS}u);
  if(rank>=meshRaysIn.count){return;}
@@ -171,7 +150,38 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  }
  // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
  pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~1u,entry.y,left==bitcast<f32>(entry.y)));
-}`,
+}`
+
+/**
+ * THE MESHES' FIELDS STAGE (`traceReflectionMeshes`), a thread a ray of the list the first compaction made, before the scene stage: the ray is marched through the meshes the cell of its pixel in
+ * the view's grid lists (`msdfTraceCell`, the cell of the pixel and the depth of its surface), from where the screen stopped knowing it (the bias back) to the farthest a ray traces the meshes,
+ * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). Past that a ray goes on for a hit while it stands in the global field's band over its
+ * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
+ * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
+ * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray. The hit fades out with the pixel's distance from the
+ * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
+ * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
+ * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
+ * whose meshes it listed are the near ones alone.
+ */
+const traceBlock = () =>
+  wgslBlock(
+    'REFLECTION_TRACE_MESHES',
+    [
+      meshTraceWgsl(TRACE_MESH_GROUP, 0),
+      PENDING_WRITTEN,
+      listWgsl({
+        name: 'meshRaysIn',
+        group: TRACE_MESH_LIST,
+        binding: 0,
+        entry: 'u32',
+        append: false,
+      }),
+      FLAT_INDEX_WGSL,
+      interleavedGradientNoise,
+      REFLECTION_CONSTANTS_WGSL,
+    ],
+    MESH_REACH_WGSL + TRACE_MESHES_WGSL,
   )
 
 /** The kernels of the meshes' fields stage — the first compaction and the trace — as the reflection's program lists them (`reflectionTraceShader`). */

@@ -290,17 +290,8 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
   return (frame: ReflectionFrame, held: HeldImage) => {
     const m = frame.viewProjection
     copyMatrix4(staged, m, REFLECTION_VIEW_AT.viewProj)
-    copyMatrix4(staged, held.viewProjection, REFLECTION_VIEW_AT.radianceViewProj)
-    copyMatrix4(
-      staged,
-      invertMatrix4(inverse, held.viewProjection),
-      REFLECTION_VIEW_AT.radianceInverse,
-    )
+    stageHeldImage(staged, frame, held, inverse)
     const [, height] = frame.size
-    staged[REFLECTION_VIEW_AT.radiance] = held.size[0]
-    staged[REFLECTION_VIEW_AT.radiance + 1] = held.size[1]
-    staged[REFLECTION_VIEW_AT.radiance + 2] = frame.exposure ?? 1
-    staged[REFLECTION_VIEW_AT.radiance + 3] = 1 / held.preExposure
     screenSlabInto(staged, REFLECTION_VIEW_AT.slab, m, height, frame.eye)
     staged[REFLECTION_VIEW_AT.eyeSpread] = eyeToPixelSpread(m, height)
     traced[0] = frame.depthDrawn && held.valid && !frame.historyCut ? 1 : 0
@@ -310,12 +301,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     temporal[1] = (frame.frameIndex ?? 0) % NOISE_FRAMES
     temporal[2] = frame.frameIndex ?? 0
     temporal[3] = stillnessOf(frame)
-    staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
-    staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
-    staged[REFLECTION_VIEW_AT.jitter + 2] = held.jitter[0]
-    staged[REFLECTION_VIEW_AT.jitter + 3] = held.jitter[1]
-    for (let k = 0; k < 4; k++)
-      staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
+    stageJitters(staged, frame, held)
     const trace = frame.settings ?? (defaults ??= defaultReflections())
     writeTrace(
       trace,
@@ -324,18 +310,62 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       frame.preExposure ?? 1,
       frame.hitUnlit ?? false,
     )
-    // The lit image is tested against the depth with the same per-projection scale as the march (orthographic views only).
-    staged[REFLECTION_VIEW_AT.light + 1] = screenRelativeThickness(m, trace.sampleDepthThickness)
-    staged[REFLECTION_VIEW_AT.thickness] = screenRelativeThickness(m, trace.relativeThickness)
-    staged[REFLECTION_VIEW_AT.historyThickness] = screenRelativeThickness(
-      m,
-      trace.historyDepthThickness,
-    )
-    staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
-    staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
-    staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
-    staged[REFLECTION_VIEW_AT.fieldVoxel] = frame.fieldBand?.[0] ?? 0
-    staged[REFLECTION_VIEW_AT.fieldSlope] = frame.fieldBand?.[1] ?? 0
+    stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }
+}
+
+/** The lit image `held` staged beside `frame`'s view: its view-projection and that one's inverse
+ *  (made into `inverse`), its drawn size, the image's exposure and the lit image's pre-exposure
+ *  undone. */
+function stageHeldImage(
+  staged: Float32Array,
+  frame: ReflectionFrame,
+  held: HeldImage,
+  inverse: Float64Array,
+) {
+  copyMatrix4(staged, held.viewProjection, REFLECTION_VIEW_AT.radianceViewProj)
+  copyMatrix4(
+    staged,
+    invertMatrix4(inverse, held.viewProjection),
+    REFLECTION_VIEW_AT.radianceInverse,
+  )
+  staged[REFLECTION_VIEW_AT.radiance] = held.size[0]
+  staged[REFLECTION_VIEW_AT.radiance + 1] = held.size[1]
+  staged[REFLECTION_VIEW_AT.radiance + 2] = frame.exposure ?? 1
+  staged[REFLECTION_VIEW_AT.radiance + 3] = 1 / held.preExposure
+}
+
+/** The jitters of `frame`'s image and of the lit image `held`, then the first-person view's lanes
+ *  (none said, 0). */
+function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldImage) {
+  staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
+  staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
+  staged[REFLECTION_VIEW_AT.jitter + 2] = held.jitter[0]
+  staged[REFLECTION_VIEW_AT.jitter + 3] = held.jitter[1]
+  for (let k = 0; k < 4; k++)
+    staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
+}
+
+/** The depths the rays of `trace` test against, at the view-projection `m`'s scale, the scale of
+ *  their reconstruction, the nearest hit of a first-person view, and the distance fields' reach and
+ *  band `frame` hands the screen's hits over by. */
+function stageTraceDepths(
+  staged: Float32Array,
+  m: ReflectionFrame['viewProjection'],
+  trace: ReflectionSettings,
+  frame: ReflectionFrame,
+) {
+  // The lit image is tested against the depth with the same per-projection scale as the march (orthographic views only).
+  staged[REFLECTION_VIEW_AT.light + 1] = screenRelativeThickness(m, trace.sampleDepthThickness)
+  staged[REFLECTION_VIEW_AT.thickness] = screenRelativeThickness(m, trace.relativeThickness)
+  staged[REFLECTION_VIEW_AT.historyThickness] = screenRelativeThickness(
+    m,
+    trace.historyDepthThickness,
+  )
+  staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
+  staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
+  staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
+  staged[REFLECTION_VIEW_AT.fieldVoxel] = frame.fieldBand?.[0] ?? 0
+  staged[REFLECTION_VIEW_AT.fieldSlope] = frame.fieldBand?.[1] ?? 0
 }

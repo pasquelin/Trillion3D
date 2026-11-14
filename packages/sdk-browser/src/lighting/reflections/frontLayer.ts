@@ -382,35 +382,59 @@ export function createFrontLayer(
   const held = createFrontHeld(device, width, height, blends),
     { views } = held
   const targets = frontPassTargets(views)
-  return joined({
-    /** Whether it holds the view's pixels: the scene had a blend when it was made. */
-    wanted: blends,
-    depth: held.depth,
-    views,
-    /** The stamp of the last image that drew the front pass, and of the last one whose pass wrote the
-     *  reflecting surface (`frontStamp`): zero before any. */
-    drawn: 0,
-    reflected: 0,
-    /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero before any. */
-    surfaced: 0,
-    /** The layer as a surface buffer's layers, once a pass wrote it. */
-    get surface() {
-      return held.surface
+  return joined(
+    {
+      /** Whether it holds the view's pixels: the scene had a blend when it was made. */
+      wanted: blends,
+      depth: held.depth,
+      views,
+      /** The stamp of the last image that drew the front pass, and of the last one whose pass wrote
+       *  the reflecting surface (`frontStamp`): zero before any. */
+      drawn: 0,
+      reflected: 0,
+      /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
+       *  before any. */
+      surfaced: 0,
+      /** The layer as a surface buffer's layers, once a pass wrote it. */
+      get surface() {
+        return held.surface
+      },
+      /** The tiles the layer lights, once a pass of `outputs` 3 made them. */
+      get tiles() {
+        return held.tiles
+      },
+      /** The front surface's grids (`grids.ts`): a texel until it first reflects. */
+      get grids() {
+        return held.grids
+      },
     },
-    /** The tiles the layer lights, once a pass of `outputs` 3 made them. */
-    get tiles() {
-      return held.tiles
-    },
-    /** The front surface's grids (`grids.ts`): a texel until it first reflects. */
-    get grids() {
-      return held.grids
-    },
+    frontPasses(device, { width, height }, held, targets),
+  )
+}
+
+/** The stamps a front layer keeps of the images that drew it (`createFrontLayer`). */
+interface FrontStamps {
+  drawn: number
+  reflected: number
+  surfaced: number
+}
+
+/** A front layer's passes over what it holds (`held`) at the view's `size`, through its
+ *  `targets`, stamping the layer they are called on (`FrontStamps`). */
+function frontPasses(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  targets: ReturnType<typeof frontPassTargets>,
+) {
+  return {
     /** The front pass of the image of stamp `stamp`, into the Hi-Z front layer `front`, writing
      *  `outputs` (`FrontOutputs`): its normals, radiance and lobes made at the view's size the first
      *  time they are written, their bytes added to `bytes`. With `split`, a lit layer a device draws
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
      *  (`basePass`). */
     begin(
+      this: FrontStamps,
       stamp: number,
       front: GPUTextureView,
       outputs: FrontOutputs,
@@ -420,7 +444,7 @@ export function createFrontLayer(
       this.drawn = stamp
       targets.out.front.view = front
       if (outputs > 0) this.reflected = stamp
-      return beginFrontOutputs(device, { width, height }, held, targets, outputs, bytes, split)
+      return beginFrontOutputs(device, size, held, targets, outputs, bytes, split)
     },
     /** The second pass of a lit layer drawn in two, after the first `begin` gave (`split`): the base
      *  colour alone, over the depth the first wrote, which it tests and keeps. */
@@ -428,7 +452,7 @@ export function createFrontLayer(
       return targets.basePass
     },
     /** The layer as a surface buffer's layers (`FrontSurface`), after a pass of `outputs` 3: its normals and flags copied next to the base colour the pass wrote. */
-    surfaceFrom(encoder: GPUCommandEncoder): FrontSurface | undefined {
+    surfaceFrom(this: FrontStamps, encoder: GPUCommandEncoder): FrontSurface | undefined {
       const { surface } = held
       if (!surface) return undefined
       this.surfaced = this.drawn
@@ -437,11 +461,11 @@ export function createFrontLayer(
     },
     /** The anisotropic and clear-coat lobes of the layer, the target the lit pixel's statements read. */
     get lobesView() {
-      return views.lobes
+      return held.views.lobes
     },
     dispose() {
       destroyHeld(held)
     },
-  })
+  }
 }
 export type FrontLayer = ReturnType<typeof createFrontLayer>
