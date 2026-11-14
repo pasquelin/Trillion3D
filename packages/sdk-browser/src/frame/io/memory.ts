@@ -215,7 +215,8 @@ async function growTexturePool(rt: WebgpuPagesRuntime, pressed: Pressed) {
 }
 
 /** The geometry pool drawn again for `budget`. The pages that joined the catalogue (`grown`) lay out
- *  its cache anew, in place, whatever the slots. */
+ *  its cache anew, in place, whatever the slots: in the buffer it holds where they fit the room its
+ *  last growth left, with no probe and no copy (`resizedBytes`). */
 async function setGeometryBudget(
   rt: WebgpuPagesRuntime,
   device: Device,
@@ -228,20 +229,26 @@ async function setGeometryBudget(
     applied = !grown
   // The streaming slots take the whole budget (`../../session/memory/pools.ts`).
   let pool: GeometryPool | undefined = setup.geometryPoolFor(budget)
-  if (pool && (pool.slots !== setup.slots || grown) && gpu.cache && device && !run.lost) {
-    // The probe stands for the pool that replaces the one in place (`ledgerReplacing`).
-    const held = setup.geometryPool.allocatedBytes,
-      bare = geometryProbe(device)
+  const cache = gpu.cache
+  if (pool && (pool.slots !== setup.slots || grown) && cache && device && !run.lost) {
+    // The buffer a drawn pool lays the cache out in: the probe stands for it beside the one in
+    // place (`ledgerReplacing`), and none is asked where the cache keeps its buffer.
+    const held = cache.buffer.size,
+      next = (drawn: GeometryPool) =>
+        cache.resizedBytes(drawn.slots, grown, drawn.roots, drawn.allocatedBytes)
+    const bare = geometryProbe(device, next)
     const probe = (drawn: GeometryPool) => ledgerReplacing(device, held, () => bare(drawn))
-    pool = await probed(
-      grantedGeometryPool(device, budget, setup.geometryPoolFor, diag.engineDiagnostic, probe),
-    )
+    if (next(pool) !== held)
+      pool = await probed(
+        grantedGeometryPool(device, budget, setup.geometryPoolFor, diag.engineDiagnostic, probe),
+      )
   }
   if (pool && (pool.slots !== setup.slots || grown) && gpu.cache && !run.lost) {
     transientBytes = setup.geometryPool.allocatedBytes + pool.allocatedBytes
     // The root cover keeps its place before any other page, in the root region's grains: the pool
-    // never goes below it, and a cut can only be completed from it.
-    const evicted = await gpu.cache.resize(pool.slots, grown, pool.roots)
+    // never goes below it, and a cut can only be completed from it. The buffer grows into the
+    // bytes the pool's rule holds it to.
+    const evicted = await gpu.cache.resize(pool.slots, grown, pool.roots, pool.allocatedBytes)
     applied = true
     // A pinned page that has just been evicted is told by the cache: the pin step puts it back in
     // the queue if the image still keeps it.
