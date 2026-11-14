@@ -10,6 +10,7 @@ import { createTransparentTable } from './transparent/table.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import { renumberHeld, renumberingOf } from '../placement/ranks/rankMap.ts'
 import { holdItemRanks } from './itemRanks.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 test('the items let go leave the pass and their copies the list, those that stay at the first ranks', () => {
   const blendState = createWebgpuBlendState()
@@ -26,8 +27,8 @@ test('the items let go leave the pass and their copies the list, those that stay
         transmissive: k === 2,
       }) as unknown as BlendGpuItem,
   )
-  blendState.blendGpu.push(...items)
-  blendState.visibleBlend.push(...items)
+  appendAll(blendState.blendGpu, items)
+  appendAll(blendState.visibleBlend, items)
   Object.assign(blendState, { retiredItems: 2, transmissive: 1, occlusionEpoch: 3 })
   blendState.table = createTransparentTable([], [], items)
   let rewritten = 0
