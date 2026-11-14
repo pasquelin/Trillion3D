@@ -1,6 +1,7 @@
 /**
  * THE STEPS OF A WORLD'S ASSEMBLIES: the placements of a group placed in their cells once quiet, a
- * quiet cell merged in a page worker, and a merged cell given way to once its mesh is resident.
+ * quiet cell merged in a page worker once the view reaches it (`ahead.ts`), nearer first, and a
+ * merged cell given way to once its mesh is resident.
  */
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { assembleRuntimePrimitive } from '../../../geometry/runtime/runtimePrimitive.ts'
@@ -11,8 +12,8 @@ import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import { cellGrid, cellOf, standsAt } from './cells.ts'
 import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
-import { castAs, standingAs } from './merged.ts'
-import { backInPlace, changed, giveUp, goLive, type AssemblyState } from './assemblyState.ts'
+import { castAs } from './merged.ts'
+import { changed, giveUp, goLive, placedAside, type AssemblyState } from './assemblyState.ts'
 import { QUIET_MS, later } from '../quietWindow.ts'
 import { LIVE_MS } from '../residentWait.ts'
 
@@ -42,13 +43,22 @@ export function byPlace(a: Mesh, b: Mesh) {
  *  still arriving leaves the quiet ones placed after it, as they ever were. */
 export const WAIT_ALL_MS = 2_000
 
-/** Whether every placement of `cell` holds a row: one waiting on one (a full batch) is merged once
- *  it does. */
-function everyHoldsRow(state: AssemblyState, cell: Cell) {
-  for (const mesh of cell.members)
-    if ((state.parts.batches.seats.get(mesh)?.row ?? -1) < 0) return false
-  return true
+/** How many placements of `cell` its merge takes — all but those volatile in it (`volatile`),
+ *  which draw themselves —, or -1 while one of them waits on a row (a full batch): the cell is
+ *  merged once it holds one. */
+function steadyCount(state: AssemblyState, cell: Cell) {
+  let count = 0
+  for (const mesh of cell.members) {
+    if (state.volatile.get(mesh) === cell) continue
+    if ((state.parts.batches.seats.get(mesh)?.row ?? -1) < 0) return -1
+    count++
+  }
+  return count
 }
+
+/** The placements of `cell` its merge takes (`steadyCount`), in the order they are merged in. */
+const steadyOf = (state: AssemblyState, cell: Cell) =>
+  [...cell.members].filter((mesh) => state.volatile.get(mesh) !== cell).sort(byPlace)
 
 /** A build of a cell: the version it merges, its resource's key, its placements in order and the
  *  origin its merged mesh stands at. */
@@ -78,18 +88,10 @@ function land(state: AssemblyState, cell: Cell, build: Build, built: AssembledPr
     throw error
   }
   cut.users.add(owner)
-  const as = standingAs(order, (mesh) => state.joined.get(mesh)!.batch.cut)
-  const merged = {
-    owner,
-    cut,
-    order,
-    parents: placed,
-    live: false,
-    waited: 0,
-    as,
-    apart: new Set<Mesh>(),
-  }
+  const holds = new Set(order)
+  const merged = { owner, cut, order, parents: placed, live: false, waited: 0, holds }
   cell.merged = merged
+  cell.landed = true
   state.owners.set(owner, merged)
   owner.position.set(...origin)
   castAs(owner, order[0])
@@ -192,9 +194,10 @@ export function place(state: AssemblyState, group: Group, t: number) {
     if (!cell) group.cells.set(key, (cell = { key, members: new Set(), changed: t, version: 0 }))
     cell.members.add(mesh)
     joined.cell = cell
+    joined.world = mesh._worldVersion
     group.unplaced.remove(joined)
-    // A merged cell keeps its merge for a placement back as merged, or one it never merged.
-    if (!cell.merged || !backInPlace(state, cell, mesh)) touched.add(cell)
+    // A placement volatile in its cell, or one its merged mesh never held, leaves it as it is.
+    if (!placedAside(state, cell, joined)) touched.add(cell)
   }
   touched.forEach((cell) => changed(state, cell))
   return !group.unplaced.size
@@ -202,8 +205,9 @@ export function place(state: AssemblyState, group: Group, t: number) {
 /** Whether a source joined in place draws with all its pages (`PlacementGrowth.sourceResident`). */
 export type SourceResident = NonNullable<PlacementGrowth['sourceResident']>
 
-/** One step of `cell`, `dt` after the last: merged once quiet, given way to once its merged mesh is
- *  `resident`. True while it waits on a frame; it leaves `pending` once it waits on nothing. */
+/** One step of `cell`, `dt` after the last: found ready to merge once quiet and reached by the view
+ *  (`AssemblyState.ready`), given way to once its merged mesh is `resident`. True while it waits on
+ *  a frame; it leaves `pending` once it waits on nothing. */
 export function stepCell(
   state: AssemblyState,
   cell: Cell,
@@ -213,8 +217,6 @@ export function stepCell(
 ) {
   const { parts } = state
   const { merged } = cell
-  // One of its merged placements stands apart: its placements draw the cell till it is back.
-  if (merged?.apart.size) return (state.pending.delete(cell), false)
   if (merged) {
     const seat = parts.batches.seats.get(merged.owner)
     if (seat?.batch.rows && seat.row >= 0 && resident(seat.batch.rows, seat.row))
@@ -224,15 +226,35 @@ export function stepCell(
     else giveUp(state, cell)
   } else if (cell.merging !== undefined) return false
   else if (cell.given !== cell.version && cell.members.size > 1) {
-    // Not quiet: a frame is asked once it is. Placements waiting on a row: the frame that seats
-    // them steps it again.
+    // Not quiet: a frame is asked once it is. Out of view and far: the steps the view's moves
+    // draw find it again.
     if (t - cell.changed < QUIET_MS) later(state, QUIET_MS - (t - cell.changed))
-    else if (state.building < BUILDS) {
-      if (everyHoldsRow(state, cell)) merge(state, cell, [...cell.members].sort(byPlace))
-    }
+    else if (!state.view || state.view.reaches(cell)) state.ready.push(cell)
     return false
   }
   // Drawn, given up, or nothing left to merge: it waits on nothing.
   state.pending.delete(cell)
   return false
+}
+
+/** The lower rank by distance from the view first (`Cell.rank`). */
+const byRank = (a: Cell, b: Cell) => a.rank! - b.rank!
+
+/** The cells a step found ready (`stepCell`) merged, nearer the view first (`ahead.ts`, `rank`), as
+ *  many as page workers are free (`BUILDS`); the others are found again at the next step. */
+export function mergeReady(state: AssemblyState) {
+  const { ready, view } = state
+  if (view && ready.length > 1 && state.building < BUILDS) {
+    for (const cell of ready) cell.rank = view.rank(cell)
+    ready.sort(byRank)
+  }
+  for (let k = 0; k < ready.length && state.building < BUILDS; k++) {
+    const cell = ready[k],
+      steady = steadyCount(state, cell)
+    if (steady > 1) merge(state, cell, steadyOf(state, cell))
+    // Its volatile placements aside, one left or none: nothing to merge. Placements waiting on a
+    // row: the frame that seats them steps it again.
+    else if (steady >= 0) state.pending.delete(cell)
+  }
+  ready.length = 0
 }
