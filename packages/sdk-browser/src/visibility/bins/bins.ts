@@ -229,8 +229,9 @@ function encodeBinPass(
  * The bins for a list of `cap` visible clusters on `stages`: the work buffer the decode, the bins and
  * the deformation share (`../decode/contract.ts`), the hardware raster's instances, commands and slot
  * offsets (`GpuBins`), and the uniform. `maxCorners` is the catalogue's widest page, which fixes the
- * instances' batches (`drawBatches`). Made again when the list's room or the layers change; nothing
- * of an image is held in them across images.
+ * instances' batches (`drawBatches`). Made again when the list's room, the layers or the batches of
+ * the widest page change — a wider one joined (`../../frame/render/visibleTables.ts`); nothing of an
+ * image is held in them across images.
  */
 export function createGpuBins(
   device: GPUDevice,
