@@ -547,6 +547,22 @@ function wholeAt(p: FramePace, w: number, period: number) {
   p.late = p.slotted && cpu + gpu + FRAME_MARGIN_MS > w * period
 }
 
+/**
+ * The pace spaced `least` refreshes of `period` ms apart at the least — the render scale's aim
+ * (`scale/scaleAim.ts`), which begins the frames that many apart whatever the pace —, after its
+ * frame is judged (`paceFrame`): a schedule under it takes that whole spacing (`wholeAt`), its
+ * images a refresh later where a frame begun on an idle device ends past it and the margin. The
+ * aim fits each image to its interval, so its work ends about a vsync: the images go on the canvas
+ * at their slot, each shown at one delay, never as its work ends a refresh before or after it. A
+ * pace on time at every refresh would never leave it, its frames never late at the aim's spacing.
+ */
+export function paceAtLeast(p: FramePace, least: number, period: number) {
+  if (!(p.spacing < least)) return
+  p.ahead = 0
+  wholeAt(p, least, period)
+  p.interval = nextInterval(p)
+}
+
 /** The main images the flight keeps the due of: past the two the loop admits, the held one and an
  *  explicit render. */
 const FLIGHT = 4

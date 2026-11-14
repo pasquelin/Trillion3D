@@ -27,20 +27,21 @@ export const slowestAim = (period: number) =>
  *  (`scaleTick.ts` `aimFrom`), ms unless said: the GPU time the history reads at the scale's floor,
  *  each image's time brought there by its area, and as drawn, at the scales the images were drawn
  *  at (`dynamicResolution.ts` `floorCost`), NaN unread; the display's refresh; the share of an
- *  aim's interval the fit targets (`fit`: its headrooms); the aim in force and the page's frame
- *  cap (`floor`), refreshes. Fields: a GPU time boxes no number. */
+ *  aim's interval the fit targets (`fit`: its headrooms); the aim in force, refreshes. Fields: a
+ *  GPU time boxes no number. */
 export const createAimReading = () => ({
   floorMs: Number.NaN,
   drawnMs: Number.NaN,
   period: Number.NaN,
   fit: 1,
   aim: 1,
-  floor: 1,
 })
 export type AimReading = ReturnType<typeof createAimReading>
 
 /**
- * The aim after the reading `r`, whole refreshes, never under the page's frame cap:
+ * The aim after the reading `r`, whole refreshes — a page's frame cap apart: the budget and the
+ * spacing take the slower of the two (`../cadence.ts` `budgetRefreshes`), the pace raised to the
+ * aim alone (`../framePace.ts` `paceAtLeast`), so an image under a cap waits no longer for its slot:
  *
  * - slower, at once, where the floor's cost passes the target of the aim in force: the fewest
  *   refreshes whose target holds it — the controller has no lower scale to draw at —, `slowestAim`
@@ -54,11 +55,10 @@ export type AimReading = ReturnType<typeof createAimReading>
  * - else the one in force. A cost not read keeps it.
  */
 export function aimAfter(r: AimReading) {
-  const least = Math.max(1, r.floor),
-    most = Math.max(least, slowestAim(r.period)),
+  const most = slowestAim(r.period),
     step = r.period * r.fit
-  if (!(r.floorMs >= 0)) return Math.min(Math.max(r.aim, least), most)
-  let holds = least
+  if (!(r.floorMs >= 0)) return Math.min(Math.max(r.aim, 1), most)
+  let holds = 1
   while (holds < most && r.floorMs > holds * step) holds++
   if (holds >= r.aim) return holds
   for (let n = holds; n < r.aim; n++) if (r.drawnMs <= n * step * (1 - AIM_BAND)) return n
