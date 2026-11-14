@@ -361,6 +361,33 @@ history, the young history's filter's words laid over it where the temporal pass
   black, and a car's rear face a few dozen pixels wide went black and speckled on the images its
   probe was missed, grey on the others. Cost: none where a probe stands for the pixel (a select per
   pixel for the place weights).
+- Probe behind a step of the pixel's surface, no setting (`spWay` in `probesWgsl.ts`). The plane
+  test weighs a probe's distance to the pixel's plane over the depth, never the way to it. A van's
+  rear face at 47 m therefore read the probe of its wheel, 47 cm behind it under the bumper, at half
+  weight. Its other corners stood on the road and weighed nothing, so normalisation made that probe
+  the face's whole light: the black of the wheel's nook on the images where the tiles' jitter put a
+  probe there. The way test reads the depth at 16 points from the pixel to the probe's pixel, the
+  probe's point last (`spOnSurfaceOnScreen`). The probe stands on the pixel's surface only where
+  that surface moves off the pixel's plane by at most two of the pixel's footprints per pixel of the
+  way from one point to the next (a surface turned under some 63°), and the way crosses no sky. Any
+  pixel or sample whose probes all stand on its surface reads as before, bit for bit. Three places
+  use it:
+  - The one probe a pixel's weights rest on (`spPickProbes`; the others hold at most a 256th of the
+    sum, and the pixel is not foliage). Behind a step it is no reading of the pixel: the pixel is
+    estimated from the probes round it, that one left out. If no other probe on a lit surface is
+    round it, the pixel reads as before. Its way is always read: such pixels are few.
+  - Probes that disagree (`spLeaveBehind` in the integration; luminance spread past an eighth of
+    the mean, the gate of `spReadsFour`; not foliage, not an estimate). Each one behind a step is
+    left out, and the others are normalised again. Only probes holding more than a 256th of the
+    weights are tested, while the others hold more than that without them. Beside a probe on the
+    face, the wheel's probe darkened the face by its share and speckled it where one probe is drawn.
+  - The adaptive placement (`spCoversSample`, `spCovered` in `placeWgsl.ts`; not foliage). A probe
+    behind a step covers no sample, so a face only such a probe covered gets an adaptive probe of
+    its own.
+
+  In the last two, a way is read only for a probe off the pixel's plane by more than one step's
+  limit (`spWayCanFail`): a probe on the plane cannot fail. Cost: one walk per such probe of a
+  disagreeing pixel or of a covered sample, and per lone pixel.
 - Pixel no probe round it on a lit surface stands for: zero alpha; the lighting gives it none while
   the probes gather light, the sky light's irradiance where they gather none.
 

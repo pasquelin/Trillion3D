@@ -27,7 +27,7 @@ import { SURFACE_EMISSIVE_AO_WGSL } from '../../../materials/surface/surfaceEmis
 import { LOBE_AXIS_WGSL } from '../../lobeAxisWgsl.ts'
 import { BOUNCED_OCCLUSION } from './indirectWgsl.ts'
 import { spCoefficientTexel } from './commonWgsl.ts'
-import { spWeights } from './probesWgsl.ts'
+import { spWay, spWeights } from './probesWgsl.ts'
 import { INTEGRATE_TILE_MODE, INTEGRATE_TILE_MODE_COUNT } from './screenProbeLayout.ts'
 
 /** Where the integration finds what it reads: the probes' pixels, each tile's adaptive probes (their count, their list), the
@@ -58,17 +58,12 @@ interface IntegrateBindings {
  *  (`estimated`: none stands on its plane). */
 const SP_PICKED = wgslBlock(
   'SP_PICKED',
-  [spWeights],
+  [spWeights, spWay],
   `struct SpPicked{atlas:array<vec2u,4>,weights:vec4f,valid:bool,estimated:bool,}
 /** The least sum of the gentler plane's weights an estimate leans on (\`spPickProbes\`): over the denormals, whatever the device does with them. */
 const SP_ESTIMATE_LEAST:f32=1e-30;
 /** What the corners but one may hold of the weights' sum for the pixel to rest on that one alone (\`spLoneCorner\`): a 256th. */
 const SP_LONE_REST:f32=0.00390625;
-/** The points the image's surface is read at on the way from a pixel to the one probe it rests on (\`spOnSurfaceOnScreen\`), the probe's
- *  own last, and the most that surface may move off the pixel's plane from one point to the next: two of the pixel's footprints a pixel
- *  of the way, a surface turned under some 63° from the pixel's plane. */
-const SP_WAY_POINTS:u32=16u;
-const SP_WAY_SLOPE:f32=2.0;
 fn spCornerProbe(tile:vec2u)->SpProbe{return spReadProbe(tile);}
 /** The corner the weights \`w\` rest on alone — the others holding no more than \`SP_LONE_REST\` of their sum —, 4 where none does. */
 fn spLoneCorner(w:vec4f)->u32{
@@ -78,36 +73,11 @@ fn spLoneCorner(w:vec4f)->u32{
  for(var corner=0u;corner<3u;corner++){if(w[corner]==most){return corner;}}
  return 3u;
 }
-/**
- * Whether the probe at the atlas place \`place\` stands on the surface of the pixel \`pixel\` (\`s\`) as the image shows it: the image's
- * surface, read at \`SP_WAY_POINTS\` points along the way from the pixel to the probe's pixel (the probe's own point last), moves off the
- * pixel's plane by no more from one point to the next than \`SP_WAY_SLOPE\` of the pixel's footprints a pixel of the way, and the way
- * crosses no sky. A probe behind a step of the surface — a car's wheel under its bumper for a pixel of its rear face, a recess, an object
- * behind — is not on it, however near its plane: the plane test (\`spInterpolation\`) weighs a distance to the plane, never the way to it.
- */
-fn spOnSurfaceOnScreen(pixel:vec2u,s:SpSurface,place:vec2u)->bool{
+/** Whether the probe at the atlas place \`place\` stands on the surface of the pixel \`pixel\` (\`s\`) as the image shows it (\`spOnSurfaceOnScreen\`):
+ *  its pixel and its point as the atlas holds them. */
+fn spProbeOnSurface(pixel:vec2u,s:SpSurface,place:vec2u)->bool{
  let word=probePixels[spIndexOf(place)];
- let here=vec2f(pixel);
- let way=vec2f(f32(word&0xffffu),f32(word>>16u))-here;
- let pixels=length(way);
- if(pixels<1.0){return true;}
- let footprint=distance(worldAt(here+vec2f(1.5,0.5),s.z),s.P);
- let plane=dot(s.P,s.N);
- let probe=dot(spReadProbe(place).P,s.N)-plane;
- let most=SP_WAY_SLOPE*footprint*pixels/f32(SP_WAY_POINTS);
- var before=0.0;
- for(var k=1u;k<=SP_WAY_POINTS;k++){
-  var off=probe;
-  if(k<SP_WAY_POINTS){
-   let texel=floor(here+way*(f32(k)/f32(SP_WAY_POINTS)));
-   let z=hizOpaqueDepth(vec2i(texel));
-   if(!(z>0.0)){return false;}
-   off=dot(worldAt(texel+vec2f(0.5),z),s.N)-plane;
-  }
-  if(!(abs(off-before)<=most)){return false;}
-  before=off;
- }
- return true;
+ return spOnSurfaceOnScreen(pixel,s.P,s.N,s.z,vec2u(word&0xffffu,word>>16u),spReadProbe(place).P);
 }
 struct SpBest{place:vec2u,weight:vec2f,found:bool,}
 /** A corner whose weight falls under the minimum takes the best adaptive probe of its tile where one is better. */
@@ -151,7 +121,7 @@ fn spPickProbes(pixel:vec2u,offset:vec2f,s:SpSurface,depth:f32)->SpPicked{
  // no other round it stands on a lit surface. Any other pixel reads its probes as before, bit for bit.
  var near=found.near;
  let lone=select(4u,spLoneCorner(weights),valid&&!s.foliage);
- if(lone<4u&&!spOnSurfaceOnScreen(pixel,s,atlas[lone])){
+ if(lone<4u&&!spProbeOnSurface(pixel,s,atlas[lone])){
   var others=near;
   others[lone]=0.0;
   if(dot(others,vec4f(1.0))>0.0){
@@ -658,7 +628,35 @@ fn spReadsFour(picked:SpPicked,spread:vec2f)->bool{
   if(picked.weights[corner]>0.0){moving+=probeMoving[spIndexOf(places[corner])]*picked.weights[corner];}
  }
  if(sp.motion.z<=0.0||saturate(moving*sp.motion.y)<=0.2){return false;}
- return spread.y>spread.x*spread.x*SP_PROBES_DISAGREE*SP_PROBES_DISAGREE;
+ return spDisagree(spread);
+}
+/** Whether the probes a pixel reads disagree: their luminance along its normal spread past \`SP_PROBES_DISAGREE\` of its mean (\`spread\`, \`spProbesSpread\`). */
+fn spDisagree(spread:vec2f)->bool{return spread.y>spread.x*spread.x*SP_PROBES_DISAGREE*SP_PROBES_DISAGREE;}
+/**
+ * THE PROBES BEHIND A STEP AMONG PROBES THAT DISAGREE (#1598): the probes \`picked\` a pixel reads, those behind a step of the image's
+ * surface from it left out — a car's wheel under its bumper beside the probe of its rear face (\`spWayCanFail\`, then
+ * \`spOnSurfaceOnScreen\`) — and the others normalised again; \`picked\` itself where none is. A probe is tested where it holds more
+ * than \`SP_LONE_REST\` of the weights and the others more than that without it: one holding less makes no light, and a pixel resting
+ * on one probe is the lone one's case (\`spPickProbes\`). Read only where the probes disagree (\`spDisagree\`): probes that agree give
+ * the pixel the same light behind a step or not.
+ */
+fn spLeaveBehind(picked:SpPicked,pixel:vec2u,s:SpSurface)->SpPicked{
+ var places=picked.atlas;
+ var weights=picked.weights;
+ var left=false;
+ for(var corner=0u;corner<4u;corner++){
+  let w=weights[corner];
+  if(!(w>SP_LONE_REST)||!(dot(weights,vec4f(1.0))-w>SP_LONE_REST)){continue;}
+  let word=probePixels[spIndexOf(places[corner])];
+  let to=vec2u(word&0xffffu,word>>16u);
+  let Q=spReadProbe(places[corner]).P;
+  if(spWayCanFail(spWayTo(pixel,s.P,s.z,to),s.P,s.N,Q)&&!spOnSurfaceOnScreen(pixel,s.P,s.N,s.z,to,Q)){
+   weights[corner]=0.0;
+   left=true;
+  }
+ }
+ if(!left){return picked;}
+ return SpPicked(places,weights/dot(weights,vec4f(1.0)),picked.valid,picked.estimated);
 }
 fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec4f)->SpIntegrated{
  let depth=spDepthOf(s.P);
@@ -668,7 +666,16 @@ fn spIntegrate(pixel:vec2u,cell:vec2u,s:SpSurface,mode:u32,withBack:bool,sky:vec
  // history and the four disagree the draw's noise would show at a half — a speckle of dark and light probes along every border under a
  // moving car —: there the four are read.
  // The four's spread is the noise of what the pixel reads, which the temporal pass weighs a change of its light against.
- let spread=spProbesSpread(picked,s.N);
+ var spread=spProbesSpread(picked,s.N);
+ // Where they disagree, those behind a step of the pixel's surface are left out (\`spLeaveBehind\`): beside the probe of a van's rear face, its
+ // wheel's under the bumper made the face dark by its share, and speckled it where one probe is drawn. Any other pixel reads them as before.
+ if(!picked.estimated&&!s.foliage&&spDisagree(spread)){
+  let kept=spLeaveBehind(picked,pixel,s);
+  if(any(kept.weights!=picked.weights)){
+   picked=kept;
+   spread=spProbesSpread(picked,s.N);
+  }
+ }
  if(spFlag(SP_FLAG_STOCHASTIC)&&!spReadsFour(picked,spread)){picked=spPickOne(picked,pixel);}
  var places=picked.atlas;
  var moving=0.0;
