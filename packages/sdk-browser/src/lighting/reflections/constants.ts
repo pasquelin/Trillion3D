@@ -16,7 +16,8 @@ export const REFLECTION_CONSTANTS = {
   /** The roughness of the top layer under which a lobe is a mirror: the resolve reconstructs it from no neighbour's ray, and
    *  the history of a pixel traced at full resolution is lerped down to two images (`reflectionMaxFrames`, the short law), but for
    *  a near mirror's history read at rest from a hit whose motion is known, a still view's one texel (`temporalMostImages`); from it
-   *  up, the history has all the images the setting gives it. */
+   *  up, the history has all the images the setting gives it. Under it, a history settled at rest holds more, up to the setting's for
+   *  each turn of the view's noise at a roughness of zero (`temporalRestImages`). */
   REFLECTION_MIRROR_ROUGHNESS: 0.05,
   /** The least value of a divisor of radiance and of a weight that scales it (the denoiser's tonemap, the history's clamp): 2⁻¹¹, under half
    *  a step of an 8-bit channel of a radiance of one. */
