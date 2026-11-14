@@ -219,20 +219,14 @@ test('costs that sway from frame to frame are spaced by their spread, never by t
   assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
 })
 
-test('the pace wants the GPU times of the images while a frame comes late, it paces, or the loop drew at every refresh for the sample time, else none', () => {
+test('the pace wants the GPU times of the images while a frame comes late or it paces, else none', () => {
   const control = createScaleControl(undefined)
   let { at } = run(control, 1, () => 5)
-  assert.equal(
-    control.pacing,
-    false,
-    'on time at every refresh under the sample time: nothing to time',
-  )
+  assert.equal(control.pacing, false, 'on time at every refresh: nothing to time')
   at = run(control, 0.5, () => 22, at).at
   assert.equal(control.pacing, true, 'late frames')
   at = run(control, 3, () => 22, at).at
   assert.equal(control.pacing, true, 'paced')
   run(control, 5, () => 5, at)
-  // Its frames begun on time, its images could yet end on either side of a refresh: its costs show
-  // it, one image in twelve.
-  assert.equal(control.pacing, true, 'back on time, drawing at every refresh')
+  assert.equal(control.pacing, false, 'back on time')
 })

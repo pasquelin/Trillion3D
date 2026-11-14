@@ -140,12 +140,9 @@ export function createFramePace() {
 
 export type FramePace = ReturnType<typeof createFramePace>
 
-/** Whether the pace wants its frames' cost: it paces, a frame of its window came late, or the loop
- *  drew at every refresh for the sample time — its frames begun on time, its images may yet end on
- *  either side of a refresh, which its costs alone show (`repace`). A view held still draws none,
- *  and the GPU times no image for it. */
-export const wantsCosts = (p: FramePace) =>
-  p.spacing > 1 || p.late || p.frames.sums[WORK] > 0 || spansSample(p.frames)
+/** Whether the pace wants its frames' cost: it paces, or a frame of its window came late. A loop
+ *  on time at every refresh needs none, and the GPU times no image for it. */
+export const wantsCosts = (p: FramePace) => p.spacing > 1 || p.late || p.frames.sums[WORK] > 0
 
 /** Whether the pace wants every image's cost, not one in twelve: it spaces its frames at a schedule
  *  with less room over its reading than the margin and the reading's noise (`dense`) — a fraction
@@ -279,16 +276,11 @@ function repace(p: FramePace, now: number, period: number, gap: number) {
     return
   }
   measure(costs, 0, reading)
-  // A loop on time at every refresh is never slowed on its costs alone. Nor where a frame of its
-  // window came late while its work fits a refresh: one spike moves nothing — slowed on the costs
-  // it then times, the margin would keep it off every refresh once the spike left the window. Its
-  // images keep the delay their work gives them where it holds them all (`holds`, no margin): one
-  // whose script and work read high end past the refresh, some images then ending within it and
-  // some past it, the later never seen behind the next, is shown a refresh later at its slot.
-  if (p.spacing === 1 && !p.late && (late === 0 || reading.work <= period)) {
-    if (held && !holds(p, reading, period, p.slotted, held)) p.late = true
-    return
-  }
+  // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
+  // refresh: its images keep the delay their work gives them. Nor where a frame of its window came
+  // late while its work fits a refresh: one spike moves nothing — slowed on the costs it then
+  // times, the margin would keep it off every refresh once the spike left the window.
+  if (p.spacing === 1 && !p.late && (late === 0 || reading.work <= period)) return
   // The costs as filed no longer holding the schedule in force, they are read from the rise on:
   // those before it would read the new cost low (`sinceRise`).
   if (!holds(p, reading, period, p.slotted, held) && sinceRise(costs, reading.gpu))
