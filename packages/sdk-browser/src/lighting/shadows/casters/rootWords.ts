@@ -88,12 +88,13 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return source
 }
 
-/** The buffer of the words of `room` placements and their count (`rootWordsLength`, `rootWordsWgsl.ts`). */
+/** The buffer of the words of `room` placements and their count (`rootWordsLength`, `rootWordsWgsl.ts`),
+ *  copied from run by run at a compaction of the ranks (`casterRanks.ts`). */
 const rootWordsBuffer = (device: GPUDevice, room: number) =>
   device.createBuffer({
     label: 'Trillion3D shadow placement words v2',
     size: rootWordsLength(room) * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
   })
 
 /** The count the buffer holds, as it is written. */
