@@ -40,3 +40,13 @@ export function runtime() {
   } as unknown as WebgpuPagesRuntime
   return { rt, temporal, resized, failures }
 }
+
+/** Both sizes of a frame drawn at the display's. */
+export const native = (width: number, height: number) => ({
+  width,
+  height,
+  renderWidth: width,
+  renderHeight: height,
+  scale: 1,
+  apart: false,
+})
