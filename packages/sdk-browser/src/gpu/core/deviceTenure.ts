@@ -18,6 +18,13 @@ type Tenure = { holds: number; made: { destroy(): void }[]; device: GPUDevice | 
 /** The tenure each device is in. */
 const tenures = new WeakMap<GPUDevice, Tenure>()
 
+/** The device each tenure's maker (`makerOf`) stands for: a stand-in made of others, asking them
+ *  through the maker it was given, asks the same tenure. */
+const makers = new WeakMap<GPUDevice, GPUDevice>()
+
+/** The device behind `device` — a session's handle, a tenure's maker, or the device itself. */
+const sharedOf = (device: GPUDevice) => makers.get(device) ?? sharedGpuDevice(device)
+
 /** The tenure `shared` — a device, no handle — is in, one begun where none is. */
 function tenureAt(shared: GPUDevice) {
   let tenure = tenures.get(shared)
@@ -36,20 +43,22 @@ function makerOf(shared: GPUDevice, tenure: Tenure): GPUDevice {
   }
   const createBuffer = kept(shared.createBuffer as never),
     createTexture = kept(shared.createTexture as never)
-  return (tenure.device = new Proxy(shared, {
+  const maker = new Proxy(shared, {
     get(target, key) {
       if (key === 'createBuffer') return createBuffer
       if (key === 'createTexture') return createTexture
       const value = Reflect.get(target, key, target)
       return typeof value === 'function' ? value.bind(target) : value
     },
-  }))
+  })
+  makers.set(maker, shared)
+  return (tenure.device = maker)
 }
 
 /** Holds the tenure of the device behind `device`; the returned release, called once, lets it go,
  *  and the last one ends it: what was made in it is destroyed, the next ask makes anew. */
 export function holdDeviceTenure(device: GPUDevice) {
-  const shared = sharedGpuDevice(device),
+  const shared = sharedOf(device),
     tenure = tenureAt(shared)
   tenure.holds++
   let held = true
@@ -68,14 +77,14 @@ export function holdDeviceTenure(device: GPUDevice) {
 export function oncePerSharedDevice<T>(make: (device: GPUDevice) => T) {
   const made = new WeakMap<Tenure, T>()
   const once = (device: GPUDevice) => {
-    const shared = sharedGpuDevice(device),
+    const shared = sharedOf(device),
       tenure = tenureAt(shared)
     let value = made.get(tenure)
     if (value === undefined) made.set(tenure, (value = make(makerOf(shared, tenure))))
     return value
   }
   const known = (device: GPUDevice) => {
-    const tenure = tenures.get(sharedGpuDevice(device))
+    const tenure = tenures.get(sharedOf(device))
     return tenure && made.get(tenure)
   }
   return Object.assign(once, { known })
