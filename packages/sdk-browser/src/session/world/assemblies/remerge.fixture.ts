@@ -54,17 +54,18 @@ function answeringLate({ gpu }: World) {
   }
 }
 
-/** The joins the catalogue of `rt` takes from now on: each one's records are pushed in one run. */
+/** The joins the catalogue of `rt` takes from now on: each one pushes the records of its source in
+ *  one run (`growCatalogue`), told from the run before by that source — two joins that landed in
+ *  one frame, the two cells' merged meshes, push theirs in one task, in turn. */
 function joinsOf(rt: WebgpuPagesRuntime) {
   const seen = { joins: 0 },
     records = rt.setup.allPages,
     push = records.push.bind(records)
-  let joining = false
+  let last: unknown = null
   records.push = (...pages) => {
-    if (!joining) {
-      seen.joins++
-      joining = true
-      queueMicrotask(() => (joining = false))
+    for (const { drawSource } of pages) {
+      if (drawSource !== last) seen.joins++
+      last = drawSource
     }
     return push(...pages)
   }
