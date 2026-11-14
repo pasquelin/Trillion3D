@@ -37,6 +37,28 @@ interface VsmLevelCache {
 }
 
 /** One shadow map's cache entry (clipmap level, cube face or spot map). */
+/** What a clipmap level asks of its cache entry (`VsmMapCache.updateLevel`), centimetres: the level's cell in the pages' grid, its radius,
+ *  the depth it is centred at and the depth radius it holds, its world-position-offset threshold and whether a change of it draws the
+ *  pages again. Written by the asker before it asks. */
+export interface VsmLevelAsk {
+  readonly pageOrigin: readonly [number, number]
+  readonly radius: number
+  readonly depthCentre: number
+  readonly depthRadius: number
+  readonly wpoThreshold: number
+  readonly wpoInvalidates: boolean
+}
+
+/** A level's ask to write (`VsmLevelAsk`). */
+export const createLevelAsk = (): { -readonly [K in keyof VsmLevelAsk]: VsmLevelAsk[K] } => ({
+  pageOrigin: [0, 0],
+  radius: 0,
+  depthCentre: 0,
+  depthRadius: 0,
+  wpoThreshold: 0,
+  wpoInvalidates: false,
+})
+
 export class VsmMapCache {
   nextMaps: VsmNextMap = { flags: 0, nextMapId: -1, pageShift: [0, 0] }
   /** Cached projection data, kept for inactive (unreferenced) maps too. */
@@ -51,18 +73,17 @@ export class VsmMapCache {
    *  (`occlusion/occlusionView.ts`). */
   occlusionView = { current: occlusionViewOf(), prev: occlusionViewOf() }
 
-  /** Updates a clipmap level's cache state (centimetres): its pages are kept unless the light has
-   *  not been drawn, the depth range changed or left its margin, or — `wpoInvalidates` — the level's
-   *  world-position-offset threshold `wpoThreshold` is not the one its pages were drawn with. */
-  updateLevel(
-    perLight: VsmLightCache,
-    levelPageOrigin: [number, number],
-    levelRadius: number,
-    depthCentre: number,
-    depthRadius: number,
-    wpoThreshold: number,
-    wpoInvalidates: boolean,
-  ) {
+  /** Updates a clipmap level's cache state (centimetres) to what `ask` names: its pages are kept unless the light has not been drawn, the
+   *  depth range changed or left its margin, or — `wpoInvalidates` — the level's world-position-offset threshold `wpoThreshold` is not
+   *  the one its pages were drawn with. Handed one record, its depths read here: a double handed to a call the optimiser leaves in place
+   *  is boxed, and the levels are asked at each frame. */
+  updateLevel(perLight: VsmLightCache, ask: VsmLevelAsk) {
+    const levelPageOrigin = ask.pageOrigin
+    const levelRadius = ask.radius
+    const depthCentre = ask.depthCentre
+    const depthRadius = ask.depthRadius
+    const wpoThreshold = ask.wpoThreshold
+    const wpoInvalidates = ask.wpoInvalidates
     moveOcclusionView(this.occlusionView)
     const c = this.clipmap
     let cacheValid = perLight.renderedFrame >= 0
