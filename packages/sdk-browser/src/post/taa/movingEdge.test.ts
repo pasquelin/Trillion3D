@@ -14,28 +14,12 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
+import { gridTexture } from './gridTexture.fixture.ts'
 
-/** The history's side and the render grid's: one workgroup of the plain program, ratio one. */
-const SIDE = 8
 type Texel = number[]
 
-/** A texture of the grid whose texel at column `x` is `fill(x)`: a load, a store, and a sample at
- *  the texel a coordinate falls in — the history is read at texels' centres, where the
- *  Catmull-Rom's other taps weigh none. */
-const texture = (fill: (x: number) => Texel) => {
-  const texels = Array.from({ length: SIDE * SIDE }, (_, i) => [...fill(i % SIDE)])
-  const at = (p: number[]) => {
-    const [x, y] = p.map((v) => Math.min(Math.max(v, 0), SIDE - 1))
-    return texels[y * SIDE + x]
-  }
-  return {
-    texels,
-    size: [SIDE, SIDE],
-    load: (p: number[]) => at(p),
-    sample: (uv: number[]) => at(uv.map((u) => Math.floor(u * SIDE))),
-    store: (p: number[], value: Texel) => void (texels[p[1] * SIDE + p[0]] = [...value]),
-  }
-}
+/** A texture of the grid whose texel at column `x` is `fill(x)`. */
+const texture = (fill: (x: number) => Texel) => gridTexture(fill)
 type Texture = ReturnType<typeof texture>
 
 /** The background, the box, and the far texel beside the box, its anti-aliased edge. */

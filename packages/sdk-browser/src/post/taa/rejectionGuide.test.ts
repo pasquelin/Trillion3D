@@ -11,6 +11,8 @@ import {
   GUIDE_FORMATS as FORMATS,
   type GuideFormat,
   gridStepAt as stepAt,
+  rampOf,
+  fartherOf,
   guideErrorOf as storeError,
 } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
@@ -42,17 +44,8 @@ const NONE = Array<number>(LANE_ROWS_GUARANTEED).fill(0)
 test('a history its store rounds is never rejected: the rejection keeps it whole at every texel of a smooth ramp, in deep shadow, mid grey and bright', () => {
   const levels = [0.05, 0.5, 0.9]
   for (const format of FORMATS) {
-    // A level a channel, a ramp of a twentieth of a step a texel across and a thirtieth down: every
-    // fraction of a step over the tile, a box of the input much narrower than a step.
-    const input = (x: number, y: number) =>
-      levels.map((level, c) => level + (0.047 * x + 0.031 * y + 0.3 * c) * stepAt(format, level))
-    // The history: of the two grid points around the input, the farther — as far as its store may
-    // hold it (`keptGuide`).
-    const farther = (v: number) => {
-      const step = stepAt(format, v)
-      const below = Math.floor(v / step) * step
-      return v - below >= below + step - v ? below : below + step
-    }
+    const input = rampOf(format, levels)
+    const farther = fartherOf(format)
     const tile = (value: (x: number, y: number) => number[]): Texel[] =>
       Array.from({ length: TILE * TILE }, (_, at) =>
         value(at % TILE, Math.floor(at / TILE)).map((g) => g * g),

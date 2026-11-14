@@ -24,3 +24,16 @@ export const guideErrorOf = (format: GuideFormat, m: number) => {
     ? step * (2 * Math.sqrt(m) + step)
     : Math.fround(relative * (2 + relative)) * m
 }
+
+/** A level a channel (`levels`) and a ramp of a twentieth of a step a texel across and a thirtieth down: every fraction of a
+ *  step over the tile, at the step `format`'s grid has there. */
+export const rampOf = (format: GuideFormat, levels: readonly number[]) => (x: number, y: number) =>
+  levels.map((level, c) => level + (0.047 * x + 0.031 * y + 0.3 * c) * gridStepAt(format, level))
+
+/** Of the two grid points of `format` around `v`, the farther: the history as far from the input as its store may hold it
+ *  (`keptGuide`). */
+export const fartherOf = (format: GuideFormat) => (v: number) => {
+  const step = gridStepAt(format, v)
+  const below = Math.floor(v / step) * step
+  return v - below >= below + step - v ? below : below + step
+}

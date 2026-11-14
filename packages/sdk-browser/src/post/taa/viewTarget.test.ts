@@ -21,27 +21,12 @@ import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { createTaaResolves } from './resolve.ts'
 import { taaResolveShader, type UpdateOptions } from './resolveWgsl.ts'
 import { taaExecutionOf } from './waveOps.ts'
+import { gridTexture, SIDE } from './gridTexture.fixture.ts'
 
-/** The history's side and the render grid's: one workgroup of the plain program, ratio one. */
-const SIDE = 8
 type Texel = number[]
 
-/** A texture of the grid: its texels, a load, a store, and a sample at the texel a coordinate falls
- *  in — the history is read at a texel's centre, where the Catmull-Rom's other taps weigh none. */
-const texture = (fill: Texel) => {
-  const texels = Array.from({ length: SIDE * SIDE }, () => [...fill])
-  const at = (p: number[]) => {
-    const [x, y] = p.map((v) => Math.min(Math.max(v, 0), SIDE - 1))
-    return texels[y * SIDE + x]
-  }
-  return {
-    texels,
-    size: [SIDE, SIDE],
-    load: (p: number[]) => at(p),
-    sample: (uv: number[]) => at(uv.map((u) => Math.floor(u * SIDE))),
-    store: (p: number[], value: Texel) => void (texels[p[1] * SIDE + p[0]] = [...value]),
-  }
-}
+/** A texture of the grid, every texel `fill`. */
+const texture = (fill: Texel) => gridTexture(() => fill)
 type Texture = ReturnType<typeof texture>
 interface Frame {
   color: Texture
