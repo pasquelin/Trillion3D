@@ -622,7 +622,7 @@ export const RAGDOLL_TUNING = {
     velocitySteps: count(20, 0, 64),
     /** How many times each step the solver puts its joints' and contacts' places right — 0 the
      *  world's own, 2 —: what keeps a part on its joint under a load its own mass is small for. */
-    positionSteps: count(4, 0, 32),
+    positionSteps: count(4, 0, 64),
   },
   /** `reflexes.balance`: the step that catches it. */
   step: {
