@@ -1,11 +1,11 @@
 // What stands under its feet beyond its grip (`ragdollReflexes.h` law 14, `ragdollGround.cpp`),
-// measured as a person's on the test humanoid: on a floor that sets off its soles ride it, its
-// weight leant into the floor's gathering speed and still over it at its steady speed, and one that
-// sets off harder than its feet hold fells it; a step caught on a low lip it did not look for is
-// set down behind it, never on it, and the other foot answers lifted over it, where a higher lip
-// catches that one too and it falls onto its hands; shoved toward a kerb it steps up onto it; on a
-// slope its feet lie on the ground at their ankles (`slip.slope`), its trunk upright. Lengths in
-// metres, a frame one fixed step; its front -z, its right +x.
+// measured as a person's on the test humanoid: on a floor that sets off, its soles — a person's
+// feet — ride it, its weight leant into the floor's gathering speed and still over it at its steady
+// speed, and one that sets off harder than its feet hold fells it; a step caught on a low lip it
+// did not look for is set down behind it, never on it, and the other foot answers lifted over it,
+// where a higher lip catches that one too and it falls onto its hands; shoved toward a kerb it
+// steps up onto it; on a slope its feet lie on the ground at their ankles (`slip.slope`), its trunk
+// upright. Lengths in metres, a frame one fixed step; its front -z, its right +x.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
@@ -46,8 +46,11 @@ import { heard } from './ragdollReflexes.fixture.ts'
 
 test('on a floor that sets off it rides it: its weight leant into the floor’s gathering speed, still over it at its steady speed, on its feet throughout', async () => {
   const row = ragdollBehaviour('movingFloor')
-  const most = needOf(row, 'mover').speed * HUMANOID.leg
-  const { world, ragdoll } = await staged(row)
+  // On a person's feet (`shod`): leant into the floor's gathering speed, its centre stands that far
+  // ahead of its ankles, over its toes — past the calves' ends the footless humanoid stands on,
+  // whose ground pushes no further ahead than those ends: it steps at once and never stops.
+  const { world, ragdoll } = await staged(row, shod)
+  const most = needOf(row, 'mover').speed * ragdoll.measures.leg
   const [told, soles, pelvis] = [heard(ragdoll), solesOf(ragdoll), ragdoll.parts[0].position]
   // How far its pelvis stands ahead of its soles' middle, along its front.
   const lead = () => (centreOf(ragdoll, soles[0]).z + centreOf(ragdoll, soles[1]).z) / 2 - pelvis.z
