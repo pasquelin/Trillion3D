@@ -169,8 +169,13 @@ uint32_t runBuoyancy(const uint32_t *w) {
     if (!body || sums.volume <= 0 || sums.total <= 0) continue;
     // Every piece measured exactly (`submerged.h`): their volumes are the body's.
     Vec3 centre = sums.moment / sums.volume;
-    // Jolt's buoyancy factor is the fluid's density over the body's: `density` is the water's.
-    float factor = density * sums.total * body->GetMotionProperties()->GetInverseMass();
+    // Jolt's buoyancy factor is the fluid's density over the body's: `density` is the water's. A
+    // ragdoll's part is borne as its flesh — its own density (`ragdollFleshDensity`), never the one
+    // of the mass it is simulated at, held near its parent's along its chain —: its lift goes with
+    // that mass, as its weight does, so each part floats or sinks as its flesh would — an arm
+    // simulated at twice its flesh no denser in the water than it, the body afloat chest up.
+    float flesh = slot->part ? ragdollFleshDensity(engine & INDEX_MASK) : 0.0f;
+    float factor = flesh > 0 ? density / flesh : density * sums.total * body->GetMotionProperties()->GetInverseMass();
     body->ApplyBuoyancyImpulse(sums.total, sums.volume, centre, factor, linearDrag, angularDrag, current,
                                gravity, world.fixedStep);
     // In water, a body no ragdoll's acts read is done; in mud it is held, and a part read is told.
