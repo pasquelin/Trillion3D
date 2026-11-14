@@ -44,7 +44,8 @@ function swinging(output: GraphOutput, surface: Omit<GraphSurface, 'graph'> = {}
 /** A still world as the read sees it, its parts each case moves: the gate, the clocks, what landed,
  *  the deformation, the change boxes, the cut and the active view. */
 function stillWorld() {
-  const clock = { now: 1 }
+  // The world's time in its slot, as the frames write it (`EngineContext.worldClock`).
+  const clock = Float64Array.of(1)
   const changes = {
     boxes: 0,
     count() {
@@ -57,7 +58,7 @@ function stillWorld() {
       cutPosesHeld: true,
       drawnTime: 1,
     },
-    context: { worldClock: () => clock.now },
+    context: { worldClock: clock },
     vis: {
       casterClocks: createPresentClasses(),
       deformation: undefined as Deformation | undefined,
@@ -138,9 +139,9 @@ test('a change that lasts moves the stamp at every plan it lasts; one read by th
   ]
   for (const [name, set, readsClock] of lasting) {
     set(true)
-    const moving = [0, 1].map(() => ((clock.now += 1 / 60), plan()))
+    const moving = [0, 1].map(() => ((clock[0] += 1 / 60), plan()))
     // The clock stands (a paused world): what reads it moves no stamp, what does not still does.
-    world.run.drawnTime = clock.now
+    world.run.drawnTime = clock[0]
     const paused = plan()
     set(false)
     assert.deepEqual([...moving, paused, plan()], [true, true, !readsClock, false], name)
@@ -184,7 +185,7 @@ test('a caster that leaves the pool — removed, evicted — takes its clock wit
   plan()
   const swaying = rasterClocksOf(swinging('worldPositionOffset'))
   const images = (count: number) =>
-    Array.from({ length: count }, () => ((clock.now += 1 / 60), plan()))
+    Array.from({ length: count }, () => ((clock[0] += 1 / 60), plan()))
   noteClass(world.vis.casterClocks, swaying, 1)
   const resident = images(2)
   noteClass(world.vis.casterClocks, swaying, -1)
