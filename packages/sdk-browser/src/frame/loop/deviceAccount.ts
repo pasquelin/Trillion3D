@@ -8,8 +8,9 @@
 // 20 ms past its 95th percentile (`TimeWindow.cadence.answerLateMs`). An image the account has
 // ended is on its way, no longer on the device, while its answer is no later than answers come
 // (`lateness`); one awaited past that is what a device behind the account looks like, and every
-// image awaited is on it then. Where the pace spaces no image on its reading, an image's end is not
-// known: it is on the device till its answer, as the answers alone say. No clock is read and no
+// image awaited is on it then. Where the pace reads no cost of the loop's own images
+// (`interactiveFrame.ts` `ownCosts`), an image's end is not known:
+// it is on the device till its answer, as the answers alone say. No clock is read and no
 // answer timed: ticks, the pace's reading and the count of answers at each tick — an answer seen
 // still to come only at a tick the browser gave a refresh after the one before, the main thread
 // holding the answers no longer than it held that tick. The GPU timer's reading of an image, where
@@ -116,7 +117,8 @@ type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean' | 'untimed' | 'between'>
  *  images (`readBeside`: the presents, copies and work outside the images a queued image's first
  *  timed pass waits for, 1.9 ms on the boss's page), which a run of queued images otherwise begins
  *  early by, each one more, and their answers read later than they come; it ends its GPU time read
- *  high on. Where the pace spaces no image on its reading (`spaced`), none is known: Infinity. An
+ *  high on. Where the pace reads no cost of the loop's images (`spaced` false), none is known:
+ *  Infinity. An
  *  image queued behind a run the account does not
  *  know — placed unspaced, before any GPU time was read, or past those kept — begins at its own
  *  ready, the account's run of the device begun again from it: its end may come early, its answer
@@ -197,7 +199,7 @@ function fileLag(a: DeviceAccount, slot: number, at: number) {
 /**
  * THE DEVICE AT THE TICK `at`, `awaited` of its main images' answers still to come
  * (`gpuFramesInFlight`), the device answering in the order it took them: the images taken since
- * placed (`place`), on the pace's `costs` where it spaces its images (`spaced`); the answers come
+ * placed (`place`), on `costs` where the pace reads them of the loop's images (`spaced`); the answers come
  * since filed (`fileLag`) and the answers' lateness read of the last `LAG_MS`; the images awaited
  * seen at `at` where the browser gave it a refresh (`period`) after the last tick read — under one
  * and a half: a tick it gave later, the main thread held it, and the answers with it, so an answer
