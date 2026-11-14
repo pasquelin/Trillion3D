@@ -3,7 +3,7 @@
 // at the ticks it is given, a held frame waiting for the next of them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { broken, even, judge, riseReadMs, unreadRise } from './paceGridRule.fixture.ts'
+import { broken, even, judge, shownLate, unreadRise } from './paceGridRule.fixture.ts'
 import { display, shotOf } from './paceGridQueue.fixture.ts'
 
 /** Frames begun at every other refresh of 60 Hz, a tick and a tick, then two ticks, apart — 4/3 of
@@ -36,17 +36,19 @@ test('a page given every other refresh is judged on the ticks it is given: its w
 })
 
 /** A frame at every refresh of 60 Hz, each image shown a refresh on, those begun at the refreshes
- *  `late` a refresh later: the changes of delay rule (e) counts, the images a drift begun at 1 s
- *  shows late before its rise can be read excused (`unreadRise`). */
-function driftChanges(late: number[]) {
+ *  `late` a refresh later, the pace reading its costs rising from the frame begun at refresh
+ *  `read`: the changes of delay rule (e) counts, the images a drift begun at 1 s shows late before
+ *  the pace read its rise excused (`unreadRise`). */
+function driftChanges(late: number[], read: number) {
   const { vsyncs } = display(60, 3),
     shots: ReturnType<typeof shotOf>[] = []
   for (let k = 0; k + 2 < vsyncs.length; k++) {
     const shot = shotOf(k, vsyncs[k], 10, 0, 0, 1000 / 60)
     Object.assign(shot, { shown: k + (late.includes(k) ? 2 : 1), presents: 1, order: k })
+    shot.rising = k >= read
     shots.push(shot)
   }
-  const excused = unreadRise(shots, 1000, 1, 60)
+  const excused = unreadRise(shots, 1000, shownLate)
   return judge(
     shots.filter((shot) => !excused.has(shot)),
     vsyncs,
@@ -55,10 +57,10 @@ function driftChanges(late: number[]) {
   ).delayChanges
 }
 
-test('rule (e) excuses the images a drift shows late before its rise can be read: three within the read time, never a fourth nor one after it', () => {
-  // Read from its fourth cost, each filed a refresh after its work: 83 ms at every refresh of 60 Hz.
-  assert.ok(Math.abs(riseReadMs(1, 1000 / 60) - 5000 / 60) < 1e-9)
-  assert.equal(driftChanges([61, 62, 63]), 0, 'three begun before the rise can be read')
-  assert.equal(driftChanges([61, 62, 63, 64]), 2, 'a fourth: none excused')
-  assert.equal(driftChanges([61, 70]), 2, 'one begun after the read time counts')
+test('rule (e) excuses the images a drift shows late before the pace read its rise: three begun up to the frame it read it at, never a fourth nor one after it', () => {
+  // The drift begins at refresh 60; the pace reads its rise at the frame begun at refresh 64.
+  assert.equal(driftChanges([61, 62, 64], 64), 0, 'three, the last begun as the rise was read')
+  assert.equal(driftChanges([61, 62, 63, 64], 64), 2, 'a fourth: none excused')
+  assert.equal(driftChanges([61, 65], 64), 2, 'one begun after the rise was read counts')
+  assert.equal(driftChanges([61], Infinity), 2, 'a rise never read excuses none')
 })

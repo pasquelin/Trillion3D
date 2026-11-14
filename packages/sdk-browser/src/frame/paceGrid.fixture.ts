@@ -267,6 +267,7 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   shot.refresh = pacer.refreshMs
   shot.sampled = sampled(clock, i, pacer.pacing, pacer.timesEvery)
   shot.paced = pacer.paced
+  shot.rising = pacer.rising
   s.shots.push(shot)
   // Its composition, for the display colour as the frame's own compose writes it: the display's
   // state once submitted (`displaySubmitted`), the canvas then no longer known to hold the image
