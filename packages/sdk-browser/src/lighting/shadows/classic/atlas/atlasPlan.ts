@@ -197,82 +197,91 @@ export function planAtlasIn(
   into: HeldAtlasPlan,
 ): AtlasPlan {
   if (askedAgain(into, maps, count, mapCount, limits)) return into
-  const limit = limits.side
-  const maxPages = limits.pages
-  const size = mapCount * ATLAS_MAP_WORDS
-  if (into.words.length === size) into.words.fill(0)
-  else {
-    into.words = new Uint32Array(size)
-    into.floats = new Float32Array(into.words.buffer)
-  }
+  clearWords(into, mapCount)
   const { words, floats, order, left } = into
   placingOrder(order, maps, count)
   if (left.length) left.length = 0
-  let page = 0
-  let x = 0
-  let y = 0
-  let rowHeight = 0
-  let width = 0
-  let height = 0
+  cursor.page = cursor.x = cursor.y = cursor.rowHeight = cursor.width = cursor.height = 0
   let placed = 0
   for (let i = 0; i < count; i++) {
     const map = order[i]!
-    if (map.side > limit || map.mapId >= mapCount) {
+    if (map.side > limits.side || map.mapId >= mapCount || !roomFor(map, limits)) {
       left.push(map.mapId)
       continue
     }
-    // Where the map would lie: a new row if this one is full, a new atlas if that is. Taken only once it is placed, so a map left out moves nothing.
-    let nx = x
-    let ny = y
-    let nRow = rowHeight
-    let nPage = page
-    if (nx + map.side > limit) {
-      ny += nRow
-      nx = 0
-      nRow = 0
-    }
-    if (ny + map.side > limit) {
-      // The memory affords no atlas more: this map and the smaller ones after it are left out.
-      if (nPage + 1 >= maxPages) {
-        left.push(map.mapId)
-        continue
-      }
-      nPage++
-      nx = ny = nRow = 0
-    }
-    x = nx
-    y = ny
-    rowHeight = nRow
-    page = nPage
-    if (rowHeight === 0) rowHeight = map.side
-    const at = atlasTileAt(map.mapId)
-    words[at] = (x | (y << 16)) >>> 0
-    words[at + 1] = map.side
-    words[at + 2] = map.mip
-    words[at + 3] = 1
-    words[at + 4] = map.noDynamic ? ATLAS_TILE_NO_DYNAMIC : 0
-    words[at + 7] = page
-    floats[at + 8] = map.bias?.constant ?? 0
-    floats[at + 9] = map.bias?.slope ?? 0
-    floats[at + 10] = map.bias?.maxSlope ?? 0
-    x += map.side
-    width = Math.max(width, x)
-    height = Math.max(height, y + rowHeight)
+    writeTile(words, floats, map)
     placed++
   }
   // Every tile carries the extent the atlases are drawn in, which the vertex stage maps to the target's clip space by.
   for (let i = 0; i < count; i++) {
     const at = atlasTileAt(order[i]!.mapId)
     if (words[at + 3]) {
-      words[at + 5] = width
-      words[at + 6] = height
+      words[at + 5] = cursor.width
+      words[at + 6] = cursor.height
     }
   }
   into.placed = placed
-  into.pages = placed ? page + 1 : 0
-  into.width = width
-  into.height = height
+  into.pages = placed ? cursor.page + 1 : 0
+  into.width = cursor.width
+  into.height = cursor.height
   return into
+}
+
+/** The plan's words for `mapCount` maps, zero: its own rewritten where they are as many, made anew where not. */
+function clearWords(into: HeldAtlasPlan, mapCount: number) {
+  const size = mapCount * ATLAS_MAP_WORDS
+  if (into.words.length === size) into.words.fill(0)
+  else {
+    into.words = new Uint32Array(size)
+    into.floats = new Float32Array(into.words.buffer)
+  }
+}
+
+/** Where a plan's next tile goes, written as its tiles are placed (`planAtlasIn`): its atlas, its corner and its row's height, and
+ *  the extent of the widest and the highest row so far. */
+const cursor = { page: 0, x: 0, y: 0, rowHeight: 0, width: 0, height: 0 }
+
+/** Whether `map` finds room under `limits`, the cursor taken there: a new row if this one is full, a new atlas if that is. Taken only
+ *  once there is room, so a map left out moves nothing: the memory affording no atlas more, this map and the smaller ones after it
+ *  are left out. */
+function roomFor(map: AtlasMap, limits: AtlasLimits) {
+  const limit = limits.side
+  let nx = cursor.x
+  let ny = cursor.y
+  let nRow = cursor.rowHeight
+  let nPage = cursor.page
+  if (nx + map.side > limit) {
+    ny += nRow
+    nx = 0
+    nRow = 0
+  }
+  if (ny + map.side > limit) {
+    if (nPage + 1 >= limits.pages) return false
+    nPage++
+    nx = ny = nRow = 0
+  }
+  cursor.x = nx
+  cursor.y = ny
+  cursor.rowHeight = nRow === 0 ? map.side : nRow
+  cursor.page = nPage
+  return true
+}
+
+/** `map`'s tile written at the cursor into the plan's `words` and `floats`, the cursor moved past it. */
+function writeTile(words: Uint32Array, floats: Float32Array, map: AtlasMap) {
+  const at = atlasTileAt(map.mapId)
+  words[at] = (cursor.x | (cursor.y << 16)) >>> 0
+  words[at + 1] = map.side
+  words[at + 2] = map.mip
+  words[at + 3] = 1
+  words[at + 4] = map.noDynamic ? ATLAS_TILE_NO_DYNAMIC : 0
+  words[at + 7] = cursor.page
+  floats[at + 8] = map.bias?.constant ?? 0
+  floats[at + 9] = map.bias?.slope ?? 0
+  floats[at + 10] = map.bias?.maxSlope ?? 0
+  cursor.x += map.side
+  cursor.width = Math.max(cursor.width, cursor.x)
+  cursor.height = Math.max(cursor.height, cursor.y + cursor.rowHeight)
 }
 
 /** The layers an atlas holds: the movable casters' and, while the static depths are kept (`cached`), the static casters'. */
