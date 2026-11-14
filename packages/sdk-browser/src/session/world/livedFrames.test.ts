@@ -92,7 +92,9 @@ test('the record of why each image was drawn holds none of the frames lived, and
   const reader = openWhy(why)
   t.after(() => reader.close())
   for (let at = 0; at < SETTLE_LIVED; at++) await frame(world)
-  assert.equal(reader.read(), null, 'no image recorded while it does not draw')
+  // A reader reads a window at every read, `null` only once closed: none of its images, no span.
+  const lived = reader.read()
+  assert.deepEqual([lived?.frames, lived?.images], [null, []], 'no image recorded while it lives')
   world.runtime.explorer!.setDrawing(true)
   const verdicts: string[] = []
   for (let at = 0; at < SETTLE_DRAWN && !verdicts.includes('still'); at++) {
