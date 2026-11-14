@@ -22,6 +22,7 @@ import {
   reflectionLightView,
 } from '../../reflections/group.ts'
 import { rayFogReadOf } from '../../reflections/rayFog.ts'
+import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'
 import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { MarkProbes } from '../pool/pool.ts'
@@ -474,7 +475,7 @@ function runOf(
 }
 
 /** What the image reads of the last: its geometry, its history where one is kept (`historyKept`),
- *  the screen where it is traced — the depth drawn and the lit image held valid; the view of the
+ *  the screen where it is traced — the depth drawn and the lit image held of this view, no cut since (`screenTraceable`); the view of the
  *  indirect diffuse light alone traces no screen (the reference skips it for that view): the rays
  *  all go to the scene stage —, and the surfaces' `vectors` where the history is read. */
 function imageReads(
@@ -488,8 +489,7 @@ function imageReads(
   const geometry = imageGeometry(state, rt.gpu.targetSize, settings)
   const history = historyKept(rt, state, settings, geometry, reflection)
   const screen =
-    reflection.frame.depthDrawn &&
-    held.valid &&
+    screenTraceable(reflection.frame, held) &&
     lightViewCode(rt.run.diagnostic) !== INDIRECT_DIFFUSE_LIGHT_VIEW
   const velocity = history && !!vectors
   return { geometry, history, screen, velocity }
@@ -619,7 +619,7 @@ function encodeTileOcclusion(
     reflection,
     {
       history: false,
-      screen: reflection.frame.depthDrawn && held.valid,
+      screen: screenTraceable(reflection.frame, held),
       velocity: false,
       traced: false,
     },

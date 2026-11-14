@@ -7,7 +7,7 @@ import {
   screenRelativeThickness,
   screenSlabInto,
 } from '../../visibility/hiz/gpu/screenSlab.ts'
-import type { HeldImage } from './litImage.ts'
+import { screenTraceable, type HeldImage } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from './viewLayout.ts'
 import { usedAxis } from './grids.ts'
 import { HIT_LIGHT, hitLightWord } from './hitLighting/constants.ts'
@@ -294,7 +294,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     const [, height] = frame.size
     screenSlabInto(staged, REFLECTION_VIEW_AT.slab, m, height, frame.eye)
     staged[REFLECTION_VIEW_AT.eyeSpread] = eyeToPixelSpread(m, height)
-    traced[0] = frame.depthDrawn && held.valid && !frame.historyCut ? 1 : 0
+    traced[0] = screenTraceable(frame, held) ? 1 : 0
     traced[1] = frame.depthKept ? 1 : 0
     front[0] = frame.front ? 1 : 0
     temporal[0] = frame.turn ?? 0
