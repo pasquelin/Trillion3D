@@ -45,6 +45,13 @@ export const TRANSPARENT_DEPTH_LAYER = 1
 /** Layers live in four bits of the cache, so the deepest stack the compiler can describe is 15. */
 export const MAX_DEPTH_LAYER = 15
 
+/** The coplanar layer slots `pages` ask: one more than the deepest layer they carry, 1 for none. */
+export function depthLayerSlots(pages: readonly { depthLayer: number }[]) {
+  let deepest = 0
+  for (const rec of pages) if (rec.depthLayer > deepest) deepest = rec.depthLayer
+  return 1 + Math.min(deepest, MAX_DEPTH_LAYER)
+}
+
 /** How many hardware units a layer moves a cluster TOWARDS the camera, as a magnitude: zero or
  *  more, never signed. Every path reads this one function and signs it for its own depth test. */
 export function depthLayerUnits(layer: number | undefined) {

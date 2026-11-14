@@ -8,6 +8,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { DAG_CLUSTER_TRIANGLES } from '../../../../sdk-core/src/page/format.ts'
 import { pageTableBuffer } from './pageTable.ts'
 import { uploadPlacementTables } from './placementTables.ts'
+import { flushCoplanarLayers } from '../../placement/coplanar/sessionCoplanar.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { families } from '../../session/host/families.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -90,6 +91,9 @@ export function followVisibleTables(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const raster = vis.gpuRaster
   if (raster && raster.capacity !== cap)
     constructGpuResources(device, () => raster.growLists(device, cap)).commit()
+  // The layers the placed, moved or ordered objects changed are records to write too, before the
+  // placements' (`uploadPlacementTables`).
+  if (rt.run.gpuSelection) flushCoplanarLayers(rt, device)
   return uploadPlacementTables(rt, device)
 }
 
