@@ -118,9 +118,10 @@ fn adaptiveMark(@builtin(global_invocation_id) id:vec3u){
  if(!spCoversSample(pix,s,covered)){atomicOr(&mask[at.tile.y*sp.grid.x+at.tile.x],1u<<at.rank);}
 }
 /** Whether the probe at the pixel \`to\` and the point \`Q\` stands on the surface of the sample \`pix\` (\`s\`) as the image shows it, the way
- *  read only where the probe could lie behind a step (\`spWayCanFail\`, \`spOnSurfaceOnScreen\`); a sheet's sample, lit from its back, as before. */
+ *  read only where the probe could lie behind a step, off both the shading plane and the image's own (\`spWayCanFailSeen\`,
+ *  \`spOnSurfaceOnScreen\`); a sheet's sample, lit from its back, as before. */
 fn spSampleSees(pix:vec2u,s:SpSurface,to:vec2u,Q:vec3f)->bool{
- if(s.foliage||!spWayCanFail(spWayTo(pix,s.P,s.z,to),s.P,s.N,Q)){return true;}
+ if(s.foliage||!spWayCanFailSeen(spWayTo(pix,s.P,s.z,to),pix,s.P,s.N,s.z,Q)){return true;}
  return spOnSurfaceOnScreen(pix,s.P,s.N,s.z,to,Q);
 }
 /**

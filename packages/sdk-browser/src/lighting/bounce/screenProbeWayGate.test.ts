@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { integrateShader } from './screen/integratePassWgsl.ts'
+import { placeShader } from './screen/placeWgsl.ts'
 
 const program = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)
 
@@ -107,4 +108,25 @@ test('where the shading normal is the image’s own, the first test alone answer
   const { kept, reads } = leave(slant, own)
   assert.deepEqual(kept, [0.6, 0.4, 0, 0])
   assert.equal(reads.length, 0)
+})
+
+test('the placement: a sample on a plane seen at a slant is covered by the probe of that plane, which the walk along the facing normal refused', () => {
+  const z = (x: number) => 1 / slant(x)
+  const point = (at: number[]) => pointAt([at[0]! + 0.5, at[1]! + 0.5], z(at[0]!))
+  const { spSampleSees } = shaderRun<{ spSampleSees: (...args: unknown[]) => boolean }>(
+    placeShader([4, 2]),
+    ['spSampleSees'],
+    { hizOpaqueDepth: (texel: number[]) => z(texel[0]!), worldAt: pointAt },
+  )
+  const sample = { lit: true, P: point([10, 8]), N: FACING, z: z(10), hair: false, foliage: false, backface: false }
+  assert.equal(spSampleSees([10, 8], sample, [25, 8], point([25, 8])), true, 'on the plane: it covers the sample')
+  // Behind a step, as before: refused.
+  const stepped = (x: number) => 1 / step(x)
+  const { spSampleSees: onStep } = shaderRun<{ spSampleSees: (...args: unknown[]) => boolean }>(
+    placeShader([4, 2]),
+    ['spSampleSees'],
+    { hizOpaqueDepth: (texel: number[]) => stepped(texel[0]!), worldAt: pointAt },
+  )
+  const face = { ...sample, P: pointAt([10.5, 8.5], stepped(10)), z: stepped(10) }
+  assert.equal(onStep([10, 8], face, [25, 8], pointAt([25.5, 8.5], stepped(25))), false)
 })
