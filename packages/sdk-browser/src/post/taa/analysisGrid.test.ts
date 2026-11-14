@@ -159,7 +159,7 @@ test('the analysis takes its step as a pipeline constant; the passes after it re
   assert.match(update, /let own=textureLoad\(rejection,analysisCell\(c\),0\);/)
   assert.match(update, /textureSampleLevel\(rejection,historySampler,at,0\.0\)\.rgb,own\.a/)
   assert.match(update, /let rejected=vec4f\(analysisAt\(at\)\);/)
-  assert.match(update, /let dilated=vec4f\(analysisAt\(dilatedAt\)\);/)
+  assert.match(update, /if\(any\(dilatedAt!=at\)\)\{dilated=vec4f\(analysisAt\(dilatedAt\)\);\}/)
   // Whether the pixel restarts is its texel's reprojection word's, never the grid's.
   assert.match(update, /let word=textureLoad\(reprojected,dilatedAt,0\)\.r;/)
   assert.match(update, /let disoccluded=!offScreen&&isRestarted\(word\);/)

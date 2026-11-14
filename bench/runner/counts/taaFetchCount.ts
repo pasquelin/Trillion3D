@@ -130,10 +130,10 @@ export const TAA_PASS_FETCHES = {
   // tap of the grid and the bits of the grid texel), the reprojection's word, the anti-aliaser's
   // offset (the kernel's five colours are words of the scene colour's buffer, `sceneColorAt`: no
   // fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the validity; on the
-  // field's levels the boundary, the dilated texel's rejection and its jacobian. Its text also holds,
-  // on the 2×2, the word of the pixel's own texel where the field sends it to another, read on the
-  // boundary's texels alone.
-  update: { perPixel: { 1: 4, 2: 5 }, history: 5 * 2, field: { 1: 3, 2: 4 }, sites: 13 },
+  // field's levels the boundary and the jacobian. Its text also holds the rejection of the texel the
+  // field sends the pixel to and, on the 2×2, the word of the pixel's own texel, both read only where
+  // that texel is another — on the boundary's texels alone, none on a flat surface.
+  update: { perPixel: { 1: 4, 2: 5 }, history: 5 * 2, field: 1 + 1, sites: 13 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },
@@ -181,7 +181,7 @@ export function countTaaFetches(
     spatialAntiAliasing: knobs.antiAliasIterations > 0 ? P.antiAlias.perTexel : 0,
     updateHistory:
       (P.update.perPixel[step] +
-        (knobs.reprojectionField ? P.update.field[step] : 0) +
+        (knobs.reprojectionField ? P.update.field : 0) +
         (kept ? P.update.history : 0)) *
       factor *
       factor,
