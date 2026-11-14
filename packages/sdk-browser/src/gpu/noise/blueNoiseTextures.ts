@@ -126,7 +126,10 @@ interface DeviceNoise {
  *  every device); a refused read refuses the device. */
 async function landing(device: GPUDevice, entry: DeviceNoise, textures: BlueNoiseTextures) {
   try {
-    writeTexels(device, textures.texture, texelsOf(await blueNoiseBytes()))
+    const texels = texelsOf(await blueNoiseBytes())
+    // A tenure that ended while the file was read destroyed this noise: nothing to write it into.
+    if (deviceNoise.known(device) !== entry) return textures
+    writeTexels(device, textures.texture, texels)
   } catch (error) {
     entry.refused = true
     throw error
