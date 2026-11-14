@@ -100,12 +100,14 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
 }
 
 /** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless
- *  world, which draws nothing by its nature, says nothing. Returns the watch's end, the world's
- *  disposal's: a disposed world is let go of at once, not once the watch's timer fired. */
+ *  world, which draws nothing by its nature, says nothing, nor does one its page told not to draw
+ *  (`world.drawing`) — behind a loading screen, by its page's word. Returns the watch's end, the
+ *  world's disposal's: a disposed world is let go of at once, not once the watch's timer fired. */
 function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state']) {
   if (inputs.headless) return () => {}
   return watchFirstFrame(() => {
     if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
+    if (inputs.options().drawing === false) return null
     return state.explorer
       ? 'its session is open and draws nothing'
       : `no session has opened, ${state.closed}`
