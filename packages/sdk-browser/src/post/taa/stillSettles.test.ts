@@ -2,8 +2,9 @@
 // on an image where something moves under a view whose camera stood (`stillReach`,
 // `TaaView.layers.w`): a wire thinner than a render pixel, seen at half the display's side under the
 // jitter's 37 phases, moved its pixels by a few hundredths of its contrast at every well aligned image
-// with a history of one — the shimmer of thin edges at a still view —, and moves them under a third
-// of that with a reach of four, its mean over the cycle, so its sharpness, the same. What the reach
+// with a history of one — the shimmer of thin edges at a still view —, and moves them under two
+// fifths of that with a reach of four (a quarter, by the weights), its mean over the cycle, so its
+// sharpness, the same. What the reach
 // does not reach is updated as it was, bit for bit, and the rejection keeps its share. The update
 // runs in JavaScript from the shipped text (`stillView.fixture.ts`).
 // Mutants, each red here:
@@ -81,7 +82,7 @@ function measure(colours: Texel[][], images: number) {
 }
 const mostSwing = (pixels: { swing: number }[]) => Math.max(...pixels.map((p) => p.swing))
 
-test("a still wire under the jitter settles: its pixels' swing a third of a history of one's at most, their means the same", () => {
+test("a still wire under the jitter settles: its pixels' swing two fifths of a history of one's at most, their means the same", () => {
   const one = measure(settled(ONE).colours, 3 * CYCLE)
   const run = settled()
   const four = measure(run.colours, 3 * CYCLE)
