@@ -6,7 +6,8 @@
  * it there (`rankMap.ts`): the tables that hold ranks, each by its own rule (`holdRanks`); the
  * layout's lists, compacted in place — the readers built once hold them —, its packed bases posted
  * again and its instances indexed again; the host's ranks laid out again; the catalogue without the
- * records let go (`compactCatalogue`); the float pool's tail laid out again over the deformation's
+ * records let go (`compactCatalogue`); the transparent pass's scene buffers mounted over the items
+ * that stay (`followItemRanks`); the float pool's tail laid out again over the deformation's
  * records and result blocks that stay, what reads them pointed at them (`placeDeformation`). Every
  * reader that keeps what it read of the roots by their count or their index reads them again
  * (`rootIndex.revision`, `rootWritten`). The tables a rank names are bounded by the roots that stay
@@ -22,6 +23,7 @@ import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { forgetRowRoots } from '../update.ts'
 import { compactCatalogue } from './compactCatalogue.ts'
 import { placeDeformation } from '../../deformation/growth.ts'
+import { followItemRanks } from '../../blend/itemRanks.ts'
 import {
   compactList,
   compactRuns,
@@ -82,6 +84,7 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   layout.blendedPageCount = roots.reduce((total, root) => total + blendedPagesOf(root), 0)
   compactCatalogue(rt)
   setup.hostRanks.layOut()
+  followItemRanks(rt, map.items)
   placeDeformation(rt, true)
   // Every reader that kept what it read of the roots by their count or index reads them again.
   layout.rootIndex.revision++
