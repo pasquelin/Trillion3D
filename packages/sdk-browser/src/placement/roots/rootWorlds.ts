@@ -19,12 +19,12 @@
  */
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { bufferLike, grownByCopy } from '../../gpu/core/tableGrowth.ts'
+import { grownByCopy, remadeByCopy } from '../../gpu/core/tableGrowth.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { joinedRanges, joinedSpans } from '../../geometry/dag/runWrites.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
-import { movedList, noteMoved } from './rootMoves.ts'
+import { movedList, noteMoved, renumberMoved } from './rootMoves.ts'
 import {
   copyRuns,
   holdRanks,
@@ -124,33 +124,27 @@ function ensureTables(device: GPUDevice, held: RootWorlds, roots: number) {
 
 /**
  * The tables at the roots `r` keeps (`../ranks/rankMap.ts`), between two images, while the old
- * ranks stand: copied run by run into new ones of the same room, the old ones retired by the one
- * growth's release (`grownByCopy`) — a world the composition wrote, a box the root boxes pass
+ * ranks stand: copied run by run into new ones made as they were, the old ones retired by the one
+ * growth's release (`remadeByCopy`) — a world the composition wrote, a box the root boxes pass
  * derived, stay with their root, never sent nor derived again —; the roots sent and held are those
  * of them that stay, so a root the running cut took in place past the session's is sent again at
  * its new rank (`sendTaken`); and the roots still to send or to derive are named at their new
  * ranks. O(runs) copies, once a compaction.
  */
 function renumberTables(device: GPUDevice, held: RootWorlds, r: Renumbering) {
-  if (!held.worlds || r.kept === r.before) return
+  if (!held.worlds) return
   // Past the roots held, the tables hold nothing yet.
-  const placed = runsWithin(r, held.held),
-    old = tablesOf(held)
-  held.worlds = bufferLike(device, old[0]!)
-  held.boxes = bufferLike(device, old[1]!)
-  held.locals = bufferLike(device, old[2]!)
-  const made = tablesOf(held)
-  grownByCopy(
+  const placed = runsWithin(r, held.held)
+  ;[held.worlds, held.boxes, held.locals] = remadeByCopy(
     device,
-    old,
-    (encoder) =>
-      TABLE_WORDS.forEach((words, k) => copyRuns(encoder, old[k]!, made[k]!, placed, words * 4)),
+    tablesOf(held),
+    (encoder, from, to, k) => copyRuns(encoder, from, to, placed, TABLE_WORDS[k] * 4),
     'Trillion3D root worlds compaction',
   )
   held.sent = keptBefore(r, held.sent)
   held.held = keptBefore(r, held.held)
   renumberMarks(held.moved, r)
-  if (!held.roots.whole) renumberMarks(held.roots.ranks, r)
+  renumberMoved(held.roots, r)
 }
 
 /** The ranks `[from, to)`. */

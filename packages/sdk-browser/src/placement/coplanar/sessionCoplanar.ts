@@ -76,7 +76,6 @@ export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   // and layers (`renumberCoplanar`), the deepest own layer is read again of them, and the roots
   // looked at are those that stay, so none is laid again from none.
   holdRanks(rt.layout, 'coplanar', ({ roots }) => {
-    if (roots.kept === roots.before) return
     renumberCoplanar(layers, roots)
     compiled = 0
     for (let rank = 0; rank < known; rank++) if (roots.of(rank) >= 0) ownLayer(rank)

@@ -22,10 +22,10 @@ import {
   compactRuns,
   holdRanks,
   keptBefore,
-  renumberMarks,
   renumberRanks,
   type Renumbering,
 } from '../ranks/rankMap.ts'
+import { renumberMoved } from '../roots/rootMoves.ts'
 import { plainAgain } from './composeOnRead.ts'
 import type { ComposeState } from './gpuComposeState.ts'
 import { installComposedWorld } from './gpuComposeWorld.ts'
@@ -56,8 +56,7 @@ function renumberCompose(rt: WebgpuPagesRuntime, state: ComposeState, r: Renumbe
   for (const ranks of state.ranksOf) ranks.length = renumberRanks(ranks, r)
   state.linked.clear()
   state.groups = undefined
-  for (const list of [state.composed, state.owed.leaves])
-    if (!list.whole) renumberMarks(list.ranks, r)
+  for (const list of [state.composed, state.owed.leaves]) renumberMoved(list, r)
   state.gpu?.dispose()
   state.gpu = undefined
   for (const { rank, root } of views) installComposedWorld(rt, rank, root)
@@ -66,6 +65,6 @@ function renumberCompose(rt: WebgpuPagesRuntime, state: ComposeState, r: Renumbe
 /** The composition of `rt` follows every compaction of its ranks (see the module's note). */
 export function holdComposeRanks(rt: WebgpuPagesRuntime) {
   holdRanks(rt.layout, 'compose', ({ roots }) => {
-    if (rt.compose && roots.kept < roots.before) renumberCompose(rt, rt.compose, roots)
+    if (rt.compose) renumberCompose(rt, rt.compose, roots)
   })
 }
