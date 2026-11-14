@@ -95,7 +95,7 @@ function bench() {
     cut.now = readback(asked, drawn)
     return publication.adoptGpuCut()
   }
-  return { packedPages, run, aside, persistent, layout, publication, adopt, left, cut }
+  return { packedPages, run, aside, persistent, layout, publication, adopt, left, cut, rt }
 }
 
 /** The first root let go: its pages 0 and 1 leave, the second root's 2 and 3 take 0 and 1. */
@@ -159,4 +159,31 @@ test('the readbacks the views adopted, at the ranks before, are let go: the stre
   // The next readback is the main view's again.
   adopt([0, 1], [1])
   assert.equal(publication.viewReadbacks().cuts.length, 1)
+})
+
+// A capture draws a view of its own while it lasts, neither the main view nor a persistent one
+// (`captureAside`): a compaction meanwhile renumbers its cut as theirs, its readback let go.
+test('the cut of a capture under way follows a compaction as every view’s does', () => {
+  const { packedPages, run, aside, persistent, layout, rt } = bench()
+  const { views } = rt as unknown as {
+    views: { main: object; active: object; persistent: object[] }
+  }
+  // The view beside is the capture's, drawn: the main view's run is its own, aside.
+  views.persistent.length = 0
+  Object.assign(views.main, { run })
+  views.active = persistent
+  persistent.cut.asked.apply([2, 3])
+  persistent.cut.drawn.apply([3])
+  persistent.cut.adopted = readback([2, 3], [3])
+  renumberHeld(layout, firstRootLetGo())
+  packedPages.splice(0, 2)
+  assert.deepEqual(
+    [ranksOf(aside.desiredPacked), urlsOf(aside.desired)],
+    [
+      [0, 1],
+      ['p2', 'p3'],
+    ],
+  )
+  assert.deepEqual([ranksOf(aside.shownPacked), urlsOf(aside.shown)], [[1], ['p3']])
+  assert.equal(persistent.cut.adopted, undefined, 'its readback at the ranks before let go')
 })
