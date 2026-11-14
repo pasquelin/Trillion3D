@@ -49,7 +49,8 @@ test('a still, a scrolled and a turning sun’s cascades are planned with nothin
   )
   const turn = grown(
     (i) => {
-      if (planCascadeCaches(settings, records, still, i & 1 ? turned : light, roots).count !== 1)
+      // Turned first: the frames before held the light as it was, which a first frame of it again keeps.
+      if (planCascadeCaches(settings, records, still, i & 1 ? light : turned, roots).count !== 1)
         other++
     },
     [planCascadeCaches],
