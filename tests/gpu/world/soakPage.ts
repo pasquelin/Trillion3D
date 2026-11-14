@@ -6,8 +6,13 @@
 // world giving its session back (`pageLeave.ts`), then shown, the session opened again. A reading
 // rests past the engine's idle holds, drains the device's queue and collects the heap first; it
 // reads the session's ledger, the device's live resources by kind from outside the engine
-// (`liveResources.ts`), the retire list's backlog and the heap. A mutant (`TRILLION3D_SOAK_MUTANT`)
-// adds a leak or a slowdown to every frame of the play, for the proof to catch.
+// (`liveResources.ts`), the retire list's backlog and the heap; the heap is read again, collected,
+// after each cycle of a phase, so a growth by the cycle is told from a growth once. A mutant
+// (`TRILLION3D_SOAK_MUTANT`) adds a leak or a slowdown to every frame of the play, for the proof
+// to catch; a folder (`TRILLION3D_SOAK_SNAPSHOTS`) takes the resize and hidden phases' snapshots.
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { writeHeapSnapshot } from 'node:v8'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../packages/sdk-browser/src/session/world/pageLeave.ts'
 import {
@@ -59,6 +64,9 @@ const REST_MS = 2000
 const NOISE_READS = 5
 /** The mutant the proof runs with, none by default (`mutate`). */
 const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
+/** The folder the resize and hidden phases write a heap snapshot into after their start's and
+ *  their end's readings, `soak-<phase>-<start|end>.heapsnapshot`; none by default. */
+const SNAPSHOTS = process.env.TRILLION3D_SOAK_SNAPSHOTS ?? null
 
 type World = ReturnType<typeof createWorld>
 type Soaked = {
@@ -79,8 +87,9 @@ export type Reading = {
   heap: number
   backlog: ReturnType<typeof retireBacklog>
 }
-/** A phase read at its start and its end, with the heap's noise at its start. */
-export type Phase = { name: string; noise: number; start: Reading; end: Reading }
+/** A phase read at its start and its end, with the heap's noise at its start and the heap,
+ *  collected, after each of its cycles. */
+export type Phase = { name: string; noise: number; cycles: number[]; start: Reading; end: Reading }
 /** What the page reads: the phases, the 95th percentile of the play's first and last turns'
  *  frame times (ms), the live resources while each hide held the page hidden, the canvas widths
  *  the resizes reached, and the mutant run. */
@@ -162,13 +171,33 @@ async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
   }
 }
 
-/** Phase `name`: read, the heap read again back to back for its noise, `body` run, read again. */
-async function phase(name: string, soaked: Soaked, body: () => Promise<void>): Promise<Phase> {
+/** The heap snapshot of phase `name` at `moment`, in `SNAPSHOTS` where it names a folder. */
+function snapshot(name: string, moment: 'start' | 'end') {
+  if (!SNAPSHOTS) return
+  mkdirSync(SNAPSHOTS, { recursive: true })
+  const file = writeHeapSnapshot(join(SNAPSHOTS, `soak-${name}-${moment}.heapsnapshot`))
+  console.log(`soak: heap snapshot ${file}`)
+}
+
+/** What a phase runs: `cycles` runs of `cycle`, a heap snapshot at its start and end when
+ *  `snapshots` (`SNAPSHOTS`). */
+type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean }
+
+/** Phase `name`: read, the heap read again back to back for its noise, its cycles run, the heap
+ *  collected and read after each, then read again. */
+async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
   const start = await reading(soaked)
   const heaps = [start.heap]
   while (heaps.length < NOISE_READS) heaps.push(await collectedHeap())
-  await body()
-  return { name, noise: maxOf(heaps) - minOf(heaps), start, end: await reading(soaked) }
+  if (run.snapshots) snapshot(name, 'start')
+  const cycles: number[] = []
+  for (let at = 0; at < run.cycles; at++) {
+    await run.cycle()
+    cycles.push(await collectedHeap())
+  }
+  const end = await reading(soaked)
+  if (run.snapshots) snapshot(name, 'end')
+  return { name, noise: maxOf(heaps) - minOf(heaps), cycles, start, end }
 }
 
 /** The page shown or hidden, as a browser tells it. */
@@ -229,23 +258,17 @@ async function soak(soaked: Soaked, result: Partial<Soak>) {
   const phases: Phase[] = (result.phases = [])
   const times = new Float64Array(PLAY_FRAMES)
   for (let at = 0; at < WARM_FRAMES; at++) await frameAt(soaked, at)
-  phases.push(await phase('play', soaked, () => play(soaked, times)))
+  phases.push(await phase('play', soaked, { cycles: 1, cycle: () => play(soaked, times) }))
   const p95 = (from: number) => quantileOf(times.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
   result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
   const widths: number[] = (result.widths = [])
   await resizeAndBack(soaked, widths)
-  phases.push(
-    await phase('resize', soaked, async () => {
-      for (let cycle = 0; cycle < RESIZES; cycle++) await resizeAndBack(soaked, widths)
-    }),
-  )
+  const resized = { cycles: RESIZES, cycle: () => resizeAndBack(soaked, widths), snapshots: true }
+  phases.push(await phase('resize', soaked, resized))
   const hidden: number[] = (result.hidden = [])
   await hideAndShow(soaked, hidden)
-  phases.push(
-    await phase('hidden', soaked, async () => {
-      for (let cycle = 0; cycle < HIDES; cycle++) await hideAndShow(soaked, hidden)
-    }),
-  )
+  const hides = { cycles: HIDES, cycle: () => hideAndShow(soaked, hidden), snapshots: true }
+  phases.push(await phase('hidden', soaked, hides))
 }
 
 /** Opens the world on the proof's device and soaks it (`soak`). */
