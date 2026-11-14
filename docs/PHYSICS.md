@@ -35,6 +35,8 @@ each is also a live `world.physics` property, `step` as `fixedStep`.
 | `budget`               | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the current ones, one session opened                         | `DEFAULT_PHYSICS_BUDGET`     | not an object: `TypeError`; key, value: see Budgets |
 | `water`                | `{ level, waves, density, linearDrag, angularDrag, current }` or `null`                                                                                            | `null`                       | wave out of range: `RangeError`                     |
 | `stats`, `error`       | read only                                                                                                                                                          | —                            | —                                                   |
+| `onStep(hook)`         | `hook(step, dt)` on the page at each fixed step, in order; returns what removes it (below)                                                                         | —                            | not a function: `TypeError`                         |
+| `stepDelay`            | read only: steps between the step a hook runs at and the state it reads                                                                                            | 5                            | —                                                   |
 
 **Options a session starts with, live.** As Unreal's solver takes a new step and restitution
 threshold live (`FPhysicsSolverBase::SetAsyncDeltaTime`, `SetRestitutionThreshold`), never making
@@ -75,6 +77,28 @@ centre of mass or rest another's —, and a body
 not made yet when the new session takes the carry in (still loading, or past the budget: it starts
 as made). Off, they wait for the next session. `memoryBytes` is bounded from the module's own
 32 MiB (`PHYSICS_MODULE_BYTES`): a write under it throws `RangeError`, nothing reopened.
+
+**Per step.** As Unreal's async physics tick calls a component at each physics step
+(`AsyncPhysicsTickComponent`), `world.physics.onStep((step, dt) => …)` runs on the page once per
+fixed step, in order, a frame that catches up several running it before each, a paused world only
+for the steps `step()` asks; `step` counts from the simulation's start, as a contact's `step` does,
+`dt` is `fixedStep`. What it writes — `v.drive`, `v.set`, a velocity, impulse, force, torque or
+place, a body or vehicle added or removed — lands on that very step, a force acting over it alone:
+the frame sends each step apart, its writes then the step in a tick of its own (`advance.apart`).
+Writes made outside the hooks go with the frame's first step, a force over the frame's time, a
+kinematic body moved there reaching its place in that one step: moved in the hook, it moves each
+step. While a hook is held, what the page reads of the simulation — a body's `velocity`,
+`angularVelocity`, `asleep`, a vehicle's `speed`, `rpm`, `gear`, `wheelStates` — is the state of
+`stepDelay` steps before (`MAX_CATCH_UP_STEPS + 1`, 83 ms at 60 Hz): the clock never owes a step
+past the newest state by more, so it is always delivered, and the same writes at the same steps make
+the same trajectory at any display rate or worker speed. Each tick's states are held for it, ten at
+most, allocated once and reused (`stepReads.ts`); the bodies are drawn at their newest. A hook
+added to a running world reads, for its first `stepDelay` steps, the state the page held as it
+came; a world at rest runs its hooks and steps once they wake it; the world asks frames while one
+is held. With none, a frame sends its steps in one advance, as before. A hook's throw is reported
+and the step goes on; the world's disposal removes them all; a session opened again (a `budget`
+written) counts from 0 (`stepHooks.test.ts`, `stepHooksLive.test.ts`, `stepReads.test.ts`,
+`apartTicks.test.ts`).
 
 **By name.** `enabled`, `paused`, `timeScale`, `simulationRange`, `fixedStep`,
 `restitutionThreshold` and `budget` (whole; read back a copy) are read and written by name

@@ -11,6 +11,7 @@ import { physicsLink } from './physicsLink.ts'
 import { physicsOverlap, type OverlapOptions } from './overlap.ts'
 import type { OverlapShape } from './raycast.ts'
 import { createViewOriginCast, type ViewOriginCast } from './viewOriginCast.ts'
+import { stepHookControls } from './step/stepHooks.ts'
 import type { ViewTargetEyes } from './session/sessionFrame.ts'
 import { emptyPhysicsStats, type PhysicsStats } from './protocol.ts'
 import {
@@ -273,6 +274,7 @@ export function createWorldPhysics(
     simulationControls(s),
     sessionOptions(s),
     worldControls(s),
+    stepHookControls(s.hooks, s.invalidate),
     {
       /**
        * What a sphere, box or capsule meets at a place, between two steps: the bodies it overlaps or
@@ -312,7 +314,11 @@ export function createWorldPhysics(
     frame: (eyes?: ViewTargetEyes) =>
       physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, eyes),
     character: characterSource(s),
-    dispose: () => (handle.enabled = false),
+    /** The physics ends with its world: off, every hook (`onStep`) let go of. */
+    dispose() {
+      s.hooks.clear()
+      handle.enabled = false
+    },
     /** The running session. */
     session: () => s.session,
     /** The running session, for the queries asked of it (`physicsRaycast`): none in a headless
@@ -334,5 +340,6 @@ const characterSource = (s: PhysicsState) => ({
 
 /** The world's physics (`world.physics`): off until enabled; its gravity, clock (`paused`,
  *  `timeScale`), the options its session starts with (`fixedStep`, `restitutionThreshold`,
- *  `budget`), simulated range, water, joints and vehicles, stats and last error. */
+ *  `budget`), simulated range, water, joints and vehicles, per-step hooks (`onStep`), stats and
+ *  last error. */
 export type WorldPhysics = ReturnType<typeof createWorldPhysics>['handle']

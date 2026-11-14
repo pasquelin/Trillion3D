@@ -85,10 +85,11 @@ export function createWorkerLink(
     },
     /** The fraction of a step the frame's time stands at (`along`), as everything is drawn. */
     at: () => along(clock.drawn, s.reached, clock.pace.fixedStep, s.live),
-    /** The steps of the frame's time `steps` (none: the clock stands still), its clock now at
-     *  `clock.steps`. */
-    advance(steps: number) {
-      worker.postMessage({ type: 'advance', to: clock.steps, steps })
+    /** The steps of the frame's time `steps` (none: the clock stands still), up to the page's
+     *  step `to`, the clock's own by default; `apart`, a step the page's hooks wrote for, in a
+     *  tick of its own (`onStep`). */
+    advance(steps: number, to = clock.steps, apart = false) {
+      worker.postMessage({ type: 'advance', to, steps, apart })
       s.sent = false
     },
     flush() {

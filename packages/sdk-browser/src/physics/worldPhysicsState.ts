@@ -23,6 +23,7 @@ import { createJointList } from './joints/jointList.ts'
 import { createWaterCarry } from './water/waterCarry.ts'
 import type { PhysicsSession } from './session/session.ts'
 import type { Carry } from './session/sessionCarry.ts'
+import { createStepHooks, type StepHooks } from './step/stepHooks.ts'
 import {
   physicsStepOf,
   restitutionThresholdOf,
@@ -49,6 +50,8 @@ export type PhysicsState = {
   gravity: Vector3
   carry: ReturnType<typeof createWaterCarry>
   joints: ReturnType<typeof createJointList>
+  /** The page's hooks run at each fixed step (`onStep`): every session runs them. */
+  hooks: StepHooks
   session: PhysicsSession | null
   wanted: boolean
   paused: boolean
@@ -91,6 +94,7 @@ export function physicsState(
       state.session?.structure()
       invalidate()
     }),
+    hooks: createStepHooks(),
     session: null,
     wanted: false,
     paused: false,
@@ -165,6 +169,7 @@ function open(
       Object.freeze({ ...s.timing }),
       s.retired,
       carried,
+      s.hooks,
     )
     s.session = session
     session.writer.gravity(s.gravity.elements)
