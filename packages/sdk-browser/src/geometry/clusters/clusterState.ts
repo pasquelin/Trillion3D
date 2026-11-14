@@ -1,4 +1,5 @@
 import type { PageRec } from '../selection/types.ts'
+import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { pageAddress } from '../rows/page/pageSlots.ts'
 import { flatInstances, type PackedInstances } from '../rows/instances.ts'
@@ -71,6 +72,12 @@ export function createClusterState(
     surfaces: createResidentSurfaces(),
     /** The placements' records, which a cluster is decoded with (`./placementInfo.ts`). */
     placementInfo: createPlacementInfo(),
+    /** The packed pages a compaction renumbered (`../../placement/ranks/compactSession.ts`): their
+     *  residency flags and the pages the journal noted follow them. */
+    renumberPages(r: Renumbering) {
+      flags.renumber(r)
+      journal.renumber(r)
+    },
     /** `packedPages` grew from `first` on (`addClusterPages`). */
     addPages(first: number) {
       state.instances.add()

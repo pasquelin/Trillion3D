@@ -1,4 +1,5 @@
 import { createSparseInts } from '../cut/sparseInts.ts'
+import { renumberSparse, type Renumbering } from '../../placement/ranks/rankMap.ts'
 import type { PageRec } from '../selection/types.ts'
 import { pageAddress } from '../rows/page/pageSlots.ts'
 import type { PageResidency, ResidencyChanges } from '../../gpu/core/selection.ts'
@@ -19,6 +20,8 @@ export function createClusterPageState(
 ) {
   const flags = createSparseInts()
   return {
+    /** The flags of the pages a compaction renumbered follow them (`../../placement/ranks/rankMap.ts`). */
+    renumber: (r: Renumbering) => renumberSparse(flags, r),
     /** `page`'s residency flag, as the cut reads it. */
     residentFlag: (at: number) => flags.get(at),
     setResidentFlag: (at: number, value: number) => void flags.set(at, value),
