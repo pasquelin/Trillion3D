@@ -15,15 +15,7 @@ fn shell(side: usize, multisampling: usize) -> HlodLayer {
 /// The sides `atlas_sides` gives the layer's atlas, cooked for the fixtures' one block family: a
 /// fixed sizing reads no shell.
 fn sides_of(layer: &HlodLayer) -> (Sides, usize, Option<[usize; 2]>) {
-    let flat = Flat {
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        tangents: Vec::new(),
-        colours: Vec::new(),
-        indices: Vec::new(),
-    };
-    atlas_sides(&flat, (layer, 1), (1.0, 1.0))
+    atlas_sides(&Flat::default(), (layer, 1), (1.0, 1.0))
 }
 
 // Behaviour: whatever its multiSampling, 0 to 8, an atlas of 1024, 2048 or 4096 texels a side is

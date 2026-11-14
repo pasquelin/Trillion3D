@@ -45,7 +45,7 @@ pub(super) fn coarsen(
     source: (&[f32], DagAttributes, Vec<u32>, Vec<u32>),
     state: (welds::Welds, Option<Grown>),
     level0: (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     let climb = Climb {
@@ -65,7 +65,7 @@ pub(super) fn coarsen_from(
     (mut welds, mut grown): (welds::Welds, Option<Grown>),
     (mut dag, mut identities, mut outer): (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
     climb: Climb,
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     let mut tallies: Vec<GroupTally> = Vec::new();
