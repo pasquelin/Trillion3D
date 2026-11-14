@@ -122,9 +122,13 @@ test("its guides stand where a raw ragdoll's parts do, and a ray picks them", as
   guides.children.forEach((mark, k) =>
     assert.deepEqual([...mark.position.elements], [...ragdoll.parts[k].position.elements]),
   )
-  const head = ragdoll.part('head').position
-  const met = guides.pick(new Ray(new Vector3(head.x, 3, head.z), new Vector3(0, -1, 0)))
-  assert.deepEqual([met?.part, met?.kind], [ragdoll.part('head').index, 'capsule'])
+  // Lying, its head is picked along its own line from beyond its crown, where nothing else stands:
+  // straight down at its joint, a ray meets first the cones drawn there.
+  const head = ragdoll.part('head')
+  const along = centreOf(ragdoll, head.index).sub(head.position).normalize()
+  const crown = centreOf(ragdoll, head.index).addScaledVector(along, 3)
+  const met = guides.pick(new Ray(crown, along.clone().negate()))
+  assert.deepEqual([met?.part, met?.kind], [head.index, 'capsule'])
 })
 
 test('a part on the bone right under its root is made as any other', async (t) => {
