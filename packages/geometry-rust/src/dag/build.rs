@@ -60,11 +60,11 @@ pub struct DagBuild {
 /// Returns the clusters, the groups kept, one tally per level and every stalled group with its
 /// level, in level order, and the source's triangles as read (`DagBuild`), the arrays held within
 /// range (`input::held`).
-pub fn build_dag(
+pub fn build_dag<'a>(
     positions: &[f32],
     attributes: DagAttributes,
     indices: &[u32],
-    settings: impl Into<DagSettings<'_>>,
+    settings: impl Into<DagSettings<'a>>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     let mut build = build_levels(positions, attributes, indices, settings.into(), checkpoint)?;
