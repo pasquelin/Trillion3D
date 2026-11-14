@@ -73,7 +73,7 @@ export function createGpuPageCache(
      * Changes the pool size while keeping its pages, behind in-flight loads: nothing is written
      * into a buffer while it is being copied. The cache keeps held pins before ordinary pins.
      * Returns keys evicted for lack of room. `roots`, the new root region, keeps the one in place
-     * when absent; `most`, the bytes the pool's rule holds it to, the room its buffer grows into
+     * when absent; `most`, the room the pool's budget gives it, the room its buffer grows into
      * (`resize.ts`, `bufferBytes`).
      */
     resize: (slots: number, grown?: GrownPages, roots?: RootSlots, most?: number) =>

@@ -71,10 +71,14 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   rest draws by resident parents (`coverage-budget`).
 - Runtime pins the world top alone; object roots are view-held pages, counted in the session's CPU
   budget. Resize copies what fits; a refusal keeps the pool. A pool that holds the catalogue at
-  its homes grows its buffer to twice its bytes at least, within the bytes its rule holds it to
-  (`pages/pool/resize.ts`, `bufferBytes`): the pages a join brings land in the room the last growth
-  left, the buffer kept, nothing probed nor copied. A probe asks the device the bytes of the buffer
-  the pool is laid out in next (`resizedBytes`), and is let go as it is made
+  its homes grows its buffer to twice its bytes at least, within the room its budget gives it — its
+  budget's slots beside its root region (`session/memory/pools.ts`, `geometryRoomBytes`) — and
+  keeps it while the layout fills more than a quarter of it (`pages/pool/resize.ts`,
+  `bufferBytes`): the pages a join brings land in the room the last growth left, or in the homes a
+  release let go — a cell merged again —, the buffer kept, nothing probed nor copied; a layout
+  fallen to a quarter gives the room back, to twice itself. What the pool holds is its buffer
+  (`GeometryPool.allocatedBytes`), as the admission counts it. A probe asks the device the bytes of
+  the buffer the pool is laid out in next (`resizedBytes`), and is let go as it is made
   (`residency/poolGrants.ts`, `probeOnly`): no frame is drawn beside one. A source let go leaves
   the census with its streaming pages (`frame/prepare/catalogueGrowth.ts`, `forgetCatalogueUnits`):
   their homes are holes from the pool's next layout on, which the pages joining after them take

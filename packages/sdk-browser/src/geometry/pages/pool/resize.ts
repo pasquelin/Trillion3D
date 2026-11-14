@@ -85,14 +85,18 @@ export type GrownPages = {
 
 type Planned = { held: HeldUnit; start: number; bytes: number }
 
-/** The bytes of the buffer a pool takes for a layout of `exact` bytes, `most` those its rule holds
- *  it to (`GeometryPool.allocatedBytes`; the layout's own where none is said): the buffer held while
- *  the layout fits it within `most`, else twice it at least (`grownLength`), never past `most` nor
- *  under the layout, a whole number of words. The pages a join brings land in the room the last
- *  growth left: the pool is laid out anew a logarithmic number of times however many join. */
+/** The bytes of the buffer a pool takes for a layout of `exact` bytes, `most` the room its budget
+ *  gives it (`geometryRoomBytes`; the layout's own where none is said): the buffer held while the
+ *  layout fits it within `most` and fills more than a quarter of it; past it, twice it at least
+ *  (`grownLength`); a layout fallen to a quarter of it or a room fallen under it, twice the layout:
+ *  never past `most` nor under the layout, a whole number of words. The pages a join brings land in
+ *  the room the last growth left, and a join that brings what a release let go — a cell merged
+ *  again — keeps the buffer: the pool is laid out in a new buffer a logarithmic number of times
+ *  however many join, and a demand must double, or fall to a quarter, between two. */
 function bufferBytes(held: number, exact: number, most = exact) {
-  if (exact <= held && held <= most) return held
-  return Math.max(exact, Math.floor(Math.min(grownLength(held, exact), most) / 4) * 4)
+  if (exact <= held && held <= most && 4 * exact > held) return held
+  const grown = exact > held ? grownLength(held, exact) : 2 * exact
+  return Math.max(exact, Math.floor(Math.min(grown, most) / 4) * 4)
 }
 
 /** What a resize to `slots` lays the pool out with: the width the widest streaming page asks, the
@@ -184,8 +188,8 @@ function movePlanned(context: GpuPageContext, plan: Planned[], runs: number[]) {
  * Pages joined the catalogue (`grown`): the homes of their streaming pages are added behind the
  * others; a wider widest streaming page widens every slot. `roots`, the new root region
  * (`placement.ts`), keeps the one in place when absent: the root pages take its grains. `most`, the
- * bytes the pool's rule holds it to, is the room its buffer may grow into (`bufferBytes`): a join
- * whose pages fit the room keeps the buffer and copies nothing.
+ * room the pool's budget gives it (`geometryRoomBytes`), is the room its buffer may grow into
+ * (`bufferBytes`): a join whose pages fit the room keeps the buffer and copies nothing.
  */
 export function resizeGpuPages(
   context: GpuPageContext,
