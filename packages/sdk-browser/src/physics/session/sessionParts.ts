@@ -18,6 +18,7 @@ import type { createPendingPushes } from './sessionPushes.ts'
 import type { createPhysicsView } from '../view.ts'
 import type { SessionRagdolls } from './ragdollHook.ts'
 import type { Carry } from './sessionCarry.ts'
+import type { createStepReads } from '../step/stepReads.ts'
 
 /** Asks a scene query of a session, answered to `answer`, or refused to `refuse` (`ask`,
  *  `sessionControls.ts`); handed over (`transfer`) or copied. */
@@ -54,6 +55,8 @@ export interface SessionParts {
   /** The forces and torques the page applied, sent by the next frame. */
   pushes: ReturnType<typeof createPendingPushes>
   vehicles: ReturnType<typeof createPhysicsVehicles>
+  /** What the page reads of each tick, lagging the steps the hooks run at while one is held. */
+  reads: ReturnType<typeof createStepReads>
   soft: ReturnType<typeof createSoftVertices>
   view: ReturnType<typeof createPhysicsView>
   stats: PhysicsStats

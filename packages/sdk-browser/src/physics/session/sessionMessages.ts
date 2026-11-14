@@ -51,6 +51,8 @@ function readResults(
   emitContacts(words, eventsAt(c.budget), m.events, contacts, eventStepsAt(c.budget), m.step)
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
+  // What the page reads of the tick: now, or held for the per-step hooks' delay.
+  c.reads.receive(words, m.poses, m.vehicles, m.step)
   const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps, m.heard) ?? false
   // The world a scene query tells moves with a body that moved and with the page's commands the
   // tick ran (`spent`: a body added, moved or removed, a tile streamed in), which a query asked
