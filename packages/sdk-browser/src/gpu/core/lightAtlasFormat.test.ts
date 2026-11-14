@@ -138,6 +138,12 @@ test('the word format writes the text the passes held before the setting existed
   // Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11):
   // the screen probes' rays read their probes' history at the pixel the point is seen at, the change of sub-pixel jitter taken out
   // (`STILL_PAST_WGSL`, `bounce/screen/vectorsWgsl.ts`, 3950f3fd59): rays alone.
+  // Re-pinned 14/11 at the head that merged develop (503f27ac39), none of it the word format (`lightAtlasFormat.ts`,
+  // `lightWords.ts` and the cache's layout unmoved on either side, the layouts' and sizes' digests standing): the screen
+  // probes' lots of 13/11 and 14/11 (#1598) in the blocks gather, rays, scene, sceneFog, mesh, stage and gi list — the
+  // young history's filter (e0f24dc5ac), the cache's level drawn by the probe's number (01d9e35bb6), the jitter given
+  // way where the fast update cuts the history (4d04d24b2c), the occlusion's history read where its occluders cast it
+  // (a54455223c) and the passes beside them in `lighting/bounce/screen/`.
   assert.deepEqual(got, {
     fixup: '5beca542a4087e1a',
     filter: '1e8cd66b5ae32a27',
@@ -146,13 +152,13 @@ test('the word format writes the text the passes held before the setting existed
     traced: '44f9fbac9c45daaf',
     irradiance: '7ade97bf66cb3324',
     occlusion: '5a1b9a8785b7fc7d',
-    gather: 'e94a3014a1d6fcfc',
-    rays: 'bc497006354aa2f1',
-    scene: '46f3af25e22072da',
-    sceneFog: 'f611534b10fffa02',
-    mesh: '49a38569bc84d15f',
-    stage: 'f230945def8d60cf',
-    gi: '90ac31ae217e6acd',
+    gather: '885c62757ff3ac97',
+    rays: '18508cce881ed1a5',
+    scene: 'fc196f705b66897d',
+    sceneFog: '44bd2d7ac2aa6029',
+    mesh: '59f296750f8c8405',
+    stage: '23ce794a4fd789f7',
+    gi: '86f225a7c3ba5565',
     entries: '3f5f33300a071b40',
     formats: '1f3697191cf3afc0',
   })
