@@ -55,6 +55,13 @@ inline JPH::Vec3 handTip(const Rig &rig, const Arm &arm) {
   const RagdollPartState &end = rig.parts[endOf(arm)];
   return nowAt(end, end.tip);
 }
+/// Where `arm`'s wrist stands for its hand's tip to reach `point` from `shoulder` — `back` short of
+/// it along its end: the centre of its end's cap, for `back` its radius —, its elbow toward `pole`:
+/// the forearm and the hand reaching as one bone, the wrist on the way from the elbow to the point.
+inline JPH::Vec3 wristFor(const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 point, JPH::Vec3 pole, float back = 0) {
+  JPH::Vec3 elbow = middleJoint(shoulder, point, arm.upperLength, arm.lowerLength + arm.handLength - back, pole);
+  return elbow + (point - elbow).NormalizedOr(JPH::Vec3::sAxisY()) * arm.lowerLength;
+}
 /// The wrist of `arm` (its forearm found) where it stands now: its forearm's tip.
 inline JPH::Vec3 wristNow(const Rig &rig, const Arm &arm) {
   const RagdollPartState &lower = rig.parts[arm.lower];
