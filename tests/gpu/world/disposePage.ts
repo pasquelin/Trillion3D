@@ -4,6 +4,16 @@
 // blends), one loop over both. The device's creates and destroys are counted from outside the
 // engine (`liveResources.ts`), the engine's own ledger is read beside them; once the collector ran,
 // nothing reaches the world's runtime nor a resource it destroyed (`watchRuntimes`, `reachable`).
+// The heap is read, collected, after each world, again back to back after the second cycle for its
+// noise, and written as a heap snapshot there and after the last where
+// `TRILLION3D_DISPOSE_SNAPSHOTS` names a folder; the process's resident bytes and the GPU's memory
+// in use are read beside it. A world's events go with it but its failures: the proof keeps no log
+// of its own that grows world after world.
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { writeHeapSnapshot } from 'node:v8'
+import { failedEvent, type PageProofEvent } from '../../kit/device/enginePageProof.ts'
+import { gpuMemoryInUse } from '../../../bench/dawn/machine/gpuBusy.ts'
 import { EffectChain } from '../../../packages/sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../packages/sdk-core/src/world/effect/bloom.ts'
 import { ParticleEmitter } from '../../../packages/sdk-core/src/fluids/emitter.ts'
@@ -20,6 +30,7 @@ import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { getHeapStatistics } from 'node:v8'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
 type Open = { bytes(): number; dispose(): Promise<void> | void }
@@ -107,13 +118,21 @@ const OPENERS: [string, Opener][] = [
 ]
 const KINDS = OPENERS.map(([kind]) => kind)
 /** The times each kind of world is opened and disposed: the first compiles the code the worlds run,
- *  the second holds what a world leaves, the last ones show whether it stays there. */
-export const CYCLES = 4
+ *  the second holds what a world leaves, the six after show whether it stays there — a trend over
+ *  six cycles, not the noise of one. */
+export const CYCLES = 8
+/** The cycle whose end the heap's growth is read from, and its noise there: the second. */
+export const SETTLED_CYCLE = 2
+/** The collected heap's reads back to back after `SETTLED_CYCLE`: their spread is its noise. */
+const NOISE_READS = 5
+/** The folder the heap snapshots are written into, after `SETTLED_CYCLE` and after the last cycle
+ *  (`dispose-cycle-<n>.heapsnapshot`); none by default. */
+const SNAPSHOTS = process.env.TRILLION3D_DISPOSE_SNAPSHOTS ?? null
 
 /** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
  *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches,
- *  the destroyed resources it reaches, by label, the heap's bytes in use and the process's resident
- *  ones. */
+ *  the destroyed resources it reaches, by label, the heap's bytes in use, the process's resident
+ *  ones and the GPU's memory in use, machine-wide (`gpuMemoryInUse`, `null` where none says). */
 export type Round = {
   kind: string
   labels: Record<string, number>
@@ -122,8 +141,35 @@ export type Round = {
   reached: Record<string, number>
   heap: number
   rss: number
+  gpu: number | null
 }
-export type Disposals = { kinds: readonly string[]; rounds: Round[] }
+/** The rounds, and the spread of the heap read back to back at the end of `SETTLED_CYCLE`. */
+export type Disposals = { kinds: readonly string[]; rounds: Round[]; noise: number }
+
+/** The heap in use once the collector ran, four turns of the event loop apart. */
+async function collectedHeap() {
+  await collectUntil(() => false, 4, 30)
+  return getHeapStatistics().used_heap_size
+}
+
+/** The heap snapshot after cycle `cycle`, in `SNAPSHOTS` where it names a folder. */
+function snapshot(cycle: number) {
+  if (!SNAPSHOTS) return
+  mkdirSync(SNAPSHOTS, { recursive: true })
+  const file = writeHeapSnapshot(join(SNAPSHOTS, `dispose-cycle-${cycle}.heapsnapshot`))
+  console.log(`dispose: heap snapshot ${file}`)
+}
+
+/** At the end of cycle `cycle`, counted from one: after `SETTLED_CYCLE`, the heap's noise read and
+ *  a snapshot written; after the last, a snapshot. */
+async function cycleEnd(cycle: number, result: Partial<Disposals>) {
+  if (cycle === SETTLED_CYCLE) {
+    const heaps = [result.rounds!.at(-1)!.heap]
+    while (heaps.length < NOISE_READS) heaps.push(await collectedHeap())
+    result.noise = maxOf(heaps) - minOf(heaps)
+  }
+  if (cycle === SETTLED_CYCLE || cycle === CYCLES) snapshot(cycle)
+}
 
 export const run = (worlds = CYCLES * OPENERS.length) =>
   runOnDevice<Disposals>(async (device, events, result) => {
@@ -135,15 +181,19 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
       const [kind, open] = OPENERS[i % OPENERS.length]
       // The world opened and disposed in a call of its own: once it returns, the proof names nothing of it.
       const { labels, bytes } = await (async () => {
-        const world = await open(device, events, runtimes.factory)
+        const told: unknown[] = []
+        const world = await open(device, told, runtimes.factory)
         await world.dispose()
         await counter.settled()
+        events.push(...told.filter((event) => failedEvent(event as PageProofEvent)))
         return { labels: counter.labels(), bytes: world.bytes() }
       })()
       await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
       rounds.push({
         ...{ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() },
         ...{ heap: getHeapStatistics().used_heap_size, rss: process.memoryUsage().rss },
+        gpu: gpuMemoryInUse(),
       })
+      if ((i + 1) % OPENERS.length === 0) await cycleEnd((i + 1) / OPENERS.length, result)
     }
   })
