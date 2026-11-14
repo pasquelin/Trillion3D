@@ -14,7 +14,7 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../../gpu/dispatch/grid.ts'
 import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../../../gpu/core/computeBindings.ts'
-import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../../../gpu/core/deviceTenure.ts'
 import type { PreparedPipeline } from '../../../deferred/fullscreen.ts'
 import { vsmBufferGroup, type VsmComputePipe } from '../passKit.ts'
 import { vsmBindGroupEntries, vsmPerFrameSet, type VsmResources } from '../resources.ts'
@@ -89,14 +89,14 @@ import { frameRecord } from '../../../../frame/frameRecord.ts'
 /** What the candidates read of the main view's filter while it has none — one word, which
  *  `filterBase` 0 says no one reads —, and of the clusters' edges while the cut names none (an
  *  edge of none, the hardware raster's): one a device. */
-const noFilter = oncePerDevice((device: GPUDevice) =>
+const noFilter = oncePerSharedDevice((device: GPUDevice) =>
   standInBuffer(device, 'Trillion3D shadow casters no filter', 4, GPUBufferUsage.STORAGE),
 )
 
 /** The occlusion's group of a cull with no pyramid to test against (`vsmRenderCull`): a texel of
  *  each table, which no test of that cull reads — its kind skips them —, one set a device, a group a
  *  layout. */
-const blankOcclusion = oncePerDevice((device: GPUDevice) => {
+const blankOcclusion = oncePerSharedDevice((device: GPUDevice) => {
   const texel = (format: GPUTextureFormat, layers?: number) =>
     standInTexture(device, 'Trillion3D shadow occlusion blank', format).createView(
       layers ? { dimension: '2d-array' } : {},

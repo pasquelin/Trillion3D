@@ -11,6 +11,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -67,7 +68,17 @@ struct PpCopyOut{@location(0) display:vec4f,@location(1) canvas:vec4f,}
  return PpCopyOut(c,c);
 }`
 
-/** The device's layout of the pass, its sampler and the stand-ins of the images a frame may not have: a far depth, a zero stencil. */
+/** The stand-ins of the images a frame may not have, once in the device's tenure (`deviceTenure.ts`): a far depth, a zero stencil. */
+const imageStandIns = oncePerSharedDevice((device: GPUDevice) => ({
+  noDepth: standInTexture(device, `${POST_MATERIAL_PASS} no depth`, DEPTH_FORMAT).createView(),
+  noStencil: standInTexture(
+    device,
+    `${POST_MATERIAL_PASS} no stencil`,
+    CUSTOM_STENCIL_FORMAT,
+  ).createView(),
+}))
+
+/** The device's layout of the pass, its sampler and the stand-ins of the images a frame may not have (`imageStandIns`). */
 const deviceKit = oncePerDevice((device: GPUDevice) => {
   const fragment = GPUShaderStage.FRAGMENT
   const layout = device.createBindGroupLayout({
@@ -96,12 +107,7 @@ const deviceKit = oncePerDevice((device: GPUDevice) => {
     layout,
     copyLayout,
     sampler: postSamplers(device).clamped,
-    noDepth: standInTexture(device, `${POST_MATERIAL_PASS} no depth`, DEPTH_FORMAT).createView(),
-    noStencil: standInTexture(
-      device,
-      `${POST_MATERIAL_PASS} no stencil`,
-      CUSTOM_STENCIL_FORMAT,
-    ).createView(),
+    ...imageStandIns(device),
     copy: preparedPipeline(
       device,
       fullscreenDescriptor(device, copyModule, copyLayout, 'copy', targets, 'copy'),
