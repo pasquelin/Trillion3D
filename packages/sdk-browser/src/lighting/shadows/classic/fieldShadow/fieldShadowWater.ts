@@ -48,6 +48,22 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!mine || !prepared || prepared.frame !== rt.run.frame || !vsm?.plan) return undefined
   const entry = forwardEntry(rt, prepared, vsm.plan)
   if (!entry) return undefined
+  if (!kit.traceWater || !kit.upsampleWater) askWaterStages(kit, device, rt)
+  const trace = kit.traceWater!.get(),
+    upsample = kit.upsampleWater!.get()
+  if (!trace || !upsample) return undefined
+  const sun = (mine.forward ??= { kit, mine, prepared, entry, trace, upsample })
+  sun.kit = kit
+  sun.prepared = prepared
+  sun.entry = entry
+  sun.trace = trace
+  sun.upsample = upsample
+  return sun
+}
+
+/** The water's trace and upsample stages of the device, asked once, off the frame (`forwardFieldSun`). A function of its own: the
+ *  closures that tell a refusal read `rt`, which would put it in a context `forwardFieldSun` made at every image. */
+function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
   kit.traceWater ??= askedComputeStage(
     device,
     [kit.traceWaterGroup, reflectionLayout(device), kit.lists],
@@ -64,16 +80,6 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
     `${LABEL} upsample water`,
     (error) => rt.diag.engineDiagnostic('field-shadow-water', String(error), {}),
   )
-  const trace = kit.traceWater.get(),
-    upsample = kit.upsampleWater.get()
-  if (!trace || !upsample) return undefined
-  const sun = (mine.forward ??= { kit, mine, prepared, entry, trace, upsample })
-  sun.kit = kit
-  sun.prepared = prepared
-  sun.entry = entry
-  sun.trace = trace
-  sun.upsample = upsample
-  return sun
 }
 
 /** The sun of the run `prepared` the forward pass shades the water with (`SceneLightStore.forwardDirectionalSlot`), none where the run has none. */
