@@ -59,6 +59,7 @@ test('the render scale leaves the work beside the image out of its aim: 6 ms at 
     return control.budgetMs
   }
   // One refresh's target, 7.5 ms, holds 6; less 2.25 ms beside it (the work and a present), 5.5.
-  assert.equal(budgetOf(0), HZ120)
+  // The refresh as the clock reads it: its intervals' mean, within a rounding of 1000/120.
+  assert.ok(Math.abs(budgetOf(0)! - HZ120) < 1e-9, `${budgetOf(0)}`)
   assert.ok(Math.abs(budgetOf(2)! - 2 * HZ120) < 1e-9, `${budgetOf(2)}`)
 })
