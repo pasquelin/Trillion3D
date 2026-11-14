@@ -24,13 +24,31 @@ function axisCosine(a: ArrayLike<number>, b: ArrayLike<number>, at: number) {
   return lengths > 0 ? (ax * bx + ay * by + az * bz) / lengths : 1
 }
 
+/** How far the eye of a camera at `now` stands from one at `before` (column-major world matrices):
+ *  the whole move under a perspective, its share across the view's axis under an orthographic
+ *  projection (`orthographic`), which draws the same image wherever its eye stands along its axis
+ *  — the engine moves it onto its near plane there (`orthoPlanes`, `world.ts`). */
+function eyeMove(before: ArrayLike<number>, now: ArrayLike<number>, orthographic: boolean) {
+  const dx = now[12] - before[12],
+    dy = now[13] - before[13],
+    dz = now[14] - before[14]
+  const whole = length3(dx, dy, dz)
+  const axis = length3(now[8], now[9], now[10])
+  if (!orthographic || !(axis > 0)) return whole
+  const along = (dx * now[8] + dy * now[9] + dz * now[10]) / axis
+  return Math.sqrt(Math.max(whole * whole - along * along, 0))
+}
+
 /** Whether a camera at `now` is one at `before` put elsewhere (column-major world matrices): its
- *  eye moved past `CAMERA_JUMP_METRES`, or its right, up or back axis turned past
+ *  eye moved past `CAMERA_JUMP_METRES` (`eyeMove`), or its right, up or back axis turned past
  *  `CAMERA_JUMP_DEGREES`. */
-export function cameraJumped(before: ArrayLike<number>, now: ArrayLike<number>) {
-  const moved = length3(now[12] - before[12], now[13] - before[13], now[14] - before[14])
+export function cameraJumped(
+  before: ArrayLike<number>,
+  now: ArrayLike<number>,
+  orthographic = false,
+) {
   return (
-    moved > CAMERA_JUMP_METRES ||
+    eyeMove(before, now, orthographic) > CAMERA_JUMP_METRES ||
     axisCosine(before, now, 0) < JUMP_COSINE ||
     axisCosine(before, now, 4) < JUMP_COSINE ||
     axisCosine(before, now, 8) < JUMP_COSINE
@@ -50,8 +68,8 @@ export function createCameraJump() {
   let held = false
   return {
     /** Whether `cam` jumped from the camera the last call held; `cam`'s held from then on. */
-    read(cam: Pick<EngineCamera, 'world'>) {
-      const jumped = held && cameraJumped(world, cam.world)
+    read(cam: Pick<EngineCamera, 'world' | 'perspective'>) {
+      const jumped = held && cameraJumped(world, cam.world, cam.perspective === 0)
       world.set(cam.world)
       held = true
       return jumped
