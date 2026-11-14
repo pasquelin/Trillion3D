@@ -3,6 +3,7 @@
 import type { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 import { PAUSE_MS } from './refreshClock.ts'
+import { NO_TIMING } from './scale/dynamicResolution.ts'
 
 /** Images whose work the device runs at most: a frame is drawn once one of them is done, as the
  *  loop admits its frames (`loop/interactiveFrame.ts` `deviceSaturated`). */
@@ -20,7 +21,8 @@ type At = { refresh: number; free: number; busy?: number }
  *  canvas at their slot (`slotted`: no view placed over the main canvas), else each with its own
  *  submit; the images whose cost the GPU times, one in `every` and the next as the engine's timer
  *  reads them (`../diagnostic/time/gpu/admission.ts`) — every one while the pace asks it
- *  (`timesEvery`, `prepare/timing.ts`) —, each filed `LAG` images on; the refreshes
+ *  (`timesEvery`, `prepare/timing.ts`) —, each filed `LAG` images on, the pace's or the loop's on
+ *  time as its frame was drawn (`paced`); the refreshes
  *  the browser gives a display frame at (`given`, every one by default — a battery saver gives every other); the GPU
  *  time of an image put on the canvas at its slot, its present's own submit (`present`, none by
  *  default). */
@@ -67,7 +69,7 @@ export function run(
     begun: number[] = [],
     afters: number[] = [],
     sends: { sent: number; end: number; late: number }[] = [],
-    late: [number, number, number][] = [],
+    late: [number, number, number, boolean][] = [],
     owed: { image: number; due: number }[] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
   let saturated = 0,
@@ -129,10 +131,10 @@ export function run(
     control.drew(s, steer)
     const image = begun.length - 1,
       timed = control.timesEvery ? 1 : every
-    if (image % timed < Math.min(2, timed)) late.push([cost, s, image])
+    if (image % timed < Math.min(2, timed)) late.push([cost, s, image, control.paced])
     while (late.length && image - late[0][2] >= LAG) {
-      const [gpuMs, scale] = late.shift()!
-      control.observe(gpuMs, scale, steer)
+      const [gpuMs, scale, , paced] = late.shift()!
+      control.observe(gpuMs, scale, steer, NO_TIMING, NO_TIMING, paced)
     }
   }
   // The images still owed go on the canvas at their tick, no work after them.

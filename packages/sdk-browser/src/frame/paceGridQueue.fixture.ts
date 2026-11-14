@@ -69,8 +69,10 @@ export type Shot = {
   after: number
   refresh: number | null
   due: number
-  /** Whether its GPU time is filed through the engine's timer cadence. */
+  /** Whether its GPU time is filed through the engine's timer cadence; whether its frame was drawn
+   *  as one of the pace's paced frames (`ScaleControl.paced`), its time the pace's. */
   sampled: boolean
+  paced: boolean
   /** Whether its frame held its submit, and how long past its CPU time it was sent, ms. */
   held: boolean
   heldMs: number
@@ -106,6 +108,7 @@ export const shotOf = (
   refresh,
   due: NaN,
   sampled: false,
+  paced: false,
   held: false,
   heldMs: 0,
   cpuEnd: NaN,
