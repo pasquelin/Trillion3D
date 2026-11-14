@@ -77,7 +77,8 @@ test('no list of the layout names an opened root a compaction let go', async () 
     await rt.growth?.making
     assert.ok(adoptGrownCut(rt), 'adopted')
     for (const [name, value] of Object.entries(rt.layout))
-      if (Array.isArray(value)) assert.ok(!opened.some((root) => value.includes(root)), name)
+      if (Array.isArray(value))
+        assert.ok(!opened.some((root) => (value as readonly unknown[]).includes(root)), name)
   } finally {
     await world.dispose()
   }
