@@ -290,8 +290,9 @@ bool ragdollReadsWater(uint32_t index);
 /// water does not reach is noted nothing.
 void noteRagdollWater(uint32_t index, float share, float level, float yield, float suction);
 /// What a medium that yields — mud: `yield` Pa against a motion through it, `suction` Pa against a
-/// rise out of it, each over the area `body`'s bounds show along that way (`areaSeen`), by `share`
-/// of it under — holds `body` by as it starts to rise along `rise` (a length 1) out of it, N: the
+/// rise out of it, each over the area the part of `body`'s bounds under the surface — `share` of it
+/// under — shows along that way (`areaSeen`): a sole sunk level its whole underside — holds `body`
+/// by as it starts to rise along `rise` (a length 1) out of it, N: the
 /// medium's own hold (`buoyancy.cpp` holdInMud) at a rise, what a leg must pull its foot out with.
 float mudHold(const JPH::Body &body, JPH::Vec3Arg rise, float share, float yield, float suction);
 /// The density of the flesh of the ragdoll's part in slot `index`, kg/m³: its asset's mass over its
