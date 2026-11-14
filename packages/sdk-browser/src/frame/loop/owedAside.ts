@@ -71,13 +71,6 @@ export function keepAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   return true
 }
 
-/** The owed image drawn aside left unshown: an image composed onto the canvas with its frame is the
- *  newest there (`sendImage`). The texture stays for the next door. */
-export function leaveAside(owed: OwedImage) {
-  owed.due = NaN
-  owed.drawnAside = false
-}
-
 /** At each tick (`presentAtSlot`), no owed image waiting in it: the texture let go once no door drew
  *  into it for `ASIDE_TICKS` ticks, once frames hold their submits no more
  *  (`ScaleControl.holdsSubmits`), or once it is not the display's size. */
