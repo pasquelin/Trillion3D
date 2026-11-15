@@ -6,7 +6,7 @@
 //!
 //! The engine draws such a surface as a layer over what lies behind it (sdk-browser
 //! `blend/shader.ts`'s `blendFragment`, `blend/transmission/transmitThinWgsl.ts`'s `thinLayerOf`):
-//! its own lit layer covers a share of the pixel (`gpu/shade.wgsl`'s `covers`) — its opacity where
+//! its own lit layer covers a share of the pixel (`gpu/layers.wgsl`'s `covers`) — its opacity where
 //! it draws blended, times, where it transmits, the largest of the share it does not transmit, its
 //! metallic and its roughness: a metal transmits nothing, a rough surface scatters what it does —,
 //! and what lies behind it shows through the rest, tinted where the layer transmits by its colour
