@@ -14,6 +14,7 @@ import { perLightAfterLayer, type MaskContributor } from './maskContributors.ts'
 import {
   denoiseGrowth,
   denoiseHeldBytes,
+  releaseDenoise,
   releaseVsmDenoise,
   type DenoiseKinds,
 } from '../denoise/denoisePass.ts'
@@ -69,6 +70,19 @@ test('what the denoise made for its set — its ring, its tile buffers, its scra
   assert.equal(held.denoise, undefined, 'the set holds none')
   const times = (resource: object) => f.destroyed.filter((gone) => gone === resource).length
   assert.deepEqual(all.map(times), Array(8).fill(1), 'each destroyed once')
+})
+
+// One list of what the denoise holds (`membersOf`): what its bytes count is what its set's retirement destroys, the tile lists
+// and images a release let go (`releaseDenoise`, retired already) in neither.
+test('what the denoise counts is what its set’s retirement destroys, what a release let go in neither', async () => {
+  const { f, held } = await filteredLayer()
+  releaseDenoise(f.device, held)
+  const counted = denoiseHeldBytes(held)
+  const before = f.destroyed.length
+  releaseVsmDenoise(held)
+  const gone = f.destroyed.slice(before) as unknown as (GPUBuffer | GPUTexture)[]
+  assert.equal(gone.length, 3, 'its ring, its arguments and its counter')
+  assert.equal(madeBytesOf(gone), counted)
 })
 
 // The bytes the denoise holds are the shadows' (`engineVsmBytes`, `shadowHeldBytes`), and a frame asks what filtering there
