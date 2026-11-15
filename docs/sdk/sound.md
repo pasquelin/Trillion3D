@@ -70,8 +70,9 @@ played plays there alone.
 
 `object.sound(buffer, options)` makes a `Sound`, a node: added under any node it stands where that
 node stands, and the engine places it at each drawn frame where its node or the listener moved, the
-page copying nothing. Taken off the scene it stops — a start it held while its world's audio
-module was off dropped too —; destroyed, it lets everything go.
+page copying nothing. Taken off the scene it stops — a start it held while its world played
+nothing, its audio module off or the world headless, dropped too —; destroyed, it lets everything
+go.
 
 | Field | Default | What it does |
 | - | - | - |
