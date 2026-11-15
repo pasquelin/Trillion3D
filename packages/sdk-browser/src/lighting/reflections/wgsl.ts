@@ -14,7 +14,7 @@
  *   (`REFLECTION_FIELD_WGSL`, `REFLECTION_SURFACE_HIT_WGSL`); or, where the scene has acceleration structures, the scene's triangles traced
  *   instead (`sceneTraceHardware.ts`, the scene stage's other program: its group binds the cut's tables and the surface cache, its third the
  *   scene trace); a forward fragment reads the trace's front layer, or the environment;
- * - the environment (`reflectionEnvironment`, `reflectionField`): the sky the scene shows along the ray, or else the
+ * - the environment (`reflectionMiss`, `reflectionField`): the sky the scene shows along the ray, or else the
  *   background the screen draws around the scene, as radiance, the last word — for a ray whose fate the scene did not settle, and
  *   for the share of a lobe too rough to trace, which the last pass (`bilateralWgsl.ts`) blends with the ray's answer by the lobe's share
  *   (`reflectionTraceShare`) and the opaque resolve takes from the screen probes instead (`resolvedIndirect`).
@@ -33,7 +33,11 @@
  */
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { LOBE_AXIS_WGSL } from '../lobeAxisWgsl.ts'
-import { REFLECTION_CLAMP_WGSL, REFLECTION_ENVIRONMENT_WGSL } from './field.ts'
+import {
+  REFLECTION_CLAMP_WGSL,
+  REFLECTION_ENVIRONMENT_WGSL,
+  REFLECTION_MISS_WGSL,
+} from './field.ts'
 import { reflectionSeenWgsl } from './seen.ts'
 import type { MarchLanes } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
 
@@ -41,11 +45,10 @@ import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
 import { REFLECTION_LOBE_RAY_WGSL } from './sampleWgsl.ts'
 import { REFLECTION_FIRST_PERSON_WGSL } from './firstPerson.ts'
 
-/** The chain's last stage (`reflectionField`), what a lobe reflects where neither the screen nor the scene answered: the radiance
- *  around the scene through the lobe (`reflectionEnvironment`), the sky light's where one shines, held to the ceiling of a ray — what a
- *  ray the scene did not settle reaches, and what the share of a lobe too rough to trace reflects of the environment: its light bounced
- *  is the screen probes' (`resolvedIndirect`). The trace's rays end on it, and a forward fragment that is not the front surface reads
- *  it alone (`forwardTrace`, `weight.ts`). */
+/** What the share of a lobe too rough to trace reflects of the environment (`reflectionField`): the radiance around the scene through the
+ *  lobe (`reflectionEnvironment`), the sky light's where one shines, held to the ceiling of a ray; its light bounced is the screen probes'
+ *  (`resolvedIndirect`). A forward fragment that is not the front surface reads it alone (`forwardTrace`, `weight.ts`). A traced ray the
+ *  scene did not settle ends on what a camera ray along it shows (`reflectionMiss`, `reflectionSceneStage`). */
 export const REFLECTION_FIELD_STAGE_WGSL = wgslBlock(
   'REFLECTION_FIELD_STAGE_WGSL',
   [REFLECTION_ENVIRONMENT_WGSL, REFLECTION_CLAMP_WGSL],
@@ -102,11 +105,12 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
    reflectionFate=select(reflectionFate,REFLECTION_FATE_DISTANT,reflectionFate==REFLECTION_FATE_OPEN);
    return ReflectionEnd(reflectionClampRay(far.color+reflectionSkylightLeak(vec3f(0.0))),true,reflectionView.march.w);
   }
-  let sky=reflectionFogged(reflectionEnvironment(lobe.R,0.0)+reflectionSkylightLeak(vec3f(0.0)),P,lobe.R*max(reflectionView.light.w,reflectionView.march.w));
+  let sky=reflectionFogged(reflectionMiss(lobe.R,0.0)+reflectionSkylightLeak(vec3f(0.0)),P,lobe.R*max(reflectionView.light.w,reflectionView.march.w));
   // @cut sky -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(sky.x)+f32(sky.y)+f32(far.color.x)+select(0.0,1.0,far.hit)+f32(traced.answer.color.x)+f32(traced.answer.distance)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   return ReflectionEnd(reflectionClampRay(sky),false,reflectionFar());
  }
- return ReflectionEnd(reflectionField(reflectionRayLobe(lobe)),false,reflectionFar());
+ // A ray the scene did not settle reaches what a camera ray along it shows (\`reflectionMiss\`): never black over a world whose background is not.
+ return ReflectionEnd(reflectionClampRay(reflectionMiss(lobe.R,reflectionRayLobe(lobe).rough)),false,reflectionFar());
 }`
 
 /**
@@ -144,7 +148,8 @@ export const reflectionStagesWgsl = (
       reflectionSeenWgsl(group, stored, lanes, probe),
       REFLECTION_FIRST_PERSON_WGSL,
       REFLECTION_CONSTANTS_WGSL,
-      REFLECTION_FIELD_STAGE_WGSL,
+      REFLECTION_CLAMP_WGSL,
+      REFLECTION_MISS_WGSL,
       REFLECTION_LOBE_RAY_WGSL,
       LOBE_AXIS_WGSL,
       sceneTrace,

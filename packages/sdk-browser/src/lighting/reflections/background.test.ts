@@ -1,6 +1,6 @@
 // The background the screen draws where nothing else is, as scene radiance: the lighting writes it into the lit image
-// (`surfaceColourMain`, the shipped WGSL run as JavaScript) with the fog over it (`heightFogMain`). A mirror that meets no surface and
-// no sky adds none of it (`reflectionEnvironment`, `environment.test.ts`).
+// (`surfaceColourMain`, the shipped WGSL run as JavaScript) with the fog over it (`heightFogMain`). A mirror's ray that meets no surface
+// reaches it where no sky light shines (`reflectionMiss`, `miss.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'

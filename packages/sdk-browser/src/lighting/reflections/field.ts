@@ -26,15 +26,28 @@ export const REFLECTION_CLAMP_WGSL = wgslBlock(
 }`,
 )
 
-/** The radiance around the scene (`reflectionEnvironment`), one rule: a ray along `R` that leaves the scene reaches what the sky light gives it
- *  in that direction at the roughness `rough` of the lobe it stands for (`skyRadianceAt`: the sky light's filtered cube, black without a lit
- *  one): no colour of the background is added, a ray that meets no surface and no sky is black. The environment's coefficients light the
- *  diffuse term alone. */
+/** The radiance around the scene (`reflectionEnvironment`): a ray along `R` that leaves the scene reaches what the sky light gives it in that
+ *  direction at the roughness `rough` of the lobe it stands for (`skyRadianceAt`: the sky light's filtered cube, black without a lit one) — what
+ *  the indirect light's probes, the hair and the screen's own traces read past their reach. The environment's coefficients light the diffuse
+ *  term alone. A reflection's ray reads `reflectionMiss`. */
 export const REFLECTION_ENVIRONMENT_WGSL = wgslBlock(
   'REFLECTION_ENVIRONMENT_WGSL',
   [SKY_READ_WGSL],
   `fn reflectionEnvironment(R:vec3f,rough:f32)->vec3f{
  return skyRadianceAt(R,rough);
+}`,
+)
+
+/** What a reflection's ray along `R` that meets no surface reaches (`reflectionMiss`), at the roughness `rough` of its lobe: what a camera ray
+ *  along it shows — the sky light's cube where one shines (`reflectionEnvironment`), else the world's background as the screen draws it
+ *  (`ReflectionView.background`, none where a sky is drawn) —, never black over a world whose background is not: a mirror whose ray
+ *  leaves the room where no field holds its walls, or before their fields are built, shows the background beyond them, where it showed a
+ *  hole. In a closed room every ray meets a wall and none reaches it. */
+export const REFLECTION_MISS_WGSL = wgslBlock(
+  'REFLECTION_MISS_WGSL',
+  [REFLECTION_ENVIRONMENT_WGSL, REFLECTION_VIEW_WGSL],
+  `fn reflectionMiss(R:vec3f,rough:f32)->vec3f{
+ return select(reflectionView.background.rgb,reflectionEnvironment(R,rough),skyLit());
 }`,
 )
 
