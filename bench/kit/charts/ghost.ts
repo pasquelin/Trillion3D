@@ -1,10 +1,11 @@
 /**
  * What every ghost chart shares (#1598): a ghost is a trail of what moved, left by a pass that keeps
  * a history of the image. Three motions, each a pure function of time ending on one pose — the
- * mover goes and stops, the camera strafes past the foreground and stops, both at once —; the
- * image cadence, the same world time walked in 120, 60, 30 or 12 images a second; a pause. On a
- * page the motion plays, holds its stop for a person to watch the wake, and plays again
- * (`ghostPlayer`); a proof walks it once, on the world's fixed time step.
+ * mover goes and stops, the camera strafes past the foreground and stops, both at once —; a
+ * ceiling on the images a second, the same world time walked in fewer, longer steps, which makes a
+ * trail longer and never raises the rate; a pause. On a page the motion plays, holds its stop for
+ * a person to watch the wake, and plays again (`ghostPlayer`); a proof walks it once, on the
+ * world's fixed time step at 120, 30 and 12 images a second.
  */
 import type { ChartMotion, ChartPose, ChartWorld, Vec3 } from './chart.ts'
 import type { Value } from '../controls.ts'
@@ -13,11 +14,18 @@ import type { Value } from '../controls.ts'
 export const MOTIONS = ['object', 'camera', 'both'] as const
 export type Motion = (typeof MOTIONS)[number]
 
-/** The image cadences, images a second, a choice: 120 is the display's own where it is slower. */
-const CADENCES = ['120', '60', '30', '12'] as const
+/** The ceiling on the images a second, a choice (`world.maxFrameRate`): `display` first, no
+ *  ceiling, the display's own rate or what the frame holds under it; then 60, 30 and 12. A
+ *  ceiling only lowers the rate: one above what the frame holds changes nothing. */
+const AT_MOST = ['display', '60', '30', '12'] as const
 
-/** The controls every ghost chart offers: the motion, the cadence, the pause. */
-export const GHOST_CONTROLS = { motion: MOTIONS, cadence: CADENCES, pause: false } as const
+/** The controls every ghost chart offers: the motion, the ceiling on the images a second, the
+ *  pause. The key says what the control does, the panel's label is made of it. */
+export const GHOST_CONTROLS = {
+  motion: MOTIONS,
+  imagesPerSecondAtMost: AT_MOST,
+  pause: false,
+} as const
 
 /** How long a page holds the stop before the motion plays again, seconds: the time a person
  *  watches the wake. */
@@ -67,9 +75,10 @@ export function ghostMotions(
 /**
  * The page's side of the ghost controls, told as `Dressed.onChange`: the motion chosen plays from
  * its start at the world's time — its pose placed ahead of each frame (`world.beforeFrame`) —,
- * holds its stop for `HOLD_SECONDS`, and plays again; the cadence caps the world's images a second
- * (`world.maxFrameRate`); the pause stands the world's clock, the motion with it. The frame hook is
- * added at the first call: a proof that never calls it walks the motions itself.
+ * holds its stop for `HOLD_SECONDS`, and plays again; the ceiling caps the world's images a second
+ * (`world.maxFrameRate`, none for `display`); the pause stands the world's clock, the motion with
+ * it. The frame hook is added at the first call: a proof that never calls it walks the motions
+ * itself.
  */
 export function ghostPlayer(
   world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate'>,
@@ -84,7 +93,10 @@ export function ghostPlayer(
       motion = motions[values.motion as Motion] ?? motions.object
       start = null
     }
-    if (key === undefined || key === 'cadence') world.maxFrameRate = Number(values.cadence)
+    if (key === undefined || key === 'imagesPerSecondAtMost') {
+      const most = values.imagesPerSecondAtMost
+      world.maxFrameRate = most === 'display' ? Infinity : Number(most)
+    }
     if (key === undefined || key === 'pause') world.clock.paused = values.pause === true
     if (hooked) return
     hooked = true

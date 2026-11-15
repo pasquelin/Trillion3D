@@ -116,9 +116,10 @@ test('the page’s controls play the chosen motion at the world’s time, and th
   for (const chart of CHARTS) {
     const { world, dressed: chartWorld } = await dressed(t, chart)
     controls(chart.controls ?? {}, chartWorld.onChange)
+    assert.equal(world.maxFrameRate, Infinity, `${chart.id}: no ceiling at first`)
     pressControl('motion', 'both')
-    pressControl('cadence', '12')
-    assert.equal(world.maxFrameRate, 12, `${chart.id}: the cadence caps the frames`)
+    pressControl('imagesPerSecondAtMost', '12')
+    assert.equal(world.maxFrameRate, 12, `${chart.id}: the ceiling caps the frames`)
     // The first tick lives no time: the motion starts at it, then lives a step a tick.
     const ticks = 7
     for (let tick = 0; tick < ticks; tick++) world.render()
