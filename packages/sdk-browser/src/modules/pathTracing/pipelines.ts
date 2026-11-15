@@ -476,28 +476,14 @@ const pathTracingPipelinesOver = oncePerDeviceOverPrograms(
 /** The maker of the pipelines for a device and a key, as the mask hold takes it (`maskHold.use`): one function each, not one an image. */
 export const pathTracingMaker = heldMakerOf(pathTracingPipelinesOver)
 
-/** Every set of the tracer's pipelines a device may make (`PathTracingVariant`). */
-const VARIANTS: readonly PathTracingVariant[] = [
-  'plain',
-  'plainClosures',
-  'plainCopies',
-  'plainClosuresCopies',
-  'clouds',
-  'cloudsClosures',
-  'cloudsCopies',
-  'cloudsClosuresCopies',
-]
-
 /** The path tracing module stopped (`passSlot.release`): the tracer's pipelines `device` made let
  *  go — the stages that cast no ray, and each set's over every set of graph masks with its maker —,
  *  made again by the first image that traces once it starts; one the device keeps for the engine
  *  (`../../gpu/core/pipelineCache.ts`) is found made then, never compiled again. */
 export function forgetTracerPipelines(device: GPUDevice) {
   commonStagesOf.forget(device)
-  for (const variant of VARIANTS) {
-    pathTracingPipelinesOver.forget(device, variant)
-    pathTracingMaker.forget(device, variant)
-  }
+  pathTracingPipelinesOver.forget(device)
+  pathTracingMaker.forget(device)
 }
 
 /** The stage that ends each bounce: the view of the payload where one is asked for (`isPayloadView`), the finish otherwise. The other is never asked, so never compiled. */
