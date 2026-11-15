@@ -1,0 +1,118 @@
+// What a ghost proof's reading fails on, in words a person reads (#1598, `ghostProof.ts`): the run's
+// own failures, then one line a case that says the worst of each thing seen wrong in it — how many
+// pixels, of how many read, over which ages, at which image —, and never more than `MOST_LINES`
+// lines, the count of those left out said. Bounded by construction, whatever the images hold: a red
+// run prints its report whole and asserts it, as it prints its reading.
+import type { GhostReading } from './ghostPage.ts'
+
+/** The most lines a report holds: a plan's cases — 21 at most —, the run's own and a mirror's
+ *  places, with room. */
+export const MOST_LINES = 32
+
+type Played = GhostReading['cases'][number]
+type Twin = Extract<Played, { law: 'twin' }>
+type Presence = Extract<Played, { law: 'presence' }>
+
+/** The first `most` of `lines`, the last of them the count of those left out where more stood. */
+export function bounded(lines: readonly string[], most: number) {
+  if (lines.length <= most) return [...lines]
+  return [...lines.slice(0, most - 1), `and ${lines.length - most + 1} more lines left out`]
+}
+
+/** A span of ages, in images since the mover left. */
+const agesOf = ([young, old]: readonly [number, number]) =>
+  young === old ? `${young} images after it left` : `${young} to ${old} images after it left`
+
+/** The reading among `read` with the most pixels over by `over`; none where none had any. */
+function mostOver<T>(read: readonly T[], over: (each: T) => number) {
+  const worst = read.reduce<T | null>((a, b) => (a === null || over(b) > over(a) ? b : a), null)
+  return worst && over(worst) > 0 ? worst : null
+}
+
+/** What every play fails on, whatever it is read against: a view that never held, or held before
+ *  its pass forgot the motion — it shows what it held then for good —, a motion that swept no
+ *  wake. */
+function heldParts({ startHeld, holds, heldAfter, forget, wakePixels }: Played) {
+  const parts: string[] = []
+  if (!startHeld || !holds) parts.push('the view never held')
+  else if (heldAfter < forget)
+    parts.push(
+      `the view held ${heldAfter} images after the stop, before its pass forgets in ${forget}`,
+    )
+  if (wakePixels === 0) parts.push('the motion swept no wake')
+  return parts
+}
+
+/** The pixels left after the stop, folded (`foldAfter`): the images they stood over on, the worst. */
+function afterPart({ after }: Played, what: string) {
+  if (!after) return []
+  const { images, first, last, ages, worst } = after
+  const span = first === last ? `image ${first}` : `images ${first} to ${last}`
+  return [
+    `after the stop, on ${images} images (${span} after it) ${what}, ${agesOf(ages)}; the worst, image ${worst.image}: ${worst.over} of the ${worst.left} read`,
+  ]
+}
+
+/** A twin's play: where the two parted, the worst instant of the motion, the images after the stop,
+ *  and the image farthest from the twin once its pass forgot the motion. */
+function twinParts(played: Twin) {
+  const { parted, apart, restLevels, forget } = played
+  const parts = parted ? [`the moved world and its twin parted at ${parted}`] : []
+  const left = mostOver(played.moving, (read) => read.over)
+  if (left?.ages)
+    parts.push(
+      `at ${left.at}, ${left.over} of the ${left.left} pixels left carry the mover, ${agesOf(left.ages)}`,
+    )
+  parts.push(...afterPart(played, 'pixels left carry the mover'))
+  if (apart)
+    parts.push(
+      `${apart.image} images after the stop (forgotten in ${forget}), apart from the twin past ${restLevels} levels ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
+    )
+  return parts
+}
+
+/** A play of presence: the references that never held, the worst instant of the motion for the
+ *  pixels left and for the room, the images after the stop, and the image farthest from a world
+ *  that always stood at the rest once its passes forgot the motion. */
+function presenceParts(played: Presence) {
+  const { unheld, apart, restLevels: levels, forget } = played
+  const always = `past ${levels} levels from a world that always stood there`
+  const parts = unheld.length
+    ? [`the world that always stood there never held ${unheld.join(', ')}`]
+    : []
+  const left = mostOver(played.moving, (read) => read.over)
+  if (left?.ages)
+    parts.push(
+      `at ${left.at}, ${left.over} of the ${left.left} smooth pixels left differ ${always}, ${agesOf(left.ages)}: its light or shade stayed`,
+    )
+  const room = mostOver(played.moving, (read) => read.room.over)
+  if (room)
+    parts.push(
+      `at ${room.at}, ${room.room.over} of the ${room.room.read} smooth pixels of the room it never covered differ ${always}, in ${JSON.stringify(room.room.box)}: smoke, or light lagging far from the mover`,
+    )
+  parts.push(...afterPart(played, `smooth pixels left differ ${always}`))
+  if (apart)
+    parts.push(
+      `${apart.image} images after the stop (its passes forget in ${forget}), smooth pixels differ ${always} ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
+    )
+  return parts
+}
+
+/** Every failure of `read`, in words: the run's own, then a line a failing case, bounded
+ *  (`MOST_LINES`). Boxes are columns and rows from the bottom left. */
+export function failuresOf(read: Pick<GhostReading, 'black' | 'signature' | 'cases'>) {
+  const lines: string[] = []
+  for (const [place, pixels] of Object.entries(read.black ?? {}))
+    if (pixels > 0)
+      lines.push(
+        `at rest, ${pixels} pixels of the mirror's ${place} black where the reference is not`,
+      )
+  if (read.signature.carried === 0) lines.push("the mover's mark shows nowhere where it rests")
+  for (const played of read.cases) {
+    const own = played.law === 'twin' ? twinParts(played) : presenceParts(played)
+    const parts = [...heldParts(played), ...own]
+    if (parts.length)
+      lines.push(`${played.motion} ${played.speed} at ${played.cadence}/s: ${parts.join('; ')}`)
+  }
+  return bounded(lines, MOST_LINES)
+}
