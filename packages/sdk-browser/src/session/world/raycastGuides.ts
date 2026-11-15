@@ -1,18 +1,20 @@
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { GuideIntersection } from '../../api/query/types.ts'
-import {
-  anyGuideShown,
-  type GuidePicked,
-  type Guides,
-  type PickView,
-} from '../../modules/guides/engine.ts'
+import { anyGuideShown, type Guides } from '../../modules/guides/engine.ts'
 import { families } from '../host/families.ts'
 import type { CanvasPoint, Eye, RaycastOptions } from './raycast.ts'
 import { drawnRect } from './viewRect.ts'
 import type { ViewRect } from './views.ts'
 
 const drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
+
+/** The guides' code as its family hands it (`guideCode.ts`): the view its pick reads a canvas point
+ *  in, and the guide a pick meets. Named from the family, never through the guides' door, whose
+ *  files read the world's raycast. */
+type GuideCode = NonNullable<ReturnType<typeof families.guides.get>>
+type PickView = Parameters<GuideCode['readPickView']>[0]
+type GuidePicked = NonNullable<ReturnType<GuideCode['pickGuides']>>
 
 /** The intersection a page reads of the guide a pick met: the handle it holds of it, the node of
  *  the piece met (`Guides.add`'s), the element, the world point and how far along the ray. */

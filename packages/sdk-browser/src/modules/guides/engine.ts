@@ -3,9 +3,10 @@
  * declarations a page makes, held in the base download —, what reads which guides a set holds,
  * whether it shows one and marks the engine's own (`guidesHeld`, `anyGuideShown`, `engineGuide`),
  * the guides module's word on a set (`guidesGate`) and the life its hooks switch
- * (`createGuidesLife`), and the types of the pass and the pick the frame and the world's raycast
- * name. The pass, its packer and the pick load behind the code families (`guideCode.ts`), the
- * transform control's body behind its own (`transform/`), and the page's face is `index.ts`
+ * (`createGuidesLife`), and the types of the pass the frame names. None of the pick's: its files
+ * read the world's raycast, which names them from the guides' family (`raycastGuides.ts`). The
+ * pass, its packer and the pick load behind the code families (`guideCode.ts`), the transform
+ * control's body behind its own (`transform/`), and the page's face is `index.ts`
  * (`check:module-borders`).
  */
 export {
@@ -20,6 +21,4 @@ export {
   type GuideShapeHandle,
 } from './guideSet.ts'
 export { createGuidesLife } from './guidesLife.ts'
-export type { GuidePicked } from './guidePick.ts'
-export type { PickView } from './guidePickView.ts'
 export type { GuideViewer, WebgpuGuidePass } from './guidePass.ts'
