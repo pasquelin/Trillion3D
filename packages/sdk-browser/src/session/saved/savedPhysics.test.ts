@@ -6,9 +6,9 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Object3D, type Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { light } from '../../../../sdk-core/src/world/light/light.ts'
-import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
-import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
-import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../../../../sdk-core/src/physics/layout.ts'
+import type { PhysicsOption } from '../../../../sdk-core/src/physics/index.ts'
+import { ObjectPhysics } from '../../../../sdk-core/src/physics/index.ts'
+import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../../../../sdk-core/src/physics/kit.fixture.ts'
 import { savedPhysics } from './physics.ts'
 
 const noModel = () => new Scene(() => Promise.reject(new Error('no model here')))

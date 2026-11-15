@@ -6,7 +6,7 @@ import { castAs } from './merged.ts'
 import { assignOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
-import { ObjectPhysics } from '../../../../../sdk-core/src/physics/objectPhysics.ts'
+import { ObjectPhysics } from '../../../../../sdk-core/src/physics/index.ts'
 
 /** The cell and root limits `cells.ts` sizes by. */
 const CELL_PLACEMENTS = 256,

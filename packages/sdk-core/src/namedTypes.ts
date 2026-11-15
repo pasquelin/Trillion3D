@@ -34,11 +34,7 @@ export type { PartitionStreamBounds } from './contracts/partitionGridRules.ts'
 export type { ResponsiveLevel } from './contracts/materialAbi.ts'
 export type { Simplification } from './contracts/compilerAbi.ts'
 export type { WorldStreaming } from './contracts/worldStreamingOptions.ts'
-export type {
-  CollisionChannel,
-  CollisionProfileName,
-  CollisionResponse,
-} from './physics/collisionChannels.ts'
+export type { CollisionChannel, CollisionProfileName, CollisionResponse } from './physics/index.ts'
 export type { LightMobility } from './scene/light/contracts.ts'
 export type { ReflectionCaptureShape } from './scene/reflectionCapture/contracts.ts'
 export type { ScreenProbeLevel } from './bounce/screenProbeLevels.ts'

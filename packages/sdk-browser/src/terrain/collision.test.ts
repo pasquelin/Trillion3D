@@ -3,20 +3,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import {
-  ADD_WORDS,
-  BODY_INDEX,
-  HEIGHT_FIELD_HOLE,
-  HEIGHT_FIELD_WRITTEN,
-  OP,
-  SHAPE,
-} from '../../../sdk-core/src/physics/layout.ts'
-import { fakePhysicsWorld } from '../physics/worker.fixture.ts'
-import type { PhysicsHeightField } from '../../../sdk-core/src/physics/options.ts'
-import type { PhysicsHost } from '../../../sdk-core/src/physics/objectPhysics.ts'
+import { ADD_WORDS, BODY_INDEX, HEIGHT_FIELD_WRITTEN, SHAPE, CommandWriter } from '../../../sdk-core/src/physics/kit.fixture.ts'
+import { HEIGHT_FIELD_HOLE, OP } from '../../../sdk-core/src/physics/engine.ts'
+import { fakePhysicsWorld } from '../physics/kit.fixture.ts'
+import type { PhysicsHeightField, PhysicsHost } from '../../../sdk-core/src/physics/index.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
-import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
-import { createSessionHost } from '../physics/session/sessionHost.ts'
+import { createSessionHost } from '../physics/session/kit.fixture.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { hills } from './terrain.fixture.ts'
 import type { TerrainOptions } from './terrain.ts'

@@ -1,5 +1,4 @@
-import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../physics/layout.ts'
-import { BODY_INSTANCE_DEFAULTS } from '../physics/bodyInstance.ts'
+import { ANGULAR_DAMPING, LINEAR_DAMPING, BODY_INSTANCE_DEFAULTS } from '../physics/llm.ts'
 import { CUSTOM_DEPTH_STENCIL_WRITE_MASKS } from '../contracts/customDepthAbi.ts'
 import { collisionProperty, shapeProperty } from './bodyCollisionSchema.ts'
 import { num, numberTuple } from './schemaParts.ts'

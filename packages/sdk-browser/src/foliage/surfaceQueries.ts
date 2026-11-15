@@ -6,7 +6,7 @@ import {
   transformAffinePointFrom,
   transformDirectionFrom,
 } from '../../../math/src/vector/transformFrom.ts'
-import type { Model } from '../physics/tiles/tilePlace.ts'
+import type { Model } from '../physics/tiles/engine.ts'
 import type { HeldSurface } from './modelSurface.ts'
 import { nearest, rayEnters, rayHit } from './surfaceTree.ts'
 import type { Meets } from './copyIndex.ts'

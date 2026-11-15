@@ -20,9 +20,8 @@ import type { ObjectMobility } from '../../contracts/objectAbi.ts'
 import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
 import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
-import type { ObjectPhysics } from '../../physics/objectPhysics.ts'
-import { groupBodyOf } from '../../physics/groupBody.ts'
-import type { PhysicsOption } from '../../physics/options.ts'
+import type { ObjectPhysics, PhysicsOption } from '../../physics/index.ts'
+import { groupBodyOf } from '../../physics/body/engine.ts'
 import {
   defineBacked,
   defineStore,

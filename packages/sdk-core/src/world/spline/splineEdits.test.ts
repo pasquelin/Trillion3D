@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SplineMesh } from './splineMesh.ts'
 import { listOf, near, road, roadTile } from './spline.fixture.ts'
-import { resolveShape } from '../../physics/shape.ts'
+import { resolveShape } from '../../physics/kit.fixture.ts'
 import type { Mesh } from '../object/mesh.ts'
 
 /** What each segment of `spline` holds now: its mesh, geometry version, position list and body. */

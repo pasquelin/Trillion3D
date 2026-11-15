@@ -11,7 +11,7 @@
  */
 import type { JsonSchemaProperty, ObjectFieldSchema } from './types.ts'
 import { OBJECT_DEFAULTS_SCHEMA } from './objectDefaultsSchema.ts'
-import { COLLISION_CHANNELS } from '../physics/collisionChannels.ts'
+import { COLLISION_CHANNELS } from '../physics/llm.ts'
 import { CHARACTER_ARM_DEFAULTS, type SpringArmSettings } from '../collision/springArmSettings.ts'
 import { SPRING_ARM_DEFAULTS } from '../collision/springArmDefaults.ts'
 

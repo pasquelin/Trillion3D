@@ -7,7 +7,7 @@ import {
   DEFAULT_GEOMETRY_POOL_BUDGET,
 } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import { DEFAULT_CACHED_BYTES } from '../../geometry/streaming/pageCache.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/options.ts'
+import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { tableBytes, tableExtent } from '../../lighting/bounce/atlas.ts'

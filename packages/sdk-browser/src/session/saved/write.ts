@@ -22,7 +22,7 @@ import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
 import { savedAside } from './modelAside.ts'
 import { isHelper, isInternal } from '../world/helperMark.ts'
-import { hasBody } from '../../physics/bodies/bodied.ts'
+import { hasBody } from '../../physics/bodies/engine.ts'
 import { savedPhysics } from './physics.ts'
 import {
   notSavable,

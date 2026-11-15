@@ -3,7 +3,7 @@ import { HALF_PI, TAU } from '../../../math/src/constants.ts'
 import { sum } from '../../../math/src/scalar/quantile.ts'
 import { wrap } from '../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
-import { GRAVITY_PRESETS } from '../physics/options.ts'
+import { GRAVITY_PRESETS } from '../physics/engine.ts'
 
 /**
  * The one wave model of the engine: a sum of trochoidal waves. Buoyancy reads it on the CPU (the
