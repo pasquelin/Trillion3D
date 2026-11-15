@@ -145,7 +145,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    var lit=surface.radiance;
    if(!surface.valid){lit=reflectionUncardedLight(face);}
    let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
-   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left));
+   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left,false));
    pendingMesh.entries[slot]=vec2u(entry.x,${REFLECTION_MESH_ANSWERED});
    return;
   }
