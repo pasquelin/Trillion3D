@@ -148,7 +148,8 @@ const drawnSize = [0, 0]
  * with (`../../render/cutPyramid.ts`). `views.active.scale.drawn`
  * reads back the scale drawn (`renderedSize`): `scale` where the targets hold its extent, else the
  * scale they were made at — an image of another size than the controller's, which it does not
- * measure; `steered`, an image the controller measures (`ScaleControl.drew`).
+ * measure; `steered`, an image the controller measures; the scale the targets in place were made
+ * at, which the default fraction's guard steps within (`ScaleControl.drew`).
  */
 export function drawFrameAt(rt: WebgpuPagesRuntime, scale: number, steered = false) {
   const { targetSize } = rt.gpu,
@@ -156,7 +157,11 @@ export function drawFrameAt(rt: WebgpuPagesRuntime, scale: number, steered = fal
   targetSize[0] = drawnSize[0]!
   targetSize[1] = drawnSize[1]!
   rt.vis.gpuHiz?.extent(targetSize[0], targetSize[1])
-  rt.views.active.scale.drew(drawn, displayApart(rt.gpu) && steered && drawn === scale)
+  rt.views.active.scale.drew(
+    drawn,
+    displayApart(rt.gpu) && steered && drawn === scale,
+    rt.gpu.allocatedScale,
+  )
 }
 
 /** The scale and steering the drawn view's next image takes (`drawFrameAt`): `bypass` where its temporal pass does not run (no pass, or

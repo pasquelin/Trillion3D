@@ -6,25 +6,28 @@ temporal antialiasing rebuilds the image.
 - Absent: the display's default fraction (`displayResolutionFraction`: 1 on a 720-tall drawing
   buffer, about 0.73 on 1920×1080, 0.5 on 3840×2160 and past it), as the reference's screen
   percentage with its dynamic resolution off: the image is the same whether the camera moves or
-  stands. It is held while the frames show 30 images a second. Below, a guard
-  (`scale/scaleGuard.ts`) lowers it by whole sixteenths of it — the fewest that bring the middle
-  of the newest GPU times under 30 a second's target (its interval less the work the device runs
-  beside the image, a tenth of headroom off), each brought to a rung by the power of the scale its
-  nine newest times go as —, as soon as that middle passes the target, before an image is lost,
-  and gives them back, in one step, four seconds after the cost left a tenth of it free; the floor
-  of `'auto'` is its least. A step begins its window again: the next judges the times since it
-  alone, five at least. 31.5 ms of image beside 6.9 ms of other work on a
-  120 Hz display took five refreshes, 24 a second: three sixteenths down draw it in four, 30 a
-  second, five images after the cost rose. While it holds the scale down, every image is timed and
-  the frames are begun 30 a second's interval apart at the least, as the aim begins them below —
-  never a faster fraction of it the pace's costs allow, which held the frames' submits and ran the
-  device back to back —; a step down begins the pace again at that interval, the costs of the
-  scale it left dropped. Each step restarts what is kept at the drawn size — the screen probes'
-  history: the indirect light gathers again from its first image, a few images of grain —; the
-  temporal antialiasing's history, kept at the display's size, reprojects through it. The panel's
-  budget is 30 a second's interval while the guard holds the scale down. It never acts where the
-  world's clock is its own (a fixed time step, a reference: the bench's deterministic mode), nor on
-  a scale the page names.
+  stands, moved by a guard (`scale/scaleGuard.ts`) the rate first. Its aim is the fewest whole
+  refreshes the image at half the display holds (the reference's own least; the fraction where it
+  is under it) — the middle of its newest GPU times brought there by the power of the scale they
+  go as, with the work the device runs beside the image, their sway and the script's lead behind
+  it —, 30 a second at the slowest; faster with a second sway free, slower at once. Its image is
+  the largest that holds that aim, in sixty-fourths of the fraction: whole sixteenths down as soon
+  as the middle passes the aim's target, before an image is lost; sixty-fourths up four seconds
+  after the cost left a sway of room under it, past the fraction too, up to the display's own size,
+  its render targets asked an eighth of the display at a time and stepped into once made. Under
+  half the display it goes only to hold 30 a second, the floor of `'auto'` its least. 27 ms at
+  the 0.54 of a 2840×2020 buffer beside 0.6 ms of other work took four refreshes of 120 Hz, 30 a
+  second: half the display draws 23.1 ms, three refreshes, so one sixteenth down shows 40 a
+  second, 1.3 ms of the slot left. A step begins its window again: the next judges the times
+  since it alone, five at least. While it holds the scale off the fraction every image is timed;
+  once it read its times the frames are begun its aim's interval apart at the least, as the aim
+  begins them below — never a faster fraction of it the pace's costs allow, which held the frames'
+  submits and ran the device back to back —; a step down begins the pace again at that interval,
+  the costs of the scale it left dropped. Each step restarts what is kept at the drawn size — the
+  screen probes' history: the indirect light gathers again from its first image, a few images of
+  grain —; the temporal antialiasing's history, kept at the display's size, reprojects through it.
+  The panel's budget is the aim's interval. It never acts where the world's clock is its own (a
+  fixed time step, a reference: the bench's deterministic mode), nor on a scale the page names.
 - `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
   frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
@@ -56,7 +59,7 @@ by name, and reads back what it wrote:
 
 | Resolution                                                                | Render scale                     | Drawn at                                                                 |
 | ------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the default fraction, whole sixteenths under it below 30 images a second |
+| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the largest image holding the rate half the display holds, around it     |
 | `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`)   | `'auto'`                         | the controller's floor to the default fraction                           |
 | `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo`                   | 1, 1/1.5, 1/1.7, 1/2, 1/3        | the mode's own share, fixed                                              |
 | `{ mode, dynamic: true }`                                                 | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1             |

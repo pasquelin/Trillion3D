@@ -14,8 +14,11 @@ export const HISTORY = 16,
 /** A memory cap (`createTargetCap`) holds the targets an eighth of the display below the refused
  *  ones. */
 const ALLOCATION_STEP = 8
-/** `scale` up to the next eighth of the display. */
-const rung = (scale: number) => Math.ceil(scale * ALLOCATION_STEP - 1e-9) / ALLOCATION_STEP
+/** `scale` up to the next eighth of the display: the steps a memory cap lowers the targets by
+ *  (`createTargetCap`), and those the default fraction's guard asks them at above its fraction
+ *  (`scaleGuard.ts` `ceiling`). */
+export const allocationOf = (scale: number) =>
+  Math.ceil(scale * ALLOCATION_STEP - 1e-9) / ALLOCATION_STEP
 
 /** Writes the display the page is on into `into`; true when it changed. Read at each frame:
  *  another size or pixel ratio (a window moved to another screen) resets what was measured on the
@@ -58,7 +61,7 @@ export function createTargetCap(max: number) {
      *  controller's scale must hold under too; NaN at the bounds' `min`, where none is below. */
     lower(min: number, view: string) {
       const below = at.made - 1 / ALLOCATION_STEP
-      if (below < rung(min) - 1e-9) return Number.NaN
+      if (below < allocationOf(min) - 1e-9) return Number.NaN
       at.cap = at.made = below
       at.view = view
       return below
