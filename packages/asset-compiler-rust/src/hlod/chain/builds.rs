@@ -102,8 +102,8 @@ pub(crate) struct Builder<'a> {
 /// finest level keeps — its layer's `meshBuild` (`HlodLayer::mesh_build`) —, kept as a primitive's
 /// is (`compiler/primitive/dag.rs`): the rules every solve keeps, the near-collapsed triangles
 /// dropped or not, the finest detail cut away (`dag::cut_finest`), the border a cut made of each
-/// source it merges kept on its own box (`pieces`, `dag::cut_border`). Its frames are kept as made
-/// (`InputRules::as_made`): an HLOD builder's mesh, or an object's own level 0, already built.
+/// source it merges kept on its own box where it spans enough of the mesh (`dag::cut_border`), its
+/// frames as made (`InputRules::as_made`): an HLOD builder's mesh, or an object's level 0, built.
 fn build(
     ((positions, carried, indices), pieces): ((Vec<f32>, Vec<Attribute>, Vec<u32>), &[u32]),
     (builder, dag, shaping): (&Builder, bool, &MeshShaping),
