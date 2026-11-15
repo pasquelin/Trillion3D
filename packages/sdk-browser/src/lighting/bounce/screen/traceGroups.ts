@@ -367,7 +367,8 @@ function integrateGroup(
   )
 }
 
-/** The temporal pass's group, which blends what the integration left. */
+/** The temporal pass's group, which blends what the integration left and carries its history by the mover's level, this turn's records
+ *  less the last's. */
 function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, turn, common, surface } = g
   const integrated = { integrated: r.integrated }
@@ -390,7 +391,12 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
-      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
+      ...buffers({
+        youngTiles: r.young,
+        youngMarks: r.youngMarks,
+        levels: r.levels[turn],
+        levelsLast: r.levels[last],
+      }),
       ...(features.shortRangeGi && {
         giNew: r.shortRangeGi,
         giHistory: r.shortRangeGiHistory[last],
