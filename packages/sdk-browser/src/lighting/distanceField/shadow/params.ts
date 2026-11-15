@@ -1,3 +1,4 @@
+import { writeSplitDouble } from '../../../../../math/src/float/splitDouble.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { largestAxisScale } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
@@ -113,9 +114,9 @@ const STRIDE_WORDS = DFSH_PARAMS_STRIDE / 4
  * Writes the uniform of sun number `index` of the frame (`DFSH_PARAMS`) into `floats` and `words`,
  * two views of the same buffer, at its stride: everything the passes of its lists read of the
  * settings, the eye, the scene and the sun's direction. `bounds` are the volume's (`boxBounds`).
- * Every word is written here, where it is worked out or read, the radius the cones are widened by
- * `DFSH_MAX_CONE_RADIUS` times the longest axis of the shadow space's matrix (`largestAxisScale`, a
- * number back).
+ * Every word is written here, where it is worked out or read, the eye split into two floats by the
+ * shared rule (`writeSplitDouble`) and the radius the cones are widened by `DFSH_MAX_CONE_RADIUS`
+ * times the longest axis of the shadow space's matrix (`largestAxisScale`, a number back).
  */
 export function writeDfshParams(
   floats: Float32Array,
@@ -134,13 +135,9 @@ export function writeDfshParams(
   const at = DFSH_PARAMS.at
   putToShadow(floats, base + at.toShadow, bounds, toLight, eye, settings)
   floats.set(bounds.planes, base + at.planes)
-  // The eye in centimetres as two floats, round-to-nearest then what it left (`writeSplitDouble`'s rule).
-  for (let k = 0; k < 3; k++) {
-    const value = eye[k]! * CM
-    const high = Math.fround(value)
-    floats[base + at.eyeHigh + k] = high
-    floats[base + at.eyeLow + k] = value - high
-  }
+  // The eye in centimetres as two floats, round-to-nearest then what it left.
+  for (let k = 0; k < 3; k++)
+    writeSplitDouble(floats, base + at.eyeHigh + k, base + at.eyeLow + k, eye[k]! * CM)
   const light = base + at.light
   for (let k = 0; k < 3; k++) floats[light + k] = toLight[k]
   floats[light + 3] = 0
