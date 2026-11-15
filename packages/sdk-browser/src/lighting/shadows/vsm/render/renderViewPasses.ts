@@ -13,6 +13,7 @@
  * pass however many there are.
  */
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
+import { sortStable } from '../../../../../../math/src/sequence/stableSort.ts'
 import { groupWidth } from '../../../../gpu/dispatch/grid.ts'
 import { VSM_RECORD_MAP_COUNT } from '../constants.ts'
 import { vsmLightMaps, vsmLightMips, type VsmViewLight } from '../mapViews.ts'
@@ -48,9 +49,12 @@ export interface VsmViewPasses {
 }
 
 /** The passes' records and the result handed out, rewritten in place by each frame, and the lights
- *  in the order of their ids. */
+ *  in the order of their ids from the first entry, written by index and never shortened — a list
+ *  emptied by `length = 0` gives its store back —, sorted through `sorting` (`sortStable`: the
+ *  built-in sort makes its work arrays at each call). */
 const result: VsmViewPasses = { list: [], maps: 0, mostMaps: 0, mostMips: 0 }
 const byId: VsmViewLight[] = frameRecord([])
+const sorting: VsmViewLight[] = frameRecord([])
 const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstId!
 
 /**
@@ -74,15 +78,15 @@ export function vsmViewPasses(
   result.maps = result.mostMaps = result.mostMips = 0
   // Lights set up have their ids; the lights of the bound, before any map is set up, have none and
   // follow one another.
-  byId.length = 0
   let ordered = true
   for (let k = 0; k < count; k++) {
     const light = lights[k]!
-    byId.push(light)
+    byId[k] = light
     ordered &&= light.firstId !== undefined
   }
-  if (ordered) byId.sort(firstIdOrder)
-  for (const light of byId) {
+  if (ordered) sortStable(byId, count, firstIdOrder, sorting)
+  for (let k = 0; k < count; k++) {
+    const light = byId[k]!
     const maps = vsmLightMaps(light),
       first = light.firstId ?? end
     if (!pass || (pass.maps > 0 && first + maps - pass.first > limit)) {
