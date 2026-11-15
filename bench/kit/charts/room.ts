@@ -40,17 +40,21 @@ interface KeptOut {
   bloom?: boolean
 }
 
-/** Keeps the passes `kept` names out of `world`, through its own settings: the whole world, whose
- *  family setters take a partial its getters' types, which a `Pick` keeps alone, do not. */
+/** Keeps the passes `kept` names `true` out of `world`, and gives those it names `false` back to the
+ *  world's quality preset (a setting written `null`), through its own settings: the whole world,
+ *  whose family setters take a partial its getters' types, which a `Pick` keeps alone, do not. A
+ *  pass `kept` leaves out is not touched. */
 export function keepOut(
   world: ChartWorld,
   { indirect, reflections, occlusion, temporal, bloom }: KeptOut,
 ) {
-  if (indirect) world.indirectLight = { screenProbes: 'off' }
-  if (reflections) world.reflections = { reflectionQuality: 'off' }
-  if (occlusion) world.ambientOcclusion = { ambientOcclusion: false }
-  if (temporal) world.temporalAntialiasing = 'off'
-  if (bloom) world.bloom = { bloomQuality: 'off' }
+  if (indirect !== undefined) world.indirectLight = { screenProbes: indirect ? 'off' : null }
+  if (reflections !== undefined)
+    world.reflections = { reflectionQuality: reflections ? 'off' : null }
+  if (occlusion !== undefined)
+    world.ambientOcclusion = { ambientOcclusion: occlusion ? false : null }
+  if (temporal !== undefined) world.temporalAntialiasing = temporal ? 'off' : null
+  if (bloom !== undefined) world.bloom = { bloomQuality: bloom ? 'off' : null }
 }
 
 /** What a node is kept from, each a switch of its own: casting its shadow, its contact shadow,
