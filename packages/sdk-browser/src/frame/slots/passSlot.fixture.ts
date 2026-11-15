@@ -65,16 +65,17 @@ export const servedOcclusion = (code: () => Promise<{ passSlot: PassSlotCode }>,
   servedFamily('ambientOcclusion', code, refusals)
 
 /** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its
- *  shadows: the commands its device recorded whose label holds `label`, the images it composed and
+ *  shadows, `context` over its own (a row's scene objects, a world's word on its module): its
+ *  runtime, the commands its device recorded whose label holds `label`, the images it composed and
  *  rastered, and the compiles its frames wait for on its own handle of the device (`rt.gpu.device`,
  *  made at its preparation). */
-export function litSession() {
+export function litSession(context: Partial<EngineContext> = {}) {
   installGpuGlobals()
   const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
   const sceneLights = createSceneLightStore()
   sceneLights.add(SUN)
   const fixture = quadScene()
-  const context = {
+  const made = {
     textureCaches: createTextureCaches(createPageCache()),
     maxResidentPages: 2,
     viewport: [32, 32],
@@ -82,12 +83,14 @@ export function litSession() {
     gpuDevice: gpu.device,
     sceneLights,
     bounce: false,
+    ...context,
   } as EngineContext
-  const rt = createWebgpuPagesRuntime(context)
-  const backend = webgpuPagesEngine(context, rt)
+  const rt = createWebgpuPagesRuntime(made)
+  const backend = webgpuPagesEngine(made, rt)
   const passes = (label: string) =>
     gpu.commands.filter((command) => command.includes(label)).length
   return {
+    rt,
     backend,
     passes,
     /** The images composed: one an image drawn (`Trillion3D HDR composition`). */
