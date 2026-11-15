@@ -48,8 +48,15 @@ export interface ChartBox {
   readonly half: Vec3
 }
 
-/** What a chart's `dress` hands back: what a page and a proof both need to replay it. */
+/** What a chart's `dress` hands back: the listener of its controls. */
 export interface Dressed {
+  /** Told the controls' values, and the key that changed (none at the start: every value). */
+  onChange(values: Readonly<Record<string, Value>>, key?: string): void
+}
+
+/** What a ghost chart's `dress` hands back beside it: what a page and a proof both need to replay
+ *  its motions. */
+export interface GhostDressed extends Dressed {
   /** The motions, by the name the `motion` control gives; all end on one pose. */
   readonly motions: Readonly<Record<string, ChartMotion>>
   /** The camera's vertical field, in degrees, `place` sets. */
@@ -63,14 +70,15 @@ export interface Dressed {
   /** The boxes whose image a motion moves at `pose` — the mover's first, then what it lights or
    *  shades, a foreground a moving camera sweeps: the wake is the screen they swept and left. */
   boxes(pose: ChartPose): readonly ChartBox[]
-  /** Told the controls' values, and the key that changed (none at the start: every value). */
-  onChange(values: Readonly<Record<string, Value>>, key?: string): void
 }
+
+/** Whether `dressed` is a ghost chart's: it walks motions. */
+export const isGhost = (dressed: Dressed): dressed is GhostDressed => 'motions' in dressed
 
 /** A chart, as the site's Debug section lists it. Its words are English; the site translates
  *  `title`, `shows`, `right` and each control's key. `shows` and `right` reach the reader in a
  *  narrow banner over the image: two short sentences each at most, plain words, no parenthesis. */
-export interface Chart {
+export interface Chart<D extends Dressed = Dressed> {
   /** Kebab case, stable: the page's address and the key of its words. Its module is `<id>.ts`. */
   readonly id: string
   readonly title: string
@@ -80,10 +88,12 @@ export interface Chart {
   readonly right: string
   /** The repository path of the engine proof that holds it. */
   readonly proof: string
+  /** The lot that owes the proof while its file is not yet on disk; gone once it is. */
+  readonly owed?: string
   /** Its settings panel (`../controls.ts`). */
   readonly controls?: Readonly<Record<string, ControlSpec>>
   /** Whether the stats panel opens with the page. */
   readonly stats?: boolean
   /** Builds the chart's content in `world` with the families of `engine`. */
-  dress(world: ChartWorld, engine: ChartEngine): Dressed
+  dress(world: ChartWorld, engine: ChartEngine): D
 }

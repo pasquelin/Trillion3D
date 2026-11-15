@@ -1,6 +1,6 @@
 /**
  * The room a ghost chart stands in (#1598): nothing in it carries a hue and nothing in it moves, so
- * the mover's signature (`Dressed.signature`) found where the mover no longer is can only be a
+ * the mover's signature (`GhostDressed.signature`) found where the mover no longer is can only be a
  * trail. A grey floor whose top is at 0, a grey wall at its back, a white sun casting shadows from
  * the upper left, a white sky light, a neutral background, no sky drawn, a fixed exposure: an
  * automatic one would keep a history of its own.
