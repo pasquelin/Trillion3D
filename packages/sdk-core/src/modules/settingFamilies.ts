@@ -1,0 +1,16 @@
+import type { FamilyName } from '../runtime/settingFamilies.ts'
+import type { EngineModuleName } from './table.ts'
+
+/**
+ * THE SETTINGS FAMILIES THAT ACT THROUGH ONE MODULE ALONE (`SETTING_FAMILIES`), each with that
+ * module: while it is off, nothing the family holds changes an image or a frame, so an editor may
+ * hide it. The sky's quality settings (`skyQuality`) are read by the sky's passes alone — its air,
+ * light, fog and clouds —, and their switches read at a session's opening choose only how the
+ * clouds' shadows reach the see-through surfaces. The volumetric fog's family is no module's: a
+ * session reads it at its opening (`localFogVolumeSupport`) and the local fog volumes, objects of
+ * the scene, read it whatever the sky says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`,
+ * `module`), never by a page: the CDN bundle holds none of it.
+ */
+export const MODULE_SETTING_FAMILIES = {
+  skyQuality: 'sky',
+} as const satisfies Partial<Record<FamilyName, EngineModuleName>>
