@@ -430,8 +430,14 @@ function tileGrowth(held: TileBuffers | undefined, tiles: number) {
   )
 }
 
+/** Whether the images `held` serve a mask of `width` × `height`, `layers` of a suns' array: else they are made again
+ *  (`scratchOf`). */
+const scratchFits = (held: Scratch, width: number, height: number, layers: number) =>
+  held.width === width && held.height === height && held.layers === layers
+
 /** Bytes the two images of `kind` ask beyond those `state` holds to filter a mask of `width` × `height`, `layers` of a
- *  suns' array (`scratchOf`): all of them where it holds none, the difference where it holds them at another size. */
+ *  suns' array (`scratchOf`): all of them where it holds none, the difference where it holds them at another size or
+ *  over other layers (the suns going from one to three). */
 function scratchGrowth(
   state: DenoiseState | undefined,
   kind: DenoiseKind,
@@ -441,9 +447,9 @@ function scratchGrowth(
 ) {
   const held = state?.scratch.get(kind)
   if (!held) return scratchBytes(kind, width, height, layers)
-  if (held.width === width && held.height === height) return 0
+  if (scratchFits(held, width, height, layers)) return 0
   return (
-    scratchBytes(kind, width, height, held.layers) -
+    scratchBytes(kind, width, height, layers) -
     scratchBytes(kind, held.width, held.height, held.layers)
   )
 }
@@ -537,7 +543,7 @@ function scratchOf(
   layers: number,
 ) {
   const held = state.scratch.get(kind)
-  if (held && held.width === width && held.height === height && held.layers === layers) return held
+  if (held && scratchFits(held, width, height, layers)) return held
   if (held) for (const texture of held.textures) retire(device, texture)
   const one = (name: 'a' | 'b') =>
     device.createTexture(scratchDescriptor(kind, width, height, layers, name))
