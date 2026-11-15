@@ -121,6 +121,7 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
           const moving: ChartBox = { centre: mover, half: BLOCK }
           return [moving, mirrored(moving, blur), standing, mirrored(standing, blur)]
         },
+        capture: engine.capture,
       })
     },
   }

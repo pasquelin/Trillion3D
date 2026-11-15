@@ -92,6 +92,7 @@ export const temporalResolve: Chart<GhostDressed> = {
         { centre: pose.mover, half: BAR },
         { centre: PILLAR_AT, half: PILLAR },
       ],
+      capture: engine.capture,
     })
   },
 }

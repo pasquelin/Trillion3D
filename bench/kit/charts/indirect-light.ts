@@ -88,6 +88,7 @@ export const indirectLight: Chart<GhostDressed> = {
         },
         { centre: PILLAR_AT, half: PILLAR },
       ],
+      capture: engine.capture,
     })
   },
 }
