@@ -1,15 +1,18 @@
 // What every ghost proof asserts of its chart (#1598), its page's numbers printed first as one JSON
 // line, every failure listed at once. Its plan: every motion at 12 and at 120 images a second (the
 // reached), slow, normal and very fast — under a pixel an image to past the mover's width —, and at
-// 30 at the normal speed. At rest, for each motion, cadence and speed: the moved world's image
-// the fresh world's past the floor nowhere — wake, mover, rim, room —, and no pixel of the wake past
-// the room's signature once the pass's own forgetting images have passed. In motion: no pixel the
-// mover left past the images the pass needs to forget it carries more of its signature than the
-// room does anywhere — where the pass states that number (`ghostPasses.ts`); else printed alone,
-// not asserted. The chart is sound: its mover's signature shows where it rests against an image of
-// it at its start, above all the room differs by (`signatureShown`); its
-// motion sweeps a wake, every world holds. No picture reaches the disk unless asked: on failure, the
-// worst image, its reference and their difference eight times over; the contact sheets of the cases
+// 30 at the normal speed. Each moved world is played beside its twin, the same chart walking the
+// same motion on the same sequences, its mover's mark hidden till the stop (`ghostPlay.ts`), the
+// temporal sequences running as a page's run them. In motion, at its instants, and after the stop,
+// each image till both hold: no pixel the mover left carries more of its signature over the twin's
+// than the pass may still hold at that age (`ghostPasses.ts`: none, past the motion blur's streak,
+// for a pass that drops it; what a history never cut keeps, for one that states no drop). From the
+// pass's forgetting images after the stop on: every pixel, every channel, the twin's, to the two
+// histories' residue under one display step each — to the bit for a pass that keeps no history.
+// The two worlds draw each image from the same sequences, or the proof fails where they part. The
+// chart is sound: its mark shows where it rests (`signatureShown`); its motion sweeps a wake; every
+// world holds. No picture reaches the disk unless asked: on failure, the worst image, its twin's
+// and their difference eight times over; the contact sheets of the cases
 // `TRILLION3D_GHOST_SHEETS` names (`sheetFiles.ts`), and the run's last line their count and bytes —
 // both in `.mesure/out/ghost/<id>/<regime>/`.
 import test from 'node:test'
@@ -27,18 +30,17 @@ import { sheetFiles } from './sheetFiles.ts'
 /** The regimes a ghost proof plays its chart in (`Regime`), each a test of its own.
  *
  *  `plain`: a small canvas, 320 × 180, which the engine draws at scale 1 — no upscale —, each
- *  cadence — the owner's 12 and 30, 120 the reached — at its speeds. With three motions, 47 small
- *  worlds: 21 moved, a fresh one a cadence, a still one a cadence and speed (7, each region's
- *  floor), the mover at its start once (the chart's soundness), 15 references of instants in
- *  motion (`ghostPage.ts`); about 6 minutes.
+ *  cadence — the owner's 12 and 30, 120 the reached — at its speeds. With three motions, 21 moved
+ *  worlds and their 21 twins, drawn image for image, two fresh worlds at rest (the chart's
+ *  soundness), a mirror's reference at rest; by estimate 8 to 12 minutes, not measured.
  *
  *  `page`: the Debug page's own display, 3132 × 2108 device pixels (1566 × 1054 at a density of
  *  2), which the engine draws at its default fraction for that display, about half a side, the
  *  temporal chain upscaling to the display; its render scale steps down a tenth at the motion's
  *  middle and back at its stop, as the page's automatic resolution moves while the mover does; at
- *  60 images a second, slow — the owner's setting where he saw the trail — and very fast. 22
- *  worlds of 6.6 million pixels: 6 moved, a fresh one, 2 still, the start, 12 references; by
- *  estimate 10 to 25 minutes, not measured. */
+ *  60 images a second, slow — the owner's setting where he saw the trail — and very fast. 6 moved
+ *  worlds and their twins, two fresh, a mirror's reference, of 6.6 million pixels; by estimate 10
+ *  to 30 minutes, not measured. */
 const REGIMES: readonly Regime[] = [
   {
     name: 'plain',
@@ -65,36 +67,29 @@ const WITHIN_MS = 3_600_000
 /** Every failure of `read`, in words. */
 function failuresOf(read: GhostReading) {
   const failures: string[] = []
-  const { signature, moving, black } = read
+  const { signature, black } = read
   for (const [place, pixels] of Object.entries(black ?? {}))
     if (pixels > 0)
       failures.push(
         `at rest, ${pixels} pixels of the mirror's ${place} black where the reference is not`,
       )
-  if (!signature || signature.carried === 0)
-    failures.push(
-      `the mover's signature shows nowhere above the room: ${JSON.stringify(signature)}`,
-    )
+  if (signature.carried === 0) failures.push("the mover's mark shows nowhere where it rests")
   for (const played of read.cases) {
     const name = `${played.motion} ${played.speed} at ${played.cadence}/s`
-    const { rest } = played
+    if (played.parted)
+      failures.push(`${name}: the moved world and its twin parted at ${played.parted}`)
     if (!played.startHeld || !played.holds) failures.push(`${name}: the view never held`)
     if (played.wakePixels === 0) failures.push(`${name}: the motion swept no wake`)
-    const apart = Object.entries(rest.differing).filter(([, pixels]) => pixels > 0)
-    if (apart.length)
+    for (const { at, left, over } of [...played.moving, ...played.after])
+      for (const [age, pixels] of Object.entries(over))
+        failures.push(
+          `${name}, at ${at}: ${pixels} of the ${left} pixels left carry the mover ${age} images after it left`,
+        )
+    const { apart, restLevels, forget } = played
+    if (apart)
       failures.push(
-        `${name}, at rest: apart from the fresh world ${JSON.stringify(rest.differing)}`,
+        `${name}, ${apart.image} images after the stop (forgotten in ${forget}): apart from the twin past ${restLevels} levels ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
       )
-    if (rest.atForget !== 0)
-      failures.push(
-        `${name}: ${rest.atForget} wake pixels past the room's signature ${rest.forget} images after the stop (clear after ${rest.trail})`,
-      )
-    for (const instant of played.moving)
-      for (const [age, band] of Object.entries(instant.bands))
-        if (moving !== null && Number(age) >= moving && band.over > 0)
-          failures.push(
-            `${name}, at ${instant.at.toFixed(3)} s: ${band.over} of the ${band.pixels} pixels left ${age} images before carry the mover past the room's ${instant.floor.max.toFixed(1)}`,
-          )
   }
   return failures
 }
@@ -103,7 +98,7 @@ function failuresOf(read: GhostReading) {
 const picturesOf = (id: string, regime: Regime) =>
   join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, regime.name)
 
-/** The worst image, its reference and their difference as PNGs (`picturesOf`). */
+/** The worst image, its twin's and their difference as PNGs (`picturesOf`). */
 function writeWorst(read: GhostReading) {
   const { worst, regime, id } = read
   const { size } = regime
@@ -112,12 +107,12 @@ function writeWorst(read: GhostReading) {
   mkdirSync(dir, { recursive: true })
   const images = {
     live: worst.live,
-    reference: worst.reference,
-    difference: differenceImage(worst.live, worst.reference),
+    twin: worst.twin,
+    difference: differenceImage(worst.live, worst.twin),
   }
   for (const [kind, image] of Object.entries(images))
     writeFileSync(join(dir, `${kind}.png`), encodePng(size.width, size.height, image, true))
-  console.log(`the worst image, ${worst.where}, and its reference are in ${dir}`)
+  console.log(`the worst image, ${worst.where}, and its twin's are in ${dir}`)
 }
 
 /** The ghost proof of the chart `id`, as `title`, in each regime (`REGIMES`) or the one asked. */

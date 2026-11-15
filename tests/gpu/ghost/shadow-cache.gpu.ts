@@ -1,13 +1,14 @@
 // The shadow cache leaves no trail (#1598), on its chart (`bench/kit/charts/shadow-cache.ts`): a
 // self-lit white block glides and stops above a white mat under the sun and a lamp overhead, both
-// casting shadows — the clipmap's cache and a local light's —, the temporal resolve off. At rest the
-// moved world draws the fresh world's image, and the mat its shadows left reads no darkness past the
-// room's from the first image after the stop; in motion, no pixel a shadow left one image before or
-// more is darker than the room anywhere — the old box's pages are staled the image the block moves
-// (`ghostPasses.ts`; `ghostProof.ts` asserts, `ghostPage.ts` reads; 43 small worlds, by estimate 15
-// to 25 minutes). The lamp proof (`tests/gpu/vsm/animated-caster-trails.gpu.ts`) stays as it is.
+// casting shadows — the clipmap's cache and a local light's —, the temporal resolve off; beside it
+// its twin, whose block casts no shadow till the stop, on the same sequences (`ghostPlay.ts`). The
+// maps keep pages, no image: a moved placement's old and new boxes are staled and drawn again the
+// image it moves (`ghostPasses.ts`), so no pixel a shadow left is darker than the twin's, and after
+// the stop the image is the twin's to the bit (`ghostProof.ts` asserts). The lamp proof
+// (`tests/gpu/vsm/animated-caster-trails.gpu.ts`) stays as it is.
 //
-//   node bench/dawn/proofs.ts tests/gpu/ghost/shadow-cache.gpu.ts
+//   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/shadow-cache.gpu.ts
+//   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/shadow-cache.gpu.ts
 //
 // Mutant, red on the wake: a placement that moved no longer stales the pages of its old box, its
 // shadow kept where it was —

@@ -197,31 +197,38 @@ reader would think it does. `charts.test.ts` holds the index: ids, words, import
 
 A ghost chart (`ghost.ts`) looks for a trail — what a pass that keeps a history of the image leaves
 of what moved. Its mover carries a signature the pass would smear and noise would not (a hue, or
-darkness) in a neutral room (`room.ts`). Three motions, each a pure function of time ending on one
-pose: the mover goes and stops, the camera strafes past a pillar and stops, both. Their speed runs
-from under a pixel an image to past the mover's width; a ceiling on the images a second only lowers
-the rate. Its world keeps out every pass but the one under test (`keepOut`, `keepFrom`), and its
-header says which and why that hides no interaction it judges; the passes' meeting has a chart of
-its own. Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays each
+darkness) in a neutral room (`room.ts`), and a mark that shows or hides it alone (`Isolation.mark`:
+its colour made a grey, or its shadow not cast). Three motions, each a pure function of time ending
+on one pose: the mover goes and stops, the camera strafes past a pillar and stops, both. Their speed
+runs from under a pixel an image to past the mover's width; a ceiling on the images a second only
+lowers the rate. Its world keeps out every history but the one under test (`keepOut`, `keepFrom`),
+and the bloom where its mark is a colour; its header says which and why that hides no interaction
+it judges, and `charts.test.ts` holds it (`Isolation`: one history runs, the mover carries its mark
+into it). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays each
 motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the world's
-fixed time step, and makes two checks:
+fixed time step, its temporal sequences running as a page's run them. Each moved world is drawn
+image for image beside its twin — the same chart, the same motion, its mark hidden till the stop's
+image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the image's
+number, the noise clock, the jitter's rank, the history's images), else the proof fails where they
+part. What differs between the two is what the past holds of the mark:
 
-- **At rest.** The moved world, held, against a fresh world set at the final pose from its first
-  frame, past what two fresh worlds differ by (a second drawn on past its hold for the moved one's
-  images): no pixel apart, by region — the wake the motion swept and left (`wake.ts`, known from the
-  motion), the mover, the room. Image after image from the stop, the wake's pixels carrying the
-  signature past the room's: none once the pass's own forgetting images have passed.
-- **In motion.** At instants of the motion, the live image against the engine's reference mode at
-  that pose (64 samples, no history of the image): in the pixels the mover left 1, 2, 4 and 8 images
-  before, none carrying the signature past the room's, past the images the pass needs.
+- **Left pixels.** In motion, at its instants, and after the stop, each image till both hold: a
+  pixel the mover left (`wake.ts`, known from the motion) carries no more of the signature over the
+  twin's than the pass may still hold at its age (`ghostPasses.ts`) — none for a pass that drops it,
+  past the motion blur's streak; what a history never cut keeps, for one that states no drop.
+- **At rest.** From the pass's forgetting images after the stop on, every pixel, every channel, is
+  the twin's to the residue two histories that followed a change keep, under one display step each
+  (`imagesToForget`) — to the bit for a pass that keeps no history; the count by region and the box.
 
-The two numbers of forgetting are the pass's own, read from its code and cited (`ghostPasses.ts`);
-a pass that states none in motion has its in-motion reading printed, not asserted. The proof prints
-one JSON line of its numbers, and writes the worst image, its reference and their difference only
-when it fails (`.mesure/out/ghost/<id>/`). Each proof names one mutant of its pass that turns it red.
+Every bound is the engine's, read where it is defined (`ghostPasses.ts`): the forgetting images, the
+history's kept share, the resolve's reach past an edge (`taaReachPixels`), the motion blur's streak.
+The proof prints one JSON line of its numbers, and writes the worst image, its twin's and their
+difference only when it fails (`.mesure/out/ghost/<id>/`). Each proof names one mutant of its pass
+that turns it red.
 
-To add a ghost chart: its module and its line in the index; its proof file calling `proveChart`;
-its pass's forgetting in `ghostPasses.ts`, each number cited. A chart a browser must judge — a beat
+To add a ghost chart: its module and its line in the index, its isolation and mark; its proof file
+calling `proveChart`; a history not yet in `ghostPasses.ts` gets its law there, read from the
+engine. A chart a browser must judge — a beat
 exists only on a display — names the checker of a play of its page in Chrome
 (`bench/runner/charts/<name>Check.ts`, `node bench/runner/sitePlay/sitePlay.ts --chart <id>`, its
 settings given by `set:<key>=<value>` paths); a proof another lot writes is named with that lot
