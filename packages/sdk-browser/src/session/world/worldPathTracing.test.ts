@@ -1,4 +1,4 @@
-// The path tracer is a live setting of the world, as Unreal's Path Tracing view mode: a member of its image settings and a writer of
+// The path tracer is a live setting of the world, a render mode of the view: a member of its image settings and a writer of
 // the session, typed and documented as every family's are, switched in the open session in place, no session made again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -48,7 +48,7 @@ test('every family the world carries is a documented member of its interface, th
     .filter(([name, { world }]) => world && !typed[world].get(memberOf(name)))
     .map(([name, { world }]) => `${world} ${memberOf(name)}`)
   assert.deepEqual(missing, [])
-  assert.match(typed.image.get('pathTracing')!, /Path Tracing view mode/)
+  assert.match(typed.image.get('pathTracing')!, /a render mode of the view/)
 })
 
 test("every family a session writes has a documented writer, the path tracer's among them", () => {
