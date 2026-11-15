@@ -4,7 +4,7 @@
  * animation clips the file plays, every number written out, so the runtime builds its skeletons
  * and clips without reading the scene's binary.
  */
-import type { ClipEvent, Track, TrackKind } from '../../world/animation/clip.ts'
+import type { ClipEvent, Track, TrackKind } from '../../world/animation/engine.ts'
 
 /** A skin: the nodes that are its joints, the root of its skeleton, and each joint's inverse bind
  *  matrix, sixteen numbers column-major, `null` for identities. */

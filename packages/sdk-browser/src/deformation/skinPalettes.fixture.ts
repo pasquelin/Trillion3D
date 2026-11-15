@@ -1,4 +1,4 @@
-import { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton } from '../../../sdk-core/src/world/animation/engine.ts'
 
 /** `skeleton`'s palette writes, counted; the skeleton writes through the prototype. */
 export function counted(skeleton: Skeleton) {

@@ -1,6 +1,5 @@
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
-import type { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS, type Skeleton } from '../../../sdk-core/src/world/animation/engine.ts'
 import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import { heldInverse, wavesChanged, writeWaves } from './waveFrame.ts'

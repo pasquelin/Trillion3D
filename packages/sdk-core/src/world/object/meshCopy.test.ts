@@ -10,7 +10,7 @@ import { Group } from './object3d.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { Material } from '../material/material.ts'
 import { countingLink } from './sceneLink.fixture.ts'
-import { Skeleton } from '../animation/skeleton.ts'
+import { Skeleton } from '../animation/engine.ts'
 import { WaterSurface } from '../../fluids/waterSurface.ts'
 
 test('mesh copies own morph state and material lists while sharing geometry, bones and waves', () => {

@@ -2,8 +2,8 @@ import {
   paletteReach,
   paletteStretch,
   PALETTE_FLOATS,
-} from '../../../sdk-core/src/world/animation/skeleton.ts'
-import type { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
+  type Skeleton,
+} from '../../../sdk-core/src/world/animation/engine.ts'
 import { keepNumbers } from '../../../math/src/vector/vector.ts'
 import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
 import { compactList, type Renumbering } from '../placement/ranks/rankMap.ts'

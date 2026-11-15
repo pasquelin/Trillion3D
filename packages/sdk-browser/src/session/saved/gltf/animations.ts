@@ -18,12 +18,12 @@
  */
 import {
   isWindow,
+  sample,
   trackWidth,
   type Clip,
   type ClipEvent,
   type Track,
-} from '../../../../../sdk-core/src/world/animation/clip.ts'
-import { sample } from '../../../../../sdk-core/src/world/animation/sample.ts'
+} from '../../../../../sdk-core/src/world/animation/engine.ts'
 import {
   CHANNEL_INTERPOLATIONS,
   type TableChannel,

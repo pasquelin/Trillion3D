@@ -29,11 +29,15 @@ export { light, Light, type LightParameters } from '../../sdk-core/src/world/lig
 export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
 export * from '../../sdk-core/src/world/effect/index.ts'
 export * from '../../sdk-core/src/world/camera/index.ts'
+// The animation module's public face — the clips, mixers, skeleton and banks' clock, the graph's,
+// the sequencer's and the cine camera's types —, and the page's `animation` beside it.
+export * from '../../sdk-core/src/world/animation/index.ts'
+export type * from '../../sdk-core/src/world/animation/graph/index.ts'
+export type * from '../../sdk-core/src/world/sequence/index.ts'
+export type * from '../../sdk-core/src/world/camera/cine/index.ts'
 export * from './api/animationExports.ts'
 // The page's `camera`, the cine camera's with it, over the core's exported above.
 export { camera } from './api/cinematicsFamily.ts'
-export { Skeleton } from '../../sdk-core/src/world/animation/skeleton.ts'
-export type { WindOptions } from '../../sdk-core/src/world/animation/wind.ts'
 export * from '../../sdk-core/src/world/constants/index.ts'
 export * from './materials/live/index.ts'
 export * from './api/loaderFamily.ts'
@@ -170,7 +174,8 @@ export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
 export type { PageHome, PageHomes, PageUnit, PageUnitsOf } from './geometry/pages/pool/homes.ts'
 export type { GrownPages } from './geometry/pages/pool/resize.ts'
 export type { RootSlots } from './geometry/pages/pool/placement.ts'
-// The animation banks a track names (`Mesh.bank`), their clock and the run-time options' rules.
+// The animation banks a track names (`Mesh.bank`) and the run-time options' rules; their clock is
+// the animation's (above).
 export type {
   AnimationBanks,
   BankBake,
@@ -178,7 +183,6 @@ export type {
   BankTrack,
   DecodedBanks,
 } from '../../sdk-core/src/scene/core/animationBanks.ts'
-export type { BankClock } from '../../sdk-core/src/world/animation/bankClock.ts'
 export type {
   RulesByField,
   SettingOptions,

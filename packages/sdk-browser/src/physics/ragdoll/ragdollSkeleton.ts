@@ -13,7 +13,7 @@
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import type { Skeleton } from '../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'

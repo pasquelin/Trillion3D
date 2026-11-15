@@ -1,4 +1,4 @@
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import { f32Up } from '../../../math/src/float/bits.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
 

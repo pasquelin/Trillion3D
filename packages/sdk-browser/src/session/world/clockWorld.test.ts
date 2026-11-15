@@ -4,7 +4,7 @@
 // world ticks the same clock.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { animation } from '../../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'

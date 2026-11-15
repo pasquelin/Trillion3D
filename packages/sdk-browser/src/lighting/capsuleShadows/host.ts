@@ -7,7 +7,7 @@ import {
   type CapsuleShadowSettings,
 } from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
 import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import type { Skeleton } from '../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { objectHoldsSwitches, switchesOfObject } from '../../geometry/rows/page/offsetRow.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'

@@ -4,7 +4,7 @@
 // lie — one older than it — bounds nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import { posedBallBox, posedSkinBox } from './posedBox.ts'
 
 /** One joint carrying its rest ball 10 m along x, its linear part the identity. */

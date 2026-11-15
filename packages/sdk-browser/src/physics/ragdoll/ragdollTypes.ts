@@ -32,7 +32,7 @@ import type {
   RagdollTuningPatch,
   RagdollTuningValues,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import type { Clip } from '../../../../sdk-core/src/world/animation/clip.ts'
+import type { Clip } from '../../../../sdk-core/src/world/animation/engine.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'

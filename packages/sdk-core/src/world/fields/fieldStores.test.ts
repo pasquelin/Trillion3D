@@ -4,12 +4,12 @@
 // its editor's metadata: a hundred frames run no check. Counted by the reads of the field's rule.
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import { animation } from '../animation/family.ts'
+import { animation } from '../animation/engine.ts'
 import { light } from '../light/light.ts'
 import { object } from '../object/index.ts'
 import { material } from '../material/index.ts'
 import { effect } from '../effect/index.ts'
-import { sequenceOf } from '../sequence/sequence.fixture.ts'
+import { sequenceOf } from '../sequence/kit.fixture.ts'
 import { FIELD_RANGES } from './fieldRanges.ts'
 
 /** The rule of a spot's outer cone (`LIGHT_OWN`, the first of a light's tables), whose bounds every

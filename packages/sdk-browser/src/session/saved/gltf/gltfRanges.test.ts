@@ -7,7 +7,7 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
-import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { drawnGroups } from '../../../../../sdk-core/src/world/geometry/corners.ts'
 import { accessorValues, quad, readGlb } from './glb.fixture.ts'
 

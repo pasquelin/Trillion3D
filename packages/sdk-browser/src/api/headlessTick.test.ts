@@ -6,7 +6,7 @@
 // draws steps it: by its own loop, never by `render()` where its page leads it (`interactive: false`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { animation } from '../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../sdk-core/src/world/animation/engine.ts'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'

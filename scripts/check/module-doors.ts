@@ -84,6 +84,30 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/audio/', 'packages/sdk-core/src/modules/audio/'],
     held: true,
   },
+  {
+    name: 'effects',
+    folders: [
+      'packages/sdk-browser/src/modules/effects/',
+      'packages/sdk-core/src/modules/effects/',
+    ],
+    held: true,
+  },
+  // The animation's trees stand where they are, named in place: the clips and mixers, the graph
+  // and the rich update in the core's `world/animation/`, the sequencer and the cine camera, their
+  // code chunks in the browser, and the module's own folders.
+  {
+    name: 'animation',
+    folders: [
+      'packages/sdk-browser/src/animation/',
+      'packages/sdk-browser/src/cinematics/',
+      'packages/sdk-browser/src/modules/animation/',
+      'packages/sdk-core/src/modules/animation/',
+      'packages/sdk-core/src/world/animation/',
+      'packages/sdk-core/src/world/camera/cine/',
+      'packages/sdk-core/src/world/sequence/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's

@@ -61,7 +61,7 @@ import {
   type Strike,
 } from './ragdollStrikes.ts'
 import { TuningControl } from './ragdollTune.ts'
-import { rootHeldList } from '../../../../sdk-core/src/world/animation/rootHeld.ts'
+import { rootHeldList } from '../../../../sdk-core/src/world/animation/engine.ts'
 import type {
   Ragdoll,
   RagdollActOptions,

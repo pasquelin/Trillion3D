@@ -12,7 +12,7 @@
  * last, one a target; current and previous world/inverse matrices, sixteen each, which the waves
  * are read through; then current and previous blocks of floats per wave (`WAVE_FLOATS`).
  */
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import { WAVE_FIELDS } from '../../../sdk-core/src/fluids/waves.ts'
 import { alignUp } from '../../../math/src/scalar/integers.ts'
 import { MATRIX_VALUES } from '../../../math/src/batch/strides.ts'

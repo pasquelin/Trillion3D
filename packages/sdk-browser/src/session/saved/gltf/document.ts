@@ -8,7 +8,7 @@
  * geometry: the document's ranks never wait for an encoder.
  */
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
-import type { ClipEvent } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { ClipEvent } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import type { TableChannel } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
 
 /** One node of the document: its name, local transform and what it carries. */

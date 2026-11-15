@@ -5,7 +5,7 @@
 // lies in the box of its pose, and in the join of the two.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import { mulberry32, type Random } from '../../../math/src/sequence/random.ts'
 import { f32Up } from '../../../math/src/float/bits.ts'
 import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'

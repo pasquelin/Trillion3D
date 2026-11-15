@@ -190,6 +190,20 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
+    // The animation graph and the mixers' rich update — layers, masks, fades, montages, events and
+    // root motion —, fetched with the animation graph's family by the first `animation.graph` or
+    // the first frame a mixer asks that update in, and composed by the ragdolls' family: the core
+    // holds the mixers' plain update alone (`sdk-core/src/world/animation/mixer.js`).
+    name: 'the animation graph',
+    under: [
+      'sdk-browser/src/animation/',
+      'sdk-core/src/world/animation/graph/',
+      'sdk-core/src/world/animation/mixerRich.js',
+      'sdk-core/src/world/animation/richCode.js',
+    ],
+    held: [],
+  },
+  {
     // The page install's passes and the batches that run them, fetched with the pageInstall family
     // by the first pool's installer and awaited before its first page is staged.
     name: 'the page install',
@@ -256,6 +270,27 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/modules/audio/sound.js',
       'sdk-core/src/modules/audio/audioVolume.js',
       'sdk-core/src/modules/audio/descriptor.js',
+    ],
+  },
+  {
+    // The effects' passes, fetched with their family by the first image whose chain holds a pass
+    // that can draw; a world whose effects module is off fetches none of it.
+    name: 'the effects',
+    under: ['sdk-browser/src/modules/effects/', 'sdk-core/src/modules/effects/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/effects/world/engine.ts`, `sdk-core/src/modules/effects/engine.ts`): the world's
+    // gate on its chain and the life its hooks switch, the rule by which a pass of each kind draws,
+    // the bytes the memory budget reserves for the chain's targets, and the descriptor the table
+    // lists.
+    held: [
+      'sdk-browser/src/modules/effects/world/effectsLife.js',
+      'sdk-browser/src/modules/effects/world/gate.js',
+      'sdk-browser/src/modules/effects/world/kindSwitches.js',
+      'sdk-browser/src/modules/effects/effectChainBytes.js',
+      'sdk-browser/src/modules/effects/bloom/bloomFilter.js',
+      'sdk-browser/src/modules/effects/motionBlur/motionBlurLayout.js',
+      'sdk-browser/src/modules/effects/outline/outlineTarget.js',
+      'sdk-core/src/modules/effects/descriptor.js',
     ],
   },
 ]

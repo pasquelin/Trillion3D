@@ -10,11 +10,11 @@
  * no node (`animations.ts`): a clip of events alone is written all the same.
  */
 import {
+  resolve,
   trackWidth,
   type Clip,
   type Track,
-} from '../../../../../sdk-core/src/world/animation/clip.ts'
-import { resolve } from '../../../../../sdk-core/src/world/animation/mixer.ts'
+} from '../../../../../sdk-core/src/world/animation/engine.ts'
 import {
   CHANNEL_PATHS,
   type TableChannel,

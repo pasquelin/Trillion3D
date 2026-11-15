@@ -8,9 +8,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Scene } from '../../world/scene.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
+import { animation, type ClipEvent } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
-import type { ClipEvent } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import { readGlb, told } from './glb.fixture.ts'
 
 /** The table both sides read: the clip's length, each entry with why the compiler leaves it out

@@ -9,7 +9,7 @@
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { Clip } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { GltfWriter, type GltfDocument } from './document.ts'
 import { exportContext, type GltfBoundClip, type GltfSkipped } from './context.ts'
 import { writeScene } from './nodes.ts'
