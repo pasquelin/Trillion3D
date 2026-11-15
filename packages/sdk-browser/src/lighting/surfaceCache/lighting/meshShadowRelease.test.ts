@@ -5,7 +5,10 @@
 // destroyed as a submit destroys them —, nor, released, the mesh scene their groups named. Red where
 // the release left the lists group's slots naming the store's buffers and the scene, where a
 // refused view left the passes' groups naming the view given back, or a refused store left the
-// lists group naming it.
+// lists group naming it. The shadow pass's program (`fieldShadowMeshKernel`) is its device's and
+// outlives the lists: the bind group it reads them through and the copy of what it names are the
+// lists' (`listsBindGroup`), let go with them — red where the program held them in a slot of its
+// own, the store and the scene kept as long as the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
@@ -16,8 +19,9 @@ import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
 import { dfshLightGroups } from '../../distanceField/shadow/groups.ts'
 import type { DfshPrograms } from '../../distanceField/shadow/pipelines.ts'
 import { ensureDfshView, type DfshShape } from '../../distanceField/shadow/view.ts'
+import { fieldShadowMeshKernel } from './kernels.ts'
 import { createMeshShadowState, releaseMeshShadow, type MeshShadowState } from './meshShadow.ts'
-import { ensureStore, meshShadowGroup } from './meshShadowStore.ts'
+import { ensureStore, listsBindGroup, meshShadowGroup } from './meshShadowStore.ts'
 
 installGpuGlobals()
 
@@ -29,7 +33,7 @@ interface Bounds {
 }
 
 /** A device that keeps nothing of what it makes, so that what the state lets go of is collected,
- *  bounded by `bounds`. */
+ *  bounded by `bounds`; its programs compile at once. */
 function bareDevice(bounds: Bounds) {
   const destroy = () => {}
   const device = {
@@ -46,6 +50,10 @@ function bareDevice(bounds: Bounds) {
       createView: () => ({}),
     }),
     createBindGroup: (descriptor: GPUBindGroupDescriptor) => ({ ...descriptor }),
+    createBindGroupLayout: (descriptor: GPUBindGroupLayoutDescriptor) => ({ ...descriptor }),
+    createPipelineLayout: (descriptor: GPUPipelineLayoutDescriptor) => ({ ...descriptor }),
+    createShaderModule: (descriptor: GPUShaderModuleDescriptor) => ({ ...descriptor }),
+    createComputePipelineAsync: async () => ({}),
   } as unknown as GPUDevice
   installGpuDeviceLedger(device, { limit: () => bounds.budget })
   return device
@@ -102,6 +110,27 @@ test('released, the lists reach neither their view, nor their store, nor the mes
   assert.ok(await collectUntil(() => goneAll(refs.view)), 'the view is let go')
   assert.ok(await collectUntil(() => goneAll(refs.store)), 'the store and its buffers are let go')
   assert.ok(await collectUntil(() => !refs.scene.deref()), 'the mesh scene is let go')
+})
+
+test('released, the lists reach neither their store nor the mesh scene through the shadow pass’s program, which lives on', async () => {
+  const device = bareDevice(unbounded())
+  const kernel = fieldShadowMeshKernel(device, 'grey')
+  const state = createMeshShadowState()
+  const refs = (() => {
+    const made = listed(state, device)
+    const group = listsBindGroup(kernel, state.group)
+    assert.equal(
+      listsBindGroup(kernel, state.group),
+      group,
+      'the group is kept while the lists stand',
+    )
+    releaseMeshShadow(state)
+    destroyRetired(device)
+    return made
+  })()
+  assert.ok(await collectUntil(() => goneAll(refs.store)), 'the store and its buffers are let go')
+  assert.ok(await collectUntil(() => !refs.scene.deref()), 'the mesh scene is let go')
+  assert.equal(fieldShadowMeshKernel(device, 'grey'), kernel, 'the program lives on')
 })
 
 test('a wider view the budget refuses: the passes’ groups no longer name the view given back', async () => {
