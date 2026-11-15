@@ -70,25 +70,34 @@ export async function heapNoise(first: number) {
   return maxOf(heaps) - minOf(heaps)
 }
 
+/** The parts of a run's cycles whose floors the growth by the cycle steps through (`grownByCycle`). */
+const PARTS = 5
+
 /** How much `of` of `reads`, one read after each cycle, grew by the cycle — what the program keeps
- *  by default: the least read in each third of the cycles, its floor, and twice the smaller of the
- *  two steps from a floor to the next. A leak raises the floor third after third, each step by its
- *  growth over a third: twice the smaller is its growth from the first third to the last. What
- *  grows once to a steady size, in whichever cycle — a table's room doubled under resources made
- *  and destroyed at a steady count, a cache filled late —, raises one step alone; what comes and
- *  goes within a third — a ring's turn, what a compaction gives back — is left out by the least.
- *  Three reads at least, a floor each. */
+ *  by default: the least read in each of `PARTS` parts of the cycles, its floor, and the rise from
+ *  the first floor to the last less its largest step. A leak raises the floor part after part from
+ *  the part it starts in, each step by its growth over a part: one begun before the last part is
+ *  read, by its growth over every step it raised but one — a leak run from the first cycle, three
+ *  fifths of its growth over the run. What grows once to a steady size, in whichever cycle — a
+ *  table's room doubled under resources made and destroyed at a steady count, a cache filled
+ *  late —, raises one step alone, the largest; what comes and goes within a part — a ring's turn,
+ *  what a compaction gives back — is left out by the least, and a part a compaction's tooth spans
+ *  whole raises its floor a step that the next falls back by. Three reads at least, a floor each. */
 export function grownByCycle<R extends { kept: number }>(
   reads: readonly R[],
   of: (read: R) => number = (read) => read.kept,
 ) {
   if (reads.length < 3) throw new Error(`a growth by the cycle read on ${reads.length} reads`)
-  const third = Math.floor(reads.length / 3)
-  const floor = (from: number, to: number) => minOf(reads.slice(from, to).map(of))
-  const first = floor(0, third),
-    middle = floor(third, reads.length - third),
-    last = floor(reads.length - third, reads.length)
-  return 2 * Math.min(middle - first, last - middle)
+  const parts = Math.min(PARTS, reads.length)
+  const floors = Array.from({ length: parts }, (_, k) =>
+    minOf(
+      reads
+        .slice(Math.floor((k * reads.length) / parts), Math.floor(((k + 1) * reads.length) / parts))
+        .map(of),
+    ),
+  )
+  const steps = floors.slice(1).map((floor, k) => floor - floors[k])
+  return floors[parts - 1] - floors[0] - maxOf(steps)
 }
 
 /** How many times its noise what the program keeps may grow by: a move of that size is the
