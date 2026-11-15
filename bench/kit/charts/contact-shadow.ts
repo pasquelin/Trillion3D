@@ -19,7 +19,8 @@
  * reflections and its short-range occlusion — which darkens the mat at the block's foot too, with a
  * history of its own — are off. That hides no interaction this chart judges: the ray reads the
  * depth whatever lit it; the shadow cache, the occlusion and the bounce have their charts, and the
- * chart of them all at once holds their meeting.
+ * chart of them all at once holds their meeting. The block's mark is its contact shadow: hidden,
+ * the block casts none.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS } from './ghost.ts'
@@ -55,6 +56,8 @@ export const contactShadow: Chart<GhostDressed> = {
       marks: (mover) => [
         { centre: [mover[0], MAT[1], mover[2]], half: [reach(BLOCK[0]), MAT[1], reach(BLOCK[2])] },
       ],
+      history: 'temporal',
+      carrier: 'contactShadow',
     })
     keepFrom(block, { shadow: true })
     keepFrom(pillar, { contact: true })

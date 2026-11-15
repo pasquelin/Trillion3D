@@ -6,6 +6,7 @@
  * automatic one would keep a history of its own. Its floor and wall cast nothing on what the charts
  * read. A chart keeps out of its world the passes that are not under test (`keepOut`, `keepFrom`).
  */
+import type { Bloom } from '../../../packages/sdk-core/src/world/effect/bloom.ts'
 import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
@@ -30,24 +31,33 @@ const FLOOR = '#8c8c8c',
 /** The passes a chart keeps out of its world, so that only the pass under test can leave the trail
  *  it looks for — each chart's header says which and why that hides no interaction it judges: the
  *  indirect light (its screen probes off), the reflections (their level off), the short-range
- *  occlusion (off), the temporal antialiasing (off). */
+ *  occlusion (off), the temporal antialiasing (off); and the bloom (its intensity 0), which keeps
+ *  no history but spreads a bright mover's hue round where it is now, past any box its proof reads
+ *  that place by. */
 interface KeptOut {
   indirect?: boolean
   reflections?: boolean
   occlusion?: boolean
   temporal?: boolean
+  bloom?: boolean
 }
+
+/** The world's bloom pass, the default chain's (`world.effects`); none once removed. */
+export const bloomOf = (world: Pick<ChartWorld, 'effects'>) =>
+  world.effects.passes.find((pass): pass is Bloom => pass.kind === 'bloom')
 
 /** Keeps the passes `kept` names out of `world`, through its own settings: the whole world, whose
  *  family setters take a partial its getters' types, which a `Pick` keeps alone, do not. */
 export function keepOut(
   world: ChartWorld,
-  { indirect, reflections, occlusion, temporal }: KeptOut,
+  { indirect, reflections, occlusion, temporal, bloom }: KeptOut,
 ) {
   if (indirect) world.indirectLight = { screenProbes: 'off' }
   if (reflections) world.reflections = { reflectionQuality: 'off' }
   if (occlusion) world.ambientOcclusion = { ambientOcclusion: false }
   if (temporal) world.temporalAntialiasing = 'off'
+  const glow = bloom && bloomOf(world)
+  if (glow) glow.intensity = 0
 }
 
 /** What a node is kept from, each a switch of its own: casting its shadow, its contact shadow,
