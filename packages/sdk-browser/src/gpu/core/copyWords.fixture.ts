@@ -2,13 +2,16 @@
 // for them (`../../visibility/programIdentity.test.ts` and its kin). Its words are derived from what
 // declares a copy, never listed by hand: a copy's fields are those of the table that declares them
 // (`PAGE_COPY_FIELDS` and its kin), which a record's plain struct names none of and its copies'
-// struct adds to the plain one's (both made of the record's tables); its doors are the variables a copies'
-// layout alone binds and the functions a copy's raw words are addressed by; what reads a copy is
-// every function whose body reads such a field (`.field`) or names such a door, or calls such a
+// struct adds to the plain one's (both made of the record's tables); its doors are the variables a
+// copies' layout alone binds and the functions a copy's raw words are addressed by; what reads a
+// copy is every function whose body reads such a field on a value of its record — the struct a
+// member is read on told by the program's own declarations (`wgslTypes.fixture.ts`), so a field of
+// the same name of another struct is not a copy's —, or names such a door, or calls such a
 // function. A plain program declares each record exactly as its plain struct — no copy field, no
 // word past it —, binds what its copies' twin binds but the copies' own, with the same types, and
 // holds nothing that reads a copy; each field, door and record is proven named by a copies' program.
 import assert from 'node:assert/strict'
+import { functionReads } from './wgslTypes.fixture.ts'
 
 /** A record a copy's words are named in: its struct as a program of a session that draws no copy
  *  declares it, and as a copies' program does — their WGSL, made of the record's table —, and the
@@ -54,38 +57,36 @@ function recordOf({ plain, copies, fields }: CopyRecord) {
   return { name, own, fields }
 }
 
-/** Each function `text` declares, by name: its body, braces balanced. */
-function functionsOf(text: string) {
-  const bodies = new Map<string, string>()
-  for (const match of text.matchAll(/\bfn\s+(\w+)\s*\(/g)) {
-    const start = text.indexOf('{', match.index)
-    let at = start,
-      depth = 0
-    do {
-      depth += text[at] === '{' ? 1 : text[at] === '}' ? -1 : 0
-    } while (++at < text.length && depth > 0)
-    bodies.set(match[1]!, text.slice(start, at))
+/** The functions of `text` that read a copy, each with what it reads: a copy's field read on a value
+ *  of its record (`functionReads` tells the struct; one it cannot tell counts as the record), a
+ *  door named, or a call of such a function. */
+function copyReaders(
+  text: string,
+  records: readonly { name: string; fields: readonly string[] }[],
+  doors: readonly string[],
+) {
+  const fieldsOf = new Map(records.map(({ name, fields }) => [name, fields]))
+  const functions = functionReads(text, new Set(records.flatMap(({ fields }) => fields)))
+  const readers = new Map<string, string>()
+  for (const [name, { body, reads }] of functions) {
+    const read = reads.find(({ field, type }) =>
+      type === undefined ? true : fieldsOf.get(type)?.includes(field),
+    )
+    const door = doors.find((door) => named(door).test(body))
+    if (read) readers.set(name, `${read.type ?? '?'}.${read.field}`)
+    else if (door) readers.set(name, door)
   }
-  return bodies
-}
-
-/** The functions of `text` that read a copy: a body that reads one of `fields` or names one of
- *  `doors`, or calls such a function. */
-function copyReaders(text: string, fields: readonly string[], doors: readonly string[]) {
-  const reads = [...fields.map((field) => new RegExp(`\\.\\s*${field}\\b`)), ...doors.map(named)]
-  const bodies = functionsOf(text),
-    readers = new Set<string>()
   for (let grew = true; grew;) {
     grew = false
-    for (const [name, body] of bodies)
-      if (
-        !readers.has(name) &&
-        (reads.some((read) => read.test(body)) ||
-          [...readers].some((reader) => new RegExp(`\\b${reader}\\s*\\(`).test(body)))
-      ) {
-        readers.add(name)
+    for (const [name, { body }] of functions) {
+      const called = [...readers.keys()].find((reader) =>
+        new RegExp(`\\b${reader}\\s*\\(`).test(body),
+      )
+      if (!readers.has(name) && called) {
+        readers.set(name, `${called}()`)
         grew = true
       }
+    }
   }
   return readers
 }
@@ -103,7 +104,6 @@ export function assertNoCopyWords(
 ) {
   const records = (declared.records ?? []).map(recordOf),
     doors = declared.doors ?? []
-  const fields = [...new Set(records.flatMap((record) => record.fields))]
   for (const { name, fields: copy } of records)
     assert.ok(
       copies.some((text) => structsIn(text, name).some((at) => copy.every((f) => at.includes(f)))),
@@ -115,7 +115,7 @@ export function assertNoCopyWords(
       `${door}, named by a copies' program`,
     )
   assert.ok(
-    copies.some((text) => copyReaders(text, fields, doors).size),
+    copies.some((text) => copyReaders(text, records, doors).size),
     'a function of a copies’ program reads a copy',
   )
   for (const [family, texts] of Object.entries(plain))
@@ -124,12 +124,12 @@ export function assertNoCopyWords(
       for (const { name, own } of records)
         for (const at of structsIn(text, name)) assert.deepEqual(at, own, `${name} ${where}`)
       for (const door of doors) assert.ok(!named(door).test(text), `${door} ${where}`)
-      assert.deepEqual([...copyReaders(text, fields, doors)], [], `a copy read ${where}`)
+      assert.deepEqual([...copyReaders(text, records, doors)], [], `a copy read ${where}`)
     }
 }
 
 /** The bindings `text` declares, by `group:binding`: each variable's declaration past its name. */
-function bindingsOf(text: string) {
+export function bindingsOf(text: string) {
   const found = new Map<string, string>()
   for (const [, group, binding, declaration] of text.matchAll(
     /@group\((\d+)\)\s*@binding\((\d+)\)\s*var(?:<[^>]*>)?\s*\w+\s*:\s*([^;]+);/g,
