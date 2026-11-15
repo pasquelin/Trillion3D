@@ -3,6 +3,7 @@ import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import type { AudioVolume } from '../../../../sdk-core/src/modules/audio/audioVolume.ts'
 import type { SoundClassMix } from './mix.ts'
 import { admitted } from './concurrency.ts'
+import { EDGE_END } from './defaults.ts'
 import { HOLD, spatialOf, Voice } from './voice.ts'
 import { WorldHearing, type ListenerState } from './worldHearing.ts'
 
@@ -175,12 +176,14 @@ export class WorldAudio extends WorldHearing {
       sound._start = { offset: time, fade: 0, level: voice.fader.levelAt(now) }
     }
   }
-  /** Every voice stopped, the world's mix taken off the speakers. */
+  /** Every voice stopped, the world's mix taken off the speakers; returns the seconds until all it
+   *  stopped is silent, its edges eased out (`EDGE_END`). */
   dispose() {
     this.stopFrames()
     this.rest.cancel()
     for (const voice of this.voices) voice.finish()
     this.rooms.dispose()
     this.mix.dispose()
+    return EDGE_END
   }
 }

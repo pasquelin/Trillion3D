@@ -50,29 +50,44 @@ export function onPageAudioClose(then: () => void) {
 export interface PageContextHold {
   /** The page's one context, which the world's sound mixes into. */
   readonly context: AudioContext
-  /** Lets go of it, once: `closing` — the world's audio module stopped — closes it where no other
-   *  world's sound holds it; a world disposed leaves it open. */
-  letGo(closing: boolean): void
+  /** Lets go of it, once. `closeAfter` — the world's audio module stopped, what it stopped fading
+   *  out over so many seconds — closes it then, where no world's sound held it again meanwhile;
+   *  `null` — a world disposed — leaves it open. */
+  letGo(closeAfter: number | null): void
+}
+
+/** The holds taken so far: a close timed before the latest one is dropped. */
+let taken = 0
+
+/** The page's context closed and let go, its gestures no longer listened for, and what the audio's
+ *  code made for it let go with it (`onPageAudioClose`). */
+function close(context: AudioContext) {
+  made = null
+  stopWaking?.()
+  closed?.()
+  void context.close()
 }
 
 /**
  * The page's one context, held by a world's sound (`WorldAudio`) until it lets it go. The last
- * hold let go by a world's audio module stopping closes it — a browser allows a page few contexts,
- * and one open keeps the audio device —, the gestures no longer listened for and what the audio's
- * code made for it let go with it (`onPageAudioClose`): the next sound or file decoded makes a new
- * one. A hold let go by a world disposed leaves it open, as it always was.
+ * hold let go by a world's audio module stopping closes it once what it stopped faded out — a
+ * browser allows a page few contexts, and one open keeps the audio device; closed at once, the
+ * fades would never be heard, a click — unless a world's sound held it again meanwhile: the next
+ * sound or file decoded after the close makes a new one. A hold let go by a world disposed leaves
+ * it open, as it always was.
  */
 export function heldPageContext(): PageContextHold {
   const context = pageAudioContext()
   holders++
+  taken++
   return {
     context,
-    letGo(closing) {
-      if (--holders > 0 || !closing || made !== context) return
-      made = null
-      stopWaking?.()
-      closed?.()
-      void context.close()
+    letGo(closeAfter) {
+      if (--holders > 0 || closeAfter === null) return
+      const asked = taken
+      setTimeout(() => {
+        if (asked === taken) close(context)
+      }, closeAfter * 1000)
     },
   }
 }

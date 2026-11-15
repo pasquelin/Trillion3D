@@ -46,6 +46,13 @@ function worldOf(t: TestContext) {
 const startsOf = (context: FakeContext, sound: Sound) =>
   context.sources.filter((source) => source.buffer === sound.buffer).map((s) => s.started?.[1])
 
+/** The page's timers held by hand, from now on: the close of the page's context waits for the
+ *  fades of what a stop stopped, `ms` milliseconds of them run by `tick`. */
+function handTimers(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  return (ms: number) => t.mock.timers.tick(ms)
+}
+
 const looped = () => object.sound(seconds(4), { loop: true })
 const played = () => object.sound(seconds(4), { loop: true, autoplay: false })
 
@@ -92,8 +99,13 @@ test('stop: every voice stops, the world’s sound is let go, the page’s conte
   const tail = tailOf(asContext(context), null)
   assert.equal(context.playing().length, 2)
   world.frame(1.5)
+  const tick = handTimers(t)
   world.modules.page.set('audio', false)
-  assert.deepEqual([context.playing().length, context.state, world.hooks()], [0, 'closed', 0])
+  assert.deepEqual([context.playing().length, world.hooks()], [0, 0])
+  tick(10)
+  assert.equal(context.state, 'running', 'open while what it stopped fades out: no click')
+  tick(3)
+  assert.equal(context.state, 'closed', 'closed once the fades ran')
   assert.deepEqual([hum.playing, bell.playing], [true, true], 'what played is kept declared')
   assert.deepEqual([hum.time, bell.time], [1.5, 1.5], 'where each stood')
   assert.equal(world.drawn(), 0, 'the audio draws nothing: no light written again')
@@ -111,16 +123,19 @@ test('start: what played at the stop goes on from where it stood; what had ended
   bell.play(2)
   shot.play()
   await world.settled()
+  const context = await pageContext()
   world.frame(1)
+  const tick = handTimers(t)
   world.modules.page.set('audio', false)
   assert.equal(shot.playing, false, 'a one-shot past its end is not kept')
   world.modules.page.set('audio', true)
   await world.settled()
-  const context = await pageContext()
-  assert.equal(context.state, 'running', 'a new context')
-  assert.deepEqual(startsOf(context, hum), [1], 'one to autoplay goes on from its time, not 0')
-  assert.deepEqual(startsOf(context, bell), [3], 'one the page played goes on too')
-  assert.deepEqual([shot.playing, startsOf(context, shot)], [false, []], 'the one-shot ended')
+  tick(100)
+  assert.equal(await pageContext(), context, 'held again before it closed: the same context')
+  assert.equal(context.state, 'running')
+  assert.equal(startsOf(context, hum).at(-1), 1, 'one to autoplay goes on from its time, not 0')
+  assert.equal(startsOf(context, bell).at(-1), 3, 'one the page played goes on too')
+  assert.deepEqual([shot.playing, startsOf(context, shot).length], [false, 1], 'it ended')
   assert.equal(world.hooks(), 1)
 })
 
@@ -138,7 +153,7 @@ test('a sequence’s audio section across a stop and a start is heard again at t
   assert.deepEqual([voice.playing, voice.time], [true, 3])
   world.modules.page.set('audio', true)
   await world.settled()
-  assert.deepEqual(startsOf(await pageContext(), voice), [3], 'where the head stands')
+  assert.equal(startsOf(await pageContext(), voice).at(-1), 3, 'where the head stands')
 })
 
 test('a start asked while off plays where it was asked once the module is back on', async (t) => {
@@ -182,9 +197,12 @@ test('the page’s context stays open while another world’s sound holds it', a
   await first.settled()
   await second.settled()
   const context = await pageContext()
+  const tick = handTimers(t)
   first.modules.page.set('audio', false)
+  tick(100)
   assert.deepEqual([context.state, context.playing().length], ['running', 1], 'the second plays on')
   second.modules.page.set('audio', false)
+  tick(100)
   assert.equal(context.state, 'closed', 'closed with the last')
 })
 

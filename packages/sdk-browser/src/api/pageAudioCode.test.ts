@@ -46,13 +46,33 @@ test('the context wakes at the first gesture that runs it, the listeners kept un
   assert.deepEqual(listened(), [], 'no longer listening once it runs')
 })
 
-test('the context the last hold closes is no longer listened for; the next is a new one', async () => {
+test('the context the last hold closes is no longer listened for; the next is a new one', async (t) => {
   const { heldPageContext, pageAudioContext } = await import('./pageAudioCode.ts')
-  heldPageContext().letGo(true) // whatever the page held before: closed, none held
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  heldPageContext().letGo(0) // whatever the page held before: closed, none held
+  t.mock.timers.tick(1)
   const hold = heldPageContext()
   const held = hold.context as unknown as HeldContext
   assert.equal(listened().length, 4, 'a new context, held until a gesture')
-  hold.letGo(true)
+  hold.letGo(0.012)
+  t.mock.timers.tick(13)
   assert.deepEqual([held.state, listened()], ['closed', []])
   assert.notEqual(pageAudioContext(), held)
+})
+
+test('a close waits for the fades of what was stopped, and a hold taken meanwhile keeps the context', async (t) => {
+  const { heldPageContext } = await import('./pageAudioCode.ts')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const first = heldPageContext()
+  const context = first.context as unknown as HeldContext
+  first.letGo(0.012)
+  t.mock.timers.tick(10)
+  assert.notEqual(context.state, 'closed', 'open while the fades are heard')
+  const again = heldPageContext()
+  t.mock.timers.tick(100)
+  assert.equal(again.context as unknown, context, 'held again before the close: kept')
+  assert.notEqual(context.state, 'closed')
+  again.letGo(0.012)
+  t.mock.timers.tick(13)
+  assert.equal(context.state, 'closed')
 })
