@@ -12,6 +12,8 @@ test('a chart’s page dresses the chart of its id with the runtime’s engine a
   assert.match(html, /import \* as engine from '\.\.\/runtime\/engine\.js'/)
   assert.match(html, /import \{ controls \} from '\.\.\/runtime\/kit\.js'/)
   assert.match(html, /each\.id === "cadence"/)
+  // No render scale asked, as a page of the site asks none: the engine's own resolution.
+  assert.match(html, /engine\.createWorld\('view'\);/)
   assert.match(
     html,
     /controls\(chart\.controls \?\? \{\}, chart\.dress\(world, engine\)\.onChange\)/,

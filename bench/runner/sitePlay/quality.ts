@@ -62,6 +62,10 @@ function levelSets(reads: readonly { name: string; quality: PassQuality }[]) {
   return [...sets.values()]
 }
 
+/** The resolution a page asked, in words: the engine's own, a mode, or a mode at a scale. */
+export const resolutionAsked = ({ mode, scale, standard }: DrawnQuality['resolution']) =>
+  standard ? "the engine's own" : scale === null ? mode : `${mode}, scale ${scale}`
+
 /** A quality in words: the preset and what the benchmark found, each group's level, the resolution
  *  asked, the last image's size and render scale; unread, the report's schema. */
 export function qualityWords({ schema, quality }: QualitySaid) {
@@ -75,10 +79,9 @@ export function qualityWords({ schema, quality }: QualitySaid) {
         .map(([group, level]) => `${group} ${level}`)
         .join(', ')
     : 'no group read'
-  const { mode, scale, dynamic, standard } = resolution
-  const asked = standard ? "the engine's own" : scale === null ? mode : `${mode}, scale ${scale}`
   const drawn = render ? `${render.width} × ${render.height} at ${render.scale ?? '—'}` : 'none'
-  const moving = dynamic ? ', dynamic' : ''
+  const moving = resolution.dynamic ? ', dynamic' : ''
+  const asked = resolutionAsked(resolution)
   return `preset ${preset} (${found}); ${levels}; resolution ${asked}${moving}; last image ${drawn}`
 }
 

@@ -636,7 +636,10 @@ heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
   the site's built tree, which holds no chart). The cadence chart's proof is one play and its check,
   a `set` path each pair of the loads `CADENCE_LOADS` lists (`cadencePaths`, which the check's test
   holds the command to); the check refuses by name a report that proves nothing of the chart —
-  another page's, a play that stopped, a path with no pass, a pair of loads no path plays:
+  another page's, a play that stopped, a path with no pass, a pair of loads no path plays, a pass
+  under 30 images a second at a resolution the engine may not lower: its rule of a resolution at its
+  floor under 30 reads the bounds of the resolution the report says the page asked, and the chart's
+  page asks what a page of the site asks, no render scale — the engine's own, fixed:
 
       node bench/runner/sitePlay/sitePlay.ts --chart cadence --passes 1 --paths \
         set:gpuLoad=0+cpuLoad=0,set:gpuLoad=0+cpuLoad=8,set:gpuLoad=0+cpuLoad=36,set:gpuLoad=64+cpuLoad=0,set:gpuLoad=64+cpuLoad=8,set:gpuLoad=64+cpuLoad=36,set:gpuLoad=256+cpuLoad=0,set:gpuLoad=256+cpuLoad=8,set:gpuLoad=256+cpuLoad=36
