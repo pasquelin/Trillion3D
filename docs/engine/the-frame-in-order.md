@@ -32,7 +32,10 @@ loaded and light: its family, the points of the frame its passes stand at (`Pass
 the frame reads of it while its code is absent. The renderer reads the rows through `run.ts` alone:
 - `encodePoint(rt, point, …)`, one call at each point, where the module's passes were called before
   they moved, runs the arrived code of the rows at that point in the table's order; the
-  `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`).
+  `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`);
+  `litImage` once the lighting is set up, before the lit image is drawn — a row may stand in for
+  it (`slotsReplaceLighting`: the lighting is then not drawn) —, and `overLitImage` over the lit
+  surfaces and their decals' emission, before the sky lit by rays (`render/surfaceLighting.ts`).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
   row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes). What is
   known ahead is made ahead, what is not is swapped in, never waited for with a frozen image:
@@ -60,10 +63,19 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
   the view.
+- A row's term of a quiet view drawn again (`PassSlot.term`) is its code's answer
+  (`slotDrawsAgain`, read by `drawsEveryImage`), none while its code is absent; the classes a census
+  let go are pruned from what each arrived code keeps on the device (`pruneSlots`).
+- A row's module stopped (`Engine.releasePassSlot`, `releasePassSlot`): all its code holds of the
+  session — every view's — is given back (`PassSlotCode.release`), retired with the image that may
+  name it, and every view is drawn again once where it held any; nothing where its code never
+  arrived. Its start is its life's: its word written, an image asked, the frame's entry asking the
+  code where the image wants it.
 
 The renderer's chunk never holds a row's code: `check:bundle-size` refuses one of its sources there
 (`scripts/build/not-in-renderer.ts`) but the row's door. The rows: the ambient occlusion
-([Ambient occlusion](ambient-occlusion.md)).
+([Ambient occlusion](ambient-occlusion.md)), the path tracer
+([Path tracer](../sdk/path-tracer-and-its-denoiser.md)).
 
 ## An image that fills, cut at its fills
 

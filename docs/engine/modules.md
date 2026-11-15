@@ -2,7 +2,7 @@
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
-post effects, the hardware benchmark, the guides. Each
+post effects, the hardware benchmark, the guides, the path tracing. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -13,7 +13,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -35,7 +35,8 @@ world's particle set ahead of the modules; the listener's, `AudioLife`, made wit
 listener ahead of them; the world's animation, `WorldAnimation`, made with the world's parts; the
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
-world's guides, `GuidesLife`, made with the world's parts over its guide set). The
+world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
+world's path tracer, `PathTracingLife`, made with the world's parts over its gate). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
@@ -61,7 +62,8 @@ has no lights and no parts off, the stats no collector, the physics no session, 
 WebAssembly and no code fetched, the terrain no component built, the audio no voice, no audio
 context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
-no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched. What a page declared for it stays declared (the physics' bodies,
+no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched, the path
+tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
 asked of them) and is read again when it starts. The rule, the same for every module:
 
@@ -262,6 +264,29 @@ the part is off no body is asked nor its family fetched; its start asks one agai
 object, mode, space and size the control holds then. The other guides draw on while the part
 alone is off.
 
+The path tracing keeps it so (`modules/pathTracing/world/`, the world's `PathTracingGate`;
+`createPathTracingLife`): a render mode of the world's views, off by default. Its one switch is the
+module's word: the `pathTracing` setting the page writes (`createWorld`'s `pathTracing`,
+`world.pathTracing`, the settings by name) is the page's word on it (`followPathTracingWord`, at
+each change of the setting's value), as `world.modules.set('pathTracing', on)` is, and the editor's
+word holds over it. The gate is one record for the world's life, held with its switches and handed
+by reference to every session it opens (`EngineContext.pathTracingGate`); the frame reads it alone
+(`pathTracingOn`) — a session no world opened, a measurement's, reads its own setting. Read, the
+setting is as the page wrote it; whether the views are traced is the module's state. No call is
+refused: the `pathTracing…` settings are declarations, kept as written while it is off and read
+again at its start. Off, its row of the pass slots wants no image: the `pathTracing` family is never
+asked, nothing is made, the views are lit as without it. The stop writes the gate and gives back,
+through the open session (`Engine.releasePassSlot`, the row's `PassSlotCode.release`), every view's
+accumulation, targets, tables and denoiser and the tracer's own scene trace — retired with the image
+that may still name them — and lets go of the pipelines its session's device made of it (a pipeline
+the device keeps for the engine, `pipelineCache.ts`, is found made by the next start, never compiled
+again); every view is drawn again where it held any, and the life asks an image then. The start
+writes the gate and asks an image: a view's frame entry asks the code where it is absent, and the
+first image after it arrived traces from nothing. A session's preparation asks the code of a view
+that wants it and makes nothing of the tracer — the first image that traces makes a view's state —,
+so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate, the life, the
+setting followed), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -270,7 +295,8 @@ writes the page's word at creation. `enabled` reads the simulation itself: false
 "off" (the editor's), and false after a fatal failure, which ends the session while the module
 stays on; switched on again, it starts again. `dispose()` ends the session directly; the module's
 stop that follows with the world's modules is harmless. A headless world's physics starts no
-session, its module on or off.
+session, its module on or off. The path tracer's `pathTracing` setting is the page's word on its
+module the same way (`followPathTracingWord`), and the frame reads the module's word alone.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
@@ -292,13 +318,15 @@ a pass that can draw (`chainMayDraw`: its kind on, not idle, its quality not `of
 the post-process materials draw without; the benchmark: the `benchmark` family and
 `benchmarkWorker.js`, which that family alone starts; the guides: the `guides` family (the guide
 pass, its packer and their pick), asked only for a guide held while the module runs, and the
-`transformControls` family, asked only while its part `transform` runs. A file is declared only when a world whose module is off never asks
+`transformControls` family, asked only while its part `transform` runs; the path tracing: the
+`pathTracing` family, which a frame asks only while the module's word draws a view (its row's
+`wanted`). A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
 `audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
 `effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
-the guides' `guidesModule.test.ts`);
+the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -323,6 +351,8 @@ scene, read the family whatever the sky says. The motion blur's, the depth of fi
 bloom's (`motionBlur`, `depthOfField`, `bloom`) are the effects': only the passes of their kind read
 them, and what reads them beside the image — the temporal pass's flattened motion, the shadows'
 bias and the translucency's split by the depth of field — reads them through the passes that draw.
+The path tracer's (`pathTracing`) are the path tracing module's: a world's views read none of them
+while it is off.
 The Gaussian blur's are no module's: the local exposure blurs by them too. The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -369,8 +399,8 @@ test inside may test a door. The generated public facade (`packages/sdk/`, writt
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
-benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots — and the
-animation, whose
+benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
+the path tracing — `modules/pathTracing/`, behind them too — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
