@@ -1,12 +1,12 @@
-// The path tracer's programs of a session that draws no copy of a model's instances are develop's
-// texts, byte for byte: the trace and the finish, with and without clouds, the finish with the
-// weight of a closure chosen too, the shade of a hit with no graph, and the programs that hold
-// nothing of a copy — accumulation, arguments, air depth, light grid, sky table. Each digest is
-// develop's, printed there by a one-off run of the same calls; a deliberate change of one of these
-// texts takes a new digest. The copies' variants are other texts, which name the copies' words.
+// The path tracer's programs of a session that draws no copy of a model's instances pay nothing for
+// them: the trace and the finish, with and without clouds, the finish with the weight of a closure
+// chosen too, the shade of a hit with no graph, and the programs that hold nothing of a copy —
+// accumulation, arguments, air depth, light grid, sky table — name no word of a copy. The words are
+// the copies' own, each proven named by the copies' trace, so the proof follows the feature and no
+// edit of the rest of a program moves it. The copies' trace is another text, which stores the copy
+// words its hits carry.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { textsDigest } from '../../gpu/core/textsDigest.fixture.ts'
 import { PT_ACCUMULATE_WGSL } from './accumulateProgram.ts'
 import { PT_AIR_DEPTH_WGSL } from './airDepthWgsl.ts'
 import { PT_ARGS_WGSL } from './argsProgram.ts'
@@ -16,34 +16,33 @@ import { ptFinishProgram, ptTraceProgram } from './traceProgram.ts'
 
 const BOTH = [false, true]
 
-/** Develop's digests of the same texts, printed there. */
-const DEVELOP = {
-  trace: 'fc2d269c1120942676cdfca072e444a8c31cbe71735af5287127cd087400ebd7',
-  finish: '1775e8d7a2c94afeb607c34ec64e5de6053e35a5bf42ed8a5fbc0372170775c2',
-  shade: '70e2815ff1880077fb0deb55ec8e0c517ee7fe9e63760201100b358d0b1ea903',
-  others: '7595bb34277d67ffe5e37f9c7514f7dbf0737e49ec97ec07dc49207db1150f97',
-}
+/** What the copies' trace declares and calls: a placement's copy words in the scene's table
+ *  (`stCopyOf`, `stCopyAt`, `sceneCopyWgsl.ts`), the hit's bit that it carries them and where they
+ *  are stored past every path's record (`ptHitCopies`, `ptCopyVec`, `hitRecordWgsl.ts`). */
+const COPY_WORDS = ['stCopyOf', 'stCopyAt', 'ptHitCopies', 'ptCopyVec']
 
-test('the path tracer’s programs of a session that draws no copy are develop’s texts', () => {
-  const finishes = BOTH.flatMap((clouds) =>
-    BOTH.map((weighted) => ptFinishProgram(undefined, clouds, weighted)),
-  )
-  const others = [
-    PT_ACCUMULATE_WGSL,
-    PT_ARGS_WGSL,
-    PT_AIR_DEPTH_WGSL,
-    PT_GRID_BUILD_WGSL,
-    PT_SKY_BUILD_WGSL,
-  ]
-  assert.deepEqual(
-    {
-      trace: textsDigest(BOTH.map((clouds) => ptTraceProgram(undefined, clouds))),
-      finish: textsDigest(finishes),
-      shade: textsDigest(BOTH.map((weighted) => shadeHitProgram(undefined, weighted))),
-      others: textsDigest(others),
-    },
-    DEVELOP,
-  )
+const names = (text: string, word: string) => new RegExp(`\\b${word}\\b`).test(text)
+
+test('the path tracer’s programs of a session that draws no copy name no word of a copy', () => {
+  const plain: Record<string, string> = {
+    accumulate: PT_ACCUMULATE_WGSL,
+    args: PT_ARGS_WGSL,
+    airDepth: PT_AIR_DEPTH_WGSL,
+    grid: PT_GRID_BUILD_WGSL,
+    sky: PT_SKY_BUILD_WGSL,
+  }
+  for (const on of BOTH) {
+    plain[`trace, clouds ${on}`] = ptTraceProgram(undefined, on)
+    plain[`shade, weighted ${on}`] = shadeHitProgram(undefined, on)
+    for (const weighted of BOTH)
+      plain[`finish, clouds ${on}, weighted ${weighted}`] = ptFinishProgram(undefined, on, weighted)
+  }
+  const copies = BOTH.map((clouds) => ptTraceProgram(undefined, clouds, true))
+  for (const word of COPY_WORDS) {
+    for (const text of copies) assert.ok(names(text, word), `${word}, named by the copies’ trace`)
+    for (const [program, text] of Object.entries(plain))
+      assert.ok(!names(text, word), `${word} in the ${program} of a session that draws no copy`)
+  }
 })
 
 test('the copies’ trace is another text, which stores the copy words its hits carry', () => {
@@ -52,11 +51,5 @@ test('the copies’ trace is another text, which stores the copy words its hits 
       copies = ptTraceProgram(undefined, clouds, true)
     assert.notEqual(copies, plain)
     assert.match(copies, /stCopyOf\(hit\.placement\)/)
-    assert.doesNotMatch(plain, /stCopyOf|ptCopyVec|ptHitCopies/)
   }
-  for (const weighted of BOTH)
-    assert.doesNotMatch(
-      ptFinishProgram(undefined, false, weighted),
-      /stCopyOf|ptCopyVec|ptHitCopies/,
-    )
 })
