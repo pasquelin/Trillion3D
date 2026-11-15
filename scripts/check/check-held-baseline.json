@@ -151,6 +151,7 @@
   "packages/sdk-browser/src/physics/tiles/tilePlace.ts:nestedWalk": "The nested walk of `moversOf`: its list and velocities set before each walk and let go after it, a count beside them.",
   "packages/sdk-browser/src/physics/vehicles/vehicles.ts:wheels": "An Int32Array of wheel indices grown to the most wheels a vehicle has: numbers only.",
   "packages/sdk-browser/src/placement/tree/treeLeaves.ts:copiesKernels": "The copies' leaves kernels, made once for the page: each kernel is held per device weakly (`oncePerDevice`), naming no session.",
+  "packages/sdk-browser/src/placement/webgpuPlacements.ts:followed": "A typed scratch of numbers the module makes and grows itself: the roots' ranks of the pairs a follow hands the cut, naming no session.",
   "packages/sdk-browser/src/post/effects/motionBlur/filterWgsl.ts:filterInputs": "One WGSL declaration of each flat form, made once (`once`): text, no session object.",
   "packages/sdk-browser/src/post/effects/motionBlur/filterWgsl.ts:streakWgsl": "One WGSL declaration of each flat form, made once (`once`): text, no session object.",
   "packages/sdk-browser/src/post/effects/motionBlur/flattenWgsl.ts:made": "WGSL declarations keyed by their binding text, one per kind and slot.",
