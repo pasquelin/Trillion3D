@@ -21,6 +21,10 @@ import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
+import { createWorld } from '../../session/world/world.ts'
 import { anyGuideShown, createGuideSet, type GuideSet } from './guideSet.ts'
 import { createGuidesLife } from './guidesLife.ts'
 import * as guideCode from './guideCode.ts'
@@ -145,6 +149,7 @@ test('the stop gives the guide pass back after the image that may name it; the s
   }
   const first = await drawn()
   assert.ok(first.made.length > 0)
+  const packed = guides.pack()
   page.set('guides', false)
   assert.equal(rt.gpu.guides, undefined, 'the pass given back')
   assert.deepEqual(released, [true])
@@ -154,6 +159,7 @@ test('the stop gives the guide pass back after the image that may name it; the s
   page.set('guides', true)
   const again = await drawn()
   assert.deepEqual([again.made.length, again.instances], [first.made.length, first.instances])
+  assert.notEqual(guides.pack(), packed, 'its packing let go at the stop, made again')
 })
 
 test('the part transform off: the controls neither drawn, taken nor fetched; the other guides as ever', (t) => {
@@ -210,4 +216,19 @@ test('a world that holds no guide: its stop and its start ask no frame and give 
   page.set('guides', false)
   page.set('guides', true)
   assert.deepEqual([asked.frames, released], [0, [false]])
+})
+
+test("a world's own guides are its guides module's: switched off, it shows none of them", (t) => {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(console, 'error', () => {})
+  installGpuGlobals()
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const gpu = fakeDevice(BACKEND)
+  const world = createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device })
+  t.after(() => world.dispose())
+  world.guides.lines({ positions: segment })
+  world.modules.set('guides', false)
+  assert.equal(anyGuideShown(world.guides), false)
+  world.modules.set('guides', true)
+  assert.equal(anyGuideShown(world.guides), true)
 })
