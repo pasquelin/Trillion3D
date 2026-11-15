@@ -26,14 +26,14 @@ import type { ThreadEnd, ThreadStart } from './compilerThread.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
-import { PAGE_BYTES } from './wasmLimits.ts'
+import { PAGE_BYTES, type MemoryPages } from './wasmLimits.ts'
 
 /** What a compilation is given. */
 export interface HostJob {
   /** The compiler's module, compiled, and the pages the memory made for the job starts and ends
    *  at: the module's start, an end that follows the job's budget (`jobMemory`). */
   module: WebAssembly.Module
-  memory: { initial: number; maximum: number }
+  memory: MemoryPages
   /** The command line after the program's name. */
   args: string[]
   /** The files placed before the run: each folder's, by absolute folder and their path from it. */

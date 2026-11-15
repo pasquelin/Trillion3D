@@ -55,6 +55,7 @@ import {
   megabytesOf,
   memoryLimits,
   wantOfMemory,
+  type MemoryPages,
 } from './wasmLimits.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
 import { withBakedGraphs } from '../materials/graph/bake/bakedMaterials.ts'
@@ -76,10 +77,7 @@ const engineError: CompilerErrorOf = (printed, detail, told) => {
 
 /** The compiler's module and the limits of the memory it imports (`memoryLimits`), fetched
  *  (`checked`) and compiled once per address. */
-const modules = new Map<
-  string,
-  Promise<{ module: WebAssembly.Module; limits: ReturnType<typeof memoryLimits> }>
->()
+const modules = new Map<string, Promise<{ module: WebAssembly.Module; limits: MemoryPages }>>()
 
 function compilerModule(href: string) {
   let found = modules.get(href)
@@ -185,7 +183,7 @@ function runHost(
  */
 function memoryStop(
   end: HostEnd,
-  memory: HostJob['memory'],
+  memory: MemoryPages,
   ramBudgetMb: number,
   allocationRefused?: CompilerEvent,
 ) {
