@@ -18,6 +18,8 @@ import { surfaceOf } from '../../geometry/pages/surface.ts'
 
 /** What a record let go for good wears: the surface of no material, one record never written. */
 const NO_SURFACE = surfaceOf([])
+/** And what it reads of its source's vertices: none (`PageRec.attributes`). */
+const NO_ATTRIBUTES: PageRec['attributes'] = Object.freeze({})
 import {
   indexPageRequests,
   indexPagesByUrl,
@@ -157,11 +159,14 @@ export function forgetCatalogueUnits(rt: WebgpuPagesRuntime, records: Iterable<P
  *  (`PageRec.left`) — their join refused once it took them, or their source or generation let go
  *  (`../../placement/append/classMoveParked.ts`) —: the census counts out the surfaces they wore
  *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go, and each
- *  wears the surface of no material from then on (`surfaceOf([])`) and names no source, letting go
- *  of its own and of the source it was drawn from — a world's batch, its entry, its material's copy
- *  and its graph —, which the world dropped with the entry no batch wears. Their ranks stay until
- *  the next cut made beside packs the roots without theirs
- *  (`../../placement/ranks/compactSession.ts`). */
+ *  wears the surface of no material from then on (`surfaceOf([])`), reads no vertex
+ *  (`NO_ATTRIBUTES`) and names no source, letting go of its own and of the source it was drawn
+ *  from — a world's batch, its entry, its material's copy and its graph, and the geometry whose
+ *  attributes it read —, which the world dropped with the entry no batch wears and the resource no
+ *  mesh draws. Their ranks stay until the next cut made beside packs the roots without theirs
+ *  (`../../placement/ranks/compactSession.ts`), and the residency names a record of each address
+ *  for the session (`../../geometry/residency/pageUnits.ts`): a record that kept its attributes
+ *  kept its geometry, every triangle of a mesh added then removed, for as long. */
 export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
   const left: PageRec[] = []
   for (const rec of pages) {
@@ -173,6 +178,7 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
   rt.vis.shadeCensus?.count(left, -1)
   for (const rec of left) {
     rec.material = NO_SURFACE
+    rec.attributes = NO_ATTRIBUTES
     rec.drawSource = undefined
   }
 }
