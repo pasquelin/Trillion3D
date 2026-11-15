@@ -1,3 +1,7 @@
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import type { MeshFieldScene } from '../meshFieldScene.ts'
 import { DFSH_BINDING as B, DFSH_PARAMS_BYTES } from './layout.ts'
@@ -13,19 +17,31 @@ type DfshObjects = Pick<MeshFieldScene, 'bindEntries' | 'generation' | 'count'>
 /** The groups of the passes, by program. */
 export type DfshGroups = Record<DfshProgram, GPUBindGroup>
 
-/** The groups `state` holds and what they were made over: the view, the device's programs and the meshes' generation. */
+/** The groups `state` holds and what they name (`dfshLightGroups`): the device's programs, the view,
+ *  the mesh scene and its generation — a count the scene keeps, which a new scene starts again at 0,
+ *  so a generation alone would name the groups of the scene before and keep its fields bound. */
 export interface DfshHeldGroups {
-  readonly view: DfshView
-  readonly programs: DfshPrograms
-  readonly generation: number
-  readonly groups: DfshGroups
+  readonly identity: WebgpuBindIdentity
+  groups: DfshGroups | undefined
+}
+
+/** Groups naming nothing yet. */
+export const createDfshGroups = (): DfshHeldGroups => ({
+  identity: createWebgpuBindIdentity(),
+  groups: undefined,
+})
+
+/** The groups let go, and what they named: the next image makes them again. */
+export function releaseDfshGroups(held: DfshHeldGroups) {
+  held.identity.clear()
+  held.groups = undefined
 }
 
 /**
  * The groups of the three passes that list a sun's meshes by the tiles of its shadow space — the cull, the start offsets and the
  * scatter — over what the view holds and the meshes `objects` name (the surface cache's suns, `lighting/surfaceCache/lighting/meshShadow.ts`),
- * held by `state`: made again only once the view, the programs or the meshes moved, where each image made them — asked at each image,
- * they make nothing.
+ * held by `state` through the engine's identity of what they bind (`createWebgpuBindIdentity`), written in place: made again only once
+ * the programs, the view, the mesh scene or its generation moved — asked at each image, they make nothing.
  */
 export function dfshLightGroups(
   state: DfshState,
@@ -35,16 +51,14 @@ export function dfshLightGroups(
   objects: DfshObjects,
 ): DfshGroups {
   const held = state.groups
-  if (
-    held &&
-    held.view === view &&
-    held.programs === programs &&
-    held.generation === objects.generation
-  )
-    return held.groups
-  const groups = makeGroups(device, programs, view, objects)
-  state.groups = { view, programs, generation: objects.generation, groups }
-  return groups
+  const { next } = held.identity
+  next[0] = programs
+  next[1] = view
+  next[2] = objects
+  next[3] = objects.generation
+  if (held.identity.moved() || !held.groups)
+    held.groups = makeGroups(device, programs, view, objects)
+  return held.groups
 }
 
 /** The three groups `dfshLightGroups` holds, made. */

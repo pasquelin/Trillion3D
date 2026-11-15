@@ -9,7 +9,7 @@ import {
   type DfshState,
   type SunList,
 } from '../../distanceField/shadow/frame.ts'
-import { dfshLightGroups } from '../../distanceField/shadow/groups.ts'
+import { dfshLightGroups, releaseDfshGroups } from '../../distanceField/shadow/groups.ts'
 import {
   DFSH_MAX_LIGHTS,
   DFSH_PARAMS,
@@ -89,7 +89,7 @@ export const createMeshShadowState = (): MeshShadowState => ({
 export function releaseMeshShadow(state: MeshShadowState) {
   state.dfsh.view?.dispose()
   state.dfsh.view = undefined
-  state.dfsh.groups = undefined
+  releaseDfshGroups(state.dfsh.groups)
   state.store?.dispose()
   state.store = undefined
   state.group.store = undefined

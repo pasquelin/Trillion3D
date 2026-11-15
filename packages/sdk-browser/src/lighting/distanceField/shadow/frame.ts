@@ -2,7 +2,7 @@ import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
-import type { DfshGroups, DfshHeldGroups } from './groups.ts'
+import { createDfshGroups, type DfshGroups, type DfshHeldGroups } from './groups.ts'
 import { DFSH_CULL_GROUP, DFSH_OFFSET_GROUP, DFSH_PARAMS_STRIDE } from './layout.ts'
 import type { DfshSettings } from './params.ts'
 import type { DfshPrograms } from './pipelines.ts'
@@ -21,14 +21,14 @@ export interface DfshState {
   view: DfshView | undefined
   /** Why the lists were not made, where the budget refused them. */
   why: string | undefined
-  groups: DfshHeldGroups | undefined
+  readonly groups: DfshHeldGroups
 }
 
 /** A state with nothing drawn. */
 export const createDfshState = (): DfshState => ({
   view: undefined,
   why: undefined,
-  groups: undefined,
+  groups: createDfshGroups(),
 })
 
 /** One sun's lists: the tiles along a side of its grid, its place among the suns, the meshes of the scene and the settings of the lists. */
