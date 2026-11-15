@@ -49,6 +49,7 @@ function canvasAlone() {
       composed,
       asIs: false,
       upscales: false,
+      sharpens: false,
       composer: {} as KeptComposition['composer'],
       hdr,
       surface: {} as SurfaceBuffer,
