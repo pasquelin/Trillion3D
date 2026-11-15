@@ -29,7 +29,12 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { Mixer, playingOn, type Action, type Clip } from '../../../../sdk-core/src/world/animation/engine.ts'
+import {
+  Mixer,
+  playingOn,
+  type Action,
+  type Clip,
+} from '../../../../sdk-core/src/world/animation/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { Made } from './ragdollMade.ts'
