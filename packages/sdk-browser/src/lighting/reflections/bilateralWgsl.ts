@@ -243,16 +243,13 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
   `@group(0) @binding(${B.bilateralIn}) var bilateralIn:texture_2d<u32>;
 @group(0) @binding(${B.target}) var reflectionOut:texture_storage_2d_array<${HDR_FORMAT},write>;
 @group(0) @binding(${B.frontTarget}) var frontOut:texture_storage_2d<${FRONT_TRACED_FORMAT},write>;
-/** The tangent of the half angle of a lobe of roughness \`r\`: the reference's angle that holds three quarters of the lobe's energy,
- *  r² · 0.75 / 0.25. */
-fn bilateralLobeTangent(r:f32)->f32{return 3.0*r*r;}
 /** The footprint on the screen, in pixels, of the lobe the pixel \`own\` at \`coord\` traces, \`depth\` its linear depth: where the lobe's ray
  *  met the scene its spread, the hit's distance (the resolved pixel's, \`temporalIn\`) times the tangent of the lobe's half angle
- *  (\`bilateralLobeTangent\`), over the size of a pixel where the reflection seems to lie, at the depth plus the hit's distance under a
+ *  (\`reflectionLobeTangent\`), over the size of a pixel where the reflection seems to lie, at the depth plus the hit's distance under a
  *  perspective, anywhere under an orthographic projection. Under a perspective it stays under the lobe's tangent over a pixel's size at a
  *  unit depth whatever the hit: a lobe narrower than that reads no hit, its footprint none. */
 fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32)->f32{
- let spread=bilateralLobeTangent(own.top);
+ let spread=reflectionLobeTangent(own.top);
  let perspective=slabPerspective(reflectionView.slab);
  if(perspective&&spread<reflectionView.slab.x){return 0.0;}
  let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
@@ -287,7 +284,7 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  if(!(radius>=1.0)){return texelRadiance(held.xy);}
  let taps=reflectionFilterTaps(share,frames);
  // The lobe's half angle, a normal weighs nothing past it: widened four times as the history is young.
- let halfAngle=clamp((fastAtan(bilateralLobeTangent(own.top))+0.01)*mix(1.0,4.0,share),0.01,0.5*PI);
+ let halfAngle=clamp((fastAtan(reflectionLobeTangent(own.top))+0.01)*mix(1.0,4.0,share),0.01,0.5*PI);
  // A quiet young pixel's neighbours weigh the square of its share, fading out as its own images grow; a noisy one's, whole.
  let reach=select(share*share,1.0,noisy);
  let size=vec2i(reflectionViewport());
