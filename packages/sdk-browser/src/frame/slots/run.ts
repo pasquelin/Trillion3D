@@ -18,6 +18,9 @@ function slotCode(slot: PassSlot): PassSlotCode | undefined {
   return family.arrived ? family.get()?.passSlot : undefined
 }
 
+/** The resources of a row that fills none: one list, so an image reads it without making one. */
+const NO_FILLS: NonNullable<PassSlot['fills']> = []
+
 /** What a point hands its passes, refilled at each call. */
 const passFrame = frameRecord({} as PassFrame)
 
@@ -63,7 +66,7 @@ export function fillSlotResources(
   lit: boolean,
 ) {
   for (const slot of PASS_SLOTS) {
-    for (const field of slot.fills ?? []) into[field] = undefined
+    for (const field of slot.fills ?? NO_FILLS) into[field] = undefined
     slotCode(slot)?.resources?.(rt, into, lit)
   }
 }

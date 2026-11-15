@@ -1,7 +1,6 @@
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   AMBIENT_OCCLUSION_RULES,
-  ambientOcclusionMode,
   resolveAmbientOcclusion,
   type AmbientOcclusionMode,
   type AmbientOcclusionSettings,
@@ -21,11 +20,9 @@ import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
-import {
-  readScreenProbeSetting,
-  readShortRangeOcclusion,
-} from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { encodeHairSkyAo } from '../../hair/skyAoPass.ts'
+import { occlusionMode } from './wanted.ts'
 import { discMethod } from './discFrame.ts'
 import {
   createHorizonHistory,
@@ -46,9 +43,6 @@ import {
   rayTracedMethod,
 } from './rayTraced/rayTracedAoMethod.ts'
 import { aoTextureNamed, aoViewBytes, ensureAoView, type AoView, type AoViewSpec } from './view.ts'
-
-/** What the mode of an image is decided from (`ambientOcclusionMode`), refilled each image: the ray-traced method counts only where its scene trace is there. */
-const modeInput = { enabled: false, withScreenProbes: false, rayTraced: { wanted: false } }
 
 /** The method the settings ask for, made for them (the horizon method over the history the state keeps). */
 const methodOf = (settings: AmbientOcclusionSettings, history: HorizonHistory): AoMethod =>
@@ -73,7 +67,7 @@ export interface AmbientOcclusion extends JoinedObject {
   /** Whether the last image's occlusion was the ray-traced one, denoised with a history over the images. */
   denoised: boolean
   readonly history: HorizonHistory
-  /** What the image's indirect light is, read each image (`indirectLight`) into this one object: none is made a frame. */
+  /** What the image's indirect light is, read each image (`occlusionMode`) into this one object: none is made a frame. */
   readonly indirect: IndirectLightState
   /** What an image needs of the frame and what the passes are told of it: filled once, refilled each image. */
   needed: AoNeeded | undefined
@@ -168,18 +162,6 @@ export function ambientOcclusionSettling(rt: WebgpuPagesRuntime) {
   )
 }
 
-/**
- * What the image's indirect light is: whether the bounce is on — the world's probes, and the screen probes over them,
- * light the pixels, so that the probes' own occlusion is the one there — and the short-range occlusion's switch as written,
- * which decides whether the probes' light is occluded here (`ambientOcclusionMode`). The reference decides on the settings:
- * a bounce that has not yet rigged its probes counts.
- */
-function indirectLight(rt: WebgpuPagesRuntime, into: IndirectLightState) {
-  into.bounce = rt.bounce.wanted
-  into.shortRange = readShortRangeOcclusion(rt)
-  return into
-}
-
 /** What an image needs of the frame to draw the occlusion, or nothing while it lacks any of it: the device, the G-buffer, the
  *  depth pyramid the image drew, a lit view and the lighting's stand-in; the vectors of motion where the velocity stage
  *  measured them. The state's one object, refilled. */
@@ -252,8 +234,8 @@ export function encodeAmbientOcclusion(
   const { gpu } = rt
   const deferred = gpu.deferred
   if (!deferred) return
-  const state = occlusions.get(gpu) ?? createAmbientOcclusion()
-  occlusions.set(gpu, state)
+  let state = occlusions.get(gpu)
+  if (!state) occlusions.set(gpu, (state = createAmbientOcclusion()))
   const values = state.watch.read(rt.context)
   if (state.watch.moved) {
     state.settings = resolveAmbientOcclusion(values)
@@ -263,10 +245,7 @@ export function encodeAmbientOcclusion(
   // The ray-traced method takes the image where it is wanted and the lighting made the scene trace for it; else the search is drawn, as its own switch says.
   const traced = state.settings.rayTraced.wanted ? rayTracedAoStage(rt) : undefined
   const { settings } = state
-  modeInput.enabled = settings.enabled
-  modeInput.withScreenProbes = settings.withScreenProbes
-  modeInput.rayTraced.wanted = !!traced
-  const mode = ambientOcclusionMode(modeInput, indirectLight(rt, state.indirect))
+  const mode = occlusionMode(rt, settings, !!traced, state.indirect)
   if (!traced) {
     releaseRayTracedAo(gpu)
     state.denoised = false
