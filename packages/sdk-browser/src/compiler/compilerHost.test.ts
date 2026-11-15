@@ -35,14 +35,19 @@ import { memoryLimits } from './wasmLimits.ts'
  *     (i32.atomic.store (i32.const 0) (local.get $arg))
  *     (drop (memory.atomic.notify (i32.const 0) (i32.const 1)))))
  */
-const TWO_THREADS = Buffer.from(
-  'AGFzbQEAAAABHQVgBH9/f38Bf2ABfwF/YAR/f39/AGAAAGACf38AAkYDA2VudgZtZW1vcnkCAwEBFndhc2lfc25hcHNob3Rf' +
-    'cHJldmlldzEIZmRfd3JpdGUAAAR3YXNpDHRocmVhZC1zcGF3bgABAwQDAgMEBx4CBl9zdGFydAADEXdhc2lfdGhyZWFkX3N0' +
-    'YXJ0AAQKmAEDHgAgAyABNgIAIAMgAjYCBCAAIANBASADQQhqEAAaC0QAQcAAQe3CpfMGNgIAQcQAQQo6AABBBxABGgJAA0BB' +
-    'AP4QAgBBB0YNAUEAQQBCf/4BAgAaDAALC0EBQcAAQQVBEBACCzIAQeAAQeTeuasGNgIAQeQAQQo6AABBAkHgAEEFQSAQAkEA' +
-    'IAH+FwIAQQBBAf4AAgAaCw==',
-  'base64',
-)
+const TWO_THREADS = new Uint8Array(
+  Buffer.from(
+    'AGFzbQEAAAABHQVgBH9/f38Bf2ABfwF/YAR/f39/AGAAAGACf38AAkYDA2VudgZtZW1vcnkCAwEBFndhc2lfc25hcHNob3Rf' +
+      'cHJldmlldzEIZmRfd3JpdGUAAAR3YXNpDHRocmVhZC1zcGF3bgABAwQDAgMEBx4CBl9zdGFydAADEXdhc2lfdGhyZWFkX3N0' +
+      'YXJ0AAQKmAEDHgAgAyABNgIAIAMgAjYCBCAAIANBASADQQhqEAAaC0QAQcAAQe3CpfMGNgIAQcQAQQo6AABBBxABGgJAA0BB' +
+      'AP4QAgBBB0YNAUEAQQBCf/4BAgAaDAALC0EBQcAAQQVBEBACCzIAQeAAQeTeuasGNgIAQeQAQQo6AABBAkHgAEEFQSAQAkEA' +
+      'IAH+FwIAQQBBAf4AAgAaCw==',
+    'base64',
+  ),
+).buffer
+
+/** The two threads' module, compiled. */
+const twoThreads = () => WebAssembly.compile(TWO_THREADS)
 
 /** The host's port in Node: each thread a worker of `nodeThread.fixture.ts`; each stream's text kept. */
 function nodePort(text: { 1: string; 2: string }, started: number[]): HostPort {
@@ -60,16 +65,12 @@ function nodePort(text: { 1: string; 2: string }, started: number[]): HostPort {
 }
 
 test("a module's threads are served by the host: the spawn, both streams and the main's end", async () => {
-  const bytes = TWO_THREADS.buffer.slice(
-    TWO_THREADS.byteOffset,
-    TWO_THREADS.byteOffset + TWO_THREADS.length,
-  )
-  const module = await WebAssembly.compile(bytes)
+  const module = await twoThreads()
   const text = { 1: '', 2: '' }
   const started: number[] = []
   const inputs = [{ folder: '/cache', files: new Map([['kept.bin', new Uint8Array([9])]]) }]
   const host = runCompilerHost(
-    { module, memory: memoryLimits(bytes), args: [], inputs, output: '/cache' },
+    { module, memory: memoryLimits(TWO_THREADS), args: [], inputs, output: '/cache' },
     nodePort(text, started),
   )
   const end = await host.done
@@ -81,9 +82,7 @@ test("a module's threads are served by the host: the spawn, both streams and the
 })
 
 test('inputs that cannot be placed end the run before the module starts, saying why', async () => {
-  const module = await WebAssembly.compile(
-    TWO_THREADS.buffer.slice(TWO_THREADS.byteOffset, TWO_THREADS.byteOffset + TWO_THREADS.length),
-  )
+  const module = await twoThreads()
   const started: number[] = []
   for (const path of ['../cache/x', '/x', 'a/./b', 'a/']) {
     const inputs = [{ folder: '/input/', files: new Map([[path, new Uint8Array(1)]]) }]
@@ -111,12 +110,6 @@ test('inputs that cannot be placed end the run before the module starts, saying 
   assert.deepEqual(started, [])
 })
 
-/** The two threads' module, compiled. */
-const twoThreads = () =>
-  WebAssembly.compile(
-    TWO_THREADS.buffer.slice(TWO_THREADS.byteOffset, TWO_THREADS.byteOffset + TWO_THREADS.length),
-  )
-
 test('the run ended, each thread it started is stopped once', async () => {
   const port = nodePort({ 1: '', 2: '' }, [])
   const stopped: number[] = []
@@ -133,20 +126,11 @@ test('the run ended, each thread it started is stopped once', async () => {
   assert.deepEqual(stopped.sort(), [0, 1])
 })
 
-/** `WebAssembly.Memory` as a constructor that throws `thrown` and counts its asks, for `t`. */
-function memoryThrowing(t: TestContext, thrown: unknown) {
-  const made = Object.getOwnPropertyDescriptor(WebAssembly, 'Memory')!
-  const asked: unknown[] = []
-  Object.defineProperty(WebAssembly, 'Memory', {
-    ...made,
-    value: function refused(descriptor: unknown) {
-      asked.push(descriptor)
-      throw thrown
-    },
+/** `WebAssembly.Memory` as a constructor that throws `thrown`, for `t`: its asks counted. */
+const memoryThrowing = (t: TestContext, thrown: unknown) =>
+  t.mock.method(WebAssembly, 'Memory', function refused() {
+    throw thrown
   })
-  t.after(() => Object.defineProperty(WebAssembly, 'Memory', made))
-  return asked
-}
 
 test('a memory the browser refuses ends the run before any thread, its bytes said', async (t) => {
   memoryThrowing(t, new RangeError('any words'))
@@ -164,7 +148,7 @@ test("a maximum no store may ask is the engine's defect, never asked; another er
   const job = { module, memory: { initial: 1, maximum: 65537 }, args: [], inputs: [], output: '/' }
   const port = nodePort({ 1: '', 2: '' }, [])
   assert.throws(() => runCompilerHost(job, port), { code: 'INTERNAL' })
-  assert.equal(asked.length, 0, 'no memory asked')
+  assert.equal(asked.mock.callCount(), 0, 'no memory asked')
   const sane = { ...job, memory: { initial: 1, maximum: 2 } }
   assert.throws(() => runCompilerHost(sane, port), TypeError)
 })
