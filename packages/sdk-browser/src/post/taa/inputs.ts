@@ -12,7 +12,7 @@ import {
 import { atlasLayoutEntries, type AtlasBindings } from '../../gpu/bind/bindLayout.ts'
 import type { AtlasResources } from '../../gpu/bind/bindEntries.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
-import type { FusedFlatten } from '../../modules/effects/motionBlur/motionBlurLayout.ts'
+import type { FusedFlatten } from '../../modules/effects/motionBlur/engine.ts'
 import { graphFrameEntry } from '../../visibility/shader/graphFrameWgsl.ts'
 
 /** What the pass reads in the frame: the lit and blended image, depth, visibility-buffer

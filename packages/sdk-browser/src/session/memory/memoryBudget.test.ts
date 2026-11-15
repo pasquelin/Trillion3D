@@ -6,8 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
-import { createWebgpuEffects } from '../../modules/effects/webgpuEffects.ts'
-import { effectChainBytesAt } from '../../modules/effects/effectChainBytes.ts'
+import { createWebgpuEffects, frameOf } from '../../modules/effects/kit.fixture.ts'
+import { effectChainBytesAt } from '../../modules/effects/world/engine.ts'
+import { createKindSettings, type OverlayFrame } from '../../modules/effects/engine.ts'
 import {
   DEFAULT_GEOMETRY_POOL_BUDGET,
   DEFAULT_TEXTURE_POOL_BUDGET,
@@ -17,12 +18,9 @@ import { BOUNCE_PROBE_BYTES, SHADOW_POOL_BYTES } from './shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from './budget.fixture.ts'
 import { MIB } from '../../../../math/src/constants.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { OverlayFrame } from '../../modules/effects/webgpuKinds.ts'
 import { createFinish } from '../../post/finish/finish.ts'
 import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaultChain.ts'
-import { createKindSettings } from '../../modules/effects/kindSettings.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { frameOf } from '../../modules/effects/webgpuEffects.fixture.ts'
 
 const [width, height] = [3840, 2160]
 // Three blooms: the last one's glow is the composition's, the two before it fill both pass

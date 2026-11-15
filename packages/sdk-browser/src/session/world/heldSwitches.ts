@@ -1,13 +1,15 @@
 /**
  * WHAT A WORLD HOLDS FOR THE SESSIONS IT OPENS, and the accessors over it (`switches.ts`,
  * `worldSwitches`): the registry's resolved values, the render scale, the frame cap and whether it
- * draws as asked, the effect chain, the guides, the ambient cubemap's cube and the particle pools;
+ * draws as asked, the effect chain and the effects module's word on it, the guides, the ambient
+ * cubemap's cube and the particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
  */
 import type { MeasuredWorld } from '../explorer.ts'
 import type { WorldOptions } from './options.ts'
 import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaultChain.ts'
+import { createEffectsGate } from '../../modules/effects/world/engine.ts'
 import { createGuideSet } from '../../guides/guideSet.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
@@ -63,6 +65,9 @@ export function heldSwitches(
     // One chain for the world's life: every session draws it, a change asks for a frame. It starts
     // with the bloom a view draws by default.
     effects: createWorldEffects(invalidate),
+    // The effects module's word on the chain, every session reading it live: the kinds it lets
+    // draw, which its hooks write, and the view's settings of each, read from the world's.
+    effectsGate: createEffectsGate((field) => settings.get(field as never)),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.

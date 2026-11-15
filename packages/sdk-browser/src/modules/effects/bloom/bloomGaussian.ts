@@ -11,7 +11,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { PostFrame } from '../../../post/finish/finish.ts'
-import type { ValuesOf } from '../kindRules.ts'
+import type { ValuesOf } from '../world/kindSwitches.ts'
 import type { createBloomPrograms } from './bloomPrograms.ts'
 import { createBloomLevels, finestLevel, type BlurLook } from './bloomLevels.ts'
 import { createBloomSetup } from './bloomSetup.ts'

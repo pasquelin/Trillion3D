@@ -10,15 +10,15 @@ import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { BASE_VARIANT } from '../../modules/effects/motionBlur/kit.fixture.ts'
 import {
-  BASE_VARIANT,
+  askFusedVelocity,
   FLAT_FORMS,
-  TILE_FORMAT,
   type FusedFlatten,
-} from '../../modules/effects/motionBlur/motionBlurLayout.ts'
-import { askFusedVelocity } from '../../modules/effects/motionBlur/fusedAsk.ts'
+  TILE_FORMAT,
+} from '../../modules/effects/motionBlur/engine.ts'
+import { createKindSettings } from '../../modules/effects/engine.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { createKindSettings } from '../../modules/effects/kindSettings.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { startTaaReach } from './velocityFrame.ts'

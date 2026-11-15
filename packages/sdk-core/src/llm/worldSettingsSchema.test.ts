@@ -49,8 +49,15 @@ test('a setting whose family acts through one module alone names it; every other
   const families = new Set<string>()
   for (const { family, module } of Object.values(WORLD_SETTINGS_SCHEMA))
     if (module) families.add(`${module}: ${family}`)
-  assert.deepEqual([...families], ['sky: skyQuality'])
+  assert.deepEqual(
+    [...families],
+    ['effects: motionBlur', 'effects: depthOfField', 'effects: bloom', 'sky: skyQuality'],
+  )
   assert.equal(WORLD_SETTINGS_SCHEMA.cloudsOn!.module, 'sky')
+  // The motion blur's, the depth of field's and the bloom's act through their passes alone; the
+  // Gaussian blur's reach the local exposure too.
+  assert.equal(WORLD_SETTINGS_SCHEMA.bloomQuality!.module, 'effects')
+  assert.equal(WORLD_SETTINGS_SCHEMA.gaussianSampleScale!.module, undefined)
   // The volumetric fog acts whatever the sky says: a session's opening and the local fog volumes
   // read it.
   assert.equal(WORLD_SETTINGS_SCHEMA.localFogVolumeSupport!.module, undefined)
