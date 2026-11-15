@@ -36,7 +36,8 @@ test('the signature a pixel holds over the twin’s is its measure of the differ
 })
 
 // Mutants: `leftOver` reading pixels covered now, red on the count of the left; the youngest age
-// taken as the greater (`Math.max(youngest, age)`), red on the span.
+// taken as the greater (`Math.max(youngest, age)`), red on the span; a skipped pixel left uncounted
+// (`skipped++` made `void 0`), red on the skipped.
 test('a left pixel counts where a channel passes what its age allows, covered and near ones aside', () => {
   const ages = coverAges(4)
   ages.cover(Uint8Array.of(1, 0, 1, 0), 0)
@@ -47,34 +48,36 @@ test('a left pixel counts where a channel passes what its age allows, covered an
   const near = Uint8Array.of(0, 0, 0, 0)
   // The third pixel is covered now, the fourth never was: two left, of ages 3 and 2.
   const read = leftOver(live, twin, ages, 3, near, (age) => (age === 3 ? 1 : Infinity))
-  assert.deepEqual(read, { left: 2, over: 1, ages: [3, 3] })
+  assert.deepEqual(read, { left: 2, skipped: 0, over: 1, ages: [3, 3] })
   assert.deepEqual(
     leftOver(live, twin, ages, 3, Uint8Array.of(1, 0, 0, 0), () => 0),
-    {
-      left: 1,
-      over: 1,
-      ages: [2, 2],
-    },
+    { left: 1, skipped: 1, over: 1, ages: [2, 2] },
+    'the first skipped',
+  )
+  assert.deepEqual(
+    leftOver(live, twin, ages, 3, Uint8Array.of(1, 1, 1, 1), () => 0),
+    { left: 0, skipped: 2, over: 0, ages: null },
+    'every one skipped: none read, two left',
   )
   assert.deepEqual(
     leftOver(live, twin, ages, 3, near, () => 0),
-    { left: 2, over: 2, ages: [2, 3] },
+    { left: 2, skipped: 0, over: 2, ages: [2, 3] },
   )
   assert.deepEqual(
     leftOver(twin, twin, ages, 3, near, () => 0),
-    { left: 2, over: 0, ages: null },
+    { left: 2, skipped: 0, over: 0, ages: null },
   )
 })
 
 // Mutant: the fold keeping the image with fewer pixels over as the worst (`over < fold.worst.over`),
 // red on it.
 test('the left pixels after the stop fold into the images over, their span, their ages, the worst', () => {
-  let fold: AfterFold = foldAfter(null, 1, { left: 10, over: 0, ages: null })
+  let fold: AfterFold = foldAfter(null, 1, { left: 10, skipped: 0, over: 0, ages: null })
   assert.equal(fold, null, 'none over, nothing folded')
-  fold = foldAfter(fold, 2, { left: 10, over: 3, ages: [2, 4] })
-  fold = foldAfter(fold, 3, { left: 10, over: 5, ages: [1, 3] })
-  fold = foldAfter(fold, 4, { left: 10, over: 0, ages: null })
-  fold = foldAfter(fold, 5, { left: 9, over: 1, ages: [6, 6] })
+  fold = foldAfter(fold, 2, { left: 10, skipped: 0, over: 3, ages: [2, 4] })
+  fold = foldAfter(fold, 3, { left: 10, skipped: 0, over: 5, ages: [1, 3] })
+  fold = foldAfter(fold, 4, { left: 10, skipped: 0, over: 0, ages: null })
+  fold = foldAfter(fold, 5, { left: 9, skipped: 1, over: 1, ages: [6, 6] })
   assert.deepEqual(fold, {
     images: 3,
     first: 2,
