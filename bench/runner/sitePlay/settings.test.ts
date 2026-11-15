@@ -2,10 +2,13 @@
 // browser's do (the HTML standard's value sanitization: a slider's clamped to its range and rounded
 // to its step, a colour not `#rrggbb` read as black, a list's one of its options or none): a value
 // held as asked is given and told; one the field holds otherwise, a toggle given neither `true` nor
-// `false`, a label no row wears, is refused by name, every field put back, none told.
+// `false`, a label no row wears, is refused by name, every field put back, none told. The settings
+// read as they stand; each path plays with them as the page loaded, a `set` path's own over them,
+// those the page does not hold given and let take hold.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { giveSettings } from './settings.ts'
+import { settleSettings, type PathContext } from './path.ts'
+import { giveSettings, playedWith, settingsNow, settingsToGive } from './settings.ts'
 
 /** A slider's range and step. */
 type Range = { min: number; max: number; step: number }
@@ -138,4 +141,55 @@ test('a value a field holds otherwise is refused by name, every field put back, 
     assert.equal((fields.Pause as FakeInput).checked, false, `${why}: the toggle put back`)
     for (const field of Object.values(fields)) assert.deepEqual(field.told, [], `${why}: none told`)
   }
+})
+
+test('the settings stand as their fields hold them, a toggle read as true or false', (t) => {
+  const fields = chartPanel(t)
+  ;(fields.Pause as FakeInput).checked = true
+  assert.deepEqual(settingsNow(), [
+    { label: 'Gpu load', value: '0' },
+    { label: 'Cpu load', value: '0' },
+    { label: 'Pause', value: 'true' },
+    { label: 'Colour', value: '#3c8ce0' },
+    { label: 'Motion', value: 'cross' },
+  ])
+})
+
+test('a path plays with the settings as the page loaded, a set path’s own over them', () => {
+  const start = [
+    { label: 'Gpu load', value: '0' },
+    { label: 'Cpu load', value: '0' },
+  ]
+  const loaded = playedWith(start, [{ label: 'Cpu load', value: '36' }])
+  assert.deepEqual(loaded, [start[0], { label: 'Cpu load', value: '36' }])
+  // `set:cpuLoad=36,idle`: the idle gives the script's load back to none, and that alone.
+  assert.deepEqual(settingsToGive(loaded, playedWith(start, [])), [start[1]])
+  assert.deepEqual(
+    settingsToGive(start, playedWith(start, [])),
+    [],
+    'none where the page holds them',
+  )
+  const unknown = { label: 'Speed', value: 'fast' }
+  assert.deepEqual(playedWith(start, [unknown]).at(-1), unknown, 'kept, for the page to refuse')
+})
+
+// Mutant: a path started from what the last one left, red on the idle after a load.
+test('no path plays with what an earlier one gave: each starts from the page as it loaded', async (t) => {
+  const fields = chartPanel(t)
+  // The page side run on the panel's fields, as Playwright runs it in the page.
+  const page = { evaluate: async (run: (arg?: unknown) => unknown, arg?: unknown) => run(arg) }
+  const waited: number[] = []
+  const wait = async (ms: number) => void waited.push(ms)
+  const context = { page, words: {}, id: 'cadence', start: settingsNow(), wait }
+  const settle = (step: Parameters<typeof settleSettings>[1]) =>
+    settleSettings(context as unknown as PathContext, step)
+  const settings: [string, string][] = [['cpuLoad', '36']]
+  const loaded = await settle({ name: 'cpuLoad=36', kind: 'set', seconds: 10, settings })
+  assert.equal(fields['Cpu load']!.value, '36')
+  assert.deepEqual(loaded[1], { label: 'Cpu load', value: '36' }, 'what it played with')
+  assert.deepEqual(await settle({ name: 'idle', kind: 'idle', seconds: 10 }), context.start)
+  assert.equal(fields['Cpu load']!.value, '0', 'the idle plays with no script load')
+  assert.equal(waited.length, 2, 'each change let take hold')
+  await settle({ name: 'turn', kind: 'turn', seconds: 2 })
+  assert.equal(waited.length, 2, 'nothing given, nothing waited')
 })

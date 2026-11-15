@@ -630,9 +630,11 @@ heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
   back (`sitePlay/settings.ts`): a value its field does not hold as asked — a slider's clamped or
   rounded to its step, a colour the browser reads as black, a choice the list lacks — is refused by
   name, nothing given. It lets the regime take hold 4 s, then reads it 10 s by default; it is named
-  by its settings
-  (`gpuLoad=64+cpuLoad=8`). Each path begins with the panel's reset (↺): its windows hold that path
-  alone.
+  by its settings (`gpuLoad=64+cpuLoad=8`). Before every path, the page's settings are put back to
+  their values as the page loaded (read once a load), a `set` path's own over them, and let take
+  hold 4 s where any changed: no path plays with what an earlier one gave — the `idle` of
+  `set:cpuLoad=36,idle` is read with no script load —; the report says what each pass played with
+  (`played`). Each path begins with the panel's reset (↺): its windows hold that path alone.
 - **A chart.** `--chart <id>` plays the page of an engine chart (`bench/kit/charts/`, `chartPage.ts`)
   instead of an example: built over the runtime the play builds, under `engine-charts/` of its
   scratch tree, from this checkout's engine by default (`--engine <checkout>|<commit>` another; never

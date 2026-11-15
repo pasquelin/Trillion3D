@@ -1,7 +1,9 @@
 // The page's settings, as a person sets them in the kit's panel (`site/examples/kit/controls.ts` of
 // the site): a row a setting, its label and its field — a list, a slider, a toggle, a colour. What
-// the play runs inside the page to give them (`page.evaluate`): Playwright sends each function's
-// text, so none reads a name of this module.
+// the play runs inside the page to read and give them (`settingsNow`, `giveSettings`, by
+// `page.evaluate`: Playwright sends each function's text, so neither reads a name of this module),
+// and what each path plays with: the page's settings as it loaded, a `set` path's own over them
+// (`playedWith`), so no path plays with what an earlier one gave.
 import type { Globals } from './pageSide.ts'
 
 /** A setting of the page: the label its row wears, and its value as text. */
@@ -45,11 +47,11 @@ export function giveSettings(settings: readonly Setting[]) {
       return refuse(
         `no setting "${label}" among ${rows.map((row) => `"${nameOf(row)}"`).join(', ')}`,
       )
-    const toggle = isInput(field, 'checkbox')
+    const toggle = isInput(field, 'checkbox') ? field : null
     if (toggle && value !== 'true' && value !== 'false')
       return refuse(`"${label}" is a toggle: true or false, not ${value}`)
-    given.push({ field, was: field.value, on: toggle && field.checked })
-    if (toggle) field.checked = value === 'true'
+    given.push({ field, was: field.value, on: toggle?.checked ?? false })
+    if (toggle) toggle.checked = value === 'true'
     else field.value = value
     if (!holds(field, value))
       return refuse(`"${label}" holds ${field.value || 'nothing'} where ${value} was asked`)
@@ -60,3 +62,37 @@ export function giveSettings(settings: readonly Setting[]) {
   }
   return null
 }
+
+/** The page's settings as they stand: each row of the kit's panel that holds a field, its label and
+ *  its value as text, a toggle's `true` or `false`. */
+export function settingsNow() {
+  const { everywhere } = (globalThis as Globals).__sitePlay!
+  const settings: Setting[] = []
+  for (const row of everywhere<HTMLLabelElement>('[data-rows] > label')) {
+    const field = row.querySelector<HTMLInputElement | HTMLSelectElement>('select, input')
+    if (!field) continue
+    const label = row.querySelector('span')?.textContent?.trim() ?? ''
+    const value =
+      field instanceof HTMLInputElement && field.type === 'checkbox'
+        ? String(field.checked)
+        : field.value
+    settings.push({ label, value })
+  }
+  return settings
+}
+
+/** What a path plays with: the page's settings as it loaded (`start`), each at the value `own`
+ *  gives its label; a label `start` lacks kept last, for the page to refuse by name. */
+export function playedWith(start: readonly Setting[], own: readonly Setting[]): Setting[] {
+  const asked = new Map(own.map(({ label, value }) => [label, value] as const))
+  const known = new Set(start.map(({ label }) => label))
+  return start
+    .map(({ label, value }) => ({ label, value: asked.get(label) ?? value }))
+    .concat(own.filter(({ label }) => !known.has(label)))
+}
+
+/** The settings of `wanted` whose value the page, its settings `now`, does not hold: those to give. */
+export const settingsToGive = (now: readonly Setting[], wanted: readonly Setting[]) =>
+  wanted.filter(
+    ({ label, value }) => !now.some((one) => one.label === label && one.value === value),
+  )

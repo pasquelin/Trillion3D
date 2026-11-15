@@ -1,8 +1,8 @@
 // A site play's report (`sitePlay.ts`): one JSON and one Markdown under `.mesure/out/site-play/`,
 // as the bench writes its own. The levels the play ran at, each set's Node bench line to paste. Per
-// path, each pass's frame interval (median, 95th percentile, highest), images a second, the GPU's
-// and the CPU's times side by side (never added), what limited the frame, the frame kinds, every
-// field beyond them, the levels each pass ran at; across the passes at one level, the median and
+// path, the settings its passes played with, each pass's frame interval (median, 95th percentile,
+// highest), images a second, the GPU's and the CPU's times side by side (never added), what limited
+// the frame, the frame kinds, every field beyond them, the levels each pass ran at; across the passes at one level, the median and
 // the spread, the path flagged for a replay past 5 % — passes at different levels refused by name,
 // never one median. Then the pictures' passes, and why the play stopped.
 import { writeFileSync } from 'node:fs'
@@ -35,13 +35,14 @@ function pathsOf({ options }: PlaySetup, reads: readonly PathRead[]) {
     const levels = levelsAcross(passes)
     return {
       ...step,
-      passes: passes.map(({ pass, seconds, numbers, report, landed, quality }) => ({
+      passes: passes.map(({ pass, seconds, numbers, report, landed, quality, played }) => ({
         pass,
         seconds,
         numbers,
         report,
         landed,
         quality,
+        played,
       })),
       levels,
       across: levels.refused ? null : acrossPasses(passes.map((read) => read.numbers)),
@@ -166,12 +167,23 @@ function pictureLines(reads: readonly PathRead[]) {
   return ['## Pictures (their passes cost frames: no cadence reading)', '', ...table(head, rows)]
 }
 
-/** A path's lines: its passes' table and, at one level, their comparison; the levels they ran at
- *  or their refusal; its flags, its fields beyond. */
+/** What a path's passes played with, a line each set of settings among them: each setting's label
+ *  and value. */
+const playedLines = (passes: readonly Pick<PathRead, 'played'>[]) =>
+  [
+    ...new Set(
+      passes.map(
+        ({ played }) => played.map(({ label, value }) => `${label} ${value}`).join(', ') || 'none',
+      ),
+    ),
+  ].map((words) => `- settings played: ${words}`)
+
+/** A path's lines: the settings its passes played with, their table and, at one level, their
+ *  comparison; the levels they ran at or their refusal; its flags, its fields beyond. */
 function pathLines(path: ReturnType<typeof pathsOf>[number]) {
   const rows = path.passes.map((read) => passRow(`${read.pass}`, read))
   const length = path.seconds === null ? 'read while the view moves' : `${path.seconds} s`
-  const lines = [`## ${path.name} (${path.kind}, ${length})`, '']
+  const lines = [`## ${path.name} (${path.kind}, ${length})`, '', ...playedLines(path.passes), '']
   const { across } = path
   appendAll(lines, table([...HEAD, ...TAIL], across ? [...rows, acrossRow(across)] : rows))
   appendAll(lines, ['', ...pathLevelLines(path.levels)])
