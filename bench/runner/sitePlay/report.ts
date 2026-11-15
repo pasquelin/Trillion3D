@@ -2,10 +2,12 @@
 // as the bench writes its own. The levels the play ran at, each set's Node bench line to paste. Per
 // path, the settings its passes played with, each pass's frame interval (median, 95th percentile,
 // highest), images a second, the GPU's and the CPU's times side by side (never added), what limited
-// the frame, the frame kinds, every field beyond them, the levels each pass ran at; across the passes at one level, the median and
-// the spread, the path flagged for a replay past 5 % — passes at different levels refused by name,
-// never one median. Then the pictures' passes, and why the play stopped.
-import { writeFileSync } from 'node:fs'
+// the frame, the frame kinds, every field beyond them, the levels each pass ran at; across the
+// passes at one level, the median and the spread, the path flagged for a replay past 5 % — passes
+// at different levels refused by name, never one median. Then the pictures' passes, and why the
+// play stopped. The folder of the panel's JSON and the pictures is made for the play and removed
+// again where the play throws (`inPlayFolder`).
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { MachineReading } from './machine.ts'
@@ -230,4 +232,16 @@ export function writeReport(stem: string, setup: PlaySetup, result: PlayResult) 
   const text = `${lines.join('\n')}\n`
   writeFileSync(`${stem}.md`, text)
   return text
+}
+
+/** Runs `play` with its folder `files` made for it, and removes the folder again where the play
+ *  throws: a play refused before it reads leaves no empty folder beside the reports. */
+export async function inPlayFolder<T>(files: string, play: () => Promise<T>) {
+  mkdirSync(files, { recursive: true })
+  try {
+    return await play()
+  } catch (error) {
+    rmSync(files, { recursive: true, force: true })
+    throw error
+  }
 }
