@@ -3,6 +3,20 @@
 //! sources' own materials let go and told, the distance field and the cluster DAG of the mesh a
 //! layer builds.
 use super::*;
+use crate::hlod::options::HlodLayer;
+
+/// `layer`, named `top`, read in a chain where it stands above an HLOD 0 layer (`hlod0`, the
+/// default): the layer as a compile reads it.
+fn top(layer: Value) -> std::result::Result<HlodLayer, String> {
+    let chain = json!({
+        "layers": [{"name": "hlod0", "builder": "instanced", "parent": "top"}, layer],
+        "default": "hlod0"
+    });
+    crate::Hlod::read(Some(&chain)).map(|hlod| {
+        let found = hlod.layers.into_iter().find(|l| l.name == "top");
+        found.expect("the layer")
+    })
+}
 
 // Behaviour: a layer names the unwrap its mesh is given by any word the generator offers: a merge
 // layer the old chart layout (`legacy`) and the spectral charts (`uvAtlas`) beside the patches and
@@ -11,16 +25,6 @@ use super::*;
 #[test]
 fn a_layer_names_the_unwrap_of_its_mesh() {
     use crate::hlod::options::HlodUvMethod;
-    let top = |layer: Value| {
-        let chain = json!({
-            "layers": [{"name": "hlod0", "builder": "instanced", "parent": "top"}, layer],
-            "default": "hlod0"
-        });
-        crate::Hlod::read(Some(&chain)).map(|hlod| {
-            let found = hlod.layers.iter().find(|l| l.name == "top").cloned();
-            found.expect("the layer")
-        })
-    };
     let merged = |word: &str| {
         let layer = json!({"name": "top", "builder": "merge", "spatiallyLoaded": false,
             "mergeMaterials": true, "uvMethod": word});
@@ -58,16 +62,6 @@ fn a_layer_names_the_unwrap_of_its_mesh() {
 #[test]
 fn a_voxel_layer_names_how_its_voxels_are_sampled() {
     use crate::voxel::VoxelSettings;
-    let top = |layer: Value| {
-        let chain = json!({
-            "layers": [{"name": "hlod0", "builder": "instanced", "parent": "top"}, layer],
-            "default": "hlod0"
-        });
-        crate::Hlod::read(Some(&chain)).map(|hlod| {
-            let found = hlod.layers.into_iter().find(|l| l.name == "top");
-            found.expect("the layer")
-        })
-    };
     let voxel = |build: Option<Value>| {
         let mut layer = json!({"name": "top", "builder": "voxel", "spatiallyLoaded": false});
         layer["meshBuild"] = build.unwrap_or(Value::Null);
