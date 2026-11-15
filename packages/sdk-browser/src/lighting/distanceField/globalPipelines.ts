@@ -7,6 +7,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
 import { CLIP_BLOCKS_BYTES } from './clipmapBlock.ts'
@@ -217,7 +218,7 @@ function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) 
 }
 
 /** The passes' layouts and compiled stages. */
-export function createGlobalPipelines(device: GPUDevice) {
+function createGlobalPipelines(device: GPUDevice) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
   const pipelines = passStages(device, layouts, textured)
@@ -247,5 +248,10 @@ export function createGlobalPipelines(device: GPUDevice) {
     },
   }
 }
+
+/** The passes' layouts and stages on `device`, made once a device (`oncePerDevice`): started with what no frame waits for where
+ *  the session's scene will be one of fields (`./frame.ts` `startDistanceFieldPrograms`), else by its scene's
+ *  making; every scene of the device's finds them, compiled or compiling. */
+export const globalPipelinesOf = oncePerDevice(createGlobalPipelines)
 
 export type GlobalPipelines = ReturnType<typeof createGlobalPipelines>
