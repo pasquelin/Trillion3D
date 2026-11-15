@@ -2,41 +2,89 @@
 // the frame targets, the set the first lit frame draws, reserved before the pools grant themselves.
 import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { castingCount, fullMapsFor, maskNeedsFor, sunMapsFor } from './vsmLightMaps.ts'
-import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
-import { denoiseGrowth } from '../denoise/denoisePass.ts'
+import {
+  castingCount,
+  fullMapsFor,
+  maskNeedsFor,
+  sunMapsFor,
+  writeDenoiseIterations,
+} from './vsmLightMaps.ts'
+import { ensureMasks, masksGrowth, sharedMaskSize, type VsmMaskNeeds } from './vsmMask.ts'
+import { denoiseGrowth, type DenoiseKinds } from '../denoise/denoisePass.ts'
+import type { VsmFrameLight } from '../frameSetup.ts'
+import { vsmShadowed } from '../seenLights.ts'
+import { onePassMaskFormat } from '../projection/maskFormat.ts'
+import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { ledgerTentative } from '../../../../gpu/core/deviceLedger.ts'
 import { deviceWaiting, refusalNow } from '../../../../gpu/core/refusal.ts'
 import { vsmSetBytes } from './vsmBeside.ts'
 import { shadowHeldBytes } from './vsmStats.ts'
 import { shadowRowBytes } from '../../casters/rowBuffers.ts'
-import { castingLights, frameLights } from './vsmPlan.ts'
+import { castingLights, frameLights, sunSourceRadius } from './vsmPlan.ts'
 
 /** Lights the frame shadows (`castingCount`), seen from the last image (`frameLights`): what its
  *  mask is funded and made for. None while the store is unlit. */
 const shadowedLights = (rt: WebgpuPagesRuntime) =>
   castingLights(rt) && castingCount(frameLights(rt, 'reserve'))
 
+/** The masks the frame's denoise filters (`denoisedMasks`), written in place at each funding, and their passes. */
+const denoised: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: undefined }
+const passes = { suns: 0, locals: 0 }
+
+/** Whether the light of `entry` is a shadowed sun with a disk (`sunSourceRadius`), whose penumbra the denoise spreads where
+ *  the suns trace no ray (`sunPenumbraOf`). */
+const sunWithDisk = (entry: VsmFrameLight) =>
+  vsmShadowed(entry) && entry.light.kind === 'directional' && sunSourceRadius(entry.light) > 0
+
+/**
+ * The masks the frame's denoise filters for `lights`, their masks made for `needs`, as the image decides them
+ * (`denoiseIterationsOf`, `sunPenumbraOf`): the suns' where they take passes, or where they trace no ray (`occluders`), are
+ * virtual maps and one has a disk — their penumbra —, a layer a sun; the local lights' where they take passes and one
+ * casts — their packed mask on the one-pass path, each one's layer on the per-light path.
+ */
+function denoisedMasks(
+  rt: WebgpuPagesRuntime,
+  lights: readonly VsmFrameLight[],
+  needs: VsmMaskNeeds,
+) {
+  writeDenoiseIterations(rt, passes)
+  const penumbra =
+    !!needs.occluders && readShadowSetting(rt, 'shadowVirtualEnable') && lights.some(sunWithDisk)
+  denoised.suns = !needs.suns ? undefined : penumbra ? 'penumbra' : passes.suns ? 'sun' : undefined
+  denoised.sunLayers = needs.suns
+  denoised.locals =
+    !passes.locals || !needs.perLightLayers
+      ? undefined
+      : needs.onePass
+        ? onePassMaskFormat(needs.localLights)
+        : 'light'
+  return denoised
+}
+
 /**
  * WHAT THE VIRTUAL SHADOW MAPS ASK OF THE GPU BUDGET beside what they hold (`shadowHeldBytes`), at
  * a frame of `width` × `height`: their mask, made at that frame's size — a frame target, sized by
- * the frame —, or its growth to it, and the growth of what the mask's denoise holds at that size
- * (`denoiseGrowth`: its images at the mask's, its tile lists at the frame's), funded with the frame
- * targets before the geometry and texture pools (`fundFrameTargets`), the shadows first as the
- * budget's split declares (`splitMemoryBudget`). The set itself is drawn within the room at the
- * first lit frame (`vsmReserveBytes`) and grows back within it (`vsmRegrow.ts`); the lists
- * grow within it too. While no light casts, nothing.
+ * the frame —, or its growth to it, and what the mask's denoise makes at that size beyond what it
+ * holds (`denoiseGrowth`: its ring, its images at the mask's, its tile lists at the frame's — its
+ * first filter's too, before any set holds it), funded with the frame targets before the geometry
+ * and texture pools (`fundFrameTargets`), the shadows first as the budget's split declares
+ * (`splitMemoryBudget`). The set itself is drawn within the room at the first lit frame
+ * (`vsmReserveBytes`) and grows back within it (`vsmRegrow.ts`); the lists grow within it too.
+ * While no light casts, nothing.
  */
 export function vsmAskedBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
   const { vsm } = rt.lights,
-    casting = shadowedLights(rt)
-  if (!casting) return 0
+    device = rt.gpu.device
+  if (!device || !shadowedLights(rt)) return 0
   const mask = sharedMaskSize(rt, width, height),
     maskWidth = mask[0],
     maskHeight = mask[1]
+  const lights = frameLights(rt, 'reserve'),
+    needs = maskNeedsFor(rt, lights)
+  const kinds = denoisedMasks(rt, lights, needs)
   return (
-    masksGrowth(vsm, maskWidth, maskHeight, maskNeedsFor(rt, frameLights(rt, 'reserve'))) +
-    (vsm ? denoiseGrowth(vsm, maskWidth, maskHeight, width, height) : 0)
+    masksGrowth(vsm, maskWidth, maskHeight, needs) +
+    denoiseGrowth(vsm, device.limits, kinds, maskWidth, maskHeight, width, height)
   )
 }
 

@@ -516,6 +516,14 @@ const NOWHERE = [0, 0, 0]
 /** A spot's cone half-angles, inner then outer, written at each light (`spotConesInto`). */
 const cones = new Float64Array(2)
 
+/** The sine of the angular radius of the sun `light` (`VsmProjectionLight.sourceRadius`): its own disk's, else the engine's
+ *  published one; 0 for a sun of no disk. */
+export function sunSourceRadius(light: SceneLight) {
+  // Each branch written apart: the light's angle merged with the setting was boxed.
+  if (light.angularRadius === undefined) return Math.sin(LIGHT_SETTINGS.sunAngularRadius)
+  return Math.sin(light.angularRadius)
+}
+
 /** A record for `writeProjectionLight`, at rest. */
 export const createProjectionLight = (): ProjectionLightRecord => ({
   type: 'directional',
@@ -547,11 +555,7 @@ export function writeProjectionLight(
   into.shadowSharpen = light.shadowSharpen
   if (light.kind === 'directional') {
     into.firstPersonMapId = firstPersonId
-    // A sun without its own disk takes the engine's published one, each branch written apart: the
-    // light's angle merged with the setting was boxed.
-    if (light.angularRadius === undefined)
-      into.sourceRadius = Math.sin(LIGHT_SETTINGS.sunAngularRadius)
-    else into.sourceRadius = Math.sin(light.angularRadius)
+    into.sourceRadius = sunSourceRadius(light)
     into.position = NOWHERE
     into.radius = 0
     into.coneAngle = 0
