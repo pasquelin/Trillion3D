@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Worker } from 'node:worker_threads'
-import { runCompilerHost, type HostPort } from './compilerHost.ts'
+import { runCompilerHost, TRAPPED, type HostPort } from './compilerHost.ts'
 import { memoryLimits } from './wasmLimits.ts'
 
 /**
@@ -69,7 +69,7 @@ test("a module's threads are served by the host: the spawn, both streams and the
   const started: number[] = []
   const inputs = [{ folder: '/cache', files: new Map([['kept.bin', new Uint8Array([9])]]) }]
   const host = runCompilerHost(
-    { module, limits: memoryLimits(bytes), args: [], inputs, output: '/cache' },
+    { module, memory: memoryLimits(bytes), args: [], inputs, output: '/cache' },
     nodePort(text, started),
   )
   const end = await host.done
@@ -78,6 +78,7 @@ test("a module's threads are served by the host: the spawn, both streams and the
   assert.deepEqual(text, { 1: 'main\n', 2: 'done\n' })
   assert.deepEqual(started, [0, 1])
   assert.deepEqual([...end.files], [['kept.bin', new Uint8Array([9])]])
+  assert.equal(end.memoryBytes, 65536, 'the bytes its memory reached: its one page')
 })
 
 test('inputs that cannot be placed end the run before the module starts, saying why', async () => {
@@ -88,7 +89,7 @@ test('inputs that cannot be placed end the run before the module starts, saying 
   for (const path of ['../cache/x', '/x', 'a/./b', 'a/']) {
     const inputs = [{ folder: '/input/', files: new Map([[path, new Uint8Array(1)]]) }]
     const host = runCompilerHost(
-      { module, limits: { initial: 1, maximum: 1 }, args: [], inputs, output: '/cache' },
+      { module, memory: { initial: 1, maximum: 1 }, args: [], inputs, output: '/cache' },
       nodePort({ 1: '', 2: '' }, started),
     )
     assert.equal((await host.done).refused, `${path} is not inside its folder`)
@@ -100,7 +101,7 @@ test('inputs that cannot be placed end the run before the module starts, saying 
   const host = runCompilerHost(
     {
       module,
-      limits: { initial: 1, maximum: 1 },
+      memory: { initial: 1, maximum: 1 },
       args: [],
       inputs: [{ folder: '/input/', files: clash }],
       output: '/cache',
@@ -109,4 +110,44 @@ test('inputs that cannot be placed end the run before the module starts, saying 
   )
   assert.equal((await host.done).refused, 'a/b: a is a file')
   assert.deepEqual(started, [])
+})
+
+/** The two threads' module, compiled. */
+const twoThreads = () =>
+  WebAssembly.compile(
+    TWO_THREADS.buffer.slice(TWO_THREADS.byteOffset, TWO_THREADS.byteOffset + TWO_THREADS.length),
+  )
+
+test('the run ended, each thread it started is stopped once', async () => {
+  const port = nodePort({ 1: '', 2: '' }, [])
+  const stopped: number[] = []
+  const counted: HostPort = {
+    ...port,
+    startThread(start, ended) {
+      const worker = port.startThread(start, ended)
+      return { terminate: () => (stopped.push(start.thread), worker.terminate()) }
+    },
+  }
+  const memory = { initial: 1, maximum: 1 }
+  const job = { module: await twoThreads(), memory, args: [], inputs: [], output: '/cache' }
+  assert.equal((await runCompilerHost(job, counted).done).exit, 0)
+  assert.deepEqual(stopped.sort(), [0, 1])
+})
+
+test('a memory the browser refuses ends the run before any thread, in its words', async (t) => {
+  const words = 'WebAssembly.Memory(): could not allocate memory'
+  const made = Object.getOwnPropertyDescriptor(WebAssembly, 'Memory')!
+  Object.defineProperty(WebAssembly, 'Memory', {
+    ...made,
+    value: function refused() {
+      throw new RangeError(words)
+    },
+  })
+  t.after(() => Object.defineProperty(WebAssembly, 'Memory', made))
+  const started: number[] = []
+  const memory = { initial: 1, maximum: 1 }
+  const job = { module: await twoThreads(), memory, args: [], inputs: [], output: '/cache' }
+  const end = await runCompilerHost(job, nodePort({ 1: '', 2: '' }, started)).done
+  assert.deepEqual([end.exit, end.memoryRefused, end.files.size], [TRAPPED, words, 0])
+  assert.deepEqual(started, [], 'no thread started')
 })

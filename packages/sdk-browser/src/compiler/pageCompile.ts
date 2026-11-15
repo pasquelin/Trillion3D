@@ -10,7 +10,9 @@ import type { EngineErrorCode } from '../../../sdk-core/src/contracts/errorCodes
 import {
   DEFAULT_TRIANGLE_BUDGET,
   MAX_THREADS,
+  MAX_WASM_RAM_BUDGET_MB,
 } from '../../../sdk-core/src/contracts/compilerAbi.ts'
+import { memoryRefusal } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import type {
   CompilationPointer,
   CompilationResult,
@@ -46,7 +48,7 @@ import {
 } from './browserCompile.ts'
 import type { HostEnd, HostJob } from './compilerHost.ts'
 import type { HostIn, HostOut } from './compilerHostWorker.ts'
-import { memoryLimits } from './wasmLimits.ts'
+import { jobMemory, megabytesOf, memoryLimits, wantOfMemory } from './wasmLimits.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
 import { withBakedGraphs } from '../materials/graph/bake/bakedMaterials.ts'
 
@@ -65,9 +67,12 @@ const engineError: CompilerErrorOf = (printed, detail, told) => {
   return new EngineError(code, `${id} ${code}: ${message}`, { id, cause, action })
 }
 
-/** The compiler's module and its memory's limits, fetched (`checked`) and compiled once per
- *  address. */
-const modules = new Map<string, Promise<Pick<HostJob, 'module' | 'limits'>>>()
+/** The compiler's module and the limits of the memory it imports (`memoryLimits`), fetched
+ *  (`checked`) and compiled once per address. */
+const modules = new Map<
+  string,
+  Promise<{ module: WebAssembly.Module; limits: ReturnType<typeof memoryLimits> }>
+>()
 
 function compilerModule(href: string) {
   let found = modules.get(href)
@@ -166,6 +171,25 @@ function runHost(
   return { end: ended.promise, kill: () => failed('the run failed') }
 }
 
+/**
+ * Why a run stopped for memory, named, else null: the browser refusing the job its memory, or a
+ * thread's trap for want of it (`wantOfMemory`, over the compiler's last error line `said`) — its
+ * budget spent (`COMPILER_MEMORY`), or the browser refusing to grow it within its end.
+ */
+function memoryStop(end: HostEnd, memory: HostJob['memory'], ramBudgetMb: number, said?: string) {
+  const what = `The compilation's memory of ${megabytesOf(memory.maximum)} MB`
+  if (end.memoryRefused !== undefined) return memoryRefusal(what, new RangeError(end.memoryRefused))
+  if (end.trap === undefined) return null
+  const want = wantOfMemory(said, end.memoryBytes ?? 0, memory.maximum)
+  if (want === 'browser') return memoryRefusal(what, new RangeError(said))
+  if (want !== 'budget') return null
+  const raise = `raise ramBudgetMb (${ramBudgetMb}), at most ${MAX_WASM_RAM_BUDGET_MB}`
+  return engineError(
+    'COMPILER_MEMORY',
+    `${what} is spent (${said}): ${raise}, or compile the model on a machine`,
+  )
+}
+
 /** The job `source` and `options` name in the page, as `prepareArguments` and `listArguments`
  *  take it: its files under `INPUT` and `CACHE`, the page's threads and memory where they name
  *  none. */
@@ -200,6 +224,8 @@ async function answerInPage<T>(
   if (refused) throw refused
   const args = line()
   const { module, limits } = await loadedModule(options)
+  const ramBudgetMb = options.ramBudgetMb ?? BROWSER_RAM_BUDGET_MB
+  const memory = jobMemory(limits, ramBudgetMb)
   // A failure of the streams — a line past the limit, an `onProgress` that throws — ends the run
   // at once, as the Node adapter ends its process: the run rejects with it.
   let failure: unknown = null
@@ -213,7 +239,7 @@ async function answerInPage<T>(
     { folder: INPUT, files: source.files },
     { folder: CACHE, files: options.cache ?? new Map() },
   ]
-  host = runHost({ module, limits, args, inputs, output: CACHE }, options.signal, (fd, text) =>
+  host = runHost({ module, memory, args, inputs, output: CACHE }, options.signal, (fd, text) =>
     (fd === 1 ? streams.output : streams.events)(text),
   )
   const end = await host.end.catch((error: unknown) => {
@@ -224,6 +250,8 @@ async function answerInPage<T>(
   if (end.refused !== undefined) throw engineError('INVALID_OPTIONS', end.refused)
   if (options.signal?.aborted) throw engineError('CANCELLED')
   if (failure) throw failure
+  const stop = memoryStop(end, memory, ramBudgetMb, streams.lastError()?.message)
+  if (stop) throw stop
   const stopped = end.trap === undefined ? null : `the compiler stopped: ${end.trap}`
   const outcome = compilerOutcome<T | CompilerRefusal>(
     streams.answer(),
