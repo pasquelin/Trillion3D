@@ -361,7 +361,7 @@ function atlasTexture(atlas: AtlasRaster, width: number, height: number, layers:
  *  its pipeline compiles: the frame asks the atlas's pipelines for its plan then (`beginAtlas`) —, the maps there are and whether the
  *  static layer is kept. */
 export interface AtlasFrame {
-  plan: Pick<AtlasPlan, 'words' | 'width' | 'height' | 'pages' | 'left'>
+  plan: Pick<AtlasPlan, 'words' | 'width' | 'height' | 'pages' | 'leftCount'>
   buffer: GPUBuffer | undefined
   mapCount: number
   cached: boolean

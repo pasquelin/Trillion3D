@@ -63,7 +63,7 @@ test('a map with no room opens another atlas, one too large is left out', () => 
     4,
     1024,
   )
-  assert.deepEqual([...plan.left].sort(), [2, 9])
+  assert.deepEqual(plan.left.slice(0, plan.leftCount).sort(), [2, 9])
   assert.equal(plan.placed, 2)
   assert.equal(plan.pages, 2)
   assert.equal(plan.words[atlasTileAt(0) + 7], 0)
@@ -105,7 +105,7 @@ test('the atlases are no more than the memory affords: the maps past them are le
   const maps = [0, 1, 2].map((mapId) => ({ mapId, mip: 0, side: 256 }))
   const plan = planAtlas(maps, 3, 256, 2)
   assert.equal(plan.pages, 2)
-  assert.deepEqual(plan.left, [2])
+  assert.deepEqual(plan.left.slice(0, plan.leftCount), [2])
 })
 
 test('every placed tile carries the size of the atlas', () => {
@@ -159,5 +159,9 @@ test('hundreds of tiles are placed the tallest first, of two as tall the lower i
   planAtlas(maps, 600, 8192, Infinity, maps.length, held)
   assert.deepEqual(held.order, [...maps].sort(placing), 'the order of a stable sort')
   planAtlas(maps, 600, 8192, Infinity, 40, held)
-  assert.deepEqual(held.order, maps.slice(0, 40).sort(placing), 'a smaller plan after a larger one')
+  assert.deepEqual(
+    held.order.slice(0, 40),
+    maps.slice(0, 40).sort(placing),
+    'a smaller plan after a larger one, from the first entry',
+  )
 })
