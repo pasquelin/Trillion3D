@@ -6,6 +6,7 @@ import { lightingPhase } from './phase.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { AO_FRAME_SOURCE, HORIZON_PARAMS_SOURCE } from '../../ao/kit.fixture.ts'
+import { SUBSURFACE_FRAME_SOURCE } from '../../../modules/subsurface/kit.fixture.ts'
 
 /** A world with a temporal state of its own (rank `sample`) at image `frame`, its light begun at `begunAt` or not yet. */
 const world = (frame: number, sample: number, begunAt?: number) =>
@@ -59,7 +60,8 @@ test('the screen probes, the occlusion, the shadows and the subsurface read the 
     // The occlusion's, through its kit.
     AO_FRAME_SOURCE,
     at('../../shadows/vsm/frame/vsmProject.ts'),
-    at('../../../modules/subsurface/frame.ts'),
+    // The subsurface scattering's, through its kit.
+    SUBSURFACE_FRAME_SOURCE,
     at('../../../frame/render/render.ts'),
     at('../../../frame/render/surfaceLighting.ts'),
   ]) {
@@ -72,7 +74,7 @@ test('the screen probes, the occlusion, the shadows and the subsurface read the 
 test('the occlusion’s horizon noise turns on the lighting phase, its history age on the image number', () => {
   assert.match(readFileSync(HORIZON_PARAMS_SOURCE, 'utf8'), /pauseJitter \? 0 : image\.noiseIndex/)
   assert.match(
-    readFileSync(new URL('../../../modules/subsurface/frame.ts', import.meta.url), 'utf8'),
+    readFileSync(SUBSURFACE_FRAME_SOURCE, 'utf8'),
     /image\.frame = lightingPhase\(rt\)/,
   )
 })
