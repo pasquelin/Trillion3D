@@ -51,3 +51,14 @@ test('a close whose teardown let go of all it made says nothing', () => {
   assert.deepEqual(heard, [])
   assert.deepEqual([...base.forgotten], [])
 })
+
+test('what the teardown forgot is said by its own label, whatever the label: one an object holds by name too', () => {
+  const { device, heard, close } = session()
+  device.createBuffer({ label: 'constructor', size: 32, usage: USAGE })
+  device.createBuffer({ label: 'constructor', size: 16, usage: USAGE })
+  close()
+  assert.deepEqual(
+    heard.map(({ context }) => context.byLabel),
+    [{ constructor: 48 }],
+  )
+})
