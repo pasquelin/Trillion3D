@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
+import { PATH_TRACING_SHADERS_SOURCE } from '../../modules/pathTracing/kit.fixture.ts'
 import { reservedNames, topLevelNames, unbalanced, unresolvedNames } from './wgslNames.fixture.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_BINDING, PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
@@ -146,7 +147,6 @@ test('the list holds the text of every call that compiles a module', () => {
     'engineShaders.hair.fixture.ts',
     'engineShaders.heterogeneousVolumes.fixture.ts',
     'engineShaders.capsuleShadows.fixture.ts',
-    '../../modules/pathTracing/shaders.fixture.ts',
     'engineShaders.rectLightAtlas.fixture.ts',
     'engineShaders.manyLights.fixture.ts',
     'engineShaders.screenSpaceTracing.fixture.ts',
@@ -159,7 +159,9 @@ test('the list holds the text of every call that compiles a module', () => {
     'engineShaders.particles.fixture.ts',
     'shaderTexts.fixture.ts',
   ]
-    .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8'))
+    .map((name) => new URL(`./${name}`, import.meta.url))
+    .concat(PATH_TRACING_SHADERS_SOURCE)
+    .map((url) => readFileSync(url, 'utf8'))
     .join('\n')
   const listed = new Set(
     [...fixture.matchAll(/import\s*\{([^}]*)\}/g)].flatMap((m) => m[1].match(/\w+/g)),
