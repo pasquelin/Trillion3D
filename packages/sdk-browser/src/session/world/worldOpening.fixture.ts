@@ -65,11 +65,7 @@ type Lives = Partial<
 export function worldOn(
   device: WorldDevice,
   loading: () => Promise<unknown> | undefined,
-  {
-    switched = false,
-    failed = assert.fail as (error: unknown) => void,
-    lives = {} as Lives,
-  } = {},
+  { switched = false, failed = assert.fail as (error: unknown) => void, lives = {} as Lives } = {},
 ) {
   const canvas = { width: 1, height: 1 } as HTMLCanvasElement
   const handed: unknown[] = [],

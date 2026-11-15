@@ -68,7 +68,10 @@ function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {}) {
   const asked: Asked = { loads: 0, workers: 0 }
   const worker = fakeWorker(0.05, holds)
   const disposal = new AbortController()
-  const life = benchmarkLife(() => modules.page.state('benchmark'), () => disposal.signal.aborted)
+  const life = benchmarkLife(
+    () => modules.page.state('benchmark'),
+    () => disposal.signal.aborted,
+  )
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, benchmark: life })
   t.after(() => modules.dispose())
   const drawing = {

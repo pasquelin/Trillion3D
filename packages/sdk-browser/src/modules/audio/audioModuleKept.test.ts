@@ -96,6 +96,10 @@ test('a world’s first sound asks the audio’s code and the page’s audio at 
   const code = t.mock.method(families.audio, 'load')
   const page = t.mock.method(families.pageAudio, 'load')
   world.add(object.sound(seconds(4), { loop: true }))
-  assert.deepEqual([code.mock.callCount(), page.mock.callCount()], [1, 1], 'both, before either came')
+  assert.deepEqual(
+    [code.mock.callCount(), page.mock.callCount()],
+    [1, 1],
+    'both, before either came',
+  )
   await world.settled()
 })

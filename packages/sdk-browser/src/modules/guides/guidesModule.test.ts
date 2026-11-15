@@ -101,7 +101,11 @@ test('a pick under way when the module stops meets no guide once the code comes'
   guides.lines({ positions: segment })
   let land = () => {}
   t.mock.method(families.guides, 'get', () => undefined)
-  t.mock.method(families.guides, 'load', () => new Promise((done) => (land = () => done(guideCode))))
+  t.mock.method(
+    families.guides,
+    'load',
+    () => new Promise((done) => (land = () => done(guideCode))),
+  )
   const { raycast } = recordedRaycast({ guides })
   const met = raycast({ x: 220, y: 200 }, { guides: true, linePixels: 5 })
   page.set('guides', false)
@@ -132,9 +136,15 @@ test('the stop gives the guide pass back after the image that may name it; the s
   page.set('guides', false)
   assert.equal(rt.gpu.guides, undefined, 'the pass given back')
   assert.deepEqual(released, [true])
-  assert.ok(!first.made.some((made) => gpu.destroyed.includes(made as never)), 'not under an open image')
+  assert.ok(
+    !first.made.some((made) => gpu.destroyed.includes(made as never)),
+    'not under an open image',
+  )
   destroyRetired(gpu.device)
-  assert.ok(first.made.every((made) => gpu.destroyed.includes(made as never)), 'gone once it is submitted')
+  assert.ok(
+    first.made.every((made) => gpu.destroyed.includes(made as never)),
+    'gone once it is submitted',
+  )
   page.set('guides', true)
   const again = await drawn()
   assert.deepEqual([again.made.length, again.instances], [first.made.length, first.instances])
@@ -147,4 +157,3 @@ test('a world that holds no guide: its stop and its start ask no frame and give 
   page.set('guides', true)
   assert.deepEqual([asked.frames, released], [0, [false]])
 })
-

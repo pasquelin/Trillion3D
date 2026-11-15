@@ -19,7 +19,8 @@ import type { PassFrame, PassPoint, PassSlot, PassSlotCode, SlotMetricKey } from
 
 /** The code of `slot` once its family arrived; none before. Read by what the family holds
  *  (`held`), never by an ask: a read starts no fetch. */
-const slotCode = (slot: PassSlot): PassSlotCode | undefined => families[slot.family].held()?.passSlot
+const slotCode = (slot: PassSlot): PassSlotCode | undefined =>
+  families[slot.family].held()?.passSlot
 
 /** Whether the image wants the code of `slot` and it has not arrived: what an ask fetches. */
 const wantedAbsent = (slot: PassSlot, rt: WebgpuPagesRuntime) =>

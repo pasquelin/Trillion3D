@@ -55,7 +55,8 @@ test('a build names each module its own families, workers and resources, and eve
   const always = ['session.js', 'ragdoll.js', 'ragdollStage.js', 'pageWorker.js']
   // The animation's families: the page's makers, which name no world, fetch them.
   always.push('animationGraph.js', 'cinematics.js')
-  for (const file of always) assert.ok(roots.always.includes(file), `${file}: no module declares it`)
+  for (const file of always)
+    assert.ok(roots.always.includes(file), `${file}: no module declares it`)
   assert.deepEqual(roots.modules.animation, [], 'the animation declares none')
   for (const owned of ['physics.js', 'statsPanel.js', 'physicsWorker.js', 'webgpu.js'])
     assert.ok(!roots.always.includes(owned), owned)

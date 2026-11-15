@@ -22,7 +22,7 @@ test("a WebGPU world that holds no guide never fetches the guides' code", async 
   assert.equal(families.guides.arrived, false, 'no guide held: no import started')
 })
 
-test("a world whose guides are all hidden asks their code ahead for its pass, never for a pick", async () => {
+test('a world whose guides are all hidden asks their code ahead for its pass, never for a pick', async () => {
   const guides = createGuideSet()
   const line = guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
   guides.points({ positions: [0, 0, -10], camera: new Camera('perspective') }).setVisible(false)
