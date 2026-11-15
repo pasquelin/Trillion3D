@@ -70,7 +70,8 @@ const LIGHT_READ_MODES = [
   VISUALIZE_MODE.indirectLighting,
 ] as readonly number[]
 
-const FORMATS: readonly LightAtlasFormat[] = ['rg11b10ufloat', 'rgba16float', 'rgba32float']
+/** The formats of light but the word format. */
+export const FORMATS: readonly LightAtlasFormat[] = ['rg11b10ufloat', 'rgba16float', 'rgba32float']
 
 /** The passes whose text depends on the format, taken in the word format too, which the list holds for none of them. */
 const EVERY_FORMAT: readonly LightAtlasFormat[] = [WORD_LIGHT_FORMAT, ...FORMATS]
@@ -112,7 +113,14 @@ export const LIGHT_FORMAT_SHADERS: Record<string, string> = Object.fromEntries([
       cursorCardPreviewWgsl(format, mode, false),
     ]),
   ]),
-  ...FORMATS.flatMap((format) => [
+  ...FORMATS.flatMap(formatPrograms),
+])
+
+/** The passes whose word-format text the main list holds under its own name (`CACHE_FILTER_PROGRAM`
+ *  …), made in `format`, in one order whatever the format: an entry's twin in the word format is
+ *  the entry of the same rank of `formatPrograms(WORD_LIGHT_FORMAT)`. */
+export function formatPrograms(format: LightAtlasFormat): (readonly [string, string])[] {
+  return [
     [`CACHE_FILTER_${format}`, cacheFilterProgram(format)],
     [`CACHE_FIXUP_${format}`, cacheFixupProgram(format)],
     [`FIELD_IRRADIANCE_MAPS_${format}`, irradianceProgram(8, format)],
@@ -156,5 +164,5 @@ export const LIGHT_FORMAT_SHADERS: Record<string, string> = Object.fromEntries([
     [`SURFACE_CACHE_RADIOSITY_TRACED_${format}`, radiosityTracedProgramOf(format)],
     [`SURFACE_CACHE_RADIOSITY_FILTER_${format}`, radiosityFilterProgramOf(format)],
     [`SURFACE_CACHE_RADIOSITY_INTEGRATE_${format}`, radiosityIntegrateProgramOf(format)],
-  ]),
-])
+  ]
+}

@@ -1,13 +1,23 @@
-// The word format, the default of `lightingDataFormat`, changes nothing in the surface cache and the passes that read its light: their
-// programs name no word another format writes into them, each word proven named by a program of that format, so the proof follows the
-// setting and no edit of the rest of a program moves it; their layouts and the atlases' textures are those they held before the setting
-// existed (golden digests). The programs were pinned by digest too, broken by every edit of a reflection or a trace shader (#1598).
+// The word format, the default of `lightingDataFormat`, changes nothing in the surface cache and the passes that read its light. Its words
+// are derived from the format table (`lightAtlasFormat.ts`, `lightWords.ts`), never listed by hand: each program another format makes
+// binds what its word-format twin binds, the bindings that differ its atlases of light alone, declared in that format's types and in the
+// word's by the twin (`lightAtlasScalar`), so a word program can neither read a float atlas nor store the native texel; and no word program
+// names a function a wider format reads its light through (`lightWordsWgsl`, `indirectWordsWgsl`), each proven named by a program of that
+// format. Their layouts and the atlases' textures are those they held before the setting existed (golden digests). The programs were
+// pinned by digest too, broken by every edit of a reflection or a trace shader (#1598).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from './lightAtlasFormat.digest.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
-import { LIGHT_FORMAT_SHADERS } from './engineShaders.lightFormat.fixture.ts'
+import {
+  FORMATS,
+  formatPrograms,
+  LIGHT_FORMAT_SHADERS,
+} from './engineShaders.lightFormat.fixture.ts'
+import { bindingsOf } from './copyWords.fixture.ts'
+import { lightWordsOf, lightWordsWgsl } from './lightWords.ts'
+import { indirectWordsWgsl } from '../../lighting/surfaceCache/indirectWords.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
 import { createCaptureKernels } from '../../lighting/surfaceCache/copy.ts'
 import {
@@ -19,7 +29,7 @@ import {
   tracedRadiosityKernels,
   tracedShadowKernels,
 } from '../../lighting/surfaceCache/lighting/kernels.ts'
-import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
+import { lightAtlasScalar, WORD_LIGHT_FORMAT, type LightAtlasFormat } from './lightAtlasFormat.ts'
 
 /** The surface cache's programs and those of the passes whose rays read its light at their hits, keyed by name in `ENGINE_SHADERS`, each
  *  as the word format makes it. */
@@ -75,17 +85,36 @@ const WORD_PROGRAMS = [
   'CACHE_TRACE_PROGRAM',
 ]
 
-/** What another format writes into those programs (`lightAtlasFormat.ts`, `lightWords.ts`): the native format's texel, the value its word
- *  decodes to; the light read as floats where the word reads a word; the final light stored in a float format; the indirect light read and
- *  written in two or three words. Not the native format's language extension, which the packed translucency volume asks for its own texels
- *  (`TRANSLUCENCY_GI_TRACE_PACKED`). */
-const OTHER_FORMAT_WORDS: readonly RegExp[] = [
-  /vec4f\(unpackLight\(packLight\(/,
-  /var (?:scFinalAtlas|directAtlas|cacheFinal|finalAtlas|finalIn):texture_2d<f32>/,
-  /var outFinal:texture_storage_2d<(?:rg11b10ufloat|rgba16float|rgba32float),write>/,
-  /fn indirectRead\(/,
-  /\bindirectWriteInPlace\(/,
+/** The types an atlas of light of `format` is declared with (`lightAtlasScalar`), sampled or stored. */
+const atlasTypes = (format: LightAtlasFormat) => [
+  `texture_2d<${lightAtlasScalar(format)}>`,
+  `texture_storage_2d<${format},`,
 ]
+const isAtlasOf = (declaration: string, format: LightAtlasFormat) =>
+  atlasTypes(format).some((type) => declaration.startsWith(type))
+
+/** The functions a format of light more than one word wide is read and written through (`lightWordsOf`): the light's words and the
+ *  indirect layer's (`lightWordsWgsl`, `indirectWordsWgsl`), by the names their declarations give. */
+const wideFunctions = (format: LightAtlasFormat) => {
+  const words = lightWordsOf(format)
+  if (words === 1) return []
+  const texts = [lightWordsWgsl(words).text, indirectWordsWgsl(words).text]
+  return texts.flatMap((text) => [...text.matchAll(/\bfn\s+(\w+)/g)].map(([, name]) => name!))
+}
+
+/** Each program another format makes, beside its twin in the word format: the main list's passes of the same rank
+ *  (`formatPrograms`), the others by their name in the word format. */
+function twins() {
+  const word = formatPrograms(WORD_LIGHT_FORMAT)
+  return FORMATS.flatMap((format) => [
+    ...formatPrograms(format).map(([, text], at) => ({ format, word: word[at]![1], text })),
+    ...Object.entries(LIGHT_FORMAT_SHADERS).flatMap(([name, text]) => {
+      const twin = LIGHT_FORMAT_SHADERS[name.replace(`_${format}`, `_${WORD_LIGHT_FORMAT}`)]
+      return name.includes(`_${format}`) && twin ? [{ format, word: twin, text }] : []
+    }),
+  ])
+}
+const TWINS = twins()
 
 /** The layouts the surface cache's kernels are made with, and the textures of its atlases, recorded on a device that grants every limit. */
 const recorded = () => {
@@ -138,17 +167,37 @@ const recorded = () => {
   }
 }
 
-test('the word format names, in the surface cache’s programs and those of the passes that read its light, no word another format writes, each named by a program of that format', () => {
-  const others = Object.entries(LIGHT_FORMAT_SHADERS)
-    .filter(([name]) => !name.includes(WORD_LIGHT_FORMAT))
-    .map(([, text]) => text)
-  for (const word of OTHER_FORMAT_WORDS) {
-    assert.ok(
-      others.some((text) => word.test(text)),
-      `${word}, named by a program of another format`,
-    )
-    for (const name of WORD_PROGRAMS)
-      assert.ok(!word.test(ENGINE_SHADERS[name]!), `${word} in ${name}, in the word format`)
+test('a program of another format binds what its word-format twin binds, its atlases of light alone in its own types, the twin’s in the word’s', () => {
+  const differing = new Map(FORMATS.map((format) => [format, 0]))
+  for (const { format, word, text } of TWINS) {
+    const own = bindingsOf(word),
+      theirs = bindingsOf(text)
+    assert.deepEqual([...theirs.keys()], [...own.keys()], `${format}: the same bindings`)
+    for (const [binding, declaration] of theirs) {
+      if (own.get(binding) === declaration) continue
+      differing.set(format, differing.get(format)! + 1)
+      assert.ok(isAtlasOf(declaration, format), `${format}, ${binding}: ${declaration}`)
+      assert.ok(isAtlasOf(own.get(binding)!, WORD_LIGHT_FORMAT), `the word's ${binding}`)
+    }
+  }
+  for (const [format, count] of differing) assert.ok(count > 0, `${format} binds its atlases`)
+})
+
+test('the word format names, in the surface cache’s programs and those of the passes that read its light, no function a wider format reads its light through, each named by a program of that format', () => {
+  const words = [
+    ...WORD_PROGRAMS.map((name) => ENGINE_SHADERS[name]!),
+    ...TWINS.map(({ word }) => word),
+  ]
+  for (const format of FORMATS) {
+    const others = TWINS.filter((twin) => twin.format === format).map(({ text }) => text)
+    for (const name of wideFunctions(format)) {
+      const named = new RegExp(`\\b${name}\\s*\\(`)
+      assert.ok(
+        others.some((text) => named.test(text)),
+        `${name}, named in ${format}`,
+      )
+      for (const text of words) assert.ok(!named.test(text), `${name} in the word format`)
+    }
   }
 })
 
