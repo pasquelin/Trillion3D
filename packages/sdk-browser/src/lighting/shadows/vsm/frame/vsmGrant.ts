@@ -4,7 +4,8 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
 import { VSM_PRESSURE_CALM_FRAMES } from '../constants.ts'
-import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
+import { ledgerReplacing, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
+import { engineVsmBytes } from './vsmStats.ts'
 import { deviceMadeNow } from '../../../../gpu/core/errorScope.ts'
 import { halvings, outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import {
@@ -117,6 +118,9 @@ export function grantEngineVsm(
   const heldLists = heldListBytes(lights.vsm)
   // The map slots the lights asked of the set it replaces stay asked.
   const heldSlotsPast = lights.vsm ? mapSlotsPastOf(lights.vsm.res.layout) : 0
+  // The set it replaces is given back first, retired till no frame names it (`destroyEngineVsm`):
+  // its bytes count as room, and the new set is made as their replacement (`ledgerReplacing`).
+  const leaving = lights.vsm ? engineVsmBytes(lights.vsm) : 0
   releaseEngineVsm(lights)
   const wanted = fullMapsFor(list),
     sunMaps = sunMapsFor(list)
@@ -136,21 +140,16 @@ export function grantEngineVsm(
     now = refusalNow()
   const refusal = (record: Refusal) => refuseSet(rt, list, fullMapCapacity, poolPages, record)
   const asked = vsmLayout(options)
-  const room = ledgerRoom(device) - bytesBeside(rt, device, list, heldLists)
+  const room = ledgerRoom(device) + leaving - bytesBeside(rt, device, list, heldLists)
   if (same && !retryDue(refused, room, now)) return undefined
   const first = vsmPoolWithin(room, options)
   if (!first) {
     refuseNoPool(rt, refusal, options, asked)
     return undefined
   }
-  const granted = grantLargestPool(rt, device, list, {
-    options,
-    first,
-    asked,
-    poolAsked,
-    grownFrom,
-    frame,
-  })
+  const granted = ledgerReplacing(device, leaving, () =>
+    grantLargestPool(rt, device, list, { options, first, asked, poolAsked, grownFrom, frame }),
+  )
   if (granted.vsm) return granted.vsm
   const { error } = granted
   // Not the budget's room, which was measured: the device refused even the floor, asked again
