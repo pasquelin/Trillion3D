@@ -74,7 +74,7 @@ export function cells() {
 /** A world holding one model of one mesh with a partition, joined (`joinWorld`). */
 export async function joined() {
   const world = joinWorld()
-  const first = loadedModel(meshLinks(1), { partitions: [cells()] }).loaded
+  const first = model(1, [cells()])
   world.add(first)
   world.joins.opened([])
   world.joins.reconcile(world.members, world.session)
