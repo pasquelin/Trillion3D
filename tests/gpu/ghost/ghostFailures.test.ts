@@ -1,9 +1,10 @@
 // The failure words of a ghost proof (`ghostFailures.ts`), with no GPU: a reading that holds says
 // nothing; a failing case is one line, the worst of what was seen in it — its worst instant, the
-// images after the stop folded —; a report never passes its cap, the lines left out counted.
+// images after the stop folded —; a report never passes its cap, the lines left out counted; a run
+// asked a regime by a name of none is refused.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bounded, failuresOf, MOST_LINES } from './ghostFailures.ts'
+import { bounded, failuresOf, MOST_LINES, skippedRegimes } from './ghostFailures.ts'
 import type { GhostReading } from './ghostPage.ts'
 
 type Played = GhostReading['cases'][number]
@@ -94,4 +95,13 @@ test('a report never passes its cap, the lines left out counted', () => {
   assert.equal(cut.length, MOST_LINES)
   assert.equal(cut.at(-1), `and ${40 - MOST_LINES + 1} more lines left out`)
   assert.equal(cut[0], 'object slow at 12/s: the motion swept no wake')
+})
+
+// Mutant: a name of no regime let through (`only !== undefined && !names.includes(only)` made
+// `false`), red on the refusal.
+test('a run asked a regime by a name of none is refused by name; one named plays alone', () => {
+  const names = ['plain', 'page']
+  assert.deepEqual(skippedRegimes(names, undefined), [false, false])
+  assert.deepEqual(skippedRegimes(names, 'page'), [true, false])
+  assert.throws(() => skippedRegimes(names, 'pgae'), /TRILLION3D_GHOST_REGIME=pgae names no regime/)
 })

@@ -2,7 +2,8 @@
 // own failures, then one line a case that says the worst of each thing seen wrong in it — how many
 // pixels, of how many read, over which ages, at which image —, and never more than `MOST_LINES`
 // lines, the count of those left out said. Bounded by construction, whatever the images hold: a red
-// run prints its report whole and asserts it, as it prints its reading.
+// run prints its report whole and asserts it, as it prints its reading. A run that would read
+// nothing is refused before it declares a test: a regime asked by a name that names none.
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { GhostReading } from './ghostPage.ts'
 
@@ -13,6 +14,17 @@ export const MOST_LINES = 32
 type Played = GhostReading['cases'][number]
 type Twin = Extract<Played, { law: 'twin' }>
 type Presence = Extract<Played, { law: 'presence' }>
+
+/** Whether a run that plays the regime `only` alone (`TRILLION3D_GHOST_REGIME`) skips each regime of
+ *  `names`, none where left out. A name that names none is refused by name: the run would skip
+ *  every regime and pass having read nothing. */
+export function skippedRegimes(names: readonly string[], only: string | undefined) {
+  if (only !== undefined && !names.includes(only))
+    throw new Error(
+      `TRILLION3D_GHOST_REGIME=${only} names no regime of a ghost proof (${names.join(', ')}): a run of none would pass having read nothing`,
+    )
+  return names.map((name) => only !== undefined && name !== only)
+}
 
 /** The first `most` of `lines`, the last of them the count of those left out where more stood. */
 export function bounded(lines: readonly string[], most: number) {
