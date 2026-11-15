@@ -4,8 +4,10 @@ import type { DeformedMesh } from './frame.ts'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { bankTrack } from '../../../sdk-core/src/scene/core/animationBanks.ts'
 
-/** The largest record the sources of `rows` need, measured once for every root of them. */
-function capacityOf(rows: PlacementRows, capacities: Map<PlacementRows, DeformationCapacity>) {
+/** The largest record the sources of `rows` need, measured once for every root of them and kept
+ *  while the rows live (`capacities`, by the rows, weakly): rows no root stands on any more — their
+ *  source let go, a growth onto a larger buffer — take theirs with them. */
+function capacityOf(rows: PlacementRows, capacities: WeakMap<PlacementRows, DeformationCapacity>) {
   let capacity = capacities.get(rows)
   if (!capacity) {
     capacity = { joints: 0, waves: 0 }
@@ -35,7 +37,7 @@ function rowTrack(rows: PlacementRows, index: number) {
 export function placementDeformation(
   owner: { readonly placement?: PlacementOf },
   fallback: DeformedMesh,
-  capacities: Map<PlacementRows, DeformationCapacity>,
+  capacities: WeakMap<PlacementRows, DeformationCapacity>,
 ) {
   const rows = owner.placement?.rows
   if (!rows || (!rows.sources && !rows.banks)) return { mesh: fallback }
