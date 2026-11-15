@@ -4,7 +4,9 @@
 // whatever the wall clock (`WorldOptions.fixedTimeStep`), so two plays of one motion live one
 // sequence of times —, a pose placed before its first frame, its session open before any frame.
 // Every frame is drawn as the reference capture's proof draws one (`held`): no compile in flight,
-// its work landed before the next, so worlds drawn alike land alike whatever reads them.
+// its work landed before the next, so worlds drawn alike land alike whatever reads them. A world and
+// its twin, the mark hidden, come to rest by loadings of other lengths, and are set on one sequence
+// before they are read against each other (`restInStep`).
 import { createWorld, type World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
@@ -126,7 +128,7 @@ export const capture = async ({ world }: OpenChart) =>
   Uint8Array.from(await sessionOf(world).capture())
 
 /** `world` drawn until its view holds (`held`), its pages resident; whether it held. */
-export async function settle({ world }: OpenChart) {
+async function settle({ world }: OpenChart) {
   const holds = await held(world)
   await world.awaitPages()
   return holds
@@ -135,8 +137,53 @@ export async function settle({ world }: OpenChart) {
 /** The sequences `world`'s next image draws from. */
 export const sequencesOf = ({ world }: OpenChart) => world.diagnostic.sequences()
 
+/** The most images a world of a pair is held on to meet the other's number, and both are drawn
+ *  after their restart till both hold (`restInStep`). */
+const ALIGN_WITHIN = 640
+
+/** The number of the image `opened` draws next (`ImageSequences.image`). */
+const imageOf = (opened: OpenChart) => sequencesOf(opened)?.image ?? -1
+
+/**
+ * Two worlds of one chart opened alike but for their mark — shown in one, hidden in the other —,
+ * `names` theirs, brought to rest on one sequence. Each is drawn till it holds (`settle`), by
+ * loadings of other lengths: a hidden mark lights, shades and reflects in nothing — no field, card
+ * or shadow page is made of it —, a mark of another colour gives its light other work. The one held
+ * in fewer images is held on, each frame a held one, the same picture, till their image numbers
+ * meet; both sequences then restart as a first image finds them (`world.diagnostic.
+ * restartSequences`: the view cut, its histories dropped, the noise and the jitter on their first
+ * phase), and both are drawn, image for image, till both hold: from there they draw the same images
+ * of the same sequences, the mark apart. Whether both held, and where they parted: a held world that
+ * drew on, or one that held on another image after the restart.
+ */
+export async function restInStep(a: OpenChart, b: OpenChart, names: readonly [string, string]) {
+  if (!(await settle(a)) || !(await settle(b))) return { holds: false, parted: null }
+  const pair = [a, b] as const
+  for (const [k, early] of pair.entries())
+    for (let n = 0; imageOf(early) < imageOf(pair[1 - k]!); n++) {
+      const at = imageOf(early)
+      if (n === ALIGN_WITHIN || !(await drawFrame(early))?.frameHeld)
+        return { holds: true, parted: `image ${at}: the ${names[k]}, held on, drew again` }
+    }
+  for (const { world } of pair) world.diagnostic.restartSequences()
+  const heldAt: (number | null)[] = [null, null]
+  for (let n = 0; heldAt.includes(null) && n < ALIGN_WITHIN; n++)
+    for (const [k, opened] of pair.entries())
+      if ((await drawFrame(opened))?.frameHeld) heldAt[k] ??= n
+  const [first, second] = heldAt
+  if (first === null || second === null) return { holds: false, parted: null }
+  const later = first > second ? 0 : 1
+  return {
+    holds: true,
+    parted:
+      first === second
+        ? null
+        : `the ${names[later]} held ${Math.abs(first - second)} images after the ${names[1 - later]}, both restarted`,
+  }
+}
+
 /** The held image of a fresh world of `chart` at `pose` on a canvas of `size`, opened as `opening`
- *  asks; whether it held, and the sequences its next image would draw from. */
+ *  asks; whether it held. */
 export async function freshImage(
   chart: Chart,
   stepMs: number,
@@ -147,8 +194,33 @@ export async function freshImage(
   const fresh = await openChart(chart, stepMs, pose, size, opening)
   try {
     const holds = await settle(fresh)
-    return { holds, image: await capture(fresh), sequences: sequencesOf(fresh) }
+    return { holds, image: await capture(fresh) }
   } finally {
     fresh.close()
+  }
+}
+
+/** The held images of two fresh worlds of `chart` at `pose` on a canvas of `size`, its mark shown
+ *  in one and hidden in the other, brought to rest on one sequence (`restInStep`): whether both
+ *  held, and where their next images part, none where they draw on one sequence. */
+export async function freshPair(chart: Chart, stepMs: number, pose: ChartPose, size: Size) {
+  const shown = await openChart(chart, stepMs, pose, size)
+  const hidden = await openChart(chart, stepMs, pose, size, { marked: false }).catch(
+    (error: unknown) => {
+      shown.close()
+      throw error
+    },
+  )
+  try {
+    const { holds, parted } = await restInStep(shown, hidden, ['shown mark', 'hidden mark'])
+    const images = { shown: await capture(shown), hidden: await capture(hidden) }
+    return {
+      holds,
+      apart: parted ?? sequencesApart(sequencesOf(shown), sequencesOf(hidden)),
+      ...images,
+    }
+  } finally {
+    shown.close()
+    hidden.close()
   }
 }

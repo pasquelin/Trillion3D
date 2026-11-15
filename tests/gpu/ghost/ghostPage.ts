@@ -13,7 +13,7 @@ import type { ChartMotion } from '../../../bench/kit/charts/chart.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { coverOf } from './wake.ts'
 import { signatureShown } from './ghostReading.ts'
-import { dressedOf, freshImage, sequencesApart, type Size } from './ghostWorld.ts'
+import { dressedOf, freshImage, freshPair, type Size } from './ghostWorld.ts'
 import { play, type Worst } from './ghostPlay.ts'
 import { lawOf } from './ghostPasses.ts'
 import { blackByPlace, blackPlaces } from './mirrorBlack.ts'
@@ -68,22 +68,21 @@ export async function run({
   const final = normal.at(normal.seconds)
   const screen = { ...size, fov: dressed.fov }
   // The chart is sound where its mark shows: two fresh worlds at rest on one sequence, the mark
-  // shown and hidden, over what its boxes cover there.
+  // shown and hidden (`freshPair`), over what its boxes cover there.
   const step = 1000 / plan[0]!.cadence
-  const shown = await freshImage(chart, step, final, size)
-  const hidden = await freshImage(chart, step, final, size, { marked: false })
-  if (!shown.holds || !hidden.holds) errors.push('a fresh world at rest never held')
-  const apart = sequencesApart(shown.sequences, hidden.sequences)
-  if (apart) errors.push(`the fresh worlds, the mark shown and hidden, parted: ${apart}`)
+  const fresh = await freshPair(chart, step, final, size)
+  if (!fresh.holds) errors.push('a fresh world at rest never held')
+  if (fresh.apart)
+    errors.push(`the fresh worlds, the mark shown and hidden, parted: ${fresh.apart}`)
   const carrier = coverOf(screen, final, dressed.showsAt ?? dressed.boxes(final))
-  const signature = signatureShown(shown.image, hidden.image, dressed.signature, carrier)
+  const signature = signatureShown(fresh.shown, fresh.hidden, dressed.signature, carrier)
   // A mirror's black at rest (`mirrorBlack.ts`): the live image against the reference of the rest.
   const places = blackPlaces(id)
   const truth =
     places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, { reference: true }))
   if (truth && !truth.holds) errors.push('the reference at rest never held')
   const black =
-    places && truth ? blackByPlace(shown.image, truth.image, screen, final, places) : null
+    places && truth ? blackByPlace(fresh.shown, truth.image, screen, final, places) : null
   const cases: Awaited<ReturnType<typeof play>>['reading'][] = []
   let worst: Worst | null = null
   for (const { cadence, speeds } of plan)
