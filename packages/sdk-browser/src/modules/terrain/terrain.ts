@@ -1,24 +1,13 @@
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import {
-  DEFAULT_TERRAIN_GRAIN,
-  DEFAULT_TERRAIN_QUAD,
-} from '../../../../sdk-core/src/modules/terrain/terrainOptions.ts'
-import {
-  checkedFinite,
-  checkedRegion,
-  componentRank,
-  holdsComponent,
-  terrainGrid,
-  terrainRefusal,
-} from './grid.ts'
+import { checkedRegion, componentRank, holdsComponent, terrainRefusal } from './grid.ts'
 import type { TerrainGrid, TerrainRegion } from './grid.ts'
 import { terrainSamples, type TerrainSamples } from './samples.ts'
 import { terrainState, type TerrainState, type TerrainStreamingEvent } from './state.ts'
 import { setComponent, writeHeights, writeHoles, writeOffsets, writeWeights } from './edits.ts'
+import { checkedRange, checkedShape } from './shape.ts'
 import {
-  checkedLayers,
   checkedPhysicalMaterial,
   dominantLayer,
   quadAt,
@@ -100,24 +89,11 @@ export class Terrain extends Group {
   constructor(options: TerrainOptions, drawnFrom: (mesh: Mesh) => object | undefined) {
     super()
     this.type = 'Terrain'
-    const grid = terrainGrid(
-      options.components,
-      options.grain ?? DEFAULT_TERRAIN_GRAIN,
-      options.quad ?? DEFAULT_TERRAIN_QUAD,
-    )
-    if (options.heights && options.heights.length !== grid.samplesX * grid.samplesZ)
-      throw terrainRefusal(`${grid.samplesX * grid.samplesZ} heights expected`, {
-        length: options.heights.length,
-      })
-    if (options.heights) checkedFinite(options.heights, 'heights')
+    const { grid, layers, physicalMaterial } = checkedShape(options)
     this.grid = grid
     const material = options.material ?? new Material('meshStandard')
-    const data: TerrainSamples = terrainSamples(
-      grid,
-      options.heights,
-      checkedLayers(options.layers),
-    )
-    data.physicalMaterial = checkedPhysicalMaterial(options.physicalMaterial)
+    const data: TerrainSamples = terrainSamples(grid, options.heights, layers)
+    data.physicalMaterial = physicalMaterial
     states.set(this, terrainState(data, this, material, drawnFrom, options.collision ?? true))
     this.loadingRange = options.loadingRange ?? Infinity
   }
@@ -126,9 +102,8 @@ export class Terrain extends Group {
     return stateOf(this).loadingRange
   }
   set loadingRange(range: number) {
-    if (!(range > 0)) throw terrainRefusal('`loadingRange` is a distance above 0', { range })
     const state = stateOf(this)
-    state.loadingRange = range
+    state.loadingRange = checkedRange(range)
     state.pending = true
   }
   /** What every component wears; set another to dress them all. */
