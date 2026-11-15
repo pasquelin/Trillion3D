@@ -70,10 +70,14 @@ impl Simplifier {
         Some(corners.map(|c| self.position(self.indexes[c])))
     }
 
-    /// Removes triangle `tri`: its corners leave the lists and release their vertices.
+    /// Removes triangle `tri`: its corners leave the lists and release their vertices, its piece
+    /// of the input one live triangle fewer where they are counted (`count_pieces`).
     pub fn remove_tri(&mut self, tri: usize) {
         self.tri_removed[tri] = true;
         self.remaining_tris -= 1;
+        if let Some(&piece) = self.piece.get(tri) {
+            self.piece_live[piece as usize] -= 1;
+        }
         for k in 0..3 {
             let corner = tri * 3 + k;
             let p = self.position(self.indexes[corner]);
