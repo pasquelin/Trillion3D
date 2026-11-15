@@ -1,6 +1,6 @@
 # Subsurface scattering
 
-**Subsurface scattering** (`lighting/subsurface/`). After the lights and before the sky, a view whose
+**Subsurface scattering** (`modules/subsurface/`). After the lights and before the sky, a view whose
 surfaces may carry a subsurface-profile pixel (`SurfaceBuffer.hasSubsurface`) runs
 `encodeSubsurfaceScattering`. The lit image holds, per pixel of the model, the colour (diffuse and
 specular light) and in its alpha the luminance of the diffuse light (or, with the checkerboard, the

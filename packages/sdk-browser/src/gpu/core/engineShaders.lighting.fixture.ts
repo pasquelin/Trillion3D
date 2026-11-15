@@ -7,8 +7,8 @@ import {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { sssDebugPixelWgsl } from '../../lighting/subsurface/debugPixel.ts'
-import { SSS_VISUALIZE_WGSL } from '../../lighting/subsurface/visualizeWgsl.ts'
+import { sssDebugPixelWgsl } from '../../modules/subsurface/debugPixel.ts'
+import { SSS_VISUALIZE_WGSL } from '../../modules/subsurface/visualizeWgsl.ts'
 import { imageProgram } from '../../lighting/bounce/reservoirGather/imageWgsl.ts'
 import { resampleProgram } from '../../lighting/bounce/reservoirGather/resampleWgsl.ts'
 import {
@@ -61,8 +61,8 @@ import {
   sssArgsProgram,
   sssComputeProgram,
   sssRasterProgram,
-} from '../../lighting/subsurface/programs.ts'
-import type { SubsurfaceShape } from '../../lighting/subsurface/shape.ts'
+} from '../../modules/subsurface/programs.ts'
+import type { SubsurfaceShape } from '../../modules/subsurface/shape.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { UNLIT_LIGHTING_SHADER, litPassShaders } from './shaderTexts.fixture.ts'
 import { CLASSIFY_WGSL } from '../../lighting/deferred/classifyWgsl.ts'
@@ -201,7 +201,7 @@ const SSS_SHAPE: SubsurfaceShape = {
 }
 
 export const LIGHTING_SHADERS: Record<string, string> = {
-  // The subsurface scattering's three modules (`../../lighting/subsurface/`).
+  // The subsurface scattering's three modules (`../../modules/subsurface/`).
   SSS_COMPUTE: sssComputeProgram(SSS_SHAPE, false),
   SSS_ARGS: sssArgsProgram(SSS_SHAPE),
   SSS_RASTER: sssRasterProgram(SSS_SHAPE),

@@ -35,7 +35,7 @@ import {
   encodeSubsurfaceScattering,
   subsurfaceSwitches,
   subsurfaceTransmittanceDistance,
-} from '../../lighting/subsurface/frame.ts'
+} from '../../modules/subsurface/frame.ts'
 import { encodeAfterWater, encodeSkyAndClouds } from './encodeClouds.ts'
 import { encodeSkyPass } from './encodeSkyPass.ts'
 import { encodeLightShaftBloom } from '../../modules/sky/lightShafts/frame.ts'
@@ -47,7 +47,7 @@ import { encodeHairStrands } from '../../hair/frame.ts'
 import { encodeHairLighting } from '../../hair/lighting.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeHairDebug } from '../../hair/debugView.ts'
-import { encodeSubsurfaceDebug } from '../../lighting/subsurface/visualize.ts'
+import { encodeSubsurfaceDebug } from '../../modules/subsurface/visualize.ts'
 import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
 import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
 import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
