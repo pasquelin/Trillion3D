@@ -21,6 +21,7 @@ import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
 import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/engine.ts'
+import { createWorldTerrains, type WorldTerrains } from '../../modules/terrain/engine.ts'
 import { skyLights } from './skyLights.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
@@ -46,6 +47,17 @@ export interface PhysicsLife {
   stop(): void
 }
 
+/** What the particles module starts and stops: the world's particle set's life
+ *  (`createParticleSet`), each call harmless where the set already stands so. Declared here, beside
+ *  the hooks that call it, as the physics' is. */
+export interface ParticlesLife {
+  /** Attaches the declared pools to the world's frames, in the order they were declared, each
+   *  started again from its beginning. */
+  start(): void
+  /** Detaches every pool, left declared, and gives back what the GPU holds of them. */
+  stop(): void
+}
+
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
 export interface WorldSky {
   readonly resolved: ResolvedSky | undefined
@@ -57,14 +69,16 @@ export const NO_SKY: WorldSky = { resolved: undefined, lights: [] }
 
 /** The sky module as it runs; rewritten in place when its merged parts change. */
 type SkyRun = { resolved: ResolvedSky; lights: readonly Light[] }
-type Run = SkyRun | StatsHandle | PhysicsLife | undefined
+type Run = SkyRun | StatsHandle | PhysicsLife | WorldTerrains | ParticlesLife | undefined
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
- *  and the life of its physics. */
+ *  the life of its physics, its terrains, and the life of its particles. */
 type Context = {
   world: StatsSource | undefined
   panel: HTMLElement | undefined
   physics: PhysicsLife | undefined
+  terrains: WorldTerrains
+  particles: ParticlesLife | undefined
 }
 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
@@ -89,6 +103,27 @@ const PHYSICS_HOOKS: ModuleHooks<Context, Run> = {
     return physics
   },
   stop: (run) => (run as PhysicsLife | undefined)?.stop(),
+}
+
+/** The terrain module's start, update and stop: the world's terrains (`WorldTerrains`), built and
+ *  released, its grass part grown and released alone as it is switched. */
+const TERRAIN_HOOKS: ModuleHooks<Context, Run> = {
+  start({ terrains }, parts) {
+    terrains.start(parts.grass !== false)
+    return terrains
+  },
+  stop: (run) => (run as WorldTerrains).stop(),
+  update: (run, parts) => (run as WorldTerrains).grow(parts.grass !== false),
+}
+
+/** The particles module's start and stop: the only switch of the world's particles' life
+ *  (`ParticlesLife`), given with the world's modules, before their first start. */
+const PARTICLES_HOOKS: ModuleHooks<Context, Run> = {
+  start({ particles }) {
+    particles?.start()
+    return particles
+  },
+  stop: (run) => (run as ParticlesLife | undefined)?.stop(),
 }
 
 /** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard as
@@ -149,9 +184,17 @@ function frozenState({ enabled, by, parts }: ModuleState): ModuleState {
 }
 
 /** Whether the frame draws each module: one drawn started, updated or stopped asks the lights to be
- *  written again (`createWorldModules`'s `changed`); the physics draws nothing. A module added to
- *  the table is decided here, or the types refuse it. */
-const DRAWN: Readonly<Record<ModuleName, boolean>> = { sky: true, stats: true, physics: false }
+ *  written again (`createWorldModules`'s `changed`); the physics draws nothing, and the terrain
+ *  writes no light: a terrain built again asks its own frame (`world.invalidate`), and so do the
+ *  particles, each pool attached or let go. A module added to the table is decided here, or the
+ *  types refuse it. */
+const DRAWN: Readonly<Record<ModuleName, boolean>> = {
+  sky: true,
+  stats: true,
+  physics: false,
+  terrain: false,
+  particles: false,
+}
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
  *  frozen plain snapshot an editor lists, its switches read from it. */
@@ -228,28 +271,43 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, co
 }
 
 /**
- * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats and
- * the physics —, their layered options (the scene's, the page's, the editor's) and what runs. A
- * module that is off holds nothing: the sky has no lights and no parts, the stats no collector, the
- * physics no session. A change is applied at once; one that starts, updates or stops a module the
- * frame draws — the sky's lights, the stats' panel — asks the lights to be written again
- * (`changed`), and none else does: the physics' switch draws nothing, a word that changes nothing
- * nothing.
+ * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
+ * physics, the terrain and the particles —, their layered options (the scene's, the page's, the
+ * editor's) and what runs. A module that is off holds nothing: the sky has no lights and no parts,
+ * the stats no collector, the physics no session, the terrain no component built, the particles no
+ * pool attached nor anything on the GPU. A change is applied at once; one that starts, updates or
+ * stops a module the frame draws — the sky's lights, the stats' panel — asks the lights to be
+ * written again (`changed`), and none else does: the physics' switch draws nothing, a word that
+ * changes nothing nothing. The modules on by default (the terrain, the particles) start as
+ * the world's modules are made, before any word: none holds anything yet, so their start builds
+ * nothing and fetches nothing, and a word that switches one off later stops it.
  */
 export function createWorldModules(host: {
   canvas: HTMLCanvasElement
   changed: () => void
   /** The backdrop's picture was written (`needsUpdate`, a video's frame): one more frame to draw. */
   pictured?: () => void
+  /** The life of the world's particles (`createParticleSet`), which the particles module starts
+   *  and stops: given here, as the modules on by default start as they are made. */
+  particles?: ParticlesLife
 }) {
   let sky: SkyRun | undefined
-  const context: Context = { world: undefined, panel: undefined, physics: undefined }
+  const context: Context = {
+    world: undefined,
+    panel: undefined,
+    physics: undefined,
+    terrains: createWorldTerrains(),
+    particles: host.particles,
+  }
   const hearing = pictureHearing(host.pictured)
   const manager = createModuleManager<ModuleName, Context, Run>(ENGINE_MODULES, {
     sky: skyHooks(hearing, (run) => void (sky = run)),
     stats: STATS_HOOKS,
     physics: PHYSICS_HOOKS,
+    terrain: TERRAIN_HOOKS,
+    particles: PARTICLES_HOOKS,
   })
+  manager.apply(context)
   const write: Write = (source, name, value) => {
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
@@ -277,6 +335,9 @@ export function createWorldModules(host: {
       context.physics = life
       return (on: boolean) => page.set('physics', on)
     },
+    /** The world's terrains, which its terrain family holds each terrain and grass in, and the
+     *  terrain module builds and releases (`WorldTerrains`). */
+    terrains: context.terrains,
     /** Stops every running module. */
     dispose: () => manager.dispose(),
   }

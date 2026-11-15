@@ -5,7 +5,6 @@ import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/en
 import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { ViewRect, ViewSight } from './views.ts'
-import { attachPool } from '../../modules/particles/engine.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { namedPageFailure } from './pageFailure.ts'
 import type { ImageWait } from './readiness.ts'
@@ -24,17 +23,16 @@ type Access = {
   views?: () => readonly ViewSight[]
   mainRect?: () => ViewRect | undefined
   /** Its parts (`worldParts.ts`): what the fields family reads and writes a world's settings and
-   *  running physics by name through (`worldPartsOf`). */
+   *  running physics by name through (`worldPartsOf`), and declares the measurement's particle
+   *  pools in (`attachParticles`). */
   parts?: WorldParts
 }
-/** What the world holds for every session it opens (`switches.ts`). */
-type Held = { particles: ParticlePool[] }
-const worlds = new WeakMap<object, Access & Held>()
+const worlds = new WeakMap<object, Access>()
 /** Each world by its scene: what a saved scene read into it makes its terrains in. */
 const scenes = new WeakMap<object, object>()
 
-export const registerWorld = (world: object, access: Access, held: Held) => {
-  worlds.set(world, { ...access, particles: held.particles })
+export const registerWorld = (world: object, access: Access) => {
+  worlds.set(world, access)
   const scene = (world as { scene?: object }).scene
   if (scene) scenes.set(scene, world)
 }
@@ -68,12 +66,13 @@ export async function readySessionOf(world: object) {
   return sessionOf(world)
 }
 
-/** `attachPool` for a made world, the measurement entry's way in: a pool of its own; a headless
- *  world's by its parts, the world holding no such member. */
+/** A pool of its own declared in a made world's particles, the measurement entry's way in
+ *  (`createParticleSet`): attached to the world's frames while its particles module runs, held
+ *  declared while it is off. Returns the remover. */
 export function attachParticles(world: World, pool: ParticlePool) {
-  const held = worlds.get(world)
-  if (!held) throw new Error('PARTICLES_ATTACH: no world')
-  return attachPool(held.particles, world, pool, !!held.parts?.headless)
+  const particles = worlds.get(world)?.parts?.particles
+  if (!particles) throw new Error('PARTICLES_ATTACH: no world')
+  return particles.declare(pool)
 }
 
 /** The resource `world` draws `mesh` from now (`drawnFrom.ts`); none for a world that draws

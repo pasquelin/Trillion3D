@@ -39,7 +39,7 @@ test('a copy the foliage density leaves out is not met, as it is not drawn', asy
   const settings = createWorldSettings()
   const parts = { switches: { settings } } as unknown as WorldParts
   const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
-  registerWorld({ scene }, access, { particles: [] })
+  registerWorld({ scene }, access)
   copies.enableDensityScaling = true
   settings.set('foliageDensityScale', 0, 'quality')
   assert.equal(raycastNow([copies], down(20.5)), null, 'none kept at a density of 0')

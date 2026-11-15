@@ -40,6 +40,16 @@ export function encodeParticles(rt: WebgpuPagesRuntime, encoder: GPUCommandEncod
   rt.run.gpuComputeDispatches += rt.gpu.particles.run(pools, encoder, seen)
 }
 
+/** The renderer's particles given back whole — their pools' states, the arenas, the pipelines, the
+ *  sort's kit and the counts' readbacks —, made again by the next frame with a pool: the session's
+ *  close (`../../../frame/io/metrics.ts`) and the particles module's stop
+ *  (`Engine.releaseParticles`), the only places they go: while the module runs, the last pool let
+ *  go keeps them for the next. */
+export function releaseParticles(gpu: Pick<WebgpuPagesRuntime['gpu'], 'particles'>) {
+  gpu.particles?.dispose()
+  gpu.particles = undefined
+}
+
 /** At a frame's entry (`../../../frame/loop/framePipelines.ts`): the world's pools' step, made by the
  *  main view's first frame with a pool, its code arrived, its pipelines compiling from then; and
  *  those routed through the display layers asked once the image can route a pool, the frame held

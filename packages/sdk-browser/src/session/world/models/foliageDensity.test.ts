@@ -29,7 +29,7 @@ function copies(settings = createWorldSettings()) {
   const { copies: grass, models, rows, told } = placedCopies(8)
   const parts = { switches: { settings } } as unknown as WorldParts
   const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
-  registerWorld({ scene: grass.parent }, access, { particles: [] })
+  registerWorld({ scene: grass.parent }, access)
   const drawn = () => [...rows.live.subarray(1, 9)]
   return { grass, models, rows, told, drawn, settings }
 }

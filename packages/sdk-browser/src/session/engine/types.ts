@@ -100,6 +100,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  with their shadow maps; `undefined` when the module is off, which releases what an earlier word
    *  made. Takes effect at the next frame. */
   applySky(sky: ResolvedSky | undefined): void
+  /** The particles module stopped: what the session holds of the world's particles on the GPU —
+   *  their pools' states, the arenas, the pipelines, the sort and the counts — given back at once,
+   *  made again by the first frame with a pool once it starts. */
+  releaseParticles(): void
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */

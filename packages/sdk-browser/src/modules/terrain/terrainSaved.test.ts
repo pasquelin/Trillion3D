@@ -27,7 +27,7 @@ function sceneWorld() {
     invalidate() {},
   }
   const access = { session: () => null, last: () => null, awaitPages: async () => {} }
-  registerWorld(world, access, { particles: [] })
+  registerWorld(world, access)
   return { world: world as unknown as World, scene, frame: () => hooks.forEach((hook) => hook()) }
 }
 

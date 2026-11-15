@@ -26,13 +26,12 @@ function physics() {
   }
   const world = {} as World
   const parts = { physics: made, live } as unknown as WorldParts
-  registerWorld(
-    world,
-    { session: () => null, last: () => null, awaitPages: async () => {}, parts },
-    {
-      particles: [],
-    },
-  )
+  registerWorld(world, {
+    session: () => null,
+    last: () => null,
+    awaitPages: async () => {},
+    parts,
+  })
   return { world, handle: made.handle, asked, state }
 }
 

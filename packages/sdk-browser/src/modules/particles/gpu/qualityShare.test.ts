@@ -123,13 +123,15 @@ test('the world sets the effects level at its frames on each pool that spawns a 
     pools: ParticlePool[] = []
   let level: QualityLevel = 'fine',
     reads = 0
-  const set = createParticleSet(pools, {
+  const { handle: set, life } = createParticleSet(pools, {
     quality: { get: (group) => (reads++, group === 'effects' ? level : 'max') },
     clock: new WorldClock(() => 0),
     beforeFrame: (hook) => (hooks.push(hook), () => {}),
     onFrame: () => () => {},
     invalidate: () => {},
+    release() {},
   })
+  life.start()
   set.add({ capacity: 8, qualityShare: SHARE })
   set.add({ capacity: 8 })
   const frame = () => {
