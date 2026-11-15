@@ -186,8 +186,15 @@ const view = (binding: number, resource: GPUTextureView) => ({ binding, resource
 /** The encoding of the passes being encoded, written as an image's passes begin (`contextPasses`, `directPasses`,
  *  `shadowPasses`, `radiosityPasses`): what a group's entries are made of where its kernel finds a resource it names moved
  *  (`Kernel.group`). Each group's entries are a function made once that reads it, where each image made a closure over its
- *  own, and a context for it. */
+ *  own, and a context for it. Let go once the image's passes are encoded (`endLightingPasses`). */
 const encoding = frameRecord({ e: undefined as Encoding | undefined })
+
+/** The image's passes encoded: the encoding they read is let go — the whole image's, its scene trace and the trace's
+ *  file through it, its light functions apart, its resources —, which the module kept past a trace released, a light
+ *  function removed or the lighting disposed while the session ran, until the next image lit. */
+export function endLightingPasses() {
+  encoding.e = undefined
+}
 
 /** The encoding the passes being encoded read (`encoding`). */
 const encoded = () => encoding.e!
@@ -254,7 +261,8 @@ function fromLightTiles(
 /** The names of the scene trace's resources: the kernel copies them as it is asked, so one list serves every group. */
 const sceneNames: unknown[] = frameRecord([])
 
-/** The scene trace a group of it is asked for and the binding its entries begin at, written as it is asked (`sceneGroup`). */
+/** The scene trace a group of it is asked for and the binding its entries begin at, written as it is asked and the
+ *  trace let go once it is answered (`sceneGroup`). */
 const sceneAsked = frameRecord({ trace: undefined as SceneTrace | undefined, first: 0 })
 
 const sceneEntries = () => sceneTraceGroupEntries(sceneAsked.trace!, sceneAsked.first)
@@ -267,7 +275,14 @@ function sceneGroup(
 ) {
   sceneAsked.trace = sceneTrace
   sceneAsked.first = where.first
-  return kernel.group(sceneTraceGroupResources(sceneTrace, sceneNames), sceneEntries, where.group)
+  const group = kernel.group(
+    sceneTraceGroupResources(sceneTrace, sceneNames),
+    sceneEntries,
+    where.group,
+  )
+  // The entries are read as the group is made, within the call: the trace and its file are not the module's to keep.
+  sceneAsked.trace = undefined
+  return group
 }
 
 /** The splices of the context's pages into the tiles of each update, by the arguments of each. */
@@ -361,7 +376,8 @@ interface ShadowSet {
   readonly buffers: { readonly masks: GPUBuffer; readonly traces: GPUBuffer }
 }
 
-/** A light apart from the atlas whose mask is being made (`standaloneMaskPasses`): what its block's entries read. */
+/** A light apart from the atlas whose mask is being made (`standaloneMaskPasses`): what its block's entries read, let
+ *  go once its group is answered. */
 const standaloneAsked = frameRecord({
   pass: undefined as StandalonePrepared['passes'][number] | undefined,
 })
@@ -404,6 +420,7 @@ function standaloneMaskPasses(
       block[m + 1] = 'buffer' in resource ? resource.buffer : resource
     }
     const lightGroup = kernel.group(block, givenEntries, 1)
+    standaloneAsked.pass = undefined
     givenOffsets[0] = offset
     e.pass.setPipeline(kernel.pipeline(SHADOW_MASK_STANDALONE_ENTRY))
     e.pass.setBindGroup(0, masking)
