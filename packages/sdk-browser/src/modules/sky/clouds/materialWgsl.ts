@@ -19,7 +19,10 @@ import {
  * type, each type's height profile from the profile texture read at the point's altitude in the
  * layer and that coverage. Two reads of the noise volume erode it: the distortion noise bends the
  * erosion noise's coordinates, more toward the top of the layer, and the erosion noise, less the
- * coverage bias, is added to the profile. The extinction is the density per metre times the
+ * coverage bias, is added to the profile. The distortion is read with the pattern, where the point
+ * stands on the layout (`cloudSiteAt`): it asks the place alone, and the erosion's read waits on it,
+ * so that a point waits on two reads in a row — the pattern and the distortion, then the profile and
+ * the erosion — and not on three. The extinction is the density per metre times the
  * coverage and that sum, faded in over the first 500 m from the eye and cut in the outer 2 % of
  * the layer at its bottom and its top. The albedo and the occlusion are the material's own.
  *
@@ -191,12 +194,22 @@ fn cloudLightning(l:CloudSite,time:f32)->f32{
  let source=m.lightningSource;
  return (pow(core,source.x)+core*core*source.y+source.z*fill)/(source.y+source.z+1.0);
 }
-/** Where a point stands on the layout, the four channels of the pattern read there and the layout's
- *  texture coordinates' change for a pixel to the right and one below (\`gx\`, \`gy\`): what the
+/** Where a point stands on the layout, the four channels of the pattern read there, the layout's
+ *  texture coordinates' change for a pixel to the right and one below (\`gx\`, \`gy\`), and the
+ *  distortion that bends the erosion's coordinates there (\`cloudDistortionAt\`): what the
  *  conservative density is worked out from, and what the rest of the material starts from. */
-struct CloudSite{place:vec3f,pattern:vec4f,gx:vec2f,gy:vec2f,}
+struct CloudSite{place:vec3f,pattern:vec4f,gx:vec2f,gy:vec2f,distortion:f32,}
+/** The distortion noise at the layout's place \`place\`, less its bias, times its strength (the
+ *  storm's share of it under a storm): how far it bends the erosion's coordinates. */
+fn cloudDistortionAt(place:vec3f)->f32{
+ let m=cloudMaterial;
+ let distortionAt=m.distortionNoise.xyz*place+m.distortionNoise.w*cloudDrift;
+ let distortionStrength=mix(m.noiseStrength.y,m.noiseStrength.y*m.noiseStrength.w,m.storm.x);
+ return (textureSampleLevel(noiseVolume,cloudSampler,distortionAt,0.0).x-m.noiseBias.y)*distortionStrength;
+}
 /** The layout at \`world\`, the point's absolute position: its place over the tile, turned and
- *  shifted, and the pattern read there at the level of the sample's screen footprint. */
+ *  shifted, the distortion read there and the pattern read there at the level of the sample's screen
+ *  footprint — two reads that ask the place alone, asked together. */
 fn cloudSiteAt(world:vec3f)->CloudSite{
  let m=cloudMaterial;
  let shifted=world/cloudLayoutTileCm+vec3f(0.5,0.5,0.0);
@@ -204,6 +217,7 @@ fn cloudSiteAt(world:vec3f)->CloudSite{
  let layoutXY=0.5+vec2f(cloudTurn.x*around.x-cloudTurn.y*around.y,cloudTurn.y*around.x+cloudTurn.x*around.y);
  var l:CloudSite;
  l.place=vec3f(layoutXY,shifted.z)-m.placement.xyz;
+ l.distortion=cloudDistortionAt(l.place);
  let patternXY=(l.place-0.5).xy;
  let scale=m.typePatternScale;
  l.gx=cloudLayoutGrad(cloudDdx);
@@ -255,9 +269,7 @@ fn cloudMaterialAt(altitude:f32,cameraRelative:vec3f,time:f32,l:CloudSite)->Clou
  let profileLess=mix(max(max(profile.x,profile.y),profile.z),stormProfile,storm)-0.5;
  let drift=cloudDrift;
  let erosionAt=m.erosionNoise.xyz*place+m.erosionNoise.w*drift;
- let distortionAt=m.distortionNoise.xyz*place+m.distortionNoise.w*drift;
- let distortionStrength=mix(m.noiseStrength.y,m.noiseStrength.y*m.noiseStrength.w,storm);
- let distortion=(textureSampleLevel(noiseVolume,cloudSampler,distortionAt,0.0).x-m.noiseBias.y)*distortionStrength;
+ let distortion=l.distortion;
  let lifted=altitude*(1.0-CLOUD_WARP_FLOOR)+CLOUD_WARP_FLOOR;
  let edge=2.0*abs(lifted-0.5);
  let bent=erosionAt+vec3f(lifted,lifted,edge*edge)*distortion;

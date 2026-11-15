@@ -140,7 +140,9 @@ test('a program with no lamp holds no line of them along a ray, and one with lam
 test('the layout’s texture gradients of a point are worked out once, by its site, and the material reads them from it', () => {
   const code = cloudTraceProgram(KEY)
   const worked = (name: string) => functionText(code, name).split('cloudLayoutGrad(').length - 1
-  assert.ok(code.includes('struct CloudSite{place:vec3f,pattern:vec4f,gx:vec2f,gy:vec2f,}'))
+  assert.ok(
+    code.includes('struct CloudSite{place:vec3f,pattern:vec4f,gx:vec2f,gy:vec2f,distortion:f32,}'),
+  )
   assert.equal(worked('cloudSiteAt'), 2, 'the site: one for each screen axis')
   for (const name of ['cloudMaterialAt', 'cloudLightning', 'cloudStormEmissive'])
     assert.equal(worked(name), 0, `${name} reads the site’s`)
