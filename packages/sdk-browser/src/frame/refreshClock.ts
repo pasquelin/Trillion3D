@@ -188,17 +188,18 @@ function givenRunHeld(
 }
 
 /** The run of gaps off the refresh the browser held `GIVEN_MS` made the page's refresh (`given`):
- *  the display's own kept beside it where the run is longer, the run's cadence its refresh, the
- *  frames' window restarted (the caller's count of it set to none). */
+ *  the display's own kept beside it where the run is longer than that — not than the cadence the
+ *  browser gave before —, the run's cadence its refresh, the frames' window restarted (the
+ *  caller's count of it set to none). */
 function takeGiven(
   browser: { sum: number; count: number },
   clock: { display: number; cadence: number; vsync: number },
   at: { seen: boolean },
 ) {
-  const given = browser.sum / browser.count
-  // Longer than the refresh: the display's own kept beside it, the shortest seen.
-  clock.vsync =
-    given > clock.display ? Math.min(clock.display, clock.vsync || Infinity) : Number.NaN
+  const given = browser.sum / browser.count,
+    own = clock.vsync < clock.display ? clock.vsync : clock.display
+  // Longer than the display's own refresh, the shortest seen: kept beside it.
+  clock.vsync = given > (1 + GRID_TOLERANCE) * own ? own : Number.NaN
   clock.display = given
   clock.cadence = Number.NaN
   at.seen = false
