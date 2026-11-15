@@ -92,6 +92,9 @@ const DOORS: Readonly<Record<string, (importer: string) => boolean>> = {
   'llm.ts': (importer) => importer.startsWith('packages/sdk-core/src/llm/'),
 }
 
+/** The doors' names, as a crossing's message lists them. */
+export const DOOR_NAMES = Object.keys(DOORS)
+
 /** The doors that stay light: no module code loaded on demand behind them. */
 export const LIGHT = new Set(['index.ts', 'engine.ts'])
 
@@ -106,6 +109,10 @@ export const CODE_LOADERS: ReadonlySet<string> = new Set([
   FAMILIES,
   ...WORKERS.map((built) => `packages/${built.replace(/\.js$/, '.ts')}`),
 ])
+
+/** Whether a reference of `form` loads its file as the program runs: an `import()`, or a file
+ *  beside its importer (`new URL(…, import.meta.url)`). */
+export const loadsCode = (form: string) => form === 'import()' || form === 'new URL()'
 
 /** The door `file` is of `module` — its name —, if it is one: at the root of one of its folders or
  *  of one of their direct sub-folders. */
@@ -158,7 +165,7 @@ export function crossesFromOutside(
   form: string,
   { files, families }: Tree,
 ): boolean {
-  if (form === 'import()' || form === 'new URL()') return !CODE_LOADERS.has(importer)
+  if (loadsCode(form)) return !CODE_LOADERS.has(importer)
   const door = doorOf(module, imported)
   if (door === 'kit.fixture.ts' && GENERATOR.test(importer) && !isTestModule(importer))
     return readsProduct(files, importer, imported)

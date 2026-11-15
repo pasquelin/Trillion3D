@@ -27,9 +27,10 @@ export function bundleSources(metafile: Metafile, dist: string): BundleSources {
 }
 
 /** A group of sources the core must never hold: the folders and files it covers (`under`, each a
- *  prefix of a source's path under `dist`), and those of them the core holds all the same (`held`,
- *  each one source's whole path: a held file the core no longer holds is stale, and refused). A
- *  group's `held` exempts nothing from another group. */
+ *  prefix of a source's path under `dist`), and those of it the core holds all the same (`held`,
+ *  each one source's whole path, under its folders or moved out of them as core by nature —
+ *  `scripts/check/feature-moves.ts` —: a held file the core no longer holds is stale, and
+ *  refused). A group's `held` exempts nothing from another group. */
 export interface NotInCore {
   readonly name: string
   readonly under: readonly string[]
@@ -63,6 +64,10 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/world/fields/fieldCheck.js',
       'sdk-core/src/world/fields/fieldRanges.js',
       'sdk-core/src/world/fields/fieldTables.js',
+      // Moved out of the fields (416e042fbb), core by nature: the world options each family holds
+      // beside its rules (`PLACED_IN`), which every world reads as its rules resolve at
+      // `createWorld` (`session/world/ruledSwitches.ts`).
+      'sdk-core/src/runtime/placedOptions.js',
     ],
   },
   // A page fetches the spline meshes with its first `object.splineMesh` (`splineMesh` family).
@@ -159,6 +164,10 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-browser/src/modules/stats/startStats.js',
       'sdk-browser/src/modules/stats/profile.js',
       'sdk-core/src/modules/stats/descriptor.js',
+      // Moved out of the instruments (89fe58e332), core by nature: the engine's one way to say an
+      // error it goes on past (`reportUncaught`), called by the frame scheduler, the session handle
+      // and the interactive session.
+      'sdk-browser/src/session/thrown.js',
     ],
   },
   {
