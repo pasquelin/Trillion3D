@@ -7,7 +7,7 @@
  * rate: one cube holds the display's top rate, and the time an image takes grows with what the
  * count adds — the cubes drawn, their shadows, their turn written each image —, not before. Every
  * pass of the engine stays on at its defaults (no `keepOut`): the cost read is a page's. Its proof
- * is the cost-per-image lot's budget proof, owed while that lot writes it.
+ * holds the work of each pass to what the image shows (`tests/gpu/cost/cube-budget.gpu.ts`).
  */
 import type { Chart } from './chart.ts'
 import { room } from './room.ts'
@@ -27,7 +27,6 @@ export const cube: Chart = {
   right:
     'One cube holds the display’s top rate. The time an image takes grows with the count of cubes, not before.',
   proof: 'tests/gpu/cost/cube-budget.gpu.ts',
-  owed: 'the cost per image lot',
   controls: { count: [1, MOST, 1, 1], pause: false },
   stats: true,
   dress(world, engine) {
