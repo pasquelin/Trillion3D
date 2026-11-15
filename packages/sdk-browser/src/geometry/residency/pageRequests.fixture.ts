@@ -75,16 +75,17 @@ export function requestWorld() {
   packed.forEach((rec, id) => void (firstRank.has(rec) || firstRank.set(rec, id)))
   const rankOf = (rec: PageRec) => firstRank.get(rec) ?? -1
   const parentsOf = createPageParents(roots, placement, rankOf)
-  // The root cover by holders, as the residency sets keep it: the first primitive's coarsest level.
+  // The root cover by holders, as the residency sets keep it: the first primitive's coarsest level,
+  // its holders read through their owner at each use as every reader of the cover's keys does.
   const coverHolders = createCoverKeys(tracking.keyCount)
-  const { holders } = coverHolders
-  for (const rec of records[0]) if (rec.level === top[0]) holders[tracking.keyOf(rec)] = 1
+  for (const rec of records[0])
+    if (rec.level === top[0]) coverHolders.holders[tracking.keyOf(rec)] = 1
   const followers: ((key: number, on: boolean) => void)[] = []
   /** Page `rec` joins the cover (`on`) or leaves it, its followers told as the sets tell them. */
   const holdCover = (rec: PageRec, on: boolean) => {
     const key = tracking.keyOf(rec)
-    if (holders[key] === (on ? 1 : 0)) return
-    holders[key] = on ? 1 : 0
+    if (coverHolders.holders[key] === (on ? 1 : 0)) return
+    coverHolders.holders[key] = on ? 1 : 0
     for (const follow of followers) follow(key, on)
   }
   /** What a request table is made of (`createPageRequests`), each its own closure. */
@@ -93,7 +94,7 @@ export function requestWorld() {
     keyOf: tracking.keyOf,
     units: tracking.units,
     parents: createUnitParents(parentsOf, tracking),
-    covers: (key: number) => holders[key] > 0,
+    covers: (key: number) => coverHolders.holders[key] > 0,
     coverHolders,
     filed: () => tracking.filed,
     followCover: (follow: (key: number, on: boolean) => void) => void followers.push(follow),
