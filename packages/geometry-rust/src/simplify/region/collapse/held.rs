@@ -1,0 +1,52 @@
+//! A held position (`Input::held`): a locked one the solve keeps drawn — the border a cut made of a
+//! mesh, which its neighbour meets (`dag::border::HeldCut`). A lock keeps a position where it is,
+//! but a free position collapsed onto a locked one takes away the triangles that run both, and with
+//! them a third position whose last triangles they were: a sheet's rim ending beside a hole, its
+//! last position drawn by one triangle alone. Such a collapse costs as merging two locked positions
+//! does (`merge.rs`), so the queue takes it only where nothing else reaches the target — unless it
+//! takes away whole the piece around it, none of the positions of the triangles it takes left
+//! drawn: a card standing on the cut goes whole, as the hold lets it (`HeldCut::holds`).
+use super::{Simplifier, ADJ_TRI, HELD, MERGE_MASK};
+
+impl Simplifier {
+    /// Whether the collapse whose triangles are gathered (`adj_tris`, the corners at its two ends
+    /// flagged, `MERGE_MASK`), its merged position keeping `lock` (its ends' `LOCKED` and `HELD`),
+    /// leaves a held position drawn by none of its triangles — the merged one where every gathered
+    /// triangle goes, or the third corner of one that goes, every triangle there going — while it
+    /// leaves drawn a position of the triangles it takes away. None where nothing is held.
+    pub(super) fn strands_held(&self, adj_tris: &[usize], lock: u8) -> bool {
+        if !self.holding {
+            return false;
+        }
+        let every_goes = adj_tris.iter().all(|&tri| self.goes(tri));
+        // The corner off the collapse's ends of each gathered triangle that goes.
+        let mut thirds = (adj_tris.iter().copied())
+            .filter(|&tri| self.goes(tri))
+            .filter_map(|tri| self.third(tri));
+        let held = |corner: usize| self.corner_flags[corner] & HELD != 0;
+        let stranded = (lock & HELD != 0 && every_goes)
+            || (thirds.clone()).any(|corner| held(corner) && self.undrawn(corner));
+        stranded && !(every_goes && thirds.all(|corner| self.undrawn(corner)))
+    }
+
+    /// Whether the gathered triangle `tri` goes with the collapse: a corner at each of its ends.
+    fn goes(&self, tri: usize) -> bool {
+        let at_end = |&corner: &usize| self.corner_flags[corner] & MERGE_MASK != 0;
+        (tri * 3..tri * 3 + 3).filter(at_end).count() > 1
+    }
+
+    /// The corner of the triangle `tri` at neither end of the collapse, if any.
+    fn third(&self, tri: usize) -> Option<usize> {
+        (tri * 3..tri * 3 + 3).find(|&corner| self.corner_flags[corner] & MERGE_MASK == 0)
+    }
+
+    /// Whether every live triangle at the position of `corner` goes with the collapse: each
+    /// gathered (`ADJ_TRI`, on its first corner) and going.
+    fn undrawn(&self, corner: usize) -> bool {
+        let p = self.position(self.indexes[corner]);
+        self.corner_hash.at(p).iter().all(|&at| {
+            let tri = at as usize / 3;
+            self.corner_flags[tri * 3] & ADJ_TRI != 0 && self.goes(tri)
+        })
+    }
+}

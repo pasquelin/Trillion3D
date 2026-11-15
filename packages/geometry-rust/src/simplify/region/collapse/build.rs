@@ -1,10 +1,10 @@
 //! The simplifier built from its input: the vertex floats laid position then attributes, the
 //! corners and vertices listed by position, every edge's pair of positions listed once, the
-//! corners at a locked position flagged, and the per-material area tally sized only when the
-//! solve keeps the area.
+//! corners at a locked position flagged, held too where it is, and the per-material area tally
+//! sized only when the solve keeps the area.
 use super::merge::Scratch;
 use super::positions::ByPosition;
-use super::{Input, Simplifier, LOCKED};
+use super::{Input, Simplifier, HELD, LOCKED};
 use crate::simplify::region::prepare::MATERIAL_MASK;
 use crate::simplify::region::quadric::{self, EdgeQuadric};
 use trillion3d_math::geometry::triangle::next_corner;
@@ -62,6 +62,7 @@ impl Simplifier {
             scratch: Scratch::default(),
             edge_length_bound: input.edge_length_bound,
             keep_area: input.keep_area,
+            holding: false,
             area_change: vec![0.0; counted_materials],
             near_verts: Vec::new(),
             near_pairs: Vec::new(),
@@ -84,9 +85,12 @@ impl Simplifier {
         }
         for (v, &locked) in input.locked.iter().enumerate() {
             if locked {
+                let held = input.held.get(v).is_some_and(|&held| held);
+                s.holding |= held;
+                let flags = if held { LOCKED | HELD } else { LOCKED };
                 let p = s.position(v as u32);
                 for &corner in s.corner_hash.at(p) {
-                    s.corner_flags[corner as usize] |= LOCKED;
+                    s.corner_flags[corner as usize] |= flags;
                 }
             }
         }

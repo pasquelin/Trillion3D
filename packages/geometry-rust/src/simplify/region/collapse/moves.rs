@@ -2,17 +2,18 @@
 //! pairs brought up to date, the pairs around sent back to be weighed again, and the gathered
 //! triangles fixed up, the area each material gained or lost counted when the solve keeps it.
 use super::merge::Scratch;
-use super::{Simplifier, ADJ_TRI, LOCKED, MERGE_MASK, P};
+use super::{Simplifier, ADJ_TRI, MERGE_MASK, P};
 use crate::simplify::region::prepare::MATERIAL_MASK;
 use crate::simplify::region::quadric;
 
 impl Simplifier {
     /// Makes the merge: every vertex of the gathered triangles at `ends` moves to `p` with its
-    /// wedge's attributes, its corners locked if either end was; the lists and pairs follow, the
-    /// pairs around leave the queue to be weighed again, and the gathered triangles are fixed up —
-    /// the area each lost or kept counted to its material (`area_change`) when the solve keeps
-    /// the area — their edges' quadrics computed afresh.
-    pub fn move_to(&mut self, s: &Scratch, (ends, p): ([P; 2], P), lock: bool) {
+    /// wedge's attributes, its corners taking the lock and the hold either end had (`lock`, the
+    /// `LOCKED` and `HELD` flags); the lists and pairs follow, the pairs around leave the queue to
+    /// be weighed again, and the gathered triangles are fixed up — the area each lost or kept
+    /// counted to its material (`area_change`) when the solve keeps the area — their edges'
+    /// quadrics computed afresh.
+    pub fn move_to(&mut self, s: &Scratch, (ends, p): ([P; 2], P), lock: u8) {
         let (m, size) = (self.m, quadric::size(self.m));
         self.begin_move(ends[0]);
         self.begin_move(ends[1]);
@@ -30,9 +31,7 @@ impl Simplifier {
                         let values = &s.wedge_values[w * m..(w + 1) * m];
                         self.verts[at + 3..at + 3 + m].copy_from_slice(values);
                     }
-                    if lock {
-                        self.corner_flags[corner] |= LOCKED;
-                    }
+                    self.corner_flags[corner] |= lock;
                 }
             }
         }
