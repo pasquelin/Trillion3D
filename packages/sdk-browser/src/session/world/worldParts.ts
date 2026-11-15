@@ -33,7 +33,7 @@ import {
   createPathTracingLife,
   followPathTracingWord,
 } from '../../modules/pathTracing/world/engine.ts'
-import { createVolumesLife } from '../../modules/volumes/world/engine.ts'
+import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
@@ -267,13 +267,16 @@ const worldPathTracingOf = (
   runtime: () => WorldParts['runtime'],
 ) => createPathTracingLife(switches.held.pathTracingGate, slotTurned(state, runtime, 'pathTracing'))
 
-/** The life of the world's heterogeneous volumes (`createVolumesLife`) over its gate
- *  (`volumesGate`), each turn told as a slot module's (`slotTurned`) — off also as a session opens
- *  after the stop (`VolumesLife.opened`). */
-const worldVolumesOf = (
+/** The lives of the world's heterogeneous volumes and of its decals (`createSlotLife`), each over
+ *  its gate (`volumesGate`, `decalsGate`), each turn told as a slot module's (`slotTurned`) — off
+ *  also as a session opens after the stop (`SlotLife.opened`). */
+const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
-) => createVolumesLife(switches.held.volumesGate, slotTurned(state, runtime, 'volumes'))
+) => ({
+  volumes: createSlotLife(switches.held.volumesGate, slotTurned(state, runtime, 'volumes')),
+  decals: createSlotLife(switches.held.decalsGate, slotTurned(state, runtime, 'decals')),
+})
 
 /** The modules bound once the world's runtime exists: its physics' life (`worldPhysicsOf`), and the
  *  `pathTracing` setting the page wrote, and writes, followed as its word on the path tracing module
@@ -312,8 +315,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
- *  (`worldGuidesOf`), its path tracer's (`worldPathTracingOf`) and its volumes' (`worldVolumesOf`)
- *  among them —: a
+ *  (`worldGuidesOf`), its path tracer's (`worldPathTracingOf`), its volumes' and its decals'
+ *  (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -324,6 +327,7 @@ function modulesWithLives(
 ) {
   const particles = worldParticlesOf(parts, runtime)
   const listener = worldListenerOf(parts, runtime)
+  const slots = worldSlotLivesOf(parts, runtime)
   const modules = createWorldModules({
     canvas: parts.canvas,
     changed: () => runtime().displayChanged(),
@@ -337,7 +341,8 @@ function modulesWithLives(
     benchmark: parts.benchmark?.life,
     guides: worldGuidesOf(parts, runtime),
     pathTracing: worldPathTracingOf(parts, runtime),
-    volumes: worldVolumesOf(parts, runtime),
+    volumes: slots.volumes,
+    decals: slots.decals,
   })
   return { particles, listener, modules }
 }

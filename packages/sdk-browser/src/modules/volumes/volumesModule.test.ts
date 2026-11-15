@@ -13,7 +13,7 @@ import { draw } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { VOLUMES_SLOT } from './engine.ts'
 import { createVolumesGate } from './world/gate.ts'
-import { createVolumesLife } from './world/volumesLife.ts'
+import { createSlotLife } from '../../session/world/slotLife.ts'
 import { servedVolumes, volumesSession } from './session.fixture.ts'
 
 /** A world's modules over its volumes' life: the turns it told the world, each with the word it took
@@ -21,7 +21,7 @@ import { servedVolumes, volumesSession } from './session.fixture.ts'
 function worldOf(t: TestContext) {
   const gate = createVolumesGate()
   const told: boolean[] = []
-  const life = createVolumesLife(gate, (drawn) => void told.push(drawn))
+  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, volumes: life })
   t.after(() => modules.dispose())
   return { gate, modules, told }
