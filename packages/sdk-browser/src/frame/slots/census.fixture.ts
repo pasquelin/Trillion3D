@@ -627,7 +627,8 @@ export function checkCensus(
       now,
       `${section}.${name}`,
     )
-    lines.push('The facts that moved, from the detail of this golden:', ...exact.slice(0, 40))
+    lines.push('The facts that moved, from the detail of this golden:')
+    for (const fact of exact.slice(0, 40)) lines.push(fact)
   } else lines.push(NO_DETAIL)
   assert.fail(lines.join('\n'))
 }
