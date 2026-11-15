@@ -6,7 +6,8 @@
 // commit holds. A Rust file is read alone, never its crate (`rustFormat`): the crate's check reads
 // every file of it on disk, so a file another hand has not committed would refuse this commit, and
 // the crate's format command would rewrite that file mid-edit. The command printed for Rust,
-// `--write <files>`, formats the files it names, each alone.
+// `--write <files>`, formats the files it names, each alone. A formatter that fails — a file it
+// cannot parse, a tool that does not start — is said as its own failure, never as files to format.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -15,14 +16,34 @@ import { NATIVE_CRATES } from '../native/native-crates.ts'
 import { runChecked } from '../check/run.ts'
 import { gitPathsSync } from '../git/git-paths.ts'
 
-/** Whether `command` ends well, its output shown as it runs. */
-function passes(command: string, args: string[]) {
+/** Whether a formatter's check, `command`, finds its files formatted, its output shown as it runs:
+ *  `false` at the exit that says one is not (`differs`). Any other end is the formatter's own
+ *  failure — a file it cannot parse, a tool that does not start —: thrown, never said as files to
+ *  format. */
+export function formatCheck(command: string, args: readonly string[], differs: number) {
+  const ended: { status?: number | null } = {}
   try {
-    runChecked(command, args, { stdio: 'inherit', cmd: true })
+    runChecked(command, args, {
+      stdio: 'inherit',
+      cmd: true,
+      onResult: ({ status }) => {
+        ended.status = status
+      },
+    })
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (ended.status === differs) return false
+    throw error
   }
+}
+
+/** A formatter that failed, said as its own failure with its words — its output above, or the
+ *  error's —, never as files to format; the run stops. */
+function failed(error: unknown): never {
+  console.error(
+    `check-staged-format: a formatter failed, which says nothing of the files' format:\n${(error as Error).message}`,
+  )
+  process.exit(1)
 }
 
 /** The Rust files of `files` the formatter reads, each with its crate's folder: the repository's
@@ -83,19 +104,22 @@ function check() {
     process.exit(1)
   }
   const fixes: string[] = []
-  if (
-    prettier.length &&
-    !passes('pnpm', ['exec', 'prettier', ...IGNORED, '--log-level', 'warn', '--check', ...prettier])
-  )
-    fixes.push(`pnpm exec prettier ${IGNORED.join(' ')} --write ${prettier.join(' ')}`)
-  const rustFixes = rust.filter(({ file, crate }) => {
-    const { text, formatted } = rustFormat(file, crate)
-    return formatted !== text
-  })
-  if (rustFixes.length)
-    fixes.push(
-      `node scripts/lint/check-staged-format.ts --write ${rustFixes.map(({ file }) => file).join(' ')}`,
-    )
+  try {
+    // Prettier's check exits 1 where a file is not formatted, 2 where it failed.
+    const args = ['exec', 'prettier', ...IGNORED, '--log-level', 'warn', '--check', ...prettier]
+    if (prettier.length && !formatCheck('pnpm', args, 1))
+      fixes.push(`pnpm exec prettier ${IGNORED.join(' ')} --write ${prettier.join(' ')}`)
+    const rustFixes = rust.filter(({ file, crate }) => {
+      const { text, formatted } = rustFormat(file, crate)
+      return formatted !== text
+    })
+    if (rustFixes.length)
+      fixes.push(
+        `node scripts/lint/check-staged-format.ts --write ${rustFixes.map(({ file }) => file).join(' ')}`,
+      )
+  } catch (error) {
+    failed(error)
+  }
   if (fixes.length) {
     console.error(
       `check-staged-format: the commit holds files not formatted; run, then commit again:\n  ${fixes.join('\n  ')}`,
@@ -114,9 +138,13 @@ function write(files: readonly string[]) {
     )
     process.exit(2)
   }
-  for (const { file, crate } of rust) {
-    const { text, formatted } = rustFormat(file, crate)
-    if (formatted !== text) writeFileSync(file, formatted)
+  try {
+    for (const { file, crate } of rust) {
+      const { text, formatted } = rustFormat(file, crate)
+      if (formatted !== text) writeFileSync(file, formatted)
+    }
+  } catch (error) {
+    failed(error)
   }
 }
 
