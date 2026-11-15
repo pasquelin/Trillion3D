@@ -7,8 +7,9 @@ export type Ranked = { requestIndex?: number; dependencies?: readonly Ranked[] }
 /**
  * THE BUNDLES EACH REQUEST RANK IS INSTALLED AFTER, AS REQUEST RANKS, in flat arrays: rank `r`'s
  * are `ranks[starts[r]]` up to `ranks[starts[r + 1]]`, in the order its records list them, -1 for a
- * bundle without a rank. Made from the catalogue's records when it opens, extended by the records
- * a growth adds: a moved frame closes its cut over integers, and reads no dependency record.
+ * bundle without a rank — and past them, in an entry written in the room of a longer one, which
+ * marks nothing (`writeRanks`). Made from the catalogue's records when it opens, extended by the
+ * records a growth adds: a moved frame closes its cut over integers, and reads no dependency record.
  *
  * A rank is `tabled` when every record of it names the same bundles: the records of one bundle
  * share one list (`../selection/bundleDependencies.ts`) and its request key is that bundle's, so
@@ -45,12 +46,14 @@ export const rankWord = (rec: Ranked) => {
   return isRank(rank) ? rank : -1
 }
 
-/** Whether `rec` names the same bundles, by rank, as `ranks` holds from `from` to `to`. */
+/** Whether `rec` names the same bundles, by rank, as `ranks` holds from `from` to `to`: its list,
+ *  then -1 to the end of the room, a bundle of no rank, which marks nothing (`writeRanks`). */
 function namesSame(rec: Ranked, ranks: Int32Array, from: number, to: number) {
   const dependencies = rec.dependencies
   const length = dependencies?.length ?? 0
-  if (length !== to - from) return false
+  if (length > to - from) return false
   for (let k = 0; k < length; k++) if (rankWord(dependencies![k]) !== ranks[from + k]) return false
+  for (let at = from + length; at < to; at++) if (ranks[at] !== -1) return false
   return true
 }
 
@@ -85,12 +88,16 @@ export function vacateRanks(c: RankClosures, ranks: readonly number[]) {
   for (let i = 0; i < ranks.length; i++) c.vacant.add(ranks[i])
 }
 
+/** The bundles the first record of each rank the table takes names — a vacant one, or one past those
+ *  held —, and whether another of it names others. */
+type Taken = { list: readonly Ranked[]; disagree: boolean }
+
 /**
  * `records`' ranks into `c`, up to rank `count`: a rank past those it holds, or a vacant one
  * (`vacateRanks`), takes the bundles of its first record, and loses its entry as soon as another
  * record of it names others; a rank it holds keeps its entry while the records added name the same.
  * Walks the records handed, the bundles of a rank's first record and of those that differ from it,
- * and the entries from the lowest vacant rank taken, which make room for its own.
+ * the entries of the vacant ranks taken and those that must move to give them room (`writeRanks`).
  *
  * Every record of a rank the table adds is among the `records` that add it: a record ranked at
  * `count` or past it is left out, and no later growth checks it (`growCatalogue` hands a growth
@@ -98,95 +105,104 @@ export function vacateRanks(c: RankClosures, ranks: readonly number[]) {
  * that ranks a request at it.
  */
 export function tableClosures(c: RankClosures, records: readonly Ranked[], count: number) {
+  checkHeld(c, records)
   const held = c.count,
-    from = checkHeld(c, records),
-    to = Math.max(count, held)
-  if (from === to) return
-  const lists: (readonly Ranked[] | undefined)[] = new Array(to - from)
-  const disagree = new Uint8Array(to - from)
+    to = Math.max(count, held),
+    past = new Array<Taken | undefined>(to - held),
+    vacant = new Map<number, Taken>()
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (!isRank(rank) || rank < from || rank >= to) continue
-    if (rank < held && !c.vacant.has(rank)) continue
-    const at = rank - from,
-      dependencies = records[i].dependencies ?? []
-    if (lists[at] === undefined) lists[at] = dependencies
-    else if (!disagree[at] && !agree(lists[at], dependencies)) disagree[at] = 1
+    if (!isRank(rank) || rank >= to || (rank < held && !c.vacant.has(rank))) continue
+    const dependencies = records[i].dependencies ?? [],
+      first = rank < held ? vacant.get(rank) : past[rank - held]
+    if (first) first.disagree ||= !agree(first.list, dependencies)
+    else if (rank < held) vacant.set(rank, { list: dependencies, disagree: false })
+    else past[rank - held] = { list: dependencies, disagree: false }
   }
-  for (let rank = from; rank < held; rank++) if (lists[rank - from]) c.vacant.delete(rank)
-  writeRanks(c, from, lists, disagree, to)
+  if (to === held && !vacant.size) return
+  for (const rank of vacant.keys()) c.vacant.delete(rank)
+  writeRanks(c, vacant, past)
 }
 
 /** A held rank whose record among `records` names other bundles than its entry loses the entry; a
- *  vacant one is left to the growth that takes it. Returns the lowest vacant rank `records` name,
- *  the count held when they name none. */
+ *  vacant one is left to the growth that takes it. */
 function checkHeld(c: RankClosures, records: readonly Ranked[]) {
   const starts = c.starts.view,
     ranks = c.ranks.view,
     tabled = c.tabled.view
-  let from = c.count
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (!isRank(rank) || rank >= c.count) continue
-    if (c.vacant.has(rank)) from = Math.min(from, rank)
-    else if (tabled[rank] && !namesSame(records[i], ranks, starts[rank], starts[rank + 1])) {
+    if (!isRank(rank) || rank >= c.count || c.vacant.has(rank)) continue
+    if (tabled[rank] && !namesSame(records[i], ranks, starts[rank], starts[rank + 1])) {
       tabled[rank] = 0
       c.untabled++
     }
   }
-  return from
 }
 
-/** The entries of the ranks held from `from`, copied: the room they take moves when a vacant rank
- *  among them is given an entry. */
-function heldEntries(c: RankClosures, from: number) {
-  const starts = c.starts.view.slice(from, c.count + 1)
-  return {
-    starts,
-    ranks: c.ranks.view.slice(starts[0], starts[starts.length - 1]),
-    tabled: c.tabled.view.slice(from, c.count),
-  }
+/** `list`'s bundles, by rank, into `ranks` from `at`, then -1 up to `end`. */
+function writeEntry(ranks: Int32Array, list: readonly Ranked[], at: number, end: number) {
+  for (let k = 0; k < list.length; k++) ranks[at + k] = rankWord(list[k])
+  ranks.fill(-1, at + list.length, end)
 }
 
-/** The entries of the ranks from `from` to `count`, `lists` their records' bundles: a rank held
- *  that `lists` names not keeps its entry. */
+/** What the entry of `rank`, `taken`, lacks of room for its list. */
+const lacks = (starts: Int32Array, rank: number, { list, disagree }: Taken) =>
+  disagree ? 0 : Math.max(0, list.length - (starts[rank + 1] - starts[rank]))
+
+/**
+ * The entries of the `vacant` ranks taken, and of the ranks `past` those held: a vacant rank's list
+ * is written in the room of the entry it replaces, -1 past it, where it fits; where it does not,
+ * what lies past it moves by what it lacks — the vacant ranks walked from the highest, so that each
+ * block moves once, by what the ranks below it lack. A vacant rank whose records disagree keeps its
+ * room, closed from them; the other entries stay where they lie, and the ranks past those held follow
+ * them. Given-back ranks are taken lowest first: written from the lowest to the end, each growth
+ * after a compaction wrote about the whole table again.
+ */
 function writeRanks(
   c: RankClosures,
-  from: number,
-  lists: readonly (readonly Ranked[] | undefined)[],
-  disagree: Uint8Array,
-  count: number,
+  vacant: ReadonlyMap<number, Taken>,
+  past: readonly (Taken | undefined)[],
 ) {
   const held = c.count,
-    base = from ? c.starts.view[from] : 0,
-    kept = from < held ? heldEntries(c, from) : undefined
-  const keeps = (at: number) => lists[at] === undefined && from + at < held
-  let total = base
-  for (let at = 0; at < lists.length; at++)
-    if (keeps(at)) total += kept!.starts[at + 1] - kept!.starts[at]
-    else if (!disagree[at]) total += lists[at]?.length ?? 0
-  c.starts.fit(count + 1, from + 1)
-  c.ranks.fit(total, base)
-  c.tabled.fit(count, from)
+    count = held + past.length,
+    taken = [...vacant.keys()].sort((a, b) => a - b)
+  let used = held ? c.starts.view[held] : 0,
+    shift = 0,
+    added = 0
+  for (const rank of taken) shift += lacks(c.starts.view, rank, vacant.get(rank)!)
+  for (const one of past) if (one && !one.disagree) added += one.list.length
+  c.starts.fit(count + 1, held + 1)
+  c.ranks.fit(used + shift + added, used)
+  c.tabled.fit(count, held)
   // Read once every list holds its room: a list given room in the arena may move the others' views.
   const starts = c.starts.view,
     ranks = c.ranks.view,
     tabled = c.tabled.view
-  let end = (starts[from] = base)
-  for (let at = 0; at < lists.length; at++) {
-    const list = lists[at]
-    if (keeps(at)) {
-      const first = kept!.starts[at] - kept!.starts[0],
-        last = kept!.starts[at + 1] - kept!.starts[0]
-      ranks.set(kept!.ranks.subarray(first, last), end)
-      end += last - first
-      tabled[from + at] = kept!.tabled[at]
-    } else {
-      tabled[from + at] = list !== undefined && !disagree[at] ? 1 : 0
-      if (tabled[from + at])
-        for (let k = 0; k < list!.length; k++) ranks[end++] = rankWord(list![k])
+  let upper = held
+  for (let k = taken.length - 1; k >= 0; k--) {
+    const rank = taken[k],
+      one = vacant.get(rank)!,
+      start = starts[rank],
+      stop = starts[rank + 1],
+      lack = lacks(starts, rank, one)
+    if (shift) {
+      ranks.copyWithin(stop + shift, stop, used)
+      for (let r = rank + 1; r <= upper; r++) starts[r] += shift
     }
-    starts[from + at + 1] = end
+    shift -= lack
+    tabled[rank] = one.disagree ? 0 : 1
+    if (!one.disagree) writeEntry(ranks, one.list, start + shift, stop + shift + lack)
+    used = start
+    upper = rank
+  }
+  let end = held ? starts[held] : 0
+  for (let at = 0; at < past.length; at++) {
+    const one = past[at],
+      table = !!one && !one.disagree
+    tabled[held + at] = table ? 1 : 0
+    if (table) for (let k = 0; k < one.list.length; k++) ranks[end++] = rankWord(one.list[k])
+    starts[held + at + 1] = end
   }
   c.count = count
 }
