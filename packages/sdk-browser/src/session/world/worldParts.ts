@@ -29,10 +29,7 @@ import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
-import {
-  createPathTracingLife,
-  followPathTracingWord,
-} from '../../modules/pathTracing/world/engine.ts'
+import { followPathTracingWord } from '../../modules/pathTracing/world/engine.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
@@ -262,21 +259,18 @@ const slotTurned =
     if (on || session?.engine.releasePassSlot(family)) session?.invalidate()
   }
 
-/** The life of the world's path tracer (`createPathTracingLife`) over its gate (`pathTracingGate`),
- *  each turn told as a slot module's (`slotTurned`). */
-const worldPathTracingOf = (
-  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
-  runtime: () => WorldParts['runtime'],
-) => createPathTracingLife(switches.held.pathTracingGate, slotTurned(state, runtime, 'pathTracing'))
-
-/** The lives of the world's heterogeneous volumes, of its decals and of its subsurface scattering
- *  (`createSlotLife`), each over its gate (`volumesGate`, `decalsGate`, `subsurfaceGate`), each turn
- *  told as a slot module's (`slotTurned`) — off also as a session opens after the stop
- *  (`SlotLife.opened`). */
+/** The lives of the world's path tracer, of its heterogeneous volumes, of its decals and of its
+ *  subsurface scattering (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`,
+ *  `decalsGate`, `subsurfaceGate`), each turn told as a slot module's (`slotTurned`) — off also as a
+ *  session opens after the stop (`SlotLife.opened`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
 ) => ({
+  pathTracing: createSlotLife(
+    switches.held.pathTracingGate,
+    slotTurned(state, runtime, 'pathTracing'),
+  ),
   volumes: createSlotLife(switches.held.volumesGate, slotTurned(state, runtime, 'volumes')),
   decals: createSlotLife(switches.held.decalsGate, slotTurned(state, runtime, 'decals')),
   subsurface: createSlotLife(
@@ -322,8 +316,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
- *  (`worldGuidesOf`), its path tracer's (`worldPathTracingOf`), its volumes', its decals' and its
- *  subsurface scattering's (`worldSlotLivesOf`) among them —: a
+ *  (`worldGuidesOf`), its path tracer's, its volumes', its decals' and its subsurface
+ *  scattering's (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -347,7 +341,7 @@ function modulesWithLives(
     effects: worldEffectsOf(parts, runtime),
     benchmark: parts.benchmark?.life,
     guides: worldGuidesOf(parts, runtime),
-    pathTracing: worldPathTracingOf(parts, runtime),
+    pathTracing: slots.pathTracing,
     volumes: slots.volumes,
     decals: slots.decals,
     subsurface: slots.subsurface,
