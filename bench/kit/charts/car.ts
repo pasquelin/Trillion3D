@@ -144,13 +144,14 @@ export const car: Chart<GhostDressed> = {
     cabin.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] / 2, 0)
     const roof = part(ROOF, RED)
     roof.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] + ROOF[1] / 2, 0)
+    body.add(cabin, roof)
     const wheels: ChartNode[] = []
     for (let k = 0; k < 4; k++) {
       const wheel = part([WHEEL, WHEEL, WHEEL_WIDTH], '#1c1c1c', 0.8)
       wheel.position.set(k < 2 ? AXLES : -AXLES, AXLE - BODY_Y, (k % 2 ? 1 : -1) * (BODY[2] / 2))
+      body.add(wheel)
       wheels.push(wheel)
     }
-    body.add(cabin, roof, ...wheels)
     const sun = light.directional({
       color: '#ffffff',
       intensity: 3,
