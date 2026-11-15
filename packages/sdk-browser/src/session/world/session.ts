@@ -68,11 +68,12 @@ export async function readySessionOf(world: object) {
 
 /** A pool of its own declared in a made world's particles, the measurement entry's way in
  *  (`createParticleSet`): attached to the world's frames while its particles module runs, held
- *  declared while it is off. Returns the remover. */
+ *  declared while it is off, its frames asked through the world's `invalidate`, which notes
+ *  `CAUSE.invalidate` (`world.diagnostic.why`). Returns the remover. */
 export function attachParticles(world: World, pool: ParticlePool) {
   const particles = worlds.get(world)?.parts?.particles
   if (!particles) throw new Error('PARTICLES_ATTACH: no world')
-  return particles.declare(pool)
+  return particles.declare(pool, world.invalidate)
 }
 
 /** The resource `world` draws `mesh` from now (`drawnFrom.ts`); none for a world that draws
