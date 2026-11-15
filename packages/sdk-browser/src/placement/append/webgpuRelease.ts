@@ -8,7 +8,9 @@
  * (`classMoveParked.ts`, `letGoForGood`).
  * The last source the session draws a primitive from lets go of the pages its roots read as the
  * session lets go of any page it no longer asks for; one whose primitive another source draws —
- * the same resource worn in another material — leaves them to it. Its covered pages lose the
+ * the same resource worn in another material — leaves them to it, and one whose primitive only
+ * first joins on their way draw hands them to those joins (`handToJoins`): the one that lands
+ * draws them, the last refused lets them go (`letHandedGo`). Its covered pages lose the
  * holder their open or their join gave them (`holdCover`). Its pages leave the pool at once —
  * unpinned and unloaded, a slot or root grain free for the next, as a cell let go frees its root
  * pages (`../../geometry/residency/pinUpdater.ts`): no view draws them again —, the streamer's
@@ -16,6 +18,7 @@
  * bytes; each request is then dropped as an eviction drops it (`dropPage`). Its primitive leaves
  * the manifest, the indexes made over it and the collector's templates (`leavePrimitive`).
  */
+import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -35,6 +38,14 @@ import {
 } from './classMoves.ts'
 import { releaseParked, retire, type Ranked } from './classMoveParked.ts'
 import { leaveManifest } from '../../scene/primitiveLookup.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
+
+/** The roots of the sources let go while only first joins of their primitive on their way drew it
+ *  besides them, by primitive (`releaseWebgpuPlacements`): the pages they read, no source the
+ *  session draws reading them, handed to those joins with the holder the source's own join or the
+ *  open gave their cover. The join that lands draws them, the last refused lets them go
+ *  (`joinEnded`). Made at the first. */
+const handed = new WeakMap<WebgpuPagesRuntime, Map<Primitive, ClusterRoot<PageRec>[]>>()
 
 /** The roots that read a row of `source`, one per row a root reads, with their ranks. */
 const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource): Ranked[] =>
@@ -69,15 +80,52 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
   rootUrls.delete(address)
 }
 
+/** Which sources other than `source` draw `source`'s primitive: `'drawn'`, one the session draws;
+ *  `'joining'`, only sources whose first join is on its way; none where no other does. */
+function sharerOf(rt: WebgpuPagesRuntime, source: DrawSource): 'drawn' | 'joining' | undefined {
+  const primitive = sourcePrimitive(rt, source)
+  if (!primitive) return undefined
+  const drawIt = (sources: Iterable<DrawSource>) => {
+    for (const other of sources)
+      if (other !== source && sourcePrimitive(rt, other) === primitive) return true
+    return false
+  }
+  if (drawIt(rt.context.draws)) return 'drawn'
+  return drawIt(sourcesJoining(rt)) ? 'joining' : undefined
+}
+
 /** Whether a source the session draws, or one whose join is on its way, other than `source`
  *  draws `source`'s primitive: the pages its roots read are theirs too. */
-export function primitiveShared(rt: WebgpuPagesRuntime, source: DrawSource) {
-  const primitive = sourcePrimitive(rt, source)
-  if (!primitive) return false
-  for (const drawn of [rt.context.draws, sourcesJoining(rt)])
-    for (const other of drawn)
-      if (other !== source && sourcePrimitive(rt, other) === primitive) return true
-  return false
+const primitiveShared = (rt: WebgpuPagesRuntime, source: DrawSource) =>
+  sharerOf(rt, source) !== undefined
+
+/** `roots`, of `source` let go while only first joins of its primitive on their way draw it
+ *  (`sharerOf`), handed to those joins (`handed`). */
+function handToJoins(rt: WebgpuPagesRuntime, source: DrawSource, roots: ClusterRoot<PageRec>[]) {
+  const primitive = sourcePrimitive(rt, source)!
+  let byPrimitive = handed.get(rt)
+  if (!byPrimitive) handed.set(rt, (byPrimitive = new Map()))
+  const held = byPrimitive.get(primitive)
+  if (held) appendAll(held, roots)
+  else byPrimitive.set(primitive, roots)
+}
+
+/** The roots handed to the joins of `source`'s primitive (`handToJoins`), taken: held no more. */
+function takeHanded(rt: WebgpuPagesRuntime, source: DrawSource) {
+  const byPrimitive = handed.get(rt),
+    primitive = sourcePrimitive(rt, source)
+  if (!byPrimitive || !primitive) return undefined
+  const roots = byPrimitive.get(primitive)
+  byPrimitive.delete(primitive)
+  return roots
+}
+
+/** The pages handed to the joins of `source`'s primitive, which none of them draws, let go as the
+ *  leave of the source that handed them would have let them go (`letPagesGo`), the holder it left
+ *  their cover with them. Nothing of a session shut: its pool is gone. */
+function letHandedGo(rt: WebgpuPagesRuntime, source: DrawSource) {
+  const roots = takeHanded(rt, source)
+  if (roots && !shut(rt)) letPagesGo(rt, roots, true)
 }
 
 /** The pages `roots` read let go: out of the cover — their holder let go where they took one
@@ -110,7 +158,7 @@ function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>
  *  tree for the rays and its culling nodes, stayed for the session's life. A source that draws it
  *  later joins it anew, its pages admitted again (`webgpuAppend.ts`, `addWebgpuPlacements`), as
  *  they were let go with it. */
-export function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
+function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
   const primitive = sourcePrimitive(rt, source)
   if (primitive && leaveManifest(rt.context.metadata.primitives, primitive))
     rt.setup.collector.forget(primitive)
@@ -119,9 +167,11 @@ export function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
 /** The session draws `source` no more: its roots are parked for good and its records leave, and a
  *  class move of it in flight with them — let go before the catalogue takes its new generation, or
  *  that generation left out as it lands (`classMove.ts`). The pages its roots read are let go too,
- *  and its primitive (`leavePrimitive`), unless another source draws it (`primitiveShared`): a mesh
+ *  and its primitive (`leavePrimitive`), unless another source draws it (`sharerOf`): a mesh
  *  handed over to another material wears the resource it wore, its new source the pages of the old
- *  one. Nothing on a session that holds no GPU cut. */
+ *  one. A source the session draws holds them from then on; first joins on their way alone, they
+ *  are handed (`handToJoins`), which nothing else would let go of. Nothing on a session that holds
+ *  no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (shut(rt) || !rt.run.gpuSelection) return
   // No longer among what the session draws: its materials leave the scene's table.
@@ -139,36 +189,48 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
   // the transparent pass no more — the pass off with the last —, nothing walked of it each frame,
   // its records out of the residency and the census (`letGoForGood`).
   retire(rt, [{ roots: ranked }])
-  if (primitiveShared(rt, source)) return
-  const roots = ranked.map(({ root }) => root)
+  const roots = ranked.map(({ root }) => root),
+    sharer = sharerOf(rt, source)
+  if (sharer === 'joining') handToJoins(rt, source, roots)
+  if (sharer) return
   letPagesGo(rt, roots, true)
+  leavePrimitive(rt, source)
+}
+
+/**
+ * The first join of `source` ended (`webgpuAppend.ts`, `addWebgpuPlacements`), `refused` or not.
+ * Joined, it draws its primitive: the pages handed to its joins (`handToJoins`) are its own, their
+ * holder let go with them as it leaves (`uncover`), its own cover having taken none where they were
+ * covered. Refused, with no other source drawing its primitive or joining with it
+ * (`primitiveShared`), they go as the leave of the source that handed them would have let them go
+ * (`letHandedGo`) — where they stayed covered, pinned in the pool and their key never given back,
+ * for the session —, and the primitive leaves the manifest (`leavePrimitive`): asked again, the
+ * join brings it anew.
+ */
+export function joinEnded(rt: WebgpuPagesRuntime, source: DrawSource, refused: string | undefined) {
+  if (!refused) return void takeHanded(rt, source)
+  if (primitiveShared(rt, source)) return
+  letHandedGo(rt, source)
   leavePrimitive(rt, source)
 }
 
 /**
  * A join the catalogue took and then refused (`webgpuAppend.ts`, `leftRefused`) lets go of the
  * pages its `roots` brought as a released source does (`letPagesGo`): out of the cover and its
- * list, the pool, the streamer's catalogue and the host's tables — the cover it grew, `cover`, took
- * no holder, being refused before it was held; a page covered before it, the holder of the source
- * that left it to the join as it left (`releaseWebgpuPlacements`, the join among those of its
- * primitive), let go with it, where it kept the page pinned in the pool for the session —; unless
- * the session draws its primitive still, from `source` itself — the generation a class move asked
- * of a source it draws — or from another source, drawn or on its way (`primitiveShared`). `source`
- * none: the world DAG's records, its own pages.
+ * list, the pool, the streamer's catalogue and the host's tables — its cover took no holder, being
+ * refused before it was held —; unless the session draws its primitive still, from `source` itself
+ * — the generation a class move asked of a source it draws — or from another source, drawn or on
+ * its way (`primitiveShared`). The pages a source that left handed to its join go first, with the
+ * holder that source left their cover (`letHandedGo`): its own let go first would take their
+ * addresses out of the cover (`unpool`), where the handed ones' holder is read (`uncover`).
+ * `source` none: the world DAG's records, its own pages.
  */
 export function letRefusedPagesGo(
   rt: WebgpuPagesRuntime,
   roots: readonly ClusterRoot<PageRec>[],
   source: DrawSource | undefined,
-  cover: readonly PageRec[],
 ) {
   if (source && (rt.context.draws.includes(source) || primitiveShared(rt, source))) return
-  const { coverUrls } = rt.setup,
-    grown = new Set(cover.map(pageAddress))
-  const left = coverPagesOf(roots).filter((page) => {
-    const address = pageAddress(page)
-    return coverUrls.has(address) && !grown.has(address)
-  })
-  if (left.length) rt.services.residencySets.holdCover(left, false)
+  if (source) letHandedGo(rt, source)
   letPagesGo(rt, roots, false)
 }
