@@ -59,9 +59,9 @@ export function warmHeldFiles(rt: WebgpuPagesRuntime) {
     roots = rt.layout.selectionRoots,
     { residency } = rt.services
   world.heldPlacements((w) => {
-    const root = roots[w],
-      base = root?.packedBase
-    if (base === undefined || (askedAt.get(root) ?? -frames) + frames > now) return
+    const root = roots[w]
+    const base = root?.packedBase
+    if (!root || base === undefined || (askedAt.get(root) ?? -frames) + frames > now) return
     askedAt.set(root, now)
     const ranks = warmRanks(root.pages)
     if (ranks.length)
