@@ -52,13 +52,16 @@ impl HeldCut {
     }
 
     /// Whether the solve `solved` of the region leaves every one of these positions where it was
-    /// and drawn: no vertex lying at one moved off it, and each one drawn by one of the solve's
-    /// triangles — by a vertex left there or one moved onto it. A lock holds a position only while
-    /// the solve's target leaves it room: the simplifier merges two locked positions where nothing
-    /// else reaches it, at a third point (that vertex moved) or at one of the two, the vertices at
-    /// the other made one with those kept and the position drawn no more, nothing moved
-    /// (`simplify::region::collapse`); and the triangles it takes away in order once the collapses
-    /// run out take their positions with them.
+    /// and drawn, or takes it away with the surface around it: no vertex lying at one moved off
+    /// it, and each one drawn by one of the solve's triangles — by a vertex left there or one
+    /// moved onto it — unless the solve drew nothing its triangles joined it to (`taken_whole`). A
+    /// lock holds a position only while the solve's target leaves it room: the simplifier merges
+    /// two locked positions where nothing else reaches it, at a third point (that vertex moved) or
+    /// at one of the two, the vertices at the other made one with those kept and the position
+    /// drawn no more, nothing moved (`simplify::region::collapse`), the surface around it kept; and
+    /// the triangles it takes away in order once the collapses run out take their positions with
+    /// them, the triangles beside kept. A card the solve takes whole leaves nothing to meet a
+    /// neighbour, as a bush's on the face of its mesh's box: its positions go free.
     pub fn holds(&self, solved: &SolvedRegion) -> bool {
         if self.ranks.is_empty() {
             return true;
@@ -83,6 +86,29 @@ impl HeldCut {
                 left -= 1;
             }
         }
-        left == 0
+        left == 0 || self.taken_whole(solved, (&visited, &drawn))
+    }
+
+    /// Whether the solve `solved` drew nothing the region's triangles joined to the positions it
+    /// left drawn by none of its triangles (`drawn`, per rank): none of the vertices of a triangle
+    /// at one is still drawn (`visited`, per vertex), wherever the solve moved it, nor its
+    /// position by another vertex. A position merged into its neighbour along the row, or whose
+    /// triangles alone went, leaves its neighbours drawn.
+    fn taken_whole(&self, solved: &SolvedRegion, (visited, drawn): (&[bool], &[bool])) -> bool {
+        let region = solved.region;
+        let kept: WordSet<[u32; 3]> = (0..visited.len() as u32)
+            .filter(|&v| visited[v as usize])
+            .map(|v| position_key(&solved.positions, v))
+            .collect();
+        let left_out = |v: u32| {
+            let rank = self.at[v as usize];
+            rank != OFF && !drawn[rank as usize]
+        };
+        let gone =
+            |v: u32| !visited[v as usize] && !kept.contains(&position_key(&region.source, v));
+        let triangles = region.compact.as_chunks::<3>().0.iter();
+        triangles
+            .filter(|t| t.iter().any(|&v| left_out(v)))
+            .all(|t| t.iter().all(|&v| gone(v)))
     }
 }

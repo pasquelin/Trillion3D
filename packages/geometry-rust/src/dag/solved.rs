@@ -38,10 +38,10 @@ pub(super) struct Solved {
 /// clusters than `parents`, the target cluster size drops by two triangles and the group is
 /// simplified afresh, down to just above half a cluster; past it, the reduction keeps the last
 /// solve's error and makes no cluster. So does a solve that moved a position of the border a cut
-/// made of the mesh, or left it drawn by none of its triangles (`HeldCut::holds`): every lower
-/// target goes on from it, that border thinned. A re-split of at most one cluster's triangles is
-/// that one cluster, of the group's identity; any other gives each cluster its range
-/// (`identity::of_parts`).
+/// made of the mesh, or left it drawn by none of its triangles while it drew what they joined it
+/// to (`HeldCut::holds`): every lower target goes on from it, that border thinned. A re-split of
+/// at most one cluster's triangles is that one cluster, of the group's identity; any other gives
+/// each cluster its range (`identity::of_parts`).
 pub(super) fn attempt(
     input: &GroupReductionInput,
     (corners, border): (&[u32], &Border),

@@ -19,8 +19,9 @@
 //!    collapses go on past the triangles until one costs the error, and stop at `LIMIT` triangles,
 //!    or at the triangles the cut asks when they are fewer — never under those that hold the
 //!    border a cut made (`HeldCut::triangles`). A solve that moved one of its positions, or left
-//!    it drawn by none of its triangles (`HeldCut::holds`), is not taken: the region stays as the
-//!    DAG's cut made it, which holds that border, as each neighbour's does.
+//!    it drawn by none of its triangles while it drew what they joined it to (`HeldCut::holds`),
+//!    is not taken: the region stays as the DAG's cut made it, which holds that border, as each
+//!    neighbour's does.
 //! 4. What remains is the fallback: its vertices compacted, each carrying every attribute the
 //!    source carries, those the simplifier weighs as it solved them.
 use super::Geometry;

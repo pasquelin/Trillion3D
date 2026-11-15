@@ -117,3 +117,41 @@ fn a_solve_merging_two_positions_of_the_cut_at_one_of_them_does_not_hold_it() {
         "a position of the cut drawn by nothing"
     );
 }
+
+// Behaviour: a solve that takes away whole a card standing on the border a cut made — both its
+// triangles, as a group takes a bush's whose foot lies on a face of its mesh's box — holds that
+// border: nothing is left there to meet a neighbour, where a position merged into its neighbour
+// along the row leaves the surface around it drawn (the test above). Every group that took such a
+// card stalled, and the coarsest merged levels of a world of bushes drew no fewer triangles than
+// the ones below (`hlod::chain::tests::coarser`). Mutant: `HeldCut::holds` asking every position
+// drawn, as 36857fcafa wrote it, answers that the solve does not hold it, and this fails.
+#[test]
+fn a_solve_taking_a_card_on_the_cut_away_whole_holds_it() {
+    let (mut positions, mut indices) = grid(4);
+    // A card standing apart on the face `y = 0` of the sheet's box, inside it.
+    let first = (positions.len() / 3) as u32;
+    positions.extend([1.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
+    indices.extend([first, first + 1, first + 2, first, first + 2, first + 3]);
+    let cut = cut_border(&positions, &indices, (&[], None));
+    let area = surface_area(&positions, &indices);
+    let rules = Default::default();
+    let region = Region::of(&positions, &[], &|_| true, &indices, area, rules).expect("region");
+    let held = HeldCut::of(&cut, &region);
+    assert_eq!(
+        held.positions(),
+        4 * 4 + 2,
+        "the sheet's rim and the card's foot"
+    );
+    let mut solved = region.unsimplified();
+    let card = |v: u32| region.remap[v as usize] >= first;
+    let triangles = solved.indices.as_chunks::<3>().0.iter();
+    solved.indices = (triangles.filter(|t| !t.iter().any(|&v| card(v))))
+        .flatten()
+        .copied()
+        .collect();
+    assert_eq!(solved.indices.len(), indices.len() - 6, "the card gone");
+    assert!(
+        held.holds(&solved),
+        "a card taken whole leaves the cut free"
+    );
+}
