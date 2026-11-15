@@ -4,7 +4,8 @@
 // can be let go. Where they stayed counted, every refused join held its classes for the session's
 // life. The primitive a refused join brought leaves the manifest (`leavePrimitive`): asked again,
 // the join brings it anew. A join whose primitive's drawing source left meanwhile, refused at
-// whatever stage, lets go of the pages that source handed it (`joinEnded`); landed, it draws them.
+// whatever stage or thrown, lets go of the pages that source handed it (`joinEnded`); landed, it
+// draws them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -116,11 +117,12 @@ test('a join refused lets the primitive it brought leave the manifest: asked aga
 })
 
 /** How the join of the race is refused: what `refuse` sets on `rt` for the primitive `fresh` the
- *  join brings, undone once it answered, and the refusal it answers (`said`). */
+ *  join brings, undone once it answered, and the refusal it answers (`said`), or the error it
+ *  rejects with, unchanged. */
 type Refusal = {
   when: string
   refuse(rt: WebgpuPagesRuntime, fresh: ReturnType<typeof primitive>): () => void
-  said: RegExp
+  said: RegExp | Error
 }
 
 /** The pool refuses its size: once the catalogue took the join's records (`joinCatalogued`). */
@@ -147,6 +149,25 @@ const WIDE: Refusal = {
   said: /^a page wider than a visibility identifier addresses \(fresh: /,
 }
 
+/** What the collection of the join throws, once: a primitive it finds no more. */
+const MISSING = new Error('Missing primitive association: 8/0')
+
+/** The collection of its records throws (`createCollector`, `add`): the join rejects, where it
+ *  answered no refusal and ended as none. */
+const THROWN: Refusal = {
+  when: 'by a throw as it collects its records',
+  refuse({ setup }) {
+    const { collector } = setup,
+      add = collector.add
+    collector.add = () => {
+      collector.add = add
+      throw MISSING
+    }
+    return () => void (collector.add = add)
+  },
+  said: MISSING,
+}
+
 /** The race of two sources of one primitive in `world`: `fresh` joined and drawn, its covered page
  *  given a holder by its join and pinned in the pool; then another source of it joins while the
  *  drawing one leaves, handing the pages to that join (`releaseWebgpuPlacements`, `handToJoins`),
@@ -169,13 +190,14 @@ async function raceRefused(world: Awaited<ReturnType<typeof session>>, refusal: 
     fresh,
   )
   releaseWebgpuPlacements(rt, page.drawSource!)
-  const refused = await joining
+  const answer = await joining.catch((error: unknown) => error)
   undo()
-  assert.match(refused ?? '', refusal.said)
+  if (refusal.said instanceof Error) assert.equal(answer, refusal.said, 'its error, unchanged')
+  else assert.match(String(answer), refusal.said)
   return { fresh, opened, holders }
 }
 
-for (const refusal of [POOL, WIDE]) {
+for (const refusal of [POOL, WIDE, THROWN]) {
   // The join, refused, lets the pages go, nothing drawing the primitive any more — and the
   // primitive leaves the manifest with them, which the join found held at its start: kept, the next
   // source of it found it held, joined the manifest nor admitted its pages, and never streamed.
@@ -204,7 +226,8 @@ for (const refusal of [POOL, WIDE]) {
   // bytes and the pool —, where they stayed covered, pinned in the pool and their key never given
   // back, for the session. Mutants: no record of the roots handed to a join, red; refused before
   // the catalogue, nothing handed let go, red (`WIDE`); refused once the catalogue took its
-  // records, its own let go before the handed ones, the holder kept, red (`POOL`).
+  // records, its own let go before the handed ones, the holder kept, red (`POOL`); a join that
+  // throws not ended as a refused one, red (`THROWN`).
   test(`a join refused ${refusal.when}, the source drawing its primitive gone meanwhile, lets go of the pages that source handed it`, async () => {
     const world = await session(1)
     try {
