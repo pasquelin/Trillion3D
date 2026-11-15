@@ -12,7 +12,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { VSM_DEFAULT_SHADOWS } from '../mapSettings.ts'
 import { classicOf, type VsmFrame } from './vsmProject.ts'
-import { sunCascadesOf } from './vsmDense.ts'
+import { sunCascadesOf } from './classicSunCascades.ts'
 
 test('a classic frame’s suns are read at each frame with nothing allocated, as before', () => {
   const sun: SceneLight = {

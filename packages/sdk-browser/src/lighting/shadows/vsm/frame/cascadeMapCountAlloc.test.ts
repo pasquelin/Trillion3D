@@ -10,7 +10,7 @@ import { resolveSettings } from '../../../../../../sdk-core/src/contracts/settin
 import { SHADOW_RULES } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { cascadeCount } from '../../classic/cascadeSplits.ts'
-import { cascadeMapCount } from './vsmDense.ts'
+import { cascadeMapCount } from './classicSunCascades.ts'
 
 test('a classic sun’s cascade maps are counted at each frame with nothing allocated', () => {
   const sun = {
