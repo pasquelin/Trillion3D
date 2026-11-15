@@ -164,6 +164,8 @@ export async function createWebgpuBloom(
   }
   const { sets } = s
   const release = () => releaseBloom(s)
+  // Made once: `resize` runs every frame the bloom is in the chain, and a maker made there would be a closure an image.
+  const makeSet = () => createBloomSet(device, programs, targets)
   return joined({
     /** The compile of a convolution's transform the frame asked for while it drew: the image drawn
      *  meanwhile lacks the glow, and is drawn again once it landed. */
@@ -178,7 +180,7 @@ export async function createWebgpuBloom(
      *  and the images. A set sizes itself at its first frame, from the scene's chain. */
     resize(_width: number, _height: number, count: number) {
       if (!count) return release()
-      keepBlooms(s, count, () => createBloomSet(device, programs, targets))
+      keepBlooms(s, count, makeSet)
     },
     /** The glow the last `encode` left to the composition. */
     get blend() {
