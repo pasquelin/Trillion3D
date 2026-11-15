@@ -7,73 +7,19 @@
 // for 40 a second that drew 25.3 ms and held 30, the slot left idle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  aimGuard,
-  armGuard,
-  createScaleGuard,
-  guardTimed,
-  holdGuard,
-  judgeGuard,
-} from './scaleGuard.ts'
-import { createAimReading } from './scaleAim.ts'
+import { armGuard, createScaleGuard, guardTimed, holdGuard, judgeGuard } from './scaleGuard.ts'
 import { HZ120, HZ216 } from './scaleFit.fixture.ts'
-import { createDynamicResolution, newestCosts, recordFrame } from './dynamicResolution.ts'
-import { renderScaleBounds } from './renderScaleOption.ts'
-import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-
-/** The default fraction of the boss's 2840×2020 drawing buffer, 0.540; and 0.5, a 3840×2160
- *  buffer's, half the display: its own rate's floor. */
-const STREET = renderScaleBounds(undefined, 2840 * 2020).max,
-  HALF = 0.5
-
-/** What a guard reads: the default fraction, the rung its times were drawn at, the refresh, the
- *  device's own work beside each image and the script's lead, ms, and the aim in force. */
-type Seat = {
-  max: number
-  rung: number
-  period: number
-  beside: number
-  lead?: number
-  aim?: number
-}
-
-/** What a guard held before it read: the power it learnt, its trial and its refusal. */
-type Held = Partial<ReturnType<typeof createScaleGuard>>
-
-/** A guard armed at the seat's fraction, set at its rung — its scale a sixty-fourth of the
- *  fraction a rung — and holding `held`, that read the GPU times `times` drawn there: its aim and
- *  bounds read (`aimGuard`). */
-function guardOf(times: readonly number[], seat: Seat, held: Held = {}) {
-  const { max, rung, period, beside, lead = 0, aim = Number.POSITIVE_INFINITY } = seat,
-    g = createScaleGuard(true),
-    scale = Math.min(1, max * (1 - rung / 64)),
-    h = createDynamicResolution(),
-    rules = resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-    f = {
-      ...{ s: scale, bounds: { min: max, max }, edge: 1, edgeBudgetMs: 0, edgeMin: 0.3 },
-      ...{ vsm: 1, vsmBudgetMs: 0, cpuMs: 0, rules },
-    }
-  armGuard(g, undefined, { auto: false, min: max, max })
-  Object.assign(g, { rung, scale, lead, aim }, held)
-  h.ignore = 0
-  for (const ms of times) recordFrame(h, f, ms, scale)
-  Object.assign(g.reading, { at: scale, fresh: times.length })
-  newestCosts(h, f, g.reading)
-  aimGuard(g, Object.assign(createAimReading(), { period, beside }), 1)
-  return g
-}
-
-/** `count` GPU times of `ms` swaying by `amplitude` ms frame to frame. */
-const swayed = (ms: number, amplitude: number, count = 9) =>
-  Array.from({ length: count }, (_, k) => ms + amplitude * Math.sin(k))
-
-/** `count` GPU times of `ms`. */
-const steady = (ms: number, count = 9) => swayed(ms, 0, count)
-
-/** The boss's street at 120 Hz: 0.6 ms of the device's own beside each image, the script leading
- *  it by 4.7. */
-const STREET_SEAT = { max: STREET, period: HZ120, beside: 0.6, lead: 4.7 }
+import {
+  guardOf,
+  HALF,
+  steady,
+  STREET,
+  STREET_SEAT,
+  swayed,
+  type Held,
+} from './scaleGuard.fixture.ts'
+import { createLaw, delayOf, FRAME_MARGIN_MS, stay } from '../framePaceLaw.ts'
+import type { Reading } from '../framePaceWindow.ts'
 
 test("the boss's street at 120 Hz, its power unknown: 27 ms at the default fraction is 25.0 at half the display read as its side — four refreshes, no step for rate, its slot's spare asked past the fraction", () => {
   // 25.6 ms with the work beside and its sway: past three refreshes. The room, four refreshes
@@ -114,22 +60,57 @@ test('the street learnt to go as the area: the same times turn the aim to 40 a s
   assert.equal(there.rung, 4)
 })
 
-test('the power is learnt from the two settled middles around a step past a sixteenth, nine times after it, within half the side and the area', () => {
-  // 27 ms at the default fraction, 25.31 one sixteenth down: the side, 1.
+test('the power is learnt from the two settled middles around a step past a sixteenth, five times after it, within none and the area', () => {
+  // 27 ms at the default fraction, 25.31 one sixteenth down, five times: the side, 1.
   const seat = { ...STREET_SEAT, rung: 4, aim: 4 },
     at = STREET * (1 - 4 / 64),
-    side = guardOf(steady(27 * (60 / 64)), seat, { before: 27, from: STREET })
+    side = guardOf(steady(27 * (60 / 64), 5), seat, { before: 27, from: STREET })
   assert.ok(Math.abs(side.learnt - 1) < 1e-9, `the power ${side.learnt}`)
   assert.ok(Number.isNaN(side.before), 'the pair read once')
-  // Five times after it: not yet.
-  const early = guardOf(steady(27 * (60 / 64), 5), seat, { before: 27, from: STREET })
+  // Four times after it: not yet.
+  const early = guardOf(steady(27 * (60 / 64), 4), seat, { before: 27, from: STREET })
   assert.ok(Number.isNaN(early.learnt) && early.before === 27)
   // A sixty-fourth's step is within a frame's noise: nothing learnt.
   const near = guardOf(steady(25), seat, { before: 25.4, from: at * (61 / 60) })
   assert.ok(Number.isNaN(near.learnt) && Number.isNaN(near.before))
-  // A cube's fall is read as the area at the most.
+  // A cube's fall is read as the area at the most; a cost that rose as the scale fell, as none of
+  // it — where half the side, the least once kept, read a power the cost does not go as.
   const steep = guardOf(steady(27 * (60 / 64) ** 3), seat, { before: 27, from: STREET })
   assert.equal(steep.learnt, 2)
+  const rose = guardOf(steady(27), seat, { before: 26.5, from: STREET })
+  assert.equal(rose.learnt, 0)
+})
+
+/** The least spacing at which the pace's law shows each image five refreshes of 120 Hz after its
+ *  frame began (`../framePaceLaw.ts` `stay`), on images of `gpu` ms, read high a sway — 0.1 — past
+ *  it, behind `lead` ms of script, the session's own work beside each image the guard's 0.6. */
+function paceAt(gpu: number, lead: number) {
+  const reading = {
+    ...{ work: gpu, gpuMean: gpu, gpu: gpu + 0.1, cpuMean: lead, cpu: lead },
+    ...{ gpuAt: 0, gpuHighAt: 0, untimed: Number.NaN, between: 0.35 },
+  } satisfies Reading
+  const law = { ...createLaw(), period: HZ120 }
+  return stay(5, reading, law, FRAME_MARGIN_MS, true, false, { spacing: 1, late: false })
+}
+
+test("the street's target is the pace's own edge of four whole refreshes, each image shown a refresh after the next frame begins: behind 4.7 or 6 ms of script the GPU's interval, past 7.83 the script and the image's high time", () => {
+  // The GPU's bound: four refreshes less 0.6 beside and a sway, 32.63 ms. The serial one: five
+  // less the lead, the margin and two sways — under it from 7.83 ms of lead: 31.47 behind 9.
+  for (const [lead, target] of [
+    [4.7, 4 * HZ120 - 0.6 - 0.1],
+    [6, 4 * HZ120 - 0.6 - 0.1],
+    [9, 5 * HZ120 - 9 - 1 - 0.2],
+  ]) {
+    const g = guardOf(steady(27), { ...STREET_SEAT, rung: 0, lead, aim: 4 })
+    assert.equal(g.aim, 4)
+    assert.ok(Math.abs(g.target - target) < 1e-9, `behind ${lead} ms: the target ${g.target}`)
+    // At the target, the law holds the whole four refreshes, its image at the fifth — the aim and
+    // one —; a fifth of a millisecond past it, not.
+    const held = paceAt(g.target, lead)
+    assert.deepEqual([held.spacing, delayOf(held)], [4, 5], `behind ${lead} ms`)
+    const past = paceAt(g.target + 0.2, lead).spacing
+    assert.ok(past > 4, `behind ${lead} ms, past the target: ${past}`)
+  }
 })
 
 test('a script that leads the image by 10 ms: the aim holds where the image, its sway and the margin fit its refreshes and one behind the lead', () => {

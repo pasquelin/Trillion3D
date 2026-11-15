@@ -4,7 +4,10 @@
 // second. A cost is brought to another scale by the power the guard's steps taught it, else never
 // to a kinder one: read as the area, the boss's street — 27 ms at the default fraction of a
 // 2840×2020 buffer, 25.3 at 0.506, its side — took a step for 40 a second that held 30, the image
-// smaller and the device idle 7 to 9 ms of each image.
+// smaller and the device idle 7 to 9 ms of each image. Where no step taught it a power, a step up
+// goes as far as the area's reading holds or to the nearest rung a power is learnt from, read as
+// the side, and its first times teach the power: the long street, going as the scale to the power
+// 0.25, climbs to the display's own size, where the boss's browser kept it at 0.405 of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
@@ -24,19 +27,26 @@ const at = (rung: number) => MAX * (1 - rung / 64)
 const near = (ms: number | null, expected: number) => Math.abs(ms! - expected) < 1e-9
 
 /** The guard of the 2840×2020 buffer, its refresh measured on a second of light images at 120 Hz;
- *  then `frames` frames of `ms` of GPU at the default fraction, going as the scale to the `power`,
- *  beside 0.35 ms of work outside the images — 0.6 with a present —, which the control is told five
- *  times: each frame's scale and refreshes, and when it began, ms after the first. */
-function street(frames: number, ms: number, power: number) {
+ *  then `load.frames` frames of `load.ms` of GPU at the default fraction — none unless said —, and
+ *  `frames` of `ms`, going as the scale to the `power`, beside 0.35 ms of work outside the images —
+ *  0.6 with a present —, which the control is told five times: each frame's scale and refreshes,
+ *  and when it began, ms after the first. */
+function street(frames: number, ms: number, power: number, load = { frames: 0, ms }) {
   const control = createScaleControl(undefined),
     scene = { ms: 2 },
     clock = { now: 0, frame: 0 }
   control.fit(WIDTH, HEIGHT)
   const device = { gpu: (s: number) => scene.ms * (s / MAX) ** power, other: () => 0.35 }
   simulate(control, 120, device, clock)
-  scene.ms = ms
   for (let k = 0; k < 5; k++) control.between(0.35)
-  const run = simulate(control, frames, device, clock)
+  scene.ms = load.ms
+  const loading = simulate(control, load.frames, device, clock)
+  scene.ms = ms
+  const played = simulate(control, frames, device, clock),
+    run = {
+      shown: [...loading.shown, ...played.shown],
+      scales: [...loading.scales, ...played.scales],
+    }
   let from = 0
   const began = run.shown.map((n) => (from += n * HZ120) - n * HZ120),
     steps = run.scales.flatMap((s, i) => (i > 0 && s !== run.scales[i - 1] ? [i] : [])),
@@ -61,6 +71,31 @@ test("the boss's street as his browser drew it: 27.0 ms at 0.540 going as the sc
     wait = budget - 27 * (at(-13) / MAX)
   assert.ok(near(budget, 4 * HZ120), `the budget four refreshes: ${budget}`)
   assert.ok(wait > 0.8 && wait < 0.9, `${wait} ms of the slot left: 0.6 beside, two sways`)
+})
+
+/** The frames of a load before the long street: 38.7 ms at the default fraction, five refreshes. */
+const LOAD = 40
+
+test("the boss's long street: 27 ms at 0.540 going as the scale to the power 0.25, 25.6 at 0.439, after a load — its steps down hold what they can and teach nothing, then the image climbs by measured steps to the display's own size, 31.5 ms at 30 a second", () => {
+  // The load read as the side: three sixteenths down hold its 38.7 ms (31.44), drawn 36.74; the
+  // floor holds those (31.98), drawn 35.49 — four refreshes held by none. After it, 24.76 ms at
+  // the floor: read as the area — the load's steps taught nothing —, thirteen sixty-fourths under
+  // the fraction hold the room, 31.45 ms; read as the side, sixteen, the nearer. Thirteen draw
+  // 25.51: the power 0.25 learnt, the display's own size draws 31.50, under the room less a sway,
+  // 32.43 — the step stops at the fraction while the targets are made there, then takes the rest.
+  const run = street(600, 27, 0.25, { frames: LOAD, ms: 38.7 }),
+    { control } = run
+  assert.deepEqual(run.scaled, [at(12), autoFloor(MAX), at(13), MAX, 1], `steps at ${run.steps}`)
+  assert.ok(run.steps[1] < LOAD, "the load's steps within it")
+  const after = run.began[run.steps[2]] - run.began[LOAD]
+  assert.ok(after >= 4000 && after < 5000, `the first climb ${after} ms after the load`)
+  assert.ok(run.began[run.steps[3]] - run.began[run.steps[2]] >= 4000)
+  assert.ok(run.began[run.steps[4]] - run.began[run.steps[3]] >= 4000)
+  assert.deepEqual(new Set(run.shown.slice(LOAD)), new Set([4]), '30 a second after the load')
+  assert.equal(control.allocated(), 1, "the targets made at the display's own size")
+  const wait = control.budgetMs! - 27 * (1 / MAX) ** 0.25
+  assert.ok(near(control.budgetMs, 4 * HZ120), `the budget four refreshes: ${control.budgetMs}`)
+  assert.ok(wait > 1.8 && wait < 1.9, `${wait} ms of the slot left at the display's own size`)
 })
 
 test('the street going as the area: one climb past the fraction teaches it, then the rate — one sixteenth under the fraction, 40 a second', () => {
