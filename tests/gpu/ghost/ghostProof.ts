@@ -11,11 +11,13 @@
 //   a contact shadow, a reflection —: each moved world beside its twin, the same chart walking the
 //   same motion on the same sequences, its mover's mark hidden till the stop (`ghostPlay.ts`). In
 //   motion, at its instants, and after the stop, each image till both hold: every pixel the mover
-//   left is the twin's to the bit past the images its pass takes to follow a mover
-//   (`ghostPasses.ts`: none stated, none) and, in motion, the motion blur's streak. From the pass's
-//   forgetting images after the stop on: every pixel, every channel, the twin's, to the two
-//   histories' residue under one display step each — to the bit for a pass that keeps no history.
-//   The two worlds draw each image from the same sequences, or the proof fails where they part.
+//   left is the twin's, past the images its pass takes to follow a mover (`ghostPasses.ts`: none
+//   stated, none) and, in motion, the motion blur's streak, to the two histories' residue under one
+//   display step each (`residueLevels`) — under a step is the engine's own definition of forgotten,
+//   in both worlds; to the bit for a pass that keeps no history —, the reading saying beside it how
+//   many differ at all and by how many levels. From the pass's forgetting images after the stop on:
+//   every pixel, every channel, the twin's, to that residue. The two worlds draw each image from
+//   the same sequences, or the proof fails where they part.
 // - THE PRESENCE LAW, a pass that carries the mover past its boxes — the light it bounces (the
 //   indirect light's), its presence in every pass (the car's) —: no twin, which would carry none of
 //   it, one moved world against worlds that always stood at the poses it shows (`presencePlay.ts`,

@@ -126,7 +126,7 @@ async function playAgainst(ask: PresenceAsk, rt: WebgpuPagesRuntime, live: Opene
       scale,
       forget,
       streak,
-      restLevels: LEVELS,
+      levels: LEVELS,
       smoothLevels: SMOOTH_LEVELS,
       restSmooth: sum(taken.rest.smooth),
       startHeld,
