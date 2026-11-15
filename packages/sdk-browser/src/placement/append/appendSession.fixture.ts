@@ -87,9 +87,11 @@ export async function session(
   } as never)
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0
-  const join = async (count: number, brings?: Primitive) => {
+  /** `count` placements of a new mesh joined, of the primitive `brings` (the held one by default),
+   *  of the session's geometry or, `own`, of a geometry of its own. */
+  const join = async (count: number, brings?: Primitive, own = false) => {
     const added = G.mesh(
-      geometry,
+      own ? triangleGeometry() : geometry,
       G.basicSurface({ color: 0x00ff00 + ++made, side: G.DOUBLE_SIDE }),
     )
     const rows = rowsOf(count)
