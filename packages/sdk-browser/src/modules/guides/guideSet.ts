@@ -142,7 +142,7 @@ export type TransformLife = { start(): void; stop(): void }
  * fetched —, and `transform` while its part `transform` runs, the body of each transform control
  * drawn on the set (`controls`) started and stopped with it. Both on in a set no world switches.
  */
-export interface GuidesGate {
+interface GuidesGate {
   readonly drawn: boolean
   readonly transform: boolean
   readonly controls: Set<TransformLife>
