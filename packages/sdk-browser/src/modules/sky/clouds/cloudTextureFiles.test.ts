@@ -2,40 +2,30 @@
 // (`scripts/build/module-files.ts`): read only by the clouds part's material, made on the first
 // image the part is followed (`followSkyModule`), so a world whose sky module is off, or on with
 // its clouds part off, never asks for them; the part on asks for both.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { applySkyToRuntime, followSkyModule } from '../../../frame/render/encodeCloudsSky.ts'
 import { runtime, SCENE, word } from '../../../frame/render/skyFollow.fixture.ts'
 
-const TABLES = ['cloudNoise.bin', 'cloudPattern.bin']
-
-/** The cloud tables the page has fetched, by name, sorted: every request answered 404. */
-function tablesAsked(t: TestContext) {
-  const asked: string[] = []
-  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
-    asked.push(input instanceof Request ? input.url : String(input))
-    return new Response('', { status: 404 })
-  })
-  return () =>
-    asked
-      .map((url) => url.slice(url.lastIndexOf('/') + 1))
-      .filter((name) => TABLES.includes(name))
-      .sort()
-}
+/** The textures made of the two table files: each is made by the one caller of its file's reader,
+ *  right after the read (`createNoiseVolume`, `createLayoutPattern`). The fake device's kit hands
+ *  the readers the repository's bytes beforehand (`cloudTextureFiles.fixture.ts`: Node follows no
+ *  file URL), so no request is seen here: a table asked is its texture made. */
+const TABLES = ['Trillion3D cloud layout pattern', 'Trillion3D cloud noise volume']
 
 const turns = async (count: number) => {
   for (let turn = 0; turn < count; turn++) await new Promise((wake) => setImmediate(wake))
 }
 
-test('a world whose sky module is off, or whose clouds part is off, never asks for the cloud tables; the part on asks for both', async (t) => {
+test('a world whose sky module is off, or whose clouds part is off, never asks for the cloud tables; the part on asks for both', async () => {
   installGpuGlobals()
-  const tables = tablesAsked(t)
-  const { device } = fakeDevice()
+  const fake = fakeDevice()
+  const { device } = fake
+  const tables = () =>
+    fake.textures.flatMap(({ label }) => (label && TABLES.includes(label) ? [label] : [])).sort()
   const rt = runtime({})
-  // The material's failure to read the refused tables, told and let go.
-  Object.assign(rt, { diag: { diagnosticFailure: () => {} } })
   // The sky module off: the world gives no word, or none again.
   followSkyModule(rt, device)
   applySkyToRuntime(rt, undefined, SCENE)
