@@ -48,6 +48,9 @@ export function pageHomes(widths: ReadonlyMap<string, number>): PageHomes | unde
   return homes.bytes > 0 ? homes : undefined
 }
 
+/** The span homes are laid in and the holes in it: what a home added takes (`homeAt`). */
+type Span = { bytes: number; holes?: HomeHole[] }
+
 /** `homes`, a home added for each streaming page of `widths` it does not name: in the first hole
  *  that holds it, else behind the others; the pages it holds keep their offset and their width,
  *  and the pool that holds the catalogue grows by the bytes no hole took. `homes` is the owner's,
@@ -55,25 +58,42 @@ export function pageHomes(widths: ReadonlyMap<string, number>): PageHomes | unde
  *  named already, wider here, is refused: a page that grew keeps no place. */
 export function extendHomes(homes: PageHomes, widths: ReadonlyMap<string, number>) {
   const held = homes.homes as Map<string, PageHome>
+  extendSpan(
+    homes,
+    widths,
+    (key) => held.get(key),
+    (key, home) => held.set(key, home),
+  )
+}
+
+/** Each streaming page of `widths` that `homeOf` names no home of laid in `span` (`homeAt`), its
+ *  home told `place`; one named, wider here, refused (`extendHomes`). */
+function extendSpan(
+  span: Span,
+  widths: ReadonlyMap<string, number>,
+  homeOf: (key: string) => PageHome | undefined,
+  place?: (key: string, home: PageHome) => void,
+) {
   for (const [key, width] of widths) {
     if (!Number.isSafeInteger(width) || width < 0 || width % 4) throw new Error('INVALID_PAGE_HOME')
-    const home = held.get(key)
+    const home = homeOf(key)
     if (home) {
       if (width > home.bytes) throw new Error('PAGE_HOME_OUTGROWN')
       continue
     }
-    held.set(key, { offset: homeAt(homes, width), bytes: width })
+    const offset = homeAt(span, width)
+    place?.(key, { offset, bytes: width })
   }
 }
 
 /** The offset of a home of `width` bytes: the first hole that holds it, what it leaves of the hole
  *  kept, else the span's end, the span grown by it. */
-function homeAt(homes: PageHomes, width: number) {
-  const holes = homes.holes ?? []
+function homeAt(span: Span, width: number) {
+  const holes = span.holes ?? []
   const at = holes.findIndex((hole) => hole.bytes >= width)
   if (at < 0) {
-    homes.bytes += width
-    return homes.bytes - width
+    span.bytes += width
+    return span.bytes - width
   }
   const hole = holes[at],
     offset = hole.offset
@@ -91,9 +111,16 @@ export function freeHomes(homes: PageHomes, units: Iterable<string>) {
   const holes = (homes.holes ??= [])
   for (const unit of units) {
     const home = held.get(unit)
-    if (!home || !held.delete(unit)) continue
+    if (!home) continue
+    held.delete(unit)
     if (home.bytes) holes.push({ offset: home.offset, bytes: home.bytes })
   }
+  joinHoles(homes, holes)
+}
+
+/** `holes`, `span`'s, in the order of their offsets, those beside each other one, the one at the
+ *  span's end given back: the span shrunk to its last home. */
+function joinHoles(span: Span, holes: HomeHole[]) {
   holes.sort((a, b) => a.offset - b.offset)
   let kept = 0
   for (const hole of holes) {
@@ -103,10 +130,35 @@ export function freeHomes(homes: PageHomes, units: Iterable<string>) {
   }
   holes.length = kept
   const tail = holes[kept - 1]
-  if (tail && tail.offset + tail.bytes === homes.bytes) {
-    homes.bytes = tail.offset
+  if (tail && tail.offset + tail.bytes === span.bytes) {
+    span.bytes = tail.offset
     holes.length = kept - 1
   }
+}
+
+/** The bytes `homes` would span with the homes of `freed` let go (`freeHomes`) and those of
+ *  `widths` added (`extendHomes`), `homes` left as it is: its holes alone are copied, never its
+ *  homes — what a question of the layout asks, where the layout itself copies them once. */
+export function joinedSpan(
+  homes: PageHomes | undefined,
+  freed: ReadonlySet<string>,
+  widths: ReadonlyMap<string, number> | undefined,
+) {
+  if (!homes) {
+    const span = { bytes: 0 }
+    if (widths) extendSpan(span, widths, () => undefined)
+    return span.bytes
+  }
+  const holes = homes.holes?.map((hole) => ({ ...hole })) ?? []
+  for (const unit of freed) {
+    const home = homes.homes.get(unit)
+    if (home?.bytes) holes.push({ offset: home.offset, bytes: home.bytes })
+  }
+  const span = { bytes: homes.bytes, holes }
+  joinHoles(span, holes)
+  const held = homes.homes
+  if (widths) extendSpan(span, widths, (key) => (freed.has(key) ? undefined : held.get(key)))
+  return span.bytes
 }
 
 /** A copy of `homes` its owner writes apart: its homes and holes as they stand. */

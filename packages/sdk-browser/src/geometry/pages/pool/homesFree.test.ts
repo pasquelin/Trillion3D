@@ -5,7 +5,7 @@
 // the others: a cell of an assembly merged again and again grew the pool by its pages each time.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { copyHomes, extendHomes, freeHomes, pageHomes } from './homes.ts'
+import { copyHomes, extendHomes, freeHomes, joinedSpan, pageHomes } from './homes.ts'
 
 const widths = (entries: [string, number][]) => new Map(entries)
 const spans = (homes: NonNullable<ReturnType<typeof pageHomes>>) =>
@@ -54,4 +54,42 @@ test('a streaming page let go and another of its width joined leave the span as 
   const copy = copyHomes(homes)
   freeHomes(copy, ['x'])
   assert.deepEqual([homes.bytes, homes.holes?.length], [60, 0], 'a copy is freed apart')
+})
+
+// Behaviour: the span a layout question asks (`joinedSpan`) is the one a copy freed and extended
+// spans, holes taken first fit, a page let go and joined again laid anew, and the homes it is asked
+// of are left as they were. Mutant: a page let go and joined again wider, found at its old home, is
+// refused as outgrown.
+test('the span the homes would take joined is the copy’s, the homes left as they were', () => {
+  const homes = pageHomes(
+    widths([
+      ['a', 16],
+      ['b', 8],
+      ['c', 24],
+      ['d', 8],
+    ]),
+  )!
+  freeHomes(homes, ['b'])
+  const before = { ...spans(homes) },
+    holes = structuredClone(homes.holes)
+  const cases: [Set<string>, Map<string, number> | undefined][] = [
+    [new Set(['c']), widths([['e', 4]])],
+    [new Set(['d']), widths([['e', 40]])],
+    [new Set(['a', 'c']), widths([['a', 16]])],
+    [new Set(['c']), widths([['c', 28]])],
+    [new Set(['a', 'c', 'd']), undefined],
+  ]
+  for (const [freed, joined] of cases) {
+    const copy = copyHomes(homes)
+    freeHomes(copy, freed)
+    if (joined) extendHomes(copy, joined)
+    assert.equal(joinedSpan(homes, freed, joined), copy.bytes, `${[...freed]} freed`)
+  }
+  assert.deepEqual([spans(homes), homes.holes], [before, holes], 'the homes as they were')
+  const fresh = widths([
+    ['a', 8],
+    ['b', 12],
+  ])
+  assert.equal(joinedSpan(undefined, new Set(), fresh), 20, 'no homes')
+  assert.throws(() => joinedSpan(homes, new Set(), widths([['a', 20]])), /PAGE_HOME_OUTGROWN/)
 })
