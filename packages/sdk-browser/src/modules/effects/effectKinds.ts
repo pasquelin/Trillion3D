@@ -9,8 +9,9 @@ import { createWebgpuMotionBlur } from './webgpuMotionBlur.ts'
 import { createWebgpuOutline } from './webgpuOutline.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 
-/** Each kind's WebGPU implementation: the one place a new built-in or a custom pass plugs in its code
- *  (its stage, bytes and settings are in `KIND_RULES`, which the frame's entry reads before it arrives). */
+/** @internal Each kind's WebGPU implementation: the one place a new built-in or a custom pass plugs
+ *  in its code (its stage, bytes and settings are in `KIND_RULES`, which the frame's entry reads
+ *  before it arrives). Read here by the loads; exported for encodeEffects.test.ts, through the kit. */
 export const WEBGPU_KINDS: {
   [K in EffectKind]: {
     create: (device: GPUDevice, fail: (error: unknown) => void) => Promise<Kinds[K]>
