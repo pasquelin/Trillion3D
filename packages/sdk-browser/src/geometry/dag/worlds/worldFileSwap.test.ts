@@ -31,7 +31,7 @@ function followed(shape: (world: PackedWorld) => void = () => {}) {
    *  draws. */
   const drawn = (placements: readonly number[], cell = 0) =>
     placements.map((w) => [placementDraws(world, w), follower.draws(0, cell)])
-  return { follower, away, reach, drawn }
+  return { follower, world, away, reach, drawn }
 }
 
 test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: never both drawn, the swap one sync", () => {
@@ -97,4 +97,34 @@ test('a cell file waits under the actor of a cell above its own, and shows once 
   follower.sync()
   assert.deepEqual([follower.visible(0, 1), follower.visible(0, 0)], [true, false])
   assert.deepEqual(drawn([0], 1), [[true, false]], 'its file loaded draws its sources at once')
+})
+
+// What holds a file back is what the cells' words draw (`actorDrawn`, `worldReady.ts`), an actor
+// there to be seen: no file is held where nothing draws over its cell.
+test('a cell file under a cell only loaded, whose own actor stands for nothing, shows once loaded', () => {
+  // Cell 0 lies in cell 1, a top whose actor is not built; cell 1 is visible and only loaded
+  // (`dormant`): the actor of cell 0 is not drawn in it, and nothing stands over its area.
+  const { follower } = followed((world) => {
+    world.parent[0] = 1
+    world.actor[1] = 0
+  })
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 1, CELL_TOLD.wished | CELL_TOLD.placed | CELL_TOLD.dormant)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual([follower.visible(0, 1), follower.visible(0, 0)], [true, false])
+  assert.equal(follower.draws(0, 0), false, "cell 0's actor is not drawn in a cell only loaded")
+  assert.equal(follower.fileShown(0, 0), true, 'its file loaded draws its sources')
+})
+
+test('a cell file under an actor whose hold failed for good shows once loaded: that actor never draws', () => {
+  // Cell 0, a top, its actor's hold failed and its root page never resident.
+  const { follower, world, away, reach } = followed()
+  away.add(follower.pageBase(0) + world.rootsOf[0][0])
+  reach()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.failed)
+  follower.sync()
+  assert.equal(follower.visible(0, 0), false, 'the cell waits for its other file')
+  assert.equal(follower.fileShown(0, 0), true, 'its file loaded draws its sources')
 })

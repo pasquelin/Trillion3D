@@ -1,8 +1,10 @@
 /**
  * WHEN A CELL OF THE WORLD IS LOADED AND MAY SWITCH (`worldFollow.ts`): whether an actor is one to
  * wait for, whether a cell is loaded, whether its switch to visible or to invisible may go on
- * once the actors in it, or its own, have had their warm-up, and whether an actor stands over a
- * cell not visible — what a cell file of it waits under (`worldFiles.ts`).
+ * once the actors in it, or its own, have had their warm-up; and what the distance rule draws, the
+ * one rule of the cells' words (`worldFollowState.ts`, `writeState`) and of the files held under an
+ * actor (`worldHeld.ts`): whether a cell draws what lies in it (`drawsIn`), whether its actor is
+ * drawn (`actorDrawn`), and whether an actor draws over a cell not shown (`actorOver`).
  *
  * An actor stands for its cell while it is built and wears a page or a row; one not built stands
  * for nothing. An HLOD 0 cell is loaded once every cell file of it is placed and its placements
@@ -20,8 +22,8 @@
  * with its parent's actors. A top whose actor failed stays shown, its children's actors drawn, never
  * its own unread one over the world.
  *
- * Cost: O(children of the cell) per question, and of each child shown along; O(levels of the
- * chain) for the actor over a cell.
+ * Cost: O(children of the cell) per question, and of each child shown along; O(1) for what a cell
+ * draws, O(levels of the chain) for the actor over a cell.
  */
 import { CHAIN_ACTOR } from '../../../../../sdk-core/src/manifest/worldRoots.ts'
 import type { PackedWorld } from './worldLinks.ts'
@@ -29,8 +31,9 @@ import type { createSwitchWarmth } from './worldWarm.ts'
 
 /** What the readiness reads of the follower, per cell and instance: the words the partition told,
  *  what is visible, the actors' and the placements' residency counts; `below`, each cell's
- *  children; `bits`, the told bits it reads (`CELL_TOLD`): wished, its cell files placed, one of them
- *  refused for good, its actor's hold failed. */
+ *  children; the warm-ups, and whether the HLOD actors are on and the cells activated (`warmth`);
+ *  `bits`, the told bits it reads (`CELL_TOLD`): wished, its cell files placed, one of them refused
+ *  for good, its actor's hold failed, only loaded. */
 type ReadyState = {
   world: Pick<PackedWorld, 'actor' | 'layer' | 'parent' | 'rootsOf' | 'rowsOf'>
   below: readonly (readonly number[])[]
@@ -38,12 +41,13 @@ type ReadyState = {
   visible: Uint8Array
   missing: Int32Array
   unready: Int32Array
-  warmth: Pick<ReturnType<typeof createSwitchWarmth>, 'ready'>
+  warmth: Pick<ReturnType<typeof createSwitchWarmth>, 'ready' | 'hlodOn' | 'drawn'>
   bits: {
     readonly wished: number
     readonly placed: number
     readonly lost: number
     readonly failed: number
+    readonly dormant: number
   }
 }
 
@@ -110,14 +114,32 @@ function warm(r: Ready, base: number, cell: number, asker: number): boolean {
   return ready
 }
 
-/** Whether an actor stands over cell `cell` at `base`, not visible: its own, while the cell it
- *  lies in — its parent — is visible, or always, a top's; its parent not visible either, the one
- *  over its parent, up the chain to the first cell whose parent is visible or that has none. An
- *  actor not built stands for nothing (`stands`): no actor stands over the cell then. */
+/** Whether cell slot `at` draws what lies in it — is shown —: the cells activated, it visible and
+ *  not only loaded (`dormant`). */
+const drawsIn = (r: Ready, at: number) =>
+  r.warmth.drawn && r.visible[at] === 1 && !toldAt(r.told, at, r.bits.dormant)
+
+/** Whether the distance rule draws the actor of cell `cell` at `base` (`CELL_DRAW.hlod`): the HLOD
+ *  actors on, the cell not shown, and the cell it lies in — its parent — shown, or none, an actor
+ *  always loaded. The cells only loaded — all of them, or this one or its parent alone —, it is not
+ *  shown: the actors always loaded draw over it, and one a cell holds has no cell shown to be drawn
+ *  in. A cell only loaded whose child is activated — an activating source whose grids leave out
+ *  the parent's, or a parent's range below its child's — draws its actor over the child's content,
+ *  as the reference shows an HLOD object while its own cell is not shown
+ *  (`UWorldPartitionHLODRuntimeSubsystem::OnCellShown`). */
+function actorDrawn(r: Ready, base: number, cell: number) {
+  const up = r.parent[cell]
+  return r.warmth.hlodOn && !drawsIn(r, base + cell) && (up < 0 || drawsIn(r, base + up))
+}
+
+/** Whether an actor draws over cell `cell` at `base`, not shown: the first up the chain — its own,
+ *  or the actor of a cell over it — the distance rule draws (`actorDrawn`), there to be seen: built
+ *  (`stands`) and resident, which an actor whose hold failed for good never is. None drawn, or one
+ *  drawn that is not there, no actor draws over the cell. */
 function actorOver(r: Ready, base: number, cell: number) {
-  let over = cell
-  for (let up = r.parent[over]; up >= 0 && !r.visible[base + up]; up = r.parent[over]) over = up
-  return stands(r, over)
+  for (let over = cell; over >= 0; over = r.parent[over])
+    if (actorDrawn(r, base, over)) return stands(r, over) && r.missing[base + over] === 0
+  return false
 }
 
 /** Whether cell `cell` at `base` may turn invisible: its own actor, drawn once it hides — its
@@ -162,7 +184,11 @@ export function createCellReadiness(state: ReadyState) {
     warmedIn: (base: number, cell: number) => warm(r, base, cell, base + cell),
     /** Whether cell `cell` at `base` may turn invisible (`warmedOut`). */
     warmedOut: (base: number, cell: number) => warmedOut(r, base, cell),
-    /** Whether an actor stands over cell `cell` at `base`, not visible (`actorOver`). */
+    /** Whether cell slot `at` draws what lies in it (`drawsIn`). */
+    drawsIn: (at: number) => drawsIn(r, at),
+    /** Whether the distance rule draws the actor of cell `cell` at `base` (`actorDrawn`). */
+    actorDrawn: (base: number, cell: number) => actorDrawn(r, base, cell),
+    /** Whether an actor draws over cell `cell` at `base`, not shown (`actorOver`). */
     actorOver: (base: number, cell: number) => actorOver(r, base, cell),
   }
 }
