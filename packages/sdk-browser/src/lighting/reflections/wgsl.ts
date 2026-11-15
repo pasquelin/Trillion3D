@@ -72,13 +72,14 @@ fn reflectionScreenBegin(P:vec3f,N:vec3f,lobe:ReflectionLobeRay)->ReflectionScre
  let live=reflectionDone(REFLECTION_SCREEN_TRACES)&&reflectionView.traced.x!=0u&&reflectionOriginOnScreen(P,N,bias);
  return ReflectionScreenCast(reflectionRaySpan(P,N,reflectionRayLobe(lobe),bias,0.0,reflectionFar()),bias,live);
 }
-/** The end of the screen stage of a ray, \`marched\` the march of its cast: a hit, which is final, or a miss, whose distance is where the screen stopped
+/** The end of the screen stage of a ray of cone angle \`cone\` (which says whether the field draws what its lobe shows, \`reflectionSceneAnswers\`), \`marched\` the march of
+ *  its cast: a hit, which is final, or a miss, whose distance is where the screen stopped
  *  knowing the ray, lengthened by \`REFLECTION_MISS_OFFSET\`, held to the longest ray and handed off no further than the first-person stand-ins' sphere
  *  (\`reflectionClipFirstPerson\`); 0 where the screen was not traced for it. */
-fn reflectionScreenEnd(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,aimed:ReflectionScreenCast,marched:ScreenHit,coord:vec2u)->ReflectionEnd{
+fn reflectionScreenEnd(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,cone:f32,aimed:ReflectionScreenCast,marched:ScreenHit,coord:vec2u)->ReflectionEnd{
  var ended=ReflectionEnd(vec3f(0.0),false,0.0);
  if(!aimed.live){return ended;}
- let seen=reflectionSeen(P,N,reflectionRayLobe(lobe),aimed.ray,aimed.bias,marched,coord);
+ let seen=reflectionSeen(P,N,reflectionRayLobe(lobe),cone,aimed.ray,aimed.bias,marched,coord);
  if(seen.answer.hit){return ReflectionEnd(seen.answer.color,true,min(seen.answer.distance,reflectionFar()));}
  let left=min(seen.left+select(REFLECTION_MISS_OFFSET,0.0,reflectionScreenMet),reflectionFar());
  ended.distance=reflectionClipFirstPerson(P,lobe.R,left);
