@@ -170,10 +170,9 @@ const askedAt = new WeakMap<DecalGpu, number>()
  * At prepare and each frame's entry where the view lights its surfaces and the decals module runs
  * (`PassSlotCode.ask`): the programs of every decal of the scene, for the stages each draws
  * (`stagesOf`), asked off the frame — keyed by the store, never by the frustum, so the image a
- * decal first comes into view in finds them made. The frames
- * wait for them (`DecalGpu.ready`): a decal's draw has no stand-in. Asked once a revision of the
- * store (`askedAt`): an ask again of one asked starts nothing, so an entry walks no decal until the
- * store moves.
+ * decal first comes into view in finds them made. The frames wait for them (`DecalGpu.ready`): a
+ * decal's draw has no stand-in. Asked once a revision of the store (`askedAt`): an ask again of one
+ * asked starts nothing, so an entry walks no decal until the store moves.
  */
 export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const store = drawnDecals(rt)
