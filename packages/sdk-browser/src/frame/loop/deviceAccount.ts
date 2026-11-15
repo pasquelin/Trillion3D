@@ -16,8 +16,13 @@
 // holding the answers no longer than it held that tick. The GPU timer's reading of an image, where
 // it lands while the account keeps it, says how long the device really ran it: an image that ran
 // past the high reading moves that image's end and those of the images behind it on, at once
-// (`deviceTimed`). Without a timer the pace reads no GPU time and the account knows no end: the
-// answers alone bound it. State in fields and typed arrays: a tick makes no object.
+// (`deviceTimed`); an image so read is never taken for a device behind the account: its end is the
+// device's own, and its answer, however late, the browser's way back. A device read behind begins a
+// spell (`spell`) in which the answers alone say when it ran out, till the image read first is read
+// by the timer or the device answered every image it held then: a spike the account cannot know is
+// drained as the answers say, and one it reads is drained as the account says, no answer awaited
+// (`drains`). Without a timer the pace reads no GPU time and the account knows no end: the answers
+// alone bound it. State in fields and typed arrays: a tick makes no object.
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { cpuClockResolutionMs } from '../../diagnostic/time/stopwatch.ts'
 import { readBeside } from '../framePaceLaw.ts'
@@ -44,8 +49,9 @@ export function createDeviceAccount() {
      *  in, whether its work was sent at that tick itself (1) — a part held for its slot, its script
      *  run when its frame was drawn —, whether the device still ran an image before it as it took
      *  it (1), when it begins and ends by the account — Infinity where its cost is not known —,
-     *  whether it began on a device the account had run out (1), and the last tick its answer was
-     *  seen still to come at, NaN before one. */
+     *  whether it began on a device the account had run out (1), the last tick its answer was
+     *  seen still to come at, NaN before one, and whether the GPU timer's reading of it landed
+     *  (1, `deviceTimed`). */
     begun: new Float64Array(KEPT),
     rounds: new Float64Array(KEPT),
     sent: new Uint8Array(KEPT),
@@ -54,14 +60,24 @@ export function createDeviceAccount() {
     ends: new Float64Array(KEPT),
     idle: new Uint8Array(KEPT),
     seen: new Float64Array(KEPT),
+    timed: new Uint8Array(KEPT),
     /** The images the device took, those the account placed (`place`), those it read answered. */
     took: 0,
     placed: 0,
     answered: 0,
     /** When the device has run the images placed, by their mean GPU time and its own time between
-     *  two images, ms; that time, as the pace reads it (`readBeside`), written by `place`. */
+     *  two images, ms; that time, as the pace reads it (`readBeside`), and the script and the GPU
+     *  time read high the images were placed on, ms, written by `place`. */
     free: -Infinity,
     beside: 0,
+    lead: 0,
+    high: 0,
+    /** The spell a device read behind begins (`readDevice`): the images taken by the last tick that
+     *  read it so — the spell holds while the account read fewer answered —, 0 for none; and the
+     *  image it read behind first, whose timer reading ends it (`deviceTimed`), −1 for one no
+     *  reading can end. */
+    spell: 0,
+    spellAt: -1,
     /** How long past its end the answer of each of the last `ANSWERS` images begun on an idle
      *  device was last seen still to come, ms, and the tick it was filed at, the `filed`-th next;
      *  and the answers' lateness, the `RANK`-th longest of those filed within `LAG_MS`, −Infinity
@@ -103,6 +119,7 @@ export function deviceTook(
   a.sent[slot] = sent ? 1 : 0
   a.queued[slot] = queued ? 1 : 0
   a.seen[slot] = Number.NaN
+  a.timed[slot] = 0
   a.took++
 }
 
@@ -128,6 +145,8 @@ type Costs = Pick<Reading, 'cpu' | 'gpu' | 'gpuMean' | 'untimed' | 'between'>
 function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
   const known = spaced && costs.gpuMean > 0
   readBeside(costs, a)
+  a.lead = costs.cpu
+  a.high = costs.gpu
   if (a.took - a.placed > KEPT) {
     a.placed = a.took - KEPT
     a.free = Infinity
@@ -149,11 +168,15 @@ function place(a: DeviceAccount, spaced: boolean, costs: Costs) {
  *  high, past the reading's noise —, the account was short by that much: that image's end, and the
  *  device's run of the images placed behind it and their ends, move on by it at once, so an image
  *  still awaited past its new end is on the device at the next tick, the loop's frames held and
- *  the device drained where it is due (`interactiveFrame.ts` `waitsForDevice`). */
+ *  the device drained where it is due (`interactiveFrame.ts` `waitsForDevice`). The image is read
+ *  (`timed`): never a device behind the account from now on, and where a spell began at it
+ *  (`spellAt`), the spell ends — the account knows the device's run from it on. */
 export function deviceTimed(a: DeviceAccount, round: number, gpuMs: number) {
   for (let k = Math.max(0, a.took - KEPT); k < a.placed; k++) {
     const slot = k % KEPT
     if (a.rounds[slot] !== round) continue
+    a.timed[slot] = 1
+    if (k === a.spellAt) a.spell = 0
     const short = a.starts[slot] + gpuMs - a.ends[slot]
     if (!(short > 0)) return
     for (let later = k; later < a.placed; later++) a.ends[later % KEPT] += short
@@ -204,10 +227,11 @@ function fileLag(a: DeviceAccount, slot: number, at: number) {
  * seen at `at` where the browser gave it a refresh (`period`) after the last tick read — under one
  * and a half: a tick it gave later, the main thread held it, and the answers with it, so an answer
  * seen awaited there is no answer's own lateness —; and the images on the device (`running`) —
- * every one awaited where the oldest is awaited past its end by more than the answers' lateness
- * and the clock's step (the device behind the account), or where the account does not hold them
- * all (an answer counted that it never took, more than it keeps); else those whose end is still to
- * come.
+ * every one awaited where the oldest, its GPU time not read (`timed`), is awaited past its end by
+ * more than the answers' lateness and the clock's step (the device behind the account: a spell
+ * begun or kept, `readBehind`), or where the account does not hold them all (an answer counted
+ * that it never took, more than it keeps: a spell no reading ends); else those whose end is still
+ * to come — an image the timer read is on its way once its end passed, however late its answer.
  */
 export function readDevice(
   a: DeviceAccount,
@@ -227,6 +251,8 @@ export function readDevice(
   a.awaited = awaited
   if (awaited > KEPT || first < a.answered) {
     a.running = awaited
+    a.spell = a.took
+    a.spellAt = -1
     return
   }
   let running = 0
@@ -235,15 +261,44 @@ export function readDevice(
     if (onTime) a.seen[slot] = at
     if (a.ends[slot] > at) running++
   }
-  const behind = awaited > 0 && at - a.ends[first % KEPT] > a.lateness + cpuClockResolutionMs()
+  const oldest = first % KEPT,
+    late = at - a.ends[oldest] > a.lateness + cpuClockResolutionMs(),
+    behind = awaited > 0 && !a.timed[oldest] && late
+  if (behind) readBehind(a, first)
   a.running = behind ? awaited : running
+}
+
+/** The device read behind the account at its oldest awaited image, `first`: a spell begun at it
+ *  where none holds, and kept to the images taken by now — the account's ends and run of them may
+ *  all be short (`drains`). */
+function readBehind(a: DeviceAccount, first: number) {
+  if (!(a.answered < a.spell)) a.spellAt = first
+  a.spell = a.took
+}
+
+/**
+ * Whether a frame begun at the tick `at`, its image due on the display at `due`, would wait for the
+ * device and be late (`interactiveFrame.ts` `waitsForDevice`), by the account as `readDevice` read
+ * it at that tick: none once the device answered every image; while a spell holds (`spell`) or
+ * the account knows no end, the answers alone say — a spike it cannot know drained as they say,
+ * every image answered; else where its work, begun once its script read high ran from the tick and
+ * the device ran the images placed (`free`), would end its GPU time read high past its due. The
+ * images whose ends the account knows — read by the timer, or placed on the pace's costs — are
+ * awaited no longer than a frame begun behind them would be late: the device's answer, 4.7 ms
+ * after the work at the median and 20 past its 95th percentile, is no wait of the loop's.
+ */
+export function drains(a: DeviceAccount, at: number, due: number) {
+  if (a.awaited === 0) return false
+  if (a.answered < a.spell || !(a.free < Infinity)) return true
+  return Math.max(at + a.lead, a.free) + a.high > due
 }
 
 /**
  * Whether the device runs `DAG_READBACK_SLOTS` of the loop's images by its account (`readDevice`),
  * or the answers of twice as many are awaited: the CPU of one image hides behind the GPU of the one
  * before, a further one would only queue; an image the account has ended is no longer on the
- * device while its answer is on its way, and as many answers again may be — past them the device's
+ * device while its answer is on its way — one the timer read, however late its answer: its end is
+ * the device's —, and as many answers again may be — past them the device's
  * queue is bounded whatever the account says. The display's own pacing is no bound: a GPU slower
  * than the refresh would otherwise pile frames up on the device, and every readback behind them.
  * Admission, not cadence.

@@ -10,6 +10,7 @@
 // samples keep the work's own end (`heardSubmit`).
 import { lastAtMost } from '../../../math/src/scalar/search.ts'
 import { createStage, type Stage } from './paceGrid.fixture.ts'
+import { periodAt } from './paceGridQueue.fixture.ts'
 
 /** When the device answers image `i` whose work ended at `end` ms, on a display refreshing at
  *  `vsyncs`, ms. */
@@ -69,8 +70,11 @@ export const measured: Answer = (i, end) => {
 }
 
 /** The grid's stage (`createStage`) whose device answers each frame's work when `answer` says,
- *  never before it answered the frame before: the answers of a play, from its first frame. */
-export async function lateStage(answer: Answer): Promise<Stage> {
+ *  never before it answered the frame before: the answers of a play, from its first frame. Where
+ *  `every`, the GPU timer reads every image, as the engine's does at an automatic render scale
+ *  (`prepare/timing.ts` `controllerEvery`): each landing a refresh after its work, as the grid's
+ *  samples do (`paceGrid.fixture.ts` `heardSubmit`). */
+export async function lateStage(answer: Answer, every = false): Promise<Stage> {
   const stage = await createStage(),
     { queue } = stage.device,
     submit = queue.submit.bind(queue),
@@ -80,11 +84,15 @@ export async function lateStage(answer: Answer): Promise<Stage> {
     const play = stage.heard.sim
     if (!play) return
     if (moved.play !== play) Object.assign(moved, { play, next: 0, last: -Infinity })
-    const { shots, vsyncs } = play
+    const { shots, vsyncs, samples } = play
     // The frames submitted so far, in order: a frame holding its submit stops the walk till it is
     // sent, at the next tick, before any frame after it.
     for (; moved.next < shots.length && Number.isFinite(shots[moved.next].workEnd); moved.next++) {
       const shot = shots[moved.next]
+      if (every && !shot.sampled) {
+        shot.sampled = true
+        samples.push({ at: shot.workEnd + periodAt(vsyncs, shot.k), frame: shot })
+      }
       moved.last = Math.max(moved.last, answer(moved.next, shot.workEnd, vsyncs))
       shot.workEnd = moved.last
     }

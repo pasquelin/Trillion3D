@@ -9,7 +9,7 @@ import { PAUSE_MS } from '../refreshClock.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { presentAtSlot, presentWhileHeld } from './slot.ts'
 import { CADENCE } from './cadenceTally.ts'
-import { accountOf, readDevice, saturated, type DeviceAccount } from './deviceAccount.ts'
+import { accountOf, drains, readDevice, saturated, type DeviceAccount } from './deviceAccount.ts'
 
 /**
  * One of the interactive loop's first display frames: held — nothing drawn, the loop
@@ -38,16 +38,30 @@ function measureWebgpuFrame(rt: WebgpuPagesRuntime) {
 export const holdsWebgpuFrame = (rt: WebgpuPagesRuntime) =>
   rt.capture.capturing || measureWebgpuFrame(rt)
 
+/** When the image of a frame begun at `at` is due on the display, ms: its delay, the pace's
+ *  `presentsAfter` and a refresh of `period` ms, as its slot dates it (`slot.ts` `dueOf`); NaN
+ *  where the pace spaces no image or the refresh is not measured. */
+const dueAt = (after: number, period: number | null, at: number) =>
+  period === null || after === 0 ? Number.NaN : at + (after + 1) * period
+
 /**
  * Whether the loop waits for the device to run out before it begins a frame, at the tick `at`: from
  * the tick a main image the device still runs by the loop's account of it (`device`,
  * `deviceAccount.ts`) is a refresh past the vsync it was due at (`../framePace.ts` `overdue`) — a
- * frame heavier than its schedule, a spike, its answer later than answers come —, till the device
- * answered every image it holds. An image the account has ended, its answer on its way, is late for
- * none. The frame begun then starts on an idle device and its image is shown at the
- * schedule's delay, the spread begun again from it (`paceFrame`), where frames admitted behind the
- * late one would each be late, their queue drained by the margin for seconds. Only the late image
- * and a frame begun before its lateness could be seen are late. The wait ends at once on a lost
+ * frame heavier than its schedule, a spike, its answer later than answers come —, till a frame
+ * begun now would be shown at its due by the account (`drains`, `dueAt`): the late images' work
+ * judged done by the GPU times read of them, never by their answers, which come 4.7 ms after the
+ * work at the median and 20 past its 95th percentile — the device left idle that long behind each
+ * late image, where the loop waited for the device to answer every image it held. Where the
+ * account read the device behind and no reading of the image says how long it ran — a spike it
+ * cannot know —, the answers alone say, every image answered (`spell`). An image the account has
+ * ended, its answer on its way, is late for none. The frame begun then starts once the device ran
+ * the late ones and its image is shown at the schedule's delay, the spread begun again from it
+ * (`paceFrame`), where frames admitted behind the late one would each be late, their queue drained
+ * by the margin for seconds. Only the late image and a frame begun before its lateness could be
+ * seen are late; one begun later that comes late all the same is drained the same way, and each
+ * frame the wait leaves out is a late one of the pace's window: past a tenth of them, the pace
+ * takes a slower schedule (`../framePace.ts` `LATE_SHARE`). The wait ends at once on a lost
  * device, whose loop its loss stops, and a pause (`PAUSE_MS`) after it began whatever the device
  * answers — a work-done answer that never comes; a hidden page's ticks stop, and its first tick
  * back ends it the same way.
@@ -61,7 +75,8 @@ function waitsForDevice(rt: WebgpuPagesRuntime, at: number, device: DeviceAccoun
     if (period === null || !overdue(flight, device.running, at, period)) return false
     flight.waits = at
   }
-  if (!run.lost && run.gpuFramesInFlight > 0 && at - flight.waits < PAUSE_MS) return true
+  const due = dueAt(scale.presentsAfter, period, at)
+  if (!run.lost && at - flight.waits < PAUSE_MS && drains(device, at, due)) return true
   flight.waits = Number.NaN
   return false
 }
