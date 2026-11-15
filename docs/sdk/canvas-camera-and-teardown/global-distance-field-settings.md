@@ -57,13 +57,17 @@ centimetres. Each setting is the reference console variable of that name, with i
   `meshDistanceFieldBlockBricks` (`16`, read at atlas creation), `meshDistanceFieldForceMips` (`0`:
   follow the view; 1 to 3 loads that many mips of every mesh), `meshDistanceFieldReverseAllocation`
   (`false`).
-- `runtimeMeshDistanceFields` (`false`): a run-time mesh without compiler field gets one built on
+- `runtimeMeshDistanceFields` (`true`): a run-time mesh without compiler field gets one built on
   appearing, on the GPU, by the compiler's program (nearest triangle within the band, 98 rays for
-  sign; doubtful voxels remeasured on the CPU).
+  sign; doubtful voxels remeasured on the CPU), wherever a pass traces the scene
+  (`screenProbeSceneTraces` on: the reflections' scene stage, the screen probes' scene traces). A
+  world made by code is then reflected and lit by those traces as a compiled one is; `false` opts
+  out.
   - Read when the scene's page records are made and each image after; set with the other options
     before the scene opens.
-  - One build per distinct mesh, in short chunks; marched rays meet the mesh a few frames after it
-    appears.
+  - One build per distinct mesh, one chunk an image, each within the share of the frame the render
+    scale leaves free (`dynamicResolutionHeadroomPercent` of the refresh, 1.7 ms at 60 Hz); marched
+    rays meet the mesh once its build ends, the screen answering for it until then.
   - Deforming meshes, meshes without ray-tracing tree, and meshes too deep for the program get none.
   - Reference builds fields at import only.
 
@@ -82,8 +86,9 @@ world.globalDistanceField = { globalDistanceFieldFastCameraMode: null } // back 
 world.globalDistanceField = { globalDistanceFieldTraceResolution: 140 }
 // A small scene kept to 200 m while rays are marched: four clipmaps in place of six, and the translucency volume's end distance scales with it
 world.globalDistanceField = { globalDistanceFieldTraceViewDistance: 20000 }
-// Meshes made at run time (a generated terrain, a procedural prop) take part in the marched rays too
-world.globalDistanceField = { runtimeMeshDistanceFields: true }
+// Meshes made at run time (a generated terrain, a procedural prop) take part in the marched rays by
+// default; a world that wants no build on the page's GPU turns it off
+world.globalDistanceField = { runtimeMeshDistanceFields: false }
 // Cheaper still, a page foliage reaches counted as not covered whole, the coverage atlas unread
 world.globalDistanceField = { globalDistanceFieldSimpleCoverageBasedExpand: true }
 ```

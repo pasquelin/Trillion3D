@@ -1,8 +1,9 @@
 // Whether a world made by code has distance fields (`hasDistanceFields`, `buildsRuntimeFields`): its meshes cut at run time get one
-// built where `runtimeMeshDistanceFields` is on and a pass traces the scene (`screenProbeSceneTraces`, the switch the reflections'
-// scene stage and the screen probes' scene traces share); where nothing marches the fields, none is built and the session makes no
-// scene of them.
-// Mutant: `&& !!readScreenProbeSetting(rt, 'screenProbeSceneTraces')` removed from `buildsRuntimeFields`, red.
+// built where `runtimeMeshDistanceFields` is on — by default — and a pass traces the scene (`screenProbeSceneTraces`, the switch the
+// reflections' scene stage and the screen probes' scene traces share); where nothing marches the fields, none is built and the session
+// makes no scene of them.
+// Mutants: `&& !!readScreenProbeSetting(rt, 'screenProbeSceneTraces')` removed from `buildsRuntimeFields`, red; the setting's default
+// `false` (`globalDistanceFieldOptions.ts`), red.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -24,4 +25,13 @@ test('a mesh made by code gets a field where the setting is on and a pass traces
   assert.equal(buildsRuntimeFields(session(untraced)), false)
   assert.equal(hasDistanceFields(session(untraced)), false, 'no scene of fields is made')
   assert.equal(hasDistanceFields(session(on, false)), false, 'a mesh with no tree gets none')
+})
+
+test('a world made by code gets its fields by default wherever a pass traces the scene, as one compiled does; false opts out', () => {
+  assert.equal(
+    hasDistanceFields(session({})),
+    true,
+    'the defaults: the scene traced, the fields built',
+  )
+  assert.equal(hasDistanceFields(session({ runtimeMeshDistanceFields: false })), false)
 })

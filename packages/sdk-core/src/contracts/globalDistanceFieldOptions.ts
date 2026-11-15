@@ -95,10 +95,13 @@ import {
  *   (the atlas's space still limits them); 0 follows the view;
  * - `meshDistanceFieldReverseAllocation` (false): whether the mips added in a frame take the atlas's
  *   space in the reverse order;
- * - `runtimeMeshDistanceFields` (false): whether a mesh made at run time, which no compiler gave a
+ * - `runtimeMeshDistanceFields` (true): whether a mesh made at run time, which no compiler gave a
  *   field, gets one built where it is made, on the page's device, by the compiler's own program
- *   (`../lighting/distanceFieldGpu.ts`); the reference builds fields at import only and has no
- *   such mesh, so this is ours and off until a scene asks for it.
+ *   (`../lighting/distanceFieldGpu.ts`), wherever a pass traces the scene (`screenProbeSceneTraces`):
+ *   a world made by code is reflected and lit by the scene's traces as a compiled one, where with
+ *   none the rays the screen could not answer met nothing — the black wedges of a mirror before a
+ *   wall made by code; false opts out. The reference builds fields at import only and has no such
+ *   mesh, so this is ours.
  */
 export const GLOBAL_DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -289,9 +292,10 @@ export const GLOBAL_DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
      *  default. @defaultValue false */
     meshDistanceFieldReverseAllocation: flagSetting('meshDistanceFieldReverseAllocation', false),
     /** Whether a mesh made at run time, which no compiler gave a distance field, gets one built on
-     *  the page's GPU, by the compiler's own program, a few frames after it appears: the rays
-     *  marched through the field then meet it. @defaultValue false */
-    runtimeMeshDistanceFields: flagSetting('runtimeMeshDistanceFields', false),
+     *  the page's GPU, by the compiler's own program, where a pass traces the scene: the rays
+     *  marched through the field meet it once its build ends; true by default, false opts out.
+     *  @defaultValue true */
+    runtimeMeshDistanceFields: flagSetting('runtimeMeshDistanceFields', true),
   }))()
 
 /** The field of one setting of the global distance field. */
