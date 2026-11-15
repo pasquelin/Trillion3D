@@ -70,6 +70,9 @@ export type ReflectionFrame = {
   firstPerson?: ArrayLike<number>
   /** The metres from the eye along an axis a ray through the fields can meet a surface the cards light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
   fieldReach?: number
+  /** The world's background as scene radiance, `rgb`, where no sky is drawn (`ReflectionView.background`): what a ray that meets no surface reaches
+   *  where no sky light shines; black when absent. */
+  background?: ArrayLike<number>
   /** The half voxel of the global field's finest clipmap, metres, and the half voxel of the clipmap that holds a point at most per metre of its distance
    *  from the eye (`fieldBandOf`, `ReflectionView.fieldVoxel`, `fieldSlope`): the meshes' fields stage traces a ray through the band they make over its
    *  surface for a hit; none when absent. */
@@ -337,7 +340,7 @@ function stageHeldImage(
 }
 
 /** The jitters of `frame`'s image and of the lit image `held`, then the first-person view's lanes
- *  (none said, 0). */
+ *  (none said, 0) and the world's background (none said, black). */
 function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldImage) {
   staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
   staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
@@ -345,6 +348,7 @@ function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldIm
   staged[REFLECTION_VIEW_AT.jitter + 3] = held.jitter[1]
   for (let k = 0; k < 4; k++)
     staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
+  for (let k = 0; k < 3; k++) staged[REFLECTION_VIEW_AT.background + k] = frame.background?.[k] ?? 0
 }
 
 /** The depths the rays of `trace` test against, at the view-projection `m`'s scale, the scale of

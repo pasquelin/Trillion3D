@@ -78,7 +78,9 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after;
  *  - `radianceInverse`, the inverse of `radianceViewProj` (zero where it has none): its third column the last image's eye as a
  *    homogeneous point, the one every ray of the last view leaves from — a direction, its `w` zero, under an orthographic projection —,
- *    which the accumulation measures the depth the last image saw a mirror's plane at by (`temporalMirrorDepth`).
+ *    which the accumulation measures the depth the last image saw a mirror's plane at by (`temporalMirrorDepth`);
+ *  - `background`, the world's background as scene radiance (`rgb`), what the screen shows where nothing is drawn and no sky either, which a
+ *    ray that meets no surface reaches where no sky light shines (`reflectionMiss`, `field.ts`); none where a sky is drawn.
  */
 const LAYOUT = fieldLayout('ReflectionView', [
   ['viewProj', 'mat4x4f'],
@@ -113,6 +115,7 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['cacheTrace', 'vec4f'],
   ['translucent', 'vec4u'],
   ['radianceInverse', 'mat4x4f'],
+  ['background', 'vec4f'],
 ] as const)
 
 /** Each field's first word in the view. */
