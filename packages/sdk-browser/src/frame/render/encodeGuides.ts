@@ -3,12 +3,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
-import {
-  anyGuideShown,
-  guidesGate,
-  type GuideSet,
-  type GuideViewer,
-} from '../../modules/guides/engine.ts'
+import { guidesGate, type GuideViewer } from '../../modules/guides/engine.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { frameRecord } from '../frameRecord.ts'
@@ -41,25 +36,20 @@ const drawnJitter = new Float64Array(2)
 /** The drawn view, as the pass reads it, rewritten each image. */
 const viewer: GuideViewer = frameRecord({ camera: undefined, key: {} })
 
-/** The guides' code for `guides`: fetched for a guide shown alone (`../../session/host/families.ts`),
- *  else the code already here, if any. */
-const guideCode = (guides: GuideSet) =>
-  anyGuideShown(guides) ? families.guides.get() : families.guides.held()
-
 /** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world
- *  holding a guide of any camera: its code fetched by a guide shown (`anyGuideShown`; a world that
- *  holds none, or holds them all hidden, fetches none — `frameFamilies` waits for it once one of
- *  every view's is shown), the pass made for a hidden one where the code is here already; and its
- *  pipeline started once it is made, before a camera or a show draws one (`createGuidePrograms`);
- *  asked once the drawn view shows one, the frames held where it has not landed — the last resort.
- *  None while the guides module is off (`guidesGate`). A growth of its buffers the memory budget
- *  refuses is said by name (`onContentRefused`, `content-refused`). */
+ *  holding a guide, shown or not, of any camera: its code fetched then, no frame waiting for it while
+ *  every guide is hidden (`frameFamilies` waits for it once one is shown), and its pipeline started
+ *  once it arrived, before a camera or a show draws one (`createGuidePrograms`; a world that holds
+ *  none fetches none); asked once one is shown, the frames held where it has not landed — the last
+ *  resort. None, and nothing fetched, while the guides module is off (`guidesGate`). A growth of
+ *  its buffers the memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
   if (!context.guides?.vertexCount || guidesGate(context.guides)?.drawn === false) return
-  gpu.guides ??= guideCode(context.guides)?.createWebgpuGuidePass(device, (reason) =>
-    context.onContentRefused?.('guides', reason),
-  )
+  // Their code, fetched here, which only a frame that shows one waits for (`../../session/host/families.ts`).
+  gpu.guides ??= families.guides
+    .get()
+    ?.createWebgpuGuidePass(device, (reason) => context.onContentRefused?.('guides', reason))
   if (gpu.guides && context.guides.visibleInstances(viewerCamera(rt))) gpu.guides.askShown()
 }
 

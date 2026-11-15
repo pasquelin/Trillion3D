@@ -236,8 +236,10 @@ live by every reader: off (`drawn` false) the set shows no guide to a view (`vis
 reads 0, so the frame waits for no family, draws no pass and composes as with no guide), asks no
 frame for a change, follows no node, and its revision a view compares stands still; the pass is
 not made (`askGuidePass`), a pick meets none (`world.raycast`'s `guideAt`, as with no guide), and
-the guides' code is never fetched — fetched only for a guide shown in some view
-(`anyGuideShown`), never for guides all hidden. No call is refused: `world.guides.add`, `lines`,
+the guides' code is never fetched. While it runs, a set that holds a guide, shown or hidden, has
+the code asked ahead and its pass made, no frame waiting for a hidden one, so a guide shown later
+is drawn at once; a pick with none shown (`anyGuideShown`) picks none and asks nothing. No call is
+refused: `world.guides.add`, `lines`,
 `points`, the handles' calls and `controls.transform` are synchronous declarations, checked and
 counted against the ceiling as while it runs; no asynchronous maker of the guides names a world.
 The stop lets every group's packing go and gives back through the open session
@@ -284,7 +286,7 @@ rich update by a mixer no world holds or by the ragdolls' family; the effects: t
 a pass that can draw (`chainMayDraw`: its kind on, not idle, its quality not `off`, read live), and
 the post-process materials draw without; the benchmark: the `benchmark` family and
 `benchmarkWorker.js`, which that family alone starts; the guides: the `guides` family (the guide
-pass, its packer and their pick), asked only for a guide shown while the module runs, and the
+pass, its packer and their pick), asked only for a guide held while the module runs, and the
 `transformControls` family, asked only while its part `transform` runs. A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the

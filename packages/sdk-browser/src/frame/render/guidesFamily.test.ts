@@ -22,16 +22,18 @@ test("a WebGPU world that holds no guide never fetches the guides' code", async 
   assert.equal(families.guides.arrived, false, 'no guide held: no import started')
 })
 
-test("a world whose guides are all hidden fetches not their code: no pass made, no pick run", async () => {
+test("a world whose guides are all hidden asks their code ahead for its pass, never for a pick", async () => {
   const guides = createGuideSet()
   const line = guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
   guides.points({ positions: [0, 0, -10], camera: new Camera('perspective') }).setVisible(false)
-  const rt = { gpu: {}, run: {}, context: { guides } } as unknown as WebgpuPagesRuntime
-  askGuidePass(rt, {} as never)
   const { raycast } = recordedRaycast({ guides })
   assert.equal(await raycast({ x: 200, y: 200 }, { guides: true }), null, 'nothing met')
   await families.guides.settled()
-  assert.equal(families.guides.arrived, false, 'held, hidden: no import started')
+  assert.equal(families.guides.arrived, false, 'a pick of none shown asks nothing')
+  const rt = { gpu: {}, run: {}, context: { guides } } as unknown as WebgpuPagesRuntime
+  askGuidePass(rt, {} as never)
+  await families.guides.settled()
+  assert.equal(families.guides.arrived, true, 'asked ahead, before a guide shows')
   line.setVisible(true)
   assert.equal(anyGuideShown(guides), true, 'one shown again')
   line.remove()
