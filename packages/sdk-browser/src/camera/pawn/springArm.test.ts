@@ -9,7 +9,7 @@ import {
 } from '../../../../sdk-core/src/collision/springArmSettings.ts'
 import { SPRING_ARM_DEFAULTS } from '../../../../sdk-core/src/collision/springArmDefaults.ts'
 import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSettings.ts'
-import { createGuideSet, guidesHeld, type Guides } from '../../guides/guideSet.ts'
+import { createGuideSet, guidesHeld, type Guides } from '../../modules/guides/guideSet.ts'
 import { armUnder, mountAt } from './springArm.fixture.ts'
 
 /** Numbers rounded to the micrometre. */

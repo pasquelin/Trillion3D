@@ -13,7 +13,7 @@ import type {
   RayReach,
   RootTarget,
 } from '../../api/query/types.ts'
-import type { GuideHandle, Guides } from '../../guides/guideSet.ts'
+import type { GuideHandle, Guides } from '../../modules/guides/guideSet.ts'
 import { guideAt } from './raycastGuides.ts'
 import { traceScene, type RayScene } from './raycastScene.ts'
 import type { LoadedModel } from './models/loadedModel.ts'

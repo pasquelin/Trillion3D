@@ -9,7 +9,7 @@
 import { rayTriangle } from '../../../../math/src/geometry/rayTriangle.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { origin, rayInto, through } from '../../guides/rayInFrame.ts'
+import { origin, rayInto, through } from '../../session/world/rayInFrame.ts'
 import type { RagdollPick, RagdollPickKind } from './ragdollTypes.ts'
 
 /** What a pick reads of one part's guides: its capsule's mesh, half height and radius along its

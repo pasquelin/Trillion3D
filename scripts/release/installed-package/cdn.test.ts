@@ -29,7 +29,7 @@ test('each other family of the CDN bundle is the chunk of its code, never a chun
     const names = ['trillion3d.module.js', 'trillion3d-chunk-A.js', 'trillion3d-session-B.js']
     const chunks = ['trillion3d-particleCode-C.js', 'trillion3d-guideCode-D.js']
     for (const name of [...names, ...chunks, 'trillion3d-guideCode-D.js.map'])
-      writeFileSync(join(dist, name), '"sdk-browser/src/guides/guideCode.js"')
+      writeFileSync(join(dist, name), '"sdk-browser/src/modules/guides/guideCode.js"')
     const found = familyFiles(dist).filter(({ files }) => files.length)
     assert.deepEqual(found, [
       { family: 'particles', files: ['trillion3d-particleCode-C.js'] },

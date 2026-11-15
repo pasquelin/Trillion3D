@@ -260,7 +260,7 @@ export const HDR_PRESENT_PASS = 'Trillion3D HDR composition + present'
  *  (`../../../gpu/core/presentAt.ts`). */
 export const DIRECT_PRESENT_PASS = 'Trillion3D direct present'
 export const VIEW_PRESENT_PASS = 'Trillion3D view present'
-/** The guides drawn over the image (`../../../guides/guidePass.ts`). */
+/** The guides drawn over the image (`../../../modules/guides/guidePass.ts`). */
 export const GUIDE_PASS = 'Trillion3D guides'
 /** The x-ray view's edges, drawn over the lit image (`../../../visibility/passes/xray.ts`). */
 export const XRAY_PASS = 'Trillion3D x-ray'

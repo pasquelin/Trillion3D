@@ -38,7 +38,7 @@ export type WebgpuBindIdentity = {
  * The engine's one bind-group cache, with one exception: a family whose resources are many at
  * once, each bound every frame — an image per view presented (`gpu/core/presentAt.ts`), a texture
  * per chain a batch reduces (`materials/texture/mipGroups.ts`), a depth per view the guides are
- * tested against (`guides/guidePass.ts`) —, not a few taking turns, keeps each group
+ * tested against (`modules/guides/guidePass.ts`) —, not a few taking turns, keeps each group
  * with the resource, in a map weakly keyed by it: no depth fits a count the page sets, one below it
  * would make every group again each frame, one above it would hold destroyed resources.
  */

@@ -29,7 +29,7 @@ export type {
 export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls/characterArm.ts'
 export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
 export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
-export { controls } from '../../sdk-browser/src/guides/transform/index.ts'
+export { controls } from '../../sdk-browser/src/modules/guides/transform/index.ts'
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
@@ -51,15 +51,15 @@ export type {
   GrassVariety,
   TerrainGrassOptions,
 } from '../../sdk-browser/src/modules/terrain/grass/grassOptions.ts'
-export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/guides/guideSet.ts'
+export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type {
   GuideAddOptions,
   GuideHandle,
   GuideLines,
   GuidePoints,
   Guides,
-} from '../../sdk-browser/src/guides/guideSet.ts'
-export type { GuideShapeHandle } from '../../sdk-browser/src/guides/guideShape.ts'
+} from '../../sdk-browser/src/modules/guides/guideSet.ts'
+export type { GuideShapeHandle } from '../../sdk-browser/src/modules/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
 export type { ModelSurface } from '../../sdk-browser/src/foliage/modelSurface.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
@@ -115,19 +115,19 @@ export type {
   TextureLevelStore,
 } from '../../sdk-browser/src/materials/texture/levelReader.ts'
 export type { TrackballCameraControls } from '../../sdk-browser/src/camera/controls/trackballControls.ts'
-export type { TransformColours } from '../../sdk-browser/src/guides/transform/transformStyle.ts'
+export type { TransformColours } from '../../sdk-browser/src/modules/guides/transform/transformStyle.ts'
 export type {
   TransformControls,
   TransformControlsOptions,
   TransformEvent,
   TransformHost,
-} from '../../sdk-browser/src/guides/transform/transform.ts'
+} from '../../sdk-browser/src/modules/guides/transform/transform.ts'
 export type {
   TransformHandle,
   TransformMode,
   TransformSnap,
   TransformSpace,
-} from '../../sdk-browser/src/guides/transform/transformMath.ts'
+} from '../../sdk-browser/src/modules/guides/transform/transformMath.ts'
 export type { TransparentOcclusionAudit } from '../../sdk-browser/src/blend/transparent/occlusionAudit.ts'
 export type { WorldListener } from '../../sdk-browser/src/modules/audio/listener.ts'
 export {

@@ -63,7 +63,7 @@
   "packages/sdk-browser/src/gpu/core/writeChanged.ts:changed": "A typed scratch of word indices the module makes and grows itself.",
   "packages/sdk-browser/src/gpu/noise/blueNoiseSource.ts:loaded": "The engine's shipped blue-noise file, read once for the page and shared by every device and session.",
   "packages/sdk-browser/src/gpu/noise/blueNoiseSource.ts:pending": "The one read of the engine's shipped blue-noise file for the page, asked again only after a failure.",
-  "packages/sdk-browser/src/guides/guidePass.ts:frontSpec": "A texture spec of constants (label, format, usage), made once.",
+  "packages/sdk-browser/src/modules/guides/guidePass.ts:frontSpec": "A texture spec of constants (label, format, usage), made once.",
   "packages/sdk-browser/src/hair/compactionPass.ts:compactKernels": "The hair pass's pipelines by their variant (`preparedPipelines`): keys of plain values (sample counts, flags), each a per-device kernel maker — bounded by the variants, device-wide by design.",
   "packages/sdk-browser/src/hair/debugPanelsPass.ts:voxelPipelines": "The hair pass's pipelines by their variant (`preparedPipelines`): keys of plain values (sample counts, flags), each a per-device kernel maker — bounded by the variants, device-wide by design.",
   "packages/sdk-browser/src/hair/gbufferOverridePass.ts:kernels": "The hair pass's pipelines by their variant (`preparedPipelines`): keys of plain values (sample counts, flags), each a per-device kernel maker — bounded by the variants, device-wide by design.",

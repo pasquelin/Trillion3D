@@ -2,7 +2,7 @@ import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.t
 import { isZeroVector3 } from '../../../../math/src/vector/vector.ts'
 import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import type { SpringArmSettings } from '../../../../sdk-core/src/collision/springArmSettings.ts'
-import type { Guides } from '../../guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/guideSet.ts'
 import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation.ts'
 import { lagLocation } from './armLag.ts'
 import { createLagMarkers } from './armMarkers.ts'
