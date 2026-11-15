@@ -1,4 +1,5 @@
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
+import { sameMatrixBits } from '../../../../math/src/matrix/matrixElements.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../contracts/distanceFieldAbi.ts'
 import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../contracts/lightingChannelsAbi.ts'
 import { buildMeshCards, isTracked, moveMeshCards } from './cardScene.ts'
@@ -151,16 +152,18 @@ export function updateAtlasSize(
 const MOVED_CARDS: Card[] = []
 
 /** Moves the cards of `placement` to its matrix, and tells the tables; the law looks again at what it said of them,
- *  the eyes taken in their new space (`planMemo.ts`). */
-function moveCards(cache: SurfaceCache, placement: Placement) {
+ *  the eyes taken in their new space (`planMemo.ts`). Where the matrix changed (`moved`), the instance keeps the update
+ *  clock of the move (`MeshCardsInstance.movedAt`), which goes up with its cards' records. */
+function moveCards(cache: SurfaceCache, placement: Placement, moved: boolean) {
   if (placement.meshCards < 0) return
   const instance = cache.meshCards.at(placement.meshCards)
   MOVED_CARDS.length = 0
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
     MOVED_CARDS.push(cache.cards.at(at))
-  const moved = moveMeshCards(instance, MOVED_CARDS, placement.world)
+  const placed = moveMeshCards(instance, MOVED_CARDS, placement.world)
   MOVED_CARDS.length = 0
-  if (!moved) return
+  if (!placed) return
+  if (moved) instance.movedAt = cache.frame
   lookAgain(cache, instance)
   cache.changes.meshCards.add(placement.meshCards)
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
@@ -197,11 +200,13 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
     known.emissive === emissive &&
     known.opaqueOrMasked === opaqueOrMasked
   ) {
+    // A placement told again at the very bits of its matrix (its channels or its surfaces changed) did not move.
+    const moved = !sameMatrixBits(known.world, source.world)
     known.world.set(source.world)
     updateBounds(known)
     cullAgain(cache, known)
     cache.changes.groups.add(id)
-    moveCards(cache, known)
+    moveCards(cache, known, moved)
     setChannels(cache, known, lightingChannels)
     return true
   }

@@ -112,6 +112,10 @@ export interface MeshCardsInstance {
   /** The mask of the lighting channels of the placement's object (`../../contracts/lightingChannelsAbi.ts`): a light
    *  lights its cards only where it shares one. */
   lightingChannels: number
+  /** The update clock (`SurfaceCache.frame`) of the image whose update last told its matrix changed, 0 while it never moved:
+   *  told before that image's lighting, which runs at the clock's next tick (`advanceFrame`), so a page of its cards last lit
+   *  at this clock or before was lit where the cards no longer stand (`cardRecords.ts`, the lighting's moved queue). */
+  movedAt: number
   /** For each direction, the bit mask of its cards: bit `i` is its i-th card. */
   readonly lookup: Uint32Array
   /** What the law's last asking of its cards left (`planMemo.ts`): the eyes in its space, three numbers each; the

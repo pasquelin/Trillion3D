@@ -194,7 +194,8 @@ function sectionsOf(source: TableSource) {
       fill: (w: CardWords, at: number, index: number) => {
         const { cards, meshCards } = source.cache
         const card = cards.has(index) ? cards.at(index) : undefined
-        writeCardWords(w, at, card, card ? meshCards.at(card.meshCards).lightingChannels : 0)
+        const instance = card ? meshCards.at(card.meshCards) : undefined
+        writeCardWords(w, at, card, instance?.lightingChannels ?? 0, instance?.movedAt ?? 0)
       },
     },
     pageTable: {
