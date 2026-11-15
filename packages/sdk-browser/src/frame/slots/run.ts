@@ -205,6 +205,12 @@ export function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) 
   return false
 }
 
+/** The module behind a row of the pass slots started (`Engine.passSlotStarted`): every view drawn
+ *  again once, as after a write of the context its `wanted` reads (`settingsWritten`), so a view at
+ *  rest — whose revisions a module's gate does not move — shows the row's image again, its code
+ *  asked where the image wants it and drawn the image after it arrived. */
+export const passSlotStarted = (rt: WebgpuPagesRuntime) => settingsWritten(rt.context)
+
 /** A view parked or let go: what each arrived code holds for the view of `gpu` given back
  *  (`PassSlotCode.releaseView`); a row whose code is absent, or that keeps nothing by view, does
  *  nothing. */
