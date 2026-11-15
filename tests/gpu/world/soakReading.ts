@@ -50,11 +50,14 @@ export type Reading = {
  *  with its start's reading held, as its end's heap is, so the counts that reading holds are no
  *  growth), the objects' noise there and the heap, collected, after each of its cycles. */
 type Cycle = Awaited<ReturnType<typeof collectedHeapBytes>>
+/** What a cycle's end reads: the heap, collected, then the session ledger's bytes and the device's
+ *  live resources — a growth of either by the cycle is a leak as the heap's is. */
+export type CycleRead = Cycle & { bytes: number; live: number }
 export type Phase = {
   name: string
   base: Cycle
   noise: number
-  cycles: Cycle[]
+  cycles: CycleRead[]
   start: Reading
   end: Reading
 }
@@ -79,6 +82,16 @@ async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
   }
 }
 
+/** What `soaked` holds at a cycle's end (`CycleRead`): the heap read first, collected, the counts
+ *  after it, so the heap holds none of them. */
+async function cycleReading({ counter, runtime }: Soaked): Promise<CycleRead> {
+  const heap = await collectedHeapBytes()
+  const bytes = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot().bytes ?? 0
+  let live = 0
+  for (const count of Object.values(counter.kinds())) live += count
+  return { ...heap, bytes, live }
+}
+
 /** What a phase runs: `cycles` runs of `cycle`, a heap snapshot at its start and end when
  *  `snapshots` (`SNAPSHOTS`). */
 export type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean }
@@ -90,11 +103,11 @@ export async function phase(name: string, soaked: Soaked, run: Cycles): Promise<
   const base = await collectedHeapBytes()
   const noise = await heapNoise(base.kept)
   if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-start`, 'soak')
-  const cycles: Cycle[] = []
+  const cycles: CycleRead[] = []
   for (let at = 0; at < run.cycles; at++) {
     await run.cycle()
     await collectUntil(() => soaked.counter.reachable() === 0)
-    cycles.push(await collectedHeapBytes())
+    cycles.push(await cycleReading(soaked))
   }
   const end = await reading(soaked)
   if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-end`, 'soak')

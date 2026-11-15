@@ -26,6 +26,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import type { Phase, Reading, Soak } from './soakPage.ts'
+import type { CycleRead } from './soakReading.ts'
 import { grownByCycle, heapBound, holdJitStill } from '../../kit/device/objectHeap.ts'
 
 // The JIT held still before the page loads (`holdJitStill`): what the phases read is what the
@@ -76,6 +77,8 @@ function told({ phases, p95, turns, hidden, widths, mutant }: Soak) {
         buffers: end.buffers - base.buffers,
         heap: end.heap - base.heap,
         cycles: cycles.map(({ kept }) => kept - base.kept),
+        cyclesBytes: cycles.map(({ bytes }) => bytes - start.bytes),
+        cyclesLive: cycles.map(({ live }) => live - total(start)),
         cyclesHeap: cycles.map(({ heap }) => heap - base.heap),
         reached: end.reached,
         ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
@@ -87,14 +90,23 @@ function told({ phases, p95, turns, hidden, widths, mutant }: Soak) {
   }
 }
 
-/** `phase` ends as it began: its live resources, its ledger, its retire list, nothing it destroyed
- *  still reached, and what the program keeps grown by no cycle past its bound. */
+/** `phase` ends as it began, or holds less: none of its live resources more by kind, nor of its
+ *  ledger's bytes and allocations — a compaction gives some back, a leak never does —, neither grown
+ *  by the cycle either (`grownByCycle` over the ledger's bytes and the live resources read after
+ *  each cycle), its retire list empty, nothing it destroyed still reached, and what the program
+ *  keeps grown by no cycle past its bound. */
 function assertSteady(phase: Phase) {
-  const { name, start, end } = phase
+  const { name, start, end, cycles } = phase
   const labels = JSON.stringify(moved(start.labels, end.labels))
-  assert.deepEqual(end.kinds, start.kinds, `${name}: live resources by kind, by label ${labels}`)
-  assert.equal(end.bytes, start.bytes, `${name}: the session ledger's bytes`)
-  assert.equal(end.allocations, start.allocations, `${name}: the session ledger's allocations`)
+  for (const [kind, count] of Object.entries(end.kinds))
+    assert.ok(count <= (start.kinds[kind] ?? 0), `${name}: ${kind}s live more, by label ${labels}`)
+  assert.ok(end.bytes <= start.bytes, `${name}: the session ledger's bytes grew`)
+  assert.ok(end.allocations <= start.allocations, `${name}: the session ledger's allocations grew`)
+  for (const [what, of] of [
+    ['ledger bytes', (read: CycleRead) => read.bytes],
+    ['live resources', (read: CycleRead) => read.live],
+  ] as const)
+    assert.ok(grownByCycle(cycles, of) <= 0, `${name}: its ${what} grew by the cycle`)
   assert.equal(end.backlog.retired, 0, `${name}: resources retired, never destroyed`)
   assert.equal(end.backlog.open, 0, `${name}: encoders left open`)
   assert.equal(
