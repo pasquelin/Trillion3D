@@ -8,8 +8,7 @@
  */
 import { PI } from '../../../math/src/constants.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
-import { BUOYANCY_WORDS, OP, PLANE_WORDS } from '../physics/layout.ts'
-import { WATER_DENSITY } from '../physics/options.ts'
+import { BUOYANCY_WORDS, OP, PLANE_WORDS, WATER_DENSITY } from '../physics/engine.ts'
 import { Waves, type WaveSpec } from './waves.ts'
 
 /**

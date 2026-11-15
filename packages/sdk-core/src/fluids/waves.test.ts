@@ -5,7 +5,7 @@ import { OCEAN } from './waves.fixture.ts'
 import { waveHeight } from './surface.ts'
 import { Waves } from './waves.ts'
 import { WaterSurface } from './waterSurface.ts'
-import { BUOYANCY_WORDS, OP, PLANE_WORDS } from '../physics/layout.ts'
+import { BUOYANCY_WORDS, OP, PLANE_WORDS } from '../physics/engine.ts'
 import { lcgRandom } from '../../../math/src/sequence/random.ts'
 import { hypot2 } from '../../../math/src/float/hypot.ts'
 

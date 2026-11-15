@@ -10,7 +10,7 @@
  * from a record or an array the page writes into after. The rest an image never reads: what the
  * GPU's words take of it is written at `update` (`ParticlePool.revision`).
  */
-import { GRAVITY_PRESETS } from '../physics/options.ts'
+import { GRAVITY_PRESETS } from '../physics/engine.ts'
 import type { ParticleSpawn } from './emitter.ts'
 import type {
   ParticleColor,

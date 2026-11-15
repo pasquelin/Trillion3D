@@ -2,34 +2,35 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
-import { RAGDOLL_STAGING } from '../physics/ragdoll/ragdollStaging.ts'
-import { RAGDOLL_ACT_NAMES, RAGDOLL_ACTS } from '../physics/ragdoll/ragdollActs.ts'
-import { ragdollOption } from './ragdollOptionSchema.ts'
-import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
-import type { JsonSchemaProperty } from './types.ts'
 import {
-  boundedReflex,
-  RAGDOLL_CENTRE_BOUNDS,
+  RAGDOLL_STAGING,
+  RAGDOLL_ACT_NAMES,
+  RAGDOLL_ACTS,
   RAGDOLL_CONTROLS,
   RAGDOLL_DAMPING,
   RAGDOLL_EVENTS,
   RAGDOLL_GRIP,
-  RAGDOLL_GUIDE_COLOURS,
-  RAGDOLL_PART_BOUNDS,
   RAGDOLL_REFLEXES,
   RAGDOLL_SHOT,
   RAGDOLL_SHOT_ARM_MODES,
-  RAGDOLL_SOFT_BOUNDS,
-} from '../physics/ragdoll/ragdollSpec.ts'
-import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
-import {
+  RAGDOLL_BEHAVIOURS,
+  RAGDOLL_STATES,
   RAGDOLL_TUNING_NAMES,
   tuningSpec,
   type RagdollTuningSpec,
-} from '../physics/ragdoll/ragdollTuning.ts'
-import { checkRagdollAsset } from '../physics/ragdoll/ragdollCheck.ts'
-import { part } from '../physics/ragdoll/ragdollAsset.fixture.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
+  DEFAULT_PHYSICS_BUDGET,
+  type RagdollPart,
+} from '../physics/index.ts'
+import { ragdollOption } from './ragdollOptionSchema.ts'
+import type { JsonSchemaProperty } from './types.ts'
+import { boundedReflex, part } from '../physics/ragdoll/kit.fixture.ts'
+import {
+  RAGDOLL_CENTRE_BOUNDS,
+  RAGDOLL_GUIDE_COLOURS,
+  RAGDOLL_PART_BOUNDS,
+  RAGDOLL_SOFT_BOUNDS,
+  checkRagdollAsset,
+} from '../physics/llm.ts'
 
 /** A skeleton of one bone, the root. */
 const ROOT = (rank: number) => rank === 0

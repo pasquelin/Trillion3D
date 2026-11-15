@@ -3,17 +3,17 @@
 // weighed at and the rules a cooked soft body is made by, which the page's `softBodyOf` reads too.
 import {
   GRAVITY_PRESETS,
-  PHYSICS_STEP,
-  SHAPE_DENSITY,
-} from '../../../packages/sdk-core/src/physics/options.ts'
-import {
   SOFT_AREAL_DENSITY,
   SOFT_FOOTPRINT,
   SOFT_LINEAR_DENSITY,
+} from '../../../packages/sdk-core/src/physics/index.ts'
+import {
+  PHYSICS_STEP,
+  SHAPE_DENSITY,
   SOFT_MAX_SWELL,
   SOFT_SUBSTEPS,
-} from '../../../packages/sdk-core/src/physics/soft/soft.ts'
-import { SOFT_VERTEX_WORDS } from '../../../packages/sdk-core/src/physics/soft/softLayout.ts'
+  SOFT_VERTEX_WORDS,
+} from '../../../packages/sdk-core/src/physics/generators.ts'
 import { float, header } from './statements.ts'
 
 /** The cook's shared constants, `physics_cook/rules.rs`. */

@@ -4,12 +4,12 @@
 // Needs the module built with `terrainWheels.cpp` (layout 25) and `combineFriction` (layout 33).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/layout.ts'
+import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/engine.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import { fieldOf } from '../physics/heightField.fixture.ts'
-import { jointRig, type Rig } from '../physics/joints/joints.fixture.ts'
-import { placeVehicle, RELEASED } from '../physics/vehicles/vehicles.fixture.ts'
+import { fieldOf } from '../physics/kit.fixture.ts'
+import { jointRig, type Rig } from '../physics/joints/kit.fixture.ts'
+import { placeVehicle, RELEASED } from '../physics/vehicles/kit.fixture.ts'
 
 /** Flat stone 96 m a side at y 0 about the origin, a hole from x −12 to 12 and z −28 to −8. */
 function holedGround(rig: Rig) {

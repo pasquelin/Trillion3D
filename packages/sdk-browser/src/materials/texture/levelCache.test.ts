@@ -18,7 +18,7 @@ import { createPageStreamer } from '../../geometry/streaming/pageStreamer.ts'
 import { servedPages } from '../../geometry/streaming/servedPages.fixture.ts'
 import { retained } from '../../geometry/streaming/retained.fixture.ts'
 import { worldBudget, worldPools } from '../../session/world/budget.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/options.ts'
+import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.ts'
 
 const BASE = 'https://host/cache/full/clusters.json'
 const textures = { url: '../../textures/v6/{sha}/{kind}-{level}.{format}', version: 6 }

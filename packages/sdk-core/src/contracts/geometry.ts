@@ -2,7 +2,7 @@ import type { DagReport, PrimitiveDagStall } from './dag.ts'
 import type { AssetScope } from './base.ts'
 import type { GeometryPageDescriptor, GeometryPageFormat } from '../page/contracts.ts'
 import type { TexturePreview } from '../texture/previewContracts.ts'
-import type { SoftBodyType } from '../physics/soft/soft.ts'
+import type { SoftBodyType } from '../physics/soft/engine.ts'
 
 /** One cluster of a compiled model: a small piece of triangles the engine loads on its own. */
 export interface Page {

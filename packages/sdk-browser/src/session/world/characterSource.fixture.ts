@@ -2,7 +2,7 @@ import type {
   CharacterBody,
   CharacterSettings,
 } from '../../../../sdk-core/src/collision/characterSettings.ts'
-import { GRAVITY_PRESETS } from '../../../../sdk-core/src/physics/options.ts'
+import { GRAVITY_PRESETS } from '../../../../sdk-core/src/physics/index.ts'
 import type { CharacterSource } from './controls/controlTargets.ts'
 
 /** A physics body reduced to what the controller reads: an endless floor at y = 0, a walk at

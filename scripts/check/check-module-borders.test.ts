@@ -1,35 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { moduleBorders } from './check-module-borders.ts'
-
-const BROWSER = 'packages/sdk-browser/src/physics/'
-const CORE = 'packages/sdk-core/src/physics/'
-const FAMILIES = 'packages/sdk-browser/src/session/host/families.ts'
-const PHYSICS = [{ name: 'physics', folders: [BROWSER, CORE], held: true }]
-
-/** The module's own files, which the importers below name: its two doors and two inside files. */
-const INSIDE: [string, string][] = [
-  [`${BROWSER}index.ts`, 'export const door = 1\n'],
-  [`${CORE}index.ts`, 'export const coreDoor = 1\n'],
-  [`${BROWSER}session/session.ts`, 'export const session = 1\n'],
-  [`${CORE}options.ts`, 'export type Options = { gravity: number }\nexport const SIZE = 4\n'],
-]
-
-/** The border of the physics module read from `importers` beside its own files, the code's
- *  loaders those of the tree: the code families and the workers' entries. */
-const borderOf = (importers: Record<string, string>) =>
-  moduleBorders(new Map([...INSIDE, ...Object.entries(importers)]), PHYSICS)[0]
-
-const crossingsOf = (importers: Record<string, string>) =>
-  borderOf(importers).crossings.map(
-    ({ importer, line, imported }) => `${importer}:${line} ${imported}`,
-  )
+import { BROWSER, CORE, FAMILIES, borderOf, crossingsOf } from './module-borders.fixture.ts'
 
 // Behaviour: outside, a file imports the module's light door, and nothing else of it statically.
 test('a static import of an inside file from outside is refused, its index.ts is accepted', () => {
   const importers = {
-    'packages/sdk-browser/src/world/door.ts': "import { door } from '../physics/index.ts'\n",
-    'packages/sdk-browser/src/world/folder.ts': "import { door } from '../physics'\n",
+    'packages/sdk-browser/src/index.ts': "export { door } from './physics/index.ts'\n",
+    'tests/world/folder.ts': "import { door } from '../../packages/sdk-browser/src/physics'\n",
     'packages/sdk-core/src/world/core.ts': "\nimport { SIZE } from '../physics/options.ts'\n",
     'packages/sdk-core/src/world/again.ts': "export { SIZE } from '../physics/options.ts'\n",
   }
@@ -109,6 +86,12 @@ test('a dynamic import from the code families is accepted, from elsewhere refuse
   assert.deepEqual(crossingsOf({ [FAMILIES]: lazy, [worker]: lazy, [other]: lazy }), [
     `${other}:1 ${BROWSER}session/session.ts`,
   ])
+  // A file beside a worker's entry, `new URL(…, import.meta.url)`, is loaded by it: from elsewhere,
+  // it crosses.
+  const beside = "export const url = new URL('../../physics/session/session.ts', import.meta.url)\n"
+  assert.deepEqual(crossingsOf({ [worker]: beside, [other]: beside }), [
+    `${other}:1 ${BROWSER}session/session.ts`,
+  ])
   // A static import of the session from the code families is no dynamic one: it crosses.
   const bound = { [FAMILIES]: "import { session } from '../../physics/session/session.ts'\n" }
   assert.deepEqual(crossingsOf(bound), [`${FAMILIES}:1 ${BROWSER}session/session.ts`])
@@ -132,4 +115,50 @@ test("a module's own file importing its index.ts is refused, its own test is acc
   // An inside file importing its door is no file outside: it counts in neither.
   const { importers, reached } = borderOf({ [`${BROWSER}a.ts`]: "import './index.ts'\n" })
   assert.deepEqual([importers, reached], [0, 0])
+})
+
+// Behaviour: inside, no source goes through any door of its module, its kit's included.
+test('a module’s own source importing its engine.ts or its kit is refused, its test is not', () => {
+  assert.deepEqual(
+    crossingsOf({
+      [`${BROWSER}engine.ts`]: 'export const engine = 1\n',
+      [`${CORE}kit.fixture.ts`]: 'export const kit = 1\n',
+      [`${BROWSER}worldPhysics.ts`]: "import { engine } from './engine.ts'\n",
+      [`${CORE}shape.ts`]: "import { kit } from './kit.fixture.ts'\n",
+      [`${CORE}shape.test.ts`]: "import { kit } from './kit.fixture.ts'\n",
+    }),
+    [`${BROWSER}worldPhysics.ts:1 ${BROWSER}engine.ts`, `${CORE}shape.ts:1 ${CORE}kit.fixture.ts`],
+  )
+})
+
+// Behaviour: index.ts and engine.ts stay light — no static value path through the module to its
+// code: a file loaded on demand or a `*Code.ts` file. A type, a deferred load or the kit is no
+// such path.
+test('a light door reaching the module’s code by static values is refused', () => {
+  assert.deepEqual(
+    crossingsOf({
+      [FAMILIES]: "export const physics = () => import('../../physics/session/session.ts')\n",
+      [`${BROWSER}engine.ts`]:
+        "export type { Kind } from './session/session.ts'\n" + "export { run } from './run.ts'\n",
+      [`${BROWSER}run.ts`]:
+        "import { session } from './session/session.ts'\nexport const run = 1\n",
+      [`${BROWSER}kit.fixture.ts`]: "export { session } from './session/session.ts'\n",
+      [`${CORE}index.ts`]: "export { size } from './sizeCode.ts'\n",
+      [`${CORE}sizeCode.ts`]: 'export const size = 1\n',
+      [`${CORE}engine.ts`]:
+        "export type { Options } from './options.ts'\n" + "export { later } from './later.ts'\n",
+      [`${CORE}later.ts`]: "export const later = () => import('./laterCode.ts')\n",
+      [`${CORE}laterCode.ts`]: 'export const code = 1\n',
+    }),
+    // The core's index.ts stands before the browser's engine.ts among the files read.
+    [`${CORE}index.ts:1 ${CORE}sizeCode.ts`, `${BROWSER}engine.ts:2 ${BROWSER}session/session.ts`],
+  )
+  // A worker's entry (`WORKERS`) is the module's code too.
+  assert.deepEqual(
+    crossingsOf({
+      [`${BROWSER}physicsWorker.ts`]: 'export const worker = 1\n',
+      [`${BROWSER}engine.ts`]: "export { worker } from './physicsWorker.ts'\n",
+    }),
+    [`${BROWSER}engine.ts:1 ${BROWSER}physicsWorker.ts`],
+  )
 })
