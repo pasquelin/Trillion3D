@@ -307,7 +307,8 @@ test inside may test a door. The generated public facade (`packages/sdk/`, writt
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
-benchmark and the animation, whose
+benchmark, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots — and the
+animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
