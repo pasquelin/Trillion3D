@@ -43,14 +43,12 @@ export interface HostJob {
 }
 
 /** How a compilation ended: its exit code, the files under the output folder, the trap that
- *  stopped a thread, if one did, and the bytes its memory had reached; or why it never ran — its
- *  inputs could not be placed (`refused`), the browser refused it its memory (`memoryRefused`, the
- *  bytes it asked). */
+ *  stopped a thread, if one did; or why it never ran — its inputs could not be placed (`refused`),
+ *  the browser refused it its memory (`memoryRefused`, the bytes it asked). */
 export interface HostEnd {
   exit: number
   files: Map<string, Uint8Array>
   trap?: string
-  memoryBytes?: number
   refused?: string
   memoryRefused?: number
 }
@@ -162,8 +160,7 @@ function runModule(job: HostJob, tree: MemoryFiles, memory: WebAssembly.Memory, 
     for (const worker of workers) worker.terminate()
     io.end()
     const files = listFiles(tree, job.output)
-    const memoryBytes = memory.buffer.byteLength
-    ended.resolve({ exit, files, memoryBytes, ...(trap === undefined ? {} : { trap }) })
+    ended.resolve({ exit, files, ...(trap === undefined ? {} : { trap }) })
   }
   const served = servedCalls(
     wasiFiles(tree, () => memory.buffer, io.streams),

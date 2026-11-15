@@ -78,7 +78,6 @@ test("a module's threads are served by the host: the spawn, both streams and the
   assert.deepEqual(text, { 1: 'main\n', 2: 'done\n' })
   assert.deepEqual(started, [0, 1])
   assert.deepEqual([...end.files], [['kept.bin', new Uint8Array([9])]])
-  assert.equal(end.memoryBytes, 65536, 'the bytes its memory reached: its one page')
 })
 
 test('inputs that cannot be placed end the run before the module starts, saying why', async () => {
