@@ -27,15 +27,21 @@ const { withDepthStep, depthStepOf } = shaderRun<{
   withDepthStep: (flags: number, step: number) => number
   depthStepOf: (flags: number) => number
 }>(SURFACE_VELOCITY_WGSL, ['withDepthStep', 'depthStepOf'], {})
+/** The pass's view (`TaaView`) holding the words `named`, every other vector of it none: among them
+ *  the camera not told to have stood (`draws.y`), so a word the view gains reads as none here. */
+const viewOf = (named: Record<string, unknown>) =>
+  new Proxy(named, { get: (words, name: string) => words[name] ?? [0, 0, 0, 0] })
+
 /** The view the camera moved by 0.1 along x, whose still surfaces are carried by `(−0.1, 0)`; an
  *  orthographic one where `ortho`, a cut where `cut`. */
-const movedView = ({ ortho = false, cut = false } = {}) => ({
-  prevViewProj: builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.1, 0, 0, 1),
-  invViewProj: builtins.mat4x4f(...IDENTITY_MATRIX4),
-  render: [64, 32, 1 / 64, 1 / 32],
-  params: [cut ? 1 : 0, 0, 0, 0],
-  radius: [0, 0, 1, ortho ? 1 : 0],
-})
+const movedView = ({ ortho = false, cut = false } = {}) =>
+  viewOf({
+    prevViewProj: builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.1, 0, 0, 1),
+    invViewProj: builtins.mat4x4f(...IDENTITY_MATRIX4),
+    render: [64, 32, 1 / 64, 1 / 32],
+    params: [cut ? 1 : 0, 0, 0, 0],
+    radius: [0, 0, 1, ortho ? 1 : 0],
+  })
 
 /** The responsiveness mark a layer writes and the nearest velocity reads (`visibility/types.ts`). */
 const { responsiveMark, markedResponsive } = shaderRun<{
@@ -189,19 +195,17 @@ test('a surface the camera alone carries is not moving, nor is a point at infini
     shaderRun<{
       isMoving: (p: Vec, zc: number, z: number, n: number[], animated: boolean) => number
     }>(velocityShader(), ['isMoving'], {
-      view: {
+      view: viewOf({
         render: [8, 8, 1 / 8, 1 / 8],
         // Depth 1/z, a pixel radius of a thousandth of it.
         depth: [0, 1, 1, 0],
         radius: [0.001, 0, 1, 0],
         parallax: [0, 0, 0, 0],
         rates: [0, 0, 0, 0],
-        // The camera not told to have stood: the parallax's share is measured (`isMoving`).
-        draws: [0, 0, 0, 0],
         prevViewProj: identity,
         invViewProj: now,
         prevInvViewProj: before,
-      },
+      }),
     }).isMoving([3, 3], zc, closestZ, nearest, false)
   // The off-screen vector a point behind the last view gets, on a surface that does not move.
   assert.equal(run([4, 4, 0, 0]), 0)
