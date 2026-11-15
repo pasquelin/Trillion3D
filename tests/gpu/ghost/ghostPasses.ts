@@ -18,6 +18,8 @@ import {
   motionBlurIdle,
 } from '../../../packages/sdk-core/src/contracts/motionBlurOptions.ts'
 import { imagesToForget } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 export interface PassLaw {
   /** The images a history that followed a change takes to forget the view before it, under one
@@ -87,8 +89,8 @@ export function lawOf(history: History | 'every'): PassLaw {
   if (history !== 'every') return LAWS[history]
   const all = Object.values(LAWS)
   return {
-    forgets: (rt, world) => Math.max(...all.map((law) => law.forgets(rt, world))),
-    follows: (rt, world) => Math.max(...all.map((law) => law.follows(rt, world))),
+    forgets: (rt, world) => maxOf(all.map((law) => law.forgets(rt, world))),
+    follows: (rt, world) => maxOf(all.map((law) => law.follows(rt, world))),
   }
 }
 
@@ -99,7 +101,7 @@ export function edgeReach(rt: WebgpuPagesRuntime, world: World) {
   const [render] = rt.gpu.targetSize,
     [display] = rt.gpu.displaySize
   if (world.temporalAntialiasing !== 'off') return taaReachPixels(render, display)
-  return render < display ? Math.ceil(display / render) : 0
+  return render < display ? ceilDiv(display, render) : 0
 }
 
 /** The images back the motion blur streaks the image at `cadence` images a second: the streak is
