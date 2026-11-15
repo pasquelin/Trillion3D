@@ -41,9 +41,9 @@ export type WorldCells = {
    *  cell —, to show in the sync its cell turns visible (`worldHeld.ts`): what a load blocking on
    *  slow streaming waits for no more (`../../partition/slowStreaming.ts`). */
   fileHeld(instance: number, file: number): boolean
-  /** Each placement of a cell file held back at the last cut under the actor drawn over its HLOD 0
-   *  cell, told to `visit` by its index in the cut: what asks its pages while it waits, so that its
-   *  sources show fine in the image its cell swaps in (`../../../frame/prepare/heldWarm.ts`). */
+  /** Each placement of a cell file held back under the actor drawn over its HLOD 0 cell, as it
+   *  stands, told to `visit` by its index in the cut: what asks its pages while it waits, so that
+   *  its sources show fine in the image its cell swaps in (`../../../frame/prepare/heldWarm.ts`). */
   heldPlacements(visit: (w: number) => void): void
   /** The slot of the word of cell file `file` of instance `instance`, -1 while no placement of the
    *  cut lies in it. */

@@ -25,9 +25,10 @@
  * child still wished. A cell file waits so on its HLOD 0 cell: loaded while that cell, wished and
  * waited for, is not visible and an actor is drawn over it — the cell's own, or one above it, which
  * stands for every file of the cell —, it shows in the sync the cell turns visible, its sources
- * never drawn under that actor (`fileHeld`); under no actor, it shows once loaded, nothing there to
- * swap with (`worldHeld.ts`). A cell whose content is lost, or held back by a child's failed actor,
- * waits for nothing, and holds no file back.
+ * never drawn under that actor (`fileHeld`), one shown before that actor came hidden again as it
+ * comes; under no actor, it shows once loaded, nothing there to swap with (`worldHeld.ts`). A cell
+ * whose content is lost, or held back by a child's failed actor, waits for nothing, and holds no
+ * file back.
  *
  * A warm-up (`warmWith`, `worldWarm.ts`, `../../../frame/prepare/hlodWarm.ts`) asks an actor's
  * geometry, and its textures at the size it covers on screen, for so many frames in a row, its
@@ -105,7 +106,7 @@ function cellQueries(s: Follow) {
     /** Whether cell file `file` of instance `instance` was loaded and held back at the last cut
      *  under the actor drawn over its HLOD 0 cell, which draws its area (`worldHeld.ts`). */
     fileHeld: (instance: number, file: number) => fileHeld(s, s.files.slotIn(instance, file)),
-    /** Each placement of a file held back under an actor at the last cut (`worldHeld.ts`). */
+    /** Each placement of a file held back under an actor, as it stands (`worldHeld.ts`). */
     heldPlacements: (visit: (w: number) => void) => heldPlacements(s, visit),
     /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
      *  `pageBase(instance) + r`. */
@@ -203,8 +204,8 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
   const { files, placed, marks, unshown } = s
-  /** Whether a file, wished and loaded, stays hidden this sync (`worldHeld.ts`). */
-  const held = (g: number) => heldBack(s, g)
+  /** What a file, wished — shown, or loaded —, does this sync (`worldHeld.ts`). */
+  const held = (g: number, shown: boolean) => heldBack(s, g, shown)
   return {
     ...followerInputs(s),
     ...followerSwitches(s),
