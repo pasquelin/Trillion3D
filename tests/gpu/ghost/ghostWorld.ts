@@ -117,7 +117,7 @@ type Opening = {
 
 /** What a world draws at, read back from it: its preset, its screen probes' level and what gathers
  *  its indirect light (`finalGatherMethod`), its smoothing's level. */
-export function qualityOf(world: World) {
+function qualityOf(world: World) {
   const { screenProbes: probes, finalGatherMethod: gather } = world.indirectLight
   return { preset: world.quality.preset, probes, gather, smoothing: world.temporalAntialiasing }
 }
