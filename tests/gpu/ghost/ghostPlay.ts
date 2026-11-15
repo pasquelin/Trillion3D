@@ -1,16 +1,16 @@
-// THE TWIN LAW (#1598), a chart whose mark is one carrier — a colour seen, bounced or reflected, a
-// shadow, a contact shadow (`Isolation.carrier`) —, whose influence stays inside its boxes: one moved
-// world of a chart and its twin, the same chart walking the same motion on the same fixed step, image
-// for image, its mover's mark hidden (`Isolation.mark`) till the stop's image, where it shows. Both
-// held at the motion's start on one sequence — each came to rest by its own loading, the twin's
-// another by the mark, and the two were then set in step (`restInStep`) —, both drawn each image,
-// the poses placed ahead of each frame (`playWalk.ts`); before each image both draw from the same
-// sequences — the image's number, the noise clock's index, the jitter's rank, the history's images
-// (`world.diagnostic.sequences`) —, or the play stops there and says where they parted. So the two
-// images differ only by what the past holds of the mark: in motion, read at its instants, and after
-// the stop, each image till both hold (`ghostReading.ts`, `ghostPasses.ts`). A chart whose mark is
-// its mover's presence in every pass (`'presence'`, the car's) reaches the room beyond its boxes —
-// its bounce, the sky it hides —, which its twin has none of: it is read by the presence law
+// THE TWIN LAW (#1598), a chart whose pass keeps its mover's mark inside its boxes
+// (`PassLaw.spreads` false) — the image's history, a shadow map, a contact shadow, a reflection —:
+// one moved world of a chart and its twin, the same chart walking the same motion on the same fixed
+// step, image for image, its mover's mark hidden (`Isolation.mark`) till the stop's image, where it
+// shows. Both held at the motion's start on one sequence — each came to rest by its own loading,
+// the twin's another by the mark, and the two were then set in step (`restInStep`) —, both drawn
+// each image, the poses placed ahead of each frame (`playWalk.ts`); before each image both draw
+// from the same sequences — the image's number, the noise clock's index, the jitter's rank, the
+// history's images (`world.diagnostic.sequences`) —, or the play stops there and says where they
+// parted. So the two images differ only by what the past holds of the mark: in motion, read at its
+// instants, and after the stop, each image till both hold (`ghostReading.ts`, `ghostPasses.ts`). A
+// chart whose pass carries its mover past its boxes — the light it bounces, its presence in every
+// pass — reaches the room there, which its twin has none of: it is read by the presence law
 // (`presencePlay.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'

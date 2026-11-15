@@ -1,11 +1,14 @@
-// The indirect light leaves no trail (#1598), on its chart (`bench/kit/charts/indirect-light.ts`): a
-// matte red box slides and stops on a white mat, its bounce tinting the mat, the temporal resolve
-// off; beside it its twin, whose box is a grey till the stop, on the same sequences (`ghostPlay.ts`).
-// The probes state no number of images for the light a mover leaves: a pixel the box left is the
-// twin's to the bit, in motion and after the stop, till they state one (`ghostPasses.ts`, `follows`);
-// from the probes' forgetting images after the stop on (`imagesToForget`), the image is the twin's,
-// every channel, to the two histories' residue (`ghostProof.ts` asserts). Red today on the probes'
-// lag behind a mover.
+// The indirect light leaves no trail (#1598), on its chart (`bench/kit/charts/indirect-light.ts`):
+// a matte red box slides and stops on a white mat, its bounce tinting the mat, the temporal resolve
+// off. The probes' bounce carries the red past what the chart boxes (`ghostPasses.ts`, `spreads`):
+// the chart is read by the presence law (`presencePlay.ts`), against worlds that always stood at
+// the poses it shows (`references.ts`), not beside a twin — a grey twin bounced none of the red, 30
+// to 55 % of the pixels the box left differing from it at every age, and its red shown at the stop
+// restarted its noise clock. The probes state no number of images for the light a mover leaves: a
+// pixel the box left is the reference's, where it is smooth, to two histories' residue, in motion
+// and after the stop, till they state one (`ghostPasses.ts`, `follows`); from the probes'
+// forgetting images after the stop on (`imagesToForget`), every pixel is the rest's to that residue
+// (`ghostProof.ts` asserts). Red today on the probes' lag behind a mover.
 //
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/indirect-light.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/indirect-light.gpu.ts

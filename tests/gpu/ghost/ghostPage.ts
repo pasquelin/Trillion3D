@@ -1,14 +1,16 @@
-// The page of the ghost proofs (#1598): one chart (`bench/kit/charts/`), each of its motions at each
-// cadence and speed of its regime's plan, in fresh worlds on Dawn (`ghostWorld.ts`) on the regime's
-// canvas, their temporal sequences running as a page's run them. A moved world is read by the law of
-// its chart's carrier (`Isolation.carrier`): against its twin, the same chart walking the same motion
-// on the same sequences with its mover's mark hidden till the stop (`ghostPlay.ts`); or, for a mark
-// that is the mover's presence in every pass, against worlds that always stood at the poses it shows
-// (`presencePlay.ts`, `references.ts`). The bounds it is held to are those of the history its chart
-// isolates (`ghostPasses.ts`). Before the plays, the chart's soundness: two fresh worlds at rest on
-// one sequence, the mark shown and hidden, must differ by the mark's signature where it shows at rest
-// (`GhostDressed.showsAt`, its boxes where left out); and on a mirror, the live image against the
-// engine's reference at rest (`mirrorBlack.ts`).
+// The page of the ghost proofs (#1598): one chart (`bench/kit/charts/`), each of its motions at
+// each cadence and speed of its regime's plan, in fresh worlds on Dawn (`ghostWorld.ts`) on the
+// regime's canvas, their temporal sequences running as a page's run them. A moved world is read by
+// the law of what its chart's pass spreads (`PassLaw.spreads`, `ghostPasses.ts`), whatever carries
+// its mark: against its twin, the same chart walking the same motion on the same sequences with its
+// mover's mark hidden till the stop, for a pass that keeps the mover within its boxes
+// (`ghostPlay.ts`); or, for one that carries it past them — the bounce, every pass at once —,
+// against worlds that always stood at the poses it shows (`presencePlay.ts`, `references.ts`). The
+// bounds it is held to are those of the history its chart isolates (`ghostPasses.ts`). Before the
+// plays, the chart's soundness: two fresh worlds at rest on one sequence, the mark shown and
+// hidden, must differ by the mark's signature where it shows at rest (`GhostDressed.showsAt`, its
+// boxes where left out); and on a mirror, the live image against the engine's reference at rest
+// (`mirrorBlack.ts`).
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
 import { atSpeed, MOTIONS } from '../../../bench/kit/charts/ghost.ts'
 import type { Chart, ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
@@ -132,10 +134,11 @@ function presenceOf(
   return { reads, store }
 }
 
-/** The chart's soundness (`soundness`) and, for a presence chart, the references its plays read
- *  (`presenceOf`): the image of the soundness pair's world whose mark shows handed to them alone,
- *  none kept by the run — a twin chart's plays read none, and a presence chart's store lets it go
- *  after its last reader. */
+/** What a run reads before its plays: the law its chart's history holds it to (`lawOf`), its
+ *  soundness (`soundness`), and for a chart whose pass spreads past its boxes (`PassLaw.spreads`)
+ *  the references its plays read (`presenceOf`) — the image of the soundness pair's world whose
+ *  mark shows handed to them alone, none kept by the run: a twin chart's plays read none, and a
+ *  presence chart's store lets it go after its last reader. */
 async function beforePlays(
   chart: Chart,
   dressed: Dressed,
@@ -144,10 +147,10 @@ async function beforePlays(
   rest: Rest,
   errors: string[],
 ) {
+  const law = lawOf(dressed.isolates.history)
   const { signature, black, shown } = await soundness(chart, dressed, rest, errors)
-  const presence =
-    dressed.isolates.carrier === 'presence' ? presenceOf(chart, regime, cases, rest, shown) : null
-  return { signature, black, presence }
+  const presence = law.spreads ? presenceOf(chart, regime, cases, rest, shown) : null
+  return { law, signature, black, presence }
 }
 
 /** What a run asks: its chart by its id, its regime, and the contact sheets written as each case
@@ -176,11 +179,10 @@ async function readChart(
   const errors: string[] = []
   const dressed = await dressedOf(chart)
   const { history } = dressed.isolates
-  const law = lawOf(history)
   const normal = dressed.motions[MOTIONS[0]]!
   const rest = { size, final: normal.at(normal.seconds), step: 1000 / plan[0]!.cadence }
   const cases = casesOf(plan, dressed)
-  const { signature, black, presence } = await beforePlays(
+  const { law, signature, black, presence } = await beforePlays(
     chart,
     dressed,
     regime,

@@ -1,22 +1,24 @@
-// THE PRESENCE LAW (#1598), a chart whose mark is its mover's presence in every pass that lights the
-// room (`Isolation.carrier`, `'presence'`: the car's, every pass on). Such a mover rightly reaches
-// the room far past its boxes — the light it bounces, the sky it hides —, which a twin whose mover
-// lights nothing has none of, and a twin that shows its mark at the stop builds its cards and fields
-// then and restarts its noise clock, parting from the moved world: no twin holds it (the twin law,
-// `ghostPlay.ts`, reads every other carrier). The owner's law of light behind a mover: its light and
-// shade follow it as a rough shape of it, nothing stays where it was, nothing comes and goes like
-// smoke. So the image a moved world shows at a pose is the image of a world that has always stood at
-// that pose, on every smooth surface, to a history's residue. One moved world, its mark shown, played
-// on the chart's fixed step (`playWalk.ts`); its references, held images of fresh worlds of the chart
-// at the poses it is read at (`references.ts`), taken before it opens. In motion, at each instant
-// read, against the reference at the pose it shows: the pixels the mover left, by age, past the
-// levels beyond the images its pass takes to follow a mover and the motion blur's streak; and the
-// room it never covered, past the levels — smoke, or light lagging far from the mover. After the
-// stop, each image till the moved world holds, against the reference at the rest: the left pixels
-// by age; from its pass's forgetting images on, every pixel by region. Only where the reference is
-// smooth round a pixel (`smoothOf`, `SMOOTH_LEVELS`) and off the mover's edges: each reading says how
-// many pixels it read and skipped, and a case that read none where the mover left some — at an
-// instant, or of its wake after the stop — fails by name (`ghostFailures.ts`).
+// THE PRESENCE LAW (#1598), a chart whose pass carries its mover past its boxes
+// (`PassLaw.spreads`), whatever carries its mark: the screen probes' bounce (the indirect light's
+// red box), every pass at once (the car's, its mark its presence in each). Such a mover rightly
+// reaches the room far past its boxes — the light it bounces, the sky it hides —, which a twin
+// whose mark is hidden has none of, and a twin that shows its mark at the stop builds its cards and
+// fields then and restarts its noise clock, parting from the moved world: no twin holds it (the
+// twin law, `ghostPlay.ts`, reads a pass that keeps its mover inside its boxes). The owner's law of
+// light behind a mover: its light and shade follow it as a rough shape of it, nothing stays where
+// it was, nothing comes and goes like smoke. So the image a moved world shows at a pose is the
+// image of a world that has always stood at that pose, on every smooth surface, to a history's
+// residue. One moved world, its mark shown, played on the chart's fixed step (`playWalk.ts`); its
+// references, held images of fresh worlds of the chart at the poses it is read at
+// (`references.ts`), taken before it opens. In motion, at each instant read, against the reference
+// at the pose it shows: the pixels the mover left, by age, past the levels beyond the images its
+// pass takes to follow a mover and the motion blur's streak; and the room it never covered, past
+// the levels — smoke, or light lagging far from the mover. After the stop, each image till the
+// moved world holds, against the reference at the rest: the left pixels by age; from its pass's
+// forgetting images on, every pixel by region. Only where the reference is smooth round a pixel
+// (`smoothOf`, `SMOOTH_LEVELS`) and off the mover's edges: each reading says how many pixels it
+// read and skipped, and a case that read none where the mover left some — at an instant, or of its
+// wake after the stop — fails by name (`ghostFailures.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
