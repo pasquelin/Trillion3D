@@ -87,12 +87,9 @@ export class WorldAudio extends WorldHearing {
       node._start = { offset: 0, fade: 0, level: 1 }
     this.play(node)
   }
-  /** It left: a sound stops, a volume's reverb goes. */
+  /** It left: a sound stops (its start dropped by the listener), a volume's reverb goes. */
   left(node: Object3D) {
-    if (isSound(node)) {
-      node._start = null
-      return this.bySound.get(node)?.finish()
-    }
+    if (isSound(node)) return this.bySound.get(node)?.finish()
     if (!isVolume(node)) return
     this.rooms.forget(node)
     this.roomsMoved = true

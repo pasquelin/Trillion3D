@@ -1,5 +1,6 @@
 // What the audio module's stop keeps of a sound, and what its start makes of it: a grouped sound
-// plays again on the new context; a fade under way goes on to its target.
+// plays again on the new context; a fade under way goes on to its target; a sound taken out of the
+// scene while off holds no start.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -50,4 +51,21 @@ test('a fade under way at the stop goes on at the start from where it stood to i
   close(set.value, 0.25, 'a quarter of the way in')
   close(ramp.value, 1, 'to the fade in’s level')
   close(ramp.at, now + 3, 'over the three seconds left')
+})
+
+test('a sound taken out of the scene while off holds no start: added back, it starts anew', async (t) => {
+  const world = worldOf(t)
+  const hum = object.sound(seconds(4), { loop: true })
+  world.add(hum)
+  await world.settled()
+  const context = await pageContext()
+  world.frame(1)
+  handTimers(t)
+  world.modules.page.set('audio', false)
+  world.scene.remove(hum)
+  assert.deepEqual([hum.playing, hum.time], [false, 0], 'out of every world, nothing plays')
+  world.add(hum)
+  world.modules.page.set('audio', true)
+  await world.settled()
+  assert.deepEqual(startsOf(context, hum), [0, 0], 'from its beginning, as it entered the world')
 })
