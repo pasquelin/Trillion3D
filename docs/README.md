@@ -17,6 +17,7 @@ scene, the camera, the renderer and the loop.
 | [Cache format](FORMAT.md) | Pointer, `clusters.json` and its pages, cluster DAG, pages, textures, prepared scene tables |
 | [Package architecture](../packages/README.md) | What each package owns, the native library, release work still required |
 | [Tests and benchmarks](TESTS.md) | Test layout, a headless world (no GPU), GPU proofs, performance benchmarks, quality gates |
+| [Performance audit](AUDIT-PERF.md) | The lossless frame-rate audit of #1339: method, reference, the leads measured, kept and rejected |
 | [Format fixtures](../tests/fixtures/formats/README.md) | The compiler's test inputs, one section per format: content, provenance, licence |
 | [Measurement harness](../bench/runner/README.md) | The bench, its options, the witnesses, the reports |
 | [Contributing](../CONTRIBUTING.md) | Engineering rules, measurement rules, the contribution workflow |

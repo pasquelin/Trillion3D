@@ -11,7 +11,7 @@ import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 
 import { resultWords, type FromPhysics, type PhysicsResults, type ToPhysics } from './protocol.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 
 /** A worker faked in place of `Worker`: it keeps the command words the page sends it. */
 interface FakeWorker {
@@ -65,17 +65,18 @@ export function poseRecord(id: number, pose: number[]) {
   return words
 }
 
-/** A scene and its world physics on a fake worker, the session loaded and the worker ready;
- *  `restore` puts the real `Worker` back. */
-export async function fakePhysicsWorld() {
-  const { workers, restore } = fakeWorkers()
+/** A scene and its world physics on a fake worker, the session loaded and the worker ready, what
+ *  the page sends it handed to `post`; `workers` lists it and each worker a session opened again
+ *  starts; `restore` puts the real `Worker` back. */
+export async function fakePhysicsWorld(post?: (message: unknown) => void) {
+  const { workers, restore } = fakeWorkers(post)
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+  const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
   await loaded()
   const [worker] = workers
   worker.onmessage({ data: { type: 'ready' } })
-  return { scene, physics, worker, restore }
+  return { scene, physics, worker, workers, restore }
 }
 
 /**

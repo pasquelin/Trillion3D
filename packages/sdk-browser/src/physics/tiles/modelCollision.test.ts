@@ -7,7 +7,7 @@ import { loadedModel } from '../../session/world/models/models.fixture.ts'
 import { Scene } from '../../session/world/scene.ts'
 import { readScene } from '../../session/saved/read.ts'
 import { castDown, startModule } from '../module.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakeWorkers, loaded } from '../worker.fixture.ts'
 import {
   cooked,
@@ -60,7 +60,7 @@ test('model.collision, written live, reaches the physics: its cook let go of, th
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     await loaded()
     workers[0].onmessage({ data: { type: 'ready' } })
     const model = loadedModel([]).loaded
@@ -86,7 +86,7 @@ test('model.collision written in a resting world asks the frame that lets its co
     const scene = new Group()
     let asked = 0
     const runtime = { invalidate: () => void asked++, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     await loaded()
     workers[0].onmessage({ data: { type: 'ready' } })
     const model = loadedModel([]).loaded

@@ -50,11 +50,9 @@ export function importFacts(file: string, content: string): ImportFacts {
   // Only a file that writes `import(` can hold a dynamic import: the others skip the walk.
   const dynamic = content.includes('import(')
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const [argument] = node.arguments
-      if (argument && ts.isStringLiteralLike(argument))
-        facts.imports.push({ specifier: argument.text, names: '*' })
-    }
+    const reference = referenceOf(node)
+    const specifier = reference?.[0] === 'import()' ? literalText(reference[1]) : null
+    if (specifier !== null) facts.imports.push({ specifier, names: '*' })
     ts.forEachChild(node, visit)
   }
   for (const statement of source.statements) {
@@ -86,6 +84,86 @@ export function importFacts(file: string, content: string): ImportFacts {
     if (dynamic) visit(statement)
   }
   return facts
+}
+
+/** How a file names a module: an import or a re-export, type-only ones included, an
+ *  `import("…")` type or a reference path, which compile against it as surely as a value does
+ *  (`static`); `import x = require(…)`; or what loads a file as the program runs — an `import()`
+ *  call, a file beside it by `new URL(…, import.meta.url)`, `import.meta.resolve(…)`. */
+type ReferenceForm = 'static' | 'require()' | 'import()' | 'new URL()' | 'import.meta.resolve()'
+
+/** A module a file names (`ReferenceForm`), at the line (from 1) it is named on: by its literal,
+ *  or `null` where it is no plain string a reader resolves ahead of time — `import(name)`, and
+ *  `import.meta.resolve(…)` whatever it is given. */
+interface ModuleReference {
+  specifier: string | null
+  form: ReferenceForm
+  line: number
+}
+
+const literalText = (node: ts.Node | undefined): string | null =>
+  node && ts.isStringLiteralLike(node) ? node.text : null
+
+/** Whether `node` is `import.meta.<name>`. */
+const isImportMeta = (node: ts.Node | undefined, name: string) =>
+  !!node &&
+  ts.isPropertyAccessExpression(node) &&
+  ts.isMetaProperty(node.expression) &&
+  node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+  node.name.text === name
+
+/** The form of the reference `node` writes and the node that names its module, if it writes one. */
+function referenceOf(node: ts.Node): readonly [ReferenceForm, ts.Node | undefined] | undefined {
+  if (
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier &&
+    ts.isStringLiteral(node.moduleSpecifier)
+  )
+    return ['static', node.moduleSpecifier]
+  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
+    return ['import()', node.arguments[0]]
+  if (ts.isCallExpression(node) && isImportMeta(node.expression, 'resolve'))
+    return ['import.meta.resolve()', undefined]
+  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference))
+    return ['require()', node.moduleReference.expression]
+  if (ts.isImportTypeNode(node))
+    return ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)
+      ? ['static', node.argument.literal]
+      : undefined
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'URL' &&
+    isImportMeta(node.arguments?.[1], 'url')
+  )
+    return ['new URL()', node.arguments?.[0]]
+  return undefined
+}
+
+/** Every module `content` names (`ModuleReference`), in the order written, its reference paths
+ *  last: the one reading of a file's module graph the gates share (`check-math-layering.ts`,
+ *  `check-module-borders.ts`). */
+export function moduleReferences(file: string, content: string): ModuleReference[] {
+  const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, false)
+  const lineAt = (position: number) => source.getLineAndCharacterOfPosition(position).line + 1
+  const references: ModuleReference[] = []
+  // A reference below the statements writes `import(` or `import.meta`, or stands in an ambient
+  // module: a file with none of them names its modules in its statements, which alone are read.
+  const nested = /\bimport\s*(?:\(|\.\s*meta)|\bdeclare\s+module\b/.test(content)
+  const visit = (node: ts.Node): void => {
+    const reference = referenceOf(node)
+    if (reference) {
+      const [form, named] = reference
+      const specifier = literalText(named)
+      const at = specifier === null ? node : named!
+      references.push({ specifier, form, line: lineAt(at.getStart(source)) })
+    }
+    if (nested) ts.forEachChild(node, visit)
+  }
+  for (const node of nested ? [source] : source.statements) visit(node)
+  for (const { fileName, pos } of source.referencedFiles)
+    references.push({ specifier: fileName, form: 'static', line: lineAt(pos) })
+  return references
 }
 
 /** The files `specifier` may name from `importer`; the package name is the public facade. */

@@ -1,13 +1,21 @@
-import { createModuleManager, type ModuleHooks } from '../../../../sdk-core/src/modules/manager.ts'
-import type { ModuleOption, ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
+import {
+  createModuleManager,
+  type ModuleHooks,
+  type ModuleManager,
+} from '../../../../sdk-core/src/modules/manager.ts'
+import type {
+  ModuleDescriptor,
+  ModuleOption,
+  ModuleState,
+} from '../../../../sdk-core/src/modules/descriptor.ts'
 import {
   checkSkyOption,
   resolveSky,
-  SKY_MODULE,
   type ResolvedSky,
 } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { STATS_MODULE, statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
+import { statsParts } from '../../../../sdk-core/src/modules/stats/index.ts'
+import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
@@ -15,8 +23,28 @@ import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
 import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/index.ts'
 import { skyLights } from './skyLights.ts'
 
-/** The modules a world runs. */
-export type ModuleName = 'sky' | 'stats'
+/** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
+export type ModuleName = EngineModuleName
+
+/** A module of the world as an editor lists it (`world.modules.list()`): what its descriptor says
+ *  of it, and its state now. */
+export interface ModuleInfo extends Pick<
+  ModuleDescriptor<ModuleName>,
+  'name' | 'summary' | 'parts' | 'requires' | 'enabledByDefault'
+> {
+  /** Whether it runs now, who decided, and its merged parts (`world.modules.state(name)`). */
+  readonly state: ModuleState
+}
+
+/** What the physics module starts and stops: the world's physics' own life (`createWorldPhysics`),
+ *  each call harmless where the simulation already stands so. Declared here, beside the hooks that
+ *  call it, so the physics' folders import it and no file outside them imports theirs. */
+export interface PhysicsLife {
+  /** Starts the simulation: its session opens, its code fetched the first time. */
+  start(): void
+  /** Ends the simulation: its session and its worker. */
+  stop(): void
+}
 
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
 export interface WorldSky {
@@ -29,10 +57,15 @@ export const NO_SKY: WorldSky = { resolved: undefined, lights: [] }
 
 /** The sky module as it runs; rewritten in place when its merged parts change. */
 type SkyRun = { resolved: ResolvedSky; lights: readonly Light[] }
-type Run = SkyRun | StatsHandle
+type Run = SkyRun | StatsHandle | PhysicsLife | undefined
 
-/** What a start needs of the world: the world the stats module watches, and where its panel stands. */
-type Context = { world: StatsSource | undefined; panel: HTMLElement | undefined }
+/** What a start needs of the world: the world the stats module watches, where its panel stands,
+ *  and the life of its physics. */
+type Context = {
+  world: StatsSource | undefined
+  panel: HTMLElement | undefined
+  physics: PhysicsLife | undefined
+}
 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
   const resolved = resolveSky(parts, DEFAULT_SKY_QUALITY)
@@ -40,11 +73,22 @@ const skyRun = (parts: ModuleState['parts']): SkyRun => {
 }
 
 /** The stats module's start and stop: a collector that watches the context's world, its panel shown
- *  in the context's panel. */
+ *  in the context's panel, made for the parts switched on — parts that change start it again, as
+ *  the manager does of a module that has no update hook. */
 const STATS_HOOKS: ModuleHooks<Context, Run> = {
   start: ({ world, panel }, parts) =>
     startStats(world, { parts: statsParts(parts), parent: panel }),
   stop: (run) => (run as StatsHandle).stop(),
+}
+
+/** The physics module's start and stop: the only switch of the world's physics' life
+ *  (`PhysicsLife`), bound in the context before any word on the module is written. */
+const PHYSICS_HOOKS: ModuleHooks<Context, Run> = {
+  start({ physics }) {
+    physics?.start()
+    return physics
+  },
+  stop: (run) => (run as PhysicsLife | undefined)?.stop(),
 }
 
 /** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard as
@@ -70,10 +114,99 @@ function pictureHearing(pictured: (() => void) | undefined) {
   }
 }
 
+/** The sky module's start, update and stop: its parts resolved and its lights made, `held` told of
+ *  the sky running now (none once it stops), its backdrop's picture heard through `hearing`. */
+function skyHooks(
+  hearing: ReturnType<typeof pictureHearing>,
+  held: (sky: SkyRun | undefined) => void,
+): ModuleHooks<Context, Run> {
+  return {
+    start(_, parts) {
+      const sky = skyRun(parts)
+      held(sky)
+      hearing.follow(sky)
+      return sky
+    },
+    stop() {
+      hearing.stop()
+      held(undefined)
+    },
+    update(run, parts) {
+      hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
+    },
+  }
+}
+
+/** `state`, a reading of the manager's made for its caller alone, frozen down to its parts' fields:
+ *  what the sources hold in them is theirs, and stays as they gave it. */
+function frozenState({ enabled, by, parts }: ModuleState): ModuleState {
+  for (const fields of Object.values(parts)) if (fields) Object.freeze(fields)
+  return Object.freeze({
+    enabled,
+    by: typeof by === 'object' ? Object.freeze(by) : by,
+    parts: Object.freeze(parts),
+  })
+}
+
+/** Whether the frame draws each module: one drawn started, updated or stopped asks the lights to be
+ *  written again (`createWorldModules`'s `changed`); the physics draws nothing. A module added to
+ *  the table is decided here, or the types refuse it. */
+const DRAWN: Readonly<Record<ModuleName, boolean>> = { sky: true, stats: true, physics: false }
+
+/** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
+ *  frozen plain snapshot an editor lists, its switches read from it. */
+const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInfo[] =>
+  Object.freeze(
+    ENGINE_MODULES.map(({ name, summary, parts, requires, enabledByDefault }) =>
+      Object.freeze({
+        name,
+        summary,
+        parts,
+        requires,
+        enabledByDefault,
+        state: frozenState(manager.state(name)),
+      }),
+    ),
+  )
+
 /**
- * The modules of one world: the sky and the stats, their layered options (the scene's, the page's)
- * and what runs. A module that is off holds nothing: the sky has no lights and no parts, the stats
- * no collector. A change is applied at once and asks the lights to be written again.
+ * The page's words on the modules (`world.modules`), written through `write`: they hold over the
+ * scene's and the quality's, under the editor's. A sky option no source could hold is refused
+ * before it is written, and nothing changes. A word that leaves the physics module on asks its life
+ * to start (`PhysicsLife.start`, harmless while it runs), as a module already on runs no start
+ * hook: a simulation a fatal failure ended, its module still on, starts again, the physics asked
+ * again next time as a family that did not load is.
+ */
+function pageWords(
+  manager: ModuleManager<ModuleName, Context>,
+  write: (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => void,
+  context: Context,
+) {
+  return {
+    /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
+    set(name: ModuleName, value: ModuleOption) {
+      if (name === 'sky') checkSkyOption(value)
+      write('page', name, value)
+      if (name === 'physics' && value && manager.state(name).enabled) context.physics?.start()
+    },
+    /** Clears the page's value of module `name`, so a weaker source's word, or the module's
+     *  default, holds again. */
+    clear: (name: ModuleName) => write('page', name, null),
+    /** Whether module `name` runs now and who decided, with each part off or its merged fields. */
+    state: (name: ModuleName) => manager.state(name),
+    /** Every module of the engine, in its order: its name, summary, parts, requirements, default
+     *  and state now (`ModuleInfo`), a frozen snapshot — what an editor's list of modules shows. */
+    list: () => listOf(manager),
+  }
+}
+
+/**
+ * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats and
+ * the physics —, their layered options (the scene's, the page's) and what runs. A module that is
+ * off holds nothing: the sky has no lights and no parts, the stats no collector, the physics no
+ * session. A change is applied at once; one that starts, updates or stops a module the frame
+ * draws — the sky's lights, the stats' panel — asks the lights to be written again (`changed`),
+ * and none else does: the physics' switch draws nothing, a word that changes nothing nothing.
  */
 export function createWorldModules(host: {
   canvas: HTMLCanvasElement
@@ -82,31 +215,19 @@ export function createWorldModules(host: {
   pictured?: () => void
 }) {
   let sky: SkyRun | undefined
-  const context: Context = { world: undefined, panel: undefined }
+  const context: Context = { world: undefined, panel: undefined, physics: undefined }
   const hearing = pictureHearing(host.pictured)
-  const manager = createModuleManager<ModuleName, Context, Run>([SKY_MODULE, STATS_MODULE], {
-    sky: {
-      start(_, parts) {
-        sky = skyRun(parts)
-        hearing.follow(sky)
-        return sky
-      },
-      stop() {
-        hearing.stop()
-        sky = undefined
-      },
-      update(run, parts) {
-        hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
-      },
-    },
+  const manager = createModuleManager<ModuleName, Context, Run>(ENGINE_MODULES, {
+    sky: skyHooks(hearing, (run) => void (sky = run)),
     stats: STATS_HOOKS,
+    physics: PHYSICS_HOOKS,
   })
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
-    manager.apply(context)
-    host.changed()
+    if (manager.apply(context).some((ran) => DRAWN[ran])) host.changed()
   }
+  const page = pageWords(manager, write, context)
   return {
     /** The sky module's resolved parts and lights while it runs. */
     get sky(): WorldSky {
@@ -114,22 +235,19 @@ export function createWorldModules(host: {
     },
     /** The scene's word on the sky module (`scene.sky`), which the scene checked as it took it. */
     scene: (value: ModuleOption) => write('scene', 'sky', value),
-    /** The page's words (`world.modules`): they hold over the scene's. A sky option no source could
-     *  hold is refused before it is written, and nothing changes. */
-    page: {
-      /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
-      set(name: ModuleName, value: ModuleOption) {
-        if (name === 'sky') checkSkyOption(value)
-        write('page', name, value)
-      },
-      /** Clears the page's value of module `name`, so the scene's word, if any, holds again. */
-      clear: (name: ModuleName) => write('page', name, null),
-      /** Whether module `name` runs now and who decided, with each part off or its merged fields. */
-      state: (name: ModuleName) => manager.state(name),
-    },
+    /** The page's words (`world.modules`, `pageWords`). */
+    page,
     /** The world the stats module watches, once the world is made. */
     bind(world: StatsSource) {
       context.world = world
+    },
+    /** The life of the world's physics, which the physics module starts and stops, bound once the
+     *  physics is made and before any word on the module; returns the physics' switch
+     *  (`world.physics.enabled`): the page's word on its module, as `world.modules.set` writes
+     *  it. */
+    bindPhysics(life: PhysicsLife) {
+      context.physics = life
+      return (on: boolean) => page.set('physics', on)
     },
     /** Stops every running module. */
     dispose: () => manager.dispose(),

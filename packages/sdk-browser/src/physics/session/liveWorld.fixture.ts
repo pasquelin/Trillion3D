@@ -6,7 +6,7 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { ToPhysics } from '../protocol.ts'
 import { fakeWorkers, loaded, workerInThread } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 
 /** A static floor of 40 m a side, its top at y = 0. */
 export function ground() {
@@ -30,7 +30,7 @@ export async function liveWorld(camera = new Camera('perspective')) {
   const { workers, restore } = fakeWorkers((message) => toWorker.push(message as ToPhysics))
   const receive = await workerInThread((message) => toPage.push(message))
   const scene = new Group()
-  const physics = createWorldPhysics({ invalidate() {}, explorer: null }, scene, () => camera, true)
+  const physics = worldPhysicsAlone({ invalidate() {}, explorer: null }, scene, () => camera, true)
   await loaded()
   const [page] = workers
   let ready = false

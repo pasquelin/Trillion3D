@@ -52,8 +52,9 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    *  out, the engine's one device, shared by every world that names none and given back when the
    *  last of them is disposed. */
   device?: GPUDevice
-  /** Turns the physics on (`world.physics`): `true`, or gravity and budgets. Jolt is fetched only
-   *  then. @defaultValue false */
+  /** Turns the physics on (`world.physics`): `true`, or gravity and budgets — the page's word on
+   *  the physics module, written at the world's creation (`world.modules.state('physics')`). Jolt
+   *  is fetched only then. @defaultValue false */
   physics?: boolean | WorldPhysicsOptions
   /** Temporal antialiasing: sub-pixel jitter accumulated over frames, at a quality level —
    *  `'off'`, `'low'`, `'medium'`, `'high'`, `'max'` —, `true` the default level. `false` or
