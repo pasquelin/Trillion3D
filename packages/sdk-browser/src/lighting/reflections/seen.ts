@@ -94,7 +94,8 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
 }
 fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceAnswer{
  let none=RadianceAnswer(vec3f(0.0),false,0.0);
- if(!reflectionDone(REFLECTION_DISTANT_TRACES)){return none;}
+ // It reads the screen as the screen stage does: never on an image whose screen is not traced (the view cut, no lit image held, no depth drawn).
+ if(!reflectionDone(REFLECTION_DISTANT_TRACES)||reflectionView.traced.x==0u){return none;}
  let stop=reflectionView.reach.y;
  let start=reflectionDistantStart(P,lobe.R,stop);
  if(start>=stop){return none;}
@@ -141,7 +142,9 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceA
  * where the ray lies behind it by less than twice a tolerance, the steepest the depth changes along a step or `march.y` times
  * the depth the whole ray's length spans, never on the far plane —, placed where the segment between the last step and
  * this one crosses the depth. A hit is read as the march's (`reflectionSeenAnswer`); none, where the ray starts off the
- * image, is out of the setting's range, or the settings turn the far trace off.
+ * image, is out of the setting's range, or the settings turn the far trace off; none either on an image whose screen is not traced
+ * (`ReflectionView.traced.x`, which the screen stage's cast and the lit image a scene hit takes read as well): the lit image held then
+ * describes another view, or none.
  *
  * `stored`: how the depth the last image kept is bound (`reflectionPastWgsl`). `lanes`: how the march counts the lanes still walking (`screenMarchLanes.ts`),
  * for the minimum occupancy (`ReflectionView.taps.z`) under which it gives the ray up; `none`, no such test. `probe`: the march keeps where its last miss behind a surface
