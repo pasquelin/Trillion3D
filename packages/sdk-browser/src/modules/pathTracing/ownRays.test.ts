@@ -1,5 +1,5 @@
-// The path tracer traces the scene whatever the surface cache does, as Unreal's path tracer traces the ray tracing scene whatever
-// Lumen does (`ownRays.ts`): a world whose surface cache holds no card is path traced, and one whose surface cache lights is path
+// The path tracer traces the scene whatever the surface cache does, through a scene trace of its own that no lighting lends it
+// (`ownRays.ts`): a world whose surface cache holds no card is path traced, and one whose surface cache lights is path
 // traced at every image through one trace, the tracer's own, the lighting making none for it — cut by the graph masks the world's
 // materials hold, on a device that binds no more than WebGPU's four storage textures a stage.
 import test from 'node:test'
