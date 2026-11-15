@@ -1,9 +1,11 @@
 /**
  * THE DRAWN VIEW AS THE WARM-UPS READ IT (`hlodWarm.ts`, `heldWarm.ts`): whether world bounds are
- * seen, and how many pixels they cover, measured each image on the view drawn then — every view
- * drawn is an image of its own, its uniforms and its size the runtime's while it is drawn.
+ * seen, how many pixels they cover and how far they lie from the eye, measured each image on the
+ * view drawn then — every view drawn is an image of its own, its uniforms and its size the
+ * runtime's while it is drawn.
  */
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
@@ -43,5 +45,10 @@ export function createViewPixels(rt: WebgpuPagesRuntime) {
       distance = length3(x0 + x1, y0 + y1, z0 + z1) / 2
     return ((2 * multiple * radius) / Math.max(NEAREST, distance)) * scale * 2
   }
-  return { seeView, pixelsOf }
+  /** How far world bounds `box` lie from the drawn view's eye: to their nearest point, none from
+   *  within. */
+  const distanceTo = (box: Float64Array) => boxPointDistance(box, 0, eye[0], eye[1], eye[2])
+  return { seeView, pixelsOf, distanceTo }
 }
+
+export type ViewPixels = ReturnType<typeof createViewPixels>
