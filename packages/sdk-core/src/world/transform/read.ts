@@ -9,9 +9,10 @@ import { updateNodeWorldMatrix } from './update.ts'
  * the node; here, without recomputing anything when nothing has changed.
  */
 
-const decomposedPosition = new Float64Array(3),
-  decomposedScale = new Float64Array(3),
-  direction = new Float64Array(3)
+/** Scratch of the reads, made by calls marked pure: a bundle that reads none drops them. */
+const decomposedPosition = /* @__PURE__ */ new Float64Array(3),
+  decomposedScale = /* @__PURE__ */ new Float64Array(3),
+  direction = /* @__PURE__ */ new Float64Array(3)
 
 /** World position: the translation column of the world matrix. */
 export function nodeWorldPosition<T extends NumberSink>(out: T, tree: TransformTree, node: number) {
