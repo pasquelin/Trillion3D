@@ -11,6 +11,7 @@ import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
 import { getUpClipsOf, heard } from './ragdollReflexes.fixture.ts'
 import { madeIn } from './ragdollWords.fixture.ts'
+import type { RagdollHandle } from './ragdoll.ts'
 
 /** An active ragdoll made on the page, its get-up at 1 by clips of 0.1 s, at rest 2 m along z from
  *  its animation — it rises at the next frame —, its scene a world's whose animation is made off
@@ -32,7 +33,7 @@ function lyingInWorld(t: TestContext) {
 test('its world’s animation off, it rises with no clip: by its own muscles, no clip blended into', (t) => {
   const { page, ragdoll } = lyingInWorld(t)
   page.frame()
-  const { action, unaided, rising } = ragdoll._getUp
+  const { action, unaided, rising } = (ragdoll as RagdollHandle)._getUp
   assert.deepEqual([rising, unaided, action], [true, true, null], 'rising by its own muscles')
   assert.equal(ragdoll.mode, 'active', 'not blended into a clip')
 })
@@ -41,7 +42,7 @@ test('its world’s animation switched off while its clip plays: the clip let go
   const { page, ragdoll, told, animation } = lyingInWorld(t)
   animation.run(true)
   page.frame()
-  const action = ragdoll._getUp.action
+  const action = (ragdoll as RagdollHandle)._getUp.action
   assert.ok(action?.playingNow, 'it rose by its clip')
   assert.equal(ragdoll.mode, 'animated')
   animation.stop()
