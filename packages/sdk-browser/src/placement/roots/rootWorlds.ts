@@ -21,6 +21,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { grownByCopy, remadeByCopy } from '../../gpu/core/tableGrowth.ts'
 import { forgetGroup } from '../../gpu/bind/bindIdentity.ts'
+import { forgetRootList } from './rootListPass.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { joinedRanges, joinedSpans } from '../../geometry/dag/runWrites.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -92,14 +93,29 @@ export function noteRootWorld(rt: Pick<WebgpuPagesRuntime, 'rootWorlds'>, rank: 
   held.moved.mark(rank)
 }
 
-/** The tables just replaced (`ensureTables`, `renumberTables`): the group the transparent entries'
- *  pass made over the old ones is let go, made again at its next run
- *  (`../../blend/transparent/entryCorners.ts`). That pass runs only once an entry moved — a still
- *  scene never runs it —: kept, its group named the old worlds, retired and destroyed after the
- *  frame's submit, for as long as no entry moved. */
-function letReadersGo(rt: Pick<WebgpuPagesRuntime, 'blendState'>) {
+/** The passes whose groups name the tables while they do not run (`letReadersGo`). */
+type Readers = Pick<WebgpuPagesRuntime, 'blendState' | 'rootBoxes' | 'treeLeaves' | 'compose'>
+
+/** The tables just replaced (`ensureTables`, `renumberTables`): every group a pass made over the
+ *  old ones is let go, made again at its next run — the transparent entries'
+ *  (`../../blend/transparent/entryCorners.ts`), the root boxes' and the tree leaves', of copies too
+ *  (`rootListPass.ts`: the roots listed, then the composed ones), and the composition's two
+ *  (`../compose/gpuComposeEncode.ts`). Each runs only once what it follows moved — an entry, a
+ *  root's world, a leaf, a composed world —, and a still scene runs none: kept, its group named the
+ *  old tables, retired and destroyed after the frame's submit, for as long as nothing moved (a
+ *  compaction moves no root). The decode and the depth pyramid's test bind them at every image
+ *  they draw. */
+function letReadersGo(rt: Readers) {
   const entries = rt.blendState?.occlusionEntries
   if (entries) forgetGroup(entries.group)
+  forgetRootList(rt.rootBoxes?.pass)
+  forgetRootList(rt.treeLeaves?.pass)
+  forgetRootList(rt.treeLeaves?.copies)
+  const compose = rt.compose?.gpu
+  if (compose) {
+    forgetGroup(compose.rootGroup)
+    forgetGroup(compose.worldsGroup)
+  }
 }
 
 /** Words a root holds in each table, in the order `tablesOf` lists them: its world, its world box,
