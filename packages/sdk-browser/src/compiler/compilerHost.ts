@@ -24,13 +24,14 @@ import { ERRNO } from './wasi/wasiLayout.ts'
 import { wasiNow } from './wasi/wasiSystem.ts'
 import type { ThreadEnd, ThreadStart } from './compilerThread.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
+import { refusedMemory } from '../../../sdk-core/src/contracts/errorCodes.ts'
 
 /** What a compilation is given. */
 export interface HostJob {
-  /** The compiler's module, compiled, and the pages its imported memory starts and ends at
-   *  (`memoryLimits`). */
+  /** The compiler's module, compiled, and the pages the memory made for the job starts and ends
+   *  at: the module's start, an end that follows the job's budget (`jobMemory`). */
   module: WebAssembly.Module
-  limits: { initial: number; maximum: number }
+  memory: { initial: number; maximum: number }
   /** The command line after the program's name. */
   args: string[]
   /** The files placed before the run: each folder's, by absolute folder and their path from it. */
@@ -40,12 +41,16 @@ export interface HostJob {
 }
 
 /** How a compilation ended: its exit code, the files under the output folder, the trap that
- *  stopped a thread, if one did, or why the inputs could not be placed, the module never run. */
+ *  stopped a thread, if one did, and the bytes its memory had reached; or why it never ran — its
+ *  inputs could not be placed (`refused`), the browser refused it its memory (`memoryRefused`, the
+ *  browser's words). */
 export interface HostEnd {
   exit: number
   files: Map<string, Uint8Array>
   trap?: string
+  memoryBytes?: number
   refused?: string
+  memoryRefused?: string
 }
 
 /** What the host needs of its page: a worker per thread, and where the output streams go. */
@@ -105,21 +110,38 @@ function inputTree(inputs: HostJob['inputs']) {
   return tree
 }
 
+/** A run that ends before its module starts, as `why` says. */
+const neverRun = (why: Pick<HostEnd, 'refused' | 'memoryRefused'>) => ({
+  done: Promise.resolve<HostEnd>({ exit: TRAPPED, files: new Map(), ...why }),
+  input: (_line: string | null) => {},
+})
+
+/** The shared memory `job` runs in, or the browser's words where it refuses it (`refusedMemory`):
+ *  a memory reserves address space, which a renderer runs out of. */
+function jobMemoryOf({ memory: { initial, maximum } }: HostJob) {
+  try {
+    return new WebAssembly.Memory({ initial, maximum, shared: true })
+  } catch (error) {
+    if (!refusedMemory(error)) throw error
+    return (error as Error).message
+  }
+}
+
 /**
  * Runs `job` through `port`. Settles once the module exits — its main returns, a thread calls
  * `proc_exit` or one traps —, every thread then stopped, or at once when its inputs cannot be
- * placed; `input` feeds the module's input.
+ * placed or the browser refuses it its memory; `input` feeds the module's input.
  */
 export function runCompilerHost(job: HostJob, port: HostPort) {
   const tree = inputTree(job.inputs)
-  if (typeof tree !== 'string') return runModule(job, tree, port)
-  const end: HostEnd = { exit: TRAPPED, files: new Map(), refused: tree }
-  return { done: Promise.resolve(end), input: (_line: string | null) => {} }
+  if (typeof tree === 'string') return neverRun({ refused: tree })
+  const memory = jobMemoryOf(job)
+  if (typeof memory === 'string') return neverRun({ memoryRefused: memory })
+  return runModule(job, tree, memory, port)
 }
 
-/** `job`'s module run on the files of `tree` (`runCompilerHost`). */
-function runModule(job: HostJob, tree: MemoryFiles, port: HostPort) {
-  const memory = new WebAssembly.Memory({ ...job.limits, shared: true })
+/** `job`'s module run on the files of `tree`, in `memory` (`runCompilerHost`). */
+function runModule(job: HostJob, tree: MemoryFiles, memory: WebAssembly.Memory, port: HostPort) {
   const io = hostStreams(port.output)
   const bell = new SharedArrayBuffer(4)
   const clock = new SharedArrayBuffer(8)
@@ -135,7 +157,8 @@ function runModule(job: HostJob, tree: MemoryFiles, port: HostPort) {
     for (const worker of workers) worker.terminate()
     io.end()
     const files = listFiles(tree, job.output)
-    ended.resolve({ exit, files, ...(trap === undefined ? {} : { trap }) })
+    const memoryBytes = memory.buffer.byteLength
+    ended.resolve({ exit, files, memoryBytes, ...(trap === undefined ? {} : { trap }) })
   }
   const served = servedCalls(
     wasiFiles(tree, () => memory.buffer, io.streams),

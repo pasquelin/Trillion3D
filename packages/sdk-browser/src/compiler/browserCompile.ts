@@ -39,7 +39,8 @@ export interface BrowserPrepareOptions extends Omit<
    *  cores, at most `MAX_THREADS`. */
   threads?: number
   /** Memory the compiler may use, in MB, at most `MAX_WASM_RAM_BUDGET_MB`; left out,
-   *  `BROWSER_RAM_BUDGET_MB`. */
+   *  `BROWSER_RAM_BUDGET_MB`. Its memory ends there, with the room no budget counts: a job that
+   *  needs more stops, `COMPILER_MEMORY`. */
   ramBudgetMb?: number
   /** Full or streamed. @defaultValue "slice" */
   scope?: AssetScope
@@ -65,7 +66,8 @@ export type BrowserCompilation = CompilationResult & {
  * @param options - `prepare`'s options; `resourceBaseUrl` is required.
  * @returns `prepare`'s result and the compiled folder, file by file, by path from its root.
  * @throws EngineError with the compiler's code when it refuses or fails the job, `CANCELLED` once
- *   `signal` stopped it.
+ *   `signal` stopped it, `COMPILER_MEMORY` once it spent the memory `ramBudgetMb` gives it,
+ *   `MEMORY_REFUSED` where the browser refused it its memory.
  */
 export async function prepareInBrowser(
   source: BrowserSource,
@@ -89,7 +91,7 @@ export type BrowserListOptions = ListOptionsOf<BrowserPrepareOptions>
  * @returns The node list, and the cache folder file by file: a conversion's scene lies in it, which
  *   the model's `prepareInBrowser` handed it as `cache` converts no more.
  * @throws EngineError with the compiler's code when it refuses the source, `CANCELLED` once
- *   `signal` stopped it.
+ *   `signal` stopped it, `COMPILER_MEMORY` or `MEMORY_REFUSED` as `prepareInBrowser`.
  */
 export async function listNodesInBrowser(
   source: BrowserSource,
