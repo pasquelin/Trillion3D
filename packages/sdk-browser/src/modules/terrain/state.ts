@@ -5,6 +5,18 @@ import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { HeldComponent } from './component.ts'
 import type { TerrainSamples } from './samples.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
+import { reportUncaught } from '../../diagnostic/events/thrown.ts'
+
+/** What a page's streaming listener threw, which the terrain goes past (`reportUncaught`). */
+const reportStreamingThrown = (error: unknown) =>
+  reportUncaught("A terrain's streaming listener threw; the terrain went on", error)
+
+/** Tells the listeners of the terrain `state` holds that a component was loaded or let go, from
+ *  inside the engine's own work — a frame, its module's stop, a world's end —: what one throws is
+ *  reported and the next told all the same (`Listeners.tell`), as the physics tells its handlers,
+ *  so a page's throw never stops the work that told it. */
+export const tellStreaming = (state: TerrainState, event: TerrainStreamingEvent) =>
+  state.streaming.tell(reportStreamingThrown, event)
 
 /** A component loaded or let go by the streaming (`Terrain.onStreaming`). */
 export type TerrainStreamingEvent = {

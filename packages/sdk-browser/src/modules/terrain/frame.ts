@@ -7,7 +7,7 @@ import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './
 import { holdsAt } from './streaming.ts'
 import { BOX, COLLISION, LOADED, levelFor, runBuilds } from './builds.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
-import type { TerrainState, TerrainView } from './state.ts'
+import { tellStreaming, type TerrainState, type TerrainView } from './state.ts'
 
 /** What streams a terrain (`terrainCode.ts`): the views' eyes while the camera is a streaming
  *  source (`views`, `worldStreamingCameraSource`), and the shapes of the page's sources that ask
@@ -78,7 +78,7 @@ export function unload(state: TerrainState, held: HeldComponent) {
   state.held[componentRank(state.data.grid, held.x, held.z)] = undefined
   held.level = -1
   edgesMoved(state, held)
-  if (told) state.streaming.emit({ x: held.x, z: held.z, loaded: false })
+  if (told) tellStreaming(state, { x: held.x, z: held.z, loaded: false })
 }
 
 /** `sources[o]` and the next two set to `(x, z)` and its reach; whether they moved. */
