@@ -34,4 +34,26 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/pathTracing/enabled.js',
     ],
   },
+  {
+    // The heterogeneous volumes, fetched with their family (`modules/volumes/volumesCode.ts`) by the
+    // first image whose session holds a volume its module draws.
+    name: 'the heterogeneous volumes',
+    under: ['sdk-browser/src/modules/volumes/'],
+    // Their row of the pass slots and what decides it (`engine.ts`, `wanted.ts`), and the read side
+    // the renderer's own programs bind: the camera's beer map and its stand-in, the lit passes' read
+    // of their shadows, and the shader text both read.
+    held: [
+      'sdk-browser/src/modules/volumes/engine.js',
+      'sdk-browser/src/modules/volumes/wanted.js',
+      'sdk-browser/src/modules/volumes/cameraMap.js',
+      'sdk-browser/src/modules/volumes/cameraReadWgsl.js',
+      'sdk-browser/src/modules/volumes/beerShadowReadWgsl.js',
+      'sdk-browser/src/modules/volumes/beerShadowMapWgsl.js',
+      'sdk-browser/src/modules/volumes/liveShadingWgsl.js',
+      'sdk-browser/src/modules/volumes/intersectAabbWgsl.js',
+      'sdk-browser/src/modules/volumes/volumeShadowRead.js',
+      'sdk-browser/src/modules/volumes/volumetricShadow/avsmReadWgsl.js',
+      'sdk-browser/src/modules/volumes/volumetricShadow/avsmWgsl.js',
+    ],
+  },
 ]
