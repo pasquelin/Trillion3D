@@ -16,7 +16,8 @@ test('a grouped sound playing at a stop plays again at the start, on the new con
   const world = worldOf(t)
   const first = await pageContext()
   first.currentTime = 120 // the group's start is dated two minutes into the first context
-  const hum = object.sound(seconds(4), { loop: true, concurrency: { maxCount: 4 } })
+  const group = { maxCount: 4 }
+  const hum = object.sound(seconds(4), { loop: true, concurrency: group })
   world.add(hum)
   await world.settled()
   const tick = handTimers(t)
@@ -28,6 +29,11 @@ test('a grouped sound playing at a stop plays again at the start, on the new con
   const next = await pageContext()
   assert.notEqual(next, first, 'a new context, its clock from 0')
   assert.deepEqual([hum.playing, startsOf(next, hum)], [true, [0]], 'not refused by its group')
+  // A new sound of the group starts on the new clock: the closed context's starts date nothing.
+  const bell = object.sound(seconds(4), { loop: true, concurrency: group })
+  world.add(bell)
+  await world.settled()
+  assert.deepEqual([bell.playing, startsOf(next, bell)], [true, [0]], 'a new start of the group')
 })
 
 type Call = { kind: string; value: number; at: number }

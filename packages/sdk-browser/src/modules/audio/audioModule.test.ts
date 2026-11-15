@@ -204,9 +204,11 @@ test('a world disposed lets its sound go and leaves the page’s context open, a
   world.add(looped())
   await world.settled()
   const context = await pageContext()
+  const tick = handTimers(t)
   // A world's disposal: its listener first, then its modules (`worldMethods.ts`, `runtime.ts`).
   world.listener._dispose()
   world.modules.dispose()
+  tick(100) // past the time a stop's fades take: a stop would have closed it by now
   assert.deepEqual([context.playing().length, context.state, world.hooks()], [0, 'running', 0])
 })
 
