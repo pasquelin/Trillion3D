@@ -67,4 +67,4 @@ export const servedVolumes = (points: string[], refusals = 0) =>
   servedFamily('volumes', () => countedCode(points), refusals)
 
 /** The points one image calls the volumes' code at, in the frame's order. */
-export const IMAGE_POINTS = ['preLight', 'underTransparents', 'overTransparents']
+export const IMAGE_POINTS = ['preLight', 'underTransparents', 'overTransparents'] as const
